@@ -1,0 +1,121 @@
+category: Data Enrichment & Threat Intelligence
+sectionorder:
+- Connect
+commonfields:
+  id: KOATMCP
+  version: -1
+configuration:
+  - name: base_url
+    section: Connect
+    display: Server URL
+    type: 0
+    required: false
+    hidden: true
+    defaultvalue: https://mcp.koat.ai/mcp
+    additionalinfo: The KOAT MCP server endpoint. Preset; no need to change.
+  - name: token
+    type: 9
+    displaypassword: KOAT API Key
+    hiddenusername: true
+    required: true
+    additionalinfo: Your organization's KOAT API key. It identifies your KOAT account, so Cortex sees the data and tools your KOAT licence allows. It is stored encrypted and sent in the `X-Api-Key` header. If you do not have a key, contact your KOAT account team (support@koat.ai).
+    section: Connect
+description: Use this integration to connect Cortex to the KOAT MCP server and automatically discover KOAT's media and social intelligence tools.
+display: KOAT MCP
+name: KOATMCP
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of available tools in the KOAT MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+    - name: arguments
+      description: Parameters for the tool execution.
+    description: Calls a specific tool on the KOAT MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  - name: koat-chatter-check
+    description: Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change as None, Normal, Elevated or Spike. A supporting signal for prioritization, not a severity verdict.
+    arguments:
+    - name: query
+      required: true
+      description: 'KOAT boolean query (Lucene syntax), for example "Citrix" AND "NetScaler" AND (CVE OR zero-day OR exploit).'
+    - name: lookback_days
+      defaultValue: '7'
+      description: Recent window in days, ending now. Between 1 and 31.
+    - name: baseline_days
+      defaultValue: '23'
+      description: Baseline window in days, ending where the recent window starts. Between 1 and 31.
+    - name: spike_threshold
+      defaultValue: '3'
+      description: Recent daily rate divided by baseline daily rate at or above which the level is Spike. Must be greater than 1. Elevated starts at 1.5.
+    outputs:
+    - contextPath: KOAT.Chatter.Query
+      description: The query that was measured.
+      type: String
+    - contextPath: KOAT.Chatter.Level
+      description: None, Normal, Elevated or Spike.
+      type: String
+    - contextPath: KOAT.Chatter.RecentCount
+      description: Documents in the recent window.
+      type: Number
+    - contextPath: KOAT.Chatter.BaselineCount
+      description: Documents in the baseline window.
+      type: Number
+    - contextPath: KOAT.Chatter.RecentPerDay
+      description: Documents per day in the recent window.
+      type: Number
+    - contextPath: KOAT.Chatter.BaselinePerDay
+      description: Documents per day in the baseline window.
+      type: Number
+    - contextPath: KOAT.Chatter.SpikeRatio
+      description: Recent daily rate divided by baseline daily rate. Empty when there is no baseline or no recent conversation.
+      type: Number
+    - contextPath: KOAT.Chatter.RatioText
+      description: Readable spike ratio, for example 3.2x baseline, or new topic, no baseline when there is no baseline.
+      type: String
+    - contextPath: KOAT.Chatter.LookbackDays
+      description: Recent window length in days.
+      type: Number
+    - contextPath: KOAT.Chatter.BaselineDays
+      description: Baseline window length in days.
+      type: Number
+    - contextPath: KOAT.Chatter.SpikeThreshold
+      description: The spike threshold that was applied.
+      type: Number
+  - name: koat-context-summary
+    description: Summarizes what KOAT sees being said about a query (exploitation claims, proof-of-concept availability, targeted sectors, reported victims, advisories, patch status), as markdown with source links. This can take a minute or more.
+    arguments:
+    - name: query
+      required: true
+      description: 'KOAT boolean query (Lucene syntax), for example "CVE-2026-0001".'
+    - name: question
+      description: Natural-language question to answer. A default threat-context question is used when empty.
+    - name: lookback_days
+      defaultValue: '7'
+      description: How far back to look, in days, ending now. Between 1 and 31.
+    outputs:
+    - contextPath: KOAT.Summary.Query
+      description: The query that was summarized.
+      type: String
+    - contextPath: KOAT.Summary.Question
+      description: The question that was asked.
+      type: String
+    - contextPath: KOAT.Summary.Text
+      description: The summary as markdown, including source links.
+      type: String
+  - description: Test the connection and API key against the KOAT MCP server.
+    name: koat-auth-test
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.13526390
+  mcp: true
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)

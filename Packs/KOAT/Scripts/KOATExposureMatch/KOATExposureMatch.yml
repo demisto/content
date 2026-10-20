@@ -1,0 +1,46 @@
+commonfields:
+  id: KOATExposureMatch
+  version: -1
+name: KOATExposureMatch
+script: '-'
+type: python
+subtype: python3
+tags: []
+comment: Matches a vendor or product against an asset inventory and reports which assets are exposed to a vulnerability (below the fixed build and, optionally, with the triggering configuration present).
+enabled: true
+args:
+- name: vendor
+  description: Vendor name, for example Citrix. Matched as a whole word against the asset's vendor field. When a product is also given, both must match.
+- name: product
+  description: Product name, for example NetScaler. Matched as a whole word against the asset's product field. Provide a product, a vendor or both.
+- name: fixed_versions
+  isArray: true
+  description: Comma-separated fixed builds, one per branch, for example 14.1-73.41,13.1-64.28.
+- name: precondition
+  description: Asset field that must be true for the asset to be exposed, for example saml_configured.
+- name: inventory_json
+  required: true
+  description: JSON list of assets (name, vendor, product, version, internet_facing, plus any precondition field), for example from a CMDB export or a Cortex asset query.
+outputs:
+- contextPath: KOAT.Exposure.Matched
+  description: Assets matching the vendor or product.
+  type: number
+- contextPath: KOAT.Exposure.ExposedCount
+  description: Matching assets that are exposed.
+  type: number
+- contextPath: KOAT.Exposure.ReviewCount
+  description: Matching assets that could not be assessed (no fixed build for their branch, or the precondition field is missing), so they cannot be ruled out.
+  type: number
+- contextPath: KOAT.Exposure.InternetFacingExposed
+  description: Exposed assets that are internet facing.
+  type: number
+- contextPath: KOAT.Exposure.Assets
+  description: Matching assets with status and reason.
+  type: unknown
+dockerimage: demisto/python3:3.12.14.13495286
+runas: DBotWeakRole
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
+marketplaces:
+- platform

@@ -1,0 +1,395 @@
+id: KOAT - CVE Threat Validation
+version: -1
+name: KOAT - CVE Threat Validation
+description: Validates how serious a CVE is by measuring public conversation and spikes in KOAT, and adds a cited summary of what is being said (exploitation claims, proof-of-concept availability, targeted sectors, reported victims, advisories, patch status). Conversation volume is a supporting signal for prioritization, not a severity verdict; confirm technical facts against the vendor advisory and your own telemetry.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: fbfb20ee-0a96-434d-ae4e-e98937ac0089
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: &id001 []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 50}}'
+    type: start
+    task:
+      id: 99cbaf04-3f77-4ea5-bcc6-e56e78e011ae
+      version: -1
+      name: ''
+      description: ''
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '1'
+  '1':
+    id: '1'
+    taskid: 2e17b12f-3503-4894-8c16-703c61e44b8f
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 220}}'
+    type: regular
+    task:
+      id: a37ec8cd-07b8-4ad6-b4cd-2f309c2f93be
+      version: -1
+      name: Clear earlier KOAT results
+      description: Removes results of a previous run so values are not appended or mistaken for this run's.
+      script: DeleteContext
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '4'
+    scriptarguments:
+      key:
+        simple: KOAT.Chatter,KOAT.Summary,KOAT.Inputs
+      subplaybook:
+        simple: auto
+  '2':
+    id: '2'
+    taskid: b71f918b-e850-4402-8a58-cb95f8beead4
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 730}}'
+    type: regular
+    task:
+      id: 295fd282-96f5-4342-96dc-8bfac9c551ca
+      version: -1
+      name: Record the input problem
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      value:
+        simple: 'KOAT - CVE Threat Validation: ${KOAT.Inputs.Problem} Nothing was checked.'
+  '3':
+    id: '3'
+    taskid: 67cc6244-864d-4f18-8160-aa84c577bcd7
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 1410}}'
+    type: title
+    task:
+      id: 562b53e3-9cd2-4e51-b7b0-9ddf27419d25
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+  '4':
+    id: '4'
+    taskid: 6471e514-4fd6-4902-a626-015f03438756
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 390}}'
+    type: regular
+    task:
+      id: f0cb9cdb-f181-4674-8a7b-0e6e6911ad52
+      version: -1
+      name: Validate the inputs
+      description: 'Checks the required inputs are present and safe to put in a KOAT query: no quotes or backslashes, and a well-formed CVE ID.'
+      script: KOATCheckInputs
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '5'
+    scriptarguments:
+      cve:
+        simple: ${inputs.CVE}
+      required:
+        simple: cve
+  '5':
+    id: '5'
+    taskid: 6345db66-6570-43a5-90ac-8de4ed5ea54a
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 560}}'
+    type: condition
+    task:
+      id: bca18070-41a1-4c6b-98fb-3f7350c6d774
+      version: -1
+      name: Are the inputs valid?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '2'
+      'yes':
+      - '6'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: KOAT.Inputs.Valid
+            iscontext: true
+          right:
+            value:
+              simple: 'true'
+  '6':
+    id: '6'
+    taskid: c5c451e1-1b36-48d2-af7a-904b42fee06c
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 730}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: e2c7dc94-a694-4b77-9a38-b54c1f569a52
+      version: -1
+      name: Check KOAT conversation volume and spike
+      description: Counts recent and baseline conversation in KOAT and classifies the change.
+      script: KOATMCP|||koat-chatter-check
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '7'
+    scriptarguments:
+      query:
+        simple: '"${inputs.CVE}"'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+      baseline_days:
+        simple: ${inputs.BaselineDays}
+      spike_threshold:
+        simple: ${inputs.SpikeThreshold}
+  '7':
+    id: '7'
+    taskid: 50304568-0a24-4b62-80b5-92c8e15d807c
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 900}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: c8a6d334-8f36-4b51-91b5-8fd31df3c66f
+      version: -1
+      name: Get KOAT context summary
+      description: What is being said, with source links. Can take a minute or more.
+      script: KOATMCP|||koat-context-summary
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '8'
+    scriptarguments:
+      query:
+        simple: '"${inputs.CVE}"'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+  '8':
+    id: '8'
+    taskid: 5146cf79-794a-471e-b1c6-38a2b13059b3
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 1070}}'
+    type: condition
+    task:
+      id: 68ce8796-118f-4d78-a4f9-2e14d155137f
+      version: -1
+      name: Did KOAT return a signal?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '10'
+      'yes':
+      - '9'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: KOAT.Chatter.Level
+            iscontext: true
+  '9':
+    id: '9'
+    taskid: 858d3b80-9e88-4654-bc60-b3a1916f4629
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1240}}'
+    type: regular
+    task:
+      id: 3ac9fda8-4224-4c87-9f70-ccf59f6a57fc
+      version: -1
+      name: Record the KOAT signal
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      value:
+        simple: 'KOAT conversation signal for ${inputs.CVE}: level ${KOAT.Chatter.Level} (${KOAT.Chatter.RecentCount} recent vs ${KOAT.Chatter.BaselineCount} baseline documents, ${KOAT.Chatter.RatioText}). This is a supporting signal for prioritization, not a severity verdict.'
+  '10':
+    id: '10'
+    taskid: e85a219c-aeaa-485e-94f6-76668eae39ee
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1240}}'
+    type: regular
+    task:
+      id: 03572481-a9b0-4595-855b-1b97ca3a3932
+      version: -1
+      name: Record that KOAT is unavailable
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      value:
+        simple: KOAT could not return a conversation signal for ${inputs.CVE} (the KOAT MCP integration is unreachable or returned an error). Treat the conversation as unknown, not as quiet.
+view: '{"linkLabelsPosition": {}, "paper": {"dimensions": {"height": 1560, "width": 1000, "x": 50, "y": 50}}}'
+inputs:
+- key: CVE
+  value: {}
+  required: false
+  description: CVE ID to validate, for example CVE-2026-0001. Required.
+  playbookInputQuery: null
+- key: LookbackDays
+  value:
+    simple: '7'
+  required: false
+  description: Recent window in days (1-31).
+  playbookInputQuery: null
+- key: BaselineDays
+  value:
+    simple: '23'
+  required: false
+  description: Baseline window in days before the recent window (1-31).
+  playbookInputQuery: null
+- key: SpikeThreshold
+  value:
+    simple: '3'
+  required: false
+  description: Recent/baseline daily-rate ratio above 1 at or above which the level is Spike.
+  playbookInputQuery: null
+outputs:
+- contextPath: KOAT.Chatter.Level
+  description: None, Normal, Elevated or Spike. Empty when KOAT could not be queried.
+  type: string
+- contextPath: KOAT.Chatter.SpikeRatio
+  description: Recent daily rate divided by baseline daily rate. Empty when there is no baseline.
+  type: number
+- contextPath: KOAT.Chatter.RatioText
+  description: Readable ratio, for example 3.2x baseline, or new topic, no baseline.
+  type: string
+- contextPath: KOAT.Chatter.RecentCount
+  description: Documents in the recent window.
+  type: number
+- contextPath: KOAT.Chatter.BaselineCount
+  description: Documents in the baseline window.
+  type: number
+- contextPath: KOAT.Summary.Text
+  description: What is being said, as markdown with source links. Untrusted text from the web.
+  type: string
+- contextPath: KOAT.Inputs.Valid
+  description: true when the required inputs are present and safe to query.
+  type: string
+- contextPath: KOAT.Inputs.Problem
+  description: What is wrong with the inputs, when they are not valid.
+  type: string
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)

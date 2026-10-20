@@ -1,0 +1,38 @@
+commonfields:
+  id: KOATCheckInputs
+  version: -1
+name: KOATCheckInputs
+script: '-'
+type: python
+subtype: python3
+tags: []
+comment: Checks that the inputs of a KOAT playbook are present and safe to put in a KOAT query (no quotes or backslashes, and a well-formed CVE ID).
+enabled: true
+args:
+- name: cve
+  description: CVE ID to check, for example CVE-2024-3400. Empty is accepted unless it is listed in required.
+- name: vendor
+  description: Vendor name to check.
+- name: product
+  description: Product name to check.
+- name: entity
+  description: Threat actor, malware family or campaign name to check.
+- name: inventory_json
+  description: Asset inventory JSON. Only checked for being non-empty when listed in required.
+- name: required
+  isArray: true
+  description: Comma-separated names of the arguments above that must not be empty, for example product,inventory_json.
+outputs:
+- contextPath: KOAT.Inputs.Valid
+  description: "true when every required input is present and every input is safe to query, otherwise false."
+  type: string
+- contextPath: KOAT.Inputs.Problem
+  description: What is wrong with the inputs. Empty when they are valid.
+  type: string
+dockerimage: demisto/python3:3.12.14.13495286
+runas: DBotWeakRole
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
+marketplaces:
+- platform

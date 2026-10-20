@@ -1,0 +1,63 @@
+commonfields:
+  id: KOATVendorWatch
+  version: -1
+name: KOATVendorWatch
+script: '-'
+type: python
+subtype: python3
+tags: []
+comment: Checks a list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and adds a cited summary for the vendors that are spiking. Built for a scheduled daily watch.
+enabled: true
+args:
+- name: vendors
+  required: true
+  isArray: true
+  description: Comma-separated vendors to watch, for example Citrix,Fortinet,Microsoft.
+- name: lookback_days
+  defaultValue: '1'
+  description: Recent window in days (1-31).
+- name: baseline_days
+  defaultValue: '14'
+  description: Baseline window in days before the recent window (1-31).
+- name: spike_threshold
+  defaultValue: '3'
+  description: Recent/baseline daily-rate ratio (above 1) at or above which a vendor is a Spike.
+- name: max_summaries
+  defaultValue: '2'
+  description: How many spiking vendors get a cited summary (each takes about 30 seconds).
+- name: terms
+  description: Lucene query terms ANDed with each vendor, used as is (not escaped). Defaults to vulnerability and exploitation terms. Do not fill this from untrusted data.
+outputs:
+- contextPath: KOAT.Watch.Checked
+  description: Vendors checked, including any that failed.
+  type: number
+- contextPath: KOAT.Watch.SpikeCount
+  description: Vendors whose conversation is a Spike.
+  type: number
+- contextPath: KOAT.Watch.Spiking
+  description: Names of the spiking vendors.
+  type: unknown
+- contextPath: KOAT.Watch.ErrorCount
+  description: Vendors that could not be checked (the KOAT call failed).
+  type: number
+- contextPath: KOAT.Watch.Failed
+  description: Names of the vendors that could not be checked.
+  type: unknown
+- contextPath: KOAT.Watch.Results
+  description: Per-vendor level and counts, most urgent first.
+  type: unknown
+- contextPath: KOAT.Watch.Report
+  description: Markdown report with a table and cited summaries for spiking vendors. The summaries are untrusted text from the web.
+  type: string
+dependson:
+  must:
+  - KOATMCP|||koat-chatter-check
+  - KOATMCP|||koat-context-summary
+dockerimage: demisto/python3:3.12.14.13495286
+timeout: 30m0s
+runas: DBotWeakRole
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
+marketplaces:
+- platform

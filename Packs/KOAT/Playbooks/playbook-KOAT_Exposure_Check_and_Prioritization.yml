@@ -1,0 +1,1010 @@
+id: KOAT - Exposure Check and Prioritization
+version: -1
+name: KOAT - Exposure Check and Prioritization
+description: 'Finds which assets are exposed to a vulnerable product (below the fixed build, with the triggering configuration present), then adds KOAT conversation volume, spike and a cited summary, and records a verdict: Critical when assets are exposed and conversation is a Spike, High when exposed (High, KOAT signal unavailable, when KOAT could not be reached), Review when no asset is confirmed exposed but some could not be assessed, Informational otherwise. With a CVE, conversation is measured on the CVE alone. Needs the asset inventory as JSON in InventoryJson. Conversation volume is a supporting signal, not proof of compromise.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: adfcb35b-3eed-4dcd-82d8-11dc09ea662a
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: &id001 []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 50}}'
+    type: start
+    task:
+      id: 13a1e406-a8ed-4e53-84ef-8b577899c7ec
+      version: -1
+      name: ''
+      description: ''
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '1'
+  '1':
+    id: '1'
+    taskid: e25602af-832d-4d4a-bf7e-0a5a52c3d186
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 220}}'
+    type: regular
+    task:
+      id: 121e57a3-5340-4df9-88d0-f247f32ee704
+      version: -1
+      name: Clear earlier results
+      description: Removes results of a previous run so values are not appended or mistaken for this run's.
+      script: DeleteContext
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      key:
+        simple: KOAT.Chatter,KOAT.Summary,KOAT.Inputs,KOAT.Exposure
+      subplaybook:
+        simple: auto
+  '2':
+    id: '2'
+    taskid: 81e63430-1f0c-4571-83ca-cdd01f6ca7a2
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 390}}'
+    type: regular
+    task:
+      id: 54117792-0e5b-4164-8521-ffa9eafba7dc
+      version: -1
+      name: Validate the inputs
+      description: 'Checks the required inputs are present and safe to put in a KOAT query: no quotes or backslashes, and a well-formed CVE ID.'
+      script: KOATCheckInputs
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      product:
+        simple: ${inputs.Product}
+      vendor:
+        simple: ${inputs.Vendor}
+      cve:
+        simple: ${inputs.CVE}
+      inventory_json:
+        simple: ${inputs.InventoryJson}
+      required:
+        simple: product,inventory_json
+  '3':
+    id: '3'
+    taskid: 73bcf735-162d-4f81-baf2-e8334e53c99e
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 560}}'
+    type: condition
+    task:
+      id: c70d9bbd-d0c7-4874-8e79-3a7d60f1a60a
+      version: -1
+      name: Are the inputs valid?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '4'
+      'yes':
+      - '5'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: KOAT.Inputs.Valid
+            iscontext: true
+          right:
+            value:
+              simple: 'true'
+  '4':
+    id: '4'
+    taskid: 07e4780f-74d1-4e3e-b786-77c248dfcb9f
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 730}}'
+    type: regular
+    task:
+      id: b522572a-b6dc-49eb-8cac-879823ae7d48
+      version: -1
+      name: Record the input problem
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '27'
+    scriptarguments:
+      value:
+        simple: 'KOAT - Exposure Check and Prioritization: ${KOAT.Inputs.Problem} Nothing was checked.'
+  '5':
+    id: '5'
+    taskid: 37071a24-c59d-455b-a70f-7873f39ff7bc
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 730}}'
+    type: regular
+    task:
+      id: 0cb74df5-3f8f-410b-b232-2fbe7afbdbe5
+      version: -1
+      name: Match product against the asset inventory
+      description: Finds assets of the product that are below the fixed build and, when set, have the triggering configuration.
+      script: KOATExposureMatch
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '6'
+    scriptarguments:
+      vendor:
+        simple: ${inputs.Vendor}
+      product:
+        simple: ${inputs.Product}
+      fixed_versions:
+        simple: ${inputs.FixedVersions}
+      precondition:
+        simple: ${inputs.Precondition}
+      inventory_json:
+        simple: ${inputs.InventoryJson}
+  '6':
+    id: '6'
+    taskid: 9a3568b8-101a-465e-8628-ac0ecee5c8c8
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 900}}'
+    type: condition
+    task:
+      id: a7b04e8b-e0ed-4a3a-9dc3-cc84116d109e
+      version: -1
+      name: Is CVE provided?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '7'
+      'yes':
+      - '12'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: inputs.CVE
+            iscontext: true
+  '7':
+    id: '7'
+    taskid: 0ea6ab8f-973f-4a05-a200-a4de3e6b069b
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1070}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: 7a057264-3e44-4044-b8e2-25dcf84f531e
+      version: -1
+      name: Check KOAT conversation volume and spike
+      description: Counts recent and baseline conversation in KOAT and classifies the change.
+      script: KOATMCP|||koat-chatter-check
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '8'
+    scriptarguments:
+      query:
+        simple: '"${inputs.Product}" AND (CVE OR zero-day OR exploit OR vulnerability OR patch)'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+      baseline_days:
+        simple: ${inputs.BaselineDays}
+      spike_threshold:
+        simple: ${inputs.SpikeThreshold}
+  '8':
+    id: '8'
+    taskid: a932ac30-2783-400a-8cbc-4c054c976f8f
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1240}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: 68d48807-2992-46e1-8a6b-2407391015f9
+      version: -1
+      name: Get KOAT context summary
+      description: What is being said, with source links. Can take a minute or more.
+      script: KOATMCP|||koat-context-summary
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '9'
+    scriptarguments:
+      query:
+        simple: '"${inputs.Product}" AND (CVE OR zero-day OR exploit OR vulnerability OR patch)'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+  '9':
+    id: '9'
+    taskid: 0da2599f-9f07-493e-855c-a7fcb9ee0030
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1410}}'
+    type: condition
+    task:
+      id: b5cb91d1-5b33-4776-aa8a-2e7ef071e922
+      version: -1
+      name: Did KOAT return a signal?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '11'
+      'yes':
+      - '10'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: KOAT.Chatter.Level
+            iscontext: true
+  '10':
+    id: '10'
+    taskid: 4f30068d-ead6-47f1-ac81-3b6e461b5b16
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1580}}'
+    type: regular
+    task:
+      id: 6389efea-a81d-43a5-9dfc-c6637509556c
+      version: -1
+      name: Record the KOAT signal
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '17'
+    scriptarguments:
+      value:
+        simple: 'KOAT conversation signal for ${inputs.Product}: level ${KOAT.Chatter.Level} (${KOAT.Chatter.RecentCount} recent vs ${KOAT.Chatter.BaselineCount} baseline documents, ${KOAT.Chatter.RatioText}). This is a supporting signal for prioritization, not a severity verdict.'
+  '11':
+    id: '11'
+    taskid: 63a294c3-2a7d-45f3-8069-1b8b07d42ef8
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": -30, "y": 1580}}'
+    type: regular
+    task:
+      id: 2b081b90-e823-4dac-bcc0-47a262f4cb3e
+      version: -1
+      name: Record that KOAT is unavailable
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '17'
+    scriptarguments:
+      value:
+        simple: KOAT could not return a conversation signal for ${inputs.Product} (the KOAT MCP integration is unreachable or returned an error). Treat the conversation as unknown, not as quiet.
+  '12':
+    id: '12'
+    taskid: b011af25-32c1-4b38-ad94-a7ffaaaab1c5
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1070}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: a25f029b-e029-44da-b398-834c2c942558
+      version: -1
+      name: Check KOAT conversation volume and spike
+      description: Counts recent and baseline conversation in KOAT and classifies the change.
+      script: KOATMCP|||koat-chatter-check
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '13'
+    scriptarguments:
+      query:
+        simple: '"${inputs.CVE}"'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+      baseline_days:
+        simple: ${inputs.BaselineDays}
+      spike_threshold:
+        simple: ${inputs.SpikeThreshold}
+  '13':
+    id: '13'
+    taskid: 9540f914-f767-4cb6-95db-f7ad14d05b19
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1240}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: 9e346b38-bdde-4fde-842f-cb1c68ac9744
+      version: -1
+      name: Get KOAT context summary
+      description: What is being said, with source links. Can take a minute or more.
+      script: KOATMCP|||koat-context-summary
+      type: regular
+      iscommand: true
+      brand: KOATMCP
+    nexttasks:
+      '#none#':
+      - '14'
+    scriptarguments:
+      query:
+        simple: '"${inputs.CVE}"'
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+  '14':
+    id: '14'
+    taskid: ee5a5fb4-b3c4-4a78-af31-f293aa8a1a9a
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1410}}'
+    type: condition
+    task:
+      id: 743b2bbe-4f5d-4382-b28d-0a8eb71d9eaf
+      version: -1
+      name: Did KOAT return a signal?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '16'
+      'yes':
+      - '15'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: KOAT.Chatter.Level
+            iscontext: true
+  '15':
+    id: '15'
+    taskid: 8fea5c98-69d2-40f6-b2c0-67e0d9ebd689
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 930, "y": 1580}}'
+    type: regular
+    task:
+      id: 8858fe15-3843-4003-a190-ac570cb27027
+      version: -1
+      name: Record the KOAT signal
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '17'
+    scriptarguments:
+      value:
+        simple: 'KOAT conversation signal for ${inputs.Product}: level ${KOAT.Chatter.Level} (${KOAT.Chatter.RecentCount} recent vs ${KOAT.Chatter.BaselineCount} baseline documents, ${KOAT.Chatter.RatioText}). This is a supporting signal for prioritization, not a severity verdict.'
+  '16':
+    id: '16'
+    taskid: 4971f6c5-0cab-4258-8396-ffd2457db555
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1580}}'
+    type: regular
+    task:
+      id: 14e564de-a1cb-4288-8d3a-e8f667440cf7
+      version: -1
+      name: Record that KOAT is unavailable
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '17'
+    scriptarguments:
+      value:
+        simple: KOAT could not return a conversation signal for ${inputs.Product} (the KOAT MCP integration is unreachable or returned an error). Treat the conversation as unknown, not as quiet.
+  '17':
+    id: '17'
+    taskid: 5e635637-b901-4677-b949-6e866f685b77
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 1750}}'
+    type: condition
+    task:
+      id: c9a0dc42-4809-40af-923a-f46b815354b9
+      version: -1
+      name: Any exposed assets?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '20'
+      'yes':
+      - '18'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: greaterThan
+          left:
+            value:
+              simple: KOAT.Exposure.ExposedCount
+            iscontext: true
+          right:
+            value:
+              simple: '0'
+  '18':
+    id: '18'
+    taskid: d00cbf38-c399-4df7-a012-4fa814dd66d6
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1920}}'
+    type: condition
+    task:
+      id: fbd9c6de-93d0-46fc-96b8-c9680a983e52
+      version: -1
+      name: Is the KOAT signal available?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '23'
+      'yes':
+      - '19'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: KOAT.Chatter.Level
+            iscontext: true
+  '19':
+    id: '19'
+    taskid: 7d9c2aa1-eee3-40ec-be00-22a9fb3b78e1
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 930, "y": 2090}}'
+    type: condition
+    task:
+      id: a9e369e7-527e-4f8f-ad1b-e398d80f2153
+      version: -1
+      name: Is KOAT conversation a spike?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '22'
+      'yes':
+      - '21'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: KOAT.Chatter.Level
+            iscontext: true
+          right:
+            value:
+              simple: Spike
+  '20':
+    id: '20'
+    taskid: 6d6e5f50-92a0-400c-90d7-822b31d20027
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1920}}'
+    type: condition
+    task:
+      id: 32db9164-b437-4f18-9de5-b7618f1ff904
+      version: -1
+      name: Any assets that need review?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '25'
+      'yes':
+      - '24'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: greaterThan
+          left:
+            value:
+              simple: KOAT.Exposure.ReviewCount
+            iscontext: true
+          right:
+            value:
+              simple: '0'
+  '21':
+    id: '21'
+    taskid: 85730869-68c5-43bd-b412-c62385df8713
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 2260}}'
+    type: regular
+    task:
+      id: d66ef45c-aa0d-44db-b093-d4664a60b57f
+      version: -1
+      name: 'Verdict: critical'
+      description: Exposed assets and a spike in conversation.
+      script: Set
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      key:
+        simple: KOAT.Exposure.Verdict
+      value:
+        simple: Critical
+  '22':
+    id: '22'
+    taskid: 75b83b09-36b5-4a91-bff6-7d717a21bb79
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 2260}}'
+    type: regular
+    task:
+      id: 6ded64ce-4660-4670-8b43-ac55680e283c
+      version: -1
+      name: 'Verdict: high'
+      description: Exposed assets.
+      script: Set
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      key:
+        simple: KOAT.Exposure.Verdict
+      value:
+        simple: High
+  '23':
+    id: '23'
+    taskid: 4199e1cf-676f-43b2-83b2-bba176a9d1b3
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 2090}}'
+    type: regular
+    task:
+      id: 54902eb2-2aa1-425f-940f-47a19115d7d2
+      version: -1
+      name: 'Verdict: high (koat signal unavailable)'
+      description: Exposed assets; KOAT could not be reached, so a spike could not be ruled out.
+      script: Set
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      key:
+        simple: KOAT.Exposure.Verdict
+      value:
+        simple: High (KOAT signal unavailable)
+  '24':
+    id: '24'
+    taskid: 4127884c-4d21-4766-9310-7674eb4a00a8
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 2090}}'
+    type: regular
+    task:
+      id: ef4d86c1-16b4-4003-aaf2-44c773b257c3
+      version: -1
+      name: 'Verdict: review'
+      description: No asset is confirmed exposed, but at least one could not be assessed.
+      script: Set
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      key:
+        simple: KOAT.Exposure.Verdict
+      value:
+        simple: Review
+  '25':
+    id: '25'
+    taskid: 7a6e6cb0-766d-4f67-8c08-64f9d3d0f79f
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": -30, "y": 2090}}'
+    type: regular
+    task:
+      id: 85d3da31-5bc9-4732-a810-d43923fe922e
+      version: -1
+      name: 'Verdict: informational'
+      description: No exposed assets and nothing left to review.
+      script: Set
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      key:
+        simple: KOAT.Exposure.Verdict
+      value:
+        simple: Informational
+  '26':
+    id: '26'
+    taskid: b3acfb9f-8c20-4ae1-b39b-f1d85ca8f43b
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 2430}}'
+    type: regular
+    task:
+      id: 75795c7b-4553-47dd-8c21-28a31be85172
+      version: -1
+      name: Record the verdict
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '27'
+    scriptarguments:
+      value:
+        simple: '${KOAT.Exposure.Verdict}: ${KOAT.Exposure.ExposedCount} exposed asset(s) (${KOAT.Exposure.InternetFacingExposed} internet facing), ${KOAT.Exposure.ReviewCount} to review, of ${KOAT.Exposure.Matched} matching. See the KOAT signal note above. Conversation volume is a supporting signal, not proof of compromise.'
+  '27':
+    id: '27'
+    taskid: 7b769dba-0188-4211-a34b-f26b41ec1805
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 2600}}'
+    type: title
+    task:
+      id: d7de2519-81e7-476b-ae08-2a120f9693bd
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+view: '{"linkLabelsPosition": {}, "paper": {"dimensions": {"height": 2750, "width": 1000, "x": 50, "y": 50}}}'
+inputs:
+- key: Product
+  value: {}
+  required: false
+  description: Product or appliance name, for example NetScaler. Required.
+  playbookInputQuery: null
+- key: Vendor
+  value: {}
+  required: false
+  description: Optional vendor name, for example Citrix. Narrows the asset match.
+  playbookInputQuery: null
+- key: CVE
+  value: {}
+  required: false
+  description: Optional CVE ID; when set, conversation about the CVE is measured instead of the product.
+  playbookInputQuery: null
+- key: FixedVersions
+  value: {}
+  required: false
+  description: Comma-separated fixed builds, one per branch, for example 14.1-73.41,13.1-64.28. Empty skips the version check.
+  playbookInputQuery: null
+- key: Precondition
+  value: {}
+  required: false
+  description: Optional asset field that must be true to be exposed, for example saml_configured.
+  playbookInputQuery: null
+- key: InventoryJson
+  value: {}
+  required: false
+  description: Required. JSON list of assets to check, for example from a CMDB export or a Cortex asset query. Each asset needs name, vendor or product, version and internet_facing, plus any Precondition field.
+  playbookInputQuery: null
+- key: LookbackDays
+  value:
+    simple: '3'
+  required: false
+  description: Recent window in days (1-31).
+  playbookInputQuery: null
+- key: BaselineDays
+  value:
+    simple: '14'
+  required: false
+  description: Baseline window in days before the recent window (1-31).
+  playbookInputQuery: null
+- key: SpikeThreshold
+  value:
+    simple: '3'
+  required: false
+  description: Recent/baseline daily-rate ratio above 1 at or above which the level is Spike.
+  playbookInputQuery: null
+outputs:
+- contextPath: KOAT.Chatter.Level
+  description: None, Normal, Elevated or Spike. Empty when KOAT could not be queried.
+  type: string
+- contextPath: KOAT.Chatter.SpikeRatio
+  description: Recent daily rate divided by baseline daily rate. Empty when there is no baseline.
+  type: number
+- contextPath: KOAT.Chatter.RatioText
+  description: Readable ratio, for example 3.2x baseline, or new topic, no baseline.
+  type: string
+- contextPath: KOAT.Chatter.RecentCount
+  description: Documents in the recent window.
+  type: number
+- contextPath: KOAT.Chatter.BaselineCount
+  description: Documents in the baseline window.
+  type: number
+- contextPath: KOAT.Summary.Text
+  description: What is being said, as markdown with source links. Untrusted text from the web.
+  type: string
+- contextPath: KOAT.Inputs.Valid
+  description: true when the required inputs are present and safe to query.
+  type: string
+- contextPath: KOAT.Inputs.Problem
+  description: What is wrong with the inputs, when they are not valid.
+  type: string
+- contextPath: KOAT.Exposure.Matched
+  description: Assets matching the product.
+  type: number
+- contextPath: KOAT.Exposure.ExposedCount
+  description: Exposed assets.
+  type: number
+- contextPath: KOAT.Exposure.ReviewCount
+  description: Assets that could not be assessed (no fixed build for their branch, or the precondition field is missing).
+  type: number
+- contextPath: KOAT.Exposure.InternetFacingExposed
+  description: Exposed internet-facing assets.
+  type: number
+- contextPath: KOAT.Exposure.Assets
+  description: Matching assets with status and reason.
+  type: unknown
+- contextPath: KOAT.Exposure.Verdict
+  description: Critical, High, High (KOAT signal unavailable), Review or Informational.
+  type: string
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
