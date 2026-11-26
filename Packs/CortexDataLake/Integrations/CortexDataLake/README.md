@@ -13,7 +13,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 
 1. Go to the [HUB](https://apps.paloaltonetworks.com/apps) and log in using your Palo Alto Networks credentials.
 2. Under the `Cortex XSOAR` app, select the relevant instance. If you don't have an active `Cortex XSOAR` app, check out the Hub [Docs site](https://docs.paloaltonetworks.com/hub/hub-getting-started/get-started) to learn about app activation.
-3. Once the page loads, if required, insert the `license ID` and the `Customer Name` in the required fields and complete the authentication process in order to get the **Registration ID**, **Encryption Key**, and either **Authentication Token** or **Client Secret**.
+3. Once the page loads, if required, insert the `license ID` and the `Customer Name` in the required fields and complete the authentication process in order to get the **Registration ID**, **Encryption Key**, and either a **Client Secret** or an **Authentication Token** (see [Authentication Methods](#authentication-methods)).
     * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
     * To get the `Customer Name`, Go to **Settings** \> **ABOUT** \> **License**.
 4. Depending on your tenant, navigate to either of the following:
@@ -25,7 +25,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Registration ID**: From the authentication process.
         * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
     * **Encryption Key**: From the authentication process.
-    * **Authentication Token** OR **Client Secret**: From the authentication process.
+    * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.
@@ -36,10 +36,25 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Subtype of events to fetch (Firewall)**: Select from all, attack, url, virus, spyware, vulnerability, file, scan, flood, packet, resource, data, url-content, wildfire, extpcap, wildfire-virus, http-hdr-insert, http-hdr, email-hdr, spyware-dns, spyware-wildfire-dns, spyware-wpc-dns, spyware-custom-dns, spyware-cloud-dns, spyware-raven, spyware-wildfire-raven, spyware-wpc-raven, wpc-virus, or sctp.
 7. Click **Test** to validate the credentials and connection.
 
+### Authentication Methods
+
+The integration supports two authentication methods. The method is selected by the secret you configure: provide either a **Client Secret** or an **Authentication Token**, but not both.
+
+| Method | Parameters | Status |
+|---|---|---|
+| Cortex Gateway | **Registration ID**, **Encryption Key**, **Client Secret** | Recommended |
+| OProxy | **Registration ID**, **Encryption Key**, **Authentication Token** | Deprecated |
+
+* The authentication process in the HUB provides either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the value you received.
+* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new authentication items.
+* Changing the authentication method of an existing instance (for example, replacing an **Authentication Token** with a **Client Secret**) triggers a new authentication. The previously cached access token is not reused.
+
 In order for the integration to work, the following domains need to be accessible:
 
-* `*.paloaltonetworks.com`
-* `oproxy.demisto.ninja`
+* `*.paloaltonetworks.com`, including the Cortex Gateway token retrieval domains:
+  * `cortex-gateway.paloaltonetworks.com`
+  * `cortex-gateway-federal.paloaltonetworks.com` (FedRAMP tenants)
+* `oproxy.demisto.ninja` (OProxy authentication only)
 
 ## Fetched Incidents Data
 
@@ -73,6 +88,15 @@ The integration will re-attempt authentication if the command was called under t
 3. After that, every 60 minutes.
 
 To try authenticating again, run the 'cdl-reset-authentication-timeout' command and retry.
+
+## Cortex Gateway Authentication Troubleshooting
+
+The following applies to instances configured with a **Client Secret**:
+
+* **Rate limit exceeded (HTTP 429)**: The Cortex Gateway allows up to 60 token requests per minute for each **Registration ID**. Wait a minute and retry.
+* **Authentication failed (HTTP 401)**: Make sure the **Registration ID**, **Encryption Key**, and **Client Secret** were copied correctly and come from the same authentication process.
+* **Clock skew**: Token requests are time-stamped. Make sure the clock of the machine running the integration is within 5 minutes of the current time.
+* **Invalid Encryption Key**: Use the **Encryption Key** exactly as provided by the authentication process, without modifying it.
 
 ---
 
