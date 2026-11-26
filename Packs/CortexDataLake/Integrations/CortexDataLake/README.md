@@ -16,7 +16,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 3. Once the page loads, if required, insert the `license ID` and the `Customer Name` in the required fields and complete the authentication process in order to get the **Registration ID**, **Encryption Key**, and either **Authentication Token** or **Client Secret**.
     * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
     * To get the `Customer Name`, Go to **Settings** \> **ABOUT** \> **License**.
-4. Deppending on your tenant, navigate to either of the following:
+4. Depending on your tenant, navigate to either of the following:
     * Cortex Agentix: **Settings** > **Data Collection** > **Data Sources & Integrations**.
     * Cortex XSOAR: **Settings** > **Integrations** > **Instances**.
 5. Search for Strata Logging Service.
