@@ -59,19 +59,17 @@ filter api_object_type ~= "ApiEvent|APIEvent" // ApiEvent
         ),
     xdm.intermediate.identity.identifier = ConnectedAppId,
     xdm.intermediate.identity.identity_type = if(ConnectedAppId != null, XDM_CONST.IDENTITY_TYPE_APPLICATION),
-    xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
+    xdm.event.outcome = if(
+        OperationStatus = "Failure" or PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
+        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
+        XDM_CONST.OUTCOME_SUCCESS),
     xdm.target.resource.id = Query,
     xdm.target.resource.name = Query,
     xdm.source.user_agent = UserAgent,
     xdm.source.ipv4 = if(is_ipv4(SourceIp), SourceIp, ""),
     xdm.source.ipv6 = if(is_ipv6(SourceIp), SourceIp, ""),
     xdm.source.cloud.service = if(Client = "Unknown", null, Client),
-    xdm.source.host.os = if(Platform = "Unknown", null, Platform)
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
-        OperationStatus = "Failure" or PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
-        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
-        XDM_CONST.OUTCOME_SUCCESS),
+    xdm.source.host.os = if(Platform = "Unknown", null, Platform),
     xdm.network.rule = PolicyId,
     xdm.event.operation_sub_type = PolicyOutcome,
     xdm.network.session_id = SessionKey;
@@ -207,7 +205,10 @@ filter api_object_type ~= "ReportEventStream"
     xdm.source.user.full_domain_name = arrayindex(get_Username,1),
     xdm.source.identity.full_domain_name = arrayindex(get_Username,1),
     xdm.auth.privilege_level = XDM_CONST.PRIVILEGE_LEVEL_USER,
-    xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
+    xdm.event.outcome = if(
+        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
+        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
+        XDM_CONST.OUTCOME_SUCCESS),
     xdm.target.resource.id = ReportId,
     xdm.target.resource.name = Name,
     xdm.event.operation = XDM_CONST.OPERATION_TYPE_READ,
@@ -215,12 +216,7 @@ filter api_object_type ~= "ReportEventStream"
     xdm.source.ipv6 = if(is_ipv6(SourceIp), SourceIp, ""),
     xdm.source.user.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
     xdm.source.identity.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
-    xdm.target.file.file_type = ExportFileFormat
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
-        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
-        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
-        XDM_CONST.OUTCOME_SUCCESS),
+    xdm.target.file.file_type = ExportFileFormat,
     xdm.event.operation_sub_type = Operation,
     xdm.network.rule = PolicyId,
     xdm.network.session_id = SessionKey;
@@ -462,16 +458,12 @@ filter api_object_type ~= "ApiAnomalyEvent"
     xdm.source.identity.full_domain_name = arrayindex(get_Username,1),
     xdm.auth.privilege_level = XDM_CONST.PRIVILEGE_LEVEL_USER,
     xdm.event.outcome = if(
-        PolicyOutcome IN("Error", "ExemptNoAction", "MeteringBlock"), XDM_CONST.OUTCOME_FAILED,
-        XDM_CONST.OUTCOME_UNKNOWN),
-    xdm.event.outcome_reason = PolicyOutcome,
-    xdm.target.resource.id = Uri,
-    xdm.target.resource.name = Uri
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
         PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
         PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
         XDM_CONST.OUTCOME_SUCCESS),
+    xdm.event.outcome_reason = PolicyOutcome,
+    xdm.target.resource.id = Uri,
+    xdm.target.resource.name = Uri,
     xdm.event.operation = "OTHER",
     xdm.event.operation_sub_type = Operation,
     xdm.source.user_agent = UserAgent,
@@ -502,16 +494,12 @@ filter api_object_type ~= "ReportAnomalyEvent"
     xdm.source.identity.full_domain_name = arrayindex(get_Username,1),
     xdm.auth.privilege_level = XDM_CONST.PRIVILEGE_LEVEL_USER,
     xdm.event.outcome = if(
-        PolicyOutcome IN("Error", "ExemptNoAction", "MeteringBlock"), XDM_CONST.OUTCOME_FAILED,
-        XDM_CONST.OUTCOME_UNKNOWN),
-    xdm.event.outcome_reason = PolicyOutcome,
-    xdm.target.resource.id = Report,
-    xdm.target.resource.name = Report
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
         PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
         PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
         XDM_CONST.OUTCOME_SUCCESS),
+    xdm.event.outcome_reason = PolicyOutcome,
+    xdm.target.resource.id = Report,
+    xdm.target.resource.name = Report,
     xdm.event.operation = "OTHER",
     xdm.source.ipv4 = if(is_ipv4(SourceIp), SourceIp, ""),
     xdm.source.ipv6 = if(is_ipv6(SourceIp), SourceIp, ""),
@@ -556,7 +544,8 @@ filter api_object_type ~= "SessionHijackingEvent"
     xdm.intermediate.user_agent = PreviousUserAgent,
     xdm.auth.privilege_level = XDM_CONST.PRIVILEGE_LEVEL_USER,
     xdm.event.outcome = if(
-        PolicyOutcome IN("Error", "ExemptNoAction", "MeteringBlock"), XDM_CONST.OUTCOME_FAILED,
+        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
+        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
         XDM_CONST.OUTCOME_SUCCESS),
     xdm.event.outcome_reason = PolicyOutcome,
     xdm.target.resource.id = UserId,
@@ -565,12 +554,7 @@ filter api_object_type ~= "SessionHijackingEvent"
     xdm.source.ipv4 = if(is_ipv4(CurrentIp), CurrentIp, ""),
     xdm.source.ipv6 = if(is_ipv6(CurrentIp), CurrentIp, ""),
     xdm.intermediate.ipv4 = if(is_ipv4(SourceIp), SourceIp, ""),
-    xdm.intermediate.ipv6 = if(is_ipv6(SourceIp), SourceIp, "")
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
-        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
-        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
-        XDM_CONST.OUTCOME_SUCCESS),
+    xdm.intermediate.ipv6 = if(is_ipv6(SourceIp), SourceIp, ""),
     xdm.intermediate.user.scope = XDM_CONST.SCOPE_TYPE_SAAS,
     xdm.intermediate.identity.scope = XDM_CONST.SCOPE_TYPE_SAAS,
     xdm.network.rule = PolicyId,
@@ -740,19 +724,14 @@ filter api_object_type ~= "GuestUserAnomalyEvent"
     xdm.source.identity.full_domain_name = arrayindex(get_Username,1),
     xdm.auth.privilege_level = XDM_CONST.PRIVILEGE_LEVEL_USER,
     xdm.event.outcome = if(
-        PolicyOutcome IN("*Error*", "*Block*", "*NoAction*"), XDM_CONST.OUTCOME_FAILED,
-        PolicyOutcome = "Notified", XDM_CONST.OUTCOME_SUCCESS,
-        XDM_CONST.OUTCOME_UNKNOWN),
+        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
+        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
+        XDM_CONST.OUTCOME_SUCCESS),
     xdm.event.operation_sub_type = PolicyOutcome,
     xdm.event.outcome_reason = Summary,
     xdm.event.description = Summary,
     xdm.target.resource.id = SoqlCommands,
-    xdm.target.resource.name = SoqlCommands
-    | alter //XDM mapping - event outcome
-    xdm.event.outcome = if(
-        PolicyOutcome IN("Block", "Error", "MeteringBlock", "EndSession", "FailedInvalidPassword", "FailedPasswordLockout", "TwoFADenied", "TwoFAFailedGeneralError", "TwoFAFailedInvalidCode", "TwoFAFailedTooManyAttempts", "TwoFAReportedDenied"), XDM_CONST.OUTCOME_FAILED,
-        PolicyOutcome IN("StepUpInitiated", "TwoFAInitiated", "TwoFAInProgress", "TwoFARecoverableError"), XDM_CONST.OUTCOME_PARTIAL,
-        XDM_CONST.OUTCOME_SUCCESS),
+    xdm.target.resource.name = SoqlCommands,
     xdm.event.operation = "OTHER",
     xdm.source.user_agent = UserAgent,
     xdm.source.ipv4 = if(is_ipv4(SourceIp), SourceIp, ""),
