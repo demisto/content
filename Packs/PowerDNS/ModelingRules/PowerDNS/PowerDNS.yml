@@ -1,6 +1,6 @@
 fromversion: 8.15.0
-id: PowerdnsPowerdns_ModelingRule
-name: PowerdnsPowerdns Modeling Rule
+id: PowerDNS_ModelingRule
+name: PowerDNS Modeling Rule
 rules: ''
 schema: ''
 tags: ''
