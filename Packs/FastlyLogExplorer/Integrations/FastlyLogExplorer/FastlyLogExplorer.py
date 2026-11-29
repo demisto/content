@@ -130,6 +130,11 @@ def can_send_events() -> bool:
     return is_xsiam() or is_platform()
 
 
+def as_utc(value: datetime) -> datetime:
+    """Return the datetime as UTC. `arg_to_datetime` returns a naive datetime, already in UTC, for relative input."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def to_request_time(value: str) -> str:
     """Convert an ISO 8601 or relative time input to the RFC3339 UTC format the API expects.
 
@@ -137,7 +142,7 @@ def to_request_time(value: str) -> str:
         ValueError: If the value cannot be parsed as a time.
     """
     parsed = arg_to_datetime(value, required=True)
-    return cast(datetime, parsed).astimezone(UTC).strftime(REQUEST_TIME_FORMAT)
+    return as_utc(cast(datetime, parsed)).strftime(REQUEST_TIME_FORMAT)
 
 
 class FastlyLogExplorerLastRun(ContentBaseModel):
@@ -223,7 +228,7 @@ def format_as_events(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raw_time = event.get(RECORD_TIME_FIELD)
         parsed_time = arg_to_datetime(raw_time) if raw_time else None
         if parsed_time:
-            event[EVENT_TIME_KEY] = parsed_time.astimezone(UTC).strftime(EVENT_TIME_FORMAT)
+            event[EVENT_TIME_KEY] = as_utc(parsed_time).strftime(EVENT_TIME_FORMAT)
         else:
             demisto.debug(f"[Fetch] A record has no valid '{RECORD_TIME_FIELD}' field; sending it without '{EVENT_TIME_KEY}'.")
         event[SOURCE_LOG_TYPE_KEY] = SOURCE_LOG_TYPE
