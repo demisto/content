@@ -5,7 +5,7 @@ from pathlib import Path
 import demistomock as demisto
 import pytest
 from CommonServerPython import *
-from ParseEmailFilesV2 import data_to_md, extract_file_info, main, parse_nesting_level, remove_root_attachment_disposition
+from ParseEmailFilesV2 import data_to_md, main, parse_nesting_level, remove_root_attachment_disposition
 from pytest_mock import MockerFixture
 
 TEST_DATA_DIR = Path(__file__).parent / "test_data"
@@ -302,59 +302,35 @@ def mock_dt_for_file(file_type: str, file_info: str):
     return dt
 
 
-@pytest.mark.parametrize(
-    "file_type, file_info, expected_file_type",
-    [
-        (
-            "ASCII text, with very long lines, with CRLF line terminators",
-            "message/rfc822",
-            "message/rfc822",
-        ),
-        ("Unicode text, UTF-8 text", "message/rfc822", "message/rfc822"),
-        ("CDFV2 Microsoft Outlook Message", "message/rfc822", "CDFV2 Microsoft Outlook Message"),
-        ("ASCII text", "text/plain", "ASCII text"),
-    ],
-)
-def test_extract_file_info_generic_text_with_rfc822_info(mocker, file_type, file_info, expected_file_type):
-    """
-    Given:
-        - A file whose libmagic type (File.Type) and platform info (File.Info) differ
-    When:
-        - running extract_file_info
-    Then:
-        - Ensure File.Info is used only when File.Type is generic text and File.Info is rfc822
-    """
-    mocker.patch.object(demisto, "executeCommand", side_effect=exec_command_for_file("headers_only_no_content_type.eml"))
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", side_effect=mock_dt_for_file(file_type, file_info))
-
-    result_file_type, _, _ = extract_file_info("test")
-
-    assert result_file_type == expected_file_type
-
-
-def test_headers_only_no_content_type_file(mocker):
+@pytest.mark.parametrize("padding", ["", "A", "AA", "AAA"])
+def test_headers_only_no_content_type_file(mocker, tmp_path, padding):
     """
     Given:
         - A headers-only eml with no Content-Type (e.g. a Microsoft Teams meeting submission report),
-          detected as ASCII text but with an rfc822 File.Info.
-          Its base64-alphabet character count is not a multiple of 4.
+          detected as ASCII text with a text/plain File.Info, so it goes through the parser's ascii text path.
+          It is padded so its base64-alphabet character count covers every remainder mod 4.
     When:
         - run the ParseEmailFilesV2 script
     Then:
-        - Ensure it was parsed successfully instead of failing on base64 decoding
+        - Ensure it was parsed successfully regardless of the character count
     """
-    mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
-    mocker.patch.object(
-        demisto,
-        "executeCommand",
-        side_effect=exec_command_for_file("headers_only_no_content_type.eml", file_name="Submission.eml"),
+    file_path = tmp_path / "headers_only.eml"
+    file_path.write_bytes(
+        (TEST_DATA_DIR / "headers_only_no_content_type.eml").read_bytes() + f"X-Padding: {padding}\r\n".encode()
     )
+
+    def execute_command(name, args=None):
+        if name == "getFilePath":
+            return [{"Type": entryTypes["note"], "Contents": {"path": str(file_path), "name": "Submission.eml"}}]
+        raise ValueError(f"Unimplemented command called: {name}")
+
+    mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
+    mocker.patch.object(demisto, "executeCommand", side_effect=execute_command)
     mocker.patch.object(demisto, "context")
     mocker.patch.object(
         demisto,
         "dt",
-        side_effect=mock_dt_for_file("ASCII text, with CRLF line terminators", "message/rfc822"),
+        side_effect=mock_dt_for_file("ASCII text, with CRLF line terminators", "text/plain"),
     )
     mocker.patch.object(demisto, "results")
     main()
