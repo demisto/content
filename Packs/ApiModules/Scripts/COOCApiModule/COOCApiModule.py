@@ -42,7 +42,7 @@ class ErrorType(str):
 
 class Capability(str):
     AUTOMATION = "AUTOMATION"
-    CSPM_REMEDIATION = "CSPM_remediation"
+    CSPM_REMEDIATION = "CSPM"
 
 
 class HealthCheckError:
@@ -90,7 +90,7 @@ class HealthCheck:
     def error(self, error: HealthCheckError | list[HealthCheckError]) -> None:
         """Adds a health check error or list of errors to the results.
 
-        Each added error is stamped with the capability of the health check (AUTOMATION or CSPM_remediation).
+        Each added error is stamped with the capability of the health check (AUTOMATION or CSPM).
 
         Args:
             error (HealthCheckError | list[HealthCheckError]): The error(s) to add to the results.

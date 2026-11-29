@@ -325,7 +325,7 @@ def test_get_is_all_commands_allowed(mocker, calling_context, expected):
     assert get_is_all_commands_allowed() is expected
 
 
-@pytest.mark.parametrize("is_all_commands_allowed, expected_capability", [(True, "AUTOMATION"), (False, "CSPM_remediation")])
+@pytest.mark.parametrize("is_all_commands_allowed, expected_capability", [(True, "AUTOMATION"), (False, "CSPM")])
 def test_get_health_check_capability(is_all_commands_allowed, expected_capability):
     """
     Given: An account granted either full permissions or only the CSPM Remediation permission set.
@@ -339,9 +339,9 @@ def test_get_health_check_capability(is_all_commands_allowed, expected_capabilit
 
 def test_health_check_error_stamps_capability():
     """
-    Given: A HealthCheck created with the CSPM_remediation capability.
+    Given: A HealthCheck created with the CSPM capability.
     When: Single errors and lists of errors are added.
-    Then: Every added error is reported with the CSPM_remediation capability.
+    Then: Every added error is reported with the CSPM capability.
     """
     from COOCApiModule import Capability, HealthCheck
 
@@ -634,8 +634,8 @@ def test_run_health_check_reports_capability(mocker):
     """
     Given: A connector whose account is granted only the CSPM Remediation permission set,
            and a health check function that returns an error.
-    When: run_health_check_for_accounts is called with the CSPM_remediation capability.
-    Then: The returned error entry reports the CSPM_remediation capability.
+    When: run_health_check_for_accounts is called with the CSPM capability.
+    Then: The returned error entry reports the CSPM capability.
     """
     from COOCApiModule import Capability, run_health_check_for_accounts
 
