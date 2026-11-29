@@ -52,7 +52,7 @@ configuration:
   - Good
   - Suspicious
   - Bad
-  additionalinfo: The reputation with which indicators from this integration instance will be marked.
+  additionalinfo: Indicators from this integration instance will be marked with this reputation
   required: false
 - name: feedReliability
   display: Source Reliability
@@ -67,7 +67,7 @@ configuration:
   - D - Not usually reliable
   - E - Unreliable
   - F - Reliability cannot be judged
-  additionalinfo: The reliability of the source providing the intelligence data.
+  additionalinfo: Reliability of the source providing the intelligence data
 - name: tlp_color
   display: Traffic Light Protocol Color
   type: 15

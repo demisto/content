@@ -11,7 +11,6 @@ For more information, see <https://netapi.com/compromised-urls/> and <https://ne
 
 ## Configure NetAPI Feed in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | List | The NetAPI list this instance fetches. To fetch more than one list, configure one instance per list. | True |
@@ -19,8 +18,8 @@ For more information, see <https://netapi.com/compromised-urls/> and <https://ne
 | Trust any certificate (not secure) |  | False |
 | Use system proxy settings |  | False |
 | Fetch indicators |  | False |
-| Indicator Reputation | The reputation with which indicators from this integration instance will be marked. | False |
-| Source Reliability | The reliability of the source providing the intelligence data. | True |
+| Indicator Reputation | Indicators from this integration instance will be marked with this reputation | False |
+| Source Reliability | Reliability of the source providing the intelligence data | True |
 | Traffic Light Protocol Color | The Traffic Light Protocol \(TLP\) designation to apply to indicators fetched from the feed. | False |
 | Indicator Expiration Method | The method to be used to expire indicators from this feed. Default: Sudden death, an indicator expires when it leaves the list. | False |
 | Feed Fetch Interval | NetAPI rebuilds the lists every hour. Unchanged lists are not downloaded again. | False |
@@ -45,7 +44,7 @@ Gets indicators from the feed.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | The maximum number of results to return. Default is 50. | Optional | 
+| limit | The maximum number of results to return. Default is 50. | Optional |
 
 #### Context Output
 
@@ -58,6 +57,7 @@ There is no context output for this command.
 #### Human Readable Output
 
 >### Indicators
+>
 >|value|type|fields|
 >|---|---|---|
 >| 1gogetrichrightnow.com | Domain | threattypes: {'threatcategory': 'Malware'}<br>description: NetAPI threat type: sinkhole-ns. Evidence: ns sc-a.sinkhole.shadowserver.org<br>firstseenbysource: 2019-12-18T00:00:00Z<br>lastseenbysource: 2026-11-23T00:00:00Z<br>tags: netapi<br>trafficlightprotocol: WHITE |

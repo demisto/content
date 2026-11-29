@@ -174,7 +174,7 @@ def test_content_lines_bom_crlf_and_new_column():
         "\ufeffip,first_seen,last_seen,category,top_threat,threats,country,asn,as_name,sensors,score\r\n"
         "5.6.7.8,2026-11-20T05:51:56Z,2026-11-24T05:54:26Z,A,rdp-bruteforce,rdp-bruteforce,"
         'PL,5617,"Orange Polska \u0105\u017a",3,9\r\n'
-    ).encode("utf-8")
+    ).encode()
     indicators = list(iter_indicators(content_lines(content), LIST_IPS, PARAMS, False))
     assert [indicator["value"] for indicator in indicators] == ["5.6.7.8"]
     assert indicators[0]["fields"]["asowner"] == "Orange Polska \u0105\u017a"
@@ -296,7 +296,7 @@ def test_fetch_indicators_without_header(mocker):
     set_last_run.assert_not_called()
 
 
-def test_fetch_indicators_http_error(mocker):
+def test_fetch_indicators_http_error(mocker, capfd):
     """
     Given: an HTTP 404 answer.
     When: indicators are fetched.
@@ -305,7 +305,8 @@ def test_fetch_indicators_http_error(mocker):
     mocker.patch.object(demisto, "getLastRun", return_value={})
     set_last_run = mocker.patch.object(demisto, "setLastRun")
     create_indicators = mocker.patch.object(demisto, "createIndicators")
-    with respx.mock:
+    # ContentClient prints its error log line to stdout, which the content conftest does not allow.
+    with capfd.disabled(), respx.mock:
         mock_list(httpx.Response(404, content=b"not found"))
         with pytest.raises(DemistoException):
             fetch_indicators_command(make_client(), LIST_DOMAINS, PARAMS)

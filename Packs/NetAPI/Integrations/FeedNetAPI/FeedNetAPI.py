@@ -6,7 +6,7 @@ import csv
 import re
 import traceback
 from collections.abc import Iterable, Iterator
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from itertools import islice
 
 import httpx
@@ -209,7 +209,7 @@ def build_last_run(response: httpx.Response, list_name: str) -> dict:
     last_modified = response.headers.get("Last-Modified")
     if not etag and not last_modified:
         return {}
-    last_updated = datetime.now(timezone.utc).strftime(DATE_FORMAT)
+    last_updated = datetime.now(UTC).strftime(DATE_FORMAT)
     return {"list": list_name, "etag": etag, "last_modified": last_modified, "last_updated": last_updated}
 
 
