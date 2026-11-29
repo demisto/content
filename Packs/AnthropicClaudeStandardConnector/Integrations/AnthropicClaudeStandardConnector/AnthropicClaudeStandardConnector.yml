@@ -95,6 +95,15 @@ configuration:
   type: 0
   section: Collect
   additionalinfo: The default Organization UUID to use for compliance commands that accept an org_uuid argument. The command argument overrides this value when you provide it.
+- display: Fetch events
+  name: isFetchEvents
+  required: false
+  type: 8
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 - display: Activity types
   name: activity_types
   required: false
@@ -111,6 +120,17 @@ configuration:
   advanced: true
   defaultvalue: '50000'
   additionalinfo: The maximum number of events to fetch per cycle.
+  supportedModules:
+  - xsiam
+- defaultvalue: '1'
+  display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  section: Collect
+  advanced: true
+  required: false
+  hidden:
+  - xsoar
   supportedModules:
   - xsiam
 description: The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
@@ -565,4 +585,5 @@ fromversion: 8.15.0
 tests:
 - No tests
 marketplaces:
+- marketplacev2
 - platform
