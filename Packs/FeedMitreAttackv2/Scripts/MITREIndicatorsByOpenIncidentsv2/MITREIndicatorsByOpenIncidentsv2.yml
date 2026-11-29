@@ -3,6 +3,10 @@ args:
   name: to
 - description: The start date for searching indicators. Supports ISO 8601 dates, epoch, or relative dates (e.g., "30 days ago").
   name: from
+- description: The widget type requesting the data (for example, pie, column, line, table, or number). Set automatically by the widget. Determines the output format.
+  name: widgetType
+- description: The maximum number of techniques to show in chart widgets. Set automatically by the widget. Default is 10.
+  name: size
 comment: This is a widget script returning MITRE indicators information for top indicators shown in incidents.
 commonfields:
   id: MITREIndicatorsByOpenIncidentsV2
