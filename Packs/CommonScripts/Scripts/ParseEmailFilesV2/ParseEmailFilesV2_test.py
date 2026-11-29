@@ -5,7 +5,7 @@ from pathlib import Path
 import demistomock as demisto
 import pytest
 from CommonServerPython import *
-from ParseEmailFilesV2 import data_to_md, main, parse_nesting_level, remove_root_attachment_disposition
+from ParseEmailFilesV2 import data_to_md, extract_file_info, main, parse_nesting_level, remove_root_attachment_disposition
 from pytest_mock import MockerFixture
 
 TEST_DATA_DIR = Path(__file__).parent / "test_data"
@@ -291,6 +291,77 @@ def test_no_content_type_file(mocker):
     assert len(results) == 1
     assert results[0]["Type"] == entryTypes["note"]
     assert results[0]["EntryContext"]["Email"]["Subject"] == "No content type"
+
+
+def mock_dt_for_file(file_type: str, file_info: str):
+    """Return a demisto.dt side effect that returns different values for File.Type and File.Info."""
+
+    def dt(context, query):
+        return [file_info] if query.endswith(".Info") else [file_type]
+
+    return dt
+
+
+@pytest.mark.parametrize(
+    "file_type, file_info, expected_file_type",
+    [
+        (
+            "ASCII text, with very long lines, with CRLF line terminators",
+            "message/rfc822",
+            "message/rfc822",
+        ),
+        ("Unicode text, UTF-8 text", "message/rfc822", "message/rfc822"),
+        ("CDFV2 Microsoft Outlook Message", "message/rfc822", "CDFV2 Microsoft Outlook Message"),
+        ("ASCII text", "text/plain", "ASCII text"),
+    ],
+)
+def test_extract_file_info_generic_text_with_rfc822_info(mocker, file_type, file_info, expected_file_type):
+    """
+    Given:
+        - A file whose libmagic type (File.Type) and platform info (File.Info) differ
+    When:
+        - running extract_file_info
+    Then:
+        - Ensure File.Info is used only when File.Type is generic text and File.Info is rfc822
+    """
+    mocker.patch.object(demisto, "executeCommand", side_effect=exec_command_for_file("headers_only_no_content_type.eml"))
+    mocker.patch.object(demisto, "context")
+    mocker.patch.object(demisto, "dt", side_effect=mock_dt_for_file(file_type, file_info))
+
+    result_file_type, _, _ = extract_file_info("test")
+
+    assert result_file_type == expected_file_type
+
+
+def test_headers_only_no_content_type_file(mocker):
+    """
+    Given:
+        - A headers-only eml with no Content-Type (e.g. a Microsoft Teams meeting submission report),
+          detected as ASCII text but with an rfc822 File.Info.
+          Its base64-alphabet character count is not a multiple of 4.
+    When:
+        - run the ParseEmailFilesV2 script
+    Then:
+        - Ensure it was parsed successfully instead of failing on base64 decoding
+    """
+    mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
+    mocker.patch.object(
+        demisto,
+        "executeCommand",
+        side_effect=exec_command_for_file("headers_only_no_content_type.eml", file_name="Submission.eml"),
+    )
+    mocker.patch.object(demisto, "context")
+    mocker.patch.object(
+        demisto,
+        "dt",
+        side_effect=mock_dt_for_file("ASCII text, with CRLF line terminators", "message/rfc822"),
+    )
+    mocker.patch.object(demisto, "results")
+    main()
+    results = demisto.results.call_args[0]
+    assert len(results) == 1
+    assert results[0]["Type"] == entryTypes["note"]
+    assert results[0]["EntryContext"]["Email"]["HeadersMap"]["X-MS-Exchange-Antispam-SubmissionContentType"] == "TeamsMeeting"
 
 
 def test_no_content_file(mocker):

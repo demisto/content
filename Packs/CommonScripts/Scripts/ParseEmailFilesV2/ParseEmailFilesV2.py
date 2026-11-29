@@ -211,6 +211,15 @@ def extract_file_info(entry_id: str) -> tuple:
             demisto.debug(f"Detected EML file misclassified as text ({file_type}). Forcing RFC822 parsing.")
             file_type = "RFC 822 mail text"
 
+        if (
+            file_info
+            and "rfc822" in file_info.lower()
+            and file_type
+            and ("ascii text" in file_type.lower() or "unicode text" in file_type.lower())
+        ):
+            demisto.debug(f"{file_type=} is generic text but {file_info=}, using file_info")
+            file_type = file_info
+
     except Exception as ex:
         return_error(
             "Failed to load file entry with entry id: {}. Error: {}".format(
