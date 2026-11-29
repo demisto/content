@@ -25,8 +25,7 @@ Integration for fetching Alerts and Audit Logs from the KOI API.
 # Constants and helpers
 # =================================
 INTEGRATION_NAME = "KOI"
-# Keep in step with pack_metadata.json currentVersion: KOI reads it to tell this pack's traffic and version apart.
-USER_AGENT = "Koi-Cortex-XSIAM/1.3.0"
+USER_AGENT = f"Koi-Cortex-XSIAM/{get_pack_version() or 'unknown'}"
 
 
 class ApiPaths:
@@ -1052,6 +1051,7 @@ def test_module(client: Client) -> str:
             )
     except Exception as error:
         demisto.debug(f"[Test Module] Failed: {error!s}")
+        demisto.debug(traceback.format_exc())
         if is_auth_error(error):
             return "Authorization Error: Verify your API Key."
         raise
@@ -1174,23 +1174,23 @@ def _fetch_single_log_type(
     stored_cursor = last_run.get(cursor_key)
     cursor: str | None = stored_cursor if isinstance(stored_cursor, str) and stored_cursor else None
 
-    # State written by versions before cursor paging: start once from its timestamp and drop the
-    # events it already sent at that timestamp. After the first page the cursor takes over.
+    # State written by versions before cursor paging: start once from its timestamp and drop, on every
+    # page of this cycle, the events it already sent at that timestamp. Then the cursor takes over.
     legacy_ids: list[str] = []
     created_after: str | None = None
-    if not cursor:
-        legacy_timestamp = last_run.get(f"last_fetch_{log_type.type_string}")
-        created_after = get_formatted_utc_time(
-            legacy_timestamp if isinstance(legacy_timestamp, str) else Config.DEFAULT_FROM_TIME
-        )
-        raw_ids = last_run.get(f"previous_ids_{log_type.type_string}")
-        legacy_ids = raw_ids if isinstance(raw_ids, list) else []
-        if created_after > window_end:
-            demisto.debug(f"[Fetch] {log_type.type_string}: start {created_after} is inside the lag window. Waiting.")
-            return result
-
     fetched = 0
     try:
+        if not cursor:
+            legacy_timestamp = last_run.get(f"last_fetch_{log_type.type_string}")
+            created_after = get_formatted_utc_time(
+                legacy_timestamp if isinstance(legacy_timestamp, str) else Config.DEFAULT_FROM_TIME
+            )
+            raw_ids = last_run.get(f"previous_ids_{log_type.type_string}")
+            legacy_ids = raw_ids if isinstance(raw_ids, list) else []
+            if created_after > window_end:
+                demisto.debug(f"[Fetch] {log_type.type_string}: start {created_after} is inside the lag window. Waiting.")
+                return result
+
         for _ in range(Config.MAX_PAGES_PER_FETCH):
             page_size = min(log_type.page_size, max_events - fetched)
             if page_size <= 0:
@@ -1204,12 +1204,15 @@ def _fetch_single_log_type(
                 audit_types=audit_types if log_type == LogType.AUDIT else None,
             )
             if not page.events:
+                # An empty page can still move the cursor past rows the API filtered out.
+                if page.next_cursor and page.next_cursor != cursor:
+                    cursor = page.next_cursor
+                    result.last_run_updates[cursor_key] = cursor
                 break
             if not page.next_cursor:
                 raise DemistoException(API_WITHOUT_CURSOR_ERROR)
             fetched += len(page.events)
             new_events = deduplicate_events(page.events, legacy_ids) if legacy_ids else page.events
-            legacy_ids = []
             add_time_to_events(new_events, log_type)
             count = len(new_events)
             if new_events:
@@ -1222,6 +1225,7 @@ def _fetch_single_log_type(
     except Exception as error:
         result.error = error
         demisto.debug(f"[Fetch] {log_type.type_string}: failed after {result.new_event_count} events: {error!s}")
+        demisto.debug(traceback.format_exc())
 
     demisto.debug(f"[Fetch] {log_type.type_string}: sent {result.new_event_count} events, cursor: {cursor}")
     return result

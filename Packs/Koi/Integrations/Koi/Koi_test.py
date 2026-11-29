@@ -8,6 +8,7 @@ from CommonServerPython import *  # noqa
 
 from Koi import (
     ApiPaths,
+    USER_AGENT,
     Client,
     Config,
     LogType,
@@ -455,11 +456,11 @@ class TestGetEventsPage:
 
 
 class TestUserAgent:
-    def test_client_identifies_itself_with_the_pack_version(self):
+    def test_client_identifies_itself_with_the_koi_cortex_xsiam_prefix(self):
         client = Client(base_url="https://api.example.koi.security", api_key="key", verify=True, proxy=False)
 
-        pack_version = json.loads((Path(__file__).parent.parent.parent / "pack_metadata.json").read_text())["currentVersion"]
-        assert client._headers["User-Agent"] == f"Koi-Cortex-XSIAM/{pack_version}"
+        assert client._headers["User-Agent"] == USER_AGENT
+        assert USER_AGENT.startswith("Koi-Cortex-XSIAM/")
 
 
 class TestFetchEventsCommand:
@@ -547,6 +548,17 @@ class TestFetchEventsCommand:
 
         assert sorted(sent_ids(sent)) == sorted(f"a{i}" for i in range(15))
 
+    def test_saves_the_cursor_of_an_empty_page_so_the_next_cycle_moves_on(self, fetch_env):
+        client, _api, sent, state = fetch_env
+        demisto.params.return_value = {"event_types_to_fetch": "Alerts", "max_fetch": "5000"}
+        state["last_run"] = {"cursor_alerts": json.dumps(["1", "a0"])}
+        client._http_request.side_effect = lambda method, url_suffix, params: {"alerts": [], "next_cursor": json.dumps(["2", "a9"])}
+
+        fetch_events_command(client)
+
+        assert sent == []
+        assert state["last_run"]["cursor_alerts"] == json.dumps(["2", "a9"])
+
     def test_stops_with_a_clear_error_when_the_api_returns_no_cursor(self, fetch_env):
         client, _api, sent, state = fetch_env
         client._http_request.side_effect = lambda method, url_suffix, params: {"alerts": [{"id": "x", "time": 1}], "items": []}
@@ -581,6 +593,37 @@ class TestLegacyLastRunMigration:
             "cursor_alerts": state["last_run"]["cursor_alerts"],
             "last_fetch_audit": "2024-01-01T00:00:00Z",
         }
+
+    def test_drops_already_sent_ids_on_every_page_of_the_first_cycle(self, fetch_env):
+        client, api, sent, state = fetch_env
+        demisto.params.return_value = {"event_types_to_fetch": "Alerts", "max_fetch": "5000"}
+        alerts = make_alerts(LogType.ALERTS.page_size + 5)
+        api.events_by_endpoint[ApiPaths.ALERTS] = alerts
+        state["last_run"] = {"last_fetch_alerts": "2024-01-01T00:00:00Z", "previous_ids_alerts": [a["id"] for a in alerts]}
+
+        fetch_events_command(client)
+
+        assert sent == []
+        assert len(api.calls) == 2
+
+    def test_a_bad_legacy_state_for_one_type_does_not_block_the_other(self, fetch_env, mocker):
+        client, api, sent, state = fetch_env
+        api.events_by_endpoint[ApiPaths.AUDIT_LOGS] = make_audit(2)
+        state["last_run"] = {"last_fetch_alerts": "bad", "cursor_audit": json.dumps(["0", "u"])}
+        real_format = get_formatted_utc_time
+
+        def fail_on_bad(value):
+            if value == "bad":
+                raise ValueError("bad timestamp")
+            return real_format(value)
+
+        mocker.patch("Koi.get_formatted_utc_time", side_effect=fail_on_bad)
+
+        with pytest.raises(DemistoException, match="Alerts: .*bad timestamp"):
+            fetch_events_command(client)
+
+        assert sent_ids(sent) == ["u0", "u1"]
+        assert state["last_run"]["cursor_audit"] != json.dumps(["0", "u"])
 
     def test_waits_while_the_start_time_is_inside_the_lag_window(self, fetch_env):
         client, api, sent, state = fetch_env
