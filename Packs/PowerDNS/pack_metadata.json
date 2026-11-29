@@ -1,8 +1,7 @@
 {
     "name": "PowerDNS",
-    "display": "PowerDNS",
     "description": "Normalizes PowerDNS DNS query and response logs to the Cortex Data Model (XDM) in Cortex XSIAM.",
-    "currentVersion": "1.0.1",
+    "currentVersion": "1.0.0",
     "author": "Cortex XSIAM",
     "support": "xsoar",
     "url": "https://www.paloaltonetworks.com/cortex",
@@ -17,7 +16,8 @@
         "Recursor"
     ],
     "marketplaces": [
-        "marketplacev2"
+        "marketplacev2",
+        "platform"
     ],
     "supportedModules": [
         "xsiam"
