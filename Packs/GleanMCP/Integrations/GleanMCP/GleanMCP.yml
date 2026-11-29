@@ -1,0 +1,86 @@
+category: Utilities
+commonfields:
+  id: Glean MCP
+  version: -1
+configuration:
+  - name: instance_url
+    type: 0
+    display: Glean instance URL
+    section: Connect
+    required: true
+    additionalinfo: The Glean backend URL for your instance, for example https://acme-be.glean.com. Do not use the app.glean.com web address.
+  - name: server_name
+    type: 0
+    display: Server name
+    section: Connect
+    required: false
+    advanced: true
+    defaultvalue: default
+    additionalinfo: The name of the Glean MCP server. Leave as default unless your Glean administrator provides a different name.
+  - name: auth_type
+    type: 15
+    display: Authentication Type
+    section: Connect
+    required: true
+    defaultvalue: OAuth 2.0 Dynamic Client Registration
+    options:
+      - OAuth 2.0 Dynamic Client Registration
+      - Bearer
+    additionalinfo: OAuth 2.0 Dynamic Client Registration is recommended. Use Bearer only if your Glean administrator disables dynamic client registration.
+  - name: auth_code
+    type: 9
+    displaypassword: Redirect URL or Authorization Code
+    hiddenusername: true
+    section: Connect
+    additionalinfo: |
+      Paste the full redirect URL you were sent to after running the `!glean-mcp-generate-login-url` command and signing in to Glean.
+      Providing the full URL lets Cortex verify the `state` parameter, which protects against CSRF attacks.
+      Pasting only the authorization code still works, but this verification is skipped.
+      Support for pasting only the authorization code is deprecated and will be removed in a future version.
+  - name: token
+    type: 9
+    displaypassword: API Token
+    hiddenusername: true
+    required: false
+    section: Connect
+    additionalinfo: Required only for Bearer authentication. Use a user-scoped Glean API token with MCP access.
+  - name: insecure
+    type: 8
+    display: Trust any certificate (not secure)
+    section: Connect
+    required: false
+    advanced: true
+description: Use this integration to connect Cortex to a Glean instance through its built-in Model Context Protocol (MCP) server and use Glean search and document tools.
+display: Glean MCP
+name: Glean MCP
+provider: Glean
+sectionorder:
+  - Connect
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of available tools in the Glean MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+    - name: arguments
+      description: Parameters for the tool execution.
+    description: Calls a specific tool on the Glean MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  - description: Test the authentication configuration with the Glean MCP server.
+    name: glean-mcp-auth-test
+  - description: Generate an authentication login URL.
+    name: glean-mcp-generate-login-url
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.14169403
+  mcp: true
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)

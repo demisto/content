@@ -1800,6 +1800,96 @@ class TestNormalizeToolSchemas:
         """
         assert normalize_tool_schemas([]) == []
 
+    def test_drops_underscore_input_properties_including_required(self):
+        """
+        Given: A tool whose input schema has an '_'-prefixed property that is also required (Glean's _user_goal).
+        When: normalize_tool_schemas runs.
+        Then: The property and its 'required' entry are removed, and the other properties are kept.
+        """
+        tool = {
+            "name": "search",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}, "_user_goal": {"type": "string"}},
+                "required": ["query", "_user_goal"],
+            },
+        }
+
+        [result] = normalize_tool_schemas([tool])
+
+        assert result["inputSchema"]["properties"] == {"query": {"type": "string"}}
+        assert result["inputSchema"]["required"] == ["query"]
+
+    def test_keeps_optional_underscore_properties_removed(self):
+        """
+        Given: A tool with an optional '_'-prefixed input property.
+        When: normalize_tool_schemas runs.
+        Then: The optional property is removed and 'required' is left unchanged.
+        """
+        tool = {
+            "name": "lookup",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "_debug": {"type": "boolean"}},
+                "required": ["id"],
+            },
+        }
+
+        [result] = normalize_tool_schemas([tool])
+
+        assert result["inputSchema"]["properties"] == {"id": {"type": "string"}}
+        assert result["inputSchema"]["required"] == ["id"]
+
+    def test_leaves_schema_without_underscore_properties_unchanged(self):
+        """
+        Given: A tool whose input properties do not start with '_'.
+        When: normalize_tool_schemas runs.
+        Then: The input schema properties and required list are unchanged.
+        """
+        tool = {
+            "name": "plain",
+            "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        }
+
+        [result] = normalize_tool_schemas([tool])
+
+        assert result["inputSchema"] == {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}
+
+    def test_underscore_removal_does_not_modify_input(self):
+        """
+        Given: A tool with an '_'-prefixed input property.
+        When: normalize_tool_schemas runs.
+        Then: The original tool dictionary is not modified.
+        """
+        tool = {
+            "name": "search",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}, "_user_goal": {"type": "string"}},
+                "required": ["query", "_user_goal"],
+            },
+        }
+        original = copy.deepcopy(tool)
+
+        normalize_tool_schemas([tool])
+
+        assert tool == original
+
+    def test_underscore_in_output_schema_is_not_removed(self):
+        """
+        Given: A tool whose output schema has a property starting with '_'.
+        When: normalize_tool_schemas runs.
+        Then: The output property is kept, since the rule applies to input properties only.
+        """
+        tool = {
+            "name": "search",
+            "outputSchema": {"type": "object", "properties": {"_meta": {"type": "string"}}},
+        }
+
+        [result] = normalize_tool_schemas([tool])
+
+        assert "_meta" in result["outputSchema"]["properties"]
+
     @pytest.mark.asyncio
     async def test_list_tools_returns_normalized_schemas(self, mocker: MockerFixture, mock_client_instance: Client):
         """

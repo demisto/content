@@ -726,9 +726,31 @@ def _normalize_property(name: str, prop: Any, is_output: bool) -> Any:
     return prop
 
 
+def _drop_underscore_properties(schema: dict[str, Any]) -> dict[str, Any]:
+    """Return the input schema without properties whose names start with '_', and without them in 'required'.
+
+    The Agentix runtime rejects field names that start with '_' (for example Glean's '_user_goal').
+    The input is not modified.
+    """
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return schema
+    hidden = {name for name in properties if name.startswith("_")}
+    if not hidden:
+        return schema
+    demisto.debug(f"Dropping '_'-prefixed input properties from tool schema: {sorted(hidden)}")
+    kept = {name: prop for name, prop in properties.items() if name not in hidden}
+    result = {**schema, "properties": kept}
+    if isinstance(schema.get("required"), list):
+        result["required"] = [name for name in schema["required"] if name not in hidden]
+    return result
+
+
 def _normalize_schema(schema: dict[str, Any], is_output: bool) -> dict[str, Any]:
     """Return the schema with its own type and each of its direct properties normalized. The input is not modified."""
     schema = _flatten_nullable_type(schema)
+    if not is_output:
+        schema = _drop_underscore_properties(schema)
     properties = schema.get("properties")
     if not isinstance(properties, dict):
         return schema
