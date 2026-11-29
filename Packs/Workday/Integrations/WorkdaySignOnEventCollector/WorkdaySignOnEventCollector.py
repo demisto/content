@@ -1,5 +1,4 @@
 import itertools
-import time
 from xml.sax.saxutils import escape
 
 import demistomock as demisto
@@ -13,18 +12,9 @@ VENDOR = "workday"
 PRODUCT = "signon"
 REQUEST_DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # Old format for making requests
 TIMEDELTA = 1
-VERSION_PATTERN = re.compile(r"^v\d+\.\d+$")
-# Workday WWS rejects Count >= 1000 ("WWS Count, 1000, must be less than 1000").
-# Page/Count paging is page-number based (offset = (Page - 1) * Count), so the Count must be the same on every page.
+# Workday accepts Count 1-999, and paging is page-number based, so the Count must be the same on every page.
 PAGE_SIZE = 999
-# Workday does not return sign-ons sorted by Signon_DateTime, so a fetch window must be read to the end before the
-# checkpoint can move. When a window holds more than max_fetch events, it is shrunk until it fits.
-MAX_WINDOW_SHRINK_ATTEMPTS = 10
-MIN_WINDOW_SECONDS = 1
-WINDOW_SHRINK_SAFETY_FACTOR = 0.9
-# When a window has no new events, the next run still re-reads this many seconds, in case Workday indexes events late.
-LATE_EVENTS_BUFFER_SECONDS = 60
-MAX_IDS_IN_DEBUG_LOG = 20
+VERSION_PATTERN = re.compile(r"^v\d+\.\d+$")
 
 # To preserve the XML template, we are ignoring the long line ruff validation
 # ruff: noqa: E501
@@ -54,41 +44,9 @@ def get_from_time(seconds_ago: int) -> str:
 
 
 def parse_event_time(time_str: str) -> datetime:
-    """
-    Parse a Workday or request timestamp into a timezone-aware datetime, keeping the real UTC offset.
-
-    Supports "2026-11-18T12:40:00.123-08:00", "2026-11-18T20:40:00Z" and timestamps without an offset (treated as UTC).
-    """
+    """Parse a Workday ("...-08:00") or request ("...Z") timestamp, keeping its real UTC offset."""
     parsed = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed
-
-
-def get_event_time(event: dict) -> datetime:
-    return parse_event_time(event["Signon_DateTime"])
-
-
-def get_pseudo_id_time(pseudo_id: str) -> Optional[datetime]:
-    """Extract the Signon_DateTime part of a pseudo ID ("<checksum>_<Signon_DateTime>")."""
-    try:
-        return parse_event_time(pseudo_id.split("_", 1)[1])
-    except (IndexError, ValueError):
-        return None
-
-
-def describe_events_time_range(events: list) -> str:
-    """Build a short debug description of the time range and ordering of a list of events."""
-    if not events:
-        return "no events"
-    event_times = [get_event_time(event) for event in events]
-    is_sorted = all(earlier <= later for earlier, later in itertools.pairwise(event_times))
-    oldest_event = events[event_times.index(min(event_times))]["Signon_DateTime"]
-    newest_event = events[event_times.index(max(event_times))]["Signon_DateTime"]
-    return (
-        f"oldest={oldest_event}, newest={newest_event}, first={events[0]['Signon_DateTime']}, "
-        f"last={events[-1]['Signon_DateTime']}, sorted_ascending={is_sorted}"
-    )
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def fletcher16(data: bytes) -> int:
@@ -176,7 +134,6 @@ class Client(BaseClient):
         self.username = escape(username)
         self.password = escape(password)
         self.api_version = api_version
-        self.request_count = 0
 
     def generate_workday_account_signons_body(
         self,
@@ -286,15 +243,10 @@ class Client(BaseClient):
         :type from_time: ``Optional[str]``
         :param from_time: Start time for fetching events.
 
-        :return: Tuple containing the account sign-on data, the total number of pages and the total number of results.
+        :return: Tuple containing raw JSON response and account sign-on data.
         :rtype: ``Tuple``
         """
-        if count >= 1000:
-            raise DemistoException(f"Workday does not accept a page size (Count) of 1000 or more, got {count}.")
 
-        self.request_count += 1
-        demisto.debug(f"[Request] Requesting page {page} with Count={count}, From_DateTime={from_time}, To_DateTime={to_time}.")
-        request_start = time.monotonic()
         # Make the HTTP request.
         raw_response = self._http_request(
             method="POST",
@@ -303,25 +255,18 @@ class Client(BaseClient):
             resp_type="text",
             timeout=120,
         )
-        demisto.debug(f"[Request] Page {page} answered in {time.monotonic() - request_start:.2f}s.")
 
         raw_json_response, account_signon_data = convert_to_json(raw_response)
 
-        response_results = demisto.get(
-            obj=raw_json_response,
-            field="Envelope.Body.Get_Workday_Account_Signons_Response.Response_Results",
-            defaultParam={},
-        )
-        total_pages = int(response_results.get("Total_Pages", "1"))
-        page_events_count = len(account_signon_data.get("Workday_Account_Signon") or [])
-        estimated_total_results = page_events_count if total_pages <= 1 else total_pages * count
-        total_results = int(response_results.get("Total_Results") or estimated_total_results)
-        demisto.debug(
-            f"[Request] Page {page} returned {page_events_count} events. Response_Results: {response_results}, "
-            f"using Total_Pages={total_pages}, Total_Results={total_results}."
+        total_pages = int(
+            demisto.get(
+                obj=raw_json_response,
+                field="Envelope.Body.Get_Workday_Account_Signons_Response.Response_Results",
+                defaultParam={},
+            ).get("Total_Pages", "1")
         )
 
-        return account_signon_data, total_pages, total_results
+        return account_signon_data, total_pages
 
     def test_connectivity(self) -> str:
         """
@@ -376,195 +321,108 @@ def convert_to_json(response: str | dict) -> tuple[Dict[str, Any], Dict[str, Any
     return raw_json_response, account_signon_data
 
 
-def process_and_filter_events(
-    events: list,
-    previous_run_pseudo_ids: set,
-    checkpoint_time: datetime,
-    window_start: Optional[datetime] = None,
-    window_end: Optional[datetime] = None,
-) -> tuple[list, set]:
+def process_and_filter_events(events: list, previous_run_pseudo_ids: set, checkpoint_time: datetime) -> tuple:
     """
-    Remove events already sent in the previous run (or repeated in this batch), add '_time', and sort by Signon_DateTime.
-
-    Args:
-        events: Events fetched from Workday (in any order).
-        previous_run_pseudo_ids: Pseudo IDs saved by the previous run.
-        checkpoint_time: The checkpoint saved for the next run. Pseudo IDs of events from one second before it onwards
-            are saved, so the next run (which starts at the checkpoint) can drop them.
-        window_start: Start of the requested window. Workday can return events outside the window, and can return
-            the same ones again in the next run, so their pseudo IDs are saved too.
-        window_end: End of the requested window.
-
-    Returns:
-        The sorted non-duplicate events and the pseudo IDs to save for the next run.
+    Drop events already sent (by the previous run or earlier in this batch) and sort the rest by Signon_DateTime.
+    Returns the new events and the pseudo IDs of every event from one second before the checkpoint onwards,
+    since the next run starts at the checkpoint and gets them again.
     """
     non_duplicates = []
-    duplicates_from_previous_run = []
-    duplicates_in_batch = 0
+    duplicates_count = 0
     seen_pseudo_ids: set = set()
+    pseudo_ids_for_next_iteration = set()
     last_second_start_time = checkpoint_time - timedelta(seconds=TIMEDELTA)
-    lower_bound = window_start - timedelta(seconds=TIMEDELTA) if window_start else None
-    pseudo_ids_for_next_iteration: set = set()
-    outside_window_count = 0
 
     for event in events:
-        # Add '_time' key to each event (before the pseudo ID, to stay compatible with IDs saved by older versions)
+        # Add '_time' key to each event (before the pseudo ID, to match the IDs saved by previous versions)
         event["_time"] = event.get("Signon_DateTime")
         event_pseudo_id = generate_pseudo_id(event)
-        event_time = get_event_time(event)
-        is_outside_window = bool((lower_bound and event_time < lower_bound) or (window_end and event_time > window_end))
-        if event_pseudo_id in previous_run_pseudo_ids:
-            duplicates_from_previous_run.append(event_pseudo_id)
-            # Workday returned it again, so it may return it in the next run as well.
+        if parse_event_time(event["Signon_DateTime"]) >= last_second_start_time:
             pseudo_ids_for_next_iteration.add(event_pseudo_id)
-            continue
-        if event_pseudo_id in seen_pseudo_ids:
-            duplicates_in_batch += 1
+        if event_pseudo_id in previous_run_pseudo_ids or event_pseudo_id in seen_pseudo_ids:
+            duplicates_count += 1
             continue
         seen_pseudo_ids.add(event_pseudo_id)
         non_duplicates.append(event)
-        if event_time >= last_second_start_time or is_outside_window:
-            outside_window_count += int(is_outside_window)
-            pseudo_ids_for_next_iteration.add(event_pseudo_id)
 
-    non_duplicates.sort(key=get_event_time)
-
-    # Keep the previous IDs that are still at or after the checkpoint second (the checkpoint did not move past them).
-    pseudo_ids_for_next_iteration.update(
-        pseudo_id
-        for pseudo_id in previous_run_pseudo_ids
-        if (pseudo_id_time := get_pseudo_id_time(pseudo_id)) and pseudo_id_time >= last_second_start_time
-    )
-
+    non_duplicates.sort(key=lambda event: parse_event_time(event["Signon_DateTime"]))
     demisto.debug(
-        f"[Dedup] Received {len(events)} events: {len(duplicates_from_previous_run)} already sent in the previous run, "
-        f"{duplicates_in_batch} repeated in this batch, {len(non_duplicates)} new ({outside_window_count} new outside the "
-        f"window). Saving {len(pseudo_ids_for_next_iteration)} pseudo IDs (events at or after "
-        f"{last_second_start_time.isoformat()}, outside the window, or returned again)."
+        f"[Dedup] {len(events)} events: {duplicates_count} duplicates dropped, {len(non_duplicates)} new. "
+        f"Saving {len(pseudo_ids_for_next_iteration)} pseudo IDs for the next run."
     )
-    if duplicates_from_previous_run:
-        demisto.debug(
-            f"[Dedup] Duplicates from the previous run (first {MAX_IDS_IN_DEBUG_LOG}): "
-            f"{duplicates_from_previous_run[:MAX_IDS_IN_DEBUG_LOG]}"
-        )
-
     return non_duplicates, pseudo_ids_for_next_iteration
 
 
-def retrieve_page(client: Client, page: int, count: int, from_date: str, to_date: str) -> tuple[list, int, int]:
-    """Retrieve one page and return its events (as a list), the total number of pages and the total number of results."""
-    res, total_pages, total_results = client.retrieve_events(page=page, count=count, from_time=from_date, to_time=to_date)
-    return list((res or {}).get("Workday_Account_Signon") or []), total_pages, total_results
-
-
-def paginate_sign_on_events(
-    client: Client,
-    from_date: str,
-    to_date: str,
-    page_size: int,
-    limit: Optional[int] = None,
-    first_page: Optional[tuple[list, int, int]] = None,
+def fetch_sign_on_logs(
+    client: Client, limit_to_fetch: int, from_date: str, to_date: str, first_page: Optional[tuple] = None
 ) -> list:
     """
-    Read all pages of a time window with the same page size on every page, optionally stopping at a limit.
-
-    Args:
-        client: Client object.
-        from_date: Window start (request format).
-        to_date: Window end (request format).
-        page_size: Count to send on every page (must be below 1000 and the same on all pages).
-        limit: Maximum number of events to return. None reads the whole window.
-        first_page: Page 1 if it was already retrieved.
-
-    Returns:
-        The events of the window, in the order Workday returned them.
-    """
-    sign_on_logs, total_pages, total_results = first_page or retrieve_page(client, 1, page_size, from_date, to_date)
-    page = 1
-    demisto.debug(
-        f"[Pagination] Window {from_date} -> {to_date}: Total_Pages={total_pages}, Total_Results={total_results}, "
-        f"page_size={page_size}, limit={limit}. Page 1 returned {len(sign_on_logs)} events."
-    )
-
-    while page < total_pages and (limit is None or len(sign_on_logs) < limit):
-        page += 1
-        page_events, _, _ = retrieve_page(client, page, page_size, from_date, to_date)
-        sign_on_logs.extend(page_events)
-        demisto.debug(f"[Pagination] Page {page}/{total_pages} returned {len(page_events)} events, total {len(sign_on_logs)}.")
-        if not page_events:
-            demisto.debug(f"[Pagination] Page {page} was empty, stopping pagination.")
-            break
-
-    if limit is not None and len(sign_on_logs) > limit:
-        demisto.debug(f"[Pagination] Truncating {len(sign_on_logs)} events to the limit of {limit}.")
-        sign_on_logs = sign_on_logs[:limit]
-    elif page < total_pages:
-        demisto.debug(f"[Pagination] Stopped after page {page} of {total_pages} (limit {limit}).")
-    return sign_on_logs
-
-
-def fetch_sign_on_logs(client: Client, limit_to_fetch: int, from_date: str, to_date: str) -> list:
-    """
-    Fetches Sign On logs from workday.
+    Fetches Sign On logs from workday, using the same page size on every page.
     Args:
         client: Client object.
         limit_to_fetch: limit of logs to fetch from Workday.
         from_date: Events from time.
         to_date: Events to time.
+        first_page: The response of page 1 (with Count=PAGE_SIZE), if it was already retrieved.
 
     Returns:
         Sign On Events fetched from Workday.
     """
     page_size = max(1, min(PAGE_SIZE, limit_to_fetch))
-    return paginate_sign_on_events(client, from_date, to_date, page_size=page_size, limit=limit_to_fetch)
+    res, total_pages = first_page or client.retrieve_events(from_time=from_date, to_time=to_date, page=1, count=page_size)
+    sign_on_logs = list(res.get("Workday_Account_Signon") or [])
+    demisto.debug(
+        f"[Pagination] {from_date} -> {to_date}: {total_pages} pages of up to {page_size} events. "
+        f"Page 1 returned {len(sign_on_logs)} events."
+    )
+    page = 1
+    while page < total_pages and len(sign_on_logs) < limit_to_fetch:
+        page += 1
+        res, _ = client.retrieve_events(from_time=from_date, to_time=to_date, page=page, count=page_size)
+        page_events = res.get("Workday_Account_Signon") or []
+        sign_on_logs.extend(page_events)
+        demisto.debug(f"[Pagination] Page {page}/{total_pages} returned {len(page_events)} events, total {len(sign_on_logs)}.")
+        if not page_events:
+            break
+    return sign_on_logs[:limit_to_fetch]
 
 
-def fetch_complete_window(client: Client, max_fetch: int, from_time: datetime, to_time: datetime) -> tuple[list, datetime, bool]:
+def get_fetch_window(client: Client, max_fetch: int, from_date: str, from_time: datetime, to_time: datetime) -> tuple:
     """
-    Fetch every event of a window, shrinking the window end until the window holds no more than max_fetch events.
-
-    Workday does not return sign-ons sorted by Signon_DateTime, so reading only part of a window and moving the
-    checkpoint would skip the events on the unread pages. The window is therefore always read to the end.
-
-    Args:
-        client: Client object.
-        max_fetch: Maximum number of events per fetch.
-        from_time: Window start (whole seconds, UTC).
-        to_time: Latest window end (whole seconds, UTC).
+    Workday does not return sign-ons sorted by Signon_DateTime, so the fetch must read every page of its window.
+    Shrink the window end until the window fits in max_fetch (at least one page).
 
     Returns:
-        The events of the window, the window end that was used, and whether the window was shrunk.
+        The window end and the response of page 1 for that window.
     """
-    window_end = to_time
-    from_date = from_time.strftime(REQUEST_DATE_FORMAT)
-    for attempt in range(1, MAX_WINDOW_SHRINK_ATTEMPTS + 1):
-        to_date = window_end.strftime(REQUEST_DATE_FORMAT)
-        first_page = retrieve_page(client, 1, PAGE_SIZE, from_date, to_date)
-        _, total_pages, total_results = first_page
-        window_seconds = int((window_end - from_time).total_seconds())
+    max_pages = max(1, max_fetch // PAGE_SIZE)
+    while True:
+        to_date = to_time.strftime(REQUEST_DATE_FORMAT)
+        first_page = client.retrieve_events(from_time=from_date, to_time=to_date, page=1, count=PAGE_SIZE)
+        total_pages = first_page[1]
+        window_seconds = int((to_time - from_time).total_seconds())
+        if total_pages <= max_pages or window_seconds <= 1:
+            return to_time, first_page
+        new_window_seconds = max(1, int(window_seconds * max_pages / total_pages * 0.9))
         demisto.debug(
-            f"[Window] Attempt {attempt}: {from_date} -> {to_date} ({window_seconds}s) holds Total_Results={total_results} "
-            f"in Total_Pages={total_pages} (max_fetch={max_fetch})."
+            f"[Window] {from_date} -> {to_date} has {total_pages} pages (max {max_pages} for {max_fetch=}). "
+            f"Shrinking the window from {window_seconds}s to {new_window_seconds}s."
         )
+        to_time = from_time + timedelta(seconds=new_window_seconds)
 
-        fits = total_results <= max_fetch
-        cannot_shrink = window_seconds <= MIN_WINDOW_SECONDS or attempt == MAX_WINDOW_SHRINK_ATTEMPTS
-        if fits or cannot_shrink:
-            if not fits:
-                demisto.debug(
-                    f"[Window] Window still holds {total_results} events (> max_fetch {max_fetch}) after {attempt} attempts. "
-                    "Reading the whole window anyway so no events are skipped."
-                )
-            events = paginate_sign_on_events(client, from_date, to_date, page_size=PAGE_SIZE, first_page=first_page)
-            return events, window_end, window_end < to_time
 
-        new_window_seconds = max(
-            MIN_WINDOW_SECONDS, int(window_seconds * max_fetch / total_results * WINDOW_SHRINK_SAFETY_FACTOR)
-        )
-        window_end = from_time + timedelta(seconds=new_window_seconds)
-        demisto.debug(f"[Window] Too many events, shrinking the window from {window_seconds}s to {new_window_seconds}s.")
-
-    raise DemistoException("Failed to find a fetch window that fits max_fetch.")  # pragma: no cover
+def log_events_order(events: list, from_time: datetime, to_time: datetime) -> None:
+    """Debug whether Workday returned the events sorted, and how many fall outside the requested window."""
+    if not events:
+        return
+    times = [parse_event_time(event["Signon_DateTime"]) for event in events]
+    before_window = sum(event_time < from_time - timedelta(seconds=TIMEDELTA) for event_time in times)
+    after_window = sum(event_time > to_time for event_time in times)
+    demisto.debug(
+        f"[Fetch] Received {len(events)} events: sorted_ascending={all(a <= b for a, b in itertools.pairwise(times))}, "
+        f"oldest={min(times).isoformat()}, newest={max(times).isoformat()}, first={events[0]['Signon_DateTime']}, "
+        f"last={events[-1]['Signon_DateTime']}, {before_window} before the window start, {after_window} after the window end."
+    )
 
 
 """ COMMAND FUNCTIONS """
@@ -598,48 +456,7 @@ def get_sign_on_events_command(client: Client, from_date: str, to_date: str, lim
     return sign_on_events, CommandResults(readable_output=readable_output)
 
 
-def get_next_checkpoint(events: list, from_time: datetime, window_end: datetime, window_was_shrunk: bool) -> tuple[datetime, str]:
-    """
-    Pick the checkpoint for the next run from a completely read window, independent of the order of the events.
-
-    Returns:
-        The checkpoint as a datetime and as the string to save in the last run.
-    """
-    events_in_window = [event for event in events if get_event_time(event) <= window_end]
-    if events_in_window:
-        newest_event = max(events_in_window, key=get_event_time)
-        newest_time = get_event_time(newest_event)
-        if newest_time > from_time:
-            demisto.debug(
-                f"[Checkpoint] Newest event in the window is {newest_event['Signon_DateTime']} "
-                f"(the last element returned was {events[-1]['Signon_DateTime']})."
-            )
-            return newest_time, newest_event["Signon_DateTime"]
-    if window_was_shrunk:
-        # The window was read to the end but all its events are at its start: move to the window end to make progress.
-        demisto.debug(f"[Checkpoint] No event after the window start in a shrunk window, moving to the window end {window_end}.")
-        return window_end, window_end.strftime(REQUEST_DATE_FORMAT)
-    # No new events: move forward, but keep a buffer so events that Workday indexes late are still fetched.
-    next_start = max(from_time, window_end - timedelta(seconds=LATE_EVENTS_BUFFER_SECONDS))
-    demisto.debug(f"[Checkpoint] No new events, moving to {next_start} ({LATE_EVENTS_BUFFER_SECONDS}s before the window end).")
-    return next_start, next_start.strftime(REQUEST_DATE_FORMAT)
-
-
-def log_window_boundaries(events: list, from_time: datetime, window_end: datetime) -> None:
-    """Debug how many events Workday returned outside the requested window (tells which timestamp Workday filters on)."""
-    before_window = [
-        event["Signon_DateTime"] for event in events if get_event_time(event) < from_time - timedelta(seconds=TIMEDELTA)
-    ]
-    after_window = [event["Signon_DateTime"] for event in events if get_event_time(event) > window_end]
-    demisto.debug(f"[Fetch] Events received: {describe_events_time_range(events)}.")
-    if before_window or after_window:
-        demisto.debug(
-            f"[Fetch] Events outside the requested window: {len(before_window)} before the start "
-            f"(e.g. {before_window[:5]}), {len(after_window)} after the end (e.g. {after_window[:5]})."
-        )
-
-
-def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict) -> tuple[list, dict]:
+def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict):
     """
     Fetches sign on logs from Workday.
     Args:
@@ -648,54 +465,45 @@ def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict)
         last_run: last run object.
 
     Returns:
-        Sign on logs from Workday and the next last run.
+        Sign on logs from Workday.
 
     """
-    run_start = time.monotonic()
     current_time = datetime.now(tz=timezone.utc).replace(microsecond=0)
-    if last_run.get("last_fetch_time"):
-        from_time = parse_event_time(last_run["last_fetch_time"])
-    else:
-        from_time = current_time - timedelta(minutes=1)
-    # Requests use whole seconds. Rounding the start down re-reads less than a second, which dedup removes.
-    from_time = from_time.astimezone(timezone.utc).replace(microsecond=0)
+    first_fetch_str = (current_time - timedelta(minutes=1)).strftime(REQUEST_DATE_FORMAT)
+    from_date = last_run.get("last_fetch_time") or first_fetch_str
+    # Workday returns times in the tenant timezone (e.g. -08:00); work in UTC, since requests are sent with a "Z" suffix.
+    from_time = parse_event_time(from_date).astimezone(timezone.utc)
     # Checksums in this context is used as an ID since none is provided directly from Workday.
     # This is to prevent duplicates.
     previous_run_pseudo_ids = set(last_run.get("previous_run_pseudo_ids") or [])
-    demisto.debug(
-        f"[Fetch] last_fetch_time={last_run.get('last_fetch_time')}, window start {from_time.isoformat()} "
-        f"(lag {int((current_time - from_time).total_seconds())}s), {len(previous_run_pseudo_ids)} previous pseudo IDs, "
-        f"{max_fetch=}."
-    )
+    demisto.debug(f"[Fetch] Getting Sign On Events from {from_date} (lag {int((current_time - from_time).total_seconds())}s).")
 
-    # Guard against a checkpoint in the future (clock skew): always request a non-empty window.
-    to_time = max(current_time, from_time + timedelta(seconds=MIN_WINDOW_SECONDS))
-    sign_on_events, window_end, window_was_shrunk = fetch_complete_window(client, max_fetch, from_time, to_time)
-    log_window_boundaries(sign_on_events, from_time, window_end)
+    # Never request a window that ends before it starts (e.g. clock skew), so the checkpoint never moves back.
+    to_time, first_page = get_fetch_window(client, max_fetch, from_date, from_time, max(current_time, from_time))
+    to_date = to_time.strftime(REQUEST_DATE_FORMAT)
+    sign_on_events = fetch_sign_on_logs(client, first_page[1] * PAGE_SIZE, from_date, to_date, first_page=first_page)
+    log_events_order(sign_on_events, from_time, to_time)
 
-    checkpoint_time, checkpoint_str = get_next_checkpoint(sign_on_events, from_time, window_end, window_was_shrunk)
+    # The checkpoint is the newest event in the window, whatever order Workday returned the events in.
+    events_in_window = [
+        event
+        for event in sign_on_events
+        if from_time - timedelta(seconds=TIMEDELTA) <= parse_event_time(event["Signon_DateTime"]) <= to_time
+    ]
+    if events_in_window:
+        checkpoint = max(events_in_window, key=lambda event: parse_event_time(event["Signon_DateTime"]))["Signon_DateTime"]
+    else:
+        checkpoint = to_date
     non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(
-        events=sign_on_events,
-        previous_run_pseudo_ids=previous_run_pseudo_ids,
-        checkpoint_time=checkpoint_time,
-        window_start=from_time,
-        window_end=window_end,
+        events=sign_on_events, previous_run_pseudo_ids=previous_run_pseudo_ids, checkpoint_time=parse_event_time(checkpoint)
     )
-    next_last_run = {
-        "last_fetch_time": checkpoint_str,
-        "previous_run_pseudo_ids": list(pseudo_ids_for_next_iteration),
-    }
-
+    last_run = {"last_fetch_time": checkpoint, "previous_run_pseudo_ids": list(pseudo_ids_for_next_iteration)}
     demisto.info(
-        f"[Fetch][Summary] Window {from_time.strftime(REQUEST_DATE_FORMAT)} -> {window_end.strftime(REQUEST_DATE_FORMAT)} "
-        f"(shrunk={window_was_shrunk}): received {len(sign_on_events)}, sending {len(non_duplicates)} new events "
-        f"({len(sign_on_events) - len(non_duplicates)} duplicates dropped). "
-        f"Checkpoint {last_run.get('last_fetch_time')} -> {checkpoint_str} "
-        f"(lag {int((current_time - checkpoint_time).total_seconds())}s). "
-        f"{client.request_count} requests in {time.monotonic() - run_start:.1f}s."
+        f"[Fetch] Window {from_date} -> {to_date}: received {len(sign_on_events)}, sending {len(non_duplicates)} new events. "
+        f"Next checkpoint {checkpoint} (lag {int((current_time - parse_event_time(checkpoint)).total_seconds())}s)."
     )
-    demisto.debug(f"[Fetch] Saving last run as {next_last_run}")
-    return non_duplicates, next_last_run
+    demisto.debug(f"[Fetch] Saving last run as {last_run}")
+    return non_duplicates, last_run
 
 
 def module_of_testing(client: Client) -> str:  # pragma: no cover

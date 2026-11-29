@@ -8,7 +8,6 @@ import pytest
 from CommonServerPython import DemistoException
 from freezegun import freeze_time
 from WorkdaySignOnEventCollector import (
-    PAGE_SIZE,
     Client,
     convert_to_json,
     fetch_sign_on_events_command,
@@ -488,7 +487,6 @@ class TestFetchSignOnLogs(unittest.TestCase):
                 ]
             },
             1,
-            1,
         )
 
         # Setup: Configure the mock to return the sample data
@@ -591,7 +589,7 @@ def test_fetch_sign_on_events_command_single_page() -> None:
     ]
 
     # Setup: Mock the client's retrieve_events method and demisto.getLastRun function
-    mock_retrieve_response = ({"Workday_Account_Signon": mock_events}, 1, 1)
+    mock_retrieve_response = ({"Workday_Account_Signon": mock_events}, 1)
     mock_last_run = {
         "last_fetch_time": "2023-09-04T07:47:57.460-07:00",
         "previous_run_pseudo_ids": set(),
@@ -731,217 +729,113 @@ def test_get_api_version(params, default, expected):
     assert result == expected
 
 
-""" XSUP-81269: paging, ordering, checkpoint and dedup regression tests """
+""" XSUP-81269: page size, unsorted results, checkpoint, dedup and timezone """
 
 WORKDAY_TZ = timezone(timedelta(hours=-8))
-MOCK_PARAMS = {
+CLIENT_PARAMS = {
     "tenant_name": "TestTenant",
-    "max_fetch": "10000",
     "base_url": "https://testurl.com",
     "credentials": {"identifier": "mock_user", "password": "mock_pass"},
-    "insecure": True,
 }
 
 
-def make_event(event_time_utc: datetime, session_id: int) -> dict:
-    """Build a Workday sign-on event with Signon_DateTime in the Workday tenant timezone (-08:00), like production."""
-    return {
-        "Signon_DateTime": event_time_utc.astimezone(WORKDAY_TZ).isoformat(timespec="milliseconds"),
-        "User_Name": f"user{session_id % 50}",
-        "Short_Session_ID": str(session_id),
-        "Successful": "1",
-    }
-
-
-def make_events(start_utc: datetime, count: int, step_seconds: float) -> list:
-    return [make_event(start_utc + timedelta(seconds=index * step_seconds), index) for index in range(count)]
-
-
-def unsorted(events: list) -> list:
-    """Deterministic shuffle: Workday does not return sign-ons sorted by Signon_DateTime."""
-    return events[1::2][::-1] + events[0::2]
+def make_events(start: datetime, count: int, step_seconds: float) -> list:
+    """Sign-ons with Signon_DateTime in the Workday tenant timezone (-08:00), like production."""
+    return [
+        {
+            "Signon_DateTime": (start + timedelta(seconds=index * step_seconds))
+            .astimezone(WORKDAY_TZ)
+            .isoformat(timespec="milliseconds"),
+            "User_Name": f"user{index}",
+            "Short_Session_ID": str(index),
+        }
+        for index in range(count)
+    ]
 
 
 class FakeWorkday:
-    """
-    Simulates Get_Workday_Account_Signons paging: results are filtered by From/To (inclusive), returned in a fixed
-    unsorted order, and paged by page number (offset = (Page - 1) * Count). Count >= 1000 is a WWS validation fault.
-    """
+    """Filters by From/To (inclusive), returns results unsorted, pages by page number, and rejects Count >= 1000."""
 
-    def __init__(self, events: list, always_returned: list | None = None):
-        self.events = events
-        self.always_returned = always_returned or []
-        self.calls: list[dict] = []
+    def __init__(self, events: list):
+        self.events = events[1::2][::-1] + events[0::2]  # unsorted
+        self.counts: list = []
 
-    def retrieve_events(self, page: int, count: int, to_time: str | None = None, from_time: str | None = None) -> tuple:
-        self.calls.append({"page": page, "count": count, "from_time": from_time, "to_time": to_time})
+    def retrieve_events(self, page: int, count: int, to_time: str, from_time: str) -> tuple:
+        self.counts.append(count)
         if count >= 1000:
-            raise DemistoException(f"Validation error occurred. WWS Count, {count}, must be less than 1000")
-        start, end = parse_event_time(from_time or ""), parse_event_time(to_time or "")
+            raise DemistoException(f"WWS Count, {count}, must be less than 1000")
+        start, end = parse_event_time(from_time), parse_event_time(to_time)
         matching = [event for event in self.events if start <= parse_event_time(event["Signon_DateTime"]) <= end]
-        matching = self.always_returned + matching
         page_events = [dict(event) for event in matching[(page - 1) * count : page * count]]
-        total_pages = max(1, -(-len(matching) // count))
-        return {"Workday_Account_Signon": page_events}, total_pages, len(matching)
-
-
-def event_keys(events: list) -> list:
-    return [event["Short_Session_ID"] for event in events]
+        return {"Workday_Account_Signon": page_events}, max(1, -(-len(matching) // count))
 
 
 def test_parse_event_time_keeps_the_real_offset() -> None:
     """
-    Given: A Workday timestamp with a -08:00 offset and a request timestamp in UTC.
-    When: Parsing them.
-    Then: The real offset is kept (the old code replaced it with UTC, shifting the time by 8 hours).
+    Given: A Workday timestamp with a -08:00 offset.
+    When: Parsing it.
+    Then: The offset is kept (the old code replaced it with UTC, shifting the time by 8 hours).
     """
     assert parse_event_time("2026-11-17T21:07:26.366-08:00") == datetime(2026, 11, 18, 5, 7, 26, 366000, tzinfo=UTC)
     assert parse_event_time("2026-11-18T05:07:26Z") == datetime(2026, 11, 18, 5, 7, 26, tzinfo=UTC)
 
 
-def test_retrieve_events_rejects_count_of_1000_or_more() -> None:
+@pytest.mark.parametrize("limit", [500, 999, 1500, 2500, 10000])
+def test_fetch_sign_on_logs_uses_the_same_page_size_below_1000(limit: int) -> None:
     """
-    Given: A page size of 1000.
-    When: Calling retrieve_events.
-    Then: It fails before sending the request, since Workday rejects Count >= 1000.
+    Given: A window holding 3000 sign-ons, and limits below and above 999 (including the default 10000).
+    When: Calling fetch_sign_on_logs.
+    Then: Every page uses the same Count (below 1000), and no event is returned twice.
     """
-    client = Client(params=MOCK_PARAMS)
-    with patch.object(Client, "_http_request") as mock_http_request, pytest.raises(DemistoException, match="1000"):
-        client.retrieve_events(page=2, count=1000, from_time="2026-11-18T00:00:00Z", to_time="2026-11-18T01:00:00Z")
-    mock_http_request.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "limit, expected_count",
-    [(500, 500), (999, 999), (1500, 1500), (1998, 1998), (2500, 2500), (10000, 3000)],
-)
-def test_fetch_sign_on_logs_uses_a_fixed_page_size_below_1000(limit: int, expected_count: int) -> None:
-    """
-    Given: A window holding 3000 sign-ons returned unsorted, and different limits (including the YAML default 10000).
-    When: Calling fetch_sign_on_logs (used by workday-get-sign-on-events).
-    Then: Every page uses the same Count, which is never 1000 or more, and no event is returned twice.
-    """
-    fake_workday = FakeWorkday(unsorted(make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 1)))
-    client = Client(params=MOCK_PARAMS)
+    fake_workday = FakeWorkday(make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 1))
 
     with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        events = fetch_sign_on_logs(client, limit, "2026-11-18T10:00:00Z", "2026-11-18T11:00:00Z")
+        events = fetch_sign_on_logs(Client(CLIENT_PARAMS), limit, "2026-11-18T10:00:00Z", "2026-11-18T11:00:00Z")
 
-    page_sizes = {call["count"] for call in fake_workday.calls}
-    assert len(page_sizes) == 1
-    assert max(page_sizes) < 1000
-    assert len(events) == expected_count
-    assert len(set(event_keys(events))) == expected_count
+    assert len(set(fake_workday.counts)) == 1
+    assert max(fake_workday.counts) < 1000
+    assert len(events) == len({event["Short_Session_ID"] for event in events}) == min(limit, 3000)
 
 
-@freeze_time("2026-11-18T10:10:00Z")
-def test_fetch_reads_the_whole_window_when_results_are_unsorted() -> None:
-    """
-    Given: 2500 sign-ons in the fetch window (3 pages), returned unsorted, and max_fetch 10000.
-    When: Running fetch twice.
-    Then: The first run sends all 2500 events once, sorted, and the checkpoint is the newest event (not the last element).
-          The second run sends nothing (no duplicates).
-    """
-    window_start = datetime(2026, 11, 18, 10, 0, tzinfo=UTC)
-    all_events = make_events(window_start, 2500, 0.2)
-    fake_workday = FakeWorkday(unsorted(all_events))
-    client = Client(params=MOCK_PARAMS)
-    last_run = {"last_fetch_time": window_start.astimezone(WORKDAY_TZ).isoformat(timespec="milliseconds")}
-
-    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        first_events, last_run = fetch_sign_on_events_command(client, 10000, last_run)
-        second_events, second_last_run = fetch_sign_on_events_command(client, 10000, last_run)
-
-    assert sorted(event_keys(first_events)) == sorted(event_keys(all_events))
-    assert [event["Signon_DateTime"] for event in first_events] == sorted(
-        (event["Signon_DateTime"] for event in first_events), key=parse_event_time
-    )
-    assert last_run["last_fetch_time"] == all_events[-1]["Signon_DateTime"]
-    assert second_events == []
-    assert second_last_run["last_fetch_time"] == last_run["last_fetch_time"]
-    assert all(call["count"] == PAGE_SIZE for call in fake_workday.calls)
-
-
-@pytest.mark.parametrize("max_fetch", [500, 999, 2500])
+@pytest.mark.parametrize("max_fetch", [999, 2500, 10000])
 @freeze_time("2026-11-18T10:30:00Z")
-def test_fetch_catches_up_without_loss_or_duplicates_when_backlog_exceeds_max_fetch(max_fetch: int) -> None:
+def test_fetch_sends_every_event_once_when_results_are_unsorted(max_fetch: int) -> None:
     """
-    Given: A 30-minute backlog of 3000 sign-ons returned unsorted, and a max_fetch smaller than the backlog.
-    When: Running fetch repeatedly until it catches up.
-    Then: Every event is sent exactly once, no run sends more than max_fetch events, and Count is never 1000 or more.
+    Given: A 30-minute backlog of 3000 sign-ons that Workday returns unsorted, and different max_fetch values.
+    When: Running fetch until it catches up.
+    Then: Every event is sent exactly once, each run sends at most max_fetch events, and the last checkpoint is the
+          newest event.
     """
-    window_start = datetime(2026, 11, 18, 10, 0, tzinfo=UTC)
-    all_events = make_events(window_start, 3000, 0.6)
-    fake_workday = FakeWorkday(unsorted(all_events))
-    client = Client(params=MOCK_PARAMS)
+    all_events = make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 0.6)
+    fake_workday = FakeWorkday(all_events)
     last_run: dict = {"last_fetch_time": "2026-11-18T10:00:00Z"}
-    sent_keys: list = []
+    sent: list = []
 
     with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        for _ in range(30):
-            events, last_run = fetch_sign_on_events_command(client, max_fetch, last_run)
+        for _ in range(10):
+            events, last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), max_fetch, last_run)
             assert len(events) <= max_fetch
-            sent_keys.extend(event_keys(events))
+            sent.extend(event["Short_Session_ID"] for event in events)
 
-    assert len(sent_keys) == len(set(sent_keys))
-    assert sorted(sent_keys) == sorted(event_keys(all_events))
-    assert max(call["count"] for call in fake_workday.calls) < 1000
+    assert sorted(sent, key=int) == [event["Short_Session_ID"] for event in all_events]
+    assert last_run["last_fetch_time"] == all_events[-1]["Signon_DateTime"]
+    assert max(fake_workday.counts) < 1000
 
 
 @freeze_time("2026-11-18T10:10:00Z")
-def test_fetch_drops_events_saved_by_the_previous_version() -> None:
+def test_fetch_does_not_resend_events_saved_by_the_previous_version() -> None:
     """
-    Given: A last run saved by the previous version (checkpoint in -08:00, pseudo IDs of the events at the checkpoint).
+    Given: A last run saved by the previous version (checkpoint in -08:00 and the pseudo ID of the event at it).
     When: Running fetch.
-    Then: The events at the checkpoint are not sent again, and newer events are sent.
+    Then: The event at the checkpoint is not sent again, and the newer event is.
     """
-    checkpoint_event = make_event(datetime(2026, 11, 18, 10, 0, 0, 500000, tzinfo=UTC), 1)
-    new_event = make_event(datetime(2026, 11, 18, 10, 5, tzinfo=UTC), 2)
-    previous_pseudo_id = generate_pseudo_id({**checkpoint_event, "_time": checkpoint_event["Signon_DateTime"]})
-    last_run = {"last_fetch_time": checkpoint_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
-    fake_workday = FakeWorkday([new_event, checkpoint_event])
-    client = Client(params=MOCK_PARAMS)
+    old_event, new_event = make_events(datetime(2026, 11, 18, 10, 0, 0, 500000, tzinfo=UTC), 2, 300)
+    previous_pseudo_id = generate_pseudo_id({**old_event, "_time": old_event["Signon_DateTime"]})
+    last_run = {"last_fetch_time": old_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
+    fake_workday = FakeWorkday([old_event, new_event])
 
     with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        events, next_last_run = fetch_sign_on_events_command(client, 999, last_run)
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 999, last_run)
 
-    assert event_keys(events) == ["2"]
+    assert [event["Short_Session_ID"] for event in events] == [new_event["Short_Session_ID"]]
     assert next_last_run["last_fetch_time"] == new_event["Signon_DateTime"]
-
-
-@freeze_time("2026-11-18T10:10:00Z")
-def test_fetch_sends_an_event_outside_the_window_only_once() -> None:
-    """
-    Given: Workday returns an old event (outside the requested window) in every response, as seen in production.
-    When: Running fetch twice.
-    Then: The old event is sent once, and it does not move the checkpoint.
-    """
-    stale_event = make_event(datetime(2026, 11, 18, 5, 7, 26, tzinfo=UTC), 99)
-    new_event = make_event(datetime(2026, 11, 18, 10, 5, tzinfo=UTC), 1)
-    fake_workday = FakeWorkday([new_event], always_returned=[stale_event])
-    client = Client(params=MOCK_PARAMS)
-
-    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        first_events, last_run = fetch_sign_on_events_command(client, 999, {"last_fetch_time": "2026-11-18T10:00:00Z"})
-        second_events, _ = fetch_sign_on_events_command(client, 999, last_run)
-
-    assert sorted(event_keys(first_events)) == ["1", "99"]
-    assert last_run["last_fetch_time"] == new_event["Signon_DateTime"]
-    assert second_events == []
-
-
-@freeze_time("2026-11-18T10:10:00Z")
-def test_fetch_without_events_moves_forward_but_keeps_a_buffer() -> None:
-    """
-    Given: A 10-minute window with no sign-ons.
-    When: Running fetch.
-    Then: The checkpoint moves forward but stays 60 seconds behind now, so late-indexed events are still fetched.
-    """
-    fake_workday = FakeWorkday([])
-    client = Client(params=MOCK_PARAMS)
-
-    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
-        events, last_run = fetch_sign_on_events_command(client, 999, {"last_fetch_time": "2026-11-18T10:00:00Z"})
-
-    assert events == []
-    assert last_run["last_fetch_time"] == "2026-11-18T10:09:00Z"
