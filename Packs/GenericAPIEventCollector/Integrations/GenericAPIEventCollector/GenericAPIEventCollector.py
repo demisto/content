@@ -81,13 +81,10 @@ def convert_epoch_to_timestamp(dt: str) -> datetime:
     dt_float = float(dt)
     if "." in dt:
         # The function `fromtimestamp` knows to handle more than 6 digits of precision.
-        demisto.debug(f"converting {dt} to timestamp format from float: {dt_float}")
         return datetime.fromtimestamp(dt_float)
     if is_microseconds(dt):
-        demisto.debug(f"converting {dt} epoch microseconds to timestamp")
         return datetime.fromtimestamp(dt_float / 1_000_000)
     if is_milliseconds(dt):
-        demisto.debug(f"converting {dt} epoch milliseconds to timestamp")
         return datetime.fromtimestamp(dt_float / 1_000)
     return datetime.fromtimestamp(dt_float)
 
@@ -106,7 +103,6 @@ def timestamp_format_to_datetime(dt: str, timestamp_format: str) -> datetime:
             which keeps a malformed timestamp from being stamped with the ingest time and
             poisoning the fetch watermark.
     """
-    demisto.debug(f"[time] converting {dt} using format: {timestamp_format}")
     if timestamp_format == "epoch":
         return convert_epoch_to_timestamp(dt)
 
@@ -114,7 +110,7 @@ def timestamp_format_to_datetime(dt: str, timestamp_format: str) -> datetime:
     try:
         return datetime.strptime(dt, timestamp_format)
     except (ValueError, TypeError):
-        demisto.debug(f"[time] {dt!r} does not match configured format {timestamp_format!r}, trying a generic parse")
+        pass
 
     # Best-effort fallback for timestamps that do not match the configured format.
     try:
@@ -306,11 +302,19 @@ def fetch_events(
     last_fetched_id: Any | None = last_run.get(PlaceHolders.LAST_FETCHED_ID.value)
     previous_id_int = arg_to_number(last_fetched_id) if id_type_lower == IdTypes.INTEGER.value else None
     returned_event_list: list[dict[str, Any]] = []
+    # Every demisto.debug/error call is a synchronous round trip to the server (~25 ms), whatever the
+    # instance log level. Logging per event made large responses exceed the fetch timeout (XSUP-81993),
+    # so per-event outcomes are counted and logged once after the loop.
+    too_old_count = 0
+    bad_timestamp_count = 0
+    bad_id_count = 0
     for event in all_events_list:
         try:
             incident_created_dt = get_time_field_from_event_to_dt(event, timestamp_field_config)
         except DemistoException as e:
-            demisto.error(f"Error parsing timestamp for event: {event} exception: {e}")
+            bad_timestamp_count += 1
+            if bad_timestamp_count == 1:
+                demisto.error(f"Error parsing timestamp for event: {event} exception: {e}")
             continue
         event["_time"] = incident_created_dt.isoformat()
         current_id: Any = dict_safe_get(event, id_keys) if id_keys else None
@@ -321,7 +325,9 @@ def fetch_events(
             current_id_int = arg_to_number(current_id) if id_type_lower == IdTypes.INTEGER.value else None
         except ValueError as e:
             # Skip the event so a non-numeric ID is never saved as the integer cursor.
-            demisto.error(f"Skipping event with a non-integer ID {current_id!r}: {e}")
+            bad_id_count += 1
+            if bad_id_count == 1:
+                demisto.error(f"Skipping event with a non-integer ID {current_id!r}: {e}")
             continue
 
         # An integer ID above the last fetched ID is new even if its timestamp is older, e.g. feeds
@@ -331,20 +337,23 @@ def fetch_events(
 
         # to prevent duplicates, we are only adding events with creation_time > last fetched incident
         if incident_created_dt > last_fetched_datetime or is_new_by_id:
-            demisto.debug(f"Adding event with creation time: {incident_created_dt}")
             returned_event_list.append(event)
             latest_created_datetime = max(latest_created_datetime, incident_created_dt)
         else:
-            demisto.debug(f"This event is to old to pull, creation time: {incident_created_dt}")
+            too_old_count += 1
 
         # Handle the last event id. An event without an ID must not wipe the stored cursor.
         if id_keys and current_id is not None:
-            demisto.debug(f"Current event id: {current_id}")
             if current_id_int is not None and last_fetched_id is not None:
                 last_fetched_id = str(max(int(last_fetched_id), current_id_int))
             else:
                 # We assume the last event contains the last id.
                 last_fetched_id = current_id
+
+    demisto.debug(
+        f"Processed {len(all_events_list)} events: {len(returned_event_list)} new, {too_old_count} older than "
+        f"{last_fetched_datetime}, {bad_timestamp_count} with an unparsable timestamp, {bad_id_count} with a non-integer ID"
+    )
 
     # region Saves important parameters here to Integration context / last run
     demisto.debug(f"next run:{latest_created_datetime}")
@@ -448,9 +457,7 @@ def iso8601_to_datetime_str(iso8601_time: str) -> str:
     if "." in iso8601_time:
         timestamp_without_nanoseconds, nanoseconds = re.split("[.]", iso8601_time, maxsplit=1)
         fractional = nanoseconds.rstrip("Z")[:6]  # Keep only the first 6 digits.
-        new_iso8601_time = f"{timestamp_without_nanoseconds}.{fractional}Z"
-        demisto.debug(f"Converted ISO 8601:{iso8601_time} to:{new_iso8601_time}")
-        return new_iso8601_time
+        return f"{timestamp_without_nanoseconds}.{fractional}Z"
     return iso8601_time
 
 
