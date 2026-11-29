@@ -15,8 +15,8 @@ import urllib.parse
 from urllib.parse import parse_qs, urlparse, urlencode, urlunparse
 from datetime import UTC
 import copy
-from pathlib import Pathfrom fnmatch import fnmatchcase
-
+from pathlib import Path
+from fnmatch import fnmatchcase
 
 # Disable insecure warnings
 urllib3.disable_warnings()
