@@ -150,7 +150,7 @@ script:
     - contextPath: ZeroNetworks.Asset.IsQuarantined
       description: Whether the asset is quarantined. Always false when the command succeeds.
       type: Boolean
-  dockerimage: demisto/python3:3.12.13.11879924
+  dockerimage: demisto/python3:3.12.16.15110613
   runonce: false
   script: '-'
   subtype: python3
