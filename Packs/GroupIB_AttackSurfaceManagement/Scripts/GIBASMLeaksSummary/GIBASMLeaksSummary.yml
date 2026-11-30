@@ -1,0 +1,35 @@
+comment: |-
+  Dynamic section script of the Leaks & Darkweb tab of the GIB ASM Issue incident layout of
+  the Group-IB Attack Surface Management pack.
+  Renders a Markdown summary of what the tab holds for the incident, from its own fields: for
+  an issue of the Leaked Credentials category the leak type, the number of records, the
+  accounts and domains they name, the leaks they come from and their dates, and whether the
+  records carry passwords, never a password itself (under the instance's Leaked credential
+  rows setting `redacted`, that the accounts and passwords are withheld; with a count above
+  zero and no row, that the rows are not in the incident; with fewer rows than the count, how
+  many are in the incident, the rest not copied by the Maximum credential rows per record
+  setting or not received); for an issue of the Darkweb
+  mentions category the number of posts, the newest one, the forums, the nicknames and the
+  topics, never a post's text. For an issue of any other category it says in one line that
+  the tab does not apply: the leaked-credential and darkweb fields are filled for those two
+  categories only. Every value is shown as written, on one line, with Markdown's link, image,
+  emphasis and HTML syntax escaped. A grid given as JSON text is parsed and a multi-select given
+  as one text is split on commas; a field that is missing or of another shape reads as empty.
+
+  This automation runs using the default Limited User role, unless you explicitly
+  change the permissions.
+commonfields:
+  id: GIBASMLeaksSummary
+  version: -1
+dockerimage: demisto/python3:3.12.16.14990175
+enabled: true
+name: GIBASMLeaksSummary
+script: ''
+scripttarget: 0
+subtype: python3
+tags:
+- dynamic-section
+type: python
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)

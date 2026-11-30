@@ -1,0 +1,70 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmattributiongraph",
+    "closeForm": true,
+    "content": true,
+    "description": "Nodes of the attribution path that links the record to the company's known assets, one row per node: its value and its type.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmattributiongraph",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Attribution Graph",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "threshold": 72,
+    "type": "grid",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "columns": [
+        {
+            "displayName": "Node",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "name",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 150
+        },
+        {
+            "displayName": "Type",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "type",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 150
+        }
+    ],
+    "defaultRows": [],
+    "propagationLabels": [
+        "all"
+    ]
+}

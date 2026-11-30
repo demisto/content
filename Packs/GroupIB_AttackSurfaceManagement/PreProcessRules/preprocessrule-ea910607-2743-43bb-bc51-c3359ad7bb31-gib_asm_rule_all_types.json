@@ -1,0 +1,55 @@
+{
+    "action": "script",
+    "enabled": true,
+    "id": "gib_asm_rule_all_types",
+    "index": 0,
+    "itemVersion": "1.0.0",
+    "linkTo": "oldest",
+    "locked": false,
+    "name": "GIB ASM Rule All Types",
+    "newEventFilters": [
+        [
+            {
+                "left": {
+                    "isContext": true,
+                    "value": {
+                        "simple": "gibasmid"
+                    }
+                },
+                "operator": "isNotEmpty",
+                "right": {
+                    "value": {}
+                },
+                "type": "shortText"
+            }
+        ]
+    ],
+    "packID": "GroupIB_AttackSurfaceManagement",
+    "period": {
+        "by": "days",
+        "fromValue": 30
+    },
+    "readyNewEventFilters": [
+        [
+            {
+                "left": {
+                    "isContext": true,
+                    "value": {
+                        "simple": "gibasmid"
+                    }
+                },
+                "operator": "isNotEmpty",
+                "right": {
+                    "value": {}
+                },
+                "type": "shortText"
+            }
+        ]
+    ],
+    "scriptName": "GIBASMIncidentUpdate",
+    "searchClosed": false,
+    "system": true,
+    "toServerVersion": "",
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

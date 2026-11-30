@@ -1,0 +1,364 @@
+description: |-
+  Postprocessing playbook for Group-IB Attack Surface Management incidents.
+
+  Creates the indicators of the incident with the GIBASMCreateIndicators automation, from
+  the data the integration instance wrote on it: a CVE indicator for each CVE ID of a
+  vulnerability issue or a software asset, and a Domain indicator for a look-alike domain,
+  each linked to the incident. The instance's Create indicators setting decides which
+  types it creates. An incident without that data, such as every incident of an instance
+  whose Create indicators is None, skips the automation.
+
+  When the RunTriagePlaybook input is `true`, it then runs the playbook of the incident's
+  type: Group-IB ASM - Issue Triage, Group-IB ASM - New Asset Confirmation or Group-IB ASM -
+  Leaked Credentials Response. Those playbooks write to Group-IB ASM, and the asset and leak
+  playbooks ask people questions, so they run only when this input asks for them; an analyst
+  can also run them on an incident.
+
+  It is the default playbook of the `GIB ASM Issue`, `GIB ASM Asset` and `GIB ASM Leak`
+  incident types and starts on its own when an incident is created. Every task continues
+  on error.
+id: Group-IB ASM - Incident Postprocessing
+name: Group-IB ASM - Incident Postprocessing
+version: -1
+fromversion: 6.10.0
+inputs:
+- key: RunTriagePlaybook
+  value:
+    simple: "false"
+  required: false
+  description: Set to `true` to run the playbook of the incident's type after the indicators are created. The triage playbooks write to Group-IB ASM, and the asset and leak playbooks ask people questions; with the default `false` the incident waits for an analyst.
+  playbookInputQuery:
+outputs: []
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 5b2e8c31-0001-4d40-8a04-000000000000
+    type: start
+    task:
+      id: 5b2e8c31-0001-4d40-8a04-000000000000
+      version: -1
+      name: ""
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+  "1":
+    id: "1"
+    taskid: 5b2e8c31-0002-4d40-8a04-000000000000
+    type: regular
+    task:
+      id: 5b2e8c31-0002-4d40-8a04-000000000000
+      version: -1
+      name: Create the incident's indicators
+      description: Creates the indicators the integration instance wrote on the incident and links them to it, with Group-IB Attack Surface Management as their source, their tags, description and indicator fields.
+      scriptName: GIBASMCreateIndicators
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "2"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 370
+        }
+      }
+  "2":
+    id: "2"
+    taskid: 5b2e8c31-0003-4d40-8a04-000000000000
+    type: condition
+    task:
+      id: 5b2e8c31-0003-4d40-8a04-000000000000
+      version: -1
+      name: Run the triage playbook?
+      description: Takes the yes branch when the RunTriagePlaybook input is `true`.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: inputs.RunTriagePlaybook
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "7"
+      "yes":
+      - "3"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 545
+        }
+      }
+  "3":
+    id: "3"
+    taskid: 5b2e8c31-0004-4d40-8a04-000000000000
+    type: condition
+    task:
+      id: 5b2e8c31-0004-4d40-8a04-000000000000
+      version: -1
+      name: Which incident type is it?
+      description: Sends the incident to the playbook of its type.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: Issue
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: type
+            iscontext: true
+          right:
+            value:
+              simple: GIB ASM Issue
+    - label: Asset
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: type
+            iscontext: true
+          right:
+            value:
+              simple: GIB ASM Asset
+    - label: Leak
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: type
+            iscontext: true
+          right:
+            value:
+              simple: GIB ASM Leak
+    nexttasks:
+      '#default#':
+      - "7"
+      Asset:
+      - "5"
+      Issue:
+      - "4"
+      Leak:
+      - "6"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 720
+        }
+      }
+  "4":
+    id: "4"
+    taskid: 5b2e8c31-0005-4d40-8a04-000000000000
+    type: playbook
+    task:
+      id: 5b2e8c31-0005-4d40-8a04-000000000000
+      version: -1
+      name: Group-IB ASM - Issue Triage
+      description: Runs the triage playbook of an issue with its own inputs.
+      playbookName: Group-IB ASM - Issue Triage
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "7"
+    separatecontext: true
+    continueonerror: true
+    continueonerrortype: ""
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 100
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 895
+        }
+      }
+  "5":
+    id: "5"
+    taskid: 5b2e8c31-0006-4d40-8a04-000000000000
+    type: playbook
+    task:
+      id: 5b2e8c31-0006-4d40-8a04-000000000000
+      version: -1
+      name: Group-IB ASM - New Asset Confirmation
+      description: Runs the confirmation playbook of an asset with its own inputs.
+      playbookName: Group-IB ASM - New Asset Confirmation
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "7"
+    separatecontext: true
+    continueonerror: true
+    continueonerrortype: ""
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 100
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 895
+        }
+      }
+  "6":
+    id: "6"
+    taskid: 5b2e8c31-0007-4d40-8a04-000000000000
+    type: playbook
+    task:
+      id: 5b2e8c31-0007-4d40-8a04-000000000000
+      version: -1
+      name: Group-IB ASM - Leaked Credentials Response
+      description: Runs the response playbook of a leak with its own inputs.
+      playbookName: Group-IB ASM - Leaked Credentials Response
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "7"
+    separatecontext: true
+    continueonerror: true
+    continueonerrortype: ""
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 100
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 895
+        }
+      }
+  "7":
+    id: "7"
+    taskid: 5b2e8c31-0008-4d40-8a04-000000000000
+    type: title
+    task:
+      id: 5b2e8c31-0008-4d40-8a04-000000000000
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1070
+        }
+      }
+  "8":
+    id: "8"
+    taskid: 5b2e8c31-0009-4d40-8a04-000000000000
+    type: condition
+    task:
+      id: 5b2e8c31-0009-4d40-8a04-000000000000
+      version: -1
+      name: Does the incident hold indicator data?
+      description: Takes the yes branch when GIB ASM Indicator Data holds the indicators the integration instance wrote on the incident. The field is empty when the instance's Create indicators is None or the record yields no indicator, and the playbook then goes on without the indicator automation.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmindicatordata
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "2"
+      "yes":
+      - "1"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+view: |-
+  {
+    "linkLabelsPosition": {
+      "2_3_yes": 0.4,
+      "2_7_#default#": 0.3,
+      "3_4_Issue": 0.4,
+      "3_5_Asset": 0.4,
+      "3_6_Leak": 0.4,
+      "3_7_#default#": 0.2,
+      "8_1_yes": 0.4,
+      "8_2_#default#": 0.3
+    },
+    "paper": {
+      "dimensions": {
+        "height": 1085,
+        "width": 1180,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+tests:
+- No tests (auto formatted)

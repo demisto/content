@@ -1,0 +1,31 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmcloudissue",
+    "closeForm": true,
+    "content": true,
+    "description": "Whether the issue is attached to a cloud asset: true when ASM attaches cloud-provider details to the issue or the instance fetched it with 'Only cloud issues' enabled, and empty otherwise.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmcloudissue",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Cloud Issue",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "boolean",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

@@ -1,0 +1,41 @@
+comment: |-
+  Creates the indicators of a Group-IB Attack Surface Management incident from its GIB ASM Indicator Data field, which the integration instance fills on every fetched record with the indicators of the types selected in Create indicators: a CVE indicator for each CVE ID of a vulnerability issue or a software asset, and a Domain indicator for a look-alike domain.
+  Each indicator is created with createNewIndicator and linked to the incident, with Group-IB Attack Surface Management as its source, its tags, description, indicator fields and first and last seen dates where the record has them (a look-alike domain takes none from the record's last-seen time, which every scan restamps); a look-alike domain takes the verdict Look-alike domain verdict names, and a CVE none. When Relate indicators to affected assets is enabled, the automation also creates the host or the domain each indicator's record names, as an indicator without a verdict, when none exists, and returns the relationships between them in a War Room entry of its own, from which the server saves them.
+  An indicator that cannot be created is reported in the War Room and the others are created; the automation fails only when it created none. Each run replaces GIBASM.Indicator in the context with its own outcomes.
+
+  This automation runs using the default Limited User role, unless you explicitly change the permissions.
+commonfields:
+  id: GIBASMCreateIndicators
+  version: -1
+args:
+- name: indicator_data
+  required: false
+  description: 'A JSON list of indicators to create instead of the incident''s GIB ASM Indicator Data, in the form that field holds. An entry''s `tags` may be a list or a string, one value or comma-separated. A single JSON object instead of a list is refused with `indicator_data must be a JSON list of indicator objects, not a single object` as the reason.'
+outputs:
+- contextPath: GIBASM.Indicator.value
+  description: The indicator value.
+  type: String
+- contextPath: GIBASM.Indicator.type
+  description: The indicator type (CVE or Domain).
+  type: String
+- contextPath: GIBASM.Indicator.created
+  description: Whether the indicator was created and linked to the incident.
+  type: Boolean
+- contextPath: GIBASM.Indicator.relationships
+  description: How many relationships of the indicator the automation sent for the server to save.
+  type: Number
+- contextPath: GIBASM.Indicator.error
+  description: Why the indicator was not created, why the host or domain of one of its relationships was not created and the relationship not sent, or that the entry's `relationships` were not a list (the indicator is still created, no relationship is sent); empty when the indicator and all its relationships were created and sent.
+  type: String
+dockerimage: demisto/python3:3.12.16.14990175
+enabled: true
+name: GIBASMCreateIndicators
+script: ''
+scripttarget: 0
+subtype: python3
+tags:
+- indicators
+type: python
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)

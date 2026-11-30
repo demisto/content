@@ -1,0 +1,19 @@
+{
+    "dateFrom": "2025-04-01",
+    "dateTo": "2025-04-30",
+    "count": 1,
+    "items": {
+        "company-id-1": {
+            "companyName": "Company A",
+            "count": 1,
+            "logs": [
+                {
+                    "action": "change status",
+                    "reason": "issue issue-id-1",
+                    "timestamp": "2025-04-02T10:00:00+00:00",
+                    "value": "under review"
+                }
+            ]
+        }
+    }
+}
