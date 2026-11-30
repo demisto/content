@@ -133,6 +133,9 @@ configuration:
   - paid_ads
   - telco
   - darkweb
+  supportedModules:
+  - agentix
+  - xsiam
 - additionalinfo: Whether incoming mirroring downloads the alert screenshot and attaches it to the incident as a War Room file entry whenever the screenshot version changes. Screenshots are stored in your Cortex instance. The doppel-get-alert-screenshot command works regardless of this setting.
   display: Attach alert screenshots to incidents
   name: attach_screenshots
@@ -570,7 +573,7 @@ script:
       secret: false
     description: Get remote data from a remote incident. This method does not update the current incident, and should be used for debugging purposes only.
     name: get-remote-data
-  dockerimage: demisto/python3:3.12.13.10404775
+  dockerimage: demisto/python3:3.12.16.15110613
   script: '-'
   type: python
   subtype: python3

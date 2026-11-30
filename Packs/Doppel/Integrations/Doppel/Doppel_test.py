@@ -2896,24 +2896,70 @@ def test_get_modified_remote_data_reads_refused_search_in_one_call(mocker, reque
     error_log.assert_not_called()
 
 
-def test_get_modified_remote_data_unreadable_range_returns_ids_read(mocker, requests_mock):
-    """A range under two seconds that is still refused: the ids read so far are returned and the range is logged."""
+def test_get_modified_remote_data_skips_unreadable_range_and_reads_newer_changes(mocker, requests_mock):
+    """A range under two seconds that is still refused is logged and skipped: the changes before and after it are returned."""
     mocker.patch.object(demisto, "debug")
     error_log = mocker.patch.object(demisto, "error")
     mocker.patch("Doppel._utc_now", return_value=datetime(2025, 1, 28, 0, 0, 0))
-    readable = [
+    older = [
         {"id": "TET-A", "created_at": "2025-01-27T00:10:00.000000"},
         {"id": "TET-B", "created_at": "2025-01-27T00:20:00.000000"},
     ]
     same_second = [{"id": f"TET-{i}", "created_at": f"2025-01-27T09:00:00.{i}00000"} for i in range(1, 8)]
-    _fake_alerts_api(mocker, requests_mock, readable + same_second)
+    newer = [
+        {"id": "TET-C", "created_at": "2025-01-27T09:00:01.500000"},
+        {"id": "TET-D", "created_at": "2025-01-27T15:00:00.000000"},
+    ]
+    _fake_alerts_api(mocker, requests_mock, older + same_second + newer)
 
     result = get_modified_remote_data_command(_v1_client(), {"lastUpdate": "2025-01-27T00:00:00Z"})
 
-    assert result.modified_incident_ids == ["TET-A", "TET-B"]
+    assert result.modified_incident_ids == ["TET-A", "TET-B", "TET-C", "TET-D"]
+    error_log.assert_called_once()
     message = error_log.call_args[0][0]
     assert "result_window_exceeded" in message
-    assert "2025-01-27 09:00:00 to 2025-01-27 09:00:01 (UTC), which is under two seconds" in message
+    assert "Not read: 2025-01-27 09:00:00 to 2025-01-27 09:00:01 (UTC), which is under two seconds. " in message
+    assert "Returning the 4 modified alert(s) that were read." in message
+
+
+def test_get_modified_remote_data_logs_every_unreadable_range(mocker, requests_mock):
+    """Each range that cannot be read is skipped on its own, also when the alerts sit exactly on a whole second."""
+    mocker.patch.object(demisto, "debug")
+    error_log = mocker.patch.object(demisto, "error")
+    mocker.patch("Doppel._utc_now", return_value=datetime(2025, 1, 28, 0, 0, 0))
+    on_the_second = [{"id": f"TET-X{i}", "created_at": "2025-01-27T09:00:01.000000"} for i in range(7)]
+    same_second = [{"id": f"TET-Y{i}", "created_at": f"2025-01-27T18:00:00.{i}00000"} for i in range(1, 8)]
+    readable = [
+        {"id": "TET-A", "created_at": "2025-01-27T00:10:00.000000"},
+        {"id": "TET-B", "created_at": "2025-01-27T12:00:00.000000"},
+        {"id": "TET-C", "created_at": "2025-01-27T21:00:00.000000"},
+    ]
+    _fake_alerts_api(mocker, requests_mock, on_the_second + same_second + readable)
+
+    result = get_modified_remote_data_command(_v1_client(), {"lastUpdate": "2025-01-27T00:00:00Z"})
+
+    assert result.modified_incident_ids == ["TET-A", "TET-B", "TET-C"]
+    error_log.assert_called_once()
+    assert (
+        "Not read: 2025-01-27 09:00:00 to 2025-01-27 09:00:01 (UTC), which is under two seconds; "
+        "2025-01-27 09:00:01 to 2025-01-27 09:00:02 (UTC), which is under two seconds; "
+        "2025-01-27 18:00:00 to 2025-01-27 18:00:01 (UTC), which is under two seconds. "
+    ) in error_log.call_args[0][0]
+
+
+def test_get_modified_remote_data_unreadable_newest_range_ends_the_cycle(mocker, requests_mock):
+    """When the range that cannot be read reaches the start of the call, nothing newer is left and the cycle ends."""
+    mocker.patch.object(demisto, "debug")
+    error_log = mocker.patch.object(demisto, "error")
+    mocker.patch("Doppel._utc_now", return_value=datetime(2025, 1, 28, 0, 0, 0))
+    same_second = [{"id": f"TET-{i}", "created_at": f"2025-01-27T23:59:59.{i}00000"} for i in range(1, 8)]
+    api = _fake_alerts_api(mocker, requests_mock, same_second)
+
+    result = get_modified_remote_data_command(_v1_client(), {"lastUpdate": "2025-01-27T23:59:59Z"})
+
+    assert result.modified_incident_ids == []
+    assert api.statuses == [422]
+    assert "Not read: 2025-01-27 23:59:59 to 2025-01-28 00:00:00 (UTC), which is under two seconds. " in error_log.call_args[0][0]
 
 
 def test_get_modified_remote_data_request_limit_after_refusal_is_logged(mocker, requests_mock):

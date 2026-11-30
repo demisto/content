@@ -1254,8 +1254,9 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
 
     When Doppel refuses the search as too large (HTTP 422, code result_window_exceeded), the
     time range is read in parts within this call: the older part gets last_activity_before and
-    is halved until Doppel accepts it, and the newest part keeps no upper limit. A search that
-    is not refused sends the same requests as before.
+    is halved until Doppel accepts it, and the newest part keeps no upper limit. A part under
+    two seconds that is still refused cannot be read: it is logged and skipped, and the parts
+    after it are still read. A search that is not refused sends the same requests as before.
     """
 
     remote_args = GetModifiedRemoteDataArgs(args)
@@ -1280,7 +1281,7 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
         range_end: datetime | None = None
         run_start = _utc_now()
         refused = False
-        unread_range = ""
+        unread_ranges: list[str] = []
         page = 0
         requests_sent = 0
         while requests_sent < MAX_FETCH_PAGES_PER_RUN:
@@ -1300,8 +1301,17 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
                 refused = True
                 narrowed_end = _narrowed_window_end(range_start, range_end or run_start)
                 if narrowed_end is None:
-                    unread_range = f"{range_start} to {range_end or run_start} (UTC), which is under two seconds"
-                    break
+                    unread_ranges.append(f"{range_start} to {range_end or run_start} (UTC), which is under two seconds")
+                    if range_end is None:
+                        # The range that cannot be read reaches the start of this call: nothing newer is left.
+                        break
+                    # Skip only this range and read the newer changes. Stopping here would lose them too,
+                    # because the server moves lastUpdate forward after this call.
+                    range_start = range_end
+                    last_update = range_start.strftime(DOPPEL_API_DATE_FORMAT)
+                    range_end = None
+                    page = 0
+                    continue
                 demisto.debug(
                     f"Doppel - The search for modified alerts from {range_start} to {range_end or 'now'} was refused "
                     f"as too large ({RESULT_WINDOW_EXCEEDED_CODE}); retrying with last_activity_before={narrowed_end}."
@@ -1327,12 +1337,12 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
             page = 0
         else:
             if refused:
-                unread_range = f"from {range_start} (UTC): the limit of {MAX_FETCH_PAGES_PER_RUN} requests was reached"
+                unread_ranges.append(f"from {range_start} (UTC): the limit of {MAX_FETCH_PAGES_PER_RUN} requests was reached")
 
-        if unread_range:
+        if unread_ranges:
             demisto.error(
                 f"Doppel - get-modified-remote-data could not read all modified alerts after the search was refused "
-                f"as too large ({RESULT_WINDOW_EXCEEDED_CODE}). Not read: {unread_range}. "
+                f"as too large ({RESULT_WINDOW_EXCEEDED_CODE}). Not read: {'; '.join(unread_ranges)}. "
                 f"Returning the {len(modified_incident_ids)} modified alert(s) that were read."
             )
         demisto.debug(f"Found {len(modified_incident_ids)} modified remote incidents. Incidents: {modified_incident_ids}")
