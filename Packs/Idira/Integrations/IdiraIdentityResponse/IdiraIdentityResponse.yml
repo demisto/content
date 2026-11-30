@@ -372,8 +372,6 @@ script:
       type: Boolean
   - name: idira-identity-response-verify-credential
     description: Marks a privileged account for CPM verification to confirm the credential is valid (Idira Privilege Cloud). Requires the Privilege Cloud URL.
-    compliantpolicies:
-    - User Soft Remediation
     arguments:
     - name: account_id
       description: The internal account ID (from idira-identity-response-get-account).
@@ -484,7 +482,7 @@ script:
   script: ''
   type: python
   subtype: python3
-  dockerimage: demisto/fastapi:0.125.0.12689358
+  dockerimage: demisto/fastapi:0.162.0.14169403
 fromversion: 8.11.0
 marketplaces:
 - marketplacev2

@@ -1,6 +1,6 @@
 # Idira Identity Response
 
-Trigger identity (workforce) response actions in the Idira Identity Security Platform as part of a detection-to-containment playbook: resolve a user, lock / disable / unlock the account, force logout of all sessions, expire the password, and remove a privileged role.
+Trigger response actions in the Idira Identity Security Platform as part of a detection-to-containment playbook. Identity (workforce) actions resolve a user, lock / disable / unlock the account, force logout of all sessions, expire the password, and remove a privileged role. Privilege Cloud actions resolve accounts, manage live sessions, and rotate or verify credentials. Secure Infrastructure Access (SIA) actions disable or enable access policies.
 
 This integration was implemented and tested with the Idira Identity Security Platform Shared Services (ISPSS) Identity workforce APIs.
 
@@ -949,12 +949,9 @@ The integration maps HTTP errors to actionable messages:
 | `404` | A `Target not found` error is returned. | Run `idira-identity-response-get-user-by-name` again to resolve the user unique ID. |
 | `409` | Treated as success, because the target is already in the requested state. | None. |
 | `429` | A `Rate limited` error is returned. | Retry later, and don't retry in a tight loop. |
-| `5xx` and connection errors | Retried up to 3 times with exponential backoff. | If the error persists, check the status of the Idira service. |
+| `5xx` and connection errors | Idempotent calls (reads, and actions that can safely be repeated) are retried up to 3 times with exponential backoff. `rotate-credential` and `vault-account` are never retried, to avoid a second rotation or a duplicate account, so re-run them manually after checking the result. | If the error persists, check the status of the Idira service. |
 | `This command requires the Privilege Cloud URL` or `...the Secure Infrastructure Access (SIA) URL` | The command stops before sending any request. | Set the missing URL in the integration instance configuration. |
 
 ## Known Limitations
 
-- The following request-body JSON keys are defaulted and should be verified against your tenant Swagger (`/identity-docs-api`) before go-live; each is a single-line constant at the top of the integration code:
-  - `GetUserByName` request key - defaulted to `name`.
-  - `SignOutEverywhere` user-ID key - defaulted to `ID`.
-- This version covers Identity (workforce), Privilege Cloud (account resolution, session terminate/suspend/resume, credential rotate/verify, vault account), and Secure Infrastructure Access (disable and enable access policy) actions. Secure Cloud Access (SCA) session revocation and machine-identity (workload/authenticator) deletion are not yet included — their API path shapes are pending live-tenant confirmation. Endpoint containment (EPM) is handled by the **Idira EPM SOC Response** integration.
+- This version covers Identity (workforce), Privilege Cloud (account resolution, session terminate/suspend/resume, credential rotate/verify, vault account), and Secure Infrastructure Access (disable and enable access policy) actions. Secure Cloud Access (SCA) session revocation and machine-identity (workload/authenticator) deletion are not included.
