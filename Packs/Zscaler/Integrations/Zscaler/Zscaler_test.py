@@ -1268,9 +1268,9 @@ def test_extract_blacklist_items(response, expected):
     Then:
         - Ensure the entries are returned as plain strings and invalid items are dropped
     """
-    import Zscaler
+    from Zscaler import extract_blacklist_items
 
-    assert Zscaler.extract_blacklist_items(response) == expected
+    assert extract_blacklist_items(response) == expected
 
 
 def test_get_blacklist_details_list(requests_mock):
@@ -1283,13 +1283,13 @@ def test_get_blacklist_details_list(requests_mock):
     Then:
         - Ensure the URL entry is returned instead of "No results found"
     """
-    import Zscaler
+    from Zscaler import get_blacklist_command
 
     requests_mock.get(
         "http://cloud/api/v1/security/advanced",
         json={"blacklistUrlsDetailsList": [{"type": "MALWARE", "url": "demisto.com"}, {"type": "MALWARE", "url": "8.8.8.8"}]},
     )
-    cmd_res = Zscaler.get_blacklist_command({"filter": "url"})
+    cmd_res = get_blacklist_command({"filter": "url"})
     assert cmd_res["Contents"] == ["demisto.com"]
     assert cmd_res["EntryContext"] == {"Zscaler.Blacklist": ["demisto.com"]}
 
@@ -1303,13 +1303,13 @@ def test_unblacklist_url_details_list(requests_mock):
     Then:
         - Ensure the URL is found and the REMOVE_FROM_LIST request is sent (no KeyError)
     """
-    import Zscaler
+    from Zscaler import unblacklist_url
 
     requests_mock.get(
         "http://cloud/api/v1/security/advanced",
         json={"blacklistUrlsDetailsList": [{"type": "MALWARE", "url": "demisto.com"}]},
     )
     remove_mock = requests_mock.post("http://cloud/api/v1/security/advanced/blacklistUrls?action=REMOVE_FROM_LIST", json={})
-    res = Zscaler.unblacklist_url("demisto.com")
+    res = unblacklist_url("demisto.com")
     assert res == "Removed the following URLs from the blacklist successfully:\n- demisto.com\n"
     assert remove_mock.last_request.json() == {"blacklistUrls": ["demisto.com"]}
