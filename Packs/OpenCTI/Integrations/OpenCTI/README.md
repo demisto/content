@@ -628,7 +628,7 @@ Get a list of all marking definitions.
                 },
                 {
                     "id": "c18f7da4-ee8d-4609-a4fd-39595c5b02e9",
-                    "value": "CAPEC is sponsored by US-CERT in the office of Cybersecurity and Communications at the U.S. Department of Homeland Security. Copyright © 2007 - 2023, The MITRE Corporation. CAPEC and the CAPEC logo are trademarks of The MITRE Corporation."
+                    "value": "CAPEC terms of use"
                 }
             ],
             "markingsLastRun": "WyJtYXJraW5nLWRlZmluaXRpb24tLTE5Zjg3ZWRhLTRkOGEtNWU4NC04ZGFlLThlODQwZTk0Y2YyZSJd"
@@ -644,7 +644,7 @@ Get a list of all marking definitions.
 >|Value|Id|
 >|---|---|
 >| cc-by-sa-4.0 disarm foundation | 62d7dc92-c621-4990-a212-c4518ddb285b |
->| CAPEC is sponsored by US-CERT in the office of Cybersecurity and Communications at the U.S. Department of Homeland Security. Copyright © 2007 - 2023, The MITRE Corporation. CAPEC and the CAPEC logo are trademarks of The MITRE Corporation. | c18f7da4-ee8d-4609-a4fd-39595c5b02e9 |
+>| CAPEC terms of use | c18f7da4-ee8d-4609-a4fd-39595c5b02e9 |
 
 ### opencti-incident-create
 
