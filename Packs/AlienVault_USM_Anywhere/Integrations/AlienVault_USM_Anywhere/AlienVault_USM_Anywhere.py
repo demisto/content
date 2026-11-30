@@ -31,6 +31,8 @@ FETCH_TIME = demisto.params().get("fetch_time", "3 days")
 DEFAULT_LOOKBACK_MINUTES = 0
 # Upper bound on the number of UUIDs persisted in lastRun for deduplication
 MAX_FETCHED_IDS = 5000
+# Upper bound for the alarms page size when the fetch has to grow the page to get past already fetched alarms
+MAX_FETCH_PAGE_SIZE = 1000
 # Service base URL
 BASE_URL = SERVER + "/api/2.0"
 # Headers to be sent in requests
@@ -469,45 +471,79 @@ def get_events_by_alarm_command():
     )
 
 
-def fetch_incidents():
-    incidents = []
-    last_run = demisto.getLastRun()
+def is_page_stalled(items: list, page_size: int, fetched_ids: dict) -> bool:
+    """A full page that holds no unseen alarm cannot tell us whether newer alarms exist behind it."""
+    if len(items) < page_size:
+        return False
+    return all(not item.get("uuid") or item["uuid"] in fetched_ids for item in items)
+
+
+def fetch_alarms_page(start_fetch: int, limit: int, fetched_ids: dict) -> list:
+    """Fetch alarms oldest first, growing the page while it is full of already fetched alarms.
+
+    The alarms are filtered with timestamp_occured_gte, so many alarms can share the cursor timestamp.
+    When a full page is made only of alarms that were already fetched, the cursor can never move past
+    them, so the page size is doubled until the page contains a new alarm or is no longer full.
+    """
+    page_size = limit
+    while True:
+        items = search_alarms(start_time=start_fetch, direction="asc", limit=page_size)
+        if not is_page_stalled(items, page_size, fetched_ids):
+            return items
+        if page_size >= MAX_FETCH_PAGE_SIZE:
+            demisto.error(
+                f"All {len(items)} alarms fetched from {start_fetch} were already fetched and the page size "
+                f"reached the maximum of {MAX_FETCH_PAGE_SIZE}. Increase the Fetch Limit parameter."
+            )
+            return items
+        page_size = min(page_size * 2, MAX_FETCH_PAGE_SIZE)
+        demisto.debug(f"Page of {len(items)} alarms holds only fetched alarms, retrying with size {page_size}")
+
+
+def get_alarm_timestamp(incident: dict) -> int:
+    occurred = incident.get("occurred")
+    return date_to_timestamp(occurred, parse_time(occurred))
+
+
+def get_last_fetch(last_run: dict) -> int:
     last_fetch = last_run.get("timestamp")
+    if last_fetch is not None:
+        return int(last_fetch)
+    # first fetch handling
 
-    # UUID -> fetch timestamp
-    fetched_ids = last_run.get("fetched_ids", {})
+    time_field = last_run.get("time")
+    if time_field:
+        return int(date_to_timestamp(time_field, parse_time(time_field)))
+    last_fetch, _ = parse_date_range(FETCH_TIME, to_timestamp=True)
+    return int(last_fetch)
 
-    # First fetch handling
-    if last_fetch is None:
-        time_field = last_run.get("time")
 
-        if time_field:
-            last_fetch = date_to_timestamp(time_field, parse_time(time_field))
-        else:
-            last_fetch, _ = parse_date_range(FETCH_TIME, to_timestamp=True)
-
-    limit = dict_value_to_int(demisto.params(), "fetch_limit") or 10
+def get_lookback_ms() -> int:
     lookback_minutes = arg_to_number(demisto.params().get("lookback"))
     if lookback_minutes is None or lookback_minutes < 0:
         lookback_minutes = DEFAULT_LOOKBACK_MINUTES
+    return int(lookback_minutes) * 60 * 1000
+
+
+def fetch_incidents():
+    last_run = demisto.getLastRun()
+    last_fetch = get_last_fetch(last_run)
+
+    # UUID -> occurred timestamp of the alarm
+    fetched_ids = last_run.get("fetched_ids", {})
+
+    limit = dict_value_to_int(demisto.params(), "fetch_limit") or 10
+    lookback_ms = get_lookback_ms()
 
     # Apply lookback window
-    start_fetch = max(0, int(last_fetch) - (lookback_minutes * 60 * 1000))
+    start_fetch = max(0, last_fetch - lookback_ms)
     demisto.debug(f"last fetch is: {last_fetch}, fetch from is: {start_fetch}")
     demisto.debug(f"previously fetched ids: {fetched_ids}")
-    items = search_alarms(start_time=start_fetch, direction="asc", limit=limit)
+    items = fetch_alarms_page(start_fetch, limit, fetched_ids)
 
     # Track newest occurred timestamp seen this run
-    latest_timestamp = int(last_fetch)
-
-    now_ms = int(time.time() * 1000)
-
-    # Keep IDs only inside lookback window (+1h safety buffer)
-    retention_ms = (lookback_minutes + 60) * 60 * 1000
-
-    # Remove expired cached UUIDs
-    fetched_ids = {uuid: ts for uuid, ts in fetched_ids.items() if now_ms - ts <= retention_ms}
-    demisto.debug(f"previously fetched ids after removing cached: {fetched_ids}")
+    latest_timestamp = last_fetch
+    incidents = []
     for item in items:
         incident_id = item.get("uuid")
 
@@ -516,37 +552,39 @@ def fetch_incidents():
             continue
 
         incident = item_to_incident(item)
-        occurred = incident.get("occurred")
-        incident_timestamp = date_to_timestamp(occurred, parse_time(occurred))
+        incident_timestamp = get_alarm_timestamp(incident)
 
         # Track latest timestamp for every item seen, including duplicates, so the
         # watermark always advances and a fully duplicate page cannot stall the fetch
         latest_timestamp = max(latest_timestamp, incident_timestamp)
 
-        # Full cross-window dedup
         if incident_id in fetched_ids:
             demisto.debug(f"Skipping duplicate incident: {incident_id}")
-            continue
+        else:
+            incidents.append(incident)
 
-        incidents.append(incident)
-
-        # Remember UUID as fetched
-        fetched_ids[incident_id] = now_ms
+        # Remember the alarm time (also migrates entries stored as fetch time by older versions)
+        fetched_ids[incident_id] = incident_timestamp
 
     demisto.debug(f"fetched {len(items)} items, {len(incidents)} new incidents, latest timestamp: {latest_timestamp}")
 
+    fetched_ids = trim_fetched_ids(fetched_ids, max(0, latest_timestamp - lookback_ms))
+    demisto.setLastRun({"timestamp": latest_timestamp, "fetched_ids": fetched_ids})
+    demisto.incidents(incidents)
+
+
+def trim_fetched_ids(fetched_ids: dict, next_start_fetch: int) -> dict:
+    """Keep only the UUIDs the next fetch can still return, i.e. alarms that occurred at or after its start.
+
+    Retention is based on the alarm time and not on the fetch time: alarms at the cursor timestamp are
+    returned again on every fetch (timestamp_occured_gte), so they must stay cached for as long as they are
+    inside the query window.
+    """
+    fetched_ids = {uuid: ts for uuid, ts in fetched_ids.items() if ts >= next_start_fetch}
     if len(fetched_ids) > MAX_FETCHED_IDS:
         demisto.debug(f"fetched_ids exceeded {MAX_FETCHED_IDS}, truncating to newest entries")
         fetched_ids = dict(sorted(fetched_ids.items(), key=lambda kv: kv[1], reverse=True)[:MAX_FETCHED_IDS])
-
-    demisto.setLastRun(
-        {
-            "timestamp": latest_timestamp,
-            "fetched_ids": fetched_ids,
-        }
-    )
-
-    demisto.incidents(incidents)
+    return fetched_ids
 
 
 """ COMMANDS MANAGER / SWITCH PANEL """
