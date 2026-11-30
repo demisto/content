@@ -6,12 +6,14 @@
     "author": "DarkEye",
     "url": "https://darkeye.io",
     "email": "",
+    "created": "2026-11-26T03:04:07Z",
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],
     "tags": [],
     "useCases": [],
     "keywords": [
+        "DarkEye",
         "ransomware",
         "data breach",
         "leak",

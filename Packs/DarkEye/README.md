@@ -1,3 +1,5 @@
+## What does this pack do?
+
 DarkEye searches a domain in two products, each with its own optional API key:
 
 - **HaveIBeenRansom**: ransomware leaks and data breaches.
