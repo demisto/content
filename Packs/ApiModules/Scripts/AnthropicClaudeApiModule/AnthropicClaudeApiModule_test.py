@@ -315,9 +315,7 @@ def test_fetch_events_first_run_honors_first_fetch(mocker):
     response = {"data": [], "has_more": False, "last_id": None}
     get_mock = mocker.patch.object(client, "get_activities", return_value=response)
 
-    fetch_events_with_pagination(
-        client, last_run={}, max_events=50000, activity_types=None, first_fetch="2026-06-01T00:00:00Z"
-    )
+    fetch_events_with_pagination(client, last_run={}, max_events=50000, activity_types=None, first_fetch="2026-06-01T00:00:00Z")
 
     _, kwargs = get_mock.call_args
     assert kwargs["created_at_gte"] == "2026-06-01T00:00:00Z"
@@ -1017,7 +1015,11 @@ def test_test_module_on_ucp_without_profiles_uses_connector_wording(mocker):
 @pytest.mark.parametrize(
     "command, profiles, expected",
     [
-        ("claude-list-chats", [COMPLIANCE_PROFILE, MODEL_PROFILE], (UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY)),
+        (
+            "claude-list-chats",
+            [COMPLIANCE_PROFILE, MODEL_PROFILE],
+            (UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY),
+        ),
         ("claude-chat-file-delete", [COMPLIANCE_PROFILE], (UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY)),
         ("fetch-events", [LOG_COLLECTION_PROFILE, COMPLIANCE_PROFILE], (UcpIds.LOG_COLLECTION_CAPABILITY, None)),
         # Only Log Collection selected: commands/test-module still use the Compliance key, never the model key.
