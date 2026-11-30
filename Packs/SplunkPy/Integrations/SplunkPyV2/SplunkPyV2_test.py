@@ -1,3 +1,5 @@
+import io
+import json
 from collections import namedtuple
 from copy import deepcopy
 from unittest.mock import MagicMock, patch
@@ -1911,6 +1913,107 @@ def test_escape_backslashes_in_field_filters(spl_search, expected):
       and rex/free-text quoted strings and regex literals inside function calls are left untouched.
     """
     assert splunk.escape_backslashes_in_field_filters(spl_search) == expected
+
+
+@pytest.mark.parametrize(
+    "raw_json, expected",
+    [
+        # A lone backslash forming an invalid JSON escape (\A) is doubled so json.loads accepts it
+        (
+            '{"search":"object=\\"PREFIX\\Admin\\""}',
+            '{"search":"object=\\"PREFIX\\\\Admin\\""}',
+        ),
+        # Multiple invalid backslashes (\W in "NT SERVICE\WinCollect", \A in "\Admin")
+        (
+            '{"search":"user=\\"NT SERVICE\\WinCollect\\" object=\\"PREFIX\\Admin\\""}',
+            '{"search":"user=\\"NT SERVICE\\\\WinCollect\\" object=\\"PREFIX\\\\Admin\\""}',
+        ),
+        # Valid JSON escapes (\" and \n) must be left untouched
+        (
+            '{"search":"a=\\"b\\" \\n c=\\"d\\""}',
+            '{"search":"a=\\"b\\" \\n c=\\"d\\""}',
+        ),
+        # Already-doubled backslash (valid JSON) is left untouched (idempotent)
+        (
+            '{"search":"object=\\"a\\\\b\\""}',
+            '{"search":"object=\\"a\\\\b\\""}',
+        ),
+        # A unicode escape (\u) is a valid JSON escape and must be left untouched
+        (
+            '{"search":"snowman=\\u2603"}',
+            '{"search":"snowman=\\u2603"}',
+        ),
+        # A backslash followed by whitespace is an invalid JSON escape and is doubled
+        (
+            '{"search":"object=\\"PREFIX\\ Admin\\""}',
+            '{"search":"object=\\"PREFIX\\\\ Admin\\""}',
+        ),
+        # Lone backslashes near the end of a value (\T and \9 are invalid escapes) are doubled
+        (
+            '{"search":"object=\\"C:\\Temp\\9\\""}',
+            '{"search":"object=\\"C:\\\\Temp\\\\9\\""}',
+        ),
+    ],
+    ids=[
+        "single invalid backslash escape is doubled",
+        "multiple invalid backslash escapes are doubled",
+        "valid escapes are untouched",
+        "already-doubled backslash is idempotent",
+        "unicode escape is untouched",
+        "backslash followed by whitespace is doubled",
+        "backslash near end of value is doubled",
+    ],
+)
+def test_escape_invalid_backslashes_in_drilldown_json(raw_json, expected):
+    """
+    Scenario: Splunk places placeholder values that contain a lone backslash directly into the
+    drilldown search JSON payload (e.g. object="PREFIX\\Admin"), which is invalid
+    JSON and makes json.loads raise 'Invalid \\escape' (XSUP-75731).
+
+    Given:
+    - A drilldown JSON payload containing a lone backslash forming an invalid JSON escape.
+    - A drilldown JSON payload containing multiple invalid backslash escapes.
+    - A drilldown JSON payload containing only valid JSON escapes (\\" and \\n).
+    - A drilldown JSON payload whose backslash is already doubled (valid JSON).
+    - A drilldown JSON payload containing a valid unicode escape (\\u2603).
+
+    When:
+    - escape_invalid_backslashes_in_drilldown_json is called.
+
+    Then:
+    - Invalid backslash escapes are doubled so the payload becomes valid JSON, valid escapes are
+      left untouched, and the operation is idempotent.
+    """
+    result = splunk.escape_invalid_backslashes_in_drilldown_json(raw_json)
+    assert result == expected
+    # the sanitized payload must now be valid JSON
+    json.loads(result)
+
+
+def test_parse_drilldown_searches_handles_unescaped_backslash_in_value():
+    """
+    Scenario: End-to-end reproduction of XSUP-75731 where a drilldown search payload contains a
+    placeholder value with an unescaped backslash (object="PREFIX\\Admin").
+
+    Given:
+    - A raw drilldown_searches payload where a field="value" filter contains a lone backslash that
+      makes the payload invalid JSON.
+
+    When:
+    - Running splunk.parse_drilldown_searches.
+
+    Then:
+    - The payload is parsed successfully (no JSONDecodeError) and the resulting SPL 'search' keeps
+      the backslashes escaped (doubled) for Splunk SPL.
+    """
+    searches = [
+        '{"name":"View contributing events","search":"| search '
+        'user=\\"NT SERVICE\\WinCollect\\" object=\\"PREFIX\\Admin\\"",'
+        '"earliest_offset":"1","latest_offset":"2"}'
+    ]
+    parsed = splunk.parse_drilldown_searches(searches)
+    assert len(parsed) == 1
+    assert parsed[0]["search"] == ('| search user="NT SERVICE\\\\WinCollect" object="PREFIX\\\\Admin"')
 
 
 def test_parse_drilldown_searches_preserves_backslashes():
@@ -5754,6 +5857,7 @@ def test_add_investigation_note_success_without_notable_time():
     assert result == expected_result
     mock_service.post.assert_called_once_with(
         "public/v2/investigations/finding-abc/notes",
+        headers=[("Content-Type", "application/json")],
         body=json.dumps({"content": "test note"}),
     )
 
@@ -5836,7 +5940,130 @@ def test_add_investigation_note_with_note_type():
     assert result == expected_result
     mock_service.post.assert_called_once_with(
         "public/v2/investigations/finding-xyz/notes",
+        headers=[("Content-Type", "application/json")],
         body=json.dumps({"content": "typed note", "type": "Task"}),
+    )
+
+
+def _build_wire_capturing_service(captured_requests: list[dict]) -> client.Service:
+    """Build a real splunklib Service whose HTTP handler records each outgoing request instead of sending it."""
+
+    def fake_handler(url, message, **kwargs):
+        captured_requests.append({"url": url, "headers": message.get("headers", []), "body": message.get("body")})
+        return {"status": 200, "reason": "OK", "headers": [], "body": io.BytesIO(b'{"id": "note-1"}')}
+
+    return client.Service(
+        handler=fake_handler,
+        host="splunk.example.com",
+        port=8089,
+        token="test-token",
+        owner="nobody",
+        app="missioncontrol",
+    )
+
+
+@pytest.mark.parametrize(
+    "note_content",
+    [
+        "Confidence of Abuse is 0%. Closing.",
+        "100% match on a+b",
+        "https://example.com/a%20b?q=1&r=2",
+    ],
+)
+def test_add_investigation_note_sends_json_content_type_on_the_wire(note_content):
+    """
+    Given:
+        - A real splunklib Service (HTTP layer captured) and note content containing '%', '+', '&' or '%XX' sequences.
+    When:
+        - add_investigation_note is called.
+    Then:
+        - The request carries a single Content-Type header, 'application/json' (not x-www-form-urlencoded),
+          so splunkd does not URL-decode the body (XSUP-80754: '0%.' caused HTTP 400 Unparsable URI-encoded request data).
+        - The body is the raw JSON with the note content unchanged.
+    """
+    captured_requests: list[dict] = []
+    service = _build_wire_capturing_service(captured_requests)
+
+    result = splunk.add_investigation_note(service=service, investigation_or_finding_id="finding-abc", content=note_content)
+
+    assert result == {"id": "note-1"}
+    assert len(captured_requests) == 1
+    request = captured_requests[0]
+    content_types = [value for name, value in request["headers"] if name.lower() == "content-type"]
+    assert content_types == ["application/json"]
+    assert request["url"].endswith("/servicesNS/nobody/missioncontrol/public/v2/investigations/finding-abc/notes")
+    assert json.loads(request["body"]) == {"content": note_content}
+
+
+def test_post_json_passes_query_params_on_the_wire():
+    """
+    Given:
+        - A real splunklib Service (HTTP layer captured).
+    When:
+        - _post_json is called with a notable_time query parameter.
+    Then:
+        - notable_time is sent in the query string, the body stays raw JSON and the Content-Type is application/json.
+    """
+    captured_requests: list[dict] = []
+    service = _build_wire_capturing_service(captured_requests)
+
+    splunk._post_json(service, "public/v2/investigations/finding-abc", {"status": "5"}, notable_time="now")
+
+    request = captured_requests[0]
+    assert request["url"].endswith("/public/v2/investigations/finding-abc?notable_time=now")
+    assert json.loads(request["body"]) == {"status": "5"}
+    assert [value for name, value in request["headers"] if name.lower() == "content-type"] == ["application/json"]
+
+
+def test_post_json_through_requests_handler_sends_single_json_content_type(mocker):
+    """
+    Given:
+        - A real splunklib Service wired to the integration's requests_handler (requests.request mocked).
+    When:
+        - _post_json is called with a body containing '%'.
+    Then:
+        - requests receives exactly one Content-Type header, application/json, and the raw JSON body.
+    """
+    mock_response = MagicMock(status_code=200, reason="OK", headers={}, content=b'{"id": "note-1"}')
+    mock_request = mocker.patch.object(splunk.requests, "request", return_value=mock_response)
+    service = client.Service(
+        handler=splunk.requests_handler,
+        host="splunk.example.com",
+        port=8089,
+        token="test-token",
+        owner="nobody",
+        app="missioncontrol",
+    )
+
+    splunk._post_json(service, "public/v2/investigations/finding-abc/notes", {"content": "0% abuse"})
+
+    sent_headers = mock_request.call_args.kwargs["headers"]
+    assert {name: value for name, value in sent_headers.items() if name.lower() == "content-type"} == {
+        "Content-Type": "application/json"
+    }
+    assert json.loads(mock_request.call_args.kwargs["data"]) == {"content": "0% abuse"}
+
+
+def test_es_rest_request_post_sends_json_content_type():
+    """
+    Given:
+        - A mock Splunk service.
+    When:
+        - _es_rest_request is called with method POST.
+    Then:
+        - service.post is called with the application/json Content-Type header and a JSON body.
+    """
+    mock_service = MagicMock()
+    mock_response = MagicMock()
+    mock_response.body.read.return_value = b'{"ok": true}'
+    mock_service.post.return_value = mock_response
+
+    splunk._es_rest_request(mock_service, "POST", "public/v2/investigations", body={"name": "50% done"})
+
+    mock_service.post.assert_called_once_with(
+        "public/v2/investigations",
+        headers=[("Content-Type", "application/json")],
+        body=json.dumps({"name": "50% done"}),
     )
 
 
@@ -5868,6 +6095,7 @@ def test_update_investigation_or_finding_success_without_notable_time():
     assert result == expected_result
     mock_service.post.assert_called_once_with(
         "public/v2/investigations/finding-abc",
+        headers=[("Content-Type", "application/json")],
         body=json.dumps({"status": "closed"}),
     )
 
@@ -5971,6 +6199,7 @@ def test_update_investigation_or_finding_partial_fields():
     assert result == expected_result
     mock_service.post.assert_called_once_with(
         "public/v2/investigations/finding-abc",
+        headers=[("Content-Type", "application/json")],
         body=json.dumps({"owner": "admin", "urgency": "high"}),
     )
 
@@ -6004,6 +6233,7 @@ def test_update_investigation_or_finding_with_finding_time():
     assert result == expected_result
     mock_service.post.assert_called_once_with(
         "public/v2/investigations/finding-abc",
+        headers=[("Content-Type", "application/json")],
         body=json.dumps({"status": "closed"}),
         notable_time=finding_time,
     )
@@ -7772,6 +8002,7 @@ def test_add_findings_to_investigation_posts_batch():
     assert mock_service.post.call_count == 1
     args, kwargs = mock_service.post.call_args
     assert args[0] == "public/v2/investigations/INV-9/findings"
+    assert kwargs["headers"] == [("Content-Type", "application/json")]
     body = json.loads(kwargs["body"])
     assert body == {"finding_ids": ["FND-A", "FND-B"]}
 

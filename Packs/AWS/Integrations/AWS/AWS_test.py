@@ -6,6 +6,38 @@ import demistomock as demisto
 import pytest
 
 from CommonServerPython import CommandResults, DemistoException
+import ast
+import os
+import re
+
+QUICK_ACTION_SUFFIX = "-quick-action"
+_INTEGRATION_DIR = os.path.dirname(os.path.abspath(__file__))
+_YML_PATH = os.path.join(_INTEGRATION_DIR, "AWS.yml")
+_PY_PATH = os.path.join(_INTEGRATION_DIR, "AWS.py")
+
+# Platform-standard arguments that are resolved centrally rather than read with
+# args.get(...) inside each command handler:
+#   - region / account_id -> consumed by get_service_client() when building the
+#     boto3 client and by the multi-account fan-out in execute_aws_command().
+#   - limit / next_token  -> consumed by the shared build_pagination_kwargs().
+#   - polling_timeout / interval_in_seconds / hide_polling_output -> consumed by
+#     the @polling_function decorator, not by the handler body.
+PLATFORM_STANDARD_ARGS = {
+    "region",
+    "account_id",
+    "limit",
+    "next_token",
+    "polling_timeout",
+    "interval_in_seconds",
+    "hide_polling_output",
+}
+
+# Output roots produced by platform helpers rather than by an explicit
+# outputs_prefix in the handler. `File.*` entries come from fileResult().
+PLATFORM_STANDARD_OUTPUT_ROOTS = ("File.",)
+
+# An ``ast`` node that declares a function (sync or async).
+FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 def test_parse_resource_ids_with_valid_input():
@@ -2119,7 +2151,7 @@ def test_s3_get_bucket_policy_command_success(mocker):
 
     result = S3.get_bucket_policy_command(mock_client, args)
     assert isinstance(result, CommandResults)
-    assert result.outputs_prefix == "AWS.S3-Buckets"
+    assert result.outputs_prefix == "AWS.S3.Buckets"
     assert result.outputs_key_field == "BucketName"
     assert result.outputs["BucketName"] == "test-bucket"
     assert result.outputs["Policy"] == policy_document
@@ -2319,7 +2351,7 @@ def test_s3_get_bucket_encryption_command_success(mocker):
 
     result = S3.get_bucket_encryption_command(mock_client, args)
     assert isinstance(result, CommandResults)
-    assert result.outputs_prefix == "AWS.S3-Buckets"
+    assert result.outputs_prefix == "AWS.S3.Buckets"
     assert result.outputs_key_field == "BucketName"
     assert result.outputs["BucketName"] == "test-bucket"
     assert "ServerSideEncryptionConfiguration" in result.outputs
@@ -2484,7 +2516,7 @@ def test_s3_get_public_access_block_command_success(mocker):
 
     result = S3.get_public_access_block_command(mock_client, args)
     assert isinstance(result, CommandResults)
-    assert result.outputs_prefix == "AWS.S3-Buckets"
+    assert result.outputs_prefix == "AWS.S3.Buckets"
     assert result.outputs_key_field == "BucketName"
     assert result.outputs["BucketName"] == "test-bucket"
     assert result.outputs["PublicAccessBlock"] == public_access_block_config
@@ -6198,6 +6230,46 @@ def test_get_bucket_website_command_failure(mocker):
     mock_error_handler.assert_called_once()
 
 
+def test_get_bucket_website_command_context_output(mocker):
+    """
+    Given:
+        - A mocked boto3 S3 client returning a full website configuration
+          (IndexDocument, ErrorDocument, RedirectAllRequestsTo, RoutingRules).
+        - A valid bucket name.
+    When:
+        - get_bucket_website_command is called.
+    Then:
+        - The CommandResults context output prefix is "AWS.S3.Buckets.BucketWebsite".
+        - The outputs match the expected website configuration exactly.
+    """
+    from AWS import S3
+
+    mock_client = mocker.Mock()
+    index_document = {"Suffix": "index.html"}
+    error_document = {"Key": "error.html"}
+    redirect_all_requests_to = {"HostName": "example.com", "Protocol": "https"}
+    routing_rules = [{"Redirect": {"ReplaceKeyPrefixWith": "documents/"}}]
+    mock_client.get_bucket_website.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "IndexDocument": index_document,
+        "ErrorDocument": error_document,
+        "RedirectAllRequestsTo": redirect_all_requests_to,
+        "RoutingRules": routing_rules,
+    }
+    args = {"bucket": "mock_bucket_name"}
+
+    result = S3.get_bucket_website_command(mock_client, args)
+
+    assert isinstance(result, CommandResults)
+    assert result.outputs_prefix == "AWS.S3.Buckets.BucketWebsite"
+    assert result.outputs == {
+        "ErrorDocument": error_document,
+        "IndexDocument": index_document,
+        "RedirectAllRequestsTo": redirect_all_requests_to,
+        "RoutingRules": routing_rules,
+    }
+
+
 def test_get_bucket_acl_command_success(mocker):
     """
     Given: A mocked boto3 S3 client and a valid bucket name.
@@ -6228,6 +6300,41 @@ def test_get_bucket_acl_command_failure(mocker):
     args = {"bucket": "mock_bucket_name"}
     S3.get_bucket_acl_command(mock_client, args)
     mock_error_handler.assert_called_once()
+
+
+def test_get_bucket_acl_command_context_output(mocker):
+    """
+    Given:
+        - A mocked boto3 S3 client returning a full access control policy (Grants and Owner).
+        - A valid bucket name.
+    When:
+        - get_bucket_acl_command is called.
+    Then:
+        - The CommandResults context output prefix is "AWS.S3.Buckets.BucketAcl".
+        - The outputs match the expected access control policy exactly.
+    """
+    from AWS import S3
+
+    mock_client = mocker.Mock()
+    owner = {"DisplayName": "owner-display-name", "ID": "owner-id"}
+    grants = [
+        {
+            "Grantee": {"Type": "CanonicalUser", "DisplayName": "owner-display-name", "ID": "owner-id"},
+            "Permission": "FULL_CONTROL",
+        }
+    ]
+    mock_client.get_bucket_acl.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "Owner": owner,
+        "Grants": grants,
+    }
+    args = {"bucket": "mock_bucket_name"}
+
+    result = S3.get_bucket_acl_command(mock_client, args)
+
+    assert isinstance(result, CommandResults)
+    assert result.outputs_prefix == "AWS.S3.Buckets.BucketAcl"
+    assert result.outputs == {"Grants": grants, "Owner": owner}
 
 
 def test_create_network_acl_command_success(mocker):
@@ -16625,6 +16732,293 @@ def test_documents_list_command_with_filters(mocker):
     assert "self" in call_kwargs["Filters"][0]["Values"]
 
 
+SSM_DESCRIBE_PARAMETERS_RESPONSE = {
+    "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+    "Parameters": [
+        {
+            "Name": "/prod/db/password",
+            "ARN": "arn:aws:ssm:us-east-1:123456789012:parameter/prod/db/password",
+            "Type": "SecureString",
+            "KeyId": "alias/aws/ssm",
+            "LastModifiedDate": "2024-01-15T10:30:00+02:00",
+            "LastModifiedUser": "arn:aws:iam::123456789012:user/admin",
+            "Description": "Production database password",
+            "Version": 3,
+            "Tier": "Standard",
+            "Policies": [],
+            "DataType": "text",
+        },
+        {
+            "Name": "/prod/app/region",
+            "ARN": "arn:aws:ssm:us-east-1:123456789012:parameter/prod/app/region",
+            "Type": "String",
+            "LastModifiedDate": "2024-02-20T08:15:00+02:00",
+            "LastModifiedUser": "arn:aws:iam::123456789012:user/admin",
+            "Description": "Default application region",
+            "AllowedPattern": "^[a-z0-9-]+$",
+            "Version": 1,
+            "Tier": "Standard",
+            "Policies": [],
+            "DataType": "text",
+        },
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    "filter_string, expected",
+    [
+        pytest.param(None, [], id="no filters"),
+        pytest.param(
+            "key=Type,values=SecureString",
+            [{"Key": "Type", "Values": ["SecureString"]}],
+            id="single filter without an option",
+        ),
+        pytest.param(
+            "key=Name,option=Contains,values=prod",
+            [{"Key": "Name", "Option": "Contains", "Values": ["prod"]}],
+            id="single filter with an option",
+        ),
+        pytest.param(
+            "key=Name,option=BeginsWith,values=/prod,/dev",
+            [{"Key": "Name", "Option": "BeginsWith", "Values": ["/prod", "/dev"]}],
+            id="multiple values are split on comma",
+        ),
+        pytest.param(
+            "key=tag:Env,values=Production;key=Tier,values=Standard",
+            [{"Key": "tag:Env", "Values": ["Production"]}, {"Key": "Tier", "Values": ["Standard"]}],
+            id="multiple filters including a tag key",
+        ),
+        pytest.param(
+            "key=Tier,values=Standard;",
+            [{"Key": "Tier", "Values": ["Standard"]}],
+            id="trailing separator is ignored",
+        ),
+        pytest.param(
+            "key=tag:Cost Center,values=123",
+            [{"Key": "tag:Cost Center", "Values": ["123"]}],
+            id="tag key with a space",
+        ),
+        pytest.param(
+            "key=tag:owner@corp,values=x",
+            [{"Key": "tag:owner@corp", "Values": ["x"]}],
+            id="tag key with an at sign",
+        ),
+        pytest.param(
+            "key=tag:Env,values=a=b",
+            [{"Key": "tag:Env", "Values": ["a=b"]}],
+            id="tag value with an equals sign",
+        ),
+        pytest.param(
+            "key=tag:Team,values=dev+ops",
+            [{"Key": "tag:Team", "Values": ["dev+ops"]}],
+            id="tag value with a plus sign",
+        ),
+        pytest.param(
+            "key=Name,values=a,,b",
+            [{"Key": "Name", "Values": ["a", "b"]}],
+            id="empty values between commas are dropped",
+        ),
+    ],
+)
+def test_parse_parameter_filters(filter_string, expected):
+    """
+    Given: A raw SSM parameter filters string.
+    When: parse_parameter_filters is called.
+    Then: It returns the boto3 ParameterFilters structure, omitting Option when not provided.
+    """
+    from AWS import parse_parameter_filters
+
+    assert parse_parameter_filters(filter_string) == expected
+
+
+@pytest.mark.parametrize(
+    "filter_string",
+    [
+        pytest.param("Name=test", id="missing the key= prefix"),
+        pytest.param("key=Name", id="missing the values pair"),
+        pytest.param("key=Name,values=test,option=Contains", id="option after values"),
+        pytest.param("key=Name,values=,,", id="values pair without any value"),
+        pytest.param('key=Name,values=a"}],"MaxResults":1', id="quotes and braces in values"),
+    ],
+)
+def test_parse_parameter_filters_invalid_input(filter_string):
+    """
+    Given: A malformed SSM parameter filters string.
+    When: parse_parameter_filters is called.
+    Then: A ValueError explaining the expected format is raised.
+    """
+    from AWS import parse_parameter_filters
+
+    with pytest.raises(ValueError, match="Could not parse the filter"):
+        parse_parameter_filters(filter_string)
+
+
+def test_parameters_list_command_success(mocker):
+    """
+    Given: A mocked SSM client returning a list of parameters and a NextToken.
+    When: parameters_list_command is called.
+    Then: It returns the parameters under AWS.SSM.Parameters and the ParametersNextToken, with a single API call.
+    """
+    from AWS import SSM
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.return_value = copy.deepcopy(SSM_DESCRIBE_PARAMETERS_RESPONSE) | {"NextToken": "param-tok"}
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    args = {"account_id": "123456789012", "region": "us-east-1"}
+
+    result = SSM.parameters_list_command(mock_client, args)
+
+    assert "AWS SSM Parameters" in result.readable_output
+    assert "/prod/db/password" in result.readable_output
+    assert result.outputs["AWS.SSM.Parameters(val.ARN && val.ARN == obj.ARN)"][1]["Name"] == "/prod/app/region"
+    assert result.outputs["AWS.SSM(true)"]["ParametersNextToken"] == "param-tok"
+    mock_client.describe_parameters.assert_called_once_with(MaxResults=50)
+    mock_client.list_tags_for_resource.assert_not_called()
+
+
+def test_parameters_list_command_no_parameters(mocker):
+    """
+    Given: A mocked SSM client returning an empty Parameters list without a NextToken.
+    When: parameters_list_command is called.
+    Then: It returns a readable_output indicating no parameters were found and sets ParametersNextToken to None.
+    """
+    from AWS import SSM
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.return_value = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK}, "Parameters": []}
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    result = SSM.parameters_list_command(mock_client, {"account_id": "123456789012", "region": "us-east-1"})
+
+    assert result.readable_output == "No SSM parameters found."
+    assert result.outputs == {"AWS.SSM(true)": {"ParametersNextToken": None}}
+
+
+def test_parameters_list_command_empty_page_with_next_token_is_skipped(mocker):
+    """
+    Given: A mocked SSM client whose first page is empty with a NextToken and whose second page has parameters.
+    When: parameters_list_command is called.
+    Then: It automatically follows the NextToken, returns the parameters of the second page and its NextToken.
+    """
+    from AWS import SSM
+
+    mock_client = mocker.Mock()
+    empty_page = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK}, "Parameters": [], "NextToken": "empty-page-tok"}
+    full_page = copy.deepcopy(SSM_DESCRIBE_PARAMETERS_RESPONSE) | {"NextToken": "next-page-tok"}
+    mock_client.describe_parameters.side_effect = [empty_page, full_page]
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    result = SSM.parameters_list_command(mock_client, {"account_id": "123456789012", "region": "us-east-1"})
+
+    assert mock_client.describe_parameters.call_count == 2
+    assert mock_client.describe_parameters.call_args_list[0].kwargs == {"MaxResults": 50}
+    assert mock_client.describe_parameters.call_args_list[1].kwargs == {"MaxResults": 50, "NextToken": "empty-page-tok"}
+    assert "/prod/db/password" in result.readable_output
+    assert len(result.outputs["AWS.SSM.Parameters(val.ARN && val.ARN == obj.ARN)"]) == len(
+        SSM_DESCRIBE_PARAMETERS_RESPONSE["Parameters"]
+    )
+    assert result.outputs["AWS.SSM(true)"] == {"ParametersNextToken": "next-page-tok"}
+
+
+def test_parameters_list_command_empty_pages_until_end(mocker):
+    """
+    Given: A mocked SSM client whose first page is empty with a NextToken and whose second page is empty without a NextToken.
+    When: parameters_list_command is called.
+    Then: It follows the NextToken once, returns "No SSM parameters found." and sets ParametersNextToken to None.
+    """
+    from AWS import SSM
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.side_effect = [
+        {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK}, "Parameters": [], "NextToken": "empty-page-tok"},
+        {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK}, "Parameters": []},
+    ]
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    result = SSM.parameters_list_command(mock_client, {"account_id": "123456789012", "region": "us-east-1"})
+
+    assert mock_client.describe_parameters.call_count == 2
+    assert result.readable_output == "No SSM parameters found."
+    assert result.outputs == {"AWS.SSM(true)": {"ParametersNextToken": None}}
+
+
+def test_parameters_list_command_empty_pages_limit_reached(mocker):
+    """
+    Given: A mocked SSM client that always returns an empty page with a NextToken.
+    When: parameters_list_command is called.
+    Then: It stops skipping after the maximum number of empty pages and returns the last NextToken so the user can continue.
+    """
+    from AWS import MAX_SSM_EMPTY_PAGES_TO_SKIP, SSM
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "Parameters": [],
+        "NextToken": "endless-tok",
+    }
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    result = SSM.parameters_list_command(mock_client, {"account_id": "123456789012", "region": "us-east-1"})
+
+    assert mock_client.describe_parameters.call_count == MAX_SSM_EMPTY_PAGES_TO_SKIP + 1
+    assert result.readable_output != "No SSM parameters found."
+    assert result.outputs["AWS.SSM.Parameters(val.ARN && val.ARN == obj.ARN)"] == []
+    assert result.outputs["AWS.SSM(true)"] == {"ParametersNextToken": "endless-tok"}
+
+
+def test_parameters_list_command_with_filters_and_pagination(mocker):
+    """
+    Given: A mocked SSM client, a filters arg, shared set to true, a limit above the API maximum, and a next_token.
+    When: parameters_list_command is called.
+    Then: describe_parameters is called with the parsed ParameterFilters, Shared, MaxResults capped at 50, and NextToken.
+    """
+    from AWS import SSM
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.return_value = copy.deepcopy(SSM_DESCRIBE_PARAMETERS_RESPONSE)
+    mocker.patch("AWS.serialize_response_with_datetime_encoding", side_effect=lambda x: x)
+
+    args = {
+        "account_id": "123456789012",
+        "region": "us-east-1",
+        "filters": "key=tag:Env,values=Production;key=Name,option=BeginsWith,values=/prod",
+        "shared": "true",
+        "limit": "100",
+        "next_token": "tok",
+    }
+
+    SSM.parameters_list_command(mock_client, args)
+
+    mock_client.describe_parameters.assert_called_once_with(
+        ParameterFilters=[
+            {"Key": "tag:Env", "Values": ["Production"]},
+            {"Key": "Name", "Option": "BeginsWith", "Values": ["/prod"]},
+        ],
+        Shared=True,
+        MaxResults=50,
+        NextToken="tok",
+    )
+
+
+def test_parameters_list_command_error_response(mocker):
+    """
+    Given: A mocked SSM client returning a non-OK HTTP status.
+    When: parameters_list_command is called.
+    Then: It calls AWSErrorHandler.handle_response_error.
+    """
+    from AWS import SSM, AWSErrorHandler
+
+    mock_client = mocker.Mock()
+    mock_client.describe_parameters.return_value = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.BAD_REQUEST}}
+    mock_handle_error = mocker.patch.object(AWSErrorHandler, "handle_response_error")
+
+    SSM.parameters_list_command(mock_client, {"account_id": "123456789012", "region": "us-east-1"})
+
+    mock_handle_error.assert_called_once()
+
+
 def test_document_describe_command_success(mocker):
     """
     Given: A mocked SSM client returning a document description.
@@ -22155,3 +22549,438 @@ def test_update_logging_configuration_command_api_error(mocker):
     NetworkFirewall.update_logging_configuration_command(mock_client, args)
 
     mock_error_handler.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# YML <-> PY wiring assertion tests
+#
+# These tests read the integration's .yml and .py from disk and assert that
+# every command, its arguments, and its output prefixes declared in the YML are
+# actually wired up in the Python code. This proves the command, its args, and
+# its outputs are implemented as declared.
+#
+# The comparison is PER-COMMAND: each YML command is resolved to its handler
+# function via COMMANDS_MAPPING in AWS.py. Unlike the GCP integration (whose
+# handlers are plain module-level functions), AWS handlers are `@staticmethod`s
+# on service classes (e.g. ``S3.buckets_list_command``), and they frequently
+# delegate argument parsing to shared builders (e.g.
+# ``aws_ec2_fleet_create_args_builder(args)``). The analysis is therefore done
+# with the ``ast`` module and follows those delegations transitively, so an
+# argument read inside a helper still counts as wired.
+#
+# Quick-action commands (names ending in "-quick-action") and the built-in
+# "test-module" command are intentionally excluded.
+#
+# NOTE: these tests are pure static analysis - they only parse the .yml/.py
+# text. They perform no network/API calls, read no environment variables, and
+# are independent of execution order and of the system clock.
+# ---------------------------------------------------------------------------
+
+
+def _is_included_command(command_name: str) -> bool:
+    """Return whether the command should be checked by the YML <-> PY assertions.
+
+    Args:
+        command_name: The command name as declared in the YML / COMMANDS_MAPPING.
+
+    Returns:
+        True if the command is neither ``test-module`` nor a quick action, False otherwise.
+    """
+    return command_name != "test-module" and not command_name.endswith(QUICK_ACTION_SUFFIX)
+
+
+def _load_yml_spec() -> dict:
+    """Parse the integration YML and return its command specifications.
+
+    Arguments marked ``hidden: true`` in the YML are excluded: they are not
+    user-facing (they carry internal polling state or a fixed defaultValue for a
+    quick action) and are frequently consumed by shared/platform code rather
+    than read directly in the command handler.
+
+    Returns:
+        A dict mapping command_name -> {"args": [arg_names], "outputs": [contextPaths]}
+        for every non-quick-action, non-test-module command.
+    """
+    import yaml
+
+    with open(_YML_PATH, encoding="utf-8") as f:
+        yml = yaml.safe_load(f)
+
+    spec: dict[str, dict[str, list[str]]] = {}
+    for command in yml.get("script", {}).get("commands", []):
+        name = command.get("name", "")
+        if not _is_included_command(name):
+            continue
+        arg_names = [arg["name"] for arg in (command.get("arguments") or []) if arg.get("name") and not arg.get("hidden")]
+        context_paths = [out["contextPath"] for out in (command.get("outputs") or []) if out.get("contextPath")]
+        spec[name] = {"args": arg_names, "outputs": context_paths}
+    return spec
+
+
+def _load_py_tree() -> ast.Module:
+    """Parse the integration .py file into an AST.
+
+    Returns:
+        The parsed AWS.py module as an ``ast.Module``.
+    """
+    with open(_PY_PATH, encoding="utf-8") as f:
+        return ast.parse(f.read())
+
+
+@pytest.fixture(scope="module")
+def yml_spec() -> dict:
+    """Provide the AWS.yml command specifications, parsed once for the whole module.
+
+    Returns:
+        The value of :func:`_load_yml_spec`, shared by every test in this module.
+    """
+    return _load_yml_spec()
+
+
+@pytest.fixture(scope="module")
+def py_tree() -> ast.Module:
+    """Provide the AWS.py AST, parsed once for the whole module.
+
+    Returns:
+        The value of :func:`_load_py_tree`, shared by every test in this module.
+    """
+    return _load_py_tree()
+
+
+def _parse_commands_mapping(tree: ast.Module) -> dict[str, str]:
+    """Parse ``COMMANDS_MAPPING`` in AWS.py, mapping command name -> handler name.
+
+    ``COMMANDS_MAPPING`` is an annotated assignment (``: dict[str, Callable]``),
+    so both ``Assign`` and ``AnnAssign`` nodes are considered.
+
+    Args:
+        tree: The parsed AWS.py module.
+
+    Returns:
+        A dict mapping command_name -> dotted handler name (e.g. "S3.buckets_list_command"),
+        excluding test-module and quick-action commands.
+    """
+    mapping: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            targets = [node.target.id]
+        else:
+            continue
+        if "COMMANDS_MAPPING" not in targets or not isinstance(node.value, ast.Dict):
+            continue
+        for key, value in zip(node.value.keys, node.value.values):
+            if isinstance(key, ast.Constant) and isinstance(key.value, str) and _is_included_command(key.value):
+                mapping[key.value] = ast.unparse(value)
+    return mapping
+
+
+def _index_functions(tree: ast.Module) -> tuple:
+    """Index every function in the module by qualified name and by short name.
+
+    Args:
+        tree: The parsed AWS.py module.
+
+    Returns:
+        A ``(qualified_index, short_index)`` tuple of dicts mapping a function name to its
+        definition node, where qualified names look like "S3.buckets_list_command" and short
+        names look like "buckets_list_command" (first definition wins on a short-name clash).
+    """
+    qualified: dict[str, FunctionNode] = {}
+    short: dict[str, FunctionNode] = {}
+
+    def walk(node: ast.AST, prefix: str = "") -> None:
+        """Recursively index the functions declared under ``node``.
+
+        Args:
+            node: The AST node whose ``body`` is scanned (module, class, or function).
+            prefix: The dotted name prefix accumulated from the enclosing scopes.
+
+        Returns:
+            None. ``qualified`` and ``short`` are populated in place.
+        """
+        for child in node.body:
+            if isinstance(child, ast.ClassDef):
+                walk(child, f"{prefix}{child.name}.")
+            elif isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                name = f"{prefix}{child.name}"
+                qualified[name] = child
+                short.setdefault(child.name, child)
+                walk(child, f"{name}.")
+
+    walk(tree)
+    return qualified, short
+
+
+def _resolve(name: str, qualified: dict, short: dict) -> FunctionNode | None:
+    """Resolve a (possibly dotted) callee name to its function definition node.
+
+    Args:
+        name: The callee name as written in the source (e.g. "S3.buckets_list_command").
+        qualified: Index of functions by qualified (dotted) name.
+        short: Index of functions by bare function name.
+
+    Returns:
+        The matching function definition node, or None if the name is not defined in AWS.py.
+    """
+    return qualified.get(name) or short.get(name.split(".")[-1])
+
+
+def _camel_to_snake(value: str) -> str:
+    """Convert a CamelCase string to its snake_case form.
+
+    Mirrors ``CommonServerPython.camel_case_to_underscore``, which AWS.py uses at
+    runtime to derive argument names from AWS API keys, so consecutive uppercase
+    letters (acronyms) are kept together instead of being split letter by letter.
+
+    Args:
+        value: The string to convert (e.g. "KMSKeyId").
+
+    Returns:
+        The snake_case form of the string (e.g. "kms_key_id").
+    """
+    partially_split = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", value)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", partially_split).lower()
+
+
+def _string_literals(node: ast.AST) -> set[str]:
+    """Collect all string literals in a function, plus their snake_case forms.
+
+    Some handlers derive the argument name from a CamelCase AWS API key, e.g.
+    ``camel_case_to_underscore("Runtime")`` -> ``"runtime"``, so the snake_case
+    variants are included to avoid false positives.
+
+    Args:
+        node: The AST node (typically a function definition) to scan.
+
+    Returns:
+        A set of every string literal found under the node, unioned with the snake_case
+        form of each of those literals.
+    """
+    literals = {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return literals | {_camel_to_snake(v) for v in literals}
+
+
+def _callees_receiving_args(node: ast.AST) -> list[str]:
+    """Find the functions a handler calls while forwarding its ``args`` dict.
+
+    Args:
+        node: The AST node (typically a handler's function definition) to scan.
+
+    Returns:
+        A list of callee names (as written in the source) that receive ``args`` either
+        positionally or as a keyword argument.
+    """
+    callees: list[str] = []
+    for child in ast.walk(node):
+        if not isinstance(child, ast.Call):
+            continue
+        forwards_args = any(isinstance(a, ast.Name) and a.id == "args" for a in child.args) or any(
+            isinstance(kw.value, ast.Name) and kw.value.id == "args" for kw in child.keywords
+        )
+        if forwards_args:
+            callees.append(ast.unparse(child.func))
+    return callees
+
+
+def _collect_arg_names(
+    node: ast.AST,
+    qualified: dict,
+    short: dict,
+    depth: int = 6,
+    seen: set[int] | None = None,
+) -> set[str]:
+    """Collect argument names read by a handler, following ``args`` delegation.
+
+    Args:
+        node: The handler function definition to scan.
+        qualified: Index of functions by qualified (dotted) name.
+        short: Index of functions by bare function name.
+        depth: Maximum delegation depth to follow into callees that receive ``args``.
+        seen: Ids of already-visited function nodes, used to avoid infinite recursion.
+
+    Returns:
+        A set of candidate argument names (string literals, plus their snake_case forms)
+        read by the handler and by the helpers it forwards ``args`` to.
+    """
+    seen = seen if seen is not None else set()
+    found = _string_literals(node)
+    if depth <= 0:
+        return found
+    for callee in _callees_receiving_args(node):
+        target = _resolve(callee, qualified, short)
+        if target is not None and id(target) not in seen:
+            seen.add(id(target))
+            found |= _collect_arg_names(target, qualified, short, depth - 1, seen)
+    return found
+
+
+def _collect_output_prefixes(
+    node: ast.AST,
+    qualified: dict,
+    short: dict,
+    depth: int = 4,
+    seen: set[int] | None = None,
+) -> set[str]:
+    """Collect context-path-like literals produced by a handler and its helpers.
+
+    Args:
+        node: The handler function definition to scan.
+        qualified: Index of functions by qualified (dotted) name.
+        short: Index of functions by bare function name.
+        depth: Maximum call depth to follow into helper functions.
+        seen: Ids of already-visited function nodes, used to avoid infinite recursion.
+
+    Returns:
+        A set of dotted string literals (with any trailing ``(...)`` DT filter stripped)
+        that look like context output prefixes.
+    """
+    seen = seen if seen is not None else set()
+    found = {re.sub(r"\(.*\)$", "", literal) for literal in _string_literals(node) if "." in literal}
+    if depth <= 0:
+        return found
+    for child in ast.walk(node):
+        if not isinstance(child, ast.Call):
+            continue
+        target = _resolve(ast.unparse(child.func), qualified, short)
+        if target is not None and id(target) not in seen:
+            seen.add(id(target))
+            found |= _collect_output_prefixes(target, qualified, short, depth - 1, seen)
+    return found
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("Runtime", "runtime"),
+        ("RuntimeVersion", "runtime_version"),
+        ("bucketName", "bucket_name"),
+        ("KMSKeyId", "kms_key_id"),
+        ("S3Bucket", "s3_bucket"),
+        ("already_snake", "already_snake"),
+    ],
+)
+def test_camel_to_snake(value: str, expected: str) -> None:
+    """
+    Given: A CamelCase string, either a plain one or one containing an acronym.
+    When: Converting it with _camel_to_snake.
+    Then: The result matches what CommonServerPython.camel_case_to_underscore produces
+          at runtime, keeping consecutive uppercase letters together instead of
+          splitting them letter by letter.
+
+    Args:
+        value: The string to convert.
+        expected: The expected snake_case form.
+    """
+    assert _camel_to_snake(value) == expected
+
+
+def test_yml_commands_are_wired_in_py(yml_spec: dict, py_tree: ast.Module) -> None:
+    """
+    Given: The integration YML declaring command names.
+    When: Comparing against the COMMANDS_MAPPING wired in AWS.py.
+    Then: Every non-quick-action YML command must be wired in the .py, and every
+          wired handler must resolve to a real function.
+
+    Args:
+        yml_spec: The parsed AWS.yml command specifications (module-scoped fixture).
+        py_tree: The parsed AWS.py AST (module-scoped fixture).
+    """
+    # When
+    command_map = _parse_commands_mapping(py_tree)
+    qualified, short = _index_functions(py_tree)
+
+    # Then
+    missing = sorted(name for name in yml_spec if name not in command_map)
+    assert not missing, (
+        "The following commands are declared in AWS.yml but are NOT wired in " f"COMMANDS_MAPPING in AWS.py: {missing}"
+    )
+
+    unresolved = sorted(
+        f"{command} -> {handler}" for command, handler in command_map.items() if _resolve(handler, qualified, short) is None
+    )
+    assert not unresolved, (
+        "The following COMMANDS_MAPPING handlers do not resolve to a function " f"defined in AWS.py: {unresolved}"
+    )
+
+
+def test_yml_args_match_py_handler_verbatim(yml_spec: dict, py_tree: ast.Module) -> None:
+    """
+    Given: The arguments declared per command in the integration YML.
+    When: Comparing (verbatim) against the argument names read in that command's
+          resolved handler in AWS.py, following delegation into shared builders.
+    Then: Each YML argument name must appear exactly as-is in the handler.
+          Any naming difference (snake_case vs camelCase, casing) fails, except
+          for platform-standard args.
+
+    Args:
+        yml_spec: The parsed AWS.yml command specifications (module-scoped fixture).
+        py_tree: The parsed AWS.py AST (module-scoped fixture).
+    """
+    # Given
+    command_map = _parse_commands_mapping(py_tree)
+    qualified, short = _index_functions(py_tree)
+
+    # When
+    mismatches: list[str] = []
+    for command_name in sorted(yml_spec):
+        handler = command_map.get(command_name)
+        node = _resolve(handler, qualified, short) if handler else None
+        if node is None:
+            # Missing wiring is reported by test_yml_commands_are_wired_in_py.
+            continue
+        handler_args = _collect_arg_names(node, qualified, short)
+        for arg_name in yml_spec[command_name]["args"]:
+            if arg_name in PLATFORM_STANDARD_ARGS:
+                continue
+            if arg_name not in handler_args:
+                mismatches.append(f'{command_name} (handler {handler}) -> args.get("{arg_name}")')
+
+    # Then
+    assert not mismatches, (
+        "The following YML arguments are NOT read verbatim from args in their "
+        "command's handler in AWS.py (a naming difference such as snake_case vs "
+        "camelCase means the YML and PY are out of sync):\n" + "\n".join(mismatches)
+    )
+
+
+def test_yml_output_prefixes_match_py_handler(yml_spec: dict[str, dict[str, list[str]]], py_tree: ast.Module) -> None:
+    """
+    Given: The output contextPaths declared per command in the integration YML.
+    When: Comparing against the output prefixes declared in that command's
+          resolved handler in AWS.py.
+    Then: Every YML output contextPath must be covered by an output prefix
+          declared in the handler (the prefix must be a leading segment of the
+          contextPath), except for platform-produced outputs.
+
+    Args:
+        yml_spec: The parsed AWS.yml command specifications (module-scoped fixture).
+        py_tree: The parsed AWS.py AST (module-scoped fixture).
+    """
+    # Given
+    command_map = _parse_commands_mapping(py_tree)
+    qualified, short = _index_functions(py_tree)
+
+    def _is_covered(context_path: str, prefixes: set) -> bool:
+        return any(context_path == prefix or context_path.startswith(prefix + ".") for prefix in prefixes)
+
+    # When
+    uncovered: list = []
+    for command_name in sorted(yml_spec):
+        handler = command_map.get(command_name)
+        node = _resolve(handler, qualified, short) if handler else None
+        if node is None:
+            continue
+        handler_prefixes = _collect_output_prefixes(node, qualified, short)
+        for context_path in yml_spec[command_name]["outputs"]:
+            if context_path.startswith(PLATFORM_STANDARD_OUTPUT_ROOTS):
+                continue
+            if not _is_covered(context_path, handler_prefixes):
+                uncovered.append(f"{command_name} (handler {handler}) -> {context_path}")
+
+    # Then
+    assert not uncovered, (
+        "The following YML output contextPaths are NOT covered by any output "
+        "prefix declared in their command's handler in AWS.py:\n" + "\n".join(uncovered)
+    )

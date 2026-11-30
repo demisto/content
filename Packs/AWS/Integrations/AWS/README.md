@@ -297,10 +297,10 @@ Retrieves the website configuration for a bucket. Required IAM permission: s3:Ge
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.S3-Buckets.BucketWebsite.ErrorDocument | Object | The object key name of the website error document to use for 4XX class errors. |
-| AWS.S3-Buckets.BucketWebsite.IndexDocument | Object | The name of the index document for the website \(for example index.html\). |
-| AWS.S3-Buckets.BucketWebsite.RedirectAllRequestsTo | Object | Specifies the redirect behavior of all requests to a website endpoint of an Amazon S3 bucket. |
-| AWS.S3-Buckets.BucketWebsite.RoutingRules | Array | Rules that define when a redirect is applied and the redirect behavior. |
+| AWS.S3.Buckets.BucketWebsite.ErrorDocument | Object | The object key name of the website error document to use for 4XX class errors. |
+| AWS.S3.Buckets.BucketWebsite.IndexDocument | Object | The name of the index document for the website \(for example index.html\). |
+| AWS.S3.Buckets.BucketWebsite.RedirectAllRequestsTo | Object | The redirect behavior of all requests to a website endpoint of an Amazon S3 bucket. |
+| AWS.S3.Buckets.BucketWebsite.RoutingRules | Array | The rules that define when a redirect is applied and the redirect behavior. |
 
 ### aws-s3-bucket-acl-get
 
@@ -323,8 +323,8 @@ Retrieves the access control list (ACL) of a bucket. Required IAM permission: s3
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.S3-Buckets.BucketAcl.Grants | Array | A list of grants. |
-| AWS.S3-Buckets.BucketAcl.Owner | Object | Container for the bucket owner's display name and ID. |
+| AWS.S3.Buckets.BucketAcl.Grants | Array | The list of grants. |
+| AWS.S3.Buckets.BucketAcl.Owner | Object | The container for the bucket owner's display name and ID. |
 
 ### aws-iam-account-password-policy-get
 
@@ -2225,10 +2225,10 @@ Retrieves settings for a specific trail or returns information about all trails 
 | AWS.CloudTrail.Trails.LogFileValidationEnabled | boolean | Whether log file validation is enabled. |
 | AWS.CloudTrail.Trails.CloudWatchLogsLogGroupArn | string | The ARN of the CloudWatch log group to which CloudTrail logs are delivered. |
 | AWS.CloudTrail.Trails.CloudWatchLogsRoleArn | string | The role assumed by CloudTrail to write logs to the CloudWatch log group. |
-| AWS.CloudTrail.KmsKeyId | string | The KMS key ID that encrypts logs delivered by CloudTrail. |
-| AWS.CloudTrail.HasCustomEventSelectors | boolean | Specifies if the trail has custom event selectors. |
-| AWS.CloudTrail.HasInsightSelectors | boolean | Specifies whether a trail has insight types specified in an InsightSelector list. |
-| AWS.CloudTrail.IsOrganizationTrail | boolean | Specifies whether the trail is an organization trail. |
+| AWS.CloudTrail.Trails.KmsKeyId | string | The KMS key ID that encrypts logs delivered by CloudTrail. |
+| AWS.CloudTrail.Trails.HasCustomEventSelectors | boolean | Specifies if the trail has custom event selectors. |
+| AWS.CloudTrail.Trails.HasInsightSelectors | boolean | Specifies whether a trail has insight types specified in an InsightSelector list. |
+| AWS.CloudTrail.Trails.IsOrganizationTrail | boolean | Specifies whether the trail is an organization trail. |
 
 ### aws-s3-bucket-policy-delete
 
@@ -2273,11 +2273,11 @@ Retrieves the public access block configuration for an Amazon S3 bucket. Shows t
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.S3-Buckets.BucketName | string | Name of the S3 bucket. |
-| AWS.S3-Buckets.PublicAccessBlock.BlockPublicAcls | boolean | Whether Amazon S3 blocks public access control lists \(ACLs\) for this bucket and objects in this bucket. |
-| AWS.S3-Buckets.PublicAccessBlock.IgnorePublicAcls | boolean | Whether Amazon S3 ignores public ACLs for this bucket and objects in this bucket. |
-| AWS.S3-Buckets.PublicAccessBlock.BlockPublicPolicy | boolean | Whether Amazon S3 blocks public bucket policies for this bucket. |
-| AWS.S3-Buckets.PublicAccessBlock.RestrictPublicBuckets | boolean | Whether Amazon S3 restricts public bucket policies for this bucket. |
+| AWS.S3.Buckets.BucketName | string | The name of the S3 bucket. |
+| AWS.S3.Buckets.PublicAccessBlock.BlockPublicAcls | boolean | Whether Amazon S3 blocks public access control lists \(ACLs\) for this bucket and objects in this bucket. |
+| AWS.S3.Buckets.PublicAccessBlock.IgnorePublicAcls | boolean | Whether Amazon S3 ignores public ACLs for this bucket and objects in this bucket. |
+| AWS.S3.Buckets.PublicAccessBlock.BlockPublicPolicy | boolean | Whether Amazon S3 blocks public bucket policies for this bucket. |
+| AWS.S3.Buckets.PublicAccessBlock.RestrictPublicBuckets | boolean | Whether Amazon S3 restricts public bucket policies for this bucket. |
 
 ### aws-ec2-images-describe
 
@@ -2608,8 +2608,8 @@ Retrieves the default encryption configuration for an Amazon S3 bucket. Shows th
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.S3-Buckets.BucketName | string | Name of the S3 bucket. |
-| AWS.S3-Buckets.ServerSideEncryptionConfiguration.Rules | array | Container for information about a particular server-side encryption configuration rule. |
+| AWS.S3.Buckets.BucketName | string | The name of the S3 bucket. |
+| AWS.S3.Buckets.ServerSideEncryptionConfiguration.Rules | array | The container for information about a particular server-side encryption configuration rule. |
 
 ### aws-s3-bucket-policy-get
 
@@ -2633,15 +2633,15 @@ Retrieves the bucket policy for an Amazon S3 bucket. Returns the policy document
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.S3-Buckets.BucketName | string | Name of the S3 bucket. |
-| AWS.S3-Buckets.Policy.Version | string | The version of the policy. |
-| AWS.S3-Buckets.Policy.Id | string | The id of the policy. |
-| AWS.S3-Buckets.Policy.Statement.Sid | string | Identifier of the policy statement. |
-| AWS.S3-Buckets.Policy.Statement.Effect | string | Specifies whether the statement results in an allow or an explicit deny. |
-| AWS.S3-Buckets.Policy.Statement.Principal | unknown | Specify the principal that is allowed or denied access to a resource. |
-| AWS.S3-Buckets.Policy.Statement.Action | unknown | Describes the specific action or actions that will be allowed or denied. |
-| AWS.S3-Buckets.Policy.Statement.Resource | unknown | Defines the object or objects that the statement applies to. |
-| AWS.S3-Buckets.Policy.Statement.Condition | string | Specify conditions for when a policy is in effect. |
+| AWS.S3.Buckets.BucketName | string | The name of the S3 bucket. |
+| AWS.S3.Buckets.Policy.Version | string | The version of the policy. |
+| AWS.S3.Buckets.Policy.Id | string | The id of the policy. |
+| AWS.S3.Buckets.Policy.Statement.Sid | string | The identifier of the policy statement. |
+| AWS.S3.Buckets.Policy.Statement.Effect | string | The specification of whether the statement results in an allow or an explicit deny. |
+| AWS.S3.Buckets.Policy.Statement.Principal | Unknown | The principal that is allowed or denied access to a resource. |
+| AWS.S3.Buckets.Policy.Statement.Action | Unknown | The specific action or actions that will be allowed or denied. |
+| AWS.S3.Buckets.Policy.Statement.Resource | Unknown | The object or objects that the statement applies to. |
+| AWS.S3.Buckets.Policy.Statement.Condition | string | The conditions for when a policy is in effect. |
 
 ### aws-lambda-function-configuration-get
 
@@ -6590,6 +6590,46 @@ Returns all Systems Manager (SSM) documents in the current AWS account and Regio
 | AWS.SSM.Documents.ReviewStatus | String | The current status of a document review. |
 | AWS.SSM.Documents.Author | String | The user in the organization who created the document. |
 | AWS.SSM.DocumentsNextToken | String | The token to use when requesting the next set of items. Empty string if no additional items exist. |
+
+### aws-ssm-parameters-list
+
+***
+Lists all Systems Manager (SSM) parameters in your current AWS account and Region, including parameters shared with your account when the Shared option is enabled. Returns the parameter metadata only, never the parameter values. Required IAM permissions: ssm:DescribeParameters.
+
+#### Base Command
+
+`aws-ssm-parameters-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| filters | A semicolon-separated list of filters in the format key=&lt;key&gt;,option=&lt;option&gt;,values=&lt;value1&gt;,&lt;value2&gt;. The option pair is optional and defaults to Equals when omitted. Valid filter keys: Name, Type, KeyId, Path, Tier, DataType, and tag:&lt;TagName&gt;. Valid options: Equals and BeginsWith for every key except Path, Contains for the Name key only, and Recursive or OneLevel for the Path key only. For example: key=Name,option=Contains,values=prod;key=Type,values=SecureString. | Optional |
+| shared | Whether to list the parameters that are shared with your account \(the Shared option\) instead of the parameters owned by your account. Possible values are: true, false. | Optional |
+| limit | The maximum number of parameters to return. Default is 50. | Optional |
+| next_token | The token for pagination when retrieving large result sets. Use the AWS.SSM.ParametersNextToken value from a previous response to continue listing parameters. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| AWS.SSM.Parameters.Name | String | The name of the parameter. |
+| AWS.SSM.Parameters.ARN | String | The Amazon Resource Name \(ARN\) of the parameter. |
+| AWS.SSM.Parameters.Type | String | The type of the parameter. Possible values are String, StringList, or SecureString. |
+| AWS.SSM.Parameters.KeyId | String | The alias or ARN of the KMS key used to encrypt the parameter. Applies to SecureString parameters only. |
+| AWS.SSM.Parameters.LastModifiedDate | Date | The date and time when the parameter was last changed or updated, in ISO 8601 format \(for example, 2024-01-15T12:34:56\). |
+| AWS.SSM.Parameters.LastModifiedUser | String | The Amazon Resource Name \(ARN\) of the AWS user who last changed the parameter. |
+| AWS.SSM.Parameters.Description | String | The description of the parameter. |
+| AWS.SSM.Parameters.AllowedPattern | String | The regular expression used to validate the parameter value. |
+| AWS.SSM.Parameters.Version | Number | The parameter version. |
+| AWS.SSM.Parameters.Tier | String | The parameter tier. Possible values are Standard, Advanced, or Intelligent-Tiering. |
+| AWS.SSM.Parameters.DataType | String | The data type of the parameter, such as text or aws:ec2:image. The default is text. |
+| AWS.SSM.Parameters.Policies.PolicyText | String | The JSON text of the policy. |
+| AWS.SSM.Parameters.Policies.PolicyType | String | The type of policy. Possible values are Expiration, ExpirationNotification, or NoChangeNotification. |
+| AWS.SSM.Parameters.Policies.PolicyStatus | String | The status of the policy. Possible values are Pending, Finished, Failed, or InProgress. |
+| AWS.SSM.ParametersNextToken | String | The token to use when requesting the next set of items. The value is empty if no additional items exist. |
 
 ### aws-network-firewall-firewall-policies-list
 
