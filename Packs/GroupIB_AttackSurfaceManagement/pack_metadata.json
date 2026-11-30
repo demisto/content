@@ -30,7 +30,8 @@
         "EASM",
         "Asset Discovery",
         "Shadow IT",
-        "Credential Leak"
+        "Credential Leak",
+        "CSPM"
     ],
     "githubUser": [
         "Kchekh"
