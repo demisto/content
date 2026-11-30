@@ -1,6 +1,6 @@
 # Kaspersky Threat Intelligence Portal (TIP)
 
-Unified integration for the [Kaspersky Threat Intelligence Portal](https://tip.kaspersky.com). A single instance and API token provides:
+Unified integration for the [Kaspersky Threat Intelligence Portal](https://tip.kaspersky.com). A single instance and API token provide:
 
 * **Threat Lookup** enrichment (file hashes, IPs, domains, URLs).
 * **Digital Footprint Intelligence (DFI)** threat-notification incident fetching.
@@ -30,9 +30,9 @@ Unified integration for the [Kaspersky Threat Intelligence Portal](https://tip.k
 | `kaspersky-dfi-get-threats` | Manually fetch DFI threat notifications. |
 
 
-## Use case
+## What does this pack do?
 
 Enrich indicators against Kaspersky's Threat Lookup data and automatically
 ingest Kaspersky Digital Footprint Intelligence (DFI) threat notifications
-into XSOAR incidents for triage — a single integration covering both the
+into Cortex XSOAR incidents for triage — a single integration covering both the
 indicator-enrichment and threat-notification use cases.

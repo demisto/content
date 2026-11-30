@@ -32,10 +32,9 @@ Endpoints:
 
 import json
 import time
+import traceback
 from typing import Any, Dict, List, Optional, Tuple
-import requests
-
-requests.packages.urllib3.disable_warnings()  # type: ignore
+import dateparser
 
 # --- Threat Lookup configuration -------------------------------------------
 
@@ -68,7 +67,6 @@ VERDICT = {
 
 DEFAULT_FIRST_FETCH_DAYS = 7
 THREATS_ENDPOINT = "/dfi/threats/get_list"
-ATTACHMENT_ENDPOINT = "/dfi/threats/{threat_id}/attachment"
 
 # camelCase (API) -> human-readable category names.
 CATEGORY_LABELS = {
@@ -211,20 +209,6 @@ def zone_to_dbot_score(zone: Optional[str], threat_score: Optional[int] = None) 
         if threat_score >= 50:
             return Common.DBotScore.SUSPICIOUS, "Suspicious"
     return Common.DBotScore.NONE, "Unknown"
-
-
-def determine_hash(hash_value: str) -> str:
-    """Determine SHA type by hex length (used to populate the right Common.File field)."""
-    n = len(hash_value)
-    if n == 128:
-        return "sha512"
-    if n == 64:
-        return "sha256"
-    if n == 40:
-        return "sha1"
-    if n == 32:
-        return "md5"
-    return "unknown"
 
 
 def _dbot(entity: str, entity_type: str, score: int, verdict: str,
@@ -381,16 +365,13 @@ def enrich_url(client: Client, url_value: str, reliability: Optional[str]) -> Tu
 # COMMANDS (Threat Lookup)
 # === === === === === === === === === === === === === === ===
 
-def _reliability() -> Optional[str]:
-    return demisto.params().get("integrationReliability")
-
-
-def file_reputation_command():
-    client = _build_client()
-    _, outputs, indicator = enrich_file(client, demisto.getArg("file"), _reliability())
+def file_reputation_command(client: Client, args: Dict[str, Any],
+                            reliability: Optional[str]) -> CommandResults:
+    value = args["file"]
+    _, outputs, indicator = enrich_file(client, value, reliability)
     f = outputs["KasperskyTIP.File(val.SHA256 && val.SHA256 == obj.SHA256 || val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1)"]
     return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - File: {demisto.getArg('file')}",
+        readable_output=tableToMarkdown(f"Kaspersky TIP - File: {value}",
                                         {"Zone": f.get("Zone"), "Verdict": f.get("Verdict"),
                                          "SHA256": f.get("SHA256"), "MD5": f.get("MD5"),
                                          "SHA1": f.get("SHA1"), "DetectionName": f.get("DetectionName")}),
@@ -399,12 +380,13 @@ def file_reputation_command():
     )
 
 
-def ip_reputation_command():
-    client = _build_client()
-    _, outputs, indicator = enrich_ip(client, demisto.getArg("ip"), _reliability())
+def ip_reputation_command(client: Client, args: Dict[str, Any],
+                          reliability: Optional[str]) -> CommandResults:
+    value = args["ip"]
+    _, outputs, indicator = enrich_ip(client, value, reliability)
     i = outputs["KasperskyTIP.IP(val.IP == obj.IP)"]
     return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - IP: {demisto.getArg('ip')}",
+        readable_output=tableToMarkdown(f"Kaspersky TIP - IP: {value}",
                                         {"Zone": i.get("Zone"), "Verdict": i.get("Verdict"),
                                          "ThreatScore": i.get("ThreatScore"), "Country": i.get("CountryCode")}),
         outputs=outputs,
@@ -412,12 +394,13 @@ def ip_reputation_command():
     )
 
 
-def domain_reputation_command():
-    client = _build_client()
-    _, outputs, indicator = enrich_domain(client, demisto.getArg("domain"), _reliability())
+def domain_reputation_command(client: Client, args: Dict[str, Any],
+                              reliability: Optional[str]) -> CommandResults:
+    value = args["domain"]
+    _, outputs, indicator = enrich_domain(client, value, reliability)
     d = outputs["KasperskyTIP.Domain(val.Domain == obj.Domain)"]
     return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - Domain: {demisto.getArg('domain')}",
+        readable_output=tableToMarkdown(f"Kaspersky TIP - Domain: {value}",
                                         {"Zone": d.get("Zone"), "Verdict": d.get("Verdict"),
                                          "IPv4Count": d.get("IPv4Count")}),
         outputs=outputs,
@@ -425,23 +408,24 @@ def domain_reputation_command():
     )
 
 
-def url_reputation_command():
-    client = _build_client()
-    _, outputs, indicator = enrich_url(client, demisto.getArg("url"), _reliability())
+def url_reputation_command(client: Client, args: Dict[str, Any],
+                           reliability: Optional[str]) -> CommandResults:
+    value = args["url"]
+    _, outputs, indicator = enrich_url(client, value, reliability)
     u = outputs["KasperskyTIP.URL(val.URL == obj.URL)"]
     return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - URL: {demisto.getArg('url')}",
+        readable_output=tableToMarkdown(f"Kaspersky TIP - URL: {value}",
                                         {"Zone": u.get("Zone"), "Verdict": u.get("Verdict")}),
         outputs=outputs,
         indicator=indicator,
     )
 
 
-def verbose_lookup_command(indicator_type: str):
+def verbose_lookup_command(client: Client, args: Dict[str, Any],
+                           indicator_type: str) -> CommandResults:
     """kaspersky-tip-<type>: return the full API response for deep-dive investigations."""
-    client = _build_client()
-    value = demisto.getArg(indicator_type)
-    count = int(demisto.getArg("count") or 10)
+    value = args[indicator_type]
+    count = int(args.get("count") or 10)
     sections_map = {"file": HASH_SECTIONS, "ip": IP_SECTIONS, "domain": DOMAIN_SECTIONS, "url": URL_SECTIONS}
     path_map = {"file": "hash", "ip": "ip", "domain": "domain", "url": "url"}
 
@@ -622,7 +606,8 @@ def get_threats_command(client: Client, args: Dict[str, Any]) -> CommandResults:
 
     def _parse(dt: str) -> Optional[int]:
         try:
-            return int(date_parse(dt).timestamp())
+            parsed = dateparser.parse(dt)
+            return int(parsed.timestamp()) if parsed else None
         except Exception:
             return None
 
@@ -719,13 +704,16 @@ def main():  # pragma: no cover
 
         handle_proxy()
         client = _build_client()
+        reliability = params.get("integrationReliability")
 
         if command == "test-module":
             return_results(test_module(client))
 
         elif command == "fetch-incidents":
-            first_fetch_days = int(params.get("first_fetch_days", DEFAULT_FIRST_FETCH_DAYS))
-            max_incidents = int(params.get("max_fetch", 200))
+            first_fetch_days = arg_to_number(
+                params.get("first_fetch_days"), DEFAULT_FIRST_FETCH_DAYS
+            ) or DEFAULT_FIRST_FETCH_DAYS
+            max_incidents = arg_to_number(params.get("max_fetch"), 200) or 200
             last_run = demisto.getLastRun() or {}
             incidents, next_run = fetch_incidents(
                 client, last_run, first_fetch_days, max_incidents
@@ -734,15 +722,18 @@ def main():  # pragma: no cover
             demisto.incidents(incidents)
 
         elif command in ("file", "ip", "domain", "url"):
-            file_reputation_command() if command == "file" else \
-                ip_reputation_command() if command == "ip" else \
-                domain_reputation_command() if command == "domain" else \
-                url_reputation_command()
+            result = (
+                file_reputation_command(client, args, reliability) if command == "file"
+                else ip_reputation_command(client, args, reliability) if command == "ip"
+                else domain_reputation_command(client, args, reliability) if command == "domain"
+                else url_reputation_command(client, args, reliability)
+            )
+            return_results(result)
 
         elif command in ("kaspersky-tip-file", "kaspersky-tip-ip",
                          "kaspersky-tip-domain", "kaspersky-tip-url"):
             indicator_type = command.replace("kaspersky-tip-", "")
-            return_results(verbose_lookup_command(indicator_type))
+            return_results(verbose_lookup_command(client, args, indicator_type))
 
         elif command in ("kaspersky-dfi-get-threats", "get-threats"):
             return_results(get_threats_command(client, args))
@@ -750,7 +741,8 @@ def main():  # pragma: no cover
         else:
             raise NotImplementedError(f"Command {command} is not implemented.")
     except Exception as e:
-        return_error(f"Kaspersky TIP integration error: {e}")
+        demisto.error(traceback.format_exc())
+        return_error(f"Kaspersky TIP integration error: {e}", error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

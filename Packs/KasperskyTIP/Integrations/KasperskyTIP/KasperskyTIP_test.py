@@ -53,16 +53,6 @@ def test_zone_to_dbot_score_unknown():
     assert score == Common.DBotScore.NONE
 
 
-# --- determine_hash --------------------------------------------------------
-
-def test_determine_hash_lengths():
-    assert mod.determine_hash("a" * 32) == "md5"
-    assert mod.determine_hash("b" * 40) == "sha1"
-    assert mod.determine_hash("c" * 64) == "sha256"
-    assert mod.determine_hash("d" * 128) == "sha512"
-    assert mod.determine_hash("xyz") == "unknown"
-
-
 # --- _title_case_camel -----------------------------------------------------
 
 def test_title_case_camel_known_map():
@@ -112,3 +102,128 @@ def test_severity_map_values():
     assert mod.SEVERITY_MAP["Low"] == 1
     assert mod.SEVERITY_MAP["Info"] == 0
     assert mod.SEVERITY_MAP["NA"] == 1
+
+
+# --- fetch_incidents -------------------------------------------------------
+
+class FakeClient(mod.Client):
+    """Stand-in for mod.Client overriding get_threats() only.
+
+    Subclasses the real Client so the type checker stays happy, but bypasses
+    __init__ (no real base_url/token/BaseClient) and returns canned
+    notifications, so we exercise the pure fetch logic without HTTP calls.
+    """
+
+    def __init__(self, notifications):
+        # Deliberately do NOT call super().__init__(): avoid BaseClient setup.
+        self._notifications = notifications
+        self.received_windows = []
+
+    def get_threats(self, date_start=None, date_end=None):
+        self.received_windows.append((date_start, date_end))
+        return self._notifications
+
+
+def test_fetch_incidents_first_run_backfill(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+    first_fetch_days = 2
+
+    notif = {"id": "n1", "name": "First", "risk": "High",
+             "category": "malware", "date": now - 100}
+    fake = FakeClient([notif])
+
+    incidents, next_run = mod.fetch_incidents(fake, {}, first_fetch_days, 200)
+
+    # First run: window opens first_fetch_days ago (no last_fetched).
+    assert fake.received_windows[0][0] == now - (first_fetch_days * 86400)
+    assert fake.received_windows[0][1] == now
+
+    assert len(incidents) == 1
+    assert incidents[0]["name"] == "[High] First"
+    assert next_run["last_fetched"] == notif["date"]
+    assert "n1" in next_run["seen_ids"]
+
+
+def test_fetch_incidents_skips_already_seen(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+    notif = {"id": "n1", "name": "First", "risk": "High",
+             "category": "malware", "date": now - 100}
+    fake = FakeClient([notif])
+
+    # seen_ids already contains n1 -> no new incident this run.
+    incidents, next_run = mod.fetch_incidents(
+        fake, {"last_fetched": now - 1000, "seen_ids": ["n1"]}, 2, 200
+    )
+
+    assert incidents == []
+    assert next_run["seen_ids"] == ["n1"]
+
+
+def test_fetch_incidents_respects_max_incidents(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+    notifs = [
+        {"id": f"n{i}", "name": f"T{i}", "risk": "Medium",
+         "category": "malware", "date": now - (1000 - i)}
+        for i in range(10)
+    ]
+    fake = FakeClient(notifs)
+
+    incidents, next_run = mod.fetch_incidents(fake, {}, 2, max_incidents=3)
+
+    assert len(incidents) == 3
+    assert len(next_run["seen_ids"]) == 3
+
+
+def test_fetch_incidents_filters_out_of_window(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+
+    in_window = {"id": "inside", "name": "Inside", "risk": "Low",
+                 "category": "malware", "date": now - 100}
+    too_old = {"id": "old", "name": "Old", "risk": "Low",
+               "category": "malware", "date": now - 9999999}
+    too_new = {"id": "future", "name": "Future", "risk": "Low",
+               "category": "malware", "date": now + 9999999}
+
+    fake = FakeClient([in_window, too_old, too_new])
+
+    incidents, next_run = mod.fetch_incidents(fake, {}, 2, 200)
+
+    ids = [i["labels"][2]["value"] for i in incidents]
+    assert ids == ["inside"]
+
+
+def test_fetch_incidents_advances_last_fetched(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+    n_early = {"id": "a", "name": "A", "risk": "Low",
+               "category": "malware", "date": now - 500}
+    n_late = {"id": "b", "name": "B", "risk": "Low",
+              "category": "malware", "date": now - 50}
+    fake = FakeClient([n_early, n_late])
+
+    incidents, next_run = mod.fetch_incidents(fake, {}, 2, 200)
+
+    assert len(incidents) == 2
+    assert next_run["last_fetched"] == n_late["date"]
+    assert set(next_run["seen_ids"]) == {"a", "b"}
+
+
+def test_fetch_incidents_deduplicates_across_runs(monkeypatch):
+    now = 1600000000
+    monkeypatch.setattr(mod.time, "time", lambda: now)
+    fake = FakeClient([
+        {"id": "a", "name": "A", "risk": "Low",
+         "category": "malware", "date": now - 500},
+        {"id": "b", "name": "B", "risk": "Low",
+         "category": "malware", "date": now - 50},
+    ])
+
+    _, run1 = mod.fetch_incidents(fake, {}, 2, 200)
+
+    incidents2, run2 = mod.fetch_incidents(fake, run1, 2, 200)
+    assert incidents2 == []
+    assert set(run2["seen_ids"]) == {"a", "b"}
