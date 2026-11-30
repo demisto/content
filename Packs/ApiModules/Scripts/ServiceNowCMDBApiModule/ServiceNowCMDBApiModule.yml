@@ -1,0 +1,19 @@
+commonfields:
+  id: ServiceNowCMDBApiModule
+  version: -1
+name: ServiceNowCMDBApiModule
+script: ''
+type: python
+subtype: python3
+tags:
+- infra
+- server
+comment: Common ServiceNow CMDB code shared by the ServiceNow CMDB and ServiceNow CMDB (Standard Connector) integrations.
+system: true
+scripttarget: 0
+dependson: {}
+timeout: 0s
+dockerimage: demisto/auth-utils:1.0.0.13804971
+fromversion: 6.10.0
+tests:
+- No tests

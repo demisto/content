@@ -1,7 +1,10 @@
+from unittest.mock import call
+
 import pytest
 
 import demistomock as demisto
-from Packs.ServiceNow.Integrations.ServiceNowv2.test_data.response_constants import JWT_PARAMS
+import ServiceNowApiModule
+from Packs.ApiModules.Scripts.ServiceNowv2ApiModule.test_data.response_constants import JWT_PARAMS
 from ServiceNowApiModule import *
 
 PARAMS = {
@@ -365,3 +368,178 @@ def test_servicenow_client_jwt_none():
         jwt_params=None,
     )
     assert not hasattr(client, "jwt") or client.jwt is None
+
+
+""" CONNECTUS (UCP) """
+
+UCP_PROFILES = [
+    {"method_unique_id": "plain-id", "type": "plain", "capability": "automation-and-remediation"},
+    {"method_unique_id": "oauth-id", "type": "oauth2_client_credentials", "capability": "automation-and-remediation"},
+    {"method_unique_id": "jwt-id", "type": "passthrough", "capability": "automation-and-remediation"},
+    {
+        "method_unique_id": "grouped-id",
+        "type": "passthrough",
+        "capability": "automation-and-remediation",
+        "metadata": {"xsoar": {"interpolation_mapping": "username:basic_credentials.identifier"}},
+    },
+]
+
+UCP_CREDENTIALS = {
+    "plain-id": {"type": "plain", "plain": {"username": "snow_user", "password": "snow_pass"}},
+    "oauth-id": {"type": "oauth2_client_credentials", "oauth2": {"access_token": "platform_token"}},
+    "jwt-id": {
+        "type": "passthrough",
+        "passthrough": {
+            "parameters": {
+                "client_id": "jwt_client",
+                "client_secret": "jwt_secret",
+                "private_key": "-----BEGIN PRIVATE KEY----- key -----END PRIVATE KEY-----",
+                "kid": "kid1",
+                "sub": "svc_user",
+                "iss": "",
+            }
+        },
+    },
+}
+
+
+@pytest.fixture
+def ucp_profile(mocker):
+    """
+    Run under UCP with the profile whose method_unique_id is passed to the returned setter.
+    """
+    mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={"connectionProfiles": UCP_PROFILES})
+    credentials_mock = mocker.patch.object(
+        ServiceNowApiModule, "get_ucp_credentials", side_effect=lambda method_unique_id=None: UCP_CREDENTIALS[method_unique_id]
+    )
+
+    def select(method_unique_id: str):
+        mocker.patch.object(ServiceNowApiModule, "get_ucp_method_unique_id", return_value=method_unique_id)
+        return credentials_mock
+
+    return select
+
+
+class TestGetServiceNowUcpAuth:
+    def test_returns_empty_without_ucp(self, mocker):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        assert get_servicenow_ucp_auth() == {}
+
+    def test_returns_basic_for_plain_profile(self, ucp_profile):
+        ucp_profile("plain-id")
+        assert get_servicenow_ucp_auth() == {"type": "basic", "username": "snow_user", "password": "snow_pass"}
+
+    def test_returns_oauth2_for_client_credentials_profile(self, ucp_profile):
+        ucp_profile("oauth-id")
+        assert get_servicenow_ucp_auth() == {"type": "oauth2"}
+
+    def test_returns_jwt_fields_for_passthrough_profile(self, ucp_profile):
+        ucp_profile("jwt-id")
+        auth = get_servicenow_ucp_auth()
+        assert auth["type"] == "jwt"
+        assert (auth["client_id"], auth["kid"], auth["sub"], auth["iss"]) == ("jwt_client", "kid1", "svc_user", "")
+
+    def test_skips_interpolated_profile(self, ucp_profile):
+        credentials_mock = ucp_profile("grouped-id")
+        assert get_servicenow_ucp_auth() == {}
+        assert credentials_mock.call_count == 0
+
+    def test_raises_when_jwt_field_missing(self, ucp_profile, mocker):
+        ucp_profile("jwt-id")
+        envelope = {"type": "passthrough", "passthrough": {"parameters": {"client_id": "jwt_client"}}}
+        mocker.patch.object(ServiceNowApiModule, "get_ucp_credentials", return_value=envelope)
+        with pytest.raises(UcpException):
+            get_servicenow_ucp_auth()
+
+    def test_raises_on_unsupported_type(self, ucp_profile, mocker):
+        ucp_profile("plain-id")
+        mocker.patch.object(ServiceNowApiModule, "get_ucp_credentials", return_value={"type": "api_key"})
+        with pytest.raises(UcpException):
+            get_servicenow_ucp_auth()
+
+
+class TestApplyServiceNowUcpAuth:
+    def test_keeps_params_without_ucp(self, mocker):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        params = {"url": "https://x.service-now.com", "use_oauth": True}
+        assert apply_servicenow_ucp_auth(params) is params
+
+    def test_sets_basic_credentials(self, ucp_profile):
+        ucp_profile("plain-id")
+        params = apply_servicenow_ucp_auth({"url": "https://x.service-now.com"})
+        assert params["use_oauth"] is False
+        assert params["use_jwt"] is False
+        assert params["basic_credentials"] == {"identifier": "snow_user", "password": "snow_pass"}
+        assert params["url"] == "https://x.service-now.com"
+
+    def test_sets_oauth_flag(self, ucp_profile):
+        ucp_profile("oauth-id")
+        params = apply_servicenow_ucp_auth({})
+        assert (params["use_oauth"], params["use_jwt"]) == (True, False)
+
+    def test_sets_jwt_params_with_iss_defaulting_to_client_id(self, ucp_profile):
+        ucp_profile("jwt-id")
+        params = apply_servicenow_ucp_auth({})
+        assert (params["use_oauth"], params["use_jwt"]) == (False, True)
+        assert params["credentials"] == {"identifier": "jwt_client", "password": "jwt_secret"}
+        assert params["private_key"] == {"password": UCP_CREDENTIALS["jwt-id"]["passthrough"]["parameters"]["private_key"]}
+        assert (params["kid"], params["sub"], params["iss"]) == ("kid1", "svc_user", "jwt_client")
+
+
+class TestServiceNowClientUcpOAuth:
+    @pytest.fixture
+    def client(self, ucp_profile):
+        ucp_profile("oauth-id")
+        return ServiceNowClient(use_oauth=True, url="https://x.service-now.com", headers={})
+
+    def test_uses_platform_token(self, client, mocker):
+        context_mock = mocker.patch.object(demisto, "getIntegrationContext")
+        assert client.use_ucp_oauth is True
+        assert client.get_access_token() == "platform_token"
+        assert context_mock.call_count == 0
+
+    def test_refresh_invalidates_cached_token(self, client, mocker):
+        invalidate_mock = mocker.patch.object(ServiceNowApiModule, "invalidate_ucp_credentials")
+        assert client.get_access_token(retry_attempted=True) == "platform_token"
+        assert invalidate_mock.call_args == call("oauth-id")
+
+    def test_login_is_rejected(self, client):
+        with pytest.raises(DemistoException, match="not needed"):
+            client.login("user", "pass")
+
+    def test_raises_on_empty_token(self, client, mocker):
+        mocker.patch.object(ServiceNowApiModule, "get_ucp_credentials", return_value={"type": "oauth2", "oauth2": {}})
+        with pytest.raises(UcpException):
+            client.get_access_token()
+
+    def test_not_used_for_jwt(self, ucp_profile, mocker):
+        ucp_profile("oauth-id")
+        mocker.patch("ServiceNowApiModule.jwt.encode", return_value="jwt_token_stub")
+        client = ServiceNowClient(use_oauth=True, url="https://x.service-now.com", jwt_params=JWT_PARAMS)
+        assert client.use_ucp_oauth is False
+
+    def test_not_used_without_ucp(self, mocker):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        client = ServiceNowClient(use_oauth=True, url="https://x.service-now.com")
+        assert client.use_ucp_oauth is False
+
+
+class TestResolveServiceNowUcpCapability:
+    def test_adds_sub_capability_for_automation(self, mocker):
+        mocker.patch.object(ServiceNowApiModule, "resolve_ucp_capability", return_value="automation-and-remediation")
+        set_servicenow_ucp_sub_capability("automation-and-remediation_servicenow-v2")
+        try:
+            assert resolve_servicenow_ucp_capability() == (
+                "automation-and-remediation",
+                "automation-and-remediation_servicenow-v2",
+            )
+        finally:
+            set_servicenow_ucp_sub_capability(None)
+
+    def test_no_sub_capability_for_fetch(self, mocker):
+        mocker.patch.object(ServiceNowApiModule, "resolve_ucp_capability", return_value="fetch-issues")
+        set_servicenow_ucp_sub_capability("automation-and-remediation_servicenow-v2")
+        try:
+            assert resolve_servicenow_ucp_capability() == ("fetch-issues", None)
+        finally:
+            set_servicenow_ucp_sub_capability(None)

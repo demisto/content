@@ -31,7 +31,7 @@ EXPECTED_GET_RECORD = {
                 },
                 "target": {
                     "display_value": "CMS App FLX",
-                    "link": "https://test.service-now.com/api/now/cmdb/instance/cmdb_ci" "/829e953a0ad3370200af63483498b1ea",
+                    "link": "https://test.service-now.com/api/now/cmdb/instance/cmdb_ci/829e953a0ad3370200af63483498b1ea",
                     "value": "829e953a0ad3370200af63483498b1ea",
                 },
             }
@@ -104,7 +104,7 @@ EXPECTED_ADD_RELATION = {
                 },
                 "target": {
                     "display_value": "CMS App FLX",
-                    "link": "https://test.service-now.com/api/now/cmdb/instance/cmdb_ci" "/829e953a0ad3370200af63483498b1ea",
+                    "link": "https://test.service-now.com/api/now/cmdb/instance/cmdb_ci/829e953a0ad3370200af63483498b1ea",
                     "value": "829e953a0ad3370200af63483498b1ea",
                 },
             }

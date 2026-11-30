@@ -1,0 +1,212 @@
+category: Analytics & SIEM
+provider: ServiceNow
+commonfields:
+  id: ServiceNowEventCollectorStandardConnector
+  version: -1
+sectionorder:
+- Connect
+- Collect
+configuration:
+- display: ServiceNow URL, in the format https://company.service-now.com/
+  name: url
+  required: false
+  type: 0
+  section: Connect
+- display: ServiceNow API Version (e.g., 'v1')
+  name: api_version
+  type: 0
+  required: false
+  section: Connect
+- display: Event Types To Fetch
+  section: Collect
+  name: event_types_to_fetch
+  type: 16
+  required: false
+  additionalinfo: Event types to fetch. Defaults to 'Audit' if no type is specified.
+  defaultvalue: Audit
+  options:
+  - Audit
+  - Syslog Transactions
+  - Case
+  - Outbound HTTP Log
+  - Login History
+- additionalinfo: Maximum number of audit events per fetch.
+  defaultvalue: '10000'
+  display: Maximum audit events to fetch
+  name: max_fetch
+  type: 0
+  required: false
+  section: Collect
+- additionalinfo: Maximum number of syslog transactions events per fetch.
+  defaultvalue: '10000'
+  display: Maximum syslog transactions events to fetch
+  name: max_fetch_syslog_transactions
+  type: 0
+  required: false
+  section: Collect
+- additionalinfo: Maximum number of case events per fetch.
+  defaultvalue: '10000'
+  display: Maximum case events to fetch
+  name: max_fetch_case
+  type: 0
+  required: false
+  section: Collect
+- display: Maximum outbound HTTP log events to fetch
+  additionalinfo: Maximum number of outbound HTTP log events per fetch.
+  defaultvalue: '10000'
+  name: max_fetch_outbound_http
+  type: 0
+  required: false
+  section: Collect
+- display: Maximum login history events to fetch
+  additionalinfo: Maximum number of login history events per fetch.
+  defaultvalue: '10000'
+  name: max_fetch_login_history
+  type: 0
+  required: false
+  section: Collect
+- display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  type: 8
+  section: Connect
+  advanced: true
+- display: Use system proxy settings
+  name: proxy
+  required: false
+  type: 8
+  section: Connect
+  advanced: true
+description: This integration is configured automatically as part of the ServiceNow connector. Do not configure this integration directly. Set it up from the connector page instead.
+display: ServiceNow Event Collector (Standard Connector)
+name: ServiceNowEventCollectorStandardConnector
+script:
+  commands:
+  - name: service-now-get-audit-logs
+    description: Returns events extracted from ServiceNow. This command is used for developing/debugging and is to be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - auto: PREDEFINED
+      defaultValue: 'False'
+      description: Set this argument to True in order to create events, otherwise the command will only display them.
+      name: should_push_events
+      predefined:
+      - 'True'
+      - 'False'
+      required: true
+    - description: Maximum audit events to fetch. Default is 1000.
+      name: limit
+    - name: from_date
+      description: 'The date and time of the earliest event. The time format is "{yyyy}-{mm}-{dd} {hh}:{mm}:{ss}". Example: "2021-05-18 13:45:14" indicates May 18, 2021, 1:45PM.'
+      required: false
+      isArray: false
+      defaultValue: ''
+    - name: offset
+      description: Starting record index from which to begin retrieving records.
+      required: false
+      isArray: false
+      defaultValue: ''
+  - name: service-now-get-syslog-transactions
+    description: Returns syslog transactions events extracted from ServiceNow. This command is used for developing/debugging and is to be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - auto: PREDEFINED
+      defaultValue: 'False'
+      description: Set this argument to True in order to create events, otherwise the command will only display them.
+      name: should_push_events
+      predefined:
+      - 'True'
+      - 'False'
+      required: true
+    - description: Maximum syslog transactions events to fetch. Default is 1000.
+      name: limit
+    - name: from_date
+      description: 'The date and time of the earliest event. The time format is "{yyyy}-{mm}-{dd} {hh}:{mm}:{ss}". Example: "2021-05-18 13:45:14" indicates May 18, 2021, 1:45PM.'
+      required: false
+      isArray: false
+      defaultValue: ''
+    - name: offset
+      description: Starting record index from which to begin retrieving records.
+      required: false
+      isArray: false
+      defaultValue: ''
+  - name: service-now-get-case-logs
+    description: Returns cases extracted from ServiceNow. This command is used for developing/debugging and is to be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - auto: PREDEFINED
+      defaultValue: 'False'
+      description: Set this argument to True in order to create events, otherwise the command will only display them.
+      name: should_push_events
+      predefined:
+      - 'True'
+      - 'False'
+      required: true
+    - description: Maximum case events to fetch. Default is 1000.
+      name: limit
+    - name: from_date
+      description: 'The date and time of the earliest event. The time format is "{yyyy}-{mm}-{dd} {hh}:{mm}:{ss}". Example: "2021-05-18 13:45:14" indicates May 18, 2021, 1:45PM.'
+      required: false
+      isArray: false
+      defaultValue: ''
+    - name: offset
+      description: Starting record index from which to begin retrieving records.
+      required: false
+      isArray: false
+      defaultValue: ''
+  - name: service-now-get-outbound-http-logs
+    description: Returns outbound HTTP log events extracted from ServiceNow. This command is used for developing/debugging and is to be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - auto: PREDEFINED
+      defaultValue: 'False'
+      description: Set this argument to True in order to create events, otherwise the command will only display them.
+      name: should_push_events
+      predefined:
+      - 'True'
+      - 'False'
+      required: true
+    - description: Maximum outbound HTTP log events to fetch. Default is 1000.
+      name: limit
+    - name: from_date
+      description: 'The date and time of the earliest event. The time format is "{yyyy}-{mm}-{dd} {hh}:{mm}:{ss}". Example: "2021-05-18 13:45:14" indicates May 18, 2021, 1:45PM.'
+      required: false
+      isArray: false
+      defaultValue: ''
+    - name: offset
+      description: Starting record index from which to begin retrieving records.
+      required: false
+      isArray: false
+      defaultValue: ''
+  - name: service-now-get-login-history
+    description: Returns login history events extracted from ServiceNow (sys_user_login_history table). This command is used for developing/debugging and is to be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - auto: PREDEFINED
+      defaultValue: 'False'
+      description: Set this argument to True in order to create events, otherwise the command will only display them.
+      name: should_push_events
+      predefined:
+      - 'True'
+      - 'False'
+      required: true
+    - description: Maximum login history events to fetch. Default is 1000.
+      name: limit
+    - name: from_date
+      description: 'The date and time of the earliest event. The time format is "{yyyy}-{mm}-{dd} {hh}:{mm}:{ss}". Example: "2021-05-18 13:45:14" indicates May 18, 2021, 1:45PM.'
+      required: false
+      isArray: false
+      defaultValue: ''
+    - name: offset
+      description: Starting record index from which to begin retrieving records.
+      required: false
+      isArray: false
+      defaultValue: ''
+  dockerimage: demisto/auth-utils:1.0.0.13804971
+  isfetchevents: true
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 8.15.0
+marketplaces:
+- platform
+tests:
+- No tests (auto formatted)
+supportedModules:
+- xsiam

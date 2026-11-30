@@ -1,8 +1,14 @@
+from unittest.mock import call
+
+import demistomock as demisto
 import pytest
+import ServiceNowIAMApiModule
+from CommonServerPython import UcpException
 from IAMApiModule import *
 from requests import Response, Session
-from ServiceNow_IAM import (
+from ServiceNowIAMApiModule import (
     Client,
+    get_ucp_basic_credentials,
     create_user_command,
     disable_user_command,
     get_mapping_fields_command,
@@ -373,3 +379,56 @@ def test_get_mapping_fields_command(mocker):
 
     assert mapping.get(IAMUserProfile.DEFAULT_INCIDENT_TYPE, {}).get("field1") == "desc1"
     assert mapping.get(IAMUserProfile.DEFAULT_INCIDENT_TYPE, {}).get("field2") == "desc2"
+
+
+""" CONNECTUS (UCP) """
+
+IAM_UCP_PROFILES = [
+    {"method_unique_id": "iam-plain", "type": "plain", "capability": "automation-and-remediation"},
+    {
+        "method_unique_id": "iam-grouped",
+        "type": "plain",
+        "capability": "automation-and-remediation",
+        "metadata": {"xsoar": {"interpolation_mapping": "username:credentials.identifier"}},
+    },
+]
+
+
+@pytest.fixture
+def iam_ucp(mocker):
+    """
+    Run under UCP; the returned setter selects the profile and its credential envelope.
+    """
+    mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={"connectionProfiles": IAM_UCP_PROFILES})
+
+    def select(method_unique_id: str, envelope: dict):
+        method_mock = mocker.patch.object(ServiceNowIAMApiModule, "get_ucp_method_unique_id", return_value=method_unique_id)
+        credentials_mock = mocker.patch.object(ServiceNowIAMApiModule, "get_ucp_credentials", return_value=envelope)
+        return method_mock, credentials_mock
+
+    return select
+
+
+class TestGetUcpBasicCredentials:
+    def test_returns_empty_without_ucp(self, mocker):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        assert get_ucp_basic_credentials() == ("", "")
+
+    def test_returns_plain_credentials_of_iam_sub_capability(self, iam_ucp):
+        method_mock, _ = iam_ucp("iam-plain", {"type": "plain", "plain": {"username": "u1", "password": "p1"}})
+        assert get_ucp_basic_credentials() == ("u1", "p1")
+        assert method_mock.call_args == call("automation-and-remediation", "automation-and-remediation_servicenow-iam")
+
+    def test_skips_interpolated_profile(self, iam_ucp):
+        _, credentials_mock = iam_ucp("iam-grouped", {"type": "plain", "plain": {"username": "u1"}})
+        assert get_ucp_basic_credentials() == ("", "")
+        assert credentials_mock.call_count == 0
+
+    def test_ignores_non_plain_profile(self, iam_ucp):
+        iam_ucp("iam-plain", {"type": "oauth2", "oauth2": {"access_token": "t"}})
+        assert get_ucp_basic_credentials() == ("", "")
+
+    def test_raises_on_empty_username(self, iam_ucp):
+        iam_ucp("iam-plain", {"type": "plain", "plain": {"username": "", "password": "p1"}})
+        with pytest.raises(UcpException):
+            get_ucp_basic_credentials()
