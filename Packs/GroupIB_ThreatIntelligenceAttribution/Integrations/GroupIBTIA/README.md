@@ -1,6 +1,6 @@
 # Group-IB Threat Intelligence
 
-This integration fetches Group-IB Threat Intelligence records into Cortex XSOAR as incidents and provides lookup and search commands over the same collections, plus scoring, WHOIS and reputation commands.
+This integration fetches Group-IB Threat Intelligence records into Cortex as incidents and provides lookup and search commands over the same collections, plus scoring, WHOIS and reputation commands.
 The integration fetches compromised accounts, cards and payment details, data breaches, git and public leaks, dark web listings and posts from Telegram, Discord and forums, public posts about threats, vulnerabilities, DDoS, defacement and phishing attacks, phishing kits, threat reports and actor profiles, malware profiles and C&C, and suspicious IPs as incidents. See the [Data Collections Overview](#data-collections-overview) section below for the complete list with descriptions and recommended date ranges.
 
 ## Prerequisites
@@ -15,7 +15,7 @@ The integration fetches compromised accounts, cards and payment details, data br
    - The API token is the password of the integration instance
 
 3. **Network Configuration**
-   - Ask Group-IB support to add the IP address of your Cortex XSOAR server to the allow list
+   - Ask Group-IB support to add the IP address of your Cortex server to the allow list
    - If you are using a proxy, provide the public IP address of the proxy server instead
    - Add the Group-IB [API IPs/URLs](https://tap.group-ib.com/hc/api?scope=integrations&q=en%2FIntegrations%2FStarting%20Guide%2FInitial%20Steps%2FInitial%20Steps) to your firewall or proxy rules
 
@@ -522,59 +522,59 @@ The API serves the `compromised/*` collections, `darkweb/forums`, `osi/git_repos
 
 | **Parameter**                  | **Description** | **Required** |
 |--------------------------------| --- | --- |
-| GIB TI URL | The Group-IB TI API URL (default `https://tap.group-ib.com/api/v2/`). | True |
+| GIB TI URL | The Group-IB TI API URL. | True |
 | Username                       | The e-mail address you log in to the Group-IB portal with. Enter your API token (Personal token) as the password. | True |
 | Trust any certificate (not secure) | Whether to allow connections without verifying the SSL certificate's validity. | False |
-| Use system proxy settings      | Whether to use Cortex XSOAR system proxy settings to connect to the API. | False |
-| Source Reliability | Reliability of the source providing the intelligence data. Every DBotScore the integration writes carries it, except the reputation results that **Ignore Source Reliability override** gives a computed reliability. Default C - Fairly reliable. | True |
-| Ignore Source Reliability override | Give the `ip`, `domain`, `file` and `url` reputation results the reliability of the most reliable matched collection (A for `ioc/primary`, `ioc/common` and `apt/threat`; B for `hi/open_threats` and `attacks/deface`) instead of **Source Reliability**. A result that none of these collections matched, the CVE indicators of `gibti-cve-scoring` and the indicators of the lookup commands keep **Source Reliability**. Disabled by default. | False |
+| Use system proxy settings      | Whether to use Cortex system proxy settings to connect to the API. | False |
+| Source Reliability | Reliability of the source providing the intelligence data. Every DBotScore the integration writes carries it, except the reputation results that **Ignore Source Reliability override** gives a computed reliability. | True |
+| Ignore Source Reliability override | Whether to give the `ip`, `domain`, `file` and `url` reputation results the reliability of the most reliable matched collection (A for `ioc/primary`, `ioc/common` and `apt/threat`; B for `hi/open_threats` and `attacks/deface`) instead of **Source Reliability**. A result that none of these collections matched, the CVE indicators of `gibti-cve-scoring` and the indicators of the lookup commands keep **Source Reliability**. | False |
 | Collections to fetch | The Group-IB collections to fetch incidents from; none by default. | False |
-| Fetch incidents | Enable to fetch incidents from the selected collections. | False |
-| Incidents first fetch | Date to start fetching incidents from (default 3 days). Each collection starts at the Group-IB cursor for that date (`attacks/ddos` and `attacks/phishing_kit` start from the date itself when no cursor is available). Any other collection without a cursor for that date is not read yet; the instance health names it, the cursor is requested again on the next fetch, and the other collections are fetched. If a collection keeps waiting, set a later date. Changing this value after the first run restarts every selected collection from the new date (the stored cursors are dropped). The value is recorded from the first fetch on 4.0.0, so an instance upgraded from an older version detects a change only after that fetch. | False |
-| Incident type | Default incident type for incidents that the classifier does not map (leave empty to use the pack classifier). | False |
-| Incidents Fetch Interval | Minutes between two fetch runs (default 1). Advanced. | False |
+| Fetch incidents | Whether to fetch incidents from the selected collections. | False |
+| Incidents first fetch | The date to start fetching incidents from. Each collection starts at the Group-IB cursor for that date (`attacks/ddos` and `attacks/phishing_kit` start from the date itself when no cursor is available). Any other collection without a cursor for that date is not read yet; the instance health names it, the cursor is requested again on the next fetch, and the other collections are fetched. If a collection keeps waiting, set a later date. Changing this value after the first run restarts every selected collection from the new date (the stored cursors are dropped). The value is recorded from the first fetch on 4.0.0, so an instance upgraded from an older version detects a change only after that fetch. | False |
+| Incident type | The default incident type for incidents that the classifier does not map (leave empty to use the pack classifier). | False |
+| Incidents Fetch Interval | The number of minutes between two fetch runs. Advanced. | False |
 | Exclude All with Combolist type | Deprecated and ignored; use "**Include combolist type in data**" / "**Include unique type in data**". | False |
-| Number of requests per collection | Number of pages read per collection in one fetch iteration (default 3); each page asks for up to "**Limit (items per request)**" records. On `suspicious_ip/*`, `compromised/spd`, `malware/cnc`, `osi/public_leak` and `darkweb/forums`, a page that one cursor position fills is read again larger, up to 1,000 records (100 on `osi/public_leak`); each larger read is one more request and does not count as a further page. Lower the value if fetches time out. `darkweb/forums` reads one page per fetch whatever this value is. | False |
-| Skip updated incidents (prevent duplicates) | Disabled by default. Enable it on Cortex XSIAM and the Cortex platform, where the pack does not install the pre-processing rule **GIB Rule All Types**: without that rule, every update Group-IB makes to a record arrives as a new alert. Where **GIB Rule All Types** runs, leave it disabled so that the rule updates the existing incidents, and enable it if you do not use that rule. Enabled, the integration skips Group-IB records it already fetched when they are sent again after an update, so the update does not arrive. The integration remembers a record by its collection and ID, an open proxy by its address and port, and a breached record by its ID, leak name and upload time. | False |
-| Deduplication lookback (days) | Days a fetched record stays in the duplicate cache while **Skip updated incidents (prevent duplicates)** is enabled (default and recommended: `365`); an older entry hides nothing. Group-IB can re-send a record long after it was fetched; a shorter window lets it open a new incident. `0` turns the cache off; a negative value fails every fetch, whatever **Skip updated incidents (prevent duplicates)** says. | False |
-| Pass flagged phishing groups to the pre-processing rule | Disabled by default: a phishing group that Group-IB flags as a false positive or allow-listed is dropped at fetch and never opens an incident, and an incident opened before Group-IB set the flag never shows it. Enabled, flagged groups go to the pre-processing rule **GIB Rule All Types**, which sets *GIB False Positive* or *GIB Allow Listed* on the open incident of the group and drops the record; a flagged group without an open incident is dropped there too. While **Skip updated incidents (prevent duplicates)** is enabled and **Deduplication lookback (days)** is above 0, only a group the integration already made an incident of is handed on. Enable it only while **GIB Rule All Types** runs; the pack does not install that rule on Cortex XSIAM and the Cortex platform. Without that rule, every flagged group handed on opens an incident of its own, a second one when the group already has an incident. | False |
-| Limit (items per request) | Number of items requested per API page, for every collection of the instance (default 100). Larger values reduce API round-trips but may increase response size. A collection with a smaller page size of its own is read in pages of that size whatever this value is. On `suspicious_ip/*`, `compromised/spd`, `malware/cnc`, `osi/public_leak` and `darkweb/forums`, a page that one cursor position fills is read again larger, up to 1,000 records (100 on `osi/public_leak`; see the README's Limit Parameter section). | False |
+| Number of requests per collection | The number of pages read per collection in one fetch iteration; each page asks for up to "**Limit (items per request)**" records. On `suspicious_ip/*`, `compromised/spd`, `malware/cnc`, `osi/public_leak` and `darkweb/forums`, a page that one cursor position fills is read again larger, up to 1,000 records (100 on `osi/public_leak`); each larger read is one more request and does not count as a further page. Lower the value if fetches time out. `darkweb/forums` reads one page per fetch whatever this value is. | False |
+| Skip updated incidents (prevent duplicates) | Whether to skip the Group-IB records the integration already fetched when they are sent again after an update, so the update does not arrive. Enable it on Cortex XSIAM and Cortex Platform, where the pack does not install the pre-processing rule **GIB Rule All Types**: without that rule, every update Group-IB makes to a record arrives as a new alert. Where **GIB Rule All Types** runs, leave it disabled so that the rule updates the existing incidents, and enable it if you do not use that rule. The integration remembers a record by its collection and ID, an open proxy by its address and port, and a breached record by its ID, leak name and upload time. | False |
+| Deduplication lookback (days) | The number of days a fetched record stays in the duplicate cache while **Skip updated incidents (prevent duplicates)** is enabled (365 is recommended); an older entry hides nothing. Group-IB can re-send a record long after it was fetched; a shorter window lets it open a new incident. `0` turns the cache off; a negative value fails every fetch, whatever **Skip updated incidents (prevent duplicates)** says. | False |
+| Pass flagged phishing groups to the pre-processing rule | Whether to pass the phishing groups that Group-IB flags as a false positive or allow-listed to the pre-processing rule **GIB Rule All Types**. Disabled, such a group is dropped at fetch and never opens an incident, and an incident opened before Group-IB set the flag never shows it. Enabled, the rule sets *GIB False Positive* or *GIB Allow Listed* on the open incident of the group and drops the record; a flagged group without an open incident is dropped there too. While **Skip updated incidents (prevent duplicates)** is enabled and **Deduplication lookback (days)** is above 0, only a group the integration already made an incident of is handed on. Enable it only while **GIB Rule All Types** runs; the pack does not install that rule on Cortex XSIAM and Cortex Platform. Without that rule, every flagged group handed on opens an incident of its own, a second one when the group already has an incident. | False |
+| Limit (items per request) | The number of items requested per API page, for every collection of the instance. Larger values reduce API round-trips but may increase response size. A collection with a smaller page size of its own is read in pages of that size whatever this value is. On `suspicious_ip/*`, `compromised/spd`, `malware/cnc`, `osi/public_leak` and `darkweb/forums`, a page that one cursor position fills is read again larger, up to 1,000 records (100 on `osi/public_leak`; see the README's Limit Parameter section). | False |
 | Enable reputation commands | Select which reputation commands should be enabled for this integration instance (`ip`, `domain`, `file`, `url`). Default is none enabled. Only the selected commands perform enrichment and return a DBotScore. To keep this instance from answering the generic `!ip`/`!domain`/`!file`/`!url` commands, also select "**Do not use by default**" on the instance and call it explicitly with `using="<instance name>"`. | False |
-| Create relationships | Relate the indicators of the lookup commands, and the Suspicious or Bad results of the reputation commands, to the *Malware* and *Threat Actor* objects their records name (indicator-of / related-to). A result made Suspicious only by **Collections that keep an IP at least Suspicious** gets none, and the defacer of an `attacks/deface` record is never related. The objects themselves are created by the feed integration or by the GIBTIEnrichIncidentIndicators automation. Enabled by default; disable it to keep the commands to plain observables. | False |
-| Mask passwords and leaked secrets | What happens to passwords and other leaked secrets before they reach Cortex XSOAR (incident fields, the lookup commands and `gibti-local-search`). It covers the passwords of `compromised/account_group` and `compromised/breacheddb` records (*GIB Password*, *GIB Passwords*), and the columns of a breached record's leak (*GIB Breach Record Details*), at any depth, whose name says they hold a password, a secret, a salt, a token, a session ID, a password hash or a secret key such as an API, access, private or SSH key (`user_pass`, `userPw`, `usersalt`, `accessToken`, `sessionId`, `apiKey`, `passwordHash`, `md5`, `senha`, `sshKey`). It also covers the values Group-IB's detectors extracted from an `osi/public_leak` record (*GIB Matches Table*) and the record's raw text (*GIB Leaked Data*). In these records and in dark web posts, it masks a secret written after such a name (`password: ...`, `accessToken=...`, `"clientSecret": "..."`, `<dbPassword>...</dbPassword>`), the password of an e-mail:password pair, a url:login:password line or a `user:password@host` URL, an Authorization header, a Bearer or Basic credential, a crypt hash, the LM and NT hashes of an NTLM dump line, a private key, a GitHub, GitLab, Slack or Stripe token, and every other copy of a password or secret the record names or a text quotes, where it stands apart from other letters and digits (from six characters, or from four in a sentence for a value the record names). A login:password line without an e-mail address or URL is not recognized, and the C&C address of a compromised account keeps its credentials, which are the attacker's. A login, a parsed login domain, a service domain or a breached record's e-mail address or e-mail domain stays as it is when the password is part of its name (`sample@example.com`, the user of `CORP\sample`) or the whole of it, so the incident keeps naming its account: a password equal to the login stays readable there under Partial and Full. In those fields, a `login:password`, a URL, a password in the domain of a `DOMAIN\user` login or a password written beside a login is masked. A hash of anything else (`emailHash`), a passport number (`passportNumber`) and a column that dates a credential, names its type or describes it (`passwordChangedAt`, `hashType`, `passwordLength`) do not count as credentials. A breached record that holds a credential makes the incident High under every setting; a credential column holding only a flag (true/false, 0/1), a placeholder (null, -) or nothing does not count. **Off** (default) keeps everything as Group-IB delivers it. **Partial** keeps the first half of each password or secret followed by `****` (of each part, for a value split by spaces, commas, semicolons or pipes), enough to recognize a reused password. **Full** drops the passwords and credential columns, puts `[withheld]` in place of every other secret and withholds the raw text of a public leak. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the new value, except that a password or column **Full** drops can stay on an incident that already holds it; clear it yourself. | False |
-| Mask card data | Masks the card data of `compromised/bank_card_group` records and the cardholder of `compromised/masked_card` records before they reach Cortex XSOAR (incidents, `gibti-get-compromised-card-group-info`, `gibti-get-compromised-masked-card-info` and `gibti-local-search`). The card number keeps its first six and last four digits, in the incident name too; the CVV is dropped; the cardholder's name and phone read `[redacted]`. The BIN, issuer, expiry and the shop the card was offered in stay. A masked card arrives with its number masked by Group-IB and its owner in plaintext; with the setting on, the owner's name, address, birthday, e-mail, phone, city, ZIP code, passport and tax number read `[redacted]`, while the owner's state and country stay. Disabled (default) keeps the card data as Group-IB delivers it. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the masked number, while a CVV it already holds stays. | False |
-| Mask dark web post text | What happens to the text of `compromised/messenger`, `compromised/discord` and `darkweb/forums` posts before it reaches Cortex XSOAR (*GIB Post Text*, *GIB Post Translation*, *GIB Reply Text*, *GIB Image Text*, GIB Post Edits Table, the lookup commands and `gibti-local-search`). A post is free text that can quote anything its author wrote, card numbers and credentials included. **Off** (default) keeps the text as Group-IB delivers it. **Partial** keeps the last four digits of each card number (13 to 19 digits in one run, or groups of three or more digits on one line that pass the card check digit) outside IPv4 addresses. It clears each CVV code labeled CVV, CVC, CV2 or CID or written on the card's line beside its expiry, and the magnetic stripe data after a card number. Partial covers the text and a forum post's topic and URL. In a URL, a number counts as a card only by the check digit and only apart from other digits, and `cid=` stays as an id. Passwords and other secrets follow the **Mask passwords and leaked secrets** setting. **Full** withholds the text and a forum post's topic, names the incident after the forum, masks its URL as Partial does and keeps the post's metadata (channel, author, dates, attachment, hash). A change applies to what is fetched or looked up afterward. | False |
-| Minimum severity | The lowest Group-IB severity a record needs to become an incident, for every collection that carries an evaluation. `Low` (default) fetches every record, and a record without a rating counts as `Low`. A record below the minimum is skipped when it arrives and is not fetched later. Group-IB rates every record of some collections the same, so `Medium` or `High` keeps all or none of them: `suspicious_ip/*` listings and breached records are green, DDoS attacks and defacements orange, masked cards red. For `malware/malware` it is the threat level. Telegram, Discord and forum posts, C&C records and actor profiles carry no rating and are not held to it. | False |
+| Create relationships | Whether to relate the indicators of the lookup commands, and the Suspicious or Bad results of the reputation commands, to the *Malware* and *Threat Actor* objects their records name (indicator-of / related-to). A result made Suspicious only by **Collections that keep an IP at least Suspicious** gets none, and the defacer of an `attacks/deface` record is never related. The objects themselves are created by the feed integration or by the GIBTIEnrichIncidentIndicators automation. Disable it to keep the commands to plain observables. | False |
+| Mask passwords and leaked secrets | What happens to passwords and other leaked secrets before they reach Cortex (incident fields, the lookup commands and `gibti-local-search`). It covers the passwords of `compromised/account_group` and `compromised/breacheddb` records (*GIB Password*, *GIB Passwords*), and the columns of a breached record's leak (*GIB Breach Record Details*), at any depth, whose name says they hold a password, a secret, a salt, a token, a session ID, a password hash or a secret key such as an API, access, private or SSH key (`user_pass`, `userPw`, `usersalt`, `accessToken`, `sessionId`, `apiKey`, `passwordHash`, `md5`, `senha`, `sshKey`). It also covers the values Group-IB's detectors extracted from an `osi/public_leak` record (*GIB Matches Table*) and the record's raw text (*GIB Leaked Data*). In these records and in dark web posts, it masks a secret written after such a name (`password: ...`, `accessToken=...`, `"clientSecret": "..."`, `<dbPassword>...</dbPassword>`), the password of an e-mail:password pair, a url:login:password line or a `user:password@host` URL, an Authorization header, a Bearer or Basic credential, a crypt hash, the LM and NT hashes of an NTLM dump line, a private key, a GitHub, GitLab, Slack or Stripe token, and every other copy of a password or secret the record names or a text quotes, where it stands apart from other letters and digits (from six characters, or from four in a sentence for a value the record names). A login:password line without an e-mail address or URL is not recognized, and the C&C address of a compromised account keeps its credentials, which are the attacker's. A login, a parsed login domain, a service domain or a breached record's e-mail address or e-mail domain stays as it is when the password is part of its name (`sample@example.com`, the user of `CORP\sample`) or the whole of it, so the incident keeps naming its account: a password equal to the login stays readable there under Partial and Full. In those fields, a `login:password`, a URL, a password in the domain of a `DOMAIN\user` login or a password written beside a login is masked. A hash of anything else (`emailHash`), a passport number (`passportNumber`) and a column that dates a credential, names its type or describes it (`passwordChangedAt`, `hashType`, `passwordLength`) do not count as credentials. A breached record that holds a credential makes the incident High under every setting; a credential column holding only a flag (true/false, 0/1), a placeholder (null, -) or nothing does not count. **Off** keeps everything as Group-IB delivers it. **Partial** keeps the first half of each password or secret followed by `****` (of each part, for a value split by spaces, commas, semicolons or pipes), enough to recognize a reused password. **Full** drops the passwords and credential columns, puts `[withheld]` in place of every other secret and withholds the raw text of a public leak. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the new value, except that a password or column **Full** drops can stay on an incident that already holds it; clear it yourself. | False |
+| Mask card data | Whether to mask the card data of `compromised/bank_card_group` records and the cardholder of `compromised/masked_card` records before they reach Cortex (incidents, `gibti-get-compromised-card-group-info`, `gibti-get-compromised-masked-card-info` and `gibti-local-search`). The card number keeps its first six and last four digits, in the incident name too; the CVV is dropped; the cardholder's name and phone read `[redacted]`. The BIN, issuer, expiry and the shop the card was offered in stay. A masked card arrives with its number masked by Group-IB and its owner in plaintext; with the setting on, the owner's name, address, birthday, e-mail, phone, city, ZIP code, passport and tax number read `[redacted]`, while the owner's state and country stay. Disabled keeps the card data as Group-IB delivers it. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the masked number, while a CVV it already holds stays. | False |
+| Mask dark web post text | What happens to the text of `compromised/messenger`, `compromised/discord` and `darkweb/forums` posts before it reaches Cortex (*GIB Post Text*, *GIB Post Translation*, *GIB Reply Text*, *GIB Image Text*, GIB Post Edits Table, the lookup commands and `gibti-local-search`). A post is free text that can quote anything its author wrote, card numbers and credentials included. **Off** keeps the text as Group-IB delivers it. **Partial** keeps the last four digits of each card number (13 to 19 digits in one run, or groups of three or more digits on one line that pass the card check digit) outside IPv4 addresses. It clears each CVV code labeled CVV, CVC, CV2 or CID or written on the card's line beside its expiry, and the magnetic stripe data after a card number. Partial covers the text and a forum post's topic and URL. In a URL, a number counts as a card only by the check digit and only apart from other digits, and `cid=` stays as an id. Passwords and other secrets follow the **Mask passwords and leaked secrets** setting. **Full** withholds the text and a forum post's topic, names the incident after the forum, masks its URL as Partial does and keeps the post's metadata (channel, author, dates, attachment, hash). A change applies to what is fetched or looked up afterward. | False |
+| Minimum severity | The lowest Group-IB severity a record needs to become an incident, for every collection that carries an evaluation. `Low` fetches every record, and a record without a rating counts as `Low`. A record below the minimum is skipped when it arrives and is not fetched later. Group-IB rates every record of some collections the same, so `Medium` or `High` keeps all or none of them: `suspicious_ip/*` listings and breached records are green, DDoS attacks and defacements orange, masked cards red. For `malware/malware` it is the threat level. Telegram, Discord and forum posts, C&C records and actor profiles carry no rating and are not held to it. | False |
 | Skip records older than (days) | A record older than this many days at the fetch is skipped and not fetched later, by the date that matters for its collection: the post date of a dark web post, the publication date of a vulnerability, the last sighting of a suspicious IP listing or C&C, the compromise date of an account, card or access listing (the README lists every collection's date). Group-IB re-sends old records when it updates them, so a fetch can bring records years old. `malware/malware` has no such date and is not filtered by it. Empty or 0 (default) keeps every record. | False |
 | Vulnerability types to fetch | Works only for `osi/vulnerability`. A comma-separated list of record types to fetch, such as `cve, mscve`, nessus or redhat; case does not matter. The types are asked of the API as well, and every record is checked when it arrives. Empty (default) fetches every type. | False |
 | Vulnerability types to skip | Works only for `osi/vulnerability`. A comma-separated list of record types to skip, such as `nessus`. A single skip type is also excluded in the API request when no types to fetch are set; every record is checked when it arrives. Empty (default) skips none. | False |
-| Vulnerabilities with an exploit only | Works only for `osi/vulnerability`. Disabled by default. Enabled, only the records with a known exploit are fetched: the API is asked for them, and every record is checked when it arrives. | False |
-| Breached records to fetch | Works only for `compromised/breacheddb`. `All` (default) fetches every record. `With a password` asks the API for the records that carry a password; on a recent cursor that request can return nothing for a while, since the password-bearing records are older than that cursor. Both With a password and `With a password or a credential column` check every record when it arrives and keep only the records that carry a password, a credential column or a secret that one of their columns quotes (see **Mask passwords and leaked secrets**), under every password-masking mode. | False |
+| Vulnerabilities with an exploit only | Whether to fetch only the `osi/vulnerability` records with a known exploit: the API is asked for them, and every record is checked when it arrives. | False |
+| Breached records to fetch | Works only for `compromised/breacheddb`. `All` fetches every record. `With a password` asks the API for the records that carry a password; on a recent cursor that request can return nothing for a while, since the password-bearing records are older than that cursor. Both With a password and `With a password or a credential column` check every record when it arrives and keep only the records that carry a password, a credential column or a secret that one of their columns quotes (see **Mask passwords and leaked secrets**), under every password-masking mode. | False |
 | Payment detail types to fetch | Works only for `compromised/spd`. The payment detail types to fetch; empty (default) fetches every type. A single selected type is also sent to the API; every record is checked when it arrives. | False |
 | Dark web forum categories to fetch | Works only for `darkweb/forums`. A comma-separated list of the categories Group-IB gives forum posts, such as `Access, Sale, Database`, Exploit, Leak; case does not matter. When set, only a post with at least one of them is fetched, and a post without categories is skipped. Empty (default) fetches every post. The category list is open, and a post's categories can include your organization's monitoring label. | False |
 | Dark web forum categories to skip | Works only for `darkweb/forums`. A comma-separated list of categories; a post with any of them is skipped, whatever the categories to fetch say. Empty (default) skips nothing. | False |
 | Open threat source types | Works only for `hi/open_threats`. The kinds of public posts to fetch; empty (default) fetches both. Blog posts are long articles and carry most of the extracted CVEs; social network posts are short messages, with indicators extracted the same way. | False |
 | Collection filters | Every other filter of this integration, one per line as `collection: filter = value`, for example `osi/vulnerability: min_cvss = 7` or `suspicious_ip/*: excluded_countries = US, DE`. The collection is a name or a pattern (`suspicious_ip/*`, `*`); the value is a comma-separated list, a number, true, a severity (Low, Medium or High), addresses or CIDR networks, a word such as all, password or credentials, or a query text, as the README says for each filter; an empty value removes the filter the settings above set for that collection; a line that starts with # is a comment. A line the integration cannot apply fails the instance test and every command, naming the line. The README lists the filters of each collection and their values. | False |
-| Collections that keep an IP at least Suspicious | The ip reputation command returns at least Suspicious for an IP that one of the selected `suspicious_ip/*` collections lists, whatever its Group-IB risk score, and tags it with the collection (without malware or actor names). It applies to ip only; the verdict of a domain comes from its risk score and `ioc/primary`. A listed IP can still score below 40, for example a Tor exit without malicious history. A collection counts only when one of its records is the IP itself, at any age unless **Suspicious IP listing recency (days)** sets a window. Each selected collection is one more request per IP. Every `suspicious_ip/*` collection is selected by default; clear one to leave the verdict to the risk score and `ioc/primary`. Select only the none option so that no listing keeps an IP at least Suspicious; an empty selection uses the default. | False |
-| Suspicious IP listing recency (days) | How many days after Group-IB last saw it (`dateLastSeen`) a `suspicious_ip/*` listing still keeps an IP at least Suspicious in the `ip` reputation command and passes its TLP to the result. Empty (default) or 0 counts a listing of any age. A number applies to every `suspicious_ip/*` collection; a listing last seen longer ago, or without a last-seen date, leaves the IP to its risk score and `ioc/primary`. Set a window when an address that served as a proxy, relay or gateway should not stay Suspicious after it stops. Advanced. | False |
-| Lookup timeout (seconds) | Longest wait, in seconds, for the Group-IB requests of one value of the `ip`, `domain`, `file` and `url` reputation commands, which run up to **Parallel requests per lookup** at a time. A request that has not answered by then is left out, and the War Room note names it. A verdict is then set only if no missing answer could have raised it. A missing risk score or `ioc/common`, or the `ioc/primary` of a file, could make it Bad, so only a Bad verdict is set; a missing `ioc/primary` of an IP or domain or a missing `suspicious_ip/*` collection could make it Suspicious, so a Suspicious or Bad verdict is set and a lower one is not. Without a verdict, the indicator keeps the one it has. A url sends one request, so a url without an answer gets an error entry. A list of IPs or domains first waits up to the same time for its risk scores. 0 waits without a limit. Default 20. Advanced. | False |
-| Parallel requests per lookup | How many Group-IB requests one value of a reputation command sends at once (default 4, at least 1): the collections it reads, the risk score, the WHOIS record and the global search. A higher number answers sooner and sends more requests at the same time; 1 sends them one after another. Advanced. | False |
-| Use the Group-IB global search | Disabled by default. Enabled, `ip`, `domain` and `file` also ask the Group-IB global search which other collections mention the value, and list them in `GIBTI.Reputation.collections`; they do not decide the verdict. A result below Suspicious also lists them in its War Room note and, with **Collection tags at every verdict** enabled, in its tags; a Bad result lists them in Malicious.Description. The global search is one more request per value, and a lookup waits for it up to **Lookup timeout (seconds)**. Advanced. | False |
-| Collection tags at every verdict | Enabled by default: a reputation result below Suspicious carries as tags the collections in `GIBTI.Reputation.collections`, without their malware or actor names; for an ip result, a collection selected in **Collections that keep an IP at least Suspicious** is never among them. Disabled, such a result carries no tags. Disable it when tags on Good and Unknown indicators would start tag-based playbooks or searches. Advanced. | False |
-| Add WHOIS to ip and domain | Enabled by default: `ip` and `domain` also read the Group-IB WHOIS record of the value and write its registry data to the indicator. For an IP: the ASN, the holder organization, the owner of the AS when the registry names it, and the abuse e-mail and phone. For a domain: the registrar and its abuse contact, the registrant's organization and country, the registrant's name and e-mail address unless **WHOIS personal data** is `Drop`, and the dates, statuses and name servers. One more request per value, two for a subdomain; it never decides the verdict. Advanced. | False |
-| WHOIS personal data | `Show` (default) keeps a registrant's name and e-mail address as the public WHOIS gives them; `Drop` leaves them out of `gibti-domain-whois` and of the domain indicator. Many registries already hide them. Advanced. | False |
-| Look up internal and reserved IP addresses | Disabled by default: the `ip`, `gibti-ip-whois` and `gibti-ip-scoring` commands answer a private, loopback, link-local, shared (100.64.0.0/10) or reserved address, the documentation ranges included, with a note and ask Group-IB nothing, since Group-IB has no intelligence on such an address and its registry data describes another network. Enable it to look such addresses up. Advanced. | False |
-| Include combolist type in data | Works only for `compromised/account_group`. Disabled by default. Enabled alone, only combolist records are fetched; with **Include unique type in data** also enabled, or with both disabled, records of both types are fetched. | False |
-| Include unique type in data | Works only for `compromised/account_group`. Disabled by default. Enabled alone, only unique records are fetched; with **Include combolist type in data** also enabled, or with both disabled, records of both types are fetched. | False |
-| Enable filter "Probable Corporate Access" | Works only for `compromised/account_group`. Disabled by default: every account is fetched. When enabled, the API returns only the accounts it marks as probable corporate access. It combines with the unique and combolist filters. | False |
-| Delay between API requests (seconds) | Minimum number of seconds between consecutive requests to the same collection while a fetch or `gibti-local-search` pages through it (default 1.2; the first request is never delayed; 0 disables the delay). Raise it if the API answers HTTP 429. Advanced. | False |
-| Hunting Rules | Disabled by default. Enabled, it fetches only the records that match your Group-IB hunting rules from the collections where the filter is optional and your API user has hunting rules enabled (`hi/threat`, `hi/threat_actor`, `apt/threat`, `apt/threat_actor`, `hi/open_threats`, `osi/vulnerability`, `attacks/phishing_kit`, `attacks/phishing_group`, `suspicious_ip/*`). The API always filters the `compromised/*` collections (`compromised/access`, `compromised/messenger` and `compromised/discord` included), `darkweb/forums`, `osi/git_repository`, `osi/public_leak` and `attacks/ddos` by your hunting rules, whatever this setting says; the other collections are fetched unfiltered. A filtered collection with no matching hunting rule returns no records while this is enabled. `hi/open_threats` without this setting is the whole public feed; with it, only the posts your hunting rules matched. Turning the setting on or off restarts the selected collections from **Incidents first fetch** (the stored cursors are dropped). The setting is recorded from the first fetch on 4.0.0, so an instance upgraded from an older version detects a change only after that fetch. | False |
+| Collections that keep an IP at least Suspicious | The ip reputation command returns at least Suspicious for an IP that one of the selected `suspicious_ip/*` collections lists, whatever its Group-IB risk score, and tags it with the collection (without malware or actor names). It applies to ip only; the verdict of a domain comes from its risk score and `ioc/primary`. A listed IP can still score below 40, for example a Tor exit without malicious history. A collection counts only when one of its records is the IP itself, at any age unless **Suspicious IP listing recency (days)** sets a window. Each selected collection is one more request per IP. Clear a collection to leave the verdict to the risk score and `ioc/primary`. Select only the none option so that no listing keeps an IP at least Suspicious; an empty selection uses the default. | False |
+| Suspicious IP listing recency (days) | The number of days after Group-IB last saw it (`dateLastSeen`) that a `suspicious_ip/*` listing still keeps an IP at least Suspicious in the `ip` reputation command and passes its TLP to the result. Empty (default) or 0 counts a listing of any age. A number applies to every `suspicious_ip/*` collection; a listing last seen longer ago, or without a last-seen date, leaves the IP to its risk score and `ioc/primary`. Set a window when an address that served as a proxy, relay or gateway should not stay Suspicious after it stops. Advanced. | False |
+| Lookup timeout (seconds) | The longest wait, in seconds, for the Group-IB requests of one value of the `ip`, `domain`, `file` and `url` reputation commands, which run up to **Parallel requests per lookup** at a time. A request that has not answered by then is left out, and the War Room note names it. A verdict is then set only if no missing answer could have raised it. A missing risk score or `ioc/common`, or the `ioc/primary` of a file, could make it Bad, so only a Bad verdict is set; a missing `ioc/primary` of an IP or domain or a missing `suspicious_ip/*` collection could make it Suspicious, so a Suspicious or Bad verdict is set and a lower one is not. Without a verdict, the indicator keeps the one it has. A url sends one request, so a url without an answer gets an error entry. A list of IPs or domains first waits up to the same time for its risk scores. 0 waits without a limit. Advanced. | False |
+| Parallel requests per lookup | The number of Group-IB requests one value of a reputation command sends at once (at least 1): the collections it reads, the risk score, the WHOIS record and the global search. A higher number answers sooner and sends more requests at the same time; 1 sends them one after another. Advanced. | False |
+| Use the Group-IB global search | Whether `ip`, `domain` and `file` also ask the Group-IB global search which other collections mention the value, and list them in `GIBTI.Reputation.collections`; they do not decide the verdict. A result below Suspicious also lists them in its War Room note and, with **Collection tags at every verdict** enabled, in its tags; a Bad result lists them in Malicious.Description. The global search is one more request per value, and a lookup waits for it up to **Lookup timeout (seconds)**. Advanced. | False |
+| Collection tags at every verdict | Whether a reputation result below Suspicious carries as tags the collections in `GIBTI.Reputation.collections`, without their malware or actor names; for an ip result, a collection selected in **Collections that keep an IP at least Suspicious** is never among them. Disabled, such a result carries no tags. Disable it when tags on Good and Unknown indicators would start tag-based playbooks or searches. Advanced. | False |
+| Add WHOIS to ip and domain | Whether `ip` and `domain` also read the Group-IB WHOIS record of the value and write its registry data to the indicator. For an IP: the ASN, the holder organization, the owner of the AS when the registry names it, and the abuse e-mail and phone. For a domain: the registrar and its abuse contact, the registrant's organization and country, the registrant's name and e-mail address unless **WHOIS personal data** is `Drop`, and the dates, statuses and name servers. One more request per value, two for a subdomain; it never decides the verdict. Advanced. | False |
+| WHOIS personal data | `Show` keeps a registrant's name and e-mail address as the public WHOIS gives them; `Drop` leaves them out of `gibti-domain-whois` and of the domain indicator. Many registries already hide them. Advanced. | False |
+| Look up internal and reserved IP addresses | Whether the `ip`, `gibti-ip-whois` and `gibti-ip-scoring` commands look up a private, loopback, link-local, shared (100.64.0.0/10) or reserved address, the documentation ranges included. Disabled, they answer such an address with a note and ask Group-IB nothing, since Group-IB has no intelligence on such an address and its registry data describes another network. Advanced. | False |
+| Include combolist type in data | Whether to fetch the combolist records of `compromised/account_group`. Enabled alone, only combolist records are fetched; with **Include unique type in data** also enabled, or with both disabled, records of both types are fetched. | False |
+| Include unique type in data | Whether to fetch the unique records of `compromised/account_group`. Enabled alone, only unique records are fetched; with **Include combolist type in data** also enabled, or with both disabled, records of both types are fetched. | False |
+| Enable filter "Probable Corporate Access" | Whether to fetch only the `compromised/account_group` accounts the API marks as probable corporate access. Disabled, every account is fetched. It combines with the unique and combolist filters. | False |
+| Delay between API requests (seconds) | The minimum number of seconds between consecutive requests to the same collection while a fetch or `gibti-local-search` pages through it (the first request is never delayed; 0 disables the delay). Raise it if the API answers HTTP 429. Advanced. | False |
+| Hunting Rules | Whether to fetch only the records that match your Group-IB hunting rules from the collections where the filter is optional and your API user has hunting rules enabled (`hi/threat`, `hi/threat_actor`, `apt/threat`, `apt/threat_actor`, `hi/open_threats`, `osi/vulnerability`, `attacks/phishing_kit`, `attacks/phishing_group`, `suspicious_ip/*`). The API always filters the `compromised/*` collections (`compromised/access`, `compromised/messenger` and `compromised/discord` included), `darkweb/forums`, `osi/git_repository`, `osi/public_leak` and `attacks/ddos` by your hunting rules, whatever this setting says; the other collections are fetched unfiltered. A filtered collection with no matching hunting rule returns no records while this is enabled. `hi/open_threats` without this setting is the whole public feed; with it, only the posts your hunting rules matched. Turning the setting on or off restarts the selected collections from **Incidents first fetch** (the stored cursors are dropped). The setting is recorded from the first fetch on 4.0.0, so an instance upgraded from an older version detects a change only after that fetch. | False |
 
 ## Hunting Rules, deduplication and pre-processing
 
 **Hunting Rules** applies per collection, the same way as in the feed integration: the hunting-rules parameter is sent for the collections whose API supports it and for which your API user has hunting rules enabled (`hi/threat`, `hi/threat_actor`, `apt/threat`, `apt/threat_actor`, `hi/open_threats`, `osi/vulnerability`, `attacks/phishing_kit`, `attacks/phishing_group`, `suspicious_ip/*`, `compromised/messenger`, `darkweb/forums`), and always for `compromised/breacheddb` and `osi/public_leak`. Any other collection, and one without the grant, is fetched without the hunting-rules parameter and noted in the debug log, so one instance can mix both. The API serves the `compromised/*` collections (`account_group`, `bank_card_group`, `masked_card`, `spd`, `breacheddb`, `access`, `messenger`, `discord`), `darkweb/forums`, `osi/git_repository`, `osi/public_leak` and `attacks/ddos` filtered by your hunting rules whatever the setting says, and the integration never asks for their unfiltered view. The hunting-rules grant check runs for fetch-incidents only. Turning the setting on or off restarts the selected collections from **Incidents first fetch**: the filtered and the unfiltered views move through different cursors, so the stored ones are dropped. The setting is recorded from the first fetch on 4.0.0, so an instance upgraded from an older version detects a change only after that fetch. A filtered collection for which none of your hunting rules matches returns no records at all while the setting is on (typically the `suspicious_ip/*` collections and `apt/threat` when the rules target other data); disable the setting or move those collections to a second instance if you want them unfiltered. Every fetched incident carries *GIB Fetched With Hunting Rules*: true when the record came through the API filter (always for the collections the API filters), false when its collection was fetched unfiltered.
 
-On Cortex XSIAM and the Cortex platform, enable the built-in deduplication, **Skip updated incidents (prevent duplicates)**. The pack does not install the pre-processing rule **GIB Rule All Types** on Cortex XSIAM and the Cortex platform, so there nothing merges a record Group-IB sends again after an update, and each update arrives as a new alert; for example, every edit Group-IB makes to a threat report would open another alert. With the setting enabled, the integration skips Group-IB records it already fetched, so a report's later updates do not arrive; *GIB Portal Link* on the alert leads to the current version.
+On Cortex XSIAM and Cortex Platform, enable the built-in deduplication, **Skip updated incidents (prevent duplicates)**. The pack does not install the pre-processing rule **GIB Rule All Types** on Cortex XSIAM and Cortex Platform, so there nothing merges a record Group-IB sends again after an update, and each update arrives as a new alert; for example, every edit Group-IB makes to a threat report would open another alert. With the setting enabled, the integration skips Group-IB records it already fetched, so a report's later updates do not arrive; *GIB Portal Link* on the alert leads to the current version.
 
 Where **GIB Rule All Types** runs, leave **Skip updated incidents (prevent duplicates)** disabled so that the rule updates the existing incidents, and enable it if you do not use that rule.
 
@@ -608,11 +608,11 @@ Every `gibtia-` command is available under the `gibti-` prefix. The old `gibtia-
 
 The `gibti-get-*-info` lookup commands and the reputation commands create indicators for the observables of a record (the address of a Tor, proxy, VPN or scanner listing, C&C URLs, domains and IPv4 and IPv6 addresses, phishing URLs, the defaced URL, the hash and operator e-mails of a phishing kit, file hashes, the e-mail address and sender IP of a report's email-message entries, CVEs, crypto wallets, and the IPs, domains, files, hashes, CVEs and wallets Group-IB extracted from a public post) and fill them with what the record knows. The dark web collections yield none (see [Dark web collections](#dark-web-collections)). The `cnc` block of the card collections (`compromised/bank_card_group`, `compromised/masked_card`) is the shop the card was offered in and is not turned into an indicator; an `osi/vulnerability` advisory becomes a CVE indicator only when its id is a CVE id. The indicators get:
 
-- **Standard fields**: *ASN*, *Geo Country* (the ISO code when the record has no country name), *Geo Location* and *Organization* (the hosting provider) for IPs; file name, size and the other hashes for files (each file of a threat report with its own, keyed by its SHA-256, else its SHA-1, else its MD5, else its SHA-512); CVSS, dates and description for CVEs; *Malware Family* from the malware names of the record on IP, domain, URL and file indicators (for a C&C of a compromised account, those of its own event); the record's **TLP** (TLP:CLEAR is stored as WHITE, TLP:AMBER+STRICT as AMBER, and any other marking Cortex XSOAR does not know as RED); a **DBotScore** with the verdict of the record's collection (see [Indicator verdicts](#indicator-verdicts)) and the instance **Source Reliability**.
+- **Standard fields**: *ASN*, *Geo Country* (the ISO code when the record has no country name), *Geo Location* and *Organization* (the hosting provider) for IPs; file name, size and the other hashes for files (each file of a threat report with its own, keyed by its SHA-256, else its SHA-1, else its MD5, else its SHA-512); CVSS, dates and description for CVEs; *Malware Family* from the malware names of the record on IP, domain, URL and file indicators (for a C&C of a compromised account, those of its own event); the record's **TLP** (TLP:CLEAR is stored as WHITE, TLP:AMBER+STRICT as AMBER, and any other marking Cortex does not know as RED); a **DBotScore** with the verdict of the record's collection (see [Indicator verdicts](#indicator-verdicts)) and the instance **Source Reliability**.
 - **Tags**: the collection name, the malware families, the threat actors and (phishing groups) the targeted brand. A *Cryptocurrency Address* indicator carries no TLP, tags or *Malware Family*, and an *Email* or *CVE* indicator no *Malware Family*, whether a lookup or **GIBTIEnrichIncidentIndicators** creates it.
 - **Relationships** (**Create relationships**, on by default): each observable is an *indicator-of* a *Malware* indicator for every malware family its record names, and *related-to* a *Threat Actor* indicator for every threat actor (for a C&C of a compromised account, those of its own event; a reputation result only when it is Suspicious or Bad), so the malware and actor pages list every observable attributed to them. The feed integration and the **GIBTIEnrichIncidentIndicators** automation, which the postprocessing playbook runs first (see [Postprocessing playbook](#postprocessing-playbook)), create the objects the relationships point to. Both create them as Bad. Disable the setting to keep the commands to plain observables.
 
-A defanged value in a record (`hxxps://`, `evil[.]example[.]com`) is restored before the indicator is created, so the indicator matches real traffic. A placeholder (`/contents/{machineId}/`, an e-mail value such as `{email}`) is not an indicator. Of the payment details of `compromised/spd`, only a crypto wallet is an indicator of this integration; the feed creates the others. A Bitcoin wallet (a valid base58check address starting with 1 or 3, or a `bc1` address) becomes the indicator `bitcoin:<address>`, the value Cortex XSOAR's own extraction gives a base58check wallet, so an extracted wallet and an enriched one are the same indicator. The platform's extraction recognizes neither a `bc1` wallet nor a wallet of another chain; **GIBTIEnrichIncidentIndicators** creates both, a wallet of another chain under its bare address.
+A defanged value in a record (`hxxps://`, `evil[.]example[.]com`) is restored before the indicator is created, so the indicator matches real traffic. A placeholder (`/contents/{machineId}/`, an e-mail value such as `{email}`) is not an indicator. Of the payment details of `compromised/spd`, only a crypto wallet is an indicator of this integration; the feed creates the others. A Bitcoin wallet (a valid base58check address starting with 1 or 3, or a `bc1` address) becomes the indicator `bitcoin:<address>`, the value Cortex's own extraction gives a base58check wallet, so an extracted wallet and an enriched one are the same indicator. The platform's extraction recognizes neither a `bc1` wallet nor a wallet of another chain; **GIBTIEnrichIncidentIndicators** creates both, a wallet of another chain under its bare address.
 
 ### Indicator verdicts
 
@@ -630,7 +630,7 @@ Actor profiles (`hi/threat_actor`, `apt/threat_actor`) and malware profiles (`ma
 
 When you run the commands in the War Room, the platform's indicator extraction creates the indicators and their relationships from the command entries. For an incident, the **GIBTIEnrichIncidentIndicators** task of the postprocessing playbook creates them, whatever the indicator extraction mode of the playbook task. The record entry and its tables are excluded from extraction: the victim's own data is never turned into an indicator (the client IP and the service login page of compromised accounts, the target of DDoS and defacement attacks, and the domain and hosting IP of a phishing page stay on the incident). The indicator entries of `gibti-get-attacks-deface-info` are excluded too, since extraction would add the host of the defaced site as a domain. In the War Room the defaced URL comes from the entry's indicator object; for an incident, **GIBTIEnrichIncidentIndicators** creates it.
 
-Fetched incidents list the same observables in *GIB Related Indicators Data*, apart from a wallet of a chain other than Bitcoin, one value per line with defanged values restored, and Cortex XSOAR extracts the indicators of an incident from that field. Phishing group and defacement incidents extract URLs only: with every type selected, the platform would also extract the host of each URL as a domain, which for a phishing page is often shared hosting and for a defacement is the victim's site. The e-mail addresses of threat reports and phishing kits are listed in *GIB Related Emails* instead and extracted as e-mail addresses only: from *GIB Related Indicators Data*, the platform would also extract each address's domain, often a free-mail provider's. Extraction creates bare values; the **GIBTIEnrichIncidentIndicators** task of the postprocessing playbook reads the record again and gives them the verdict, tags and attributes described above.
+Fetched incidents list the same observables in *GIB Related Indicators Data*, apart from a wallet of a chain other than Bitcoin, one value per line with defanged values restored, and Cortex extracts the indicators of an incident from that field. Phishing group and defacement incidents extract URLs only: with every type selected, the platform would also extract the host of each URL as a domain, which for a phishing page is often shared hosting and for a defacement is the victim's site. The e-mail addresses of threat reports and phishing kits are listed in *GIB Related Emails* instead and extracted as e-mail addresses only: from *GIB Related Indicators Data*, the platform would also extract each address's domain, often a free-mail provider's. Extraction creates bare values; the **GIBTIEnrichIncidentIndicators** task of the postprocessing playbook reads the record again and gives them the verdict, tags and attributes described above.
 
 ## Reputation Commands (ip / domain / file / url)
 
@@ -805,7 +805,7 @@ Returns the compromised/account_group record with the given ID. The password fol
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -886,7 +886,7 @@ Returns the compromised/breacheddb record with the given ID. The passwords, the 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef. | Required |
 
 #### Context Output
 
@@ -915,7 +915,7 @@ Returns the compromised/breacheddb record with the given ID. The passwords, the 
 ### gibti-get-compromised-spd-info
 
 ***
-Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or `bc1`) is returned as the indicator `bitcoin:<address>`, the value Cortex XSOAR's extraction gives a base58check wallet. A *Bank Card* value is the full card number, unmasked: it is the card a fraud network collects payments on.
+Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or `bc1`) is returned as the indicator `bitcoin:<address>`, the value Cortex's extraction gives a base58check wallet. A *Bank Card* value is the full card number, unmasked: it is the card a fraud network collects payments on.
 
 #### Base Command
 
@@ -925,7 +925,7 @@ Returns the compromised/spd (suspicious payment details) record with the given I
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -988,7 +988,7 @@ Returns the osi/git_repository record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID of the repository (the GIB ID of its incident), not the hash of a file or a revision. | Required |
+| id | The Group-IB record ID of the repository (the GIB ID of its incident), not the hash of a file or a revision. | Required |
 
 #### Context Output
 
@@ -1030,7 +1030,7 @@ Returns the osi/public_leak record with the given ID. The leaked data and the ma
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1069,7 +1069,7 @@ Returns the osi/vulnerability record with the given ID. The CVE indicator takes 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example CVE-2021-44228. | Required |
+| id | The Group-IB record ID, for example CVE-2021-44228. | Required |
 
 #### Context Output
 
@@ -1143,7 +1143,7 @@ Returns the attacks/ddos record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1230,7 +1230,7 @@ Returns the attacks/deface record with the given ID. The portal link is the reco
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1284,7 +1284,7 @@ Returns the attacks/phishing_kit record with the given ID. The SHA-256 of the ki
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the SHA-256 of the kit archive (64 hexadecimal characters). | Required |
+| id | The Group-IB record ID: the SHA-256 of the kit archive (64 hexadecimal characters). | Required |
 
 #### Context Output
 
@@ -1337,7 +1337,7 @@ Reads one or more threat reports by id from hi/threat, or from apt/threat when i
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | One or more Group-IB threat report ids, comma-separated, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | A comma-separated list of Group-IB threat report ids, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 | isAPT | Whether to read the ids from apt/threat (true) or from hi/threat (false) first. An id the first collection does not have is read from the other one. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
@@ -1474,7 +1474,7 @@ Reads one or more threat actor profiles by id from hi/threat_actor, or from apt/
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | One or more Group-IB threat actor ids, comma-separated, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | A comma-separated list of Group-IB threat actor ids, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 | isAPT | Whether to read the ids from apt/threat_actor (true) or from hi/threat_actor (false) first. An id the first collection does not have is read from the other one. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
@@ -1540,7 +1540,7 @@ Returns the suspicious_ip/tor_node record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the IPv4 address of the relay, for example 198.51.100.46. | Required |
+| id | The Group-IB record ID: the IPv4 address of the relay, for example 198.51.100.46. | Required |
 
 #### Context Output
 
@@ -1589,7 +1589,7 @@ Returns the suspicious_ip/open_proxy records with the given ID. Every listing of
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the IPv4 address of the proxy, for example 203.0.113.5; every port it is listed on is returned. | Required |
+| id | The Group-IB record ID: the IPv4 address of the proxy, for example 203.0.113.5; every port it is listed on is returned. | Required |
 
 #### Context Output
 
@@ -1641,7 +1641,7 @@ Returns the suspicious_ip/socks_proxy record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the IPv4 address of the proxy, for example 192.0.2.80. | Required |
+| id | The Group-IB record ID: the IPv4 address of the proxy, for example 192.0.2.80. | Required |
 
 #### Context Output
 
@@ -1689,7 +1689,7 @@ Returns the malware/cnc record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1764,7 +1764,7 @@ There are no input arguments for this command.
 | --- | --- | --- |
 | GIBTI.OtherInfo.collections | String | Collections granted to your API user that the integration's API library knows. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-available-collections```
 
@@ -1789,7 +1789,7 @@ Returns the compromised/access record with the given ID. The record is a dark we
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1852,7 +1852,7 @@ Returns the compromised/messenger record with the given ID. The record is a Tele
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -1910,7 +1910,7 @@ Returns the compromised/discord record with the given ID. The record is a Discor
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 1290000000000000001. | Required |
+| id | The Group-IB record ID, for example 1290000000000000001. | Required |
 
 #### Context Output
 
@@ -1948,7 +1948,7 @@ Returns the compromised/discord record with the given ID. The record is a Discor
 | GIBTI.DarkwebDiscord.reply.authorName | String | Author of the post replied to. |
 | GIBTI.DarkwebDiscord.portalLink | String | Link to the record in the Group-IB portal. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-darkweb-discord-info id=1290000000000000001```
 
@@ -1965,7 +1965,7 @@ Returns the darkweb/forums record with the given ID. The record is a forum post 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef. | Required |
 
 #### Context Output
 
@@ -1995,7 +1995,7 @@ Returns the darkweb/forums record with the given ID. The record is a forum post 
 | GIBTI.DarkwebForum.alertUpdateDate | Date | When Group-IB last updated its alert on the post. |
 | GIBTI.DarkwebForum.portalLink | String | Link to the record in the Group-IB portal. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-darkweb-forum-info id=0123456789abcdef0123456789abcdef```
 
@@ -2012,7 +2012,7 @@ Returns the hi/open_threats record with the given ID. The record is a public pos
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -2081,7 +2081,7 @@ Returns the hi/open_threats record with the given ID. The record is a public pos
 | Cryptocurrency.Address | String | Wallet address. |
 | Cryptocurrency.AddressType | String | The cryptocurrency of the wallet, such as bitcoin; unknown when Group-IB names none. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-open-threat-info id=0123456789abcdef0123456789abcdef01234567```
 
@@ -2098,7 +2098,7 @@ Searches Group-IB's collections for a value (IP, domain, URL, hash, e-mail, name
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| query | Query you want to search, for example 203.0.113.7. | Required |
+| query | The value to search for, for example 203.0.113.7. | Required |
 
 #### Context Output
 
@@ -2111,7 +2111,7 @@ Searches Group-IB's collections for a value (IP, domain, URL, hash, e-mail, name
 | GIBTI.search.global.GIBLink | String | Link to the matches in the Group-IB portal or API. |
 | GIBTI.search.global.query | String | The collection's search path for the value (its apiPath followed by ?q= and the query); unique per row. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-global-search query=evil.example.com```
 
@@ -2128,14 +2128,14 @@ Searches one collection by a bare value, or by `id:<id>` on the collections whos
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| collection_name | Collection you want to search. Possible values are: compromised/account_group, compromised/bank_card_group, compromised/masked_card, compromised/breacheddb, compromised/spd, osi/git_repository, osi/public_leak, osi/vulnerability, attacks/ddos, attacks/deface, attacks/phishing_group, attacks/phishing_kit, suspicious_ip/tor_node, suspicious_ip/open_proxy, suspicious_ip/socks_proxy, suspicious_ip/vpn, suspicious_ip/scanner, malware/cnc, malware/malware, hi/threat, hi/threat_actor, apt/threat_actor, apt/threat, compromised/access, compromised/messenger, compromised/discord, darkweb/forums, hi/open_threats. | Required |
-| query | Value or field query to filter the collection by, e.g. 203.0.113.7. Without it the command returns the records it reads in update order: from the oldest record, from date_from or from seq_update; compromised/discord without seq_update or date_from returns its newest records first. | Optional |
-| date_from | Start of the search window (e.g. 2024-01-01 or "30 days"); on a trial or POC account, some collections serve only the last 30 days. It does not narrow compromised/spd, compromised/breacheddb, compromised/messenger, osi/git_repository or darkweb/forums, and on osi/vulnerability it filters on the record's own date. The window applies to the first page; a later page follows the cursor and can hold records outside it. | Optional |
-| date_to | End of the search window (e.g. 2024-06-30); requires date_from. | Optional |
-| seq_update | seqUpdate cursor to resume the collection's update feed from (for example the highest seqUpdate among the rows of a previous call). | Optional |
-| requests_limit | Maximum number of API requests (pages) sent to the collection; darkweb/forums reads one page whatever the value. Default is 1. | Optional |
-| page_size_limit | Maximum number of entries per API response (page size). A collection with a smaller page size of its own is read in pages of that size. Default is 100. | Optional |
-| include_raw_feed | If set to true, each row also carries its parsed record, masked as the instance settings say, as 'raw_feed'. Use with caution: can increase context size. Default is false. | Optional |
+| collection_name | The collection to search. Possible values are: compromised/account_group, compromised/bank_card_group, compromised/masked_card, compromised/breacheddb, compromised/spd, osi/git_repository, osi/public_leak, osi/vulnerability, attacks/ddos, attacks/deface, attacks/phishing_group, attacks/phishing_kit, suspicious_ip/tor_node, suspicious_ip/open_proxy, suspicious_ip/socks_proxy, suspicious_ip/vpn, suspicious_ip/scanner, malware/cnc, malware/malware, hi/threat, hi/threat_actor, apt/threat_actor, apt/threat, compromised/access, compromised/messenger, compromised/discord, darkweb/forums, hi/open_threats. | Required |
+| query | The value or field query to filter the collection by, e.g. 203.0.113.7. Without it the command returns the records it reads in update order: from the oldest record, from date_from or from seq_update; compromised/discord without seq_update or date_from returns its newest records first. | Optional |
+| date_from | The start of the search window (e.g. 2024-01-01 or "30 days"); on a trial or POC account, some collections serve only the last 30 days. It does not narrow compromised/spd, compromised/breacheddb, compromised/messenger, osi/git_repository or darkweb/forums, and on osi/vulnerability it filters on the record's own date. The window applies to the first page; a later page follows the cursor and can hold records outside it. | Optional |
+| date_to | The end of the search window (e.g. 2024-06-30); requires date_from. | Optional |
+| seq_update | The seqUpdate cursor to resume the collection's update feed from (for example the highest seqUpdate among the rows of a previous call). | Optional |
+| requests_limit | The maximum number of API requests (pages) sent to the collection; darkweb/forums reads one page whatever the value. Default is 1. | Optional |
+| page_size_limit | The maximum number of entries per API response (page size). A collection with a smaller page size of its own is read in pages of that size. Default is 100. | Optional |
+| include_raw_feed | Whether each row also carries its parsed record, masked as the instance settings say, as 'raw_feed'. Use with caution: can increase context size. Default is false. | Optional |
 
 #### Context Output
 
@@ -2146,7 +2146,7 @@ Searches one collection by a bare value, or by `id:<id>` on the collections whos
 | GIBTI.search.local.seqUpdate | Number | The record's own seqUpdate (a cursor to resume from with seq_update). |
 | GIBTI.search.local.raw_feed | String | The matching record as a one-line JSON string, masked as the instance settings say (only when include_raw_feed=true). |
 
-#### Command Example
+#### Command example
 
 ```!gibti-local-search collection_name=attacks/phishing_group query=203.0.113.7```
 
@@ -2172,8 +2172,8 @@ Returns the registry (WHOIS) record of one or more IP addresses from the Group-I
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ip | A comma-separated list of IP addresses. | Required |
-| history | true adds up to history_limit earlier WHOIS records. Possible values are: true, false. Default is false. | Optional |
-| history_limit | How many earlier records history=true adds, the newest first; 1 or more. Default is 10. | Optional |
+| history | Whether to add up to history_limit earlier WHOIS records. Possible values are: true, false. Default is false. | Optional |
+| history_limit | The number of earlier records history=true adds, the newest first; 1 or more. Default is 10. | Optional |
 
 #### Context Output
 
@@ -2201,7 +2201,7 @@ Returns the registry (WHOIS) record of one or more IP addresses from the Group-I
 | GIBTI.IPWhois.history.asn | String | With history=true, the ASN of an earlier record. |
 | GIBTI.IPWhois.history.cidr | String | With history=true, the CIDR of an earlier record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-ip-whois ip=198.51.100.27```
 
@@ -2219,8 +2219,8 @@ Returns the registration (WHOIS) record of one or more domains from the Group-IB
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | domain | A comma-separated list of domains. | Required |
-| history | true adds up to history_limit earlier WHOIS records. Possible values are: true, false. Default is false. | Optional |
-| history_limit | How many earlier records history=true adds, the newest first; 1 or more. Default is 10. | Optional |
+| history | Whether to add up to history_limit earlier WHOIS records. Possible values are: true, false. Default is false. | Optional |
+| history_limit | The number of earlier records history=true adds, the newest first; 1 or more. Default is 10. | Optional |
 
 #### Context Output
 
@@ -2249,7 +2249,7 @@ Returns the registration (WHOIS) record of one or more domains from the Group-IB
 | GIBTI.DomainWhois.history.registrar | String | With history=true, the registrar of an earlier record. |
 | GIBTI.DomainWhois.history.nameServers | String | With history=true, the name servers of an earlier record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-domain-whois domain=example.com history=true```
 
@@ -2323,7 +2323,7 @@ Returns the Group-IB reputation of one or more IPs. The Group-IB risk score (sco
 | GIBTI.Reputation.partial | Boolean | True when a request that decides the verdict failed or did not answer within Lookup timeout (seconds); HTTP 403 (the key has no access) and HTTP 404 (no record) do not make it true. A verdict is then set only if no missing answer could have raised it. |
 | GIBTI.Reputation.failedSources | String | The requests that failed or did not answer in time, as the War Room note names them. |
 
-#### Command Example
+#### Command example
 
 ```!ip ip=198.51.100.27```
 
@@ -2404,7 +2404,7 @@ Returns the Group-IB reputation of one or more domains. The Group-IB risk score 
 | GIBTI.Reputation.partial | Boolean | True when a request that decides the verdict failed or did not answer within Lookup timeout (seconds); HTTP 403 (the key has no access) and HTTP 404 (no record) do not make it true. A verdict is then set only if no missing answer could have raised it. |
 | GIBTI.Reputation.failedSources | String | The requests that failed or did not answer in time, as the War Room note names them. |
 
-#### Command Example
+#### Command example
 
 ```!domain domain=evil.example.com```
 
@@ -2457,7 +2457,7 @@ Returns the Group-IB reputation of one or more file hashes (MD5, SHA-1, SHA-256 
 | GIBTI.Reputation.partial | Boolean | True when a request that decides the verdict failed or did not answer within Lookup timeout (seconds); HTTP 403 (the key has no access) and HTTP 404 (no record) do not make it true. A verdict is then set only if no missing answer could have raised it. |
 | GIBTI.Reputation.failedSources | String | The requests that failed or did not answer in time, as the War Room note names them. |
 
-#### Command Example
+#### Command example
 
 ```!file file=0123456789abcdef0123456789abcdef```
 
@@ -2505,7 +2505,7 @@ Returns the Group-IB reputation of one or more URLs. Group-IB scores IPv4 addres
 | GIBTI.Reputation.partial | Boolean | Always false for url: when ioc/primary fails, HTTP 403 and 404 included, or does not answer within Lookup timeout (seconds), the value gets an error entry instead. |
 | GIBTI.Reputation.failedSources | String | Always empty for url, since a failed or late ioc/primary request gives the value an error entry instead. |
 
-#### Command Example
+#### Command example
 
 ```!url url=http://evil.example.com/login```
 
@@ -2522,7 +2522,7 @@ Returns the Group-IB risk score (0-100) of one or more IPv4 addresses from `scor
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| ip | List of IPv4 addresses to score (comma-separated). | Required |
+| ip | A comma-separated list of IPv4 addresses to score. | Required |
 
 #### Context Output
 
@@ -2533,7 +2533,7 @@ Returns the Group-IB risk score (0-100) of one or more IPv4 addresses from `scor
 | GIBTI.Scoring.riskScore | Number | Group-IB risk score (0-100); 0 when Group-IB has no data on the value, empty when it returns no score. A value the command does not send to Group-IB gets a War Room note and no GIBTI.Scoring entry. |
 | GIBTI.Scoring.score | Number | The verdict band of the risk score (0 unknown, 1 good, 2 suspicious, 3 bad). A risk score of 0-39 is good, 40-79 suspicious and 80-100 bad; without a score it is unknown. The command sets no verdict on the indicator. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-ip-scoring ip=203.0.113.7,203.0.113.8```
 
@@ -2550,7 +2550,7 @@ Returns the Group-IB risk score (0-100) of one or more domains from `scoring/dom
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| domain | List of domains to score (comma-separated). | Required |
+| domain | A comma-separated list of domains to score. | Required |
 
 #### Context Output
 
@@ -2561,7 +2561,7 @@ Returns the Group-IB risk score (0-100) of one or more domains from `scoring/dom
 | GIBTI.Scoring.riskScore | Number | Group-IB risk score (0-100); 0 when Group-IB has no data on the value, empty when it returns no score. A value the command does not send to Group-IB gets a War Room note and no GIBTI.Scoring entry. |
 | GIBTI.Scoring.score | Number | The verdict band of the risk score (0 unknown, 1 good, 2 suspicious, 3 bad). A risk score of 0-39 is good, 40-79 suspicious and 80-100 bad; without a score it is unknown. The command sets no verdict on the indicator. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-domain-scoring domain=evil.example.com```
 
@@ -2578,7 +2578,7 @@ Scores CVEs from the `osi/vulnerability` collection. The DBotScore combines expl
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cve | List of CVE identifiers to score (comma-separated). | Required |
+| cve | A comma-separated list of CVE identifiers to score. | Required |
 
 #### Context Output
 
@@ -2614,7 +2614,7 @@ Scores CVEs from the `osi/vulnerability` collection. The DBotScore combines expl
 | CVE.Tags | String | The osi/vulnerability collection tag (only when Group-IB has a record of the CVE). |
 | CVE.TrafficLightProtocol | String | TLP of the record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-cve-scoring cve=CVE-2021-44228```
 
@@ -2631,7 +2631,7 @@ Returns the suspicious_ip/vpn record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the IPv4 address of the gateway, for example 192.0.2.10. | Required |
+| id | The Group-IB record ID: the IPv4 address of the gateway, for example 192.0.2.10. | Required |
 
 #### Context Output
 
@@ -2667,7 +2667,7 @@ Returns the suspicious_ip/vpn record with the given ID.
 | IP.Tags | String | The suspicious_ip/vpn collection. |
 | IP.TrafficLightProtocol | String | TLP of the record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-suspicious-ip-vpn-info id=192.0.2.10```
 
@@ -2684,7 +2684,7 @@ Returns the suspicious_ip/scanner record with the given ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID: the IPv4 or IPv6 address of the scanner, for example 192.0.2.20. | Required |
+| id | The Group-IB record ID: the IPv4 or IPv6 address of the scanner, for example 192.0.2.20. | Required |
 
 #### Context Output
 
@@ -2726,7 +2726,7 @@ Returns the suspicious_ip/scanner record with the given ID.
 | IPv6.Tags | String | The suspicious_ip/scanner collection. |
 | IPv6.TrafficLightProtocol | String | TLP of the record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-suspicious-ip-scanner-info id=192.0.2.20```
 
@@ -2743,7 +2743,7 @@ Returns the malware/malware record with the given ID. The descriptions are retur
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -2766,7 +2766,7 @@ Returns the malware/malware record with the given ID. The descriptions are retur
 | GIBTI.Malware.taList.id | String | Threat Actors Table: id. |
 | GIBTI.Malware.taList.name | String | Threat Actors Table: name. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-malware-malware-info id=0123456789abcdef0123456789abcdef01234567```
 
@@ -2783,7 +2783,7 @@ Returns the compromised/bank_card_group record with the given ID. The `cnc` bloc
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -2829,7 +2829,7 @@ Returns the compromised/bank_card_group record with the given ID. The `cnc` bloc
 | GIBTI.CompromisedCardGroup.threatActor.id | String | Threat Actors Table: id. |
 | GIBTI.CompromisedCardGroup.threatActor.name | String | Threat Actors Table: name. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-compromised-card-group-info id=0123456789abcdef0123456789abcdef01234567```
 
@@ -2846,7 +2846,7 @@ Returns the compromised/masked_card record with the given ID. The `cnc` block of
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567. | Required |
 
 #### Context Output
 
@@ -2922,7 +2922,7 @@ Returns the compromised/masked_card record with the given ID. The `cnc` block of
 | GIBTI.CompromisedMaskedCard.track | String | Track: the magnetic stripe track data of the card. |
 | GIBTI.CompromisedMaskedCard.portalLink | String | Link to the record in the Group-IB portal. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-compromised-masked-card-info id=0123456789abcdef0123456789abcdef01234567```
 
@@ -2939,7 +2939,7 @@ Returns the attacks/phishing_group record with the given ID. The record name (`G
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| id | Group-IB record ID, for example 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef. | Required |
+| id | The Group-IB record ID, for example 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef. | Required |
 
 #### Context Output
 
@@ -2984,6 +2984,6 @@ Returns the attacks/phishing_group record with the given ID. The record name (`G
 | URL.Tags | String | The attacks/phishing_group collection, the phishing brand and the threat actor names of the record. |
 | URL.TrafficLightProtocol | String | TLP of the record. |
 
-#### Command Example
+#### Command example
 
 ```!gibti-get-phishing-group-info id=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef```

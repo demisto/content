@@ -47,12 +47,12 @@ This script uses the following commands and scripts.
 
 | **Argument Name** | **Description** |
 | --- | --- |
-| gib_id | Group-IB record ID. Defaults to the GIB ID of the incident the script runs in. |
-| collection | Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in. |
-| is_apt | Alternative to collection for threat reports (true = apt/threat, false = hi/threat); ignored when collection is given. |
-| report_type | Threat Intel Report type to create. Defaults to the type that fits the collection (Campaign for threat reports, Threat Actor for actor profiles, Malware, Vulnerability). The body goes into the type's own body field; a tenant-defined type gets no body. |
-| instance | Name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance. |
-| dry_run | Build and return the report payload without creating anything. |
+| gib_id | The Group-IB record ID. Defaults to the GIB ID of the incident the script runs in. |
+| collection | The Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in. |
+| is_apt | Whether the threat report is read from apt/threat (true) or hi/threat (false); an alternative to collection, ignored when collection is given. |
+| report_type | The Threat Intel Report type to create. Defaults to the type that fits the collection (Campaign for threat reports, Threat Actor for actor profiles, Malware, Vulnerability). The body goes into the type's own body field; a tenant-defined type gets no body. |
+| instance | The name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance. |
+| dry_run | Whether to build and return the report payload without creating anything. |
 
 ## Outputs
 

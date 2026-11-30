@@ -1,6 +1,6 @@
 Responds to the leak incidents: GIB Data Breach (your users' credentials in a breach dump), GIB OSI Git Leak (your secrets in a public repository) and GIB OSI Public Leak (your data on a paste or code-sharing site). For a breach the playbook checks that the e-mail domains are yours and looks the accounts up in your directory, then resets their passwords and ends their sessions, with or without an analyst's decision as the inputs say. For a git leak with a detected secret it rotates the credentials (Cloud Credentials Rotation - Generic), mails the committers and opens a ticket for the developers, each as the inputs allow. For a public leak it routes payment card data to the fraud team and leaves the rest to the analyst. The sub-playbooks and the mail steps use whichever directory, IAM, cloud, mail and ticketing integrations are enabled on your Cortex XSOAR.
 
-Containment Plan - Clear User Sessions, Eradication Plan - Reset Password and Ticket Management - Generic ship only for Cortex XSIAM and the Cortex platform; on a tenant without them, the steps that call them are skipped.
+Containment Plan - Clear User Sessions, Eradication Plan - Reset Password and Ticket Management - Generic ship only for Cortex XSIAM and Cortex Platform; on a tenant without them, the steps that call them are skipped.
 
 ## Dependencies
 

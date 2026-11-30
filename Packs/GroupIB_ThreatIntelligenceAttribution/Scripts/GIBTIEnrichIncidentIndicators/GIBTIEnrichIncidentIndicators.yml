@@ -1,8 +1,8 @@
 args:
-- description: Group-IB record ID. Defaults to the GIB ID of the incident the script runs in.
+- description: The Group-IB record ID. Defaults to the GIB ID of the incident the script runs in.
   name: gib_id
 - auto: PREDEFINED
-  description: Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in.
+  description: The Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in.
   name: collection
   predefined:
   - compromised/account_group
@@ -33,11 +33,11 @@ args:
   - compromised/discord
   - darkweb/forums
   - hi/open_threats
-- description: Name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance.
+- description: The name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance.
   name: instance
 - auto: PREDEFINED
   defaultValue: "true"
-  description: Create the Malware / Threat Actor objects the record names (with createNewIndicator), so that the relationships of the indicators point at existing objects.
+  description: Whether to create the Malware / Threat Actor objects the record names (with createNewIndicator), so that the relationships of the indicators point at existing objects.
   name: create_objects
   predefined:
   - "true"

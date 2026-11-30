@@ -20,10 +20,10 @@ Requires an enabled instance of the Group-IB Threat Intelligence integration (th
 
 | **Argument Name** | **Description** |
 | --- | --- |
-| gib_id | Group-IB record ID. Defaults to the GIB ID of the incident the script runs in. |
-| collection | Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in. |
-| instance | Name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance. |
-| create_objects | Create the Malware / Threat Actor objects the record names (with createNewIndicator), so that the relationships of the indicators point at existing objects. |
+| gib_id | The Group-IB record ID. Defaults to the GIB ID of the incident the script runs in. |
+| collection | The Group-IB collection the ID belongs to. Defaults to the collection behind the incident type the script runs in. |
+| instance | The name of the Group-IB Threat Intelligence instance to read the record with. Defaults to the instance that fetched the incident, or to the only active instance; with several active instances and none of them the one that fetched the incident, the command runs on every instance. |
+| create_objects | Whether to create the Malware / Threat Actor objects the record names (with createNewIndicator), so that the relationships of the indicators point at existing objects. |
 
 ## Outputs
 
