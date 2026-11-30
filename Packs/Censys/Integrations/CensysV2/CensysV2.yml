@@ -22,14 +22,14 @@ configuration:
   options:
   - OAuth 2.0
   - API Token
-  additionalinfo: Select the authentication type. "API Token" uses a Personal Access Token and "OAuth 2.0" uses the Client ID and Client Secret of a Censys service account.
+  additionalinfo: The authentication type to use. "API Token" uses a Personal Access Token and "OAuth 2.0" uses the Client ID and Client Secret of a Censys service account.
   section: Connect
 - display: Client ID (Required for OAuth 2.0)
   displaypassword: Client Secret (Required for OAuth 2.0)
   name: oauth_credentials
   type: 9
   required: false
-  additionalinfo: Client ID and Client Secret of the Censys service account. Required when the Authentication Type is "OAuth 2.0".
+  additionalinfo: The Client ID and Client Secret of the Censys service account. Required when the Authentication Type is "OAuth 2.0".
   section: Connect
 - display: ""
   displaypassword: API Token
