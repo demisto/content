@@ -1,6 +1,6 @@
 # Intel471 Credentials
 
-Fetches leaked credentials from the Intel471 Credentials API (`/credentials/stream`) and creates an incident per credential. Indicators are then extracted from each credential and associated with the incident that produced them.
+Fetches leaked credentials from the Intel471 Credentials API (`/credentials/stream`) and creates an incident per credential. The **Intel 471 Leaked Credential** playbook then extracts the indicators carried by each credential from the incident and links them to it.
 
 Some changes have been made that might affect your existing content.
 If you are upgrading from a previous version of this integration, see [Breaking Changes](#breaking-changes-from-the-previous-version-of-this-integration---intel471-credentials).
@@ -11,19 +11,17 @@ The primary command is `fetch-incidents`:
 
 1. Leaked credentials are pulled from `/credentials/stream`.
 2. Each credential becomes one incident of type **Intel 471 Leaked Credential** (configurable), named `Intel 471 Leaked Credential: <login> @ <domain>`, with the info stealer attributes attached as incident labels and the raw API record kept in `rawJSON`.
-3. The incidents are created and their server-assigned IDs are read back.
-4. Every observable the credential carries is then extracted as its own indicator:
+3. The incidents are returned to the server, which creates them. The fetch itself does not create any indicators.
+4. The **Intel 471 Leaked Credential** playbook runs on each new incident and extracts its indicators with `extractIndicators`, which links them to the incident. The incident details carry the observables the credential holds:
 
-   | Source field | Indicator type |
+   | Source field | Observable |
    | --- | --- |
-   | `data.credential_login` | `Email` if the login contains `@`, otherwise `Account` |
-   | `data.detection_domain`, `data.credential_domain` | `Domain` |
-   | `data.info_stealer.ip` | `IP` or `IPv6` |
-   | `data.info_stealer.pc_name` | `Host` |
+   | `data.credential_login` | Login (email address or account name) |
+   | `data.detection_domain`, `data.credential_domain` | Domain |
+   | `data.info_stealer.ip` | IP address of the infected host |
+   | `data.info_stealer.pc_name` | PC name of the infected host |
 
-5. Each extracted indicator is associated with the incident it came from via its `relatedIncidents` field, then created.
-
-Only the login indicator carries the `intel471infostealer*` custom fields — those describe the host the credential was stolen from, so repeating them on the host's own IP and Host indicators would be redundant. Malformed observables (unparseable domains, invalid IPs) are skipped rather than created.
+Use `intel471-credentials-get-indicators` to preview the typed indicators a credential carries, with the configured reputation, TLP color and tags applied. The command creates nothing.
 
 ## Notes
 
@@ -51,12 +49,11 @@ The integration authenticates to the Intel471 Credentials API with HTTP Basic au
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days) | The time to go back when performing the first fetch. | False |
-| Maximum number of incidents per fetch | The maximum number of credentials to pull per fetch. Each credential becomes one incident, plus one indicator per observable it carries. | False |
+| Maximum number of incidents per fetch | The maximum number of credentials to pull per fetch. Each credential becomes one incident. | False |
 | Incidents Fetch Interval | How often \(in minutes\) the integration polls the Intel471 API for new credentials. | False |
-| Indicator Reputation | Indicators extracted from the fetched credentials will be marked with this reputation. | False |
-| Source Reliability | Reliability of the source providing the intelligence data. | True |
-| Traffic Light Protocol Color | The Traffic Light Protocol \(TLP\) designation to apply to the extracted indicators. | False |
-| Tags | Tags to apply to every extracted indicator. Supports CSV values. | False |
+| Indicator Reputation | The reputation applied to the indicators returned by the intel471-credentials-get-indicators command. Indicators created from fetched incidents are extracted by the playbook and are not affected. | False |
+| Traffic Light Protocol Color | The Traffic Light Protocol \(TLP\) designation applied to the indicators returned by the intel471-credentials-get-indicators command. | False |
+| Tags | Tags applied to the indicators returned by the intel471-credentials-get-indicators command. Supports CSV values. | False |
 | Credential set name | The credential set name to filter results by. | False |
 | Credential set id | The credential set ID to filter results by. | False |
 | Credential login | Search results by credential login. | False |
@@ -81,7 +78,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### intel471-credentials-get-indicators
 
 ***
-Gets a preview of the indicators that the next fetch would extract, along with the incident each one would be associated with. No state is persisted and nothing is created.
+Gets a preview of the indicators carried by the latest credentials, along with the incident each credential would produce. No state is persisted and nothing is created.
 
 #### Base Command
 
@@ -100,7 +97,6 @@ Gets a preview of the indicators that the next fetch would extract, along with t
 | Intel471Credentials.Indicators.value | String | The indicator value. |
 | Intel471Credentials.Indicators.type | String | The indicator type — Email, Account, Domain, IP, IPv6, or Host. |
 | Intel471Credentials.Indicators.score | Number | The reputation score applied to the indicator, derived from the Indicator Reputation parameter. |
-| Intel471Credentials.Indicators.relatedIncidents | Unknown | The incident the indicator is associated with. Populated during fetch only. |
 | Intel471Credentials.Indicators.fields.firstseenbysource | Date | Timestamp when the credential was first observed by Intel471. |
 | Intel471Credentials.Indicators.fields.lastseenbysource | Date | Timestamp when the credential was last observed by Intel471. |
 | Intel471Credentials.Indicators.fields.tags | Unknown | Aggregated tags — malware families, affiliations, and the configured instance tags. |
@@ -124,21 +120,19 @@ The integration changed from a feed to a fetch-incidents integration. Existing i
 
 ### Fetch mode
 
-The previous version was a feed and ran `fetch-indicators`; this version runs `fetch-incidents`. The **Fetch indicators** toggle is replaced by **Fetch incidents**, and **Feed Fetch Interval** by **Incidents Fetch Interval**. The feed-only parameters **Bypass exclusion list**, **Indicator Expiration Method** and **Indicator Expiration Interval** no longer apply; **Source Reliability** is now a plain integration parameter instead of a feed parameter.
+The previous version was a feed and ran `fetch-indicators`; this version runs `fetch-incidents`. The **Fetch indicators** toggle is replaced by **Fetch incidents**, and **Feed Fetch Interval** by **Incidents Fetch Interval**. The feed-only parameters **Bypass exclusion list**, **Source Reliability**, **Indicator Expiration Method** and **Indicator Expiration Interval** were removed. **Indicator Reputation**, **Traffic Light Protocol Color** and **Tags** now apply only to the `intel471-credentials-get-indicators` preview.
 
 ### Indicators
 
-The previous version created exactly one indicator per credential (the login). This version additionally extracts the detection and credential domains, the infected host's IP addresses, and its PC name — so one credential can now yield several indicators. Each one is associated with the incident created for that credential.
-
-The previous version set the indicator's `relatedIncidents` to the incident *name*, because the feed handed the incidents to the server without learning their IDs. This version creates the incidents first and uses the real incident ID, falling back to the name only if the server does not report one.
+The previous version created one indicator per credential (the login) from the integration itself. This version creates no indicators during the fetch: the **Intel 471 Leaked Credential** playbook extracts them from the incident with `extractIndicators`, which links each one to the incident. Indicator reputation, TLP and tags configured on the instance are therefore not applied to them, and the type of each extracted indicator follows the server's indicator extraction rules.
 
 ### Commands
 
 #### The following commands were changed in this version
 
-* *intel471-credentials-get-indicators* - now also reports the incident each previewed indicator would be associated with, and previews the domain, IP and host indicators in addition to the login.
+* *intel471-credentials-get-indicators* - now also reports the incident each previewed indicator's credential would produce, and previews the domain, IP and host indicators in addition to the login.
 
 ## Additional Considerations for this version
 
-* Incidents are created directly from the fetch rather than returned to the server, so that the extracted indicators can reference the incident IDs the server assigns. Incident counts in the fetch history view may therefore read as 0 even though incidents were created — the actual counts are written to the integration log.
-* Indicator deduplication is the server's, not the integration's: the same login seen in a later credential updates the existing indicator and gains an additional entry in `relatedIncidents`.
+* The fetch returns its incidents to the server together with its stored position (`lastRun`), so the same credentials are not created as incidents twice.
+* Indicator deduplication is the server's, not the integration's: the same login seen in a later credential is linked to the new incident as well.

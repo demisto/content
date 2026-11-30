@@ -2,13 +2,14 @@
 
 Fetches leaked credentials from the Intel471 Credentials API.
 
-Each credential becomes an incident; indicators are then extracted from that credential's payload
-and associated back to the incident that produced them via the indicator's ``relatedIncidents``
-field. Previously this integration was a feed: the indicator was the primary artifact and the
-incident was produced as a by-product inside the indicator-building loop.
+Each credential becomes an incident that is handed back to the server through ``demisto.incidents``.
+The fetch does not create indicators: the observables the credential carries (the login, the
+detection/credential domains, and the infected host's IP addresses and PC name) are written into the
+incident details, and the **Intel 471 Leaked Credential** playbook extracts them with
+``extractIndicators``, which also links them to the incident.
 
-More than the login is extracted: the infected host's IP addresses, PC name and the
-detection/credential domains all become indicators of their own, all pointing at the same incident.
+``intel471-credentials-get-indicators`` previews the indicators a credential carries, without
+creating anything.
 """
 
 import re
@@ -33,7 +34,6 @@ DEFAULT_MAX_INCIDENTS = 200
 MAX_INCIDENTS_TO_FETCH = 1000
 REQUEST_TIMEOUT = 60
 DEFAULT_INCIDENT_TYPE = "Intel 471 Leaked Credential"
-BATCH_SIZE = 2000
 INFO_STEALER_FIELDS = (
     "antivirus_software",
     "computer_username",
@@ -436,46 +436,6 @@ def _info_stealer_fields(info_stealer: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
-def associate_indicators_to_incident(indicators: list[dict[str, Any]], incident_id: str, incident_name: str) -> None:
-    """Points every extracted indicator at the incident the credential produced.
-
-    ``relatedIncidents`` is the field the server uses to link an indicator to incidents. It is
-    populated with the real incident ID returned by ``demisto.createIncidents`` when available;
-    the server only echoes created incidents back on some versions, so the incident name is used
-    as a fallback so the association is never silently dropped.
-    """
-    related = incident_id or incident_name
-    if not related:
-        return
-    for indicator in indicators:
-        indicator["relatedIncidents"] = [related]
-
-
-def created_incident_ids(created: Any, incidents: list[dict[str, Any]]) -> list[str]:
-    """Normalizes the ``demisto.createIncidents`` return value into one ID per submitted incident.
-
-    The server returns either a list of created incident objects, a single object, or nothing at
-    all depending on the version. Created incidents are matched back to what was submitted by name
-    where possible, falling back to submission order. Entries with no resolvable ID are returned as
-    empty strings so the caller can fall back to the incident name.
-    """
-    if isinstance(created, dict):
-        created_list = [created]
-    elif isinstance(created, list):
-        created_list = [item for item in created if isinstance(item, dict)]
-    else:
-        created_list = []
-
-    by_name = {item.get("name"): str(item.get("id") or "") for item in created_list if item.get("name")}
-    ids: list[str] = []
-    for index, incident in enumerate(incidents):
-        incident_id = by_name.get(incident.get("name"), "")
-        if not incident_id and index < len(created_list):
-            incident_id = str(created_list[index].get("id") or "")
-        ids.append(incident_id)
-    return ids
-
-
 """ COMMAND FUNCTIONS """
 
 
@@ -491,16 +451,13 @@ def fetch_incidents_command(
     max_results: int,
     last_run: dict[str, Any],
     incident_type: str = DEFAULT_INCIDENT_TYPE,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fetches leaked credentials and builds one incident per credential.
 
-    Indicator extraction is deliberately *not* done here: the indicators have to reference the IDs
-    the server assigns when the incidents are created, so the caller creates the incidents first
-    and then calls :func:`extract_indicators` per credential.
+    No indicators are created here; the incident type's playbook extracts them from the incident.
 
     Returns:
-        A tuple of (incidents, credentials, next_run). ``incidents[i]`` was built from
-        ``credentials[i]``, so the caller can zip the two once it holds the created incident IDs.
+        A tuple of (incidents, next_run).
     """
     cursor = last_run.get("cursor", "")
     from_ts = last_run.get("from_ts", "")
@@ -513,46 +470,7 @@ def fetch_incidents_command(
 
     incidents = [build_incident(credential, incident_type) for credential in credentials]
     next_run = {"cursor": next_cursor or cursor, "from_ts": from_ts}
-    return incidents, credentials, next_run
-
-
-def create_incidents_with_indicators(
-    incidents: list[dict[str, Any]],
-    credentials: list[dict[str, Any]],
-    indicator_tags: list[str] | None = None,
-    tlp_color: str | None = None,
-    reputation: str | None = None,
-) -> tuple[int, int]:
-    """Creates the incidents, then extracts and associates the indicators for each one.
-
-    Returns:
-        A tuple of (incidents created, indicators created).
-    """
-    if not incidents:
-        return 0, 0
-
-    created: Any = []
-    for incident_batch in batch(incidents, batch_size=BATCH_SIZE):
-        batch_result = demisto.createIncidents(incident_batch)
-        if isinstance(batch_result, list):
-            created.extend(batch_result)
-        elif isinstance(batch_result, dict):
-            created.append(batch_result)
-
-    incident_ids = created_incident_ids(created, incidents)
-
-    indicators: list[dict[str, Any]] = []
-    for incident, incident_id, credential in zip(incidents, incident_ids, credentials):
-        extracted = extract_indicators(credential, indicator_tags, tlp_color, reputation)
-        if not extracted:
-            continue
-        associate_indicators_to_incident(extracted, incident_id, incident["name"])
-        indicators.extend(extracted)
-
-    for indicator_batch in batch(indicators, batch_size=BATCH_SIZE):
-        demisto.createIndicators(indicator_batch)
-
-    return len(incidents), len(indicators)
+    return incidents, next_run
 
 
 def get_indicators_command(
@@ -562,7 +480,7 @@ def get_indicators_command(
     tlp_color: str | None = None,
     reputation: str | None = None,
 ) -> CommandResults:
-    """War-room preview of the indicators the next fetch would extract. Persists no state."""
+    """War-room preview of the indicators carried by the latest credentials. Creates nothing and persists no state."""
     limit = arg_to_number(args.get("limit")) or 50
     start_date, _end = parse_date_range(client.first_fetch or "7 days", utc=True, to_timestamp=True)
     credentials, _cursor = client.fetch_credentials(str(start_date), "", limit)
@@ -666,21 +584,14 @@ def main():
         if command == "test-module":
             return_results(test_module(client))
         elif command == "fetch-incidents":
-            incidents, creds, next_run = fetch_incidents_command(
+            incidents, next_run = fetch_incidents_command(
                 client=client,
                 max_results=max_results,
                 last_run=demisto.getLastRun() or {},
                 incident_type=incident_type,
             )
-            # The incidents are created here rather than handed back through ``demisto.incidents``
-            # so their server-assigned IDs are available to associate the extracted indicators with.
-            incident_count, indicator_count = create_incidents_with_indicators(
-                incidents, creds, indicator_tags, tlp_color, reputation
-            )
-            demisto.info(f"Created {incident_count} incidents and {indicator_count} associated indicators.")
             demisto.setLastRun(next_run)
-            # Nothing is left for the server to create — the incidents were already submitted above.
-            demisto.incidents([])
+            demisto.incidents(incidents)
         elif command == "intel471-credentials-get-indicators":
             return_results(get_indicators_command(client, args, indicator_tags, tlp_color, reputation))
         else:

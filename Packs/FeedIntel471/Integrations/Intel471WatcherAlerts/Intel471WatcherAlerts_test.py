@@ -818,7 +818,7 @@ def test_fetch_incidents_verity471_unmapped_source_type(requests_mock):
     assert incidents[0]["CustomFields"]["intel471url"] == ""
 
 
-def test_fetch_incidents_verity471_skips_alerts_without_details(requests_mock):
+def test_fetch_incidents_verity471_skips_alerts_without_details(mocker, requests_mock):
     """
     Given:
         - A stream alert whose detail endpoint returns an empty body.
@@ -827,8 +827,10 @@ def test_fetch_incidents_verity471_skips_alerts_without_details(requests_mock):
         - fetch_incidents_verity471 runs.
 
     Then:
-        - The alert is skipped rather than producing an empty incident, and the cursor still advances.
+        - The alert is skipped rather than producing an empty incident, the cursor still advances,
+          and the skip is logged as an error so the dropped alert does not disappear silently.
     """
+    error = mocker.patch.object(feed.demisto, "error")
     envelope = build_verity471_stream("creds_cred", DETAIL_URL)
     register_verity471_stream(requests_mock, envelope, {})
 
@@ -843,6 +845,7 @@ def test_fetch_incidents_verity471_skips_alerts_without_details(requests_mock):
     assert incidents == []
     assert last_cursor == "string"
     assert next_run["last_cursor"] == "string"
+    assert "empty document" in error.call_args[0][0]
 
 
 def test_fetch_incidents_verity471_resumes_from_last_run(requests_mock):
@@ -1341,10 +1344,11 @@ def test_fetch_incidents_verity471_skips_alert_without_a_detail_link(mocker, req
         - fetch_incidents_verity471 runs.
 
     Then:
-        - The alert is skipped without any detail request being issued. The deep_get default used to
-          be {}, which _http_request treats as falsy and silently turns into a GET on the API root.
+        - The alert is skipped without any detail request being issued, and the skip is logged. The
+          deep_get default used to be {}, which _http_request treats as falsy and silently turns into
+          a GET on the API root.
     """
-    mocker.patch.object(feed.demisto, "error")
+    error = mocker.patch.object(feed.demisto, "error")
     envelope = build_verity471_stream("creds_cred", "")
     register_verity471_stream(requests_mock, envelope, util_load_verity471("get_credentials_id"))
 
@@ -1359,6 +1363,7 @@ def test_fetch_incidents_verity471_skips_alert_without_a_detail_link(mocker, req
     assert incidents == []
     assert next_run["last_cursor"] == "string"
     assert [r.path for r in requests_mock.request_history] == ["/integrations/watchers/v1/alerts/stream"]
+    assert "links.verity_api.href" in error.call_args[0][0]
 
 
 def test_fetch_incidents_verity471_degrades_when_the_watcher_lookup_fails(mocker, requests_mock):
@@ -1370,9 +1375,10 @@ def test_fetch_incidents_verity471_degrades_when_the_watcher_lookup_fails(mocker
         - fetch_incidents_verity471 runs.
 
     Then:
-        - The incident is still created, with the cosmetic watcher metadata left blank.
+        - The incident is still created, with the cosmetic watcher metadata left blank, and the
+          lookup failure is logged.
     """
-    mocker.patch.object(feed.demisto, "error")
+    error = mocker.patch.object(feed.demisto, "error")
     envelope = build_verity471_stream("creds_cred", DETAIL_URL)
     register_verity471_stream(requests_mock, envelope, util_load_verity471("get_credentials_id"))
     requests_mock.get(WATCHER_GROUPS_URL, status_code=503, json={"message": "unavailable"})
@@ -1388,6 +1394,7 @@ def test_fetch_incidents_verity471_degrades_when_the_watcher_lookup_fails(mocker
     assert len(incidents) == 1
     assert incidents[0]["CustomFields"]["watchergroup"] == ""
     assert incidents[0]["CustomFields"]["watcher"] == ""
+    assert "Could not resolve watcher details" in error.call_args[0][0]
 
 
 @pytest.mark.parametrize(

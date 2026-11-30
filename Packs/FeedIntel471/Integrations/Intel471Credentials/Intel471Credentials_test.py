@@ -201,57 +201,6 @@ def test_extract_indicators_tags_are_not_shared_between_indicators():
     assert "mutated" not in indicators[1]["fields"]["tags"]
 
 
-""" ASSOCIATION """
-
-
-def test_associate_indicators_to_incident_prefers_the_incident_id():
-    from Intel471Credentials import associate_indicators_to_incident, extract_indicators
-
-    indicators = extract_indicators(_sample_credential())
-    associate_indicators_to_incident(indicators, "42", "Intel 471 Leaked Credential: victim@example.com")
-
-    assert all(i["relatedIncidents"] == ["42"] for i in indicators)
-
-
-def test_associate_indicators_to_incident_falls_back_to_the_incident_name():
-    from Intel471Credentials import associate_indicators_to_incident, extract_indicators
-
-    indicators = extract_indicators(_sample_credential())
-    associate_indicators_to_incident(indicators, "", "Intel 471 Leaked Credential: victim@example.com")
-
-    assert all(i["relatedIncidents"] == ["Intel 471 Leaked Credential: victim@example.com"] for i in indicators)
-
-
-def test_created_incident_ids_matches_by_name():
-    from Intel471Credentials import created_incident_ids
-
-    incidents = [{"name": "a"}, {"name": "b"}]
-    created = [{"name": "b", "id": "20"}, {"name": "a", "id": "10"}]
-
-    assert created_incident_ids(created, incidents) == ["10", "20"]
-
-
-def test_created_incident_ids_falls_back_to_submission_order():
-    from Intel471Credentials import created_incident_ids
-
-    incidents = [{"name": "a"}, {"name": "b"}]
-    created = [{"id": "10"}, {"id": "20"}]
-
-    assert created_incident_ids(created, incidents) == ["10", "20"]
-
-
-def test_created_incident_ids_handles_a_server_that_returns_nothing():
-    from Intel471Credentials import created_incident_ids
-
-    assert created_incident_ids(None, [{"name": "a"}, {"name": "b"}]) == ["", ""]
-
-
-def test_created_incident_ids_handles_a_single_object():
-    from Intel471Credentials import created_incident_ids
-
-    assert created_incident_ids({"name": "a", "id": "10"}, [{"name": "a"}]) == ["10"]
-
-
 """ COMMANDS """
 
 
@@ -274,7 +223,7 @@ def test_fetch_credentials_paginates_until_cursor_exhausted(mocker, requests_moc
     assert next_cursor == "abc"
 
 
-def test_fetch_incidents_command_pairs_incidents_with_their_credentials(monkeypatch):
+def test_fetch_incidents_command_builds_one_incident_per_credential(monkeypatch):
     import Intel471Credentials
 
     monkeypatch.setattr(Intel471Credentials, "handle_proxy", lambda **_: {})
@@ -282,10 +231,10 @@ def test_fetch_incidents_command_pairs_incidents_with_their_credentials(monkeypa
     client = Intel471Credentials.Client(auth=("u", "p"), first_fetch="1 day")
     monkeypatch.setattr(client, "fetch_credentials", lambda *a, **kw: ([_sample_credential()], "next-cursor"))
 
-    incidents, credentials, next_run = Intel471Credentials.fetch_incidents_command(client, 10, {})
+    incidents, next_run = Intel471Credentials.fetch_incidents_command(client, 10, {})
 
     assert len(incidents) == 1
-    assert credentials[0]["id"] == "cred--00000000-0000-0000-0000-000000000001"
+    assert json.loads(incidents[0]["rawJSON"])["id"] == "cred--00000000-0000-0000-0000-000000000001"
     assert next_run["cursor"] == "next-cursor"
     assert next_run["from_ts"]
 
@@ -298,40 +247,40 @@ def test_fetch_incidents_command_keeps_the_existing_watermark(monkeypatch):
     client = Intel471Credentials.Client(auth=("u", "p"), first_fetch="1 day")
     monkeypatch.setattr(client, "fetch_credentials", lambda *a, **kw: ([], ""))
 
-    _incidents, _credentials, next_run = Intel471Credentials.fetch_incidents_command(
+    _incidents, next_run = Intel471Credentials.fetch_incidents_command(
         client, 10, {"cursor": "saved-cursor", "from_ts": "1750000000000"}
     )
 
     assert next_run == {"cursor": "saved-cursor", "from_ts": "1750000000000"}
 
 
-def test_create_incidents_with_indicators_associates_every_indicator(mocker):
+def test_main_fetch_returns_incidents_and_creates_no_indicators(mocker):
+    """fetch-incidents hands the incidents to the server and stores lastRun; it never creates
+    incidents or indicators directly, so a failure cannot leave lastRun unsaved after creation."""
     import demistomock as demisto
 
-    from Intel471Credentials import build_incident, create_incidents_with_indicators
+    import Intel471Credentials
 
-    credential = _sample_credential()
-    incident = build_incident(credential)
-
-    mocker.patch.object(demisto, "createIncidents", return_value=[{"name": incident["name"], "id": "77"}])
-    create_indicators = mocker.patch.object(demisto, "createIndicators")
-
-    incident_count, indicator_count = create_incidents_with_indicators([incident], [credential])
-
-    assert (incident_count, indicator_count) == (1, 5)
-    created = create_indicators.call_args[0][0]
-    assert all(i["relatedIncidents"] == ["77"] for i in created)
-
-
-def test_create_incidents_with_indicators_is_a_no_op_when_nothing_was_fetched(mocker):
-    import demistomock as demisto
-
-    from Intel471Credentials import create_incidents_with_indicators
-
+    mocker.patch.object(Intel471Credentials, "handle_proxy", return_value={})
+    mocker.patch.object(demisto, "command", return_value="fetch-incidents")
+    mocker.patch.object(
+        demisto,
+        "params",
+        return_value={"credentials": {"identifier": "u", "password": "p"}, "first_fetch": "1 day"},
+    )
+    mocker.patch.object(demisto, "getLastRun", return_value={})
+    mocker.patch.object(Intel471Credentials.Client, "fetch_credentials", return_value=([_sample_credential()], "next-cursor"))
+    set_last_run = mocker.patch.object(demisto, "setLastRun")
+    incidents = mocker.patch.object(demisto, "incidents")
     create_incidents = mocker.patch.object(demisto, "createIncidents")
     create_indicators = mocker.patch.object(demisto, "createIndicators")
 
-    assert create_incidents_with_indicators([], []) == (0, 0)
+    Intel471Credentials.main()
+
+    returned = incidents.call_args[0][0]
+    assert len(returned) == 1
+    assert returned[0]["type"] == "Intel 471 Leaked Credential"
+    assert set_last_run.call_args[0][0]["cursor"] == "next-cursor"
     create_incidents.assert_not_called()
     create_indicators.assert_not_called()
 

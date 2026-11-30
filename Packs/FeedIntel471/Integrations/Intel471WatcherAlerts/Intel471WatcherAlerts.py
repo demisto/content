@@ -1815,7 +1815,9 @@ def _compose_verity471_url_safely(alert_details: Any, alert_id: Any, document_ty
     try:
         return compose_verity471_url(alert_details, alert_id, document_type)
     except Exception as e:
-        demisto.error(f"Could not compose the portal URL for a {document_type!r} document. Error: {e!s}")
+        demisto.error(
+            f"Could not compose the portal URL for a {document_type!r} document. Error: {e!s}\n{traceback.format_exc()}"
+        )
         return ""
 
 
@@ -1837,14 +1839,14 @@ def _adapt_verity471_alert(adapter_cls: type, alert_details: Any, document_type:
         except Exception as e:
             demisto.error(
                 f"{adapter_cls.__name__} could not render a {document_type!r} document, "
-                f"falling back to the generic alert form. Error: {e!s}"
+                f"falling back to the generic alert form. Error: {e!s}\n{traceback.format_exc()}"
             )
 
     try:
         adapted = UnknownAlertAdapter(alert_details)
         return adapted.incident_name, adapted.alert_id, adapted.incident_details, True
     except Exception as e:
-        demisto.error(f"Could not render a {document_type!r} document in any form. Error: {e!s}")
+        demisto.error(f"Could not render a {document_type!r} document in any form. Error: {e!s}\n{traceback.format_exc()}")
         return f"{UNKNOWN_ALERT_TYPE}:\nUID: ", None, f"Source Object: {UNKNOWN_ALERT_TYPE}", True
 
 
@@ -2072,10 +2074,13 @@ def fetch_incidents_verity471(
         try:
             alert_details: dict = client.search_alert_details_verity471(alert_url)
         except Exception as e:
-            demisto.error(f"Skipping {alert_reference}: failed to fetch alert details from {alert_url}. Error: {e!s}")
+            demisto.error(
+                f"Skipping {alert_reference}: failed to fetch alert details from {alert_url}. "
+                f"Error: {e!s}\n{traceback.format_exc()}"
+            )
             continue
         if not alert_details:
-            demisto.debug(f"Skipping {alert_reference}: the detail endpoint returned an empty document.")
+            demisto.error(f"Skipping {alert_reference}: the detail endpoint at {alert_url} returned an empty document.")
             continue
 
         alert_document_type = alert.get("source_type", "")
@@ -2085,7 +2090,7 @@ def fetch_incidents_verity471(
         try:
             watcher_group_description, watcher_description = compose_incident_watcher_details_verity471(alert, client)
         except Exception as e:
-            demisto.error(f"Could not resolve watcher details for {alert_reference}. Error: {e!s}")
+            demisto.error(f"Could not resolve watcher details for {alert_reference}. Error: {e!s}\n{traceback.format_exc()}")
             watcher_group_description, watcher_description = "", ""
 
         incident = {
