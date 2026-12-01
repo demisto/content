@@ -19,7 +19,6 @@ Amazon Web Services Guard Duty Service Event Collector integration for Cortex XS
 | Guard Duty Severity level | The severity level or higher of findings to be fetched: Low, Medium, or High. For example, if you set the severity level to Medium, only findings with severity level Medium or High will be fetched. | True |
 | Trust any certificate (not secure) |  | False |
 | Use system proxy settings |  | False |
-| Create issues from events | Whether to create issues from the collected events. | False |
 
 When AWS Default Region is `all`, the enabled regions are discovered once a day. To pick up a newly enabled region immediately, run the ***aws-gd-sync-regions*** command. A region without a GuardDuty detector is skipped, and a region that fails is skipped and logged for that fetch cycle.
 

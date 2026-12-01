@@ -129,14 +129,6 @@ configuration:
   defaultvalue: 'false'
   additionalinfo: When selected, findings that have been archived in GuardDuty (including those archived by suppression rules) are not fetched.
   section: Collect
-- display: Create issues from events
-  name: create_issues_from_events
-  additionalinfo: Whether to create issues from the collected events.
-  type: 8
-  required: false
-  defaultvalue: 'false'
-  section: Collect
-  advanced: true
 - display: Fetch Events
   name: isFetchEvents
   type: 8
