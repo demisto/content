@@ -502,7 +502,7 @@ def compose_incident_watcher_details(alert: dict, watcher_groups: list) -> tuple
     watcher_group_uid = alert.get("watcherGroupUid", None)
     # next(..., {}) rather than [...][0]: an alert can reference a group or watcher that is not in
     # the batch, and indexing an empty match raised IndexError before the guards below could run.
-    watcher_group: dict = next((wg for wg in watcher_groups if wg["uid"] == watcher_group_uid), {})
+    watcher_group: dict = next((wg for wg in watcher_groups if isinstance(wg, dict) and wg.get("uid") == watcher_group_uid), {})
     if watcher_group:
         watcher_group_description = watcher_group.get("name", "")
 
