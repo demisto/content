@@ -1,5 +1,4 @@
 import base64
-import binascii
 import hashlib
 import hmac
 import json
@@ -750,7 +749,7 @@ def is_valid_basic_auth(authorization: str, credentials_param: dict) -> bool:
         return False
     try:
         decoded_credentials = base64.b64decode(encoded_credentials.strip(), validate=True).decode("utf-8")
-    except (binascii.Error, UnicodeDecodeError):
+    except ValueError:  # Malformed base64 (binascii.Error), non-ASCII input, or non-UTF-8 credentials.
         return False
     request_username, separator, request_password = decoded_credentials.partition(":")
     if not separator:
@@ -799,6 +798,8 @@ async def handle_zoom_response(request: Request):
     try:
         request_json = json.loads(raw_body)
     except ValueError:
+        return Response(status_code=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(request_json, dict):
         return Response(status_code=status.HTTP_400_BAD_REQUEST)
     demisto.debug(request_json)
 

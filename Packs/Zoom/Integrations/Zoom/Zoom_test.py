@@ -1,4 +1,5 @@
 import json
+from typing import Any
 from unittest.mock import patch
 
 import demistomock as demisto
@@ -2472,7 +2473,7 @@ def build_zoom_signature(secret_token: str, timestamp: str, raw_body: bytes) -> 
     return "v0=" + hmac.new(secret_token.encode(), msg=message, digestmod=hashlib.sha256).hexdigest()
 
 
-def build_request(body: dict, headers: dict | None = None) -> Request:
+def build_request(body: Any, headers: dict | None = None) -> Request:
     raw_body = json.dumps(body).encode()
 
     async def receive():
@@ -2543,6 +2544,7 @@ async def test_handle_zoom_response(event_type, expected_status, mocker, zoom_ha
         pytest.param("", {"Authorization": "Basic dGVzdA=="}, id="Basic credentials without a colon"),
         pytest.param("", {"Authorization": "Basic "}, id="empty Basic credentials"),
         pytest.param("", {"Authorization": "tökén"}, id="non-ASCII header"),
+        pytest.param("", {"Authorization": "Basic tökén"}, id="non-ASCII Basic credentials"),
     ],
 )
 @pytest.mark.asyncio
@@ -2585,6 +2587,25 @@ async def test_handle_zoom_response_unauthenticated_events_not_dispatched(event_
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     zoom_handler_mocks[mock_name].assert_not_called()
+
+
+@pytest.mark.parametrize("body", [[], None, "text", 1])
+@pytest.mark.asyncio
+async def test_handle_zoom_response_non_object_body(body, mocker, zoom_handler_mocks):
+    """
+    Given:
+    - An authenticated request whose body is valid JSON but not an object.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is rejected with 400 and no event is dispatched.
+    """
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(verification_token=ZOOM_VERIFICATION_TOKEN))
+
+    response = await Zoom.handle_zoom_response(build_request(body, {"Authorization": ZOOM_VERIFICATION_TOKEN}))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    zoom_handler_mocks["entitlement"].assert_not_called()
 
 
 @pytest.mark.asyncio

@@ -98,7 +98,7 @@ Toggle on the "Team Chat Subscription" section. Under "Bot Endpoint URL", add:
            2. **Basic Authentication option** - You can use Basic Authentication by providing your Zoom Client ID (OAuth) and Secret ID (OAuth) as configured in the instance configuration.
           ![enter image description here](../../doc_files/authentication_header.png)
 
-           **Note:** For security, the integration rejects every incoming Zoom request that is not authenticated. A request is accepted only if its Zoom signature is valid for the configured **Secret Token**, its *Authorization* header matches the configured **Verification Token**, or it holds Basic credentials matching the configured **Client ID** and **Client Secret**.
+           **Note:** For security, the integration rejects every incoming Zoom request that is not authenticated. A request is accepted only if its Zoom signature is valid for the configured **Secret Token**, its *Authorization* header matches the configured **Verification Token**, or it holds Basic credentials matching the configured **Client ID (OAuth)** and **Client Secret (OAuth)**.
 
         ![enter image description here](https://github.com/demisto/content-assets/raw/master/Assets/Zoom/add-event.gif)
 
