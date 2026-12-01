@@ -1360,7 +1360,7 @@ script:
       - 'false'
     - auto: PREDEFINED
       description: (Boolean) "True" if reputation approvals are enabled for this file. "False" if reputation approvals are disabled for this file.
-      name: 'reputationApprovalsEnabled '
+      name: reputationApprovalsEnabled
       predefined:
       - 'true'
       - 'false'

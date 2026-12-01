@@ -84,7 +84,7 @@ tasks:
           root: inputs.Action
       application:
         complex:
-          root: 'inputs.Application '
+          root: inputs.Application
       destination:
         complex:
           root: inputs.addr-dst
@@ -379,7 +379,7 @@ tasks:
       Action:
         complex:
           root: inputs.Action
-      'Application ':
+      Application:
         complex:
           root: inputs.Application
       Destination:
