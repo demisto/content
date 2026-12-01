@@ -585,16 +585,16 @@ class GCPIntegration(CloudIntegration):
             try:
                 api = self.get_service_client(credentials, service)
                 self._test_service_connectivity(api, service, project_id)
-                demisto.debug(f"[GCP test_module] Successfully authenticated against project {project_id} via {service.api_name}")
+                demisto.debug(f"[GCP] test-module: Authenticated against project {project_id} via {service.api_name}")
                 return "ok"
             except Exception as e:
                 # A disabled-API 403 is not a real failure - skip this service and try the next one.
                 if isinstance(e, HttpError) and self._is_service_disabled_error(e):
                     demisto.debug(
-                        f"[GCP test_module] {service.api_name} API is disabled on project {project_id}; trying next service."
+                        f"[GCP] test-module: {service.api_name} API is disabled on project {project_id}; trying next service."
                     )
                     continue
-                demisto.debug(f"[GCP test_module] Test failed on {service.api_name}: {str(e)}")
+                demisto.debug(f"[GCP] test-module: Test failed on {service.api_name}: {str(e)}")
                 raise DemistoException(f"Failed to connect to GCP project '{project_id}': {str(e)}")
 
         # Every probed service had its API disabled - none could be reached.
@@ -630,7 +630,7 @@ class GCPIntegration(CloudIntegration):
 
             _, command_permissions = COMMAND_REQUIREMENTS.get(command_name, (None, []))
             found_permissions = [perm for perm in command_permissions if perm.lower() in error_message.lower()] or ["N/A"]
-            demisto.debug(f"The info {error_message=} {found_permissions=} {message_content=}")
+            demisto.debug(f"[GCP] The info {error_message=} {found_permissions=} {message_content=}")
 
             error_entries = [{"account_id": project_id, "message": error_message, "name": perm} for perm in found_permissions]
             return_multiple_permissions_error(error_entries)
@@ -893,7 +893,7 @@ class GCPIntegration(CloudIntegration):
         except Exception as e:
             raise DemistoException(f"Failed to build GCP credentials from service account JSON: {str(e)}")
 
-        demisto.debug("[GCP get_client] Using service account credentials (marketplace path)")
+        demisto.debug("[GCP] Using service account credentials (marketplace path)")
         return creds
 
     def _get_cts_credentials(self) -> Credentials:
@@ -916,5 +916,5 @@ class GCPIntegration(CloudIntegration):
         if not token:
             raise DemistoException("Failed to retrieve GCP access token - token is missing from CTS credentials")
 
-        demisto.debug(f"[GCP get_client] {self.account_id}: Using CTS token-based credentials (Cortex Platform path)")
+        demisto.debug(f"[GCP] {self.account_id}: Using CTS token-based credentials (Cortex Platform path)")
         return Credentials(token=token)

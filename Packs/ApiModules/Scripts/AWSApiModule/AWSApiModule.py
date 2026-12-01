@@ -334,11 +334,11 @@ class AWSErrorHandler:
             account_id (str, optional): AWS account ID. If not provided, will try to get from demisto.args()
         """
         try:
-            demisto.debug(f"The original error message: {err}")
+            demisto.debug(f"[AWS] The original error message: {err}")
             error_code = err.response.get("Error", {}).get("Code")
             error_message = err.response.get("Error", {}).get("Message")
             http_status_code = err.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-            demisto.debug(f"[AWSErrorHandler] Got a client error: {error_message}")
+            demisto.debug(f"[AWS] Got a client error: {error_message}")
             if not error_code or not error_message or not http_status_code:
                 return_error(err)
             # Check if this is a permission-related error
@@ -347,7 +347,7 @@ class AWSErrorHandler:
             else:
                 cls._handle_general_error(err, error_code, error_message)
         except Exception as e:
-            demisto.debug(f"[AWSErrorHandler] Unhandled error: {str(e)}")
+            demisto.debug(f"[AWS] Unhandled error: {str(e)}")
             return_error(err)
 
     @classmethod
@@ -370,13 +370,13 @@ class AWSErrorHandler:
         # When encountering an unauthorized error, an encoded authorization message may be returned with different
         # encoding each time. This will create different error entries for each unauthorized error and will confuse the user.
         # Therefore we will omit the actual encoded message.
-        demisto.info(f"Original error message: {error_message}")
+        demisto.info(f"[AWS] Original error message: {error_message}")
         error_entry = {
             "account_id": account_id,
             "message": cls.remove_encoded_authorization_message(error_message),
             "name": action,
         }
-        demisto.debug(f"Permission error detected: {error_entry}")
+        demisto.debug(f"[AWS] Permission error detected: {error_entry}")
         return_multiple_permissions_error([error_entry])
 
     @classmethod
@@ -416,7 +416,7 @@ class AWSErrorHandler:
             f"Request ID: {request_id}"
         )
 
-        demisto.error(f"AWS API Error: {detailed_error}")
+        demisto.error(f"[AWS] API error: {detailed_error}")
         return_error(detailed_error)
 
     @classmethod
@@ -491,16 +491,14 @@ class AWSIntegration(CloudIntegration):
                         service=service,
                         config=Config(connect_timeout=3, read_timeout=3, retries={"max_attempts": 1}),
                     )
-                    demisto.info(f"[AWS Automation Health Check] Successfully created client for {service.value}")
+                    demisto.info(f"[AWS] Health check: Successfully created client for {service.value}")
                 except Exception as service_error:
-                    demisto.error(
-                        f"[AWS Automation Health Check] Failed to create client for {service.value}: {str(service_error)}"
-                    )
+                    demisto.error(f"[AWS] Health check: Failed to create client for {service.value}: {str(service_error)}")
                     failed_services.append(service.value)
 
             if failed_services:
                 error_msg = f"Failed to connect to AWS services: {', '.join(failed_services)}"
-                demisto.info(f"[AWS Automation Health Check] Connectivity error: {error_msg}")
+                demisto.info(f"[AWS] Health check: Connectivity error: {error_msg}")
                 return HealthCheckError(
                     account_id=account_id,
                     connector_id=connector_id,
@@ -508,11 +506,11 @@ class AWSIntegration(CloudIntegration):
                     error_type=ErrorType.CONNECTIVITY_ERROR,
                 )
 
-            demisto.info("[AWS Automation Health Check] All services connected successfully")
+            demisto.info("[AWS] Health check: All services connected successfully")
             return None
 
         except Exception as err:
-            demisto.error(f"[AWS Automation Health Check] Unexpected error during health check: {err}")
+            demisto.error(f"[AWS] Health check: Unexpected error during health check: {err}")
             return HealthCheckError(
                 account_id=account_id,
                 connector_id=connector_id,
@@ -552,7 +550,7 @@ class AWSIntegration(CloudIntegration):
         """
         # Set the STS regional endpoint mode once, on the main thread, before any parallel execution.
         if not self.connector_id and (regional := self.params.get("sts_regional_endpoint")):
-            demisto.debug(f"Setting AWS_STS_REGIONAL_ENDPOINTS={regional}")
+            demisto.debug(f"[AWS] Setting AWS_STS_REGIONAL_ENDPOINTS={regional}")
             os.environ["AWS_STS_REGIONAL_ENDPOINTS"] = regional.lower()
 
         role_name = (self.params.get("access_role_name") or "").removeprefix("role/")
@@ -779,7 +777,7 @@ class AWSClient:
 
         sts_regional_endpoint = demisto.params().get("sts_regional_endpoint") or None
         if sts_regional_endpoint:
-            demisto.debug(f"Sets the environment variable AWS_STS_REGIONAL_ENDPOINTS={sts_regional_endpoint}")
+            demisto.debug(f"[AWS] Sets the environment variable AWS_STS_REGIONAL_ENDPOINTS={sts_regional_endpoint}")
             os.environ["AWS_STS_REGIONAL_ENDPOINTS"] = sts_regional_endpoint.lower()
 
         proxies = handle_proxy(proxy_param_name="proxy", checkbox_default_value=False)
@@ -801,7 +799,7 @@ class AWSClient:
             command_config["read_timeout"] = read_timeout
             command_config["connect_timeout"] = connect_timeout
         if retries or timeout:
-            demisto.debug(f"Merging client config settings: {command_config}")
+            demisto.debug(f"[AWS] Merging client config settings: {command_config}")
             self.config = self.config.merge(Config(**command_config))  # type: ignore[arg-type]
 
     def aws_session(
@@ -837,14 +835,14 @@ class AWSClient:
         elif self.aws_role_policy is not None:
             kwargs.update({"Policy": self.aws_role_policy})
 
-        demisto.debug(f"{kwargs=}")
+        demisto.debug(f"[AWS] {kwargs=}")
         self.sts_endpoint_url = self.sts_endpoint_url or STS_ENDPOINTS.get(region) or STS_ENDPOINTS.get(self.aws_default_region)
 
         calculated_sts_region = self.sts_region
         if not calculated_sts_region:
             calculated_sts_region = region if region else self.aws_default_region
         demisto.debug(
-            f"Calculated sts region: {calculated_sts_region}, {self.sts_region=}, {region=}, {self.aws_default_region=}"
+            f"[AWS] Calculated sts region: {calculated_sts_region}, {self.sts_region=}, {region=}, {self.aws_default_region=}"
         )
 
         if kwargs and not self.aws_access_key_id:  # login with Role ARN

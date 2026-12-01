@@ -109,12 +109,12 @@ def get_connector_id() -> str | None:
         str | None: The connector ID if available in the context, otherwise None.
     """
     cloud_info_context = demisto.callingContext.get("context", {}).get("CloudIntegrationInfo", {})
-    demisto.debug(f"[COOC API] Cloud credentials request context: {cloud_info_context}")
+    demisto.debug(f"[COOC] Cloud credentials request context: {cloud_info_context}")
 
     if connector_id := cloud_info_context.get("connectorID"):
-        demisto.debug(f"[COOC API] Retrieved connector ID from context: {connector_id}")
+        demisto.debug(f"[COOC] Retrieved connector ID from context: {connector_id}")
     else:
-        demisto.debug("[COOC API] No connector ID found in context")
+        demisto.debug("[COOC] No connector ID found in context")
 
     return connector_id
 
@@ -150,7 +150,7 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: Optional[lis
         raise ValueError(f"Missing {name} for {cloud_type}")
 
     if not isinstance(account_id, str):
-        demisto.debug(f"[COOC API] account_id is not a string (type: {type(account_id)}). Converting to string.")
+        demisto.debug(f"[COOC] account_id is not a string (type: {type(account_id)}). Converting to string.")
         account_id = str(account_id)
 
     cloud_info_context = demisto.callingContext.get("context", {}).get("CloudIntegrationInfo", {})
@@ -165,7 +165,7 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: Optional[lis
     if scopes:
         request_data["scopes"] = scopes
 
-    demisto.debug(f"[COOC API] Request data for credentials retrieval: {request_data}")
+    demisto.debug(f"[COOC] Request data for credentials retrieval: {request_data}")
     response = None
 
     try:
@@ -187,11 +187,11 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: Optional[lis
             raise KeyError("Did not receive any credentials from CTS.")
 
         expiration_time = credentials.get("expiration_time")
-        demisto.debug(f"[COOC API] {account_id}: Received credentials. Expiration time: {expiration_time}")
+        demisto.debug(f"[COOC] {account_id}: Received credentials. Expiration time: {expiration_time}")
         return credentials
 
     except Exception as e:
-        demisto.debug(f"[COOC API] {account_id}: Error while retrieving credentials: {str(e)}. Response: {response}")
+        demisto.debug(f"[COOC] {account_id}: Error while retrieving credentials: {str(e)}. Response: {response}")
         raise DemistoException(f"Failed to get credentials from CTS: {str(e)}. Response: {response}")
 
 
@@ -241,7 +241,7 @@ def return_multiple_permissions_error(error_entries: list[Dict]) -> None:
         error_entry = create_permissions_error_entry(entry.get("account_id"), entry.get("message"), entry.get("name"))
         entries.append(error_entry)
         # Log the permission error for security audit purposes
-        demisto.debug(f"[COOC API] Permission error detected for account {error_entry.get('account_id')}: {error_entry}")
+        demisto.debug(f"[COOC] Permission error detected for account {error_entry.get('account_id')}: {error_entry}")
 
     # Return formatted error response
     demisto.results(
@@ -282,11 +282,11 @@ def create_permissions_error_entry(account_id: Optional[str], message: Optional[
     for var_name, var_value in error_entry.items():
         if not var_value or (isinstance(var_value, str) and not var_value.strip()):
             error_entry.update({var_name: "N/A"})
-            demisto.info(f"[COOC API] Invalid entry was given to the permissions entry {var_name=}:{var_value=}.")
+            demisto.info(f"[COOC] Invalid entry was given to the permissions entry {var_name=}:{var_value=}.")
 
     error_entry.update({"classification": "WARNING", "error": "Permission Error"})
     # Log the permission error for security audit purposes
-    demisto.debug(f"[COOC API] Permission error detected for account {error_entry.get('account_id')}: {error_entry}")
+    demisto.debug(f"[COOC] Permission error detected for account {error_entry.get('account_id')}: {error_entry}")
 
     # Return formatted error response
     return error_entry
@@ -336,6 +336,19 @@ def get_timeout(timeout: int | str | None) -> tuple[int, int]:
             "timeout followed after a comma (for example 60,10). If a connect timeout is "
             "not specified, a default of 10 seconds will be used."
         )
+
+
+def _handler_name(handler: Callable) -> str:
+    """Return a readable name for a command handler, used in the dispatch debug logs.
+
+    Args:
+        handler: The command handler (a function, a static method, or any other callable).
+
+    Returns:
+        The qualified name of the handler (for example ``EC2.regions_describe_command``), falling back to its
+        ``repr`` for callables without one (such as mocks and ``functools.partial`` objects).
+    """
+    return getattr(handler, "__qualname__", None) or repr(handler)
 
 
 class CloudIntegration(ABC):
@@ -597,7 +610,7 @@ class CloudIntegration(ABC):
             demisto.debug(f"[COOC] Retrieved shared {self.cloud_type} credentials for all accounts")
         except Exception as e:
             error_msg = f"Failed to retrieve {self.cloud_type} credentials for connector {self.connector_id}: {str(e)}"
-            demisto.error(error_msg)
+            demisto.error(f"[COOC] {error_msg}")
             health_check_result.error(
                 HealthCheckError(
                     account_id="",
@@ -664,9 +677,12 @@ class CloudIntegration(ABC):
         """
         if registered := self.get_registered_handler():
             handler, polling = registered
+            demisto.debug(f"[COOC] {self.command}: dispatching to registered handler {_handler_name(handler)} ({polling=}).")
             client = self.get_client()
             return handler(self.args, client) if polling else handler(client, self.args)
-        return self.execute_mapped_command(self.get_mapped_handler(commands_mapping))
+        mapped_handler = self.get_mapped_handler(commands_mapping)
+        demisto.debug(f"[COOC] {self.command}: dispatching to COMMANDS_MAPPING handler {_handler_name(mapped_handler)}.")
+        return self.execute_mapped_command(mapped_handler)
 
     def execute_mapped_command(self, handler: Callable) -> Any:
         """Call an existing (``commands_mapping``) handler: ``(args, client)`` for polling commands

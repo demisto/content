@@ -4657,7 +4657,7 @@ def test_aws_error_handler_handle_client_error_unhandled_exception_debug_logging
     with pytest.raises(SystemExit):
         AWSErrorHandler.handle_client_error(client_error, "accountID")
 
-    mock_debug.assert_any_call("[AWSErrorHandler] Unhandled error: Unexpected error")
+    mock_debug.assert_any_call("[AWS] Unhandled error: Unexpected error")
 
 
 def test_delete_bucket_website_command_success(mocker):

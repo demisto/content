@@ -627,7 +627,7 @@ def test_return_multiple_permissions_error_debug_logging_format(mocker):
         return_multiple_permissions_error(error_entries)
 
     debug_call = demisto.debug.call_args[0][0]
-    assert "[COOC API]" in debug_call
+    assert "[COOC]" in debug_call
     assert "Permission error detected for account account_id" in debug_call
     assert debug_call.endswith(
         ": {'account_id': 'account_id', 'message': 'Debug test permission error', "
@@ -656,7 +656,7 @@ def test_create_permissions_error_entry_none_account_id_string_message_name(mock
 
     demisto.info.assert_called_once()
     info_call = demisto.info.call_args[0][0]
-    assert "[COOC API] Invalid entry was given to the permissions entry" in info_call
+    assert "[COOC] Invalid entry was given to the permissions entry" in info_call
     assert "account_id" in info_call
 
 
@@ -783,7 +783,7 @@ def test_create_permissions_error_entry_info_log_content_format(mocker):
     create_permissions_error_entry("", "Valid message", "valid.permission")
 
     info_call = demisto.info.call_args[0][0]
-    assert info_call == "[COOC API] Invalid entry was given to the permissions entry var_name='account_id':var_value=''."
+    assert info_call == "[COOC] Invalid entry was given to the permissions entry var_name='account_id':var_value=''."
 
 
 def test_create_permissions_error_entry_debug_log_with_na_values(mocker):
@@ -800,7 +800,7 @@ def test_create_permissions_error_entry_debug_log_with_na_values(mocker):
     create_permissions_error_entry(None, "Valid message", "")
 
     debug_call = demisto.debug.call_args[0][0]
-    assert "[COOC API] Permission error detected for account N/A:" in debug_call
+    assert "[COOC] Permission error detected for account N/A:" in debug_call
     assert "'account_id': 'N/A'" in debug_call
     assert "'name': 'N/A'" in debug_call
 
@@ -1648,6 +1648,96 @@ def test_cloud_integration_execute_command_uses_execute_mapped_command(mocker):
 
     assert integration.execute_command({"test-command": handler}) == "result"
     handler.assert_called_once_with({"key": "value"})
+
+
+def test_cloud_integration_execute_command_logs_registered_dispatch(mocker):
+    """
+    Given: A handler registered with @register for the current command.
+    When: execute_command is called.
+    Then: A debug log names the command and the registered handler, so the dispatch path is visible in the logs.
+    """
+
+    def sample_registered_handler(client, args):
+        return "registered"
+
+    integration = _make_integration(mocker, connector_id=None)
+    type(integration).register("test-command")(sample_registered_handler)
+    mock_debug = mocker.patch.object(demisto, "debug")
+
+    assert integration.execute_command({}) == "registered"
+
+    expected_message = (
+        f"[COOC] test-command: dispatching to registered handler {sample_registered_handler.__qualname__} (polling=False)."
+    )
+    mock_debug.assert_any_call(expected_message)
+
+
+def test_cloud_integration_execute_command_logs_mapped_dispatch(mocker):
+    """
+    Given: A command that is only in the commands mapping.
+    When: execute_command is called.
+    Then: A debug log names the command and the COMMANDS_MAPPING handler, and no registered-dispatch log is written.
+    """
+
+    def sample_mapped_handler(client, args):
+        return "mapped"
+
+    integration = _make_integration(mocker, connector_id=None)
+    mock_debug = mocker.patch.object(demisto, "debug")
+
+    assert integration.execute_command({"test-command": sample_mapped_handler}) == "mapped"
+
+    logged = [call.args[0] for call in mock_debug.call_args_list]
+    assert f"[COOC] test-command: dispatching to COMMANDS_MAPPING handler {sample_mapped_handler.__qualname__}." in logged
+    assert not any("registered handler" in message for message in logged)
+
+
+def test_cloud_integration_execute_command_unimplemented_logs_no_dispatch(mocker):
+    """
+    Given: A command that is neither registered nor in the commands mapping.
+    When: execute_command is called.
+    Then: NotImplementedError is raised and no dispatch log is written.
+    """
+    integration = _make_integration(mocker, connector_id=None)
+    mock_debug = mocker.patch.object(demisto, "debug")
+
+    with pytest.raises(NotImplementedError):
+        integration.execute_command({})
+
+    assert not any("dispatching to" in call.args[0] for call in mock_debug.call_args_list)
+
+
+@pytest.mark.parametrize(
+    "handler, expected",
+    [
+        (len, "len"),
+        (str.upper, "str.upper"),
+    ],
+)
+def test_handler_name_uses_qualname(handler, expected):
+    """
+    Given: Callables that have a __qualname__ (a builtin function and a method).
+    When: _handler_name is called.
+    Then: The qualified name is returned.
+    """
+    from COOCApiModule import _handler_name
+
+    assert _handler_name(handler) == expected
+
+
+def test_handler_name_falls_back_to_repr():
+    """
+    Given: A callable without a __qualname__ (a functools.partial object).
+    When: _handler_name is called.
+    Then: Its repr is returned instead of raising.
+    """
+    import functools
+
+    from COOCApiModule import _handler_name
+
+    handler = functools.partial(len)
+
+    assert _handler_name(handler) == repr(handler)
 
 
 def test_cloud_integration_execute_mapped_command_default_signature(mocker):

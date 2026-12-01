@@ -550,7 +550,7 @@ def get_permissions_from_api_function_name(api_function_name: str, error_msg: st
     permission_names = []
     for permission in API_FUNCTION_TO_PERMISSIONS[api_function_name]:
         if permission.lower() in error_msg.lower():
-            demisto.debug(f"Found missing permission via command mapping: {permission}")
+            demisto.debug(f"[Azure] Found missing permission via command mapping: {permission}")
             permission_names.append(permission)
     return permission_names
 
@@ -571,7 +571,7 @@ def get_permissions_from_required_role_permissions_list(error_msg: str) -> list:
     permissions_to_check = set(REQUIRED_ROLE_PERMISSIONS)
     for permission in permissions_to_check:
         if permission.lower() in error_msg.lower():
-            demisto.debug(f"Found missing permission via fallback search: {permission}")
+            demisto.debug(f"[Azure] Found missing permission via fallback search: {permission}")
             permission_names.append(permission)
 
     if not permission_names:
@@ -752,7 +752,7 @@ class AzureBaseClient:
         """
         error_msg = str(e).lower()
         demisto.debug(
-            f"Azure API error for {subscription_id=} {error_msg=} {resource_type} '{resource_name}': {type(e).__name__}"
+            f"[Azure] API error for {subscription_id=} {error_msg=} {resource_type} '{resource_name}': {type(e).__name__}"
         )
 
         if "404" in error_msg or "not found" in error_msg:
@@ -764,7 +764,7 @@ class AzureBaseClient:
             raise ValueError(f"{error_details} was not found. {str(e)}")
 
         elif ("403" in error_msg or "forbidden" in error_msg) or ("401" in error_msg or "unauthorized" in error_msg):
-            demisto.debug(f"Permission error, trying to find the missing permission. {e=}")
+            demisto.debug(f"[Azure] Permission error, trying to find the missing permission. {e=}")
             found_permission = []
             # If we have api_function_name, use the reverse mapping for O(1) lookup
             if api_function_name in API_FUNCTION_TO_PERMISSIONS:
@@ -775,7 +775,7 @@ class AzureBaseClient:
 
             error_entries = [{"account_id": subscription_id, "message": error_msg, "name": perm} for perm in found_permission]
 
-            demisto.debug(f"Calling return_multiple_permissions_error function with {error_entries=}")
+            demisto.debug(f"[Azure] Calling return_multiple_permissions_error function with {error_entries=}")
             return_multiple_permissions_error(error_entries)
 
         elif "400" in error_msg or "bad request" in error_msg:
@@ -808,7 +808,7 @@ class AzureBaseClient:
         if custom_headers:
             self.headers |= custom_headers
 
-        demisto.debug(f"Request headers: {self.headers}")
+        demisto.debug(f"[Azure] Request headers: {self.headers}")
 
 
 """ AUTH AND GOV HELPERS """
@@ -904,7 +904,7 @@ class AzureIntegration(CloudIntegration):
             if not token:
                 raise DemistoException("Failed to retrieve AZURE access token - token is missing from credentials")
             headers = self._bearer_headers(token)
-            demisto.debug("Using CTS.")
+            demisto.debug("[Azure] Using CTS.")
         else:
             # Marketplace path: ensure all mandatory parameters for the selected auth type are configured
             # before attempting any API call.
@@ -978,7 +978,7 @@ class AzureIntegration(CloudIntegration):
         else:
             is_gov = self.azure_ad_endpoint.rstrip("/") != DEFAULT_AZURE_AD_ENDPOINT
         if is_gov:
-            demisto.debug(f"Gov account ({self.connector_id=}, {self.azure_ad_endpoint=}); switching to Gov account.")
+            demisto.debug(f"[Azure] Gov account ({self.connector_id=}, {self.azure_ad_endpoint=}); switching to Gov account.")
             switch_to_gov_account()
 
     def run_health_check(self) -> str | CommandResults:
@@ -988,7 +988,7 @@ class AzureIntegration(CloudIntegration):
         that account (``account_id=""``) and not for the ``subscription_id`` parameter.
         """
         self.switch_to_gov_account_if_needed(account_id="")
-        demisto.debug(f"Running health check for connector ID: {self.connector_id}")
+        demisto.debug(f"[Azure] Running health check for connector ID: {self.connector_id}")
         return super().run_health_check()
 
     def health_check(self, credentials: dict, account_id: str, connector_id: str) -> HealthCheckError | None:
@@ -1018,7 +1018,7 @@ class AzureIntegration(CloudIntegration):
                 error_type=ErrorType.CONNECTIVITY_ERROR,
             )
         try:
-            demisto.debug("Using token-based credentials for health check")
+            demisto.debug("[Azure] Using token-based credentials for health check")
             self._test_connectivity(AzureBaseClient(subscription_id=account_id, headers=self._bearer_headers(token)))
         except Exception as e:
             return HealthCheckError(
