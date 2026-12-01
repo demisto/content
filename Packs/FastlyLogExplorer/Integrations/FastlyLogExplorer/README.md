@@ -26,7 +26,7 @@ See the [Fastly API authentication reference](https://www.fastly.com/documentati
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL | Default is https://api.fastly.com. | True |
+| Server URL | Default is <https://api.fastly.com>. | True |
 | API Token |  | True |
 | Service ID | The Fastly service ID whose Log Explorer records are collected. | True |
 | Use system proxy settings |  | False |

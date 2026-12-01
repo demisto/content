@@ -47,8 +47,6 @@ configuration:
   section: Collect
   hidden:
   - xsoar
-  supportedModules:
-  - xsiam
 - name: eventFetchInterval
   display: Events Fetch Interval
   defaultvalue: '1'
@@ -57,8 +55,6 @@ configuration:
   section: Collect
   hidden:
   - xsoar
-  supportedModules:
-  - xsiam
 - name: max_events_fetch
   display: The maximum number of events per fetch
   defaultvalue: '1000'
@@ -68,8 +64,6 @@ configuration:
   advanced: true
   hidden:
   - xsoar
-  supportedModules:
-  - xsiam
 script:
   commands:
   - name: fastly-log-explorer-get-events
