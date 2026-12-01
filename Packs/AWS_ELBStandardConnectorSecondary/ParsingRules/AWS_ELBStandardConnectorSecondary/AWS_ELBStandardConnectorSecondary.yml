@@ -1,0 +1,8 @@
+id: AWS_ELBStandardConnectorSecondary_ParsingRule
+name: AWS ELB Standard Connector Secondary Parsing Rule
+fromversion: 8.4.0
+tags: []
+rules: ''
+samples: ''
+supportedModules:
+- xsiam

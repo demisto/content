@@ -1,0 +1,12 @@
+{
+  "numberOfGroups": 4,
+  "groupInterval": "2w,2w,1w",
+  "releaseDate": "2026-11-01 00:00:00",
+  "useBatchLabels": true,
+  "groupOrder": [
+    "P1",
+    "P2",
+    "P3",
+    "P4"
+  ]
+}

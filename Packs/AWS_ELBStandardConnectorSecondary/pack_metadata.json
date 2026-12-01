@@ -1,0 +1,24 @@
+{
+    "name": "AWS ELB Standard Connector Secondary",
+    "description": "CIAC-19594 test pack - managed copy of the AWS ELB modeling rule with a manual original_pack_id, plus a unique parsing rule. Do not merge.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "categories": [
+        "Analytics & SIEM"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [],
+    "marketplaces": [
+        "platform"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ],
+    "managed": true,
+    "internal": true,
+    "source": "connectus"
+}

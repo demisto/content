@@ -1,0 +1,9 @@
+fromversion: 8.4.0
+id: Cisco_ASR_ModelingRule
+name: CiscoASR Modeling Rule
+rules: ''
+schema: ''
+tags: ''
+supportedModules:
+- xsiam
+original_pack_id: CiscoASR
