@@ -1737,6 +1737,36 @@ script:
       description: The comment.
       type: string
     description: Retrieves update history for a GRA alert.
+  - name: gra-search-events
+    arguments:
+    - name: expression
+      required: true
+      description: 'Search filter for events. Examples: gra.alertid=''AL-123'', gra.incidentid=''IN-10'', datasourcename=''Okta''. Prefer single quotes. Use gra. for reserved fields.'
+    - name: from_date
+      description: 'Start time (yyyy-MM-dd HH:mm:ss). Optional. Not needed with gra.alertid or gra.incidentid. Otherwise defaults to 24 hours ago if omitted.'
+    - name: to_date
+      description: 'End time (yyyy-MM-dd HH:mm:ss). Optional. Not needed with gra.alertid or gra.incidentid. Otherwise defaults to now if omitted.'
+    - name: page
+      description: Starting page number. Default is 1.
+      defaultValue: "1"
+    - name: max
+      description: Events per page (maximum 100). Default is 25.
+      defaultValue: "25"
+    - name: limit
+      description: Maximum total events to return. Default is 500.
+      defaultValue: "500"
+    - name: include_raw
+      auto: PREDEFINED
+      predefined:
+      - "true"
+      - "false"
+      description: Include raw message fields (for gra.alertid or gra.incidentid searches). Default is false.
+      defaultValue: "false"
+    outputs:
+    - contextPath: Gurucul.Event
+      description: The list of matching GRA events (fields vary by data source and expression).
+      type: Unknown
+    description: 'Search GRA events. With gra.alertid or gra.incidentid, dates are optional. For other searches, omitted dates use the last 24 hours. Prefer single quotes in expression, e.g. gra.alertid=''AL-123''.'
   dockerimage: demisto/python3:3.12.14.13053055
   isfetch: true
   subtype: python3
