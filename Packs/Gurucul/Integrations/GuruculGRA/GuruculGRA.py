@@ -2,8 +2,11 @@ import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
 """ IMPORTS """
+import re
 import traceback
+from datetime import timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import dateparser
 import urllib3
@@ -15,6 +18,11 @@ urllib3.disable_warnings()
 
 MAX_INCIDENTS_TO_FETCH = 25
 API_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+SEARCH_EVENTS_API_MAX = 100
+SEARCH_EVENTS_DEFAULT_MAX = 25
+SEARCH_EVENTS_DEFAULT_LIMIT = 500
+SEARCH_EVENTS_URL = "/v1/searchBigDataEvents"
+SEARCH_EVENTS_ALERT_OR_INCIDENT_ID = re.compile(r"\bgra\.(alertid|incidentid)\b", re.IGNORECASE)
 
 """ CLIENT CLASS """
 
@@ -33,6 +41,10 @@ class Client(BaseClient):
         except Exception:
             demisto.error("Unable to fetch command result" + traceback.format_exc())
         return incidents
+
+    def search_big_data_events(self, form_data: dict[str, Any]) -> Any:
+        """POST form-urlencoded search against /v1/searchBigDataEvents."""
+        return self._http_request(method="POST", url_suffix=SEARCH_EVENTS_URL, data=form_data)
 
     def validate_api_key(self):
         self._http_request(method="GET", url_suffix="/validate", params={})
@@ -152,6 +164,173 @@ def _analytical_api_date_range(from_date: Any, to_date: Any, gra_timezone: str =
     from_day = _analytical_api_day(from_date, gra_timezone)
     to_day = _analytical_api_day(to_date, gra_timezone)
     return from_day + " 00:00:00", to_day + " 23:59:59"
+
+
+def _extract_search_events(response: Any) -> list[dict[str, Any]]:
+    """Normalize searchBigDataEvents JSON into a list of event dicts."""
+    if isinstance(response, list):
+        return [item for item in response if isinstance(item, dict)]
+    if not isinstance(response, dict):
+        return []
+    result = response.get("Result")
+    if isinstance(result, list):
+        return [item for item in result if isinstance(item, dict)]
+    return []
+
+
+def _search_events_async_message(response: Any) -> str | None:
+    """Return a message when the API deferred results (warm/cold async)."""
+    if not isinstance(response, dict):
+        return None
+    endpoint = response.get("Request Endpoint")
+    if not endpoint:
+        return None
+    message = response.get("Message") or "Search is processing asynchronously."
+    return f"{message} Poll results via: {endpoint}"
+
+
+def _normalize_search_expression(expression: str) -> str:
+    """Convert single-quoted literals to double quotes for GRA.
+    War Room: expression="gra.alertid='AL-123'"
+    Sent to GRA: gra.alertid="AL-123"
+    """
+    out: list[str] = []
+    i = 0
+    n = len(expression)
+    while i < n:
+        ch = expression[i]
+        if ch == '"':
+            out.append(ch)
+            i += 1
+            while i < n:
+                out.append(expression[i])
+                if expression[i] == '"':
+                    i += 1
+                    break
+                i += 1
+        elif ch == "'":
+            out.append('"')
+            i += 1
+            while i < n:
+                if expression[i] == "'":
+                    out.append('"')
+                    i += 1
+                    break
+                out.append(expression[i])
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _expression_has_alert_or_incident_id(expression: str) -> bool:
+    """True when expression references gra.alertid or gra.incidentid."""
+    return bool(SEARCH_EVENTS_ALERT_OR_INCIDENT_ID.search(expression))
+
+
+def _gra_timezone_info(gra_timezone: str = "UTC") -> ZoneInfo:
+    """Return ZoneInfo for the GRA server timezone; fall back to UTC if invalid."""
+    timezone = (gra_timezone or "UTC").strip() or "UTC"
+    try:
+        return ZoneInfo(timezone)
+    except Exception:
+        demisto.debug(f'Invalid GRA server timezone "{timezone}", falling back to UTC')
+        return ZoneInfo("UTC")
+
+
+def _default_search_events_last_24h(gra_timezone: str = "UTC") -> tuple[str, str]:
+    """Return (from_date, to_date) for the last 24 hours in GRA server local wall-clock."""
+    tz = _gra_timezone_info(gra_timezone)
+    to_dt = datetime.now(tz).replace(microsecond=0, tzinfo=None)
+    from_dt = to_dt - timedelta(hours=24)
+    return from_dt.strftime(API_DATE_FORMAT), to_dt.strftime(API_DATE_FORMAT)
+
+
+def _resolve_search_events_dates(
+    expression: str, from_date: Any, to_date: Any, gra_timezone: str = "UTC"
+) -> tuple[str | None, str | None]:
+    """Resolve from/to dates for searchBigDataEvents.
+
+    - Both provided: use as-is.
+    - Both omitted + gra.alertid/gra.incidentid: omit (API auto range).
+    - Both omitted otherwise: default last 24 hours in GRA server timezone.
+    - Only one provided: error.
+    """
+    if bool(from_date) != bool(to_date):
+        raise ValueError('Provide both "from_date" and "to_date", or omit both')
+    if from_date and to_date:
+        return str(from_date), str(to_date)
+    if _expression_has_alert_or_incident_id(expression):
+        return None, None
+    return _default_search_events_last_24h(gra_timezone)
+
+
+def search_events_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Search big-data events via POST /v1/searchBigDataEvents with page aggregation."""
+    expression = args.get("expression")
+    if not expression or not str(expression).strip():
+        raise ValueError('Missing required argument "expression"')
+    expression = _normalize_search_expression(str(expression).strip())
+
+    gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
+    from_date, to_date = _resolve_search_events_dates(
+        expression, args.get("from_date"), args.get("to_date"), gra_timezone
+    )
+
+    page = arg_to_int(args.get("page"), "page") or 1
+    page_size = arg_to_int(args.get("max"), "max") or SEARCH_EVENTS_DEFAULT_MAX
+    limit = arg_to_int(args.get("limit"), "limit") or SEARCH_EVENTS_DEFAULT_LIMIT
+    include_raw = argToBoolean(args.get("include_raw", False))
+
+    if page < 1:
+        raise ValueError('"page" must be >= 1')
+    if page_size < 1:
+        raise ValueError('"max" must be >= 1')
+    if page_size > SEARCH_EVENTS_API_MAX:
+        page_size = SEARCH_EVENTS_API_MAX
+    if limit < 1:
+        raise ValueError('"limit" must be >= 1')
+
+    events: list[dict[str, Any]] = []
+    current_page = page
+    while len(events) < limit:
+        batch_size = min(page_size, limit - len(events))
+        form_data: dict[str, Any] = {
+            "expression": expression,
+            "page": str(current_page),
+            "max": str(batch_size),
+            "includeRawMessage": "true" if include_raw else "false",
+        }
+        if from_date and to_date:
+            form_data["eventFromDate"] = from_date
+            form_data["eventToDate"] = to_date
+
+        response = client.search_big_data_events(form_data)
+        async_message = _search_events_async_message(response)
+        if async_message:
+            raise DemistoException(async_message)
+
+        page_events = _extract_search_events(response)
+        if not page_events:
+            break
+        events.extend(page_events)
+        if len(page_events) < batch_size:
+            break
+        current_page += 1
+
+    readable = (
+        tableToMarkdown(f"Gurucul.Event ({len(events)})", events, removeNull=True)
+        if events
+        else "No events found."
+    )
+    return CommandResults(
+        readable_output=readable,
+        outputs_prefix="Gurucul.Event",
+        outputs_key_field="",
+        outputs=events,
+        raw_response=events,
+    )
 
 
 """ COMMAND FUNCTIONS """
@@ -659,6 +838,9 @@ def main() -> None:
         elif demisto.command() == "gra-alert-update-history":
             alert_id = arg_to_number(arguments.get("alertId"))
             fetch_records(client, "/alerts/getAlertUpdateHistory", "Gra.Alert.History", "alertId", {"alertId": alert_id})
+
+        elif demisto.command() == "gra-search-events":
+            return_results(search_events_command(client, arguments))
 
     # Log exceptions and return errors
     except Exception as e:
