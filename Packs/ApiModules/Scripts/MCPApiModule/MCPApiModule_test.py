@@ -335,6 +335,22 @@ def test_get_client_metadata_basic_functionality(mocker: MockerFixture):
     assert result["client_uri"] == "https://test-server.com"
 
 
+def test_get_client_metadata_omits_scope(mocker: MockerFixture):
+    """
+    Given: A redirect URI.
+    When: get_client_metadata is called.
+    Then: No `scope` is sent, since RFC 7591 defines it as a string and strict servers reject an empty list.
+    """
+    # given
+    mocker.patch("MCPApiModule.demisto.demistoUrls", return_value={"server": "https://test-server.com"})
+
+    # when
+    result = get_client_metadata("https://oproxy.demisto.ninja/authcode")
+
+    # then
+    assert "scope" not in result
+
+
 # --- MCP 2026-07-28 spec conformance tests (SEP-837, protocol version header) ---
 
 
@@ -746,6 +762,136 @@ async def test_discover_oauth_metadata_falls_back_to_origin_when_discovery_fails
 
     # then
     assert "issuer" not in metadata
+
+
+AUTH_SERVER_WITH_PATH = "https://descope.example.com/v1/apps/agentic/app-id/agent-id"
+
+
+def _json_response(payload: dict) -> Mock:
+    response = Mock(is_success=True)
+    response.json.return_value = payload
+    return response
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_metadata_accepts_issuer_with_path(mocker: MockerFixture):
+    """
+    Given: An authorization server whose issuer contains a path, served from the RFC 8414 path-inserted URL.
+    When: _discover_oauth_metadata is called with the issuer URL.
+    Then: The issuer is accepted and the path-inserted URL is requested first.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    payload = {"issuer": AUTH_SERVER_WITH_PATH, "token_endpoint": f"{AUTH_SERVER_WITH_PATH}/token"}
+    get = AsyncMock(return_value=_json_response(payload))
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    metadata = await handler._discover_oauth_metadata(AUTH_SERVER_WITH_PATH)
+
+    # then
+    assert metadata["issuer"] == AUTH_SERVER_WITH_PATH
+    assert get.call_args_list[0].args[0] == (
+        "https://descope.example.com/.well-known/oauth-authorization-server/v1/apps/agentic/app-id/agent-id"
+    )
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_metadata_falls_through_discovery_urls(mocker: MockerFixture):
+    """
+    Given: The first discovery URLs fail and the last one succeeds.
+    When: _discover_oauth_metadata is called.
+    Then: The successful document is used.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    failure = Mock(is_success=False)
+    success = _json_response({"issuer": AUTH_SERVER_WITH_PATH})
+    get = AsyncMock(side_effect=[failure, Exception("boom"), failure, success])
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    metadata = await handler._discover_oauth_metadata(AUTH_SERVER_WITH_PATH)
+
+    # then
+    assert metadata["issuer"] == AUTH_SERVER_WITH_PATH
+    assert get.call_count == 4
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_metadata_rejects_mismatched_issuer_for_path_issuer(mocker: MockerFixture):
+    """
+    Given: Discovery for an issuer with a path that returns metadata declaring a different issuer.
+    When: _discover_oauth_metadata is called.
+    Then: A DemistoException is raised.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    response = _json_response({"issuer": "https://descope.example.com/v1/apps/other"})
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=response))
+
+    # when / then
+    with pytest.raises(DemistoException, match="RFC 8414"):
+        await handler._discover_oauth_metadata(AUTH_SERVER_WITH_PATH)
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_uses_path_aware_url(mocker: MockerFixture):
+    """
+    Given: A resource at /mcp whose metadata is served at the path-aware well-known URL.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The authorization server from the path-aware document is returned.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    get = AsyncMock(return_value=_json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]}))
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == AUTH_SERVER_WITH_PATH
+    get.assert_called_once()
+    assert get.call_args.args[0] == "https://mcp.example.com/.well-known/oauth-protected-resource/mcp"
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_falls_back_to_origin_level_url(mocker: MockerFixture):
+    """
+    Given: The path-aware well-known URL fails but the origin-level one succeeds.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The authorization server from the origin-level document is returned.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    get = AsyncMock(side_effect=[Mock(is_success=False), _json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]})])
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == AUTH_SERVER_WITH_PATH
+    assert get.call_args.args[0] == "https://mcp.example.com/.well-known/oauth-protected-resource"
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_defaults_to_origin_when_all_fail(mocker: MockerFixture):
+    """
+    Given: Every protected resource discovery URL fails.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The origin of the base URL is returned.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=Mock(is_success=False)))
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == "https://mcp.example.com"
 
 
 def test_validate_authorization_response_skips_iss_when_discovery_produced_no_metadata():
