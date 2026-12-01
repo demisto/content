@@ -5,7 +5,7 @@ This integration was integrated and tested with versions v1 and v1alpha of the G
 
 If you are upgrading from a Google Chronicle Backstory integration, please refer to the [Migration Guide](#migration-guide) for guidance.
 
-## Configure Google SecOps on Cortex XSOAR
+## Configure Google SecOps in Cortex
 
 1. Navigate to **Settings** > **Integrations** > **Servers & Services**.
 2. Search for Google SecOps.
@@ -5919,7 +5919,7 @@ Some commands from the previous integration have been deprecated from Google API
 
 The integration has been migrated from the v1alpha to the v1 version of the Google SecOps API. The following commands and fetch incidents have no v1 equivalent and use the v1alpha API:
 
-- Fetching of IoCs as XSOAR Incidents
+- Fetching of IoCs as Cortex XSOAR Incidents
 - ***gcb-list-iocs***
 - ***gcb-ioc-details***
 - ***ip***
