@@ -357,7 +357,7 @@ class FlattenedJSON:
                 self._flatten(value, new_key)
 
         elif isinstance(obj, list):
-            if all(not isinstance(item, (dict | list)) for item in obj):
+            if all(not isinstance(item, (dict, list)) for item in obj):
                 if parent_key and (force_include or self._should_include_leaf(parent_key, obj)):
                     processed = [self._apply_sentinel(v) for v in obj]
                     self._flattened[parent_key] = ", ".join(map(str, processed))
@@ -502,7 +502,7 @@ def compose_incident_watcher_details(alert: dict, watcher_groups: list) -> tuple
     watcher_group_uid = alert.get("watcherGroupUid", None)
     # next(..., {}) rather than [...][0]: an alert can reference a group or watcher that is not in
     # the batch, and indexing an empty match raised IndexError before the guards below could run.
-    watcher_group: dict = next((wg for wg in watcher_groups if wg["uid"] == watcher_group_uid), {})
+    watcher_group: dict = next((wg for wg in watcher_groups if isinstance(wg, dict) and wg.get("uid") == watcher_group_uid), {})
     if watcher_group:
         watcher_group_description = watcher_group.get("name", "")
 
@@ -510,7 +510,7 @@ def compose_incident_watcher_details(alert: dict, watcher_groups: list) -> tuple
     watcher_uid: str = alert.get("watcherUid", "")
     if watcher_group.get("watchers", None):
         watchers: list = watcher_group.get("watchers", [])
-        watcher: dict = next((w for w in watchers if w["uid"] == watcher_uid), {})
+        watcher: dict = next((w for w in watchers if isinstance(w, dict) and w.get("uid") == watcher_uid), {})
         if watcher:
             watcher_description = watcher.get("description", "")
 
@@ -840,7 +840,7 @@ def _verity_is_blank(value: Any) -> bool:
         return True
     if isinstance(value, str):
         return len(value.strip()) == 0
-    if isinstance(value, (list | dict | set | tuple)):
+    if isinstance(value, (list, dict, set, tuple)):
         return len(value) == 0
     return False
 
@@ -1112,7 +1112,7 @@ class MalwareEventAdapter(BaseAdapter):
         block = ""
         if event_details is None:
             pass
-        elif isinstance(event_details, (dict | list)):
+        elif isinstance(event_details, (dict, list)):
             if not _verity_is_blank(event_details):
                 block = json.dumps(event_details, indent=2, sort_keys=False, default=str)
         else:
@@ -1164,7 +1164,7 @@ class MalwareIndicatorAdapter(BaseAdapter):
         block = ""
         if idata is None:
             pass
-        elif isinstance(idata, (dict | list)):
+        elif isinstance(idata, (dict, list)):
             if not _verity_is_blank(idata):
                 block = json.dumps(idata, indent=2, sort_keys=False, default=str)
         else:
@@ -1678,7 +1678,7 @@ class UnknownAlertAdapter(BaseAdapter):
     def incident_details(self) -> str:
         details = f"Source Object: {UNKNOWN_ALERT_TYPE}"
         a = self.alert
-        if isinstance(a, (dict | list)):
+        if isinstance(a, (dict, list)):
             if not _verity_is_blank(a):
                 details += "\n\n" + json.dumps(a, indent=2, sort_keys=False, default=str)
         else:

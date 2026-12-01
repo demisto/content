@@ -43,11 +43,11 @@ The integration authenticates to the Intel471 Credentials API with HTTP Basic au
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Username | HTTP Basic auth credentials for the Intel471 Credentials API — enter your API username and API key. | True |
-| Password |  | True |
+| Password | The API key used as the HTTP Basic auth password. | True |
 | Use system proxy settings | When enabled, requests are routed through the system proxy configured on the Cortex engine. | False |
 | Trust any certificate (not secure) | When enabled, SSL certificate verification is skipped. Not recommended for production use. | False |
 | Fetch incidents |  | False |
-| Incident type |  | False |
+| Incident type | The incident type to create for each fetched credential. Defaults to Intel 471 Leaked Credential, which runs the Intel 471 Leaked Credential playbook. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days) | The time to go back when performing the first fetch. | False |
 | Maximum number of incidents per fetch | The maximum number of credentials to pull per fetch. Each credential becomes one incident. | False |
 | Incidents Fetch Interval | How often \(in minutes\) the integration polls the Intel471 API for new credentials. | False |
@@ -113,6 +113,191 @@ Gets a preview of the indicators carried by the latest credentials, along with t
 | Intel471Credentials.Indicators.fields.intel471infostealerpcname | String | Hostname \(PC name\) of the machine infected by the info stealer. |
 | Intel471Credentials.Indicators.fields.intel471infostealerscreenshotpath | String | Path to the desktop screenshot captured by the info stealer. |
 | Intel471Credentials.Indicators.fields.intel471infostealerversion | String | Version identifier reported by the info stealer malware. |
+
+#### Command example
+
+```!intel471-credentials-get-indicators limit=10```
+
+#### Context Example
+
+```json
+{
+    "Intel471Credentials": {
+        "Indicators": [
+            {
+                "value": "victim@example.com",
+                "type": "Email",
+                "rawJSON": {
+                    "id": "cred--00000000-0000-0000-0000-000000000001",
+                    "last_updated_ts": "2026-06-20T10:00:00Z",
+                    "activity": {
+                        "first_seen_ts": "2026-06-01T00:00:00Z",
+                        "last_seen_ts": "2026-06-20T00:00:00Z"
+                    },
+                    "data": {
+                        "credential_login": "victim@example.com",
+                        "credential_domain": "example.com",
+                        "detection_domain": "example.com",
+                        "affiliations": [
+                            "my_employees"
+                        ],
+                        "info_stealer": {
+                            "antivirus_software": [
+                                "Defender"
+                            ],
+                            "computer_username": [
+                                "jdoe"
+                            ],
+                            "infection_ts": [
+                                "2026-06-19T12:00:00Z"
+                            ],
+                            "ip": [
+                                "1.2.3.4",
+                                "5.6.7.8"
+                            ],
+                            "isp": [
+                                "ExampleISP"
+                            ],
+                            "machine_id": [
+                                "m-1"
+                            ],
+                            "malware_family": [
+                                "lumma"
+                            ],
+                            "malware_install_path": [
+                                "C:/Users/jdoe/AppData/Roaming"
+                            ],
+                            "os": [
+                                "Windows 11"
+                            ],
+                            "pc_name": [
+                                "DESKTOP-XYZ"
+                            ],
+                            "screenshot_path": [
+                                "screens/abc.png"
+                            ],
+                            "version": [
+                                "1.2.3"
+                            ]
+                        },
+                        "password": {
+                            "strength": "weak"
+                        }
+                    }
+                },
+                "fields": {
+                    "firstseenbysource": "2026-06-01T00:00:00Z",
+                    "lastseenbysource": "2026-06-20T00:00:00Z",
+                    "trafficlightprotocol": "AMBER",
+                    "tags": [
+                        "lumma",
+                        "my_employees",
+                        "Intel471"
+                    ],
+                    "intel471infostealerantivirussoftware": "Defender",
+                    "intel471infostealercomputerusername": "jdoe",
+                    "intel471infostealerinfectiontimestamp": "2026-06-19T12:00:00Z",
+                    "intel471infostealerip": "1.2.3.4, 5.6.7.8",
+                    "intel471infostealerisp": "ExampleISP",
+                    "intel471infostealermachineid": "m-1",
+                    "intel471infostealermalwarefamily": "lumma",
+                    "intel471infostealermalwareinstallpath": "C:/Users/jdoe/AppData/Roaming",
+                    "intel471infostealeros": "Windows 11",
+                    "intel471infostealerpcname": "DESKTOP-XYZ",
+                    "intel471infostealerscreenshotpath": "screens/abc.png",
+                    "intel471infostealerversion": "1.2.3"
+                },
+                "score": 2
+            },
+            {
+                "value": "example.com",
+                "type": "Domain",
+                "rawJSON": {
+                    "id": "cred--00000000-0000-0000-0000-000000000001",
+                    "last_updated_ts": "2026-06-20T10:00:00Z",
+                    "activity": {
+                        "first_seen_ts": "2026-06-01T00:00:00Z",
+                        "last_seen_ts": "2026-06-20T00:00:00Z"
+                    },
+                    "data": {
+                        "credential_login": "victim@example.com",
+                        "credential_domain": "example.com",
+                        "detection_domain": "example.com",
+                        "affiliations": [
+                            "my_employees"
+                        ],
+                        "info_stealer": {
+                            "antivirus_software": [
+                                "Defender"
+                            ],
+                            "computer_username": [
+                                "jdoe"
+                            ],
+                            "infection_ts": [
+                                "2026-06-19T12:00:00Z"
+                            ],
+                            "ip": [
+                                "1.2.3.4",
+                                "5.6.7.8"
+                            ],
+                            "isp": [
+                                "ExampleISP"
+                            ],
+                            "machine_id": [
+                                "m-1"
+                            ],
+                            "malware_family": [
+                                "lumma"
+                            ],
+                            "malware_install_path": [
+                                "C:/Users/jdoe/AppData/Roaming"
+                            ],
+                            "os": [
+                                "Windows 11"
+                            ],
+                            "pc_name": [
+                                "DESKTOP-XYZ"
+                            ],
+                            "screenshot_path": [
+                                "screens/abc.png"
+                            ],
+                            "version": [
+                                "1.2.3"
+                            ]
+                        },
+                        "password": {
+                            "strength": "weak"
+                        }
+                    }
+                },
+                "fields": {
+                    "firstseenbysource": "2026-06-01T00:00:00Z",
+                    "lastseenbysource": "2026-06-20T00:00:00Z",
+                    "trafficlightprotocol": "AMBER",
+                    "tags": [
+                        "lumma",
+                        "my_employees",
+                        "Intel471"
+                    ]
+                },
+                "score": 2
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Indicators extracted from Intel471 Credentials
+>
+>|Value|Type|Incident|fields|
+>|---|---|---|---|
+>| victim@example.com | Email | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471<br>intel471infostealerantivirussoftware: Defender<br>intel471infostealercomputerusername: jdoe<br>intel471infostealerinfectiontimestamp: 2026-06-19T12:00:00Z<br>intel471infostealerip: 1.2.3.4, 5.6.7.8<br>intel471infostealerisp: ExampleISP<br>intel471infostealermachineid: m-1<br>intel471infostealermalwarefamily: lumma<br>intel471infostealermalwareinstallpath: C:/Users/jdoe/AppData/Roaming<br>intel471infostealeros: Windows 11<br>intel471infostealerpcname: DESKTOP-XYZ<br>intel471infostealerscreenshotpath: screens/abc.png<br>intel471infostealerversion: 1.2.3 |
+>| example.com | Domain | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
+>| 1.2.3.4 | IP | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
+>| 5.6.7.8 | IP | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
+>| DESKTOP-XYZ | Host | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
 
 ## Breaking changes from the previous version of this integration - Intel471 Credentials
 
