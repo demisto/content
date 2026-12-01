@@ -1450,7 +1450,8 @@ def test_search_alert_details_verity471_asks_for_retries_on_transient_statuses(m
 
     kwargs = http_request.call_args.kwargs
     assert kwargs["full_url"] == DETAIL_URL
-    assert kwargs["retries"] == feed.DETAIL_FETCH_RETRIES >= 1
+    assert kwargs["retries"] == feed.DETAIL_FETCH_RETRIES
+    assert feed.DETAIL_FETCH_RETRIES >= 1
     assert kwargs["backoff_factor"] == feed.DETAIL_FETCH_BACKOFF_FACTOR
     assert set(kwargs["status_list_to_retry"]) == {429, 500, 502, 503, 504}
 
