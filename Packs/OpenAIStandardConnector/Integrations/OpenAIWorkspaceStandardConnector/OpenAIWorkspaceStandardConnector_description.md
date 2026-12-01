@@ -17,7 +17,7 @@ To enable Compliance API access, email **[support@openai.com](mailto:support@ope
 
 ### Workspace ID
 
-The Compliance workspace UUID (for example, `4a4676f3-3d74-4723-b696-c93e6d01078a`). It is required to fetch Compliance events.
+The Compliance workspace UUID (for example, `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`). It is required to fetch Compliance events.
 
 Compliance events are ingested into the `openai_chatgpt_compliance_raw` dataset. The Compliance API base URL is `https://api.chatgpt.com`.
 
