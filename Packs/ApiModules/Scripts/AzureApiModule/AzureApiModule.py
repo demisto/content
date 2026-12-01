@@ -247,6 +247,9 @@ API_FUNCTION_TO_PERMISSIONS = {
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
         "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
     ],
+    "dns_zones_list": ["Microsoft.Network/dnszones/read"],
+    "dns_cname_record_set_get": ["Microsoft.Network/dnszones/CNAME/read"],
+    "dns_cname_record_set_delete": ["Microsoft.Network/dnszones/CNAME/delete"],
 }
 
 REQUIRED_ROLE_PERMISSIONS = [
@@ -363,6 +366,9 @@ REQUIRED_ROLE_PERMISSIONS = [
     "Microsoft.Sql/servers/firewallRules/read",
     "Microsoft.Sql/servers/firewallRules/write",
     "Microsoft.Sql/servers/firewallRules/delete",
+    "Microsoft.Network/dnszones/read",
+    "Microsoft.Network/dnszones/CNAME/read",
+    "Microsoft.Network/dnszones/CNAME/delete",
 ]
 
 PREFIX_URL_AZURE = "https://management.azure.com/subscriptions/"
@@ -490,6 +496,7 @@ SERVICE_PREFIX_MAP: dict[str, AzureServices] = {
     "network": AzureServices.NETWORK,
     "application": AzureServices.NETWORK,  # azure-application-gateway-waf-...
     "front": AzureServices.NETWORK,  # azure-front-door-...
+    "dns": AzureServices.NETWORK,
     "compute": AzureServices.COMPUTE,
     "vm": AzureServices.COMPUTE,
     "disk": AzureServices.COMPUTE,
@@ -690,6 +697,7 @@ class AzureBaseClient:
         resp_type: str = "json",
         json_data: dict | None = None,
         data: dict | bytes | None = None,
+        headers: dict[str, str] | None = None,
     ) -> requests.Response | dict[str, Any]:
         if not params:
             params = {}
@@ -713,14 +721,20 @@ class AzureBaseClient:
                 json_data=json_data,
                 params=params,
                 resp_type=resp_type,
-                headers=self.headers,
+                headers=self.headers | (headers or {}),
                 ok_codes=(200, 201, 202, 204, 206),
                 proxies=proxies,
                 data=data,
             )
 
         return self.ms_client.http_request(
-            method=method, url_suffix=url_suffix, full_url=full_url, json_data=json_data, params=params, resp_type=resp_type
+            method=method,
+            url_suffix=url_suffix,
+            full_url=full_url,
+            json_data=json_data,
+            params=params,
+            resp_type=resp_type,
+            headers=headers,
         )
 
     def handle_azure_error(
