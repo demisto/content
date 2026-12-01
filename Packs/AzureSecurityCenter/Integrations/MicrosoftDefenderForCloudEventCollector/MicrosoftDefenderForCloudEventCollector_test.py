@@ -10,7 +10,9 @@ from MicrosoftDefenderForCloudEventCollector import (
     find_next_run,
     get_events,
     handle_last_run,
+    validate_auth_params,
 )
+from CommonServerPython import DemistoException
 
 ALERTS_API_RAW = "test_data/ListAlerts.json"
 ALERTS_TO_SORT = "test_data/AlertsToSort.json"
@@ -341,3 +343,46 @@ def test_handle_last_run(last_run, expected_res, mocker):
     """
     mocker.patch.object(demisto, "getLastRun", return_value=last_run)
     assert handle_last_run("fake_first_fetch_time") == expected_res
+
+
+@pytest.mark.parametrize(
+    "enc_key, certificate_thumbprint, private_key",
+    [
+        ("secret", None, None),
+        ("secret", "thumbprint", "private_key"),
+        (None, "thumbprint", "private_key"),
+        ("", "thumbprint", "private_key"),
+    ],
+)
+def test_validate_auth_params_valid(enc_key, certificate_thumbprint, private_key):
+    """
+    Given:
+        - A Client Secret only, a certificate only (no Client Secret), or both.
+    When:
+        - Validating the authentication parameters.
+    Then:
+        - No exception is raised, so certificate-only authentication is allowed.
+    """
+    validate_auth_params(enc_key, certificate_thumbprint, private_key)
+
+
+@pytest.mark.parametrize(
+    "enc_key, certificate_thumbprint, private_key",
+    [
+        (None, None, None),
+        ("", "", ""),
+        (None, "thumbprint", None),
+        (None, None, "private_key"),
+    ],
+)
+def test_validate_auth_params_invalid(enc_key, certificate_thumbprint, private_key):
+    """
+    Given:
+        - No Client Secret and an incomplete certificate (missing thumbprint and/or private key).
+    When:
+        - Validating the authentication parameters.
+    Then:
+        - A DemistoException is raised.
+    """
+    with pytest.raises(DemistoException, match="must be provided"):
+        validate_auth_params(enc_key, certificate_thumbprint, private_key)

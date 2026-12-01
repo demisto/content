@@ -29,11 +29,11 @@ configuration:
   additionalinfo: Microsoft Defender for Cloud Tenant ID
 - displaypassword: Client Secret
   name: enc_key
-  required: true
+  required: false
   hiddenusername: true
   type: 9
   section: Connect
-  additionalinfo: Microsoft Defender for Cloud Client Secret
+  additionalinfo: Microsoft Defender for Cloud Client Secret. Required unless you authenticate with a Certificate Thumbprint and Private Key.
 - displaypassword: Certificate Thumbprint
   name: certificate_thumbprint
   hiddenusername: true
