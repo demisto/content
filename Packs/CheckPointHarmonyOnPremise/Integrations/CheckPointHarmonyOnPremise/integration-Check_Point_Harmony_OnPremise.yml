@@ -1,0 +1,513 @@
+category: Utilities
+commonfields:
+  id: Check Point Harmony OnPremise
+  version: -1
+configuration:
+- display: Fetch incidents
+  name: isFetch
+  required: false
+  section: Collect
+  type: 8
+- advanced: true
+  display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  section: Connect
+  type: 8
+- advanced: true
+  display: Use system proxy settings
+  name: proxy
+  required: false
+  section: Connect
+  type: 8
+- display: Fetch indicators
+  name: feed
+  required: false
+  type: 8
+- display: Harmony Server (IP / FQDN)
+  name: host
+  required: true
+  type: 0
+- display: ""
+  name: credentials
+  required: true
+  type: 9
+- defaultvalue: "1"
+  display: Incidents Fetch Interval
+  name: incidentFetchInterval
+  required: false
+  type: 19
+contentitemexportablefields:
+  contentitemfields:
+    definitionid: ""
+    fromServerVersion: ""
+    isoverridable: false
+    itemVersion: ""
+    packID: ed2092ea-be99-45a5-8d89-8c9ab41b2797
+    packName: Check Point Harmony OnPremise Contribution Pack
+    prevname: ""
+    propagationLabels: []
+    toServerVersion: ""
+description: The built in integration from Cortex XSOAR just support Check Point Harmony
+  integration with in Infinity Portal. This is for push IoC at Check Point Harmony
+  OnPremise.
+detaileddescription: |-
+  ### Custom Integration (BYOI)
+  #### Integration Author: Antonia Faruq
+  No vendor support is provided. This integration uses the Harmony management console's internal web API, so a Harmony upgrade may change endpoints or payloads.
+  ***
+  ## Check Point Harmony Endpoint (On-Prem)
+  - This section explains how to configure the instance in Cortex XSOAR:
+  - **Harmony Server**: IP or FQDN of the Harmony management server (`https://` is added automatically).
+  - **Credentials**: Harmony username and password.
+  - **Trust any certificate**: usually required for on-prem self-signed certificates.
+  - **Front bundle / Branch name** (optional): default `20648489` / `master`. Change only if login fails after a Harmony upgrade.
+  - Turn off **Fetches incidents**, **Fetches indicators** and **Can fetch samples**. They are not supported.
+  - Click **Test** to verify login.
+
+  ### Commands
+  - `checkpoint-harmony-login`: returns the session ID and token (cached, auto-renewed, valid about 6 minutes).
+  - `checkpoint-harmony-ioc-search`: searches IOCs by `ioc_type` and `ioc_value`.
+  - `checkpoint-harmony-ioc-add`: adds IOCs (`MD5`, `SHA1`, `IP`, `URL`, `Domain`). Accepts comma-separated values of one type, skips existing IOCs and confirms the result (`ADDED`, `SUBMITTED` or `EXIST`).
+
+  No token or session ID input is needed in playbooks. The integration handles login automatically.
+
+  ---
+  Notes: IOCs are created only (no update or delete). `SHA256` has not been verified on this server.
+display: Check Point Harmony OnPremise
+image: data:image/png;base64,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
+name: Check Point Harmony OnPremise
+script:
+  commands:
+  - arguments:
+    - defaultValue: "false"
+      description: (default false, predefined true/false)
+      name: force_new
+    name: checkpoint-harmony-login
+    outputs:
+    - description: Should be Hello **something** here.
+      type: String
+  - arguments:
+    - auto: PREDEFINED
+      name: ioc_type
+      predefined:
+      - MD5
+      - SHA1
+      - IP
+      - URL
+      - Domain
+    - name: ioc_value
+    - defaultValue: "true"
+      name: exact_match
+    name: checkpoint-harmony-ioc-search
+  - arguments:
+    - auto: PREDEFINED
+      name: ioc_type
+      predefined:
+      - MD5
+      - SHA1
+      - IP
+      - URL
+      - Domain
+    - name: ioc_value
+    - defaultValue: Pushed from Cortex XSOAR
+      name: comment
+    - defaultValue: "false"
+      name: skip_check
+    - name: session_id
+      required: true
+    name: checkpoint-harmony-ioc-add
+  dockerimage: demisto/python3:3.12.13.10116658
+  feed: true
+  isFetchSamples: true
+  isfetch: true
+  runonce: false
+  script: |-
+    import json
+    import re
+    import time
+    import traceback
+    import uuid
+    from datetime import datetime, timedelta, timezone
+
+    """ CONSTANTS """
+    FRONT_VERSION = "2602.2.0"
+    DEFAULT_FRONT_BUNDLE = "20648489"
+    DEFAULT_BRANCH = "master"
+    TOKEN_REFRESH_MARGIN_MS = 30000
+
+    LOGIN_PATH = "/webmgmt/api/v2/session/v1/login"
+    GRAPHQL_PATH = "/webmgmt/graphql/"
+
+    # iocType value di filter GraphQL Harmony
+    IOC_TYPES = {
+        "MD5": "MD5",
+        "SHA1": "SHA1",
+        "IP": "IP",
+        "URL": "URL",
+        "DOMAIN": "Domain",  # case-sensitive di sisi Harmony
+    }
+
+    # Query CHECK (hasil capture getIocsPageable)
+    CHECK_OPERATION = "getIocsPageable"
+    CHECK_QUERY = (
+        "query getIocsPageable($filter: String, $page: Int, $size: Int, $sort: [SortInput]) {\n"
+        "  getIocsPageable(filter: $filter, page: $page, size: $size, sort: $sort) {\n"
+        "    content {\n      id\n      type\n      value\n      modifiedOn\n      comment\n      __typename\n    }\n"
+        "    total\n    __typename\n  }\n}"
+    )
+
+    # Mutation SAVE (hasil capture saveIocChangesJob)
+    SAVE_OPERATION = "saveIocChangesJob"
+    SAVE_QUERY = "mutation saveIocChangesJob($changes: IocChangesInput) {\n  saveIocChangesJob(changes: $changes)\n}"
+
+    # Verifikasi setelah save (job di server berjalan async)
+    VERIFY_RETRIES = 3
+    VERIFY_DELAY_SECONDS = 2
+
+
+    """ ERRORS """
+
+
+    class HarmonyHTTPError(Exception):
+        def __init__(self, status_code: int, message: str):
+            super().__init__(message)
+            self.status_code = status_code
+
+
+    def raw_error_handler(res):
+        raise HarmonyHTTPError(res.status_code, f"HTTP {res.status_code} {res.reason}: {res.text}")
+
+
+    """ CLIENT CLASS """
+
+
+    class Client(BaseClient):
+        def __init__(self, host: str, username: str, password: str, front_bundle: str, branch_name: str, verify: bool, proxy: bool):
+            super().__init__(base_url=f"https://{host}", verify=verify, proxy=proxy)
+            self.host = host
+            self.username = username
+            self.password = password
+            self.front_bundle = front_bundle
+            self.branch_name = branch_name
+
+        def build_headers(self, request_id: str, session_id: str, token: str = "") -> dict:
+            headers = {
+                "Accept": "*/*",
+                "Content-Type": "application/json",
+                "Origin": f"https://{self.host}",
+                "Referer": f"https://{self.host}/endpoint/",
+                "x-app-name": "epsPlatform",
+                "x-mgmt-front-version": FRONT_VERSION,
+                "x-mgmt-request-id": request_id,
+                "x-mgmt-session-id": session_id,
+            }
+            if token:
+                headers["token"] = token
+            return headers
+
+        def login(self) -> dict:
+            # Session ID dibuat di sisi client (UUID), server hanya mengembalikan token.
+            session_id = str(uuid.uuid4())
+            request_id = str(uuid.uuid4())
+
+            headers = self.build_headers(request_id, session_id)
+            headers["x-mgmt-operation"] = "login"
+            headers["x-mgmt-portal-job"] = "true"
+
+            data = self._http_request(
+                method="POST",
+                url_suffix=LOGIN_PATH,
+                params={"operationName": "login", "requestId": f"{request_id}-1"},
+                headers=headers,
+                json_data={
+                    "type": "PREMISE",
+                    "branchName": self.branch_name,
+                    "frontBundle": self.front_bundle,
+                    "user": self.username,
+                    "password": self.password,
+                },
+                error_handler=raw_error_handler,
+                retries=3,
+                status_list_to_retry=[502, 503, 504],
+                backoff_factor=1,
+            )
+
+            details = data["loginDetails"]
+            server_info = details.get("serverVersionInfo") or {}
+
+            return {
+                "host": self.host,
+                "token": details["token"],
+                "session_id": session_id,
+                "expires_ms": int(details["expirationUtcEpoch"]),
+                "server_version": server_info.get("majorVersion", ""),
+                "is_read_only": details.get("isReadOnly"),
+            }
+
+        def graphql(self, auth: dict, operation: str, query: str, variables: dict) -> dict:
+            request_id = str(uuid.uuid4())
+
+            return self._http_request(
+                method="POST",
+                url_suffix=GRAPHQL_PATH,
+                params={"operationName": operation, "requestId": f"{request_id}-1"},
+                headers=self.build_headers(request_id, auth["session_id"], auth["token"]),
+                json_data={"operationName": operation, "variables": variables, "query": query},
+                error_handler=raw_error_handler,
+                retries=3,
+                status_list_to_retry=[502, 503, 504],
+                backoff_factor=1,
+            )
+
+
+    """ HELPER FUNCTIONS """
+
+
+    def get_auth(client: Client, force: bool = False) -> dict:
+        """Pakai token cache di integration context, login ulang kalau hampir/sudah expired."""
+        ctx = demisto.getIntegrationContext() or {}
+        now_ms = int(time.time() * 1000)
+
+        if (
+            not force
+            and ctx.get("token")
+            and ctx.get("host") == client.host
+            and int(ctx.get("expires_ms", 0)) - now_ms > TOKEN_REFRESH_MARGIN_MS
+        ):
+            return ctx
+
+        auth = client.login()
+        demisto.setIntegrationContext(auth)
+        return auth
+
+
+    def graphql_call(client: Client, operation: str, query: str, variables: dict) -> dict:
+        for attempt in (1, 2):
+            auth = get_auth(client, force=(attempt == 2))
+
+            try:
+                data = client.graphql(auth, operation, query, variables)
+            except HarmonyHTTPError as e:
+                # Token ditolak -> login ulang sekali, lalu coba lagi
+                if e.status_code in (401, 403) and attempt == 1:
+                    continue
+                raise
+
+            if data.get("errors"):
+                raise Exception(json.dumps(data["errors"]))
+
+            return data
+
+        return {}
+
+
+    def normalize(ioc_type: str, value: str) -> str:
+        value = value.strip()
+        if ioc_type in ("MD5", "SHA1", "DOMAIN"):
+            value = value.lower()
+        return value
+
+
+    def expiry_info(expires_ms: int) -> dict:
+        """Waktu expired dalam UTC, WIB (UTC+7) dan sisa waktu dari sekarang."""
+        wib = timezone(timedelta(hours=7))
+        remaining = max(0, (expires_ms - int(time.time() * 1000)) // 1000)
+        expires_dt = datetime.fromtimestamp(expires_ms / 1000, tz=timezone.utc)
+
+        return {
+            "ExpiresAt": expires_dt.strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "ExpiresAtWIB": expires_dt.astimezone(wib).strftime("%Y-%m-%d %H:%M:%S WIB"),
+            "ExpiresIn": f"{remaining // 60}m {remaining % 60}s",
+            "ExpiresInSeconds": remaining,
+        }
+
+
+    def now_iso() -> str:
+        dt = datetime.now(timezone.utc)
+        return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+
+
+    def save_iocs(client: Client, ioc_type: str, values: list, comment: str) -> str:
+        """Create banyak IOC (satu tipe) dalam satu saveIocChangesJob. Return job id."""
+        changes = {
+            "create": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "type": IOC_TYPES[ioc_type],
+                    "value": value,
+                    "comment": comment,
+                    "modifiedOn": now_iso(),
+                }
+                for value in values
+            ],
+            "update": [],
+            "delete": {"isDeleteAll": False, "filter": ""},
+        }
+
+        data = graphql_call(client, SAVE_OPERATION, SAVE_QUERY, {"changes": changes})
+        return data["data"]["saveIocChangesJob"]
+
+
+    def search_iocs(client: Client, ioc_type: str, value: str) -> list:
+        data = graphql_call(
+            client,
+            CHECK_OPERATION,
+            CHECK_QUERY,
+            {"filter": f"iocValue~{value} && iocType:{IOC_TYPES[ioc_type]}"},
+        )
+        return (data.get("data", {}).get("getIocsPageable") or {}).get("content") or []
+
+
+    def exact_matches(items: list, value: str) -> list:
+        # Operator "~" itu contains, jadi hasil dicek exact match.
+        return [i for i in items if str(i.get("value", "")).strip().lower() == value.lower()]
+
+
+    """ COMMAND FUNCTIONS """
+
+
+    def login_command(client: Client, args: dict) -> CommandResults:
+        auth = get_auth(client, force=argToBoolean(args.get("force_new", "false")))
+
+        outputs = {
+            "Host": auth["host"],
+            "SessionID": auth["session_id"],
+            "Token": auth["token"],
+            **expiry_info(auth["expires_ms"]),
+            "ExpiresAtEpochMs": auth["expires_ms"],
+            "ServerVersion": auth.get("server_version", ""),
+            "IsReadOnly": auth.get("is_read_only"),
+        }
+
+        # Epoch cuma ada di context, tidak ditampilkan di tabel
+        readable = {k: v for k, v in outputs.items() if k not in ("ExpiresAtEpochMs", "ExpiresInSeconds")}
+
+        return CommandResults(
+            readable_output=tableToMarkdown("Harmony Endpoint Session", readable),
+            outputs_prefix="CheckpointHarmony.Auth",
+            outputs_key_field="Host",
+            outputs=outputs,
+        )
+
+
+    def ioc_search_command(client: Client, args: dict) -> CommandResults:
+        ioc_type = args["ioc_type"].strip().upper()
+        value = normalize(ioc_type, args["ioc_value"])
+        exact = argToBoolean(args.get("exact_match", "true"))
+
+        items = search_iocs(client, ioc_type, value)
+        if exact:
+            items = exact_matches(items, value)
+
+        outputs = [
+            {
+                "Id": i.get("id"),
+                "Type": i.get("type"),
+                "Value": i.get("value"),
+                "ModifiedOn": i.get("modifiedOn"),
+                "Comment": i.get("comment"),
+            }
+            for i in items
+        ]
+
+        return CommandResults(
+            readable_output=tableToMarkdown("Harmony IOC Search", outputs, removeNull=True),
+            outputs_prefix="CheckpointHarmony.IOC",
+            outputs_key_field="Id",
+            outputs=outputs,
+            raw_response=items,
+        )
+
+
+    def ioc_add_command(client: Client, args: dict) -> CommandResults:
+        ioc_type = args["ioc_type"].strip().upper()
+        values = list(dict.fromkeys(normalize(ioc_type, v) for v in argToList(args["ioc_value"])))
+        comment = args.get("comment") or "Pushed from Cortex XSOAR"
+        skip_check = argToBoolean(args.get("skip_check", "false"))
+        verify = argToBoolean(args.get("verify", "true"))
+
+        rows = []
+        new_values = []
+
+        for value in values:
+            if not skip_check and exact_matches(search_iocs(client, ioc_type, value), value):
+                rows.append({"Type": IOC_TYPES[ioc_type], "Value": value, "Status": "EXIST", "JobId": ""})
+            else:
+                new_values.append(value)
+
+        if new_values:
+            job_id = save_iocs(client, ioc_type, new_values, comment)
+            pending = set(new_values)
+
+            if verify:
+                for _ in range(VERIFY_RETRIES):
+                    time.sleep(VERIFY_DELAY_SECONDS)
+                    pending = {v for v in pending if not exact_matches(search_iocs(client, ioc_type, v), v)}
+                    if not pending:
+                        break
+
+            for value in new_values:
+                status = "ADDED" if verify and value not in pending else "SUBMITTED"
+                rows.append({"Type": IOC_TYPES[ioc_type], "Value": value, "Status": status, "JobId": job_id})
+
+        return CommandResults(
+            readable_output=tableToMarkdown("Harmony IOC Add", rows),
+            outputs_prefix="CheckpointHarmony.IOCResult",
+            outputs_key_field="Value",
+            outputs=rows,
+        )
+
+
+    """ MAIN FUNCTION """
+
+
+    def main() -> None:
+        params = demisto.params()
+        args = demisto.args()
+        command = demisto.command()
+
+        try:
+            credentials = params.get("credentials") or {}
+            host = re.sub(r"^https?://", "", params["host"].strip()).rstrip("/")
+
+            client = Client(
+                host=host,
+                username=credentials.get("identifier"),
+                password=credentials.get("password"),
+                front_bundle=params.get("front_bundle") or DEFAULT_FRONT_BUNDLE,
+                branch_name=params.get("branch_name") or DEFAULT_BRANCH,
+                verify=not params.get("insecure", False),
+                proxy=params.get("proxy", False),
+            )
+
+            demisto.debug(f"Command being called is {command}")
+
+            if command == "test-module":
+                get_auth(client, force=True)
+                return_results("ok")
+
+            elif command == "checkpoint-harmony-login":
+                return_results(login_command(client, args))
+
+            elif command == "checkpoint-harmony-ioc-search":
+                return_results(ioc_search_command(client, args))
+
+            elif command == "checkpoint-harmony-ioc-add":
+                return_results(ioc_add_command(client, args))
+
+            else:
+                raise NotImplementedError(command)
+
+        except Exception:
+            return_error(traceback.format_exc())
+
+
+    if __name__ in ("__main__", "__builtin__", "builtins"):
+        main()
+  subtype: python3
+  type: python
+sectionorder:
+- Connect
+- Collect
+sourcemoduleid: Checkpoint Harmony OnPremise

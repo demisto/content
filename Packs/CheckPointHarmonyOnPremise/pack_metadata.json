@@ -1,0 +1,21 @@
+{
+    "name": "Check Point Harmony OnPremise",
+    "description": "### Custom Integration (BYOI)\n#### Integration Author: Antonia Faruq\nNo vendor support is provided. This integration uses the Harmony management console's internal web API, so a Harmony upgrade may change endpoints or payloads.\n***\n## Check Point Harmony Endpoint (On-Prem)\n- This section explains how to configure the instance in Cortex XSOAR:\n- **Harmony Server**: IP or FQDN of the Harmony management server (`https://` is added automatically).\n- **Credentials**: Harmony username and password.\n- **Trust any certificate**: usually required for on-prem self-signed certificates.\n- **Front bundle / Branch name** (optional): default `20648489` / `master`. Change only if login fails after a Harmony upgrade.\n- Turn off **Fetches incidents**, **Fetches indicators** and **Can fetch samples**. They are not supported.\n- Click **Test** to verify login.\n\n### Commands\n- `checkpoint-harmony-login`: returns the session ID and token (cached, auto-renewed, valid about 6 minutes).\n- `checkpoint-harmony-ioc-search`: searches IOCs by `ioc_type` and `ioc_value`.\n- `checkpoint-harmony-ioc-add`: adds IOCs (`MD5`, `SHA1`, `IP`, `URL`, `Domain`). Accepts comma-separated values of one type, skips existing IOCs and confirms the result (`ADDED`, `SUBMITTED` or `EXIST`).\n\nNo token or session ID input is needed in playbooks. The integration handles login automatically.\n\n---\nNotes: IOCs are created only (no update or delete). `SHA256` has not been verified on this server.",
+    "support": "community",
+    "currentVersion": "1.0.0",
+    "author": "Kulisiber",
+    "url": "",
+    "email": "",
+    "created": "2026-12-01T08:45:42Z",
+    "categories": [],
+    "tags": [],
+    "useCases": [],
+    "keywords": [],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2"
+    ],
+    "githubUser": [
+        "Kyuusack"
+    ]
+}

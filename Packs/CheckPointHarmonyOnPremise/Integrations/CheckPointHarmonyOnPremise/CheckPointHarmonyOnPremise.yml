@@ -1,0 +1,105 @@
+category: Utilities
+commonfields:
+  id: Check Point Harmony OnPremise
+  version: -1
+configuration:
+- display: Fetch incidents
+  name: isFetch
+  required: false
+  section: Collect
+  type: 8
+- advanced: true
+  display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  section: Connect
+  type: 8
+- advanced: true
+  display: Use system proxy settings
+  name: proxy
+  required: false
+  section: Connect
+  type: 8
+- display: Fetch indicators
+  name: feed
+  required: false
+  type: 8
+- display: Harmony Server (IP / FQDN)
+  name: host
+  required: true
+  type: 0
+- display: ''
+  name: credentials
+  required: true
+  type: 9
+- defaultvalue: '1'
+  display: Incidents Fetch Interval
+  name: incidentFetchInterval
+  required: false
+  type: 19
+contentitemexportablefields:
+  contentitemfields:
+    definitionid: ''
+    fromServerVersion: ''
+    isoverridable: false
+    itemVersion: ''
+    packID: ed2092ea-be99-45a5-8d89-8c9ab41b2797
+    packName: Check Point Harmony OnPremise Contribution Pack
+    prevname: ''
+    propagationLabels: []
+    toServerVersion: ''
+description: The built in integration from Cortex XSOAR just support Check Point Harmony integration with in Infinity Portal. This is for push IoC at Check Point Harmony OnPremise.
+display: Check Point Harmony OnPremise
+name: Check Point Harmony OnPremise
+script:
+  commands:
+  - arguments:
+    - defaultValue: 'false'
+      description: (default false, predefined true/false)
+      name: force_new
+    name: checkpoint-harmony-login
+    outputs:
+    - description: Should be Hello **something** here.
+      type: String
+  - arguments:
+    - auto: PREDEFINED
+      name: ioc_type
+      predefined:
+      - MD5
+      - SHA1
+      - IP
+      - URL
+      - Domain
+    - name: ioc_value
+    - defaultValue: 'true'
+      name: exact_match
+    name: checkpoint-harmony-ioc-search
+  - arguments:
+    - auto: PREDEFINED
+      name: ioc_type
+      predefined:
+      - MD5
+      - SHA1
+      - IP
+      - URL
+      - Domain
+    - name: ioc_value
+    - defaultValue: Pushed from Cortex XSOAR
+      name: comment
+    - defaultValue: 'false'
+      name: skip_check
+    - name: session_id
+      required: true
+    name: checkpoint-harmony-ioc-add
+  dockerimage: demisto/python3:3.12.13.10116658
+  feed: true
+  isFetchSamples: true
+  isfetch: true
+  runonce: false
+  script: ''
+  subtype: python3
+  type: python
+sectionorder:
+- Connect
+- Collect
+sourcemoduleid: Checkpoint Harmony OnPremise
