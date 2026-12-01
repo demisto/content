@@ -30,6 +30,7 @@ GET_ONBOARDING_CONNECTORS = "/onboarding/connectors"
 class HealthStatus(str):
     ERROR = "ERROR"
     WARNING = "WARNING"
+    SUCCESS = "SUCCESS"
     OK = "ok"
 
 
@@ -39,49 +40,76 @@ class ErrorType(str):
     INTERNAL_ERROR = "Internal Error"
 
 
+class Capability(str):
+    AUTOMATION = "AUTOMATION"
+    CSPM_REMEDIATION = "CSPM"
+
+
 class HealthCheckError:
-    def __init__(self, account_id: str, connector_id: str, message: str, error_type: str):
+    def __init__(
+        self,
+        account_id: str,
+        connector_id: str,
+        message: str,
+        error_type: str,
+        capability: str = Capability.AUTOMATION,
+        name: str = "",
+    ):
         self.account_id = account_id
         self.connector_id = connector_id
         self.message = message
         self.error_type = error_type
+        self.capability = capability
+        # The raw name of the missing permission (e.g. storage.buckets.list), reported for permission errors.
+        self.name = name
         # Determine classification based on error type
         self.classification = HealthStatus.WARNING if self.error_type == ErrorType.PERMISSION_ERROR else HealthStatus.ERROR
 
     def to_dict(self) -> dict:
-        return {
+        error_dict = {
             "account_id": self.account_id,
             "connector_id": self.connector_id,
             "message": self.message,
             "error": self.error_type,
             "classification": self.classification,
+            "capability": self.capability,
         }
+        if self.name:
+            error_dict["name"] = self.name
+        return error_dict
 
 
 class HealthCheck:
     """Health check results container for cloud connector."""
 
-    def __init__(self, connector_id: str):
+    def __init__(self, connector_id: str, capability: str = Capability.AUTOMATION):
         self.errors: list[HealthCheckError] = []
         self.connector_id = connector_id
+        self.capability = capability
 
     def error(self, error: HealthCheckError | list[HealthCheckError]) -> None:
         """Adds a health check error or list of errors to the results.
 
+        Each added error is stamped with the capability of the health check (AUTOMATION or CSPM).
+
         Args:
             error (HealthCheckError | list[HealthCheckError]): The error(s) to add to the results.
         """
-        if isinstance(error, list):
-            self.errors.extend(error)
-        else:
-            self.errors.append(error)
+        errors = error if isinstance(error, list) else [error]
+        for health_check_error in errors:
+            health_check_error.capability = self.capability
+        self.errors.extend(errors)
 
-    def summarize(self) -> CommandResults | str:
+    def summarize(self, account_id: str = "") -> CommandResults:
         """Summarizes the health check results by calculating severity based on error classifications.
 
+        Args:
+            account_id (str): The account the health check ran against, reported on the success entry.
+
         Returns:
-            CommandResults | str:
-                - If errors exist: CommandResults object with severity level and error details, otherwise "ok".
+            CommandResults:
+                - If errors exist: CommandResults object with severity level and error details.
+                - Otherwise: a note entry with a single SUCCESS classification dictionary.
         """
 
         def _calculate_severity() -> int:
@@ -91,7 +119,13 @@ class HealthCheck:
             return EntryType.ERROR if HealthStatus.ERROR in [error.classification for error in self.errors] else EntryType.WARNING
 
         if not self.errors:
-            return HealthStatus.OK
+            success_entry = {
+                "account_id": account_id,
+                "connector_id": self.connector_id,
+                "classification": HealthStatus.SUCCESS,
+                "capability": self.capability,
+            }
+            return CommandResults(entry_type=EntryType.NOTE, content_format=EntryFormat.JSON, raw_response=[success_entry])
 
         error_list = [error.to_dict() for error in self.errors]
         return CommandResults(entry_type=_calculate_severity(), content_format=EntryFormat.JSON, raw_response=error_list)
@@ -252,9 +286,44 @@ def _check_account(
         )
 
 
+def get_is_all_commands_allowed() -> bool:
+    """Determines whether the current user may run all commands, based on the capabilities selected for the connector.
+
+    The capabilities are read from the ``metadata`` of the ``CloudIntegrationInfo`` in the calling context.
+    Their values may be booleans or string representations of booleans.
+    Only a connector with the CSPM Remediation capability selected and the Automation capability not selected
+    is restricted to the CSPM Remediation permission set.
+
+    Returns:
+        bool: False if only the CSPM Remediation capability is selected, otherwise True.
+    """
+    capabilities = (demisto.callingContext.get("context", {}).get("CloudIntegrationInfo") or {}).get("metadata") or {}
+    is_automation = str(capabilities.get("automation")).lower() == "true"
+    is_cspm_remediation = str(capabilities.get("cspm_remediation")).lower() == "true"
+    demisto.debug(f"[COOC API] Connector capabilities: {is_automation=}, {is_cspm_remediation=}")
+    return is_automation or not is_cspm_remediation
+
+
+def get_health_check_capability(is_all_commands_allowed: bool) -> str:
+    """Returns the health check capability matching the permission set granted to the account.
+
+    Args:
+        is_all_commands_allowed (bool): True if the account is granted full permissions,
+            False if it is granted only the CSPM Remediation permission set.
+
+    Returns:
+        str: ``Capability.AUTOMATION`` for full permissions,
+            ``Capability.CSPM_REMEDIATION`` for the CSPM Remediation permission set.
+    """
+    return Capability.AUTOMATION if is_all_commands_allowed else Capability.CSPM_REMEDIATION
+
+
 def run_health_check_for_accounts(
-    connector_id: str, cloud_type: str, health_check_func: Callable[[dict, str, str], Any]
-) -> str | CommandResults:
+    connector_id: str,
+    cloud_type: str,
+    health_check_func: Callable[[dict, str, str], Any],
+    capability: str = Capability.AUTOMATION,
+) -> CommandResults:
     """Runs a health check function for each account associated with a connector sequentially.
 
     Args:
@@ -263,19 +332,23 @@ def run_health_check_for_accounts(
         health_check_func (callable): Function that implements the health check.
                                         Should accept shared_creds, account_id and connector_id parameters
                                         and return a HealthCheckError or None.
+        capability (str): The capability of the account (``Capability.AUTOMATION`` or ``Capability.CSPM_REMEDIATION``),
+            reported on every health check error. Defaults to ``Capability.AUTOMATION``.
 
     Returns:
-        str | CommandResults: Either "ok" string or CommandResults with appropriate EntryType
+        CommandResults: A SUCCESS note entry, or an entry with the appropriate EntryType (WARNING / ERROR)
+            and the health check errors.
 
     Raises:
         DemistoException: If the account retrieval fails.
     """
-    health_check_result = HealthCheck(connector_id)
+    health_check_result = HealthCheck(connector_id, capability)
+    account_id = ""
     try:
         accounts = get_accounts_by_connector_id(connector_id)
         if not accounts:
             demisto.debug(f"[COOC API] No accounts found for connector ID: {connector_id}")
-            return HealthStatus.OK
+            return health_check_result.summarize()
 
         account_id = accounts[0]["account_id"]
         shared_creds = get_cloud_credentials(cloud_type, account_id)
@@ -286,20 +359,20 @@ def run_health_check_for_accounts(
         demisto.error(error_msg)
         health_check_result.error(
             HealthCheckError(
-                account_id="",  # No specific account since this is a connector-level error
+                account_id=account_id,  # Empty if the failure occurred before the account was resolved
                 connector_id=connector_id,
                 message=error_msg,
                 error_type=ErrorType.CONNECTIVITY_ERROR,
             )
         )
-        return health_check_result.summarize()
+        return health_check_result.summarize(account_id)
 
     result = _check_account(account_id, connector_id, shared_creds, health_check_func)
     if result is not None:
         health_check_result.error(result)
 
     demisto.debug(f"[COOC API] Completed processing {account_id}")
-    return health_check_result.summarize()
+    return health_check_result.summarize(account_id)
 
 
 def get_proxydome_token() -> str:
@@ -436,6 +509,57 @@ def is_gov_account(connector_id: str, account_id: str = "") -> bool:
             f"[COOC API] The account {account_id} cloud partition information is {relevant_account.get('cloud_partition')=}"
         )
         return False
+
+
+def validate_command_is_allowed(
+    command: str,
+    command_permissions: list[str],
+    allowed_permissions: set[str] | frozenset[str],
+    cloud_type: str,
+    is_all_commands_allowed: bool,
+    always_allowed_commands: set[str] | frozenset[str] = frozenset(),
+    blocked_commands: set[str] | frozenset[str] = frozenset(),
+) -> None:
+    """
+    Validate that the given command may run for the current user before any cloud API call is made.
+
+    Users with full permissions may run every command. Users with the CSPM Remediation permission set
+    may only run commands whose required permissions are all in ``allowed_permissions``.
+    Commands with no known required permissions, and the commands in ``blocked_commands``, are not allowed
+    with the CSPM Remediation permission set.
+    The ``test-module`` command and the commands in ``always_allowed_commands`` are always allowed.
+
+    Args:
+        command (str): The command being executed (e.g. ``"aws-s3-bucket-versioning-put"``).
+        command_permissions (list[str]): The cloud permissions required by the command.
+        allowed_permissions (set[str] | frozenset[str]): The permissions granted by the CSPM Remediation permission set.
+        cloud_type (str): The cloud provider type (AWS, GCP, AZURE), used for the error message.
+        is_all_commands_allowed (bool): True if the user is granted full permissions (all commands allowed),
+            False if the user is granted only the CSPM Remediation permission set.
+        always_allowed_commands (set[str] | frozenset[str]): Commands that require no cloud resource permissions
+            and are allowed with the CSPM Remediation permission set (e.g. authentication commands).
+        blocked_commands (set[str] | frozenset[str]): Commands that are not allowed with the CSPM Remediation
+            permission set even if all their required permissions are allowed (e.g. deprecated commands).
+
+    Raises:
+        DemistoException: If the command is not allowed with the CSPM Remediation permission set.
+    """
+    if is_all_commands_allowed or command == "test-module" or command in always_allowed_commands:
+        return
+
+    missing_permissions = set(command_permissions) - set(allowed_permissions)
+    is_blocked_command = command in blocked_commands
+    if command_permissions and not missing_permissions and not is_blocked_command:
+        return
+
+    demisto.debug(
+        f"[COOC API] The {command=} is not allowed with the CSPM {cloud_type} permission set. "
+        f"{command_permissions=}, missing_permissions={sorted(missing_permissions)}, {is_blocked_command=}"
+    )
+    raise DemistoException(
+        f"The '{command}' command cannot be used while the CSPM Remediation {cloud_type} checkbox is selected. "
+        f"To use this command, select the Automation checkbox and reapply the permissions template."
+    )
 
 
 def get_timeout(timeout: int | str | None) -> tuple[int, int]:

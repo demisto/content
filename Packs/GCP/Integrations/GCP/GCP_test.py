@@ -1816,23 +1816,30 @@ def test_health_check_service_connectivity_failure(mocker):
     assert result[0].error_type == "Connectivity Error"
 
 
-def test_health_check_service_permission_failure_ignored(mocker):
+def test_health_check_service_permission_failure_reported_as_warning(mocker):
     """
     Given: Valid credentials but services fail with permission-related errors
     When: health_check is called and service tests fail with permission errors
-    Then: The function should return None as permission errors are expected and ignored
+    Then: The function returns a permission error (WARNING) per failure, with the missing permission name
+          when it can be extracted from the error message and "N/A" otherwise
     """
     from GCP import health_check
+    from COOCApiModule import ErrorType, HealthStatus
 
     # Mock shared credentials
     shared_creds = {"access_token": "valid-token-123"}
     project_id = "test-project"
     connector_id = "connector-123"
 
-    # Mock service test failure (permission related - should be ignored)
     mock_service_results = [
         ("compute", True, ""),
-        ("storage", False, "Permission denied for storage.buckets.list"),
+        (
+            "storage",
+            False,
+            "<HttpError 403 when requesting https://storage.googleapis.com/storage/v1/b?project=test-project returned "
+            '"sa@test-project.iam.gserviceaccount.com does not have storage.buckets.list access to the Google Cloud '
+            "project. Permission 'storage.buckets.list' denied on resource (or it may not exist).\">",
+        ),
         ("container", False, "Insufficient Permission to access container API"),
     ]
 
@@ -1841,8 +1848,68 @@ def test_health_check_service_permission_failure_ignored(mocker):
     # Execute the function
     result = health_check(shared_creds, project_id, connector_id)
 
-    # Should return None as permission errors are ignored in health checks
-    assert result is None
+    assert isinstance(result, list)
+    assert len(result) == 2
+    storage_error, container_error = (error.to_dict() for error in result)
+    assert storage_error["error"] == ErrorType.PERMISSION_ERROR
+    assert storage_error["classification"] == HealthStatus.WARNING
+    assert storage_error["name"] == "storage.buckets.list"
+    assert storage_error["message"] == "Missing permission storage.buckets.list"
+    assert storage_error["account_id"] == project_id
+    assert storage_error["connector_id"] == connector_id
+    assert container_error["classification"] == HealthStatus.WARNING
+    assert container_error["name"] == "N/A"
+    assert "container" in container_error["message"]
+
+
+def test_health_check_permission_and_connectivity_failures(mocker):
+    """
+    Given: One service fails with a permission error and another with a non-permission error
+    When: health_check is called
+    Then: Both are reported, the permission failure as WARNING and the other as a connectivity ERROR
+    """
+    from GCP import health_check
+    from COOCApiModule import ErrorType, HealthStatus
+
+    mock_service_results = [
+        ("storage", False, "Permission 'storage.buckets.list' denied on resource"),
+        ("compute", False, "Network timeout occurred"),
+    ]
+    mocker.patch("GCP.GCPServices.test_all_services", return_value=mock_service_results)
+
+    result = health_check({"access_token": "valid-token-123"}, "test-project", "connector-123")
+
+    assert [(error.error_type, error.classification) for error in result] == [
+        (ErrorType.PERMISSION_ERROR, HealthStatus.WARNING),
+        (ErrorType.CONNECTIVITY_ERROR, HealthStatus.ERROR),
+    ]
+
+
+@pytest.mark.parametrize(
+    "error_message, expected",
+    [
+        ("Permission 'storage.buckets.list' denied on resource", ["storage.buckets.list"]),
+        ("Permission denied for storage.buckets.list.", ["storage.buckets.list"]),
+        ("Permission denied, see storage.googleapis.com for details", ["N/A"]),
+        ("Required 'compute.firewalls.list' permission for 'projects/p'", ["compute.firewalls.list"]),
+        (
+            "https://bigquery.googleapis.com/x returned: Permission bigquery.datasets.get denied on p.example.com, "
+            "bigquery.datasets.get is required",
+            ["bigquery.datasets.get"],
+        ),
+        ("sa@p.iam.gserviceaccount.com lacks access", ["N/A"]),
+        ("Insufficient Permission", ["N/A"]),
+    ],
+)
+def test_extract_gcp_permission_names(error_message, expected):
+    """
+    Given: GCP error messages with and without permission names, hostnames, URLs and service account emails
+    When: extract_gcp_permission_names is called
+    Then: Only the unique permission names are returned, or ["N/A"] when none is found
+    """
+    from GCP import extract_gcp_permission_names
+
+    assert extract_gcp_permission_names(error_message) == expected
 
 
 def test_health_check_credentials_creation_failure(mocker):
@@ -16179,3 +16246,175 @@ def test_cloud_run_permission_error_reports_declared_permission(mocker, command_
     assert len(error_entries) == 1
     assert error_entries[0]["account_id"] == "mock_project_id"
     assert error_entries[0]["name"] == permission
+
+
+def test_cspm_remediation_allowed_permissions_are_used_by_commands():
+    """
+    Given: The set of permissions granted by the CSPM Remediation permission set.
+    When: Comparing it to the commands permission requirements.
+    Then: Every allowed permission is required by at least one command in COMMAND_REQUIREMENTS.
+    """
+    from GCP import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+    required_permissions = {permission for _, permissions in COMMAND_REQUIREMENTS.values() for permission in permissions}
+    assert required_permissions >= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+
+@pytest.mark.parametrize(
+    "command, is_allowed",
+    [
+        ("gcp-storage-bucket-metadata-update", True),
+        ("gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action", True),
+        ("gcp-storage-bucket-policies-list", True),
+        ("gcp-gke-cluster-security-update", True),
+        ("gcp-compute-firewall-patch", False),
+        ("gcp-compute-firewall-delete", False),
+        ("gcp-compute-firewall-insert", False),
+    ],
+)
+def test_cspm_remediation_command_permissions_validation(command, is_allowed):
+    """
+    Given: A command and the CSPM Remediation permission set.
+    When: Validating the command's required permissions against the allowed permissions.
+    Then: Only commands whose required permissions are all allowed pass the validation.
+    """
+    from GCP import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+    assert (set(COMMAND_REQUIREMENTS[command][1]) <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS) == is_allowed
+
+
+def test_cspm_remediation_deprecated_commands_are_blocked():
+    """
+    Given: The deprecated commands declared in the integration YML and the CSPM Remediation permission set.
+    When: Comparing them to CSPM_REMEDIATION_DEPRECATED_COMMANDS.
+    Then: Every deprecated command whose required permissions are all allowed is blocked,
+          and every blocked command is deprecated in the YML.
+    """
+    from GCP import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS, CSPM_REMEDIATION_DEPRECATED_COMMANDS
+
+    deprecated_commands = {command["name"] for command in _YML["script"]["commands"] if command.get("deprecated")}
+    deprecated_commands_with_allowed_permissions = {
+        command
+        for command in deprecated_commands
+        if command in COMMAND_REQUIREMENTS
+        and COMMAND_REQUIREMENTS[command][1]
+        and set(COMMAND_REQUIREMENTS[command][1]) <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+    }
+
+    assert deprecated_commands_with_allowed_permissions <= CSPM_REMEDIATION_DEPRECATED_COMMANDS
+    assert deprecated_commands >= CSPM_REMEDIATION_DEPRECATED_COMMANDS
+
+
+def _mock_resource_manager_test_iam_permissions(mocker, response=None, side_effect=None):
+    """Mocks the Resource Manager client so projects().testIamPermissions().execute() returns the response."""
+    mock_client = mocker.Mock()
+    mock_execute = mock_client.projects.return_value.testIamPermissions.return_value.execute
+    if side_effect is not None:
+        mock_execute.side_effect = side_effect
+    else:
+        mock_execute.return_value = response
+    mocker.patch("GCP.GCPServices.build", return_value=mock_client)
+    return mock_client
+
+
+def test_cspm_remediation_health_check_all_permissions_granted(mocker):
+    """
+    Given: A project that grants all the CSPM Remediation permissions.
+    When: cspm_remediation_health_check is called.
+    Then: None is returned, and testIamPermissions is called with the CSPM Remediation permissions only.
+    """
+    from GCP import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, cspm_remediation_health_check
+
+    mock_client = _mock_resource_manager_test_iam_permissions(
+        mocker, response={"permissions": sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)}
+    )
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "test-project", "connector-123")
+
+    assert result is None
+    mock_client.projects.return_value.testIamPermissions.assert_called_once_with(
+        resource="projects/test-project", body={"permissions": sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)}
+    )
+
+
+def test_cspm_remediation_health_check_missing_permissions(mocker):
+    """
+    Given: A project that grants only some of the CSPM Remediation permissions.
+    When: cspm_remediation_health_check is called.
+    Then: A permission error (WARNING) is returned per missing permission, with the AUTOMATION-format fields
+          and the permission name.
+    """
+    from GCP import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthStatus
+
+    granted_permissions = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - {"storage.buckets.update", "compute.firewalls.update"})
+    _mock_resource_manager_test_iam_permissions(mocker, response={"permissions": granted_permissions})
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "test-project", "connector-123")
+
+    assert isinstance(result, list)
+    errors = [error.to_dict() for error in result]
+    assert [error["name"] for error in errors] == ["compute.firewalls.update", "storage.buckets.update"]
+    assert errors[0] == {
+        "account_id": "test-project",
+        "connector_id": "connector-123",
+        "message": "Missing permission compute.firewalls.update",
+        "error": ErrorType.PERMISSION_ERROR,
+        "classification": HealthStatus.WARNING,
+        "capability": "AUTOMATION",
+        "name": "compute.firewalls.update",
+    }
+
+
+def test_cspm_remediation_health_check_no_permissions_granted(mocker):
+    """
+    Given: A project that grants none of the CSPM Remediation permissions (the response has no permissions key).
+    When: cspm_remediation_health_check is called.
+    Then: A permission error is returned for every CSPM Remediation permission.
+    """
+    from GCP import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, cspm_remediation_health_check
+
+    _mock_resource_manager_test_iam_permissions(mocker, response={})
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "test-project", "connector-123")
+
+    assert isinstance(result, list)
+    assert [error.name for error in result] == sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)
+
+
+def test_cspm_remediation_health_check_missing_token(mocker):
+    """
+    Given: Shared credentials without an access token.
+    When: cspm_remediation_health_check is called.
+    Then: A connectivity error (ERROR) is returned and no API call is made.
+    """
+    from GCP import cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthCheckError, HealthStatus
+
+    mock_build = mocker.patch("GCP.GCPServices.build")
+
+    result = cspm_remediation_health_check({}, "test-project", "connector-123")
+
+    assert isinstance(result, HealthCheckError)
+    assert result.error_type == ErrorType.CONNECTIVITY_ERROR
+    assert result.classification == HealthStatus.ERROR
+    mock_build.assert_not_called()
+
+
+def test_cspm_remediation_health_check_api_failure(mocker):
+    """
+    Given: A testIamPermissions call that fails (e.g. the Resource Manager API is unreachable).
+    When: cspm_remediation_health_check is called.
+    Then: A connectivity error (ERROR) that includes the failure reason is returned.
+    """
+    from GCP import cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthCheckError, HealthStatus
+
+    _mock_resource_manager_test_iam_permissions(mocker, side_effect=Exception("Connection refused"))
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "test-project", "connector-123")
+
+    assert isinstance(result, HealthCheckError)
+    assert result.error_type == ErrorType.CONNECTIVITY_ERROR
+    assert result.classification == HealthStatus.ERROR
+    assert "Connection refused" in result.message

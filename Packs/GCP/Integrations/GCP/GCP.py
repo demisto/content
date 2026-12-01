@@ -340,9 +340,7 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
         [
             "compute.firewalls.update",
             "compute.firewalls.get",
-            "compute.firewalls.list",
             "compute.networks.updatePolicy",
-            "compute.networks.list",
         ],
     ),
     "gcp-compute-firewall-insert": (
@@ -427,7 +425,6 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
             "compute.subnetworks.setPrivateIpGoogleAccess",
             "compute.subnetworks.update",
             "compute.subnetworks.get",
-            "compute.subnetworks.list",
         ],
     ),
     "gcp-compute-instance-service-account-set": (
@@ -454,7 +451,10 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     "gcp-compute-instance-insert": (GCPServices.COMPUTE, ["compute.instances.create"]),
     "gcp-compute-instance-delete": (GCPServices.COMPUTE, ["compute.instances.delete"]),
     "gcp-compute-instance-reset": (GCPServices.COMPUTE, ["compute.instances.reset"]),
-    "gcp-compute-instance-metadata-set": (GCPServices.COMPUTE, ["compute.instances.setMetadata"]),
+    "gcp-compute-instance-metadata-set": (
+        GCPServices.COMPUTE,
+        ["compute.instances.setMetadata", "compute.instances.get", "iam.serviceAccounts.actAs"],
+    ),
     "gcp-compute-instance-machine-type-set": (GCPServices.COMPUTE, ["compute.instances.setMachineType"]),
     "gcp-compute-instances-aggregated-list": (GCPServices.COMPUTE, ["compute.instances.list"]),
     "gcp-compute-instances-list": (GCPServices.COMPUTE, ["compute.instances.list"]),
@@ -480,11 +480,11 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     ),
     "gcp-storage-bucket-policy-list": (
         GCPServices.STORAGE,
-        ["storage.buckets.getIamPolicy", "storage.buckets.get"],
+        ["storage.buckets.getIamPolicy"],
     ),
     "gcp-storage-bucket-policies-list": (
         GCPServices.STORAGE,
-        ["storage.buckets.getIamPolicy", "storage.buckets.get"],
+        ["storage.buckets.getIamPolicy"],
     ),
     "gcp-storage-bucket-policy-set": (
         GCPServices.STORAGE,
@@ -574,14 +574,7 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     "gcp-compute-global-operation-delete": (GCPServices.COMPUTE, ["compute.globalOperations.delete"]),
     "gcp-compute-zone-operation-delete": (GCPServices.COMPUTE, ["compute.zoneOperations.delete"]),
     "gcp-compute-region-operation-delete": (GCPServices.COMPUTE, ["compute.regionOperations.delete"]),
-    "gcp-container-cluster-security-update": (
-        GCPServices.CONTAINER,
-        [
-            "container.clusters.update",
-            "container.clusters.get",
-            "container.clusters.list",
-        ],
-    ),
+    "gcp-container-cluster-security-update": (GCPServices.CONTAINER, ["container.clusters.update"]),
     "gcp-gke-cluster-legacy-abac-auth-set": (GCPServices.CONTAINER, ["container.clusters.update"]),
     "gcp-gke-clusters-list": (GCPServices.CONTAINER, ["container.clusters.list"]),
     "gcp-gke-cluster-get": (GCPServices.CONTAINER, ["container.clusters.get"]),
@@ -593,7 +586,7 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     "gcp-gke-operation-cancel": (GCPServices.CONTAINER, ["container.operations.update"]),
     "gcp-gke-cluster-security-update": (
         GCPServices.CONTAINER,
-        ["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+        ["container.clusters.update"],
     ),
     "gcp-bq-dataset-policy-remove": (
         GCPServices.BIGQUERY,
@@ -669,6 +662,47 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
         GCPServices.LOGGING,
         ["logging.logEntries.list"],
     ),
+    # Quick Actions (reuse the base command handler, so they require the same permissions)
+    "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action": (
+        GCPServices.COMPUTE,
+        ["compute.firewalls.update", "compute.firewalls.get", "compute.networks.updatePolicy"],
+    ),
+    "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action": (
+        GCPServices.STORAGE,
+        ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"],
+    ),
+    "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action": (
+        GCPServices.STORAGE,
+        ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"],
+    ),
+    "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action": (
+        GCPServices.STORAGE,
+        ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"],
+    ),
+    "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action": (
+        GCPServices.COMPUTE,
+        ["compute.subnetworks.update", "compute.subnetworks.get"],
+    ),
+    "gcp-compute-enable-private-ip-access-on-subnet-quick-action": (
+        GCPServices.COMPUTE,
+        ["compute.subnetworks.setPrivateIpGoogleAccess"],
+    ),
+    "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action": (
+        GCPServices.CONTAINER,
+        ["container.clusters.update"],
+    ),
+    "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action": (
+        GCPServices.CONTAINER,
+        ["container.clusters.update"],
+    ),
+    "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action": (
+        GCPServices.STORAGE,
+        ["storage.buckets.update"],
+    ),
+    "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action": (
+        GCPServices.STORAGE,
+        ["storage.buckets.update"],
+    ),
     # The following commands are currently unsupported:
     # "gcp-compute-instance-metadata-add": (
     #     GCPServices.COMPUTE,
@@ -687,6 +721,31 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     #     ["cloudidentity.groups.memberships.delete"]
     # ),
 }
+
+# Permissions granted by the CSPM Remediation permission set (the CSPM Remediation permissions policy).
+# A user granted only this permission set may run a command only if all of its required permissions are listed here.
+CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
+    {
+        "storage.buckets.getIamPolicy",
+        "storage.buckets.setIamPolicy",
+        "storage.buckets.update",
+        "compute.firewalls.update",
+        "compute.networks.updatePolicy",
+        "compute.subnetworks.update",
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "container.clusters.update",
+        "compute.instances.setMetadata",
+    }
+)
+
+# Deprecated commands that are not allowed with the CSPM Remediation permission set,
+# although all their required permissions are granted by it. Use their replacement commands instead.
+CSPM_REMEDIATION_DEPRECATED_COMMANDS: frozenset[str] = frozenset(
+    {
+        "gcp-container-cluster-security-update",
+        "gcp-storage-bucket-policy-list",
+    }
+)
 
 OPERATION_TABLE = ["id", "kind", "name", "operationType", "progress", "zone", "status"]
 DISK_TABLE = ["id", "name", "sizeGb", "zone", "status", "type"]
@@ -6287,6 +6346,30 @@ def validate_limit(limit):
         )
 
 
+def extract_gcp_permission_names(error_message: str) -> list[str]:
+    """Extracts the raw GCP permission names (e.g. storage.buckets.list) mentioned in an error message.
+
+    A match must be a standalone ``<service>.<resource>.<verb>`` token whose service prefix is one of the
+    permission namespaces used by the integration, so hostnames, URLs and service account emails
+    (e.g. storage.googleapis.com, x@p.iam.gserviceaccount.com) are not reported as permissions.
+
+    Args:
+        error_message (str): The GCP error message.
+
+    Returns:
+        list[str]: The unique permission names in order of appearance, or ["N/A"] if none were found.
+    """
+    known_prefixes = {permission.split(".")[0] for _, permissions in COMMAND_REQUIREMENTS.values() for permission in permissions}
+    # A trailing sentence period is allowed, but not one that continues a hostname/URL/email (e.g. ".com", "/v1").
+    candidates = re.findall(r"(?<![\w.@/-])([a-z]+\.[a-zA-Z]+\.[a-zA-Z]+)(?!\w|[./@-]\w)", error_message)
+    permission_names = [
+        candidate
+        for candidate in candidates
+        if candidate.split(".")[0] in known_prefixes and ".googleapis." not in f"{candidate}."
+    ]
+    return list(dict.fromkeys(permission_names)) or ["N/A"]
+
+
 def health_check(shared_creds: dict, project_id: str, connector_id: str) -> HealthCheckError | list[HealthCheckError] | None:
     """Tests connectivity to GCP.
     This function is specifically used for COOC health checks
@@ -6299,7 +6382,8 @@ def health_check(shared_creds: dict, project_id: str, connector_id: str) -> Heal
 
     Returns:
         A list of HealthCheckError or None: A list of HealthCheckError if there's at least one issue,
-        None if successful.
+        None if successful. Permission failures are reported as permission errors (WARNING), one per
+        missing permission; any other failure is reported as a connectivity error (ERROR).
     """
     try:
         token = shared_creds.get("access_token")
@@ -6315,9 +6399,25 @@ def health_check(shared_creds: dict, project_id: str, connector_id: str) -> Heal
         )
     # Perform sample check on GCP services
     service_results = GCPServices.test_all_services(creds, project_id)
-    errors_list = []
-    for _, success, error_message in service_results:
-        if not success and "Permission" not in error_message:
+    errors_list: list[HealthCheckError] = []
+    for service_name, success, error_message in service_results:
+        if success:
+            continue
+        if "Permission" in error_message:
+            demisto.debug(f"[GCP Health Check] Permission error for service {service_name}: {error_message}")
+            errors_list.extend(
+                HealthCheckError(
+                    account_id=project_id,
+                    connector_id=connector_id,
+                    message=f"Missing permission {permission_name}"
+                    if permission_name != "N/A"
+                    else f"Missing permission for service {service_name}. Error: {error_message}",
+                    error_type=ErrorType.PERMISSION_ERROR,
+                    name=permission_name,
+                )
+                for permission_name in extract_gcp_permission_names(error_message)
+            )
+        else:
             errors_list.append(
                 HealthCheckError(
                     account_id=project_id,
@@ -6329,6 +6429,66 @@ def health_check(shared_creds: dict, project_id: str, connector_id: str) -> Heal
     if errors_list:
         return errors_list
     return None
+
+
+def cspm_remediation_health_check(
+    shared_creds: dict, project_id: str, connector_id: str
+) -> HealthCheckError | list[HealthCheckError] | None:
+    """Checks that the CSPM Remediation permission set is granted on the GCP project.
+
+    Unlike ``health_check``, which probes every service used by the automation commands, this check only
+    verifies the permissions in ``CSPM_REMEDIATION_ALLOWED_PERMISSIONS``, so accounts granted only the
+    CSPM Remediation permission set are not reported as missing automation permissions.
+    The permissions are checked with the Resource Manager ``testIamPermissions`` method, which requires no
+    permissions and returns the subset of the requested permissions granted to the caller.
+
+    Args:
+        shared_creds (dict): Pre-fetched cloud credentials (format varies by provider).
+        project_id (str): The GCP project ID to check against.
+        connector_id (str): The connector ID for the Cloud integration.
+
+    Returns:
+        HealthCheckError | list[HealthCheckError] | None: A permission error (WARNING) per missing permission,
+        a connectivity error (ERROR) if the check could not run, or None if all the permissions are granted.
+    """
+    token = shared_creds.get("access_token")
+    if not token:
+        return HealthCheckError(
+            account_id=project_id,
+            connector_id=connector_id,
+            message="Failed to authenticate with GCP - token is missing from credentials",
+            error_type=ErrorType.CONNECTIVITY_ERROR,
+        )
+    requested_permissions = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)
+    try:
+        client = GCPServices.RESOURCE_MANAGER.build(Credentials(token=token))
+        response = (
+            client.projects()  # pylint: disable=E1101
+            .testIamPermissions(resource=f"projects/{project_id}", body={"permissions": requested_permissions})
+            .execute()
+        )
+    except Exception as e:
+        demisto.debug(f"[GCP CSPM Remediation Health Check] Failed to test the permissions of {project_id=}: {e}")
+        return HealthCheckError(
+            account_id=project_id,
+            connector_id=connector_id,
+            message=f"Failed to check the CSPM Remediation permissions for account {project_id}. Error: {e}",
+            error_type=ErrorType.CONNECTIVITY_ERROR,
+        )
+
+    granted_permissions = set(response.get("permissions", []))
+    missing_permissions = [permission for permission in requested_permissions if permission not in granted_permissions]
+    demisto.debug(f"[GCP CSPM Remediation Health Check] {project_id=}, {len(granted_permissions)=}, {missing_permissions=}")
+    return [
+        HealthCheckError(
+            account_id=project_id,
+            connector_id=connector_id,
+            message=f"Missing permission {permission}",
+            error_type=ErrorType.PERMISSION_ERROR,
+            name=permission,
+        )
+        for permission in missing_permissions
+    ] or None
 
 
 def _resolve_project_id_for_test(params: dict[str, Any]) -> str:
@@ -9090,6 +9250,16 @@ def main():  # pragma: no cover
     params = demisto.params()
 
     try:
+        is_all_commands_allowed = get_is_all_commands_allowed()
+        validate_command_is_allowed(
+            command,
+            COMMAND_REQUIREMENTS.get(command, (None, []))[1],
+            CSPM_REMEDIATION_ALLOWED_PERMISSIONS,
+            CloudTypes.GCP.value,
+            is_all_commands_allowed,
+            blocked_commands=CSPM_REMEDIATION_DEPRECATED_COMMANDS,
+        )
+
         # Handlers take (creds, args), except polling handlers (see POLLING_COMMANDS) which take (args, creds).
         command_map: dict[str, Callable[[Any, Any], Any]] = {
             "test-module": lambda creds, _args: test_module(creds, params),
@@ -9278,7 +9448,14 @@ def main():  # pragma: no cover
 
         if command == "test-module" and (connector_id := get_connector_id()):
             demisto.debug(f"[GCP main] Running health check for connector ID: {connector_id}")
-            return_results(run_health_check_for_accounts(connector_id, CloudTypes.GCP.value, health_check))
+            return_results(
+                run_health_check_for_accounts(
+                    connector_id,
+                    CloudTypes.GCP.value,
+                    health_check if is_all_commands_allowed else cspm_remediation_health_check,
+                    get_health_check_capability(is_all_commands_allowed),
+                )
+            )
 
         elif command in command_map:
             creds = get_credentials(args, params)

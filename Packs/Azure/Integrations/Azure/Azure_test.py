@@ -15998,3 +15998,263 @@ def test_list_subscriptions_request_error(mocker, client):
     assert call_kwargs["api_function_name"] == "list_subscriptions_request"
     assert call_kwargs["resource_type"] == "Subscription"
     assert call_kwargs["subscription_id"] is None
+
+
+def test_cspm_remediation_allowed_permissions_are_mapped_to_commands():
+    """
+    Given: The permissions granted by, and the commands always allowed with, the CSPM Remediation permission set.
+    When: Comparing them to PERMISSIONS_TO_COMMANDS and the commands declared in the integration YML.
+    Then: Every allowed permission is mapped to commands, and every always-allowed command is declared in the YML.
+    """
+    from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS, PERMISSIONS_TO_COMMANDS
+
+    yml_commands = {command["name"] for command in yaml.safe_load(YML_PATH.read_text())["script"]["commands"]}
+    assert PERMISSIONS_TO_COMMANDS.keys() >= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+    assert yml_commands >= CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS
+
+
+@pytest.mark.parametrize(
+    "command, is_allowed",
+    [
+        ("azure-vn-security-rule-delete", True),
+        ("azure-nsg-security-rule-delete-quick-action", True),
+        ("azure-storage-account-update", True),
+        ("azure-appservice-webapp-update", True),
+        ("azure-nsg-security-rule-update", False),
+        ("azure-storage-container-delete", False),
+        ("azure-disk-update", False),
+    ],
+)
+def test_cspm_remediation_command_permissions_validation(command, is_allowed):
+    """
+    Given: A command and the CSPM Remediation permission set.
+    When: Validating the command's required permissions against the allowed permissions.
+    Then: Only commands whose required permissions are all allowed pass the validation.
+    """
+    from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, PERMISSIONS_TO_COMMANDS
+
+    command_permissions = {permission for permission, commands in PERMISSIONS_TO_COMMANDS.items() if command in commands}
+    assert (bool(command_permissions) and command_permissions <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS) == is_allowed
+
+
+def test_cspm_remediation_deprecated_commands_are_blocked():
+    """
+    Given: The deprecated commands declared in the integration YML and the CSPM Remediation permission set.
+    When: Comparing them to CSPM_REMEDIATION_DEPRECATED_COMMANDS.
+    Then: Every deprecated command whose required permissions are all allowed is blocked,
+          and every blocked command is deprecated in the YML.
+    """
+    from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, CSPM_REMEDIATION_DEPRECATED_COMMANDS, PERMISSIONS_TO_COMMANDS
+
+    deprecated_commands = {
+        command["name"] for command in yaml.safe_load(YML_PATH.read_text())["script"]["commands"] if command.get("deprecated")
+    }
+    command_to_permissions: dict[str, set[str]] = {}
+    for permission, commands in PERMISSIONS_TO_COMMANDS.items():
+        for command in commands:
+            command_to_permissions.setdefault(command, set()).add(permission)
+    deprecated_commands_with_allowed_permissions = {
+        command
+        for command in deprecated_commands
+        if command_to_permissions.get(command) and command_to_permissions[command] <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+    }
+
+    assert deprecated_commands_with_allowed_permissions <= CSPM_REMEDIATION_DEPRECATED_COMMANDS
+    assert deprecated_commands >= CSPM_REMEDIATION_DEPRECATED_COMMANDS
+
+
+def test_build_azure_health_check_error_authorization_failed():
+    """
+    Given: An Azure authorization failure (403 / AuthorizationFailed) raised during the health check.
+    When: build_azure_health_check_error is called.
+    Then: A permission error (WARNING) is returned, with the denied action as the permission name.
+    """
+    from Azure import build_azure_health_check_error
+    from COOCApiModule import ErrorType, HealthStatus
+
+    error = DemistoException(
+        "Error in API call [403] - Forbidden\n"
+        '{"error":{"code":"AuthorizationFailed","message":"The client \'abc\' with object id \'abc\' does not have '
+        "authorization to perform action 'Microsoft.Authorization/roleAssignments/read' over scope "
+        "'/subscriptions/sub-1' or the scope is invalid.\"}}"
+    )
+
+    result = build_azure_health_check_error(error, "sub-1", "connector-1").to_dict()
+
+    assert result == {
+        "account_id": "sub-1",
+        "connector_id": "connector-1",
+        "message": "Missing permission Microsoft.Authorization/roleAssignments/read",
+        "error": ErrorType.PERMISSION_ERROR,
+        "classification": HealthStatus.WARNING,
+        "capability": "AUTOMATION",
+        "name": "Microsoft.Authorization/roleAssignments/read",
+    }
+
+
+def test_build_azure_health_check_error_forbidden_without_action():
+    """
+    Given: An Azure 403 error that does not mention the denied action.
+    When: build_azure_health_check_error is called.
+    Then: A permission error (WARNING) is returned with "N/A" as the permission name.
+    """
+    from Azure import build_azure_health_check_error
+    from COOCApiModule import ErrorType, HealthStatus
+
+    result = build_azure_health_check_error(DemistoException("Error in API call [403] - Forbidden"), "sub-1", "connector-1")
+
+    assert result.error_type == ErrorType.PERMISSION_ERROR
+    assert result.classification == HealthStatus.WARNING
+    assert result.name == "N/A"
+
+
+def test_build_azure_health_check_error_connectivity():
+    """
+    Given: A non-authorization failure raised during the health check.
+    When: build_azure_health_check_error is called.
+    Then: A connectivity error (ERROR) is returned without a permission name.
+    """
+    from Azure import build_azure_health_check_error
+    from COOCApiModule import ErrorType, HealthStatus
+
+    result = build_azure_health_check_error(
+        Exception("Connectivity Error: Cannot reach Azure endpoint"), "sub-1", "connector-1"
+    ).to_dict()
+
+    assert result["error"] == ErrorType.CONNECTIVITY_ERROR
+    assert result["classification"] == HealthStatus.ERROR
+    assert result["message"] == "Failed to connect to Azure: Connectivity Error: Cannot reach Azure endpoint"
+    assert "name" not in result
+
+
+@pytest.mark.parametrize(
+    "permission, permission_entries, expected",
+    [
+        ("Microsoft.Web/sites/write", [{"actions": ["Microsoft.Web/sites/write"], "notActions": []}], True),
+        ("Microsoft.Web/sites/write", [{"actions": ["*"], "notActions": []}], True),
+        ("Microsoft.Web/sites/write", [{"actions": ["microsoft.web/*"], "notActions": []}], True),
+        ("Microsoft.Web/sites/write", [{"actions": ["*/read"], "notActions": []}], False),
+        ("Microsoft.Web/sites/write", [{"actions": ["*"], "notActions": ["Microsoft.Web/*"]}], False),
+        (
+            "Microsoft.Web/sites/write",
+            [{"actions": ["*"], "notActions": ["Microsoft.Web/*"]}, {"actions": ["Microsoft.Web/sites/write"]}],
+            True,
+        ),
+        ("Microsoft.Web/sites/write", [], False),
+    ],
+)
+def test_is_azure_permission_granted(permission, permission_entries, expected):
+    """
+    Given: An Azure action and the caller's effective permission entries (exact, wildcard, and notActions patterns).
+    When: is_azure_permission_granted is called.
+    Then: The action is granted only if an entry's actions match it and the same entry's notActions do not,
+          case-insensitively.
+    """
+    from Azure import is_azure_permission_granted
+
+    assert is_azure_permission_granted(permission, permission_entries) == expected
+
+
+def test_cspm_remediation_health_check_all_permissions_granted(mocker):
+    """
+    Given: A subscription where the caller's effective permissions grant all the CSPM Remediation permissions.
+    When: cspm_remediation_health_check is called.
+    Then: None is returned, and the Microsoft.Authorization/permissions API is called for the subscription.
+    """
+    from Azure import PERMISSIONS_VERSION, cspm_remediation_health_check
+
+    mock_http_request = mocker.patch.object(
+        AzureClient, "http_request", return_value={"value": [{"actions": ["*"], "notActions": []}]}
+    )
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "sub-1", "connector-1")
+
+    assert result is None
+    mock_http_request.assert_called_once_with(
+        method="GET",
+        full_url="https://management.azure.com/subscriptions/sub-1/providers/Microsoft.Authorization/permissions",
+        params={"api-version": PERMISSIONS_VERSION},
+    )
+
+
+def test_cspm_remediation_health_check_missing_permissions_with_pagination(mocker):
+    """
+    Given: A subscription whose effective permissions are split across two pages and miss two CSPM Remediation permissions.
+    When: cspm_remediation_health_check is called.
+    Then: Both pages are read, and a permission error (WARNING) is returned per missing permission.
+    """
+    from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthStatus
+
+    missing_permissions = ["Microsoft.Insights/logprofiles/write", "Microsoft.Web/sites/write"]
+    granted_actions = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - set(missing_permissions))
+    mock_http_request = mocker.patch.object(
+        AzureClient,
+        "http_request",
+        side_effect=[
+            {"value": [{"actions": granted_actions[:3]}], "nextLink": "https://management.azure.com/next-page"},
+            {"value": [{"actions": granted_actions[3:]}]},
+        ],
+    )
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "sub-1", "connector-1")
+
+    assert mock_http_request.call_count == 2
+    assert mock_http_request.call_args.kwargs["full_url"] == "https://management.azure.com/next-page"
+    assert isinstance(result, list)
+    errors = [error.to_dict() for error in result]
+    assert [error["name"] for error in errors] == missing_permissions
+    assert errors[0] == {
+        "account_id": "sub-1",
+        "connector_id": "connector-1",
+        "message": "Missing permission Microsoft.Insights/logprofiles/write",
+        "error": ErrorType.PERMISSION_ERROR,
+        "classification": HealthStatus.WARNING,
+        "capability": "AUTOMATION",
+        "name": "Microsoft.Insights/logprofiles/write",
+    }
+
+
+@pytest.mark.parametrize(
+    "subscription_id, shared_creds, expected_error_type",
+    [
+        ("", {"access_token": "token"}, "Internal Error"),
+        ("sub-1", {}, "Connectivity Error"),
+    ],
+)
+def test_cspm_remediation_health_check_invalid_input(mocker, subscription_id, shared_creds, expected_error_type):
+    """
+    Given: A missing subscription ID, or shared credentials without an access token.
+    When: cspm_remediation_health_check is called.
+    Then: An ERROR is returned with the matching error type and no API call is made.
+    """
+    from Azure import cspm_remediation_health_check
+    from COOCApiModule import HealthCheckError, HealthStatus
+
+    mock_http_request = mocker.patch.object(AzureClient, "http_request")
+
+    result = cspm_remediation_health_check(shared_creds, subscription_id, "connector-1")
+
+    assert isinstance(result, HealthCheckError)
+    assert result.error_type == expected_error_type
+    assert result.classification == HealthStatus.ERROR
+    mock_http_request.assert_not_called()
+
+
+def test_cspm_remediation_health_check_api_failure(mocker):
+    """
+    Given: A Microsoft.Authorization/permissions call that fails with a connectivity error.
+    When: cspm_remediation_health_check is called.
+    Then: The failure is converted with build_azure_health_check_error into a connectivity error (ERROR).
+    """
+    from Azure import cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthCheckError, HealthStatus
+
+    mocker.patch.object(AzureClient, "http_request", side_effect=Exception("Connectivity Error: Cannot reach Azure endpoint"))
+
+    result = cspm_remediation_health_check({"access_token": "token"}, "sub-1", "connector-1")
+
+    assert isinstance(result, HealthCheckError)
+    assert result.error_type == ErrorType.CONNECTIVITY_ERROR
+    assert result.classification == HealthStatus.ERROR
+    assert result.message == "Failed to connect to Azure: Connectivity Error: Cannot reach Azure endpoint"
