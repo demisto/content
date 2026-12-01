@@ -689,7 +689,7 @@ class AzureBaseClient:
         method: str,
         url_suffix: str | None = None,
         full_url: str | None = None,
-        params: dict[str, Any] = {},
+        params: dict[str, Any] | None = None,
         resp_type: str = "json",
         json_data: dict | None = None,
         data: dict | bytes | None = None,
@@ -950,6 +950,7 @@ class AzureIntegration(CloudIntegration):
             relevant_account = self._find_account(account_id)
         except Exception as e:
             demisto.error(f"[Azure] Failed to fetch the accounts of {self.connector_id=}, using the commercial endpoints: {e}")
+            demisto.error(traceback.format_exc())
             return False
 
         if not relevant_account:

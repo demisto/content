@@ -568,6 +568,7 @@ class CloudIntegration(ABC):
             return self.health_check(shared_creds, account_id, self.connector_id or "")
         except Exception as e:
             demisto.error(f"[COOC] Error checking account {account_id}: {str(e)}")
+            demisto.error(traceback.format_exc())
             return HealthCheckError(
                 account_id=account_id,
                 connector_id=self.connector_id or "",
@@ -611,6 +612,7 @@ class CloudIntegration(ABC):
         except Exception as e:
             error_msg = f"Failed to retrieve {self.cloud_type} credentials for connector {self.connector_id}: {str(e)}"
             demisto.error(f"[COOC] {error_msg}")
+            demisto.error(traceback.format_exc())
             health_check_result.error(
                 HealthCheckError(
                     account_id="",

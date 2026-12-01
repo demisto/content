@@ -23,7 +23,7 @@ STS_ENDPOINTS = {
 DEFAULT_MAX_RETRIES: int = 5
 DEFAULT_MAX_WORKERS: int = 5
 DEFAULT_SESSION_NAME = "cortex-session"
-DEFAULT_PROXYDOME_CERTFICATE_PATH = os.getenv("EGRESSPROXY_CA_PATH") or "/etc/certs/egress.crt"
+DEFAULT_PROXYDOME_CERTIFICATE_PATH = os.getenv("EGRESSPROXY_CA_PATH") or "/etc/certs/egress.crt"
 DEFAULT_PROXYDOME = os.getenv("CRTX_HTTP_PROXY") or "10.181.0.100:11117"
 DEFAULT_REGION = "us-east-1"
 
@@ -348,6 +348,7 @@ class AWSErrorHandler:
                 cls._handle_general_error(err, error_code, error_message)
         except Exception as e:
             demisto.debug(f"[AWS] Unhandled error: {str(e)}")
+            demisto.error(traceback.format_exc())
             return_error(err)
 
     @classmethod
@@ -494,6 +495,7 @@ class AWSIntegration(CloudIntegration):
                     demisto.info(f"[AWS] Health check: Successfully created client for {service.value}")
                 except Exception as service_error:
                     demisto.error(f"[AWS] Health check: Failed to create client for {service.value}: {str(service_error)}")
+                    demisto.error(traceback.format_exc())
                     failed_services.append(service.value)
 
             if failed_services:
@@ -511,6 +513,7 @@ class AWSIntegration(CloudIntegration):
 
         except Exception as err:
             demisto.error(f"[AWS] Health check: Unexpected error during health check: {err}")
+            demisto.error(traceback.format_exc())
             return HealthCheckError(
                 account_id=account_id,
                 connector_id=connector_id,
@@ -590,14 +593,14 @@ class AWSIntegration(CloudIntegration):
         aws_session = self._build_session(credentials, params, region, is_platform_path)
 
         read_timeout, connect_timeout = get_timeout(params.get("timeout"))
-        retries_raw = params.get("retries")
-        retries = min(int(retries_raw) if retries_raw is not None and retries_raw != "" else DEFAULT_MAX_RETRIES, 10)
+        configured_retries = arg_to_number(params.get("retries"))
+        retries = min(DEFAULT_MAX_RETRIES if configured_retries is None else configured_retries, 10)
         base_config = Config(connect_timeout=connect_timeout, read_timeout=read_timeout, retries={"max_attempts": retries})
         if is_platform_path:
             base_config = base_config.merge(
                 Config(
                     proxies={"https": DEFAULT_PROXYDOME},
-                    proxies_config={"proxy_ca_bundle": DEFAULT_PROXYDOME_CERTFICATE_PATH},
+                    proxies_config={"proxy_ca_bundle": DEFAULT_PROXYDOME_CERTIFICATE_PATH},
                 )
             )
         client_config = base_config.merge(config) if config else base_config
@@ -605,7 +608,7 @@ class AWSIntegration(CloudIntegration):
         # Platform requests go through ProxyDome, which presents a self-signed cert. On the marketplace
         # path SSL verification is on unless the user checked "Trust any certificate (not secure)".
         verify_ssl: str | bool = (
-            DEFAULT_PROXYDOME_CERTFICATE_PATH if is_platform_path else not argToBoolean(params.get("insecure", False))
+            DEFAULT_PROXYDOME_CERTIFICATE_PATH if is_platform_path else not argToBoolean(params.get("insecure", False))
         )
         endpoint_url: str | None = params.get("endpoint_url") or None
 
@@ -715,6 +718,7 @@ class AWSIntegration(CloudIntegration):
                 return self._tag_results_with_account(result, account_id)
             except Exception as e:
                 demisto.error(f"[AWS] Error for account {account_id}: {e}")
+                demisto.error(traceback.format_exc())
                 return [
                     CommandResults(
                         readable_output=f"#### Error for account `{account_id}`\n{e}",

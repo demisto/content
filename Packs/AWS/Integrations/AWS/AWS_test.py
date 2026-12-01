@@ -4640,12 +4640,13 @@ def test_aws_error_handler_handle_client_error_unhandled_exception_debug_logging
     """
     Given: A ClientError that causes an unhandled exception during processing.
     When: handle_client_error encounters the unhandled exception.
-    Then: It should log debug message about the unhandled error and raise DemistoException.
+    Then: It should log debug message about the unhandled error, log the traceback, and raise DemistoException.
     """
     from AWS import AWSErrorHandler
     from botocore.exceptions import ClientError
 
     mock_debug = mocker.patch("AWS.demisto.debug")
+    mock_error = mocker.patch("AWS.demisto.error")
     mocker.patch("AWS.AWSErrorHandler._handle_permission_error", side_effect=ValueError("Unexpected error"))
 
     error_response = {
@@ -4658,6 +4659,7 @@ def test_aws_error_handler_handle_client_error_unhandled_exception_debug_logging
         AWSErrorHandler.handle_client_error(client_error, "accountID")
 
     mock_debug.assert_any_call("[AWS] Unhandled error: Unexpected error")
+    assert any(call.args[0].startswith("Traceback (most recent call last):") for call in mock_error.call_args_list)
 
 
 def test_delete_bucket_website_command_success(mocker):

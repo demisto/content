@@ -254,7 +254,7 @@ def test_is_gov_account_api_failure_returns_false_and_logs(mocker):
     """
     Given: The onboarding API fails while fetching the accounts.
     When: is_gov_account is called.
-    Then: The failure is logged and False is returned (the commercial endpoints are used).
+    Then: The failure and its traceback are logged and False is returned (the commercial endpoints are used).
     """
     import demistomock as demisto
 
@@ -263,8 +263,10 @@ def test_is_gov_account_api_failure_returns_false_and_logs(mocker):
     log_error = mocker.patch.object(demisto, "error")
 
     assert integration.is_gov_account() is False
-    log_error.assert_called_once()
-    assert "Failed to fetch accounts" in log_error.call_args.args[0]
+    assert log_error.call_count == 2
+    error_message, traceback_message = (call.args[0] for call in log_error.call_args_list)
+    assert "Failed to fetch accounts" in error_message
+    assert traceback_message.startswith("Traceback (most recent call last):")
 
 
 def test_is_gov_account_api_failure_on_later_page_returns_false(mocker):
