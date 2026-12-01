@@ -332,7 +332,6 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     "gcp-compute-instance-group-instances-remove": (GCPServices.COMPUTE, ["compute.instanceGroups.update"]),
     "gcp-compute-instance-group-named-ports-set": (GCPServices.COMPUTE, ["compute.instanceGroups.update"]),
     "gcp-compute-region-get": (GCPServices.COMPUTE, ["compute.regions.get"]),
-    "gcp-compute-regions-list": (GCPServices.COMPUTE, ["compute.regions.list"]),
     "gcp-compute-zone-get": (GCPServices.COMPUTE, ["compute.zones.get"]),
     "gcp-compute-zones-list": (GCPServices.COMPUTE, ["compute.zones.list"]),
     "gcp-compute-networks-list": (GCPServices.COMPUTE, ["compute.networks.list"]),
@@ -602,6 +601,11 @@ class GCPIntegration(CloudIntegration):
             f"Failed to connect to GCP project '{project_id}': all probed GCP service APIs are disabled. "
             "Enable at least one of the required GCP APIs on the project and try again."
         )
+
+    @classmethod
+    def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
+        """Add the permissions of a registered command to ``COMMAND_REQUIREMENTS`` (in place)."""
+        COMMAND_REQUIREMENTS[command_name] = (cls._resolve_service(command_name), list(permissions))
 
     def handle_error(self, error: Exception) -> None:
         """Route ``HttpError`` to the permission error flow; any other error is handled by the base class."""

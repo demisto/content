@@ -3365,7 +3365,7 @@ class EC2:
         )
 
     @staticmethod
-    @AWSIntegration.register("aws-ec2-regions-describe")
+    @AWSIntegration.register("aws-ec2-regions-describe", permissions=["ec2:DescribeRegions"])
     def regions_describe_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
         """
         Describes the Regions that are enabled for your account, or all Regions.

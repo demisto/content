@@ -379,9 +379,10 @@ class CloudIntegration(ABC):
     Command registration:
         New commands register themselves with ``@<CSP>Integration.register("<command-name>")``
         in the module where they are implemented, so adding a command does not require editing
-        the integration's main file. ``execute_command`` checks the registry first and falls back
-        to the ``commands_mapping`` passed by ``main()`` (kept for existing commands), which is
-        executed by ``execute_mapped_command``.
+        the integration's main file. The command's cloud permissions are passed to ``register`` too
+        (``permissions=[...]``), so adding a command does not require editing the ApiModule either.
+        ``execute_command`` checks the registry first and falls back to the ``commands_mapping``
+        passed by ``main()`` (kept for existing commands), which is executed by ``execute_mapped_command``.
 
     Attributes:
         cloud_type (str): Class attribute. The CSP identifier, set by each CSP subclass to
@@ -417,7 +418,7 @@ class CloudIntegration(ABC):
         cls._registry = {}
 
     @classmethod
-    def register(cls, command_name: str, polling: bool = False) -> Callable:
+    def register(cls, command_name: str, polling: bool = False, permissions: list[str] | None = None) -> Callable:
         """Decorator that registers a command handler on this integration class.
 
         Registered handlers always receive a ready client from ``get_client()``: ``(client, args)``,
@@ -428,12 +429,14 @@ class CloudIntegration(ABC):
         Example:
             class S3:
                 @staticmethod
-                @AWSIntegration.register("aws-s3-bucket-get")
+                @AWSIntegration.register("aws-s3-bucket-get", permissions=["s3:GetBucket"])
                 def bucket_get_command(client, args): ...
 
         Args:
             command_name: The integration command name, as defined in the integration YAML.
             polling: Whether the handler is a polling command that takes ``args`` first.
+            permissions: The cloud permissions the command needs. They are added to the CSP's
+                permission list by ``add_command_permissions``, so permission errors name them.
 
         Raises:
             TypeError: If called on ``CloudIntegration`` itself, which would expose the command to every CSP.
@@ -449,6 +452,8 @@ class CloudIntegration(ABC):
             if command_name in cls._registry:
                 raise ValueError(f"Command '{command_name}' is already registered on {cls.__name__}.")
             cls._registry[command_name] = (handler, polling)
+            if permissions:
+                cls.add_command_permissions(command_name, permissions)
             return func
 
         return decorator
@@ -777,6 +782,19 @@ class CloudIntegration(ABC):
             ``HealthCheckError`` or ``list[HealthCheckError]`` if issues are found.
         """
 
+    @classmethod
+    @abstractmethod
+    def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
+        """Add the permissions of a registered command to the CSP's module-level permission list, in place.
+
+        Called by ``register`` when the integration module is loaded, so the CSP's permission error
+        handling can name the missing permission.
+
+        Args:
+            command_name: The registered command name.
+            permissions: The cloud permissions the command needs.
+        """
+
     @abstractmethod
     def test_module(self) -> str:
         """Validate credentials on the marketplace (non-platform) path.
@@ -790,4 +808,3 @@ class CloudIntegration(ABC):
         Raises:
             DemistoException: If credentials are invalid or the API call fails.
         """
-

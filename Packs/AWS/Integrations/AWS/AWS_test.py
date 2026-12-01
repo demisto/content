@@ -9160,13 +9160,16 @@ def test_network_interface_attribute_modify_command_validation_error(mocker):
 def test_regions_describe_command_is_registered():
     """
     Given: The aws-ec2-regions-describe command.
-    When: Looking it up in the AWSIntegration registry and in COMMANDS_MAPPING.
-    Then: It is registered on AWSIntegration as a non-polling handler and is no longer in COMMANDS_MAPPING.
+    When: Looking it up in the AWSIntegration registry, in COMMANDS_MAPPING and in REQUIRED_ACTIONS.
+    Then: It is registered on AWSIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
+          and its IAM action was added to REQUIRED_ACTIONS by register.
     """
+    import AWSApiModule
     from AWS import COMMANDS_MAPPING, EC2, AWSIntegration
 
     assert AWSIntegration._registry["aws-ec2-regions-describe"] == (EC2.regions_describe_command, False)
     assert "aws-ec2-regions-describe" not in COMMANDS_MAPPING
+    assert "ec2:DescribeRegions" in AWSApiModule.REQUIRED_ACTIONS
 
 
 def test_regions_describe_command_success(mocker):

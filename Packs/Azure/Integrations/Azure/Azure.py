@@ -7365,13 +7365,17 @@ def delete_table_command(client: AzureClient, params: dict, args: dict) -> Comma
     return CommandResults(readable_output=f"Table {table_name} successfully deleted.")
 
 
-def list_tables_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+@AzureIntegration.register(
+    "azure-storage-tables-list",
+    permissions=["Microsoft.Storage/storageAccounts/tableServices/tables/read"],
+    storage=True,
+)
+def list_tables_command(client: AzureClient, args: dict) -> CommandResults:
     """
     List tables under the specified account.
 
     Args:
-        client (AzureClient): Azure Storage Table API client.
-        params (dict): Integration configuration parameters.
+        client (AzureClient): Azure Storage Table API client, built by ``AzureIntegration.get_client``.
         args (dict): Command arguments from XSOAR.
 
     Returns:
@@ -10318,7 +10322,7 @@ def virtual_networks_list_command(client: AzureClient, params: dict[str, Any], a
     )
 
 
-@AzureIntegration.register("azure-rm-subscriptions-list")
+@AzureIntegration.register("azure-rm-subscriptions-list", permissions=["Microsoft.Resources/subscriptions/read"])
 def subscriptions_list_command(client: AzureClient, args: dict[str, Any]) -> CommandResults:
     """
     List all subscriptions the authenticated identity has access to in the tenant.
@@ -13607,7 +13611,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "azure-storage-container-public-access-block": storage_container_block_public_access_command,
     "azure-storage-table-create": create_table_command,
     "azure-storage-table-delete": delete_table_command,
-    "azure-storage-tables-list": list_tables_command,
     "azure-storage-table-entity-insert": insert_entity_command,
     "azure-storage-table-entity-update": update_entity_command,
     "azure-storage-table-entity-replace": replace_entity_command,

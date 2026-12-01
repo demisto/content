@@ -994,3 +994,49 @@ def test_run_registered_command_http_error_uses_permission_flow(mocker):
     log_error.assert_called_once()
     permission_error.assert_called_once_with(error, "p1", "gcp-storage-test-registered")
     return_results.assert_not_called()
+
+
+def test_register_with_permissions_adds_command_requirements(mocker):
+    """
+    Given: A storage command registered on the GCP integration with permissions.
+    When: The command is registered and a 403 naming one of the permissions is handled.
+    Then: COMMAND_REQUIREMENTS maps the command to (STORAGE, permissions) and the permission is reported by name.
+    """
+    command_requirements: dict = {}
+    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
+    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
+    integration_cls = type(build_registration_integration(mocker))
+
+    integration_cls.register("gcp-storage-test-registered", permissions=["storage.buckets.get"])(mocker.Mock())
+
+    assert command_requirements == {"gcp-storage-test-registered": (GCPServices.STORAGE, ["storage.buckets.get"])}
+    content = json.dumps({"error": {"message": "Missing 'storage.buckets.get' permission"}}).encode()
+    GCPIntegration.handle_permission_error(build_http_error(403, content), "p1", "gcp-storage-test-registered")
+    assert report.call_args.args[0][0]["name"] == "storage.buckets.get"
+
+
+def test_register_without_permissions_leaves_command_requirements_unchanged(mocker):
+    """
+    Given: A command registered on the GCP integration without permissions.
+    When: The command is registered.
+    Then: COMMAND_REQUIREMENTS is unchanged.
+    """
+    command_requirements: dict = {}
+    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
+
+    type(build_registration_integration(mocker)).register("gcp-storage-test-registered")(mocker.Mock())
+
+    assert command_requirements == {}
+
+
+def test_register_with_permissions_unknown_service_raises(mocker):
+    """
+    Given: A command whose prefix does not resolve to a GCP service.
+    When: It is registered with permissions.
+    Then: DemistoException is raised, so the typo is caught when the integration loads.
+    """
+    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new={})
+    integration_cls = type(build_registration_integration(mocker))
+
+    with pytest.raises(DemistoException, match="Could not resolve a GCP service"):
+        integration_cls.register("gcp-notaservice-test", permissions=["x.y.z"])(mocker.Mock())

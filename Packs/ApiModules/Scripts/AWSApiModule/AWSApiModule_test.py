@@ -691,3 +691,34 @@ def test_aws_integration_run_registered_command_client_error(mocker):
     mock_log_error.assert_called_once()
     mock_handle_client_error.assert_called_once_with(error, "111")
     mock_return_results.assert_not_called()
+
+
+def test_aws_register_with_permissions_adds_them_to_required_actions(mocker):
+    """
+    Given: A command registered on the AWS integration with IAM actions, one of them already in REQUIRED_ACTIONS.
+    When: The command is registered.
+    Then: Only the new action is appended to REQUIRED_ACTIONS (same list object), and permission errors name it.
+    """
+    required_actions = ["s3:GetBucketPolicy"]
+    mocker.patch("AWSApiModule.REQUIRED_ACTIONS", new=required_actions)
+    integration_cls = type(build_registration_integration(mocker))
+
+    integration_cls.register("aws-test-registered", permissions=["s3:GetBucketPolicy", "s3:GetBucketTagging"])(MagicMock())
+
+    assert required_actions == ["s3:GetBucketPolicy", "s3:GetBucketTagging"]
+    message = "User is not authorized to perform: s3:GetBucketTagging on resource"
+    assert AWSErrorHandler._extract_action_from_message(message) == "s3:GetBucketTagging"
+
+
+def test_aws_register_without_permissions_leaves_required_actions_unchanged(mocker):
+    """
+    Given: A command registered on the AWS integration without permissions.
+    When: The command is registered.
+    Then: REQUIRED_ACTIONS is unchanged.
+    """
+    required_actions = ["s3:GetBucketPolicy"]
+    mocker.patch("AWSApiModule.REQUIRED_ACTIONS", new=required_actions)
+
+    type(build_registration_integration(mocker)).register("aws-test-registered")(MagicMock())
+
+    assert required_actions == ["s3:GetBucketPolicy"]

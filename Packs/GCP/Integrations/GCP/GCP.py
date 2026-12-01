@@ -5998,7 +5998,7 @@ def gcp_compute_region_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-@GCPIntegration.register("gcp-compute-regions-list")
+@GCPIntegration.register("gcp-compute-regions-list", permissions=["compute.regions.list"])
 def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of region resources available to the specified project.

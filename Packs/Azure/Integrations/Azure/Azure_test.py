@@ -7372,7 +7372,7 @@ def test_list_tables_command(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     tables = result.outputs["Azure.Storage.Table(val.TableName && val.TableName == obj.TableName)"]
@@ -7399,7 +7399,7 @@ def test_list_tables_command_empty(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     assert result.outputs == {"Azure.Storage(true)": {"TablesNextToken": None}}
@@ -7423,7 +7423,7 @@ def test_list_tables_command_empty_page_with_token(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount", "filter": "TableName eq 'x'"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     assert result.outputs == {"Azure.Storage(true)": {"TablesNextToken": "next-table-token"}}
@@ -16098,13 +16098,37 @@ def test_list_virtual_networks_request_error(mocker, client):
 def test_subscriptions_list_command_is_registered():
     """
     Given: The azure-rm-subscriptions-list command.
-    When: Looking it up in the AzureIntegration registry and in COMMANDS_MAPPING.
-    Then: It is registered on AzureIntegration as a non-polling handler and is no longer in COMMANDS_MAPPING.
+    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in REQUIRED_ROLE_PERMISSIONS.
+    Then: It is registered on AzureIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
+          and its permission was added to REQUIRED_ROLE_PERMISSIONS by register.
     """
-    from Azure import COMMANDS_MAPPING, AzureIntegration, subscriptions_list_command
+    from Azure import COMMANDS_MAPPING, REQUIRED_ROLE_PERMISSIONS, AzureIntegration, subscriptions_list_command
 
     assert AzureIntegration._registry["azure-rm-subscriptions-list"] == (subscriptions_list_command, False)
     assert "azure-rm-subscriptions-list" not in COMMANDS_MAPPING
+    assert "Microsoft.Resources/subscriptions/read" in REQUIRED_ROLE_PERMISSIONS
+
+
+def test_list_tables_command_is_registered_as_storage_command():
+    """
+    Given: The azure-storage-tables-list command (a storage data-plane command).
+    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in the permission and storage lists.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, its permission was added to
+          REQUIRED_ROLE_PERMISSIONS, and it gets the storage scope (added to STORAGE_SPECIAL_COMMANDS by storage=True).
+    """
+    from Azure import (
+        COMMANDS_MAPPING,
+        REQUIRED_ROLE_PERMISSIONS,
+        STORAGE_SPECIAL_COMMANDS,
+        AzureIntegration,
+        list_tables_command,
+    )
+
+    assert AzureIntegration._registry["azure-storage-tables-list"] == (list_tables_command, False)
+    assert "azure-storage-tables-list" not in COMMANDS_MAPPING
+    assert "Microsoft.Storage/storageAccounts/tableServices/tables/read" in REQUIRED_ROLE_PERMISSIONS
+    assert "azure-storage-tables-list" in STORAGE_SPECIAL_COMMANDS
+    assert AzureIntegration.is_storage_command("azure-storage-tables-list") is True
 
 
 def test_subscriptions_list_command(mocker):

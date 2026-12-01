@@ -922,6 +922,10 @@ def _make_integration(
         def handle_error(self, error):
             raise error
 
+        @classmethod
+        def add_command_permissions(cls, command_name, permissions):
+            pass
+
     DummyIntegration.account_id_arg = account_id_arg
     mocker.patch("COOCApiModule.get_connector_id", return_value=connector_id)
     return DummyIntegration("test-command", args or {}, params or {})
@@ -1231,6 +1235,75 @@ def test_cloud_integration_register_on_base_class_raises():
     with pytest.raises(TypeError, match="not on CloudIntegration"):
         CloudIntegration.register("base-command")
     assert "base-command" not in CloudIntegration._registry
+
+
+def test_cloud_integration_register_passes_permissions_to_hook(mocker):
+    """
+    Given: A CloudIntegration subclass.
+    When: A command is registered with permissions.
+    Then: add_command_permissions is called once with the command name and the permissions.
+    """
+    integration_cls = type(_make_integration(mocker, connector_id=None))
+    add_permissions = mocker.patch.object(integration_cls, "add_command_permissions")
+
+    integration_cls.register("test-command", permissions=["perm.one", "perm.two"])(mocker.Mock())
+
+    add_permissions.assert_called_once_with("test-command", ["perm.one", "perm.two"])
+
+
+def test_cloud_integration_register_without_permissions_skips_hook(mocker):
+    """
+    Given: A CloudIntegration subclass.
+    When: A command is registered without permissions.
+    Then: add_command_permissions is not called.
+    """
+    integration_cls = type(_make_integration(mocker, connector_id=None))
+    add_permissions = mocker.patch.object(integration_cls, "add_command_permissions")
+
+    integration_cls.register("test-command")(mocker.Mock())
+
+    add_permissions.assert_not_called()
+
+
+def test_cloud_integration_register_duplicate_does_not_add_permissions(mocker):
+    """
+    Given: A command that is already registered on the integration class.
+    When: It is registered again with permissions.
+    Then: ValueError is raised and add_command_permissions is not called for the duplicate.
+    """
+    integration_cls = type(_make_integration(mocker, connector_id=None))
+    integration_cls.register("test-command")(mocker.Mock())
+    add_permissions = mocker.patch.object(integration_cls, "add_command_permissions")
+
+    with pytest.raises(ValueError):
+        integration_cls.register("test-command", permissions=["perm.one"])(mocker.Mock())
+    add_permissions.assert_not_called()
+
+
+def test_cloud_integration_add_command_permissions_is_abstract(mocker):
+    """
+    Given: A CloudIntegration subclass that does not implement add_command_permissions.
+    When: The subclass is instantiated.
+    Then: TypeError is raised, so every CSP must decide where registered permissions are stored.
+    """
+    from COOCApiModule import CloudIntegration
+
+    class NoPermissionsIntegration(CloudIntegration):
+        cloud_type = CloudTypes.AWS.value
+
+        def get_client(self):
+            return None
+
+        def health_check(self, credentials, account_id, connector_id):
+            return None
+
+        def test_module(self):
+            return "ok"
+
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+
+    with pytest.raises(TypeError, match="add_command_permissions"):
+        NoPermissionsIntegration("test-command", {}, {})
 
 
 def test_cloud_integration_run_handle_proxy_failure_goes_to_handle_error(mocker):
@@ -1773,6 +1846,10 @@ def test_cloud_integration_handle_error_default(mocker):
 
         def test_module(self):
             return "ok"
+
+        @classmethod
+        def add_command_permissions(cls, command_name, permissions):
+            pass
 
     mocker.patch("COOCApiModule.get_connector_id", return_value=None)
     mock_error = mocker.patch.object(demisto, "error")

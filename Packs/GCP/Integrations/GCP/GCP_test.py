@@ -5904,13 +5904,15 @@ class TestGCPComputeRegionsList:
     def test_gcp_compute_regions_list_is_registered(self):
         """
         Given: The gcp-compute-regions-list command.
-        When: Looking it up in the GCPIntegration registry and in COMMANDS_MAPPING.
-        Then: It is registered on GCPIntegration as a non-polling handler and is no longer in COMMANDS_MAPPING.
+        When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+        Then: It is registered on GCPIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
+              and its permission was added to COMMAND_REQUIREMENTS by register.
         """
-        from GCP import COMMANDS_MAPPING, GCPIntegration, gcp_compute_regions_list
+        from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, gcp_compute_regions_list
 
         assert GCPIntegration._registry["gcp-compute-regions-list"] == (gcp_compute_regions_list, False)
         assert "gcp-compute-regions-list" not in COMMANDS_MAPPING
+        assert COMMAND_REQUIREMENTS["gcp-compute-regions-list"] == (GCPServices.COMPUTE, ["compute.regions.list"])
 
     def test_gcp_compute_regions_list_default_limit(self, mocker):
         """

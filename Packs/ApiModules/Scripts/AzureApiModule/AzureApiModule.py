@@ -308,7 +308,6 @@ REQUIRED_ROLE_PERMISSIONS = [
     "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
     "Microsoft.ContainerService/managedClusters/read",
     "Microsoft.ContainerService/managedClusters/write",
-    "Microsoft.Resources/subscriptions/read",
     "Microsoft.Resources/subscriptions/resourceGroups/read",
     "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
     "Microsoft.Network/locations/serviceTagDetails/read",
@@ -327,7 +326,6 @@ REQUIRED_ROLE_PERMISSIONS = [
     "Microsoft.Network/firewallPolicies/join/action",
     "Microsoft.Network/azureFirewalls/read",
     "Microsoft.Network/azureFirewalls/write",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/read",
     "Microsoft.Storage/storageAccounts/tableServices/tables/write",
     "Microsoft.Storage/storageAccounts/tableServices/tables/delete",
     "Microsoft.Storage/storageAccounts/tableServices/tables/entities/read",
@@ -401,7 +399,6 @@ STORAGE_SPECIAL_COMMANDS = [
     "azure-storage-blob-tag-set",
     "azure-storage-table-create",
     "azure-storage-table-delete",
-    "azure-storage-tables-list",
     "azure-storage-table-entity-insert",
     "azure-storage-table-entity-update",
     "azure-storage-table-entity-replace",
@@ -867,6 +864,21 @@ class AzureIntegration(CloudIntegration):
     # service -> its client class. Services without an entry use client_class.
     service_client_classes: ClassVar[dict[AzureServices, type[AzureBaseClient]]] = {}
     client_class: ClassVar[type[AzureBaseClient]] = AzureBaseClient
+
+    @classmethod
+    def register(
+        cls, command_name: str, polling: bool = False, permissions: list[str] | None = None, storage: bool = False
+    ) -> Callable:
+        """``CloudIntegration.register`` with ``storage``: pass ``storage=True`` for a storage data-plane
+        command whose name has no ``storage-container`` (it is added to ``STORAGE_SPECIAL_COMMANDS``)."""
+        if storage and command_name not in STORAGE_SPECIAL_COMMANDS:
+            STORAGE_SPECIAL_COMMANDS.append(command_name)
+        return super().register(command_name, polling=polling, permissions=permissions)
+
+    @classmethod
+    def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
+        """Add the permissions of a registered command to ``REQUIRED_ROLE_PERMISSIONS`` (in place, skipping duplicates)."""
+        REQUIRED_ROLE_PERMISSIONS.extend(permission for permission in permissions if permission not in REQUIRED_ROLE_PERMISSIONS)
 
     def __init__(self, command: str, args: dict, params: dict) -> None:
         super().__init__(command, args, params)

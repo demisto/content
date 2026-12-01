@@ -53,7 +53,6 @@ REQUIRED_ACTIONS: list[str] = [
     "ec2:DescribeSnapshots",
     "ec2:DeleteSnapshot",
     "ec2:CopySnapshot",
-    "ec2:DescribeRegions",
     "eks:ListClusters",
     "eks:DescribeCluster",
     "eks:AssociateAccessPolicy",
@@ -463,6 +462,11 @@ class AWSIntegration(CloudIntegration):
 
     cloud_type = CloudTypes.AWS.value
     uses_proxy_env = True
+
+    @classmethod
+    def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
+        """Add the IAM actions of a registered command to ``REQUIRED_ACTIONS`` (in place, skipping duplicates)."""
+        REQUIRED_ACTIONS.extend(action for action in permissions if action not in REQUIRED_ACTIONS)
 
     # ------------------------------------------------------------------
     # CloudIntegration implementation

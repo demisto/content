@@ -1110,3 +1110,60 @@ def test_run_registered_command_error(mocker):
     log_error.assert_called_once()
     return_error.assert_called_once_with("Failed to execute azure-test-registered command.\nError:\nboom")
     return_results.assert_not_called()
+
+
+def test_register_with_permissions_adds_them_to_required_role_permissions(mocker):
+    """
+    Given: A command registered on the Azure integration with permissions, one of them already in the list.
+    When: The command is registered.
+    Then: Only the new permission is appended to REQUIRED_ROLE_PERMISSIONS, and the fallback search finds it.
+    """
+    required_role_permissions = ["Microsoft.Network/networkSecurityGroups/read"]
+    mocker.patch("AzureApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    integration_cls = type(build_registration_integration(mocker))
+
+    integration_cls.register(
+        "azure-test-registered",
+        permissions=["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"],
+    )(MagicMock())
+
+    assert required_role_permissions == ["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"]
+    error_msg = "does not have authorization to perform action 'Microsoft.Web/sites/read'"
+    assert AzureApiModule.get_permissions_from_required_role_permissions_list(error_msg) == ["Microsoft.Web/sites/read"]
+
+
+def test_register_with_storage_adds_storage_special_command(mocker):
+    """
+    Given: A storage data-plane command whose name has no "storage-container".
+    When: It is registered with storage=True.
+    Then: It is added to STORAGE_SPECIAL_COMMANDS and is_storage_command returns True.
+    """
+    storage_special_commands: list[str] = []
+    mocker.patch("AzureApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
+    integration_cls = type(build_registration_integration(mocker))
+
+    assert AzureIntegration.is_storage_command("azure-storage-test-blob-get") is False
+    integration_cls.register("azure-storage-test-blob-get", storage=True)(MagicMock())
+
+    assert storage_special_commands == ["azure-storage-test-blob-get"]
+    assert AzureIntegration.is_storage_command("azure-storage-test-blob-get") is True
+
+
+def test_register_without_options_leaves_lists_unchanged(mocker):
+    """
+    Given: A command registered on the Azure integration without permissions or storage.
+    When: The command is registered.
+    Then: REQUIRED_ROLE_PERMISSIONS and STORAGE_SPECIAL_COMMANDS are unchanged, and the command is registered.
+    """
+    required_role_permissions: list[str] = []
+    storage_special_commands: list[str] = []
+    mocker.patch("AzureApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    mocker.patch("AzureApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
+    integration = build_registration_integration(mocker)
+    handler = MagicMock()
+
+    type(integration).register("azure-test-registered")(handler)
+
+    assert required_role_permissions == []
+    assert storage_special_commands == []
+    assert integration.get_registered_handler() == (handler, False)
