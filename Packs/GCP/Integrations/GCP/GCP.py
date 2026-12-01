@@ -6491,6 +6491,53 @@ def cspm_remediation_health_check(
     ] or None
 
 
+# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+def cspm_health_check_scenario_test_command(args: dict) -> CommandResults:
+    """TEMPORARY - runs the test-module health check with a mocked scenario (see run_health_check_scenario).
+
+    The cloud-* scenarios replace only the testIamPermissions response, so the real
+    cspm_remediation_health_check parses it and builds the errors.
+    """
+
+    def test_iam_permissions_response(response: dict | Exception):
+        class _Request:
+            def execute(self):
+                if isinstance(response, Exception):
+                    raise response
+                return response
+
+        class _Projects:
+            def testIamPermissions(self, **kwargs):  # noqa: N802 - mirrors the Google API method name
+                return _Request()
+
+        class _Client:
+            def projects(self):
+                return _Projects()
+
+        original = GCPServices.build
+
+        class _Patch:
+            def __enter__(self):
+                GCPServices.build = lambda self, credentials, **kwargs: _Client()  # type: ignore[method-assign]
+
+            def __exit__(self, *exc_info):
+                GCPServices.build = original  # type: ignore[method-assign]
+
+        return _Patch()
+
+    all_permissions = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)
+    one_missing = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - {"compute.instances.setMetadata"})
+    cloud_scenarios = {
+        "cloud-all-granted": lambda: test_iam_permissions_response({"permissions": all_permissions}),
+        "cloud-one-missing": lambda: test_iam_permissions_response({"permissions": one_missing}),
+        "cloud-nothing-granted": lambda: test_iam_permissions_response({}),
+        "cloud-api-failure": lambda: test_iam_permissions_response(
+            DemistoException("Scenario test: Cloud Resource Manager API has not been used in project")
+        ),
+    }
+    return run_health_check_scenario(args, CloudTypes.GCP.value, health_check, cspm_remediation_health_check, cloud_scenarios)
+
+
 def _resolve_project_id_for_test(params: dict[str, Any]) -> str:
     """Resolves the project ID for the connectivity test.
 
@@ -9250,6 +9297,9 @@ def main():  # pragma: no cover
     params = demisto.params()
 
     try:
+        if command == "gcp-cspm-health-check-scenario-test":  # TEMPORARY - tenant testing only. Do NOT merge.
+            return return_results(cspm_health_check_scenario_test_command(args))
+
         is_all_commands_allowed = get_is_all_commands_allowed()
         validate_command_is_allowed(
             command,

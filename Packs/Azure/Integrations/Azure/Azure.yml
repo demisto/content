@@ -109,6 +109,40 @@ display: Azure
 name: Azure
 script:
   commands:
+  # TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+  - name: azure-cspm-health-check-scenario-test
+    description: "TEMPORARY, for testing only. Runs the test-module health check flow with a mocked scenario and returns exactly what test-module returns."
+    arguments:
+    - name: scenario
+      description: "The scenario to mock. real runs the real health check. cts-* and no-accounts mock the platform. check-* replace the whole health check. cloud-* mock only the Microsoft.Authorization/permissions response used by the CSPM health check (use with capabilities=cspm_only)."
+      auto: PREDEFINED
+      defaultValue: real
+      predefined:
+      - real
+      - cts-failure
+      - cts-no-token
+      - no-accounts
+      - check-success
+      - check-permission-warning
+      - check-multiple-warnings
+      - check-connectivity-error
+      - check-crash
+      - cloud-all-granted
+      - cloud-one-missing
+      - cloud-not-actions
+      - cloud-nothing-granted
+      - cloud-forbidden
+      - cloud-unreachable
+    - name: capabilities
+      description: "The connector capabilities to use. connector uses the capabilities the platform sent. none removes the capability metadata."
+      auto: PREDEFINED
+      defaultValue: connector
+      predefined:
+      - connector
+      - cspm_only
+      - automation_only
+      - both
+      - none
   - name: azure-auth-start
     description: Starts the authorization process for the Device Code / Authorization Code flows. Follow the instructions in the command results.
     hidden:

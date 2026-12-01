@@ -14528,6 +14528,48 @@ def cspm_remediation_health_check(
     ] or None
 
 
+# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+def cspm_health_check_scenario_test_command(args: dict) -> CommandResults:
+    """TEMPORARY - runs the test-module health check with a mocked scenario (see run_health_check_scenario).
+
+    The cloud-* scenarios replace only the Microsoft.Authorization/permissions response, so the real
+    cspm_remediation_health_check parses it and builds the errors.
+    """
+
+    def permissions_response(response: dict | Exception):
+        def fake_http_request(self, *a, **kw):
+            if isinstance(response, Exception):
+                raise response
+            return response
+
+        original = AzureClient.http_request
+
+        class _Patch:
+            def __enter__(self):
+                AzureClient.http_request = fake_http_request  # type: ignore[method-assign]
+
+            def __exit__(self, *exc_info):
+                AzureClient.http_request = original  # type: ignore[method-assign]
+
+        return _Patch()
+
+    one_missing = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - {"Microsoft.Insights/logprofiles/write"})
+    cloud_scenarios = {
+        "cloud-all-granted": lambda: permissions_response({"value": [{"actions": ["*"], "notActions": []}]}),
+        "cloud-one-missing": lambda: permissions_response({"value": [{"actions": one_missing}]}),
+        "cloud-not-actions": lambda: permissions_response({"value": [{"actions": ["*"], "notActions": ["Microsoft.Web/*"]}]}),
+        "cloud-nothing-granted": lambda: permissions_response({"value": []}),
+        "cloud-forbidden": lambda: permissions_response(
+            DemistoException(
+                "Error in API call [403] - AuthorizationFailed: Scenario test: the client does not have authorization to "
+                "perform action 'Microsoft.Authorization/permissions/read' over scope '/subscriptions/scenario'"
+            )
+        ),
+        "cloud-unreachable": lambda: permissions_response(DemistoException("Scenario test: connection timed out")),
+    }
+    return run_health_check_scenario(args, CloudTypes.AZURE.value, health_check, cspm_remediation_health_check, cloud_scenarios)
+
+
 # Auth-helper commands establish or reset authentication and therefore must not require the
 # Authorization code, which is only obtained by first running azure-generate-login-url. Requiring
 # it here would create a chicken-and-egg block on the command whose purpose is to produce the code.
@@ -14693,6 +14735,9 @@ def main():  # pragma: no cover
     demisto.debug(f"{connector_id=}")
     handle_proxy()
     try:
+        if command == "azure-cspm-health-check-scenario-test":  # TEMPORARY - tenant testing only. Do NOT merge.
+            return return_results(cspm_health_check_scenario_test_command(args))
+
         is_all_commands_allowed = get_is_all_commands_allowed()
         validate_command_is_allowed(
             command,

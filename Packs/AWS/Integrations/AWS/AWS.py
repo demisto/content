@@ -12351,6 +12351,26 @@ def cspm_remediation_health_check(credentials: dict, account_id: str, connector_
     return None
 
 
+# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+def cspm_health_check_scenario_test_command(args: dict) -> CommandResults:
+    """TEMPORARY - runs the test-module health check with a mocked scenario (see run_health_check_scenario)."""
+
+    class RejectingSTSClient:
+        def get_caller_identity(self):
+            raise Exception("Scenario test: The security token included in the request is invalid")
+
+    def sts_rejects_credentials():
+        return ScenarioPatchedNames(globals(), get_service_client=lambda *a, **kw: (RejectingSTSClient(), None))
+
+    return run_health_check_scenario(
+        args,
+        CloudTypes.AWS.value,
+        health_check,
+        cspm_remediation_health_check,
+        {"cloud-invalid-credentials": sts_rejects_credentials},
+    )
+
+
 def register_proxydome_header(boto_client: BotoClient) -> None:
     """
     Register ProxyDome authentication header for all AWS API requests.
@@ -12623,6 +12643,9 @@ def main():  # pragma: no cover
     handle_proxy()
 
     try:
+        if command == "aws-cspm-health-check-scenario-test":  # TEMPORARY - tenant testing only. Do NOT merge.
+            return return_results(cspm_health_check_scenario_test_command(args))
+
         is_all_commands_allowed = get_is_all_commands_allowed()
         validate_command_is_allowed(
             command,
