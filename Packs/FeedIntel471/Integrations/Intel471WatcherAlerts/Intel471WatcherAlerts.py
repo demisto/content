@@ -1112,7 +1112,7 @@ class MalwareEventAdapter(BaseAdapter):
         block = ""
         if event_details is None:
             pass
-        elif isinstance(event_details, (dict | list)):
+        elif isinstance(event_details, (dict, list)):
             if not _verity_is_blank(event_details):
                 block = json.dumps(event_details, indent=2, sort_keys=False, default=str)
         else:
