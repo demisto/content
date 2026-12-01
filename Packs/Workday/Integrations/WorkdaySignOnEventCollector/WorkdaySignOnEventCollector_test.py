@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone, UTC
 from typing import Any
 from unittest.mock import patch
 
+import demistomock as demisto
 import pytest
 from CommonServerPython import DemistoException
 from freezegun import freeze_time
@@ -20,6 +21,7 @@ from WorkdaySignOnEventCollector import (
     VENDOR,
     PRODUCT,
     get_api_version,
+    get_command_time_range,
     parse_event_time,
     process_and_filter_events,
 )
@@ -765,6 +767,8 @@ class FakeWorkday:
         if count >= 1000:
             raise DemistoException(f"WWS Count, {count}, must be less than 1000")
         start, end = parse_event_time(from_time), parse_event_time(to_time)
+        if end - start >= timedelta(hours=24):
+            raise DemistoException("Validation error occurred. The range for Signon request criteria must be 0-24 hours.")
         matching = [event for event in self.events if start <= parse_event_time(event["Signon_DateTime"]) <= end]
         page_events = [dict(event) for event in matching[(page - 1) * count : page * count]]
         return {"Workday_Account_Signon": page_events}, max(1, -(-len(matching) // count))
@@ -839,3 +843,106 @@ def test_fetch_does_not_resend_events_saved_by_the_previous_version() -> None:
 
     assert [event["Short_Session_ID"] for event in events] == [new_event["Short_Session_ID"]]
     assert next_last_run["last_fetch_time"] == new_event["Signon_DateTime"]
+
+
+""" XSUP-80992: Workday rejects Sign On requests with a range of 24 hours or more """
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_moves_a_checkpoint_older_than_24_hours_forward() -> None:
+    """
+    Given: A checkpoint 5 days old (the state that made every fetch fail with the 0-24 hours error), sign-ons from
+           before and inside the last 23h55m, and a Workday mock that rejects ranges of 24 hours or more.
+    When: Running fetch.
+    Then: The fetch succeeds from now - 23h55m, logs at info level which range is skipped, sends only the sign-ons
+          inside the allowed range, and saves the newest of them as the checkpoint.
+    """
+    skipped_events = make_events(datetime(2026, 11, 21, 12, 0, tzinfo=UTC), 3, 60)
+    fetched_events = make_events(datetime(2026, 11, 25, 12, 0, tzinfo=UTC), 3, 60)
+    for index, event in enumerate(fetched_events):
+        event["Short_Session_ID"] = f"new{index}"
+    fake_workday = FakeWorkday(skipped_events + fetched_events)
+    last_run = {
+        "last_fetch_time": "2026-11-20T09:07:14.119-08:00",
+        "previous_run_pseudo_ids": ["39818_2026-11-20T09:07:35.171-08:00"],
+    }
+
+    with (
+        patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events),
+        patch.object(demisto, "info") as mock_info,
+    ):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert sorted(event["Short_Session_ID"] for event in events) == ["new0", "new1", "new2"]
+    assert next_last_run["last_fetch_time"] == fetched_events[-1]["Signon_DateTime"]
+    skip_logs = [call.args[0] for call in mock_info.call_args_list if "less than 24 hours" in call.args[0]]
+    assert len(skip_logs) == 1
+    assert "2026-11-20T09:07:14.119-08:00" in skip_logs[0]
+    assert "2026-11-24T13:57:00Z" in skip_logs[0]
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_keeps_a_checkpoint_less_than_23h55m_old() -> None:
+    """
+    Given: A checkpoint 23 hours old.
+    When: Running fetch.
+    Then: The start is not moved, so no sign-ons are skipped and nothing is logged about the 24-hour limit.
+    """
+    all_events = make_events(datetime(2026, 11, 24, 15, 0, tzinfo=UTC), 5, 3600)
+    fake_workday = FakeWorkday(all_events)
+    last_run = {"last_fetch_time": "2026-11-24T14:52:00Z"}
+
+    with (
+        patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events),
+        patch.object(demisto, "info") as mock_info,
+    ):
+        events, _ = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert len(events) == 5
+    assert not [call for call in mock_info.call_args_list if "less than 24 hours" in call.args[0]]
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        ({}, ("2026-11-25T12:52:00Z", "2026-11-25T13:52:00Z")),
+        ({"relative_from_date": "2 hours"}, ("2026-11-25T11:52:00Z", "2026-11-25T13:52:00Z")),
+        (
+            {"from_date": "2026-02-05T00:00:00Z", "to_date": "2026-02-05T23:00:00Z"},
+            ("2026-02-05T00:00:00Z", "2026-02-05T23:00:00Z"),
+        ),
+        ({"from_date": "2026-11-25T10:00:00Z"}, ("2026-11-25T10:00:00Z", "2026-11-25T13:52:00Z")),
+        ({"to_date": "2026-02-05T10:00:00Z"}, ("2026-02-05T09:00:00Z", "2026-02-05T10:00:00Z")),
+        (
+            {"from_date": "2026-11-25T01:00:00-08:00", "to_date": "2026-11-25T02:00:00-08:00"},
+            ("2026-11-25T09:00:00Z", "2026-11-25T10:00:00Z"),
+        ),
+    ],
+)
+def test_get_command_time_range(args: dict, expected: tuple) -> None:
+    """
+    Given: workday-get-sign-on-events arguments: none, relative, absolute, from only, and with a UTC offset.
+    When: Building the request range.
+    Then: The range defaults to the last hour, to_date defaults to now, and the times are sent in UTC (never "None").
+    """
+    assert get_command_time_range(args) == expected
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+@pytest.mark.parametrize(
+    "args, error",
+    [
+        ({"from_date": "2026-02-05T00:00:00Z", "to_date": "2026-02-06T00:00:00Z"}, "24 hours or more"),
+        ({"relative_from_date": "3 days"}, "24 hours or more"),
+        ({"from_date": "2026-02-05T10:00:00Z", "to_date": "2026-02-05T09:00:00Z"}, "must be earlier"),
+    ],
+)
+def test_get_command_time_range_rejects_invalid_ranges(args: dict, error: str) -> None:
+    """
+    Given: A range of exactly 24 hours (rejected by Workday in XSUP-80992), a relative range of 3 days, and a reversed range.
+    When: Building the request range.
+    Then: A clear error is raised before calling Workday.
+    """
+    with pytest.raises(DemistoException, match=error):
+        get_command_time_range(args)

@@ -14,6 +14,9 @@ REQUEST_DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # Old format for making requests
 TIMEDELTA = 1
 # Workday accepts Count 1-999, and paging is page-number based, so the Count must be the same on every page.
 PAGE_SIZE = 999
+# Workday rejects Sign On requests whose range is 24 hours or more ("The range for Signon request criteria must be 0-24 hours").
+MAX_REQUEST_RANGE = timedelta(hours=23, minutes=55)
+DEFAULT_COMMAND_RANGE = timedelta(hours=1)
 VERSION_PATTERN = re.compile(r"^v\d+\.\d+$")
 
 # To preserve the XML template, we are ignoring the long line ruff validation
@@ -47,6 +50,59 @@ def parse_event_time(time_str: str) -> datetime:
     """Parse a Workday ("...-08:00") or request ("...Z") timestamp, keeping its real UTC offset."""
     parsed = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def limit_fetch_start(from_date: str, from_time: datetime, current_time: datetime) -> tuple[str, datetime]:
+    """
+    Workday rejects Sign On requests with a range of 24 hours or more, so a fetch that fell that far behind would fail
+    on every run. Move the start forward to keep the range under 24 hours. The sign-ons in between are not fetched.
+
+    Returns:
+        The (possibly moved) start of the fetch as a request string and as a UTC datetime.
+    """
+    earliest_start = current_time - MAX_REQUEST_RANGE
+    if from_time >= earliest_start:
+        return from_date, from_time
+    new_from_date = earliest_start.strftime(REQUEST_DATE_FORMAT)
+    demisto.info(
+        f"[Fetch] The last fetched sign-on time {from_date} is {current_time - from_time} behind the current time. "
+        f"Workday only accepts Sign On requests with a range of less than 24 hours, so this fetch starts from "
+        f"{new_from_date} instead. Sign-on events between {from_date} and {new_from_date} are not fetched. "
+        f"To retrieve them, run workday-get-sign-on-events with should_push_events=true over ranges of less than 24 hours."
+    )
+    return new_from_date, parse_event_time(new_from_date)
+
+
+def get_command_time_range(args: dict) -> tuple[str, str]:
+    """
+    Builds the request range of workday-get-sign-on-events. Defaults to the last hour, and rejects ranges of
+    24 hours or more, which Workday does not accept.
+
+    Returns:
+        The from and to times in the request format (UTC).
+    """
+    now = datetime.now(tz=timezone.utc).replace(microsecond=0)
+    from_arg = args.get("relative_from_date") or args.get("from_date")
+    to_arg = None if args.get("relative_from_date") else args.get("to_date")
+    to_time = parse_command_time(to_arg, "to_date") or now
+    from_time = parse_command_time(from_arg, "from_date") or to_time - DEFAULT_COMMAND_RANGE
+    if from_time >= to_time:
+        raise DemistoException(f"from_date ({from_time}) must be earlier than to_date ({to_time}).")
+    if to_time - from_time >= timedelta(hours=24):
+        raise DemistoException(
+            f"The range {from_time} -> {to_time} is 24 hours or more. Workday only accepts Sign On requests with a range "
+            f"of less than 24 hours. Split the range into several commands."
+        )
+    return from_time.strftime(REQUEST_DATE_FORMAT), to_time.strftime(REQUEST_DATE_FORMAT)
+
+
+def parse_command_time(value: Optional[str], arg_name: str) -> Optional[datetime]:
+    """Parse a command date argument (absolute or relative) to a UTC datetime. Naive times are treated as UTC."""
+    if not value:
+        return None
+    parsed = arg_to_datetime(value, arg_name=arg_name, required=True)
+    assert parsed is not None  # required=True raises instead of returning None
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def fletcher16(data: bytes) -> int:
@@ -258,12 +314,18 @@ class Client(BaseClient):
 
         raw_json_response, account_signon_data = convert_to_json(raw_response)
 
-        total_pages = int(
+        response_results = (
             demisto.get(
                 obj=raw_json_response,
                 field="Envelope.Body.Get_Workday_Account_Signons_Response.Response_Results",
                 defaultParam={},
-            ).get("Total_Pages", "1")
+            )
+            or {}
+        )
+        total_pages = int(response_results.get("Total_Pages", "1"))
+        demisto.debug(
+            f"[Request] {from_time} -> {to_time}, page {page}, count {count}: Total_Results="
+            f"{response_results.get('Total_Results')}, Total_Pages={total_pages}, Page_Results={response_results.get('Page_Results')}."
         )
 
         return account_signon_data, total_pages
@@ -473,6 +535,7 @@ def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict)
     from_date = last_run.get("last_fetch_time") or first_fetch_str
     # Workday returns times in the tenant timezone (e.g. -08:00); work in UTC, since requests are sent with a "Z" suffix.
     from_time = parse_event_time(from_date).astimezone(timezone.utc)
+    from_date, from_time = limit_fetch_start(from_date, from_time, current_time)
     # Checksums in this context is used as an ID since none is provided directly from Workday.
     # This is to prevent duplicates.
     previous_run_pseudo_ids = set(last_run.get("previous_run_pseudo_ids") or [])
@@ -540,15 +603,7 @@ def main() -> None:  # pragma: no cover
         if command == "test-module":
             return_results(module_of_testing(client))
         elif command == "workday-get-sign-on-events":
-            if args.get("relative_from_date", None):
-                from_time = arg_to_datetime(  # type:ignore
-                    arg=args.get("relative_from_date"), arg_name="Relative datetime", required=False
-                ).strftime(REQUEST_DATE_FORMAT)
-                to_time = datetime.utcnow().strftime(REQUEST_DATE_FORMAT)
-            else:
-                from_time = args.get("from_date")
-                to_time = args.get("to_date")
-
+            from_time, to_time = get_command_time_range(args)
             sign_on_events, results = get_sign_on_events_command(
                 client=client,
                 from_date=from_time,
