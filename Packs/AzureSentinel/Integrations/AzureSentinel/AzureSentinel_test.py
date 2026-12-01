@@ -2541,7 +2541,7 @@ def test_odata_filter_parameters(mocker):
 def test_main_uses_new_separate_client_id(mocker):
     """
     Given
-    - The masked 'creds_client_id' param is provided with a Client ID value.
+    - The new 'creds_client_id' param is provided with a Client ID value.
     - The legacy 'credentials' param is NOT provided.
 
     When
@@ -2578,7 +2578,7 @@ def test_main_uses_new_separate_client_id(mocker):
 def test_main_falls_back_to_legacy_client_id_when_new_param_absent(mocker):
     """
     Given
-    - The masked 'creds_client_id' param is NOT provided.
+    - The new 'creds_client_id' param is NOT provided.
     - The legacy 'credentials' param IS provided with both identifier (client_id) and password (client_secret).
 
     When
@@ -2908,16 +2908,23 @@ def test_fetch_incidents_e2e_with_lookback(mocker):
 @pytest.mark.parametrize(
     "id_params, expected_client_id",
     [
-        ({"client_id": "new-id"}, "new-id"),
-        ({"client_id": "new-id", "creds_client_id": {"password": "masked-id"}}, "new-id"),
-        ({"creds_client_id": {"password": "masked-id"}}, "masked-id"),
+        ({"creds_client_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        (
+            {
+                "creds_client_id": {"password": "masked-id"},
+                "credentials": {"identifier": "legacy-id", "password": "client-secret"},
+            },
+            "masked-id",
+        ),
         ({"credentials": {"identifier": "legacy-id", "password": "client-secret"}}, "legacy-id"),
     ],
 )
 def test_main_client_id_precedence(mocker, id_params, expected_client_id):
     """
     Given
-    - Different combinations of the plain-text 'client_id' param, the masked 'creds_client_id' param
+    - Different combinations of the 'creds_client_id' credentials param (identifier and/or password)
       and the legacy 'credentials.identifier' param.
 
     When
@@ -2925,7 +2932,7 @@ def test_main_client_id_precedence(mocker, id_params, expected_client_id):
 
     Then
     - AzureSentinelClient is instantiated with the client_id by precedence:
-      'client_id' > 'creds_client_id.password' > 'credentials.identifier'.
+      'creds_client_id.identifier' > 'creds_client_id.password' > 'credentials.identifier'.
     """
     import AzureSentinel
     from AzureSentinel import main

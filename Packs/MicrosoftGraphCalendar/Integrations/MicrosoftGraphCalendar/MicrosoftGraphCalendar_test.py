@@ -262,22 +262,23 @@ MOCK_EVENT_JSON = {
 @pytest.mark.parametrize(
     "id_params, expected_auth_id",
     [
-        ({"_auth_id": "new-id"}, "new-id"),
-        ({"_auth_id": "new-id", "credentials_auth_id": {"password": "masked-id"}}, "new-id"),
-        ({"credentials_auth_id": {"password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
         ({"auth_id": "legacy-id"}, "legacy-id"),
     ],
 )
 def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
     """
     Given:
-        - Different combinations of the plain-text '_auth_id' param, the masked 'credentials_auth_id' param
-          and the legacy 'auth_id' param.
+        - Different combinations of the 'credentials_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
     When:
         - main() is called with the test-module command.
     Then:
         - MsGraphClient is instantiated with auth_id by precedence:
-          '_auth_id' > 'credentials_auth_id.password' > 'auth_id'.
+          'credentials_auth_id.identifier' > 'credentials_auth_id.password' > 'auth_id'.
     """
     import demistomock as demisto
 

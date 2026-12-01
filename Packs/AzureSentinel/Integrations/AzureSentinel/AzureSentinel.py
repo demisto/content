@@ -2491,9 +2491,10 @@ def main():
 
     demisto.debug(f"Command being called is {command}")
     try:
+        client_id_creds = params.get("creds_client_id") or {}
         client_id = (
-            params.get("client_id")
-            or params.get("creds_client_id", {}).get("password")
+            client_id_creds.get("identifier")
+            or client_id_creds.get("password")
             or params.get("credentials", {}).get("identifier")
         )
         client_secret = params.get("credentials", {}).get("password")

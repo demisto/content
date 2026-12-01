@@ -1292,9 +1292,10 @@ def main() -> None:
     # if your Client class inherits from BaseClient, system proxy is handled
     # out of the box by it, just pass ``proxy`` to the Client constructor
     proxy = params.get("proxy", False)
+    client_id_creds = params.get("creds_client_id") or {}
     app_id = (
-        params.get("client_id")
-        or params.get("creds_client_id", {}).get("password", "")
+        client_id_creds.get("identifier", "")
+        or client_id_creds.get("password", "")
         or params.get("app_id")
         or params.get("_app_id")
     )

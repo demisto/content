@@ -12,15 +12,9 @@ configuration:
   required: true
   type: 0
   section: Connect
-- name: _auth_id
-  type: 0
-  section: Connect
-  display: ID or Client ID
-  required: false
 - name: creds_auth_id
   type: 9
-  displaypassword: ID or Client ID
-  hiddenusername: true
+  display: ID or Client ID
   hiddenpassword: true
   section: Connect
   required: false
@@ -29,6 +23,12 @@ configuration:
   displaypassword: Token or Tenant ID
   hiddenusername: true
   section: Connect
+  required: false
+- name: _auth_id
+  type: 0
+  section: Connect
+  display: ID
+  hidden: true
   required: false
 - display: Token
   name: _tenant_id
