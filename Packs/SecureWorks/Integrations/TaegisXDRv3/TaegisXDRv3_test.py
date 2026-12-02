@@ -44,7 +44,12 @@ from TaegisXDRv3 import (
 
 
 def client():
-    return Client(client_id="id", client_secret="secret", base_url="https://api.example.com", verify=False)
+    return Client(
+        client_id="id",
+        client_secret="secret",
+        base_url="https://api.example.com",
+        verify=False,
+    )
 
 
 # --- rate-limit helpers ---
@@ -64,7 +69,10 @@ def test_rate_limit_params_from_config():
 
 
 def test_rate_limit_params_clamps_out_of_range():
-    params = {"api_rate_limit_max_retries": "99", "api_rate_limit_base_delay_seconds": "999"}
+    params = {
+        "api_rate_limit_max_retries": "99",
+        "api_rate_limit_base_delay_seconds": "999",
+    }
     enabled, max_retries, base_delay = _taegis_rate_limit_params_from_dict(params)
     assert max_retries == 10
     assert base_delay == 60
@@ -121,7 +129,14 @@ def test_rate_limit_sleep_seconds_exponential_backoff_without_header():
 
 @pytest.mark.parametrize(
     "severity,label",
-    [(None, "-"), (0.1, "Info"), (0.3, "Low"), (0.5, "Medium"), (0.7, "High"), (0.9, "Critical")],
+    [
+        (None, "-"),
+        (0.1, "Info"),
+        (0.3, "Low"),
+        (0.5, "Medium"),
+        (0.7, "High"),
+        (0.9, "Critical"),
+    ],
 )
 def test_severity_to_label(severity, label):
     assert _taegis_severity_to_label(severity) == label
@@ -140,7 +155,9 @@ def test_map_priority_to_taegis(xsoar_severity, expected):
     assert map_priority_to_taegis(xsoar_severity) == expected
 
 
-@pytest.mark.parametrize("taegis_priority,expected", [(1, "Low"), (4, "Critical"), (99, "Medium")])
+@pytest.mark.parametrize(
+    "taegis_priority,expected", [(1, "Low"), (4, "Critical"), (99, "Medium")]
+)
 def test_map_priority_from_taegis(taegis_priority, expected):
     assert map_priority_from_taegis(taegis_priority) == expected
 
@@ -213,8 +230,14 @@ def test_transform_entities_to_grid_legacy_string_format():
 
 
 def test_format_single_comment_for_note_with_author():
-    comment = {"author": {"given_name": "Bob", "family_name": "Jones"}, "comment": "hi", "createdAt": "2026-01-01"}
-    assert _format_single_comment_for_note(comment) == "**Bob Jones** - 2026-01-01\n\nhi"
+    comment = {
+        "author": {"given_name": "Bob", "family_name": "Jones"},
+        "comment": "hi",
+        "createdAt": "2026-01-01",
+    }
+    assert (
+        _format_single_comment_for_note(comment) == "**Bob Jones** - 2026-01-01\n\nhi"
+    )
 
 
 def test_format_single_comment_for_note_missing_author_falls_back_to_email():
@@ -235,7 +258,9 @@ def test_format_comments_for_mirroring_multiple_comments():
 
 
 def test_get_mirroring_reads_params(mocker):
-    mocker.patch.object(demisto, "params", return_value={"mirror_direction": "Incoming And Outgoing"})
+    mocker.patch.object(
+        demisto, "params", return_value={"mirror_direction": "Incoming And Outgoing"}
+    )
     mocker.patch.object(demisto, "integrationInstance", return_value="instance-1")
 
     result = get_mirroring()
@@ -278,7 +303,10 @@ def test_client_http_request_retries_on_rate_limit(mocker):
     c = client()
     mocker.patch.object(demisto, "debug")
     mocker.patch("time.sleep")
-    responses = [_FakeApiException("rate limited", res=_FakeResponse(status_code=429)), {"ok": True}]
+    responses = [
+        _FakeApiException("rate limited", res=_FakeResponse(status_code=429)),
+        {"ok": True},
+    ]
     mocker.patch.object(c, "_http_request", side_effect=responses)
 
     result = c._http_request_with_rate_limit_retry("GET", "/x")
@@ -297,9 +325,15 @@ def test_test_module_success(mocker):
 
 def test_create_comment_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"addCommentToInvestigation": {"id": "c1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"addCommentToInvestigation": {"id": "c1"}}},
+    )
 
-    result = create_comment_command(c, "https://xdr.example.com", {"comment": "hi", "id": "inv-1"})
+    result = create_comment_command(
+        c, "https://xdr.example.com", {"comment": "hi", "id": "inv-1"}
+    )
 
     assert result.outputs == {"id": "c1"}
     assert result.outputs_prefix == "TaegisXDR.CommentCreate"
@@ -313,17 +347,29 @@ def test_create_comment_command_missing_comment_raises():
 
 def test_create_comment_command_api_error_raises(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"errors": [{"message": "not found"}]})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"errors": [{"message": "not found"}]}
+    )
 
     with pytest.raises(ValueError, match="not found"):
-        create_comment_command(c, "https://xdr.example.com", {"comment": "hi", "id": "inv-1"})
+        create_comment_command(
+            c, "https://xdr.example.com", {"comment": "hi", "id": "inv-1"}
+        )
 
 
 def test_add_evidence_to_investigation_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"addEvidenceToInvestigation": {"investigationId": "inv-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={
+            "data": {"addEvidenceToInvestigation": {"investigationId": "inv-1"}}
+        },
+    )
 
-    result = add_evidence_to_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "alerts": "a1"})
+    result = add_evidence_to_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "alerts": "a1"}
+    )
 
     assert result.outputs["url"] == "https://xdr.example.com/investigations/inv-1"
 
@@ -331,14 +377,20 @@ def test_add_evidence_to_investigation_command_success(mocker):
 def test_add_evidence_to_investigation_command_requires_evidence():
     c = client()
     with pytest.raises(ValueError, match="alerts, events, or alert_query"):
-        add_evidence_to_investigation_command(c, "https://xdr.example.com", {"id": "inv-1"})
+        add_evidence_to_investigation_command(
+            c, "https://xdr.example.com", {"id": "inv-1"}
+        )
 
 
 def test_isolate_asset_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"isolateAsset": {"id": "asset-1"}}})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"data": {"isolateAsset": {"id": "asset-1"}}}
+    )
 
-    result = isolate_asset_command(c, "https://xdr.example.com", {"id": "asset-1", "reason": "compromised"})
+    result = isolate_asset_command(
+        c, "https://xdr.example.com", {"id": "asset-1", "reason": "compromised"}
+    )
 
     assert result.outputs == {"id": "asset-1"}
 
@@ -352,7 +404,9 @@ def test_isolate_asset_command_missing_reason_raises():
 def test_update_alert_status_command_rejects_invalid_status():
     c = client()
     with pytest.raises(ValueError, match="not valid for updating an alert"):
-        update_alert_status_command(c, "https://xdr.example.com", {"ids": "a1", "status": "NOT_A_REAL_STATUS"})
+        update_alert_status_command(
+            c, "https://xdr.example.com", {"ids": "a1", "status": "NOT_A_REAL_STATUS"}
+        )
 
 
 def test_update_alert_status_command_success(mocker):
@@ -360,10 +414,14 @@ def test_update_alert_status_command_success(mocker):
     mocker.patch.object(
         c,
         "graphql_run",
-        return_value={"data": {"alertsServiceUpdateResolutionInfo": {"resolution_status": "OPEN"}}},
+        return_value={
+            "data": {"alertsServiceUpdateResolutionInfo": {"resolution_status": "OPEN"}}
+        },
     )
 
-    result = update_alert_status_command(c, "https://xdr.example.com", {"ids": "a1", "status": "OPEN"})
+    result = update_alert_status_command(
+        c, "https://xdr.example.com", {"ids": "a1", "status": "OPEN"}
+    )
 
     assert result.outputs == {"resolution_status": "OPEN"}
 
@@ -371,18 +429,28 @@ def test_update_alert_status_command_success(mocker):
 def test_close_investigation_command_rejects_invalid_status():
     c = client()
     with pytest.raises(ValueError, match="status must be one of"):
-        close_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "status": "NOT_REAL"})
+        close_investigation_command(
+            c, "https://xdr.example.com", {"id": "inv-1", "status": "NOT_REAL"}
+        )
 
 
-def test_close_investigation_command_success_defaults_reason_and_alerts_resolution(mocker):
+def test_close_investigation_command_success_defaults_reason_and_alerts_resolution(
+    mocker,
+):
     c = client()
     graphql_mock = mocker.patch.object(
         c,
         "graphql_run",
-        return_value={"data": {"closeInvestigation": {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"}}},
+        return_value={
+            "data": {
+                "closeInvestigation": {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"}
+            }
+        },
     )
 
-    result = close_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"})
+    result = close_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"}
+    )
 
     _, kwargs = graphql_mock.call_args
     assert kwargs["variables"]["input"]["reason"] == "Closed from Cortex XSOAR"
@@ -395,17 +463,27 @@ def test_close_investigation_command_honors_explicit_alerts_resolution_status(mo
     graphql_mock = mocker.patch.object(
         c,
         "graphql_run",
-        return_value={"data": {"closeInvestigation": {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"}}},
+        return_value={
+            "data": {
+                "closeInvestigation": {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE"}
+            }
+        },
     )
 
     close_investigation_command(
         c,
         "https://xdr.example.com",
-        {"id": "inv-1", "status": "CLOSED_INCONCLUSIVE", "alerts_resolution_status": "TRUE_POSITIVE_BENIGN"},
+        {
+            "id": "inv-1",
+            "status": "CLOSED_INCONCLUSIVE",
+            "alerts_resolution_status": "TRUE_POSITIVE_BENIGN",
+        },
     )
 
     _, kwargs = graphql_mock.call_args
-    assert kwargs["variables"]["input"]["alertsResolutionStatus"] == "TRUE_POSITIVE_BENIGN"
+    assert (
+        kwargs["variables"]["input"]["alertsResolutionStatus"] == "TRUE_POSITIVE_BENIGN"
+    )
 
 
 def test_update_investigation_command_requires_at_least_one_field():
@@ -417,46 +495,81 @@ def test_update_investigation_command_requires_at_least_one_field():
 def test_update_investigation_command_rejects_invalid_priority():
     c = client()
     with pytest.raises(ValueError, match="Priority must be between 1-4"):
-        update_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "priority": 9})
+        update_investigation_command(
+            c, "https://xdr.example.com", {"id": "inv-1", "priority": 9}
+        )
 
 
 def test_update_investigation_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}},
+    )
 
-    result = update_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "title": "New title"})
+    result = update_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "title": "New title"}
+    )
 
     assert result.outputs["url"] == "https://xdr.example.com/investigations/inv-1"
 
 
 def test_update_investigation_command_honors_snake_case_key_findings(mocker):
     c = client()
-    graphql_mock = mocker.patch.object(c, "graphql_run", return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}})
+    graphql_mock = mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}},
+    )
 
-    update_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "key_findings": "root cause found"})
+    update_investigation_command(
+        c,
+        "https://xdr.example.com",
+        {"id": "inv-1", "key_findings": "root cause found"},
+    )
 
     _, kwargs = graphql_mock.call_args
     assert kwargs["variables"]["input"]["keyFindings"] == "root cause found"
 
 
-def test_update_investigation_command_allows_clearing_key_findings_with_empty_string(mocker):
+def test_update_investigation_command_allows_clearing_key_findings_with_empty_string(
+    mocker,
+):
     c = client()
-    graphql_mock = mocker.patch.object(c, "graphql_run", return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}})
+    graphql_mock = mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}},
+    )
 
-    update_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "key_findings": ""})
+    update_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "key_findings": ""}
+    )
 
     _, kwargs = graphql_mock.call_args
     assert kwargs["variables"]["input"]["keyFindings"] == ""
 
 
-def test_update_investigation_command_still_accepts_internal_camelcase_keyfindings(mocker):
+def test_update_investigation_command_still_accepts_internal_camelcase_keyfindings(
+    mocker,
+):
     """taegis_push_assignee_status_command / update_remote_system_command build update_args
     with the literal 'keyFindings' key (matching the Taegis GraphQL field name) and call this
-    function directly, bypassing the yml arg name entirely - that path must keep working."""
+    function directly, bypassing the yml arg name entirely - that path must keep working.
+    """
     c = client()
-    graphql_mock = mocker.patch.object(c, "graphql_run", return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}})
+    graphql_mock = mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}},
+    )
 
-    update_investigation_command(c, "https://xdr.example.com", {"id": "inv-1", "keyFindings": "from internal caller"})
+    update_investigation_command(
+        c,
+        "https://xdr.example.com",
+        {"id": "inv-1", "keyFindings": "from internal caller"},
+    )
 
     _, kwargs = graphql_mock.call_args
     assert kwargs["variables"]["input"]["keyFindings"] == "from internal caller"
@@ -483,7 +596,15 @@ def test_taegis_push_assignee_status_command_requires_mirror_id(mocker):
 def test_taegis_push_assignee_status_command_pushes_explicit_args(mocker):
     c = client()
     mocker.patch.object(demisto, "incident", return_value={"dbotMirrorId": "inv-1"})
-    mocker.patch.object(demisto, "args", return_value={"id": "inv-1", "assignee_id": "@secureworks", "status": "AWAITING_ACTION"})
+    mocker.patch.object(
+        demisto,
+        "args",
+        return_value={
+            "id": "inv-1",
+            "assignee_id": "@secureworks",
+            "status": "AWAITING_ACTION",
+        },
+    )
     mocker.patch.object(
         c,
         "graphql_run",
@@ -501,9 +622,15 @@ def test_taegis_push_assignee_status_command_pushes_explicit_args(mocker):
 
 def test_update_comment_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"updateInvestigationComment": {"id": "c1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationComment": {"id": "c1"}}},
+    )
 
-    result = update_comment_command(c, "https://xdr.example.com", {"id": "c1", "comment": "edited"})
+    result = update_comment_command(
+        c, "https://xdr.example.com", {"id": "c1", "comment": "edited"}
+    )
 
     assert result.outputs == {"id": "c1"}
 
@@ -516,9 +643,15 @@ def test_update_comment_command_missing_comment_raises():
 
 def test_create_investigation_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"createInvestigationV2": {"id": "inv-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"createInvestigationV2": {"id": "inv-1"}}},
+    )
 
-    result = create_investigation_command(c, "https://xdr.example.com", {"title": "New case"})
+    result = create_investigation_command(
+        c, "https://xdr.example.com", {"title": "New case"}
+    )
 
     assert result.outputs["url"] == "https://xdr.example.com/investigations/inv-1"
 
@@ -531,9 +664,13 @@ def test_create_investigation_command_requires_title():
 
 def test_create_sharelink_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"createShareLink": {"id": "link-1"}}})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"data": {"createShareLink": {"id": "link-1"}}}
+    )
 
-    result = create_sharelink_command(c, "https://xdr.example.com", {"id": "inv-1", "type": "investigationId"})
+    result = create_sharelink_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "type": "investigationId"}
+    )
 
     assert result.outputs["url"] == "https://xdr.example.com/share/link-1"
 
@@ -541,16 +678,25 @@ def test_create_sharelink_command_success(mocker):
 def test_create_sharelink_command_rejects_invalid_type():
     c = client()
     with pytest.raises(ValueError, match="not valid for creating a ShareLink"):
-        create_sharelink_command(c, "https://xdr.example.com", {"id": "inv-1", "type": "not_a_real_type"})
+        create_sharelink_command(
+            c, "https://xdr.example.com", {"id": "inv-1", "type": "not_a_real_type"}
+        )
 
 
 def test_execute_playbook_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"executePlaybookInstance": {"id": "exec-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"executePlaybookInstance": {"id": "exec-1"}}},
+    )
 
     result = execute_playbook_command(c, "https://xdr.example.com", {"id": "pb-1"})
 
-    assert result.outputs["url"] == "https://xdr.example.com/automations/playbook-executions/exec-1"
+    assert (
+        result.outputs["url"]
+        == "https://xdr.example.com/automations/playbook-executions/exec-1"
+    )
 
 
 def test_execute_playbook_command_requires_id():
@@ -561,9 +707,15 @@ def test_execute_playbook_command_requires_id():
 
 def test_execute_playbook_command_passes_inputs(mocker):
     c = client()
-    graphql_mock = mocker.patch.object(c, "graphql_run", return_value={"data": {"executePlaybookInstance": {"id": "exec-1"}}})
+    graphql_mock = mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"executePlaybookInstance": {"id": "exec-1"}}},
+    )
 
-    execute_playbook_command(c, "https://xdr.example.com", {"id": "pb-1", "inputs": {"key": "value"}})
+    execute_playbook_command(
+        c, "https://xdr.example.com", {"id": "pb-1", "inputs": {"key": "value"}}
+    )
 
     _, kwargs = graphql_mock.call_args
     assert kwargs["variables"]["parameters"] == {"key": "value"}
@@ -574,7 +726,9 @@ def test_fetch_alerts_command_by_query(mocker):
     mocker.patch.object(
         c,
         "graphql_run",
-        return_value={"data": {"alertsServiceSearch": {"alerts": {"list": [{"id": "a1"}]}}}},
+        return_value={
+            "data": {"alertsServiceSearch": {"alerts": {"list": [{"id": "a1"}]}}}
+        },
     )
 
     result = fetch_alerts_command(c, "https://xdr.example.com", {})
@@ -587,7 +741,11 @@ def test_fetch_alerts_command_by_ids(mocker):
     graphql_mock = mocker.patch.object(
         c,
         "graphql_run",
-        return_value={"data": {"alertsServiceRetrieveAlertsById": {"alerts": {"list": [{"id": "a1"}]}}}},
+        return_value={
+            "data": {
+                "alertsServiceRetrieveAlertsById": {"alerts": {"list": [{"id": "a1"}]}}
+            }
+        },
     )
 
     fetch_alerts_command(c, "https://xdr.example.com", {"ids": "alert://a1"})
@@ -598,7 +756,11 @@ def test_fetch_alerts_command_by_ids(mocker):
 
 def test_fetch_assets_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"searchAssetsV2": {"assets": [{"id": "asset-1"}]}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"searchAssetsV2": {"assets": [{"id": "asset-1"}]}}},
+    )
 
     result = fetch_assets_command(c, "https://xdr.example.com", {"hostname": "host1"})
 
@@ -607,7 +769,9 @@ def test_fetch_assets_command_success(mocker):
 
 def test_fetch_comment_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"comment": {"id": "c1"}}})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"data": {"comment": {"id": "c1"}}}
+    )
 
     result = fetch_comment_command(c, "https://xdr.example.com", {"id": "c1"})
 
@@ -622,7 +786,9 @@ def test_fetch_comment_command_requires_id():
 
 def test_fetch_endpoint_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"assetEndpointInfo": {"hostId": "h1"}}})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"data": {"assetEndpointInfo": {"hostId": "h1"}}}
+    )
 
     result = fetch_endpoint_command(c, "https://xdr.example.com", {"id": "h1"})
 
@@ -637,7 +803,9 @@ def test_fetch_investigation_alerts_command_success(mocker):
         return_value={"data": {"investigationAlerts": {"alerts": [{"id": "a1"}]}}},
     )
 
-    result = fetch_investigation_alerts_command(c, "https://xdr.example.com", {"id": "inv-1"})
+    result = fetch_investigation_alerts_command(
+        c, "https://xdr.example.com", {"id": "inv-1"}
+    )
 
     assert result.outputs[0]["url"] == "https://xdr.example.com/alerts/a1"
 
@@ -650,16 +818,27 @@ def test_fetch_investigation_alerts_command_requires_id():
 
 def test_fetch_playbook_execution_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"playbookExecution": {"id": "exec-1"}}})
+    mocker.patch.object(
+        c, "graphql_run", return_value={"data": {"playbookExecution": {"id": "exec-1"}}}
+    )
 
-    result = fetch_playbook_execution_command(c, "https://xdr.example.com", {"id": "exec-1"})
+    result = fetch_playbook_execution_command(
+        c, "https://xdr.example.com", {"id": "exec-1"}
+    )
 
-    assert result.outputs["url"] == "https://xdr.example.com/automations/playbook-executions/exec-1"
+    assert (
+        result.outputs["url"]
+        == "https://xdr.example.com/automations/playbook-executions/exec-1"
+    )
 
 
 def test_fetch_users_command_search(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"tdrUsersSearch": {"results": [{"user_id": "u1"}]}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"tdrUsersSearch": {"results": [{"user_id": "u1"}]}}},
+    )
 
     result = fetch_users_command(c, "https://xdr.example.com", {})
 
@@ -674,9 +853,15 @@ def test_fetch_users_command_by_id_requires_auth0_prefix():
 
 def test_archive_investigation_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"archiveInvestigation": {"id": "inv-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"archiveInvestigation": {"id": "inv-1"}}},
+    )
 
-    result = archive_investigation_command(c, "https://xdr.example.com", {"id": "inv-1"})
+    result = archive_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1"}
+    )
 
     assert result.outputs["status"] == "Successfully Archived Investigation"
 
@@ -689,18 +874,30 @@ def test_archive_investigation_command_requires_id():
 
 def test_unarchive_investigation_command_success(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"data": {"unArchiveInvestigation": {"id": "inv-1"}}})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"unArchiveInvestigation": {"id": "inv-1"}}},
+    )
 
-    result = unarchive_investigation_command(c, "https://xdr.example.com", {"id": "inv-1"})
+    result = unarchive_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1"}
+    )
 
     assert result.outputs["status"] == "Successfully Unarchived Investigation"
 
 
 def test_unarchive_investigation_command_not_currently_archived(mocker):
     c = client()
-    mocker.patch.object(c, "graphql_run", return_value={"errors": [{"message": "investigation is not archived"}]})
+    mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"errors": [{"message": "investigation is not archived"}]},
+    )
 
-    result = unarchive_investigation_command(c, "https://xdr.example.com", {"id": "inv-1"})
+    result = unarchive_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1"}
+    )
 
     assert result.outputs["status"] == "Investigation is not currently archived"
 
@@ -722,7 +919,11 @@ def test_credentials_from_params_strips_surrounding_whitespace():
 
 
 def test_credentials_from_params_reports_both_missing():
-    assert _taegis_credentials_from_params({}) == ("", "", "Client ID and Client Secret")
+    assert _taegis_credentials_from_params({}) == (
+        "",
+        "",
+        "Client ID and Client Secret",
+    )
 
 
 def test_credentials_from_params_reports_missing_secret():
@@ -745,8 +946,14 @@ def test_credentials_from_params_treats_whitespace_only_as_missing():
 
 
 def test_credentials_from_params_tolerates_absent_or_malformed_container():
-    assert _taegis_credentials_from_params({"credentials": None})[2] == "Client ID and Client Secret"
-    assert _taegis_credentials_from_params({"credentials": "not-a-dict"})[2] == "Client ID and Client Secret"
+    assert (
+        _taegis_credentials_from_params({"credentials": None})[2]
+        == "Client ID and Client Secret"
+    )
+    assert (
+        _taegis_credentials_from_params({"credentials": "not-a-dict"})[2]
+        == "Client ID and Client Secret"
+    )
     assert _taegis_credentials_from_params(None)[2] == "Client ID and Client Secret"
 
 

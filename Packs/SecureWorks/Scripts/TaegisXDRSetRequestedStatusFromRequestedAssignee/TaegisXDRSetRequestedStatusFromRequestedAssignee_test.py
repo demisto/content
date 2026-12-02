@@ -48,7 +48,11 @@ def test_resolve_current_assignee_queue_specific_user_returns_none():
 
 
 def test_fetch_latest_incident_returns_contents_dict(mocker):
-    mocker.patch.object(demisto, "executeCommand", return_value=[{"Contents": {"id": "1", "foo": "bar"}}])
+    mocker.patch.object(
+        demisto,
+        "executeCommand",
+        return_value=[{"Contents": {"id": "1", "foo": "bar"}}],
+    )
     assert _fetch_latest_incident("1") == {"id": "1", "foo": "bar"}
 
 
@@ -69,7 +73,11 @@ def test_main_skips_when_no_requested_assignee(mocker):
 
 
 def test_main_skips_when_placeholder_assignee(mocker):
-    mocker.patch.object(demisto, "incident", return_value={"taegisxdrrequestedassignee": "Select Assignee"})
+    mocker.patch.object(
+        demisto,
+        "incident",
+        return_value={"taegisxdrrequestedassignee": "Select Assignee"},
+    )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
@@ -82,67 +90,92 @@ def test_main_requested_secureworks_sets_awaiting_action(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"taegisxdrrequestedassignee": "@secureworks", "taegisxdrassigneeid": "uuid-real-user"},
+        return_value={
+            "taegisxdrrequestedassignee": "@secureworks",
+            "taegisxdrassigneeid": "uuid-real-user",
+        },
     )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
     main()
 
-    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
+    execute_command_mock.assert_called_once_with(
+        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
+    )
 
 
 def test_main_requested_customer_from_secureworks_sets_awaiting_action(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"taegisxdrrequestedassignee": "@customer", "taegisxdrassigneeid": "@secureworks"},
+        return_value={
+            "taegisxdrrequestedassignee": "@customer",
+            "taegisxdrassigneeid": "@secureworks",
+        },
     )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
     main()
 
-    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
+    execute_command_mock.assert_called_once_with(
+        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
+    )
 
 
 def test_main_customer_takes_ownership_sets_active(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"taegisxdrrequestedassignee": "userA", "taegisxdrassigneeid": "@customer"},
+        return_value={
+            "taegisxdrrequestedassignee": "userA",
+            "taegisxdrassigneeid": "@customer",
+        },
     )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
     main()
 
-    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "ACTIVE"})
+    execute_command_mock.assert_called_once_with(
+        "setIncident", {"taegisxdrrequestedstatus": "ACTIVE"}
+    )
 
 
 def test_main_handoff_between_specific_users_sets_awaiting_action(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"taegisxdrrequestedassignee": "userB", "taegisxdrassigneeid": "uuid-current-user"},
+        return_value={
+            "taegisxdrrequestedassignee": "userB",
+            "taegisxdrassigneeid": "uuid-current-user",
+        },
     )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
     main()
 
-    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
+    execute_command_mock.assert_called_once_with(
+        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
+    )
 
 
 def test_main_take_from_queue_sets_active(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"taegisxdrrequestedassignee": "userA", "taegisxdrassigneeid": "@secureworks"},
+        return_value={
+            "taegisxdrrequestedassignee": "userA",
+            "taegisxdrassigneeid": "@secureworks",
+        },
     )
     mocker.patch.object(demisto, "debug")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
     main()
 
-    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "ACTIVE"})
+    execute_command_mock.assert_called_once_with(
+        "setIncident", {"taegisxdrrequestedstatus": "ACTIVE"}
+    )

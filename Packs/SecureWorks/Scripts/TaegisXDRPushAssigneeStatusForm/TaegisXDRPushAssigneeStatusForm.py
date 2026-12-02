@@ -19,7 +19,15 @@ PLACEHOLDER_STATUS = "Select Status"
 def main():
     incident = demisto.incident()
     if not incident or not isinstance(incident, dict):
-        return_results([{"Type": 1, "ContentsFormat": "markdown", "Contents": "No incident context. Run this from an incident."}])
+        return_results(
+            [
+                {
+                    "Type": 1,
+                    "ContentsFormat": "markdown",
+                    "Contents": "No incident context. Run this from an incident.",
+                }
+            ]
+        )
         return
 
     inner = incident.get("incident") or incident.get("Incident") or incident
@@ -29,10 +37,20 @@ def main():
     if not isinstance(custom, dict):
         custom = {}
 
-    assignee_raw = (custom.get(REQUESTED_ASSIGNEE_KEY) or "").strip() if custom.get(REQUESTED_ASSIGNEE_KEY) else ""
-    status_raw = (custom.get(REQUESTED_STATUS_KEY) or "").strip() if custom.get(REQUESTED_STATUS_KEY) else ""
+    assignee_raw = (
+        (custom.get(REQUESTED_ASSIGNEE_KEY) or "").strip()
+        if custom.get(REQUESTED_ASSIGNEE_KEY)
+        else ""
+    )
+    status_raw = (
+        (custom.get(REQUESTED_STATUS_KEY) or "").strip()
+        if custom.get(REQUESTED_STATUS_KEY)
+        else ""
+    )
     # Treat placeholders as empty so we don't push them to Taegis
-    assignee_id = assignee_raw if assignee_raw and assignee_raw != PLACEHOLDER_ASSIGNEE else ""
+    assignee_id = (
+        assignee_raw if assignee_raw and assignee_raw != PLACEHOLDER_ASSIGNEE else ""
+    )
     status = status_raw if status_raw and status_raw != PLACEHOLDER_STATUS else ""
 
     if not assignee_id and not status:
@@ -72,7 +90,13 @@ def main():
     result = demisto.executeCommand("taegis-push-assignee-status", cmd_args)
     if not result or not isinstance(result, list):
         return_results(
-            [{"Type": 1, "ContentsFormat": "markdown", "Contents": "Request could not be sent. Check the War Room for errors."}]
+            [
+                {
+                    "Type": 1,
+                    "ContentsFormat": "markdown",
+                    "Contents": "Request could not be sent. Check the War Room for errors.",
+                }
+            ]
         )
         return
 
@@ -84,7 +108,10 @@ def main():
     try:
         demisto.executeCommand(
             "setIncident",
-            {REQUESTED_ASSIGNEE_KEY: PLACEHOLDER_ASSIGNEE, REQUESTED_STATUS_KEY: PLACEHOLDER_STATUS},
+            {
+                REQUESTED_ASSIGNEE_KEY: PLACEHOLDER_ASSIGNEE,
+                REQUESTED_STATUS_KEY: PLACEHOLDER_STATUS,
+            },
         )
     except Exception:
         pass
@@ -96,4 +123,6 @@ if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main()
     except Exception as e:
-        return_error(f"Failed to execute TaegisXDRPushAssigneeStatusForm. Error: {str(e)}")
+        return_error(
+            f"Failed to execute TaegisXDRPushAssigneeStatusForm. Error: {str(e)}"
+        )

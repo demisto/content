@@ -39,7 +39,11 @@ def _taegis_credentials_from_params(params):
         credentials = {}
     client_id = (credentials.get("identifier") or "").strip()
     client_secret = (credentials.get("password") or "").strip()
-    missing = " and ".join(label for label, value in (("Client ID", client_id), ("Client Secret", client_secret)) if not value)
+    missing = " and ".join(
+        label
+        for label, value in (("Client ID", client_id), ("Client Secret", client_secret))
+        if not value
+    )
     return client_id, client_secret, missing
 
 
@@ -59,7 +63,12 @@ def _taegis_is_rate_limit_error(exc):
     if _taegis_status_code_from_exc(exc) == 429:
         return True
     msg = str(exc).lower()
-    if " 429" in msg or "429 " in msg or "status code 429" in msg or "status=429" in msg:
+    if (
+        " 429" in msg
+        or "429 " in msg
+        or "status code 429" in msg
+        or "status=429" in msg
+    ):
         return True
     return "rate limit" in msg or "rate_limit" in msg or "too many requests" in msg
 
@@ -157,7 +166,12 @@ SHARELINK_TYPES = {
 DEFAULT_FIRST_FETCH_INTERVAL = "1 day"
 
 # Mirroring direction mapping - matches XSOAR mirroring options
-MIRROR_DIRECTION = {"None": None, "Incoming": "In", "Outgoing": "Out", "Incoming And Outgoing": "Both"}
+MIRROR_DIRECTION = {
+    "None": None,
+    "Incoming": "In",
+    "Outgoing": "Out",
+    "Incoming And Outgoing": "Both",
+}
 
 
 """ CLIENT """
@@ -207,7 +221,9 @@ class Client(BaseClient):
                     break
                 if not _taegis_is_rate_limit_error(e):
                     raise
-                wait_s = _taegis_rate_limit_sleep_seconds(e, self._rate_limit_base_delay, attempt)
+                wait_s = _taegis_rate_limit_sleep_seconds(
+                    e, self._rate_limit_base_delay, attempt
+                )
                 demisto.debug(
                     f"TaegisXDRv3: API rate limit (attempt {attempt + 1}/{max_attempts}), sleeping {wait_s}s before retry"
                 )
@@ -282,8 +298,14 @@ def add_evidence_to_investigation_command(client: Client, xdr_base_url: str, arg
 
     if not args.get("id"):
         raise ValueError("Cannot add evidence to investigation, id cannot be empty")
-    if not args.get("alerts") and not args.get("events") and not args.get("alert_query"):
-        raise ValueError("Cannot add evidence to investigation. alerts, events, or alert_query must be defined")
+    if (
+        not args.get("alerts")
+        and not args.get("events")
+        and not args.get("alert_query")
+    ):
+        raise ValueError(
+            "Cannot add evidence to investigation. alerts, events, or alert_query must be defined"
+        )
 
     variables: dict = {
         "input": {
@@ -307,9 +329,13 @@ def add_evidence_to_investigation_command(client: Client, xdr_base_url: str, arg
     result = client.graphql_run(query=query, variables=variables)
     try:
         investigation = result["data"]["addEvidenceToInvestigation"]
-        investigation["url"] = generate_id_url(xdr_base_url, "investigations", investigation["investigationId"])
+        investigation["url"] = generate_id_url(
+            xdr_base_url, "investigations", investigation["investigationId"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.InvestigationEvidenceUpdate",
@@ -397,7 +423,9 @@ def create_investigation_command(client: Client, xdr_base_url: str, args=None):
     }
 
     if not _is_valid_assignee_id(variables["input"]["assigneeId"]):
-        raise ValueError("assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID")
+        raise ValueError(
+            "assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID"
+        )
     if variables["input"]["priority"] and not 0 < variables["input"]["priority"] < 5:
         raise ValueError("Priority must be between 1-4")
     if variables["input"]["status"] not in INVESTIGATION_STATUSES:
@@ -417,9 +445,13 @@ def create_investigation_command(client: Client, xdr_base_url: str, args=None):
 
     try:
         investigation = result["data"]["createInvestigationV2"]
-        investigation["url"] = generate_id_url(xdr_base_url, "investigations", investigation["id"])
+        investigation["url"] = generate_id_url(
+            xdr_base_url, "investigations", investigation["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Investigation",
@@ -476,9 +508,13 @@ def create_sharelink_command(client: Client, xdr_base_url: str, args=None):
     try:
         link_result = result["data"]["createShareLink"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create ShareLink: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create ShareLink: {result['errors'][0]['message']}"
+        )
 
-    link_result.update({"url": generate_id_url(xdr_base_url, "share", link_result["id"])})
+    link_result.update(
+        {"url": generate_id_url(xdr_base_url, "share", link_result["id"])}
+    )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.ShareLink",
@@ -525,10 +561,14 @@ def execute_playbook_command(client: Client, xdr_base_url: str, args=None):
     result = client.graphql_run(query=query, variables=variables)
 
     if not result.get("data"):
-        raise ValueError(f"Failed to execute playbook: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to execute playbook: {result['errors'][0]['message']}"
+        )
 
     execution = result["data"]["executePlaybookInstance"]
-    execution["url"] = generate_id_url(xdr_base_url, "automations/playbook-executions", execution["id"])
+    execution["url"] = generate_id_url(
+        xdr_base_url, "automations/playbook-executions", execution["id"]
+    )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Execution",
@@ -551,14 +591,14 @@ def fetch_alerts_command(client: Client, xdr_base_url: str, args=None):
     Fetch a specific alert or a list of alerts based on a CQL Taegis query
     """
     variables: dict = {
-        "cql_query": args.get("cql_query", "from alert severity >= 0.4 and status='OPEN'"),
+        "cql_query": args.get(
+            "cql_query", "from alert severity >= 0.4 and status='OPEN'"
+        ),
         "limit": arg_to_number(args.get("limit", 10)),
         "offset": arg_to_number(args.get("offset", 0)),
         "ids": args.get("ids", []),  # ["alert://id1", "alert://id2"]
     }
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         status
         reason
         alerts {
@@ -615,7 +655,6 @@ def fetch_alerts_command(client: Client, xdr_base_url: str, args=None):
             }
         }
     """
-    )
 
     if args.get("ids"):
         field = "alertsServiceRetrieveAlertsById"
@@ -687,9 +726,7 @@ def fetch_assets_command(client: Client, xdr_base_url: str, args=None):
         if args.get(field):
             variables["input"][field] = args.get(field).strip()
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         id
         ingestTime
         createdAt
@@ -721,7 +758,6 @@ def fetch_assets_command(client: Client, xdr_base_url: str, args=None):
         hostId
         sensorId
         """
-    )
     query = f"""
     query searchAssetsV2($input: SearchAssetsInput!, $pagination_input: SearchAssetsPaginationInput!) {{
          searchAssetsV2(input: $input, paginationInput:$pagination_input) {{
@@ -758,9 +794,7 @@ def fetch_comment_command(client: Client, xdr_base_url: str, args=None):
     if not comment_id:
         raise ValueError("Cannot fetch comment, missing comment_id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         author_user {
             id
             family_name
@@ -775,7 +809,6 @@ def fetch_comment_command(client: Client, xdr_base_url: str, args=None):
         parent_id
         parent_type
         """
-    )
 
     query = f"""
     query comment ($comment_id: ID!) {{
@@ -813,9 +846,7 @@ def fetch_comments_command(client: Client, xdr_base_url: str, args=None):
     if not args.get("id"):
         raise ValueError("Cannot fetch comments, missing id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         author {
             id
             family_name
@@ -828,7 +859,6 @@ def fetch_comments_command(client: Client, xdr_base_url: str, args=None):
         createdAt
         updatedAt
         """
-    )
 
     query = f"""
     query commentsV2 ($arguments: CommentsV2Arguments!) {{
@@ -877,9 +907,7 @@ def fetch_endpoint_command(client: Client, xdr_base_url: str, args=None):
 
     variables: dict[str, Any] = {"id": args.get("id")}
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         hostId
         hostName
         actualIsolationStatus
@@ -895,7 +923,6 @@ def fetch_endpoint_command(client: Client, xdr_base_url: str, args=None):
         lastConnectTime
         sensorVersion
         """
-    )
 
     query = f"""
     query assetEndpointInfo($id: ID!) {{
@@ -909,7 +936,9 @@ def fetch_endpoint_command(client: Client, xdr_base_url: str, args=None):
     try:
         endpoint = result["data"]["assetEndpointInfo"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch endpoint information: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch endpoint information: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Endpoint",
@@ -942,7 +971,9 @@ def fetch_incidents(
         raise ValueError("Max Fetch must be between 1 and 200")
 
     if fetch_type not in ["alerts", "investigations"]:
-        raise ValueError("Incident Type is invalid. Supported types: ['alerts', 'investigations']")
+        raise ValueError(
+            "Incident Type is invalid. Supported types: ['alerts', 'investigations']"
+        )
 
     last_run = demisto.getLastRun()
     demisto.debug(f"Last Fetch Incident Run: {last_run}")
@@ -961,7 +992,9 @@ def fetch_incidents(
     if fetch_type == "investigations":
         try:
             _parsed = dateparser.parse(str(start_time), settings={"TIMEZONE": "UTC"})  # type: ignore
-            start_time_iso = _parsed.strftime("%Y-%m-%dT%H:%M:%SZ") if _parsed else start_time
+            start_time_iso = (
+                _parsed.strftime("%Y-%m-%dT%H:%M:%SZ") if _parsed else start_time
+            )
         except Exception:
             start_time_iso = start_time
 
@@ -1233,7 +1266,9 @@ def fetch_incidents(
 
     result = client.graphql_run(query=query, variables=variables)
     if result.get("errors") and result["errors"]:
-        raise DemistoException(f"Error when fetching incidents: {result['errors'][0]['message']}")
+        raise DemistoException(
+            f"Error when fetching incidents: {result['errors'][0]['message']}"
+        )
 
     try:
         results = (
@@ -1246,42 +1281,69 @@ def fetch_incidents(
 
     incidents = []
     max_updated_at_iso = None  # For investigations: track max updated_at in batch (including skipped) for last_run
-    created_mirror_ids_this_run = []  # For investigations: ids we create incidents for this run (avoid duplicates next run)
+    created_mirror_ids_this_run = (
+        []
+    )  # For investigations: ids we create incidents for this run (avoid duplicates next run)
     for incident in results:
         # For investigations: track updated_at for last_run (so reassigned cases are re-fetched next run)
         if fetch_type == "investigations":
             _ut = incident.get("updated_at")
             if _ut:
                 _ut_str = str(_ut).strip()
-                if _ut_str and (max_updated_at_iso is None or _ut_str > max_updated_at_iso):
+                if _ut_str and (
+                    max_updated_at_iso is None or _ut_str > max_updated_at_iso
+                ):
                     max_updated_at_iso = _ut_str
         # createdAfter really means createdAtOrAfter so skip the duplicate (alerts / legacy)
         created_date = (
             incident["created_at"]
             if fetch_type == "investigations"
-            else datetime.fromtimestamp(int(incident["metadata"]["created_at"]["seconds"])).strftime("%Y-%m-%d %H:%M:%S.%f")
+            else datetime.fromtimestamp(
+                int(incident["metadata"]["created_at"]["seconds"])
+            ).strftime("%Y-%m-%d %H:%M:%S.%f")
         )
         if start_time == created_date:
             continue
 
         # Skip archived, if necessary
         if fetch_type == "investigations" and incident["archived_at"]:
-            demisto.debug(f"Skipping Archived Investigation: {incident['description']} ({incident['id']})")
+            demisto.debug(
+                f"Skipping Archived Investigation: {incident['description']} ({incident['id']})"
+            )
             continue
 
         # Exclusion list by assignee email or name (only investigations): skip when assignee matches list
         if fetch_type == "investigations":
-            exclude_param = (params or {}).get("fetch_investigations_exclude_assignee_emails") or ""
+            exclude_param = (params or {}).get(
+                "fetch_investigations_exclude_assignee_emails"
+            ) or ""
             exclude_param = str(exclude_param).strip()
             if exclude_param:
-                exclusion_list = {e.strip().lower() for e in exclude_param.split(",") if e.strip()}
+                exclusion_list = {
+                    e.strip().lower() for e in exclude_param.split(",") if e.strip()
+                }
                 assignee_user = incident.get("assignee_user") or {}
                 assignee = incident.get("assignee") or {}
-                assignee_subject = incident.get("assignee_subject") or incident.get("assigneeSubject") or {}
-                assignee_id_raw = incident.get("assignee_id") or assignee.get("id") or assignee_user.get("id") or ""
-                assignee_id_str = str(assignee_id_raw).strip() if assignee_id_raw else ""
-                assignee_email = assignee_user.get("email") or assignee.get("email") or ""
-                assignee_email = str(assignee_email).strip().lower() if assignee_email else ""
+                assignee_subject = (
+                    incident.get("assignee_subject")
+                    or incident.get("assigneeSubject")
+                    or {}
+                )
+                assignee_id_raw = (
+                    incident.get("assignee_id")
+                    or assignee.get("id")
+                    or assignee_user.get("id")
+                    or ""
+                )
+                assignee_id_str = (
+                    str(assignee_id_raw).strip() if assignee_id_raw else ""
+                )
+                assignee_email = (
+                    assignee_user.get("email") or assignee.get("email") or ""
+                )
+                assignee_email = (
+                    str(assignee_email).strip().lower() if assignee_email else ""
+                )
                 assignee_name = (assignee.get("name") or "").strip() or ""
                 subject_name = (
                     assignee_subject.get("name")
@@ -1291,7 +1353,11 @@ def fetch_incidents(
                 ).strip()
                 given = (assignee_user.get("given_name") or "").strip()
                 family = (assignee_user.get("family_name") or "").strip()
-                full_name = " ".join([given, family]).strip() if (given or family) else assignee_name
+                full_name = (
+                    " ".join([given, family]).strip()
+                    if (given or family)
+                    else assignee_name
+                )
                 # Build set of assignee identifiers to match (email, names, assignee_id)
                 assignee_identifiers = set()
                 if assignee_email:
@@ -1324,10 +1390,16 @@ def fetch_incidents(
 
         # For investigations: skip if we already created an XSOAR incident for this id (avoid duplicate on each fetch)
         if fetch_type == "investigations" and incident.get("id") in known_mirror_ids:
-            demisto.debug(f"Skipping Investigation (already have XSOAR incident): [{incident['id']}]")
+            demisto.debug(
+                f"Skipping Investigation (already have XSOAR incident): [{incident['id']}]"
+            )
             continue
 
-        incident_name: str = incident["description"] if fetch_type == "investigations" else incident["metadata"]["title"]
+        incident_name: str = (
+            incident["description"]
+            if fetch_type == "investigations"
+            else incident["metadata"]["title"]
+        )
         demisto.debug(f"Found New Incident: [{incident['id']}] {incident_name}")
 
         # Use sharelink URL as Incident Link for investigations (friendly to external users); fallback to Taegis url field
@@ -1335,12 +1407,18 @@ def fetch_incidents(
         if fetch_type == "investigations":
             try:
                 sharelink_args = {"id": incident["id"], "type": "investigationId"}
-                sharelink_result = create_sharelink_command(client, xdr_base_url, sharelink_args)
+                sharelink_result = create_sharelink_command(
+                    client, xdr_base_url, sharelink_args
+                )
                 if sharelink_result.outputs and sharelink_result.outputs.get("url"):
                     incident_url = sharelink_result.outputs.get("url", incident_url)
-                    demisto.debug(f"fetch_incidents: Using sharelink for investigation {incident['id']}")
+                    demisto.debug(
+                        f"fetch_incidents: Using sharelink for investigation {incident['id']}"
+                    )
             except Exception as e:
-                demisto.debug(f"fetch_incidents: Could not create sharelink for {incident['id']}, using default url: {e}")
+                demisto.debug(
+                    f"fetch_incidents: Could not create sharelink for {incident['id']}, using default url: {e}"
+                )
         incident.update({"url": incident_url})
 
         # Get mirroring once if enabled (used for both rawJSON and incident_data)
@@ -1363,19 +1441,27 @@ def fetch_incidents(
             raw_payload["taegisxdr_type"] = "case"
             # Include Taegis entities for new incidents (Entity Context Associated Entities)
             try:
-                entities_data = fetch_entity_context_associated_entities(client, incident["id"], page_size=100)
+                entities_data = fetch_entity_context_associated_entities(
+                    client, incident["id"], page_size=100
+                )
                 if entities_data:
                     entities_grid_fetch = transform_entities_to_grid(entities_data)
                     raw_payload["taegisxdrcaseentities"] = entities_grid_fetch
             except Exception as e:
-                demisto.debug(f"fetch_incidents: Could not fetch entities for investigation {incident.get('id')}: {e}")
+                demisto.debug(
+                    f"fetch_incidents: Could not fetch entities for investigation {incident.get('id')}: {e}"
+                )
             # Include investigation alerts (detections) for new incidents
             try:
-                alerts_grid_fetch = fetch_investigation_alerts_for_grid(client, xdr_base_url, incident["id"], page_size=200)
+                alerts_grid_fetch = fetch_investigation_alerts_for_grid(
+                    client, xdr_base_url, incident["id"], page_size=200
+                )
                 if alerts_grid_fetch:
                     raw_payload["taegisxdrcasedetections"] = alerts_grid_fetch
             except Exception as e:
-                demisto.debug(f"fetch_incidents: Could not fetch alerts for investigation {incident.get('id')}: {e}")
+                demisto.debug(
+                    f"fetch_incidents: Could not fetch alerts for investigation {incident.get('id')}: {e}"
+                )
         if mirroring:
             raw_payload["mirror_instance"] = mirroring["mirror_instance"]
             raw_payload["mirror_direction"] = mirroring["mirror_direction"]
@@ -1418,7 +1504,9 @@ def fetch_incidents(
             # XSOAR silently drops top-level falsy boolean values at incident creation.
             _archive_default = (params or {}).get("archive_on_close_default", False)
             _archive_bool = str(_archive_default).lower() in ("true", "1", "yes")
-            incident_data.setdefault("CustomFields", {})["taegisxdrcasearchiveonclose"] = _archive_bool
+            incident_data.setdefault("CustomFields", {})[
+                "taegisxdrcasearchiveonclose"
+            ] = _archive_bool
         incidents.append(incident_data)
         if fetch_type == "investigations" and incident.get("id"):
             created_mirror_ids_this_run.append(incident["id"])
@@ -1444,10 +1532,14 @@ def fetch_incidents(
             options_data = json.dumps({"options": options, "label_to_id": label_to_id})
             import base64
 
-            options_data_encoded = "taegis_users:" + base64.b64encode(options_data.encode("utf-8")).decode("ascii")
+            options_data_encoded = "taegis_users:" + base64.b64encode(
+                options_data.encode("utf-8")
+            ).decode("ascii")
             for inc in incidents:
                 inc["taegisxdrassigneeoptionsdata"] = options_data_encoded
-                inc.setdefault("CustomFields", {})["taegisxdrassigneeoptionsdata"] = options_data_encoded
+                inc.setdefault("CustomFields", {})[
+                    "taegisxdrassigneeoptionsdata"
+                ] = options_data_encoded
                 current_id = inc.get("taegisxdrassignee") or ""
                 friendly = id_to_label.get(current_id, current_id) if current_id else ""
                 if friendly == current_id and current_id:
@@ -1481,7 +1573,9 @@ def fetch_incidents(
                 f"fetch_incidents: Attached assignee options ({len(options)} options) to {len(incidents)} new incident(s)"
             )
         except Exception as e:
-            demisto.debug(f"fetch_incidents: Could not fetch tenant users for assignee options: {e}")
+            demisto.debug(
+                f"fetch_incidents: Could not fetch tenant users for assignee options: {e}"
+            )
 
     demisto.debug(f"Located {len(incidents)} Incidents")
 
@@ -1495,8 +1589,12 @@ def fetch_incidents(
         known_mirror_ids_list = known_mirror_ids_list + created_mirror_ids_this_run
         if len(known_mirror_ids_list) > 5000:
             known_mirror_ids_list = known_mirror_ids_list[-5000:]
-        demisto.setLastRun({"start_time": last_run_value, "known_mirror_ids": known_mirror_ids_list})
-        demisto.debug(f"Setting New Last Run Time: {last_run_value}, known_mirror_ids count: {len(known_mirror_ids_list)}")
+        demisto.setLastRun(
+            {"start_time": last_run_value, "known_mirror_ids": known_mirror_ids_list}
+        )
+        demisto.debug(
+            f"Setting New Last Run Time: {last_run_value}, known_mirror_ids count: {len(known_mirror_ids_list)}"
+        )
     else:
         last_run = str(now) if not incidents else incidents[-1]["occurred"]
         demisto.debug(f"Setting New Last Run Time: {last_run}")
@@ -1512,9 +1610,7 @@ def fetch_investigation_alerts_command(client: Client, xdr_base_url: str, args=N
     if not investigation_id:
         raise ValueError("Cannot fetch investigation, missing investigation_id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         alerts {
             id
         }
@@ -1523,7 +1619,6 @@ def fetch_investigation_alerts_command(client: Client, xdr_base_url: str, args=N
         }
         totalCount
         """
-    )
 
     query = f"""
     query investigationAlerts($investigation_id: ID!, $page: Int, $perPage: Int) {{
@@ -1533,7 +1628,11 @@ def fetch_investigation_alerts_command(client: Client, xdr_base_url: str, args=N
     }}
     """
 
-    variables = {"page": page, "perPage": page_size, "investigation_id": investigation_id}
+    variables = {
+        "page": page,
+        "perPage": page_size,
+        "investigation_id": investigation_id,
+    }
     result = client.graphql_run(query=query, variables=variables)
 
     try:
@@ -1591,7 +1690,9 @@ def _taegis_threat_score_from_severity(severity_num):
     return format(score, ".1f")
 
 
-def fetch_investigation_alerts_for_grid(client: Client, xdr_base_url: str, investigation_id: str, page_size: int = 200):
+def fetch_investigation_alerts_for_grid(
+    client: Client, xdr_base_url: str, investigation_id: str, page_size: int = 200
+):
     """
     Fetch investigation alerts and return a grid-friendly list for the Detections section.
     Calls investigationAlerts to get IDs, then alertsServiceRetrieveAlertsById for details.
@@ -1613,7 +1714,9 @@ def fetch_investigation_alerts_for_grid(client: Client, xdr_base_url: str, inves
         },
     )
     try:
-        alerts_list = result.get("data", {}).get("investigationAlerts", {}).get("alerts") or []
+        alerts_list = (
+            result.get("data", {}).get("investigationAlerts", {}).get("alerts") or []
+        )
     except (TypeError, AttributeError):
         alerts_list = []
     if not alerts_list:
@@ -1660,14 +1763,24 @@ def fetch_investigation_alerts_for_grid(client: Client, xdr_base_url: str, inves
     """
     result2 = client.graphql_run(query=query_retrieve, variables={"ids": alert_ids})
     try:
-        alert_list = result2.get("data", {}).get("alertsServiceRetrieveAlertsById", {}).get("alerts", {}).get("list") or []
+        alert_list = (
+            result2.get("data", {})
+            .get("alertsServiceRetrieveAlertsById", {})
+            .get("alerts", {})
+            .get("list")
+            or []
+        )
     except (TypeError, AttributeError):
         alert_list = []
     grid_rows = []
     for alert in alert_list:
         aid = alert.get("id") or ""
         meta = alert.get("metadata") if isinstance(alert.get("metadata"), dict) else {}
-        title = (meta.get("title") or "").strip() if isinstance(meta.get("title"), str) else "-"
+        title = (
+            (meta.get("title") or "").strip()
+            if isinstance(meta.get("title"), str)
+            else "-"
+        )
         title = title or "-"
         severity_raw = meta.get("severity")
         try:
@@ -1679,7 +1792,9 @@ def fetch_investigation_alerts_for_grid(client: Client, xdr_base_url: str, inves
         status = (alert.get("status") or "").strip() or "-"
         sensor_types_raw = alert.get("sensor_types")
         if isinstance(sensor_types_raw, list) and sensor_types_raw:
-            sensor_type = str(sensor_types_raw[0]) if sensor_types_raw[0] is not None else "-"
+            sensor_type = (
+                str(sensor_types_raw[0]) if sensor_types_raw[0] is not None else "-"
+            )
         elif isinstance(sensor_types_raw, str) and sensor_types_raw:
             sensor_type = sensor_types_raw.strip() or "-"
         else:
@@ -1689,15 +1804,23 @@ def fetch_investigation_alerts_for_grid(client: Client, xdr_base_url: str, inves
         detector_raw = creator.get("detector")
         detector_obj = detector_raw if isinstance(detector_raw, dict) else {}
         detector_name = (
-            (detector_obj.get("detector_name") or "").strip() if isinstance(detector_obj.get("detector_name"), str) else None
+            (detector_obj.get("detector_name") or "").strip()
+            if isinstance(detector_obj.get("detector_name"), str)
+            else None
         )
         if not detector_name:
             engine_raw = meta.get("engine")
             engine = engine_raw if isinstance(engine_raw, dict) else {}
-            detector_name = (engine.get("name") or "").strip() if isinstance(engine.get("name"), str) else "-"
+            detector_name = (
+                (engine.get("name") or "").strip()
+                if isinstance(engine.get("name"), str)
+                else "-"
+            )
         detector_name = detector_name or "-"
         created_at_seconds = None
-        created_at_obj = meta.get("created_at") if isinstance(meta.get("created_at"), dict) else {}
+        created_at_obj = (
+            meta.get("created_at") if isinstance(meta.get("created_at"), dict) else {}
+        )
         if created_at_obj and "seconds" in created_at_obj:
             try:
                 created_at_seconds = int(created_at_obj["seconds"])
@@ -1857,9 +1980,7 @@ def fetch_investigation_command(client: Client, xdr_base_url: str, args=None):
         result = client.graphql_run(query=query, variables=variables)
     else:
         # assignee {} to be deprecated in the future
-        fields = (
-            args.get("fields")
-            or """
+        fields = args.get("fields") or """
             id
             tenant_id
             description
@@ -1937,7 +2058,6 @@ def fetch_investigation_command(client: Client, xdr_base_url: str, args=None):
             assetsEvidence {id assetId}
             tags
             """
-        )
 
         query = f"""
         query investigationsSearch(
@@ -1972,7 +2092,9 @@ def fetch_investigation_command(client: Client, xdr_base_url: str, args=None):
 
     try:
         investigations = (
-            [result["data"]["investigationV2"]] if args.get("id") else result["data"]["investigationsSearch"]["investigations"]
+            [result["data"]["investigationV2"]]
+            if args.get("id")
+            else result["data"]["investigationsSearch"]["investigations"]
         )
     except (KeyError, TypeError):
         investigations = []
@@ -1985,11 +2107,20 @@ def fetch_investigation_command(client: Client, xdr_base_url: str, args=None):
     for investigation in investigations:
         if not isinstance(investigation, dict):
             continue
-        if investigation.get("tenantId") is not None and "tenant_id" not in investigation:
+        if (
+            investigation.get("tenantId") is not None
+            and "tenant_id" not in investigation
+        ):
             investigation["tenant_id"] = investigation.get("tenantId")
-        if investigation.get("createdAt") is not None and "created_at" not in investigation:
+        if (
+            investigation.get("createdAt") is not None
+            and "created_at" not in investigation
+        ):
             investigation["created_at"] = investigation.get("createdAt")
-        if investigation.get("keyFindings") is not None and "key_findings" not in investigation:
+        if (
+            investigation.get("keyFindings") is not None
+            and "key_findings" not in investigation
+        ):
             investigation["key_findings"] = investigation.get("keyFindings")
         if investigation.get("assigneeSubject") and not investigation.get("assignee"):
             sub = investigation.get("assigneeSubject", {})
@@ -2004,8 +2135,18 @@ def fetch_investigation_command(client: Client, xdr_base_url: str, args=None):
             }
         if investigation.get("createdBySubject") and "created_by" not in investigation:
             cbs = investigation.get("createdBySubject", {})
-            investigation["created_by"] = cbs.get("displayName") or cbs.get("name") or investigation.get("createdById", "")
-        investigation.update({"url": generate_id_url(xdr_base_url, "investigations", investigation.get("id", ""))})
+            investigation["created_by"] = (
+                cbs.get("displayName")
+                or cbs.get("name")
+                or investigation.get("createdById", "")
+            )
+        investigation.update(
+            {
+                "url": generate_id_url(
+                    xdr_base_url, "investigations", investigation.get("id", "")
+                )
+            }
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Investigations",
@@ -2028,9 +2169,7 @@ def fetch_playbook_execution_command(client: Client, xdr_base_url: str, args=Non
     if not execution_id:
         raise ValueError("Cannot fetch playbook execution, missing execution id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         id
         state
         instance {
@@ -2045,7 +2184,6 @@ def fetch_playbook_execution_command(client: Client, xdr_base_url: str, args=Non
         executionTime
         outputs
         """
-    )
 
     query = f"""
     query playbookExecution($playbookExecutionId: ID!) {{
@@ -2061,9 +2199,13 @@ def fetch_playbook_execution_command(client: Client, xdr_base_url: str, args=Non
 
     try:
         execution = result["data"]["playbookExecution"]
-        execution["url"] = generate_id_url(xdr_base_url, "automations/playbook-executions", execution["id"])
+        execution["url"] = generate_id_url(
+            xdr_base_url, "automations/playbook-executions", execution["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch playbook execution: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch playbook execution: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.PlaybookExecution",
@@ -2122,7 +2264,11 @@ def _fetch_all_tenant_users(client: Client, page_size: int = 100) -> list:
     fields = "id given_name family_name email status"
     while True:
         variables: dict[str, Any] = {
-            "filters": {"status": "", "perPage": page_size, "pageOffset": page_size * page},
+            "filters": {
+                "status": "",
+                "perPage": page_size,
+                "pageOffset": page_size * page,
+            },
         }
         query = f"""
         query ($filters: TDRUsersSearchInput) {{
@@ -2224,7 +2370,9 @@ def fetch_users_command(client: Client, xdr_base_url: str, args=None):
         else:
             user = result["data"]["tdrUsersSearch"]["results"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch user information: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch user information: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Users",
@@ -2319,7 +2467,9 @@ def update_alert_status_command(client: Client, xdr_base_url: str, args=None):
     try:
         update_result = result["data"]["alertsServiceUpdateResolutionInfo"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update alert: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update alert: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.AlertStatusUpdate",
@@ -2364,7 +2514,9 @@ def update_comment_command(client: Client, xdr_base_url: str, args=None):
     try:
         comment = result["data"]["updateInvestigationComment"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update comment: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update comment: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.CommentUpdate",
@@ -2404,7 +2556,9 @@ def close_investigation_command(client: Client, xdr_base_url: str, args=None):
     if not args.get("id"):
         raise ValueError("Cannot close investigation without id defined")
     if not args.get("status") or str(args.get("status", "")).strip() == "":
-        raise ValueError("Cannot close investigation without status (e.g. CLOSED_INCONCLUSIVE)")
+        raise ValueError(
+            "Cannot close investigation without status (e.g. CLOSED_INCONCLUSIVE)"
+        )
     if args.get("status") not in INVESTIGATION_STATUSES:
         raise ValueError(f"status must be one of: {INVESTIGATION_STATUSES}")
     reason = args.get("reason")
@@ -2412,7 +2566,11 @@ def close_investigation_command(client: Client, xdr_base_url: str, args=None):
         reason = "Closed from Cortex XSOAR"
     else:
         reason = str(reason).strip()
-    alerts_resolution = args.get("alerts_resolution_status") or args.get("taegisxdrdetectionstatus") or args.get("alertstatus")
+    alerts_resolution = (
+        args.get("alerts_resolution_status")
+        or args.get("taegisxdrdetectionstatus")
+        or args.get("alertstatus")
+    )
     if not alerts_resolution or str(alerts_resolution).strip() == "":
         alerts_resolution = "OTHER"
     else:
@@ -2428,14 +2586,23 @@ def close_investigation_command(client: Client, xdr_base_url: str, args=None):
     result = client.graphql_run(query=MUTATION_CLOSE_INVESTIGATION, variables=variables)
     try:
         investigation = result["data"]["closeInvestigation"]
-        investigation["url"] = generate_id_url(xdr_base_url, "investigations", investigation["id"])
+        investigation["url"] = generate_id_url(
+            xdr_base_url, "investigations", investigation["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to close investigation: {result.get('errors', [{}])[0].get('message', 'Unknown error')}")
+        raise ValueError(
+            f"Failed to close investigation: {result.get('errors', [{}])[0].get('message', 'Unknown error')}"
+        )
     return CommandResults(
         outputs_prefix="TaegisXDR.InvestigationClose",
         outputs_key_field="id",
         outputs=investigation,
-        readable_output=tableToMarkdown("Taegis Investigation Closed", investigation, removeNull=True, url_keys=("url",)),
+        readable_output=tableToMarkdown(
+            "Taegis Investigation Closed",
+            investigation,
+            removeNull=True,
+            url_keys=("url",),
+        ),
         raw_response=result,
     )
 
@@ -2469,7 +2636,9 @@ def update_investigation_command(client: Client, xdr_base_url: str, args=None):
             continue
 
         if field == "assigneeId" and not _is_valid_assignee_id(args["assigneeId"]):
-            raise ValueError("assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID")
+            raise ValueError(
+                "assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID"
+            )
         if field == "priority" and not 0 < int(args.get("priority", 0)) < 5:
             raise ValueError("Priority must be between 1-4")
         if field == "status" and args.get("status") not in INVESTIGATION_STATUSES:
@@ -2489,15 +2658,21 @@ def update_investigation_command(client: Client, xdr_base_url: str, args=None):
             variables["input"][field] = args.get(field)
 
     if len(variables["input"]) < 2:
-        raise ValueError(f"No valid investigation fields provided. Supported Update Fields: {INVESTIGATION_UPDATE_FIELDS}")
+        raise ValueError(
+            f"No valid investigation fields provided. Supported Update Fields: {INVESTIGATION_UPDATE_FIELDS}"
+        )
 
     result = client.graphql_run(query=query, variables=variables)
 
     try:
         investigation = result["data"]["updateInvestigationV2"]
-        investigation["url"] = generate_id_url(xdr_base_url, "investigations", investigation["id"])
+        investigation["url"] = generate_id_url(
+            xdr_base_url, "investigations", investigation["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.InvestigationUpdate",
@@ -2586,7 +2761,9 @@ def unarchive_investigation_command(client: Client, xdr_base_url: str, args=None
             investigation = {}
             status = "Investigation is not currently archived"
         else:
-            raise ValueError(f"Could not locate investigation with id: {investigation_id}")
+            raise ValueError(
+                f"Could not locate investigation with id: {investigation_id}"
+            )
 
     archive_results = {
         "id": investigation_id,
@@ -2666,7 +2843,9 @@ query EntityContextAssociatedEntities(
 """
 
 
-def fetch_entity_context_associated_entities(client: Client, investigation_id: str, page_size: int = 100):
+def fetch_entity_context_associated_entities(
+    client: Client, investigation_id: str, page_size: int = 100
+):
     """
     Fetch entities associated with an investigation via entityContextAssociatedEntities.
     Uses the Entity Context API (entryPoint type INVESTIGATION). Paginates until all entities are retrieved.
@@ -2680,9 +2859,15 @@ def fetch_entity_context_associated_entities(client: Client, investigation_id: s
             "page": {"startRange": start_range, "endRange": start_range + page_size},
             "filters": {"filter": {}, "sortBy": "lastSeen", "sortOrder": "DESC"},
         }
-        result = client.graphql_run(query=QUERY_ENTITY_CONTEXT_ASSOCIATED_ENTITIES, variables=variables)
+        result = client.graphql_run(
+            query=QUERY_ENTITY_CONTEXT_ASSOCIATED_ENTITIES, variables=variables
+        )
         if result.get("errors") and result["errors"]:
-            raise ValueError(result["errors"][0].get("message", "entityContextAssociatedEntities failed"))
+            raise ValueError(
+                result["errors"][0].get(
+                    "message", "entityContextAssociatedEntities failed"
+                )
+            )
         data = result.get("data", {}).get("entityContextAssociatedEntities") or {}
         entities = data.get("entities") or []
         all_entities.extend(entities)
@@ -2693,7 +2878,9 @@ def fetch_entity_context_associated_entities(client: Client, investigation_id: s
     return all_entities
 
 
-def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None, params: dict = None):
+def get_remote_data_command(
+    client: Client, xdr_base_url: str, args: dict = None, params: dict = None
+):
     """
     getRemoteData command for XSOAR mirroring
     Fetches the latest investigation data from Taegis and returns it in XSOAR mirroring format
@@ -2711,7 +2898,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         List[Dict]: First element is the investigation data, subsequent elements are entries (comments, etc.)
     """
     demisto.debug("getRemoteData command called for mirroring")
-    demisto.debug(f"getRemoteData - integration instance: {demisto.integrationInstance()}")
+    demisto.debug(
+        f"getRemoteData - integration instance: {demisto.integrationInstance()}"
+    )
 
     # Get args and params if not provided (XSOAR may call without passing them)
     if args is None:
@@ -2749,27 +2938,41 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         )
     except Exception as e:
         # Fallback to manual parsing if GetRemoteDataArgs fails (e.g., if 'id' is not mapped to remote_incident_id)
-        demisto.debug(f"getRemoteData: GetRemoteDataArgs failed ({str(e)}), using manual parsing")
+        demisto.debug(
+            f"getRemoteData: GetRemoteDataArgs failed ({str(e)}), using manual parsing"
+        )
         # XSOAR passes 'id' (not 'remote_incident_id') when calling automatically
-        investigation_id = args.get("id") or args.get("remoteId") or args.get("remote_incident_id")
+        investigation_id = (
+            args.get("id") or args.get("remoteId") or args.get("remote_incident_id")
+        )
         last_update = args.get("lastUpdate") or args.get("last_update")
-        demisto.debug(f"getRemoteData: Manual parsing - id={investigation_id}, lastUpdate={last_update}")
+        demisto.debug(
+            f"getRemoteData: Manual parsing - id={investigation_id}, lastUpdate={last_update}"
+        )
 
     if not investigation_id:
         # Try to get investigation ID from incident context (dbotMirrorId)
         # Context Data stores dbotMirrorId on the incident object - check both top-level and CustomFields
-        demisto.debug("getRemoteData: investigation_id not in args, trying to get from incident context")
+        demisto.debug(
+            "getRemoteData: investigation_id not in args, trying to get from incident context"
+        )
         try:
             incident = demisto.incident()
             if incident and isinstance(incident, dict):
                 # Check top-level first (Context Data shows incident.dbotMirrorId)
-                investigation_id = incident.get("dbotMirrorId", "") or incident.get("dbotmirrorid", "")
+                investigation_id = incident.get("dbotMirrorId", "") or incident.get(
+                    "dbotmirrorid", ""
+                )
                 if investigation_id:
-                    demisto.debug(f"getRemoteData: Got investigation ID from incident.dbotMirrorId: {investigation_id}")
+                    demisto.debug(
+                        f"getRemoteData: Got investigation ID from incident.dbotMirrorId: {investigation_id}"
+                    )
                 if not investigation_id:
                     custom_fields = incident.get("CustomFields", {})
                     if isinstance(custom_fields, dict):
-                        investigation_id = custom_fields.get("dbotMirrorId", "") or custom_fields.get("dbotmirrorid", "")
+                        investigation_id = custom_fields.get(
+                            "dbotMirrorId", ""
+                        ) or custom_fields.get("dbotmirrorid", "")
                         if investigation_id:
                             demisto.debug(
                                 f"getRemoteData: Got investigation ID from incident.CustomFields.dbotMirrorId: {investigation_id}"
@@ -2777,7 +2980,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         except Exception as e:
             import traceback
 
-            demisto.debug(f"getRemoteData: Could not get incident context: {str(e)}\nTraceback: {traceback.format_exc()}")
+            demisto.debug(
+                f"getRemoteData: Could not get incident context: {str(e)}\nTraceback: {traceback.format_exc()}"
+            )
 
     if not investigation_id:
         # Provide more helpful error message with debug info
@@ -2808,7 +3013,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         except Exception:
             pass
 
-    demisto.debug(f"getRemoteData: investigation_id={investigation_id}, tenant_id={tenant_id}")
+    demisto.debug(
+        f"getRemoteData: investigation_id={investigation_id}, tenant_id={tenant_id}"
+    )
 
     # Fetch investigation details
     investigation_args = {"id": investigation_id}
@@ -2816,8 +3023,12 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         investigation_args["tenant_id"] = tenant_id
 
     # Fetch investigation details - ensure we get keyFindings
-    investigation_result = fetch_investigation_command(client, xdr_base_url, investigation_args)
-    investigation = investigation_result.outputs[0] if investigation_result.outputs else {}
+    investigation_result = fetch_investigation_command(
+        client, xdr_base_url, investigation_args
+    )
+    investigation = (
+        investigation_result.outputs[0] if investigation_result.outputs else {}
+    )
 
     if not investigation:
         demisto.debug(f"getRemoteData: Investigation {investigation_id} not found")
@@ -2829,8 +3040,12 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         f"{'keyFindings' in investigation or 'key_findings' in investigation}"
     )
     if investigation.get("keyFindings") or investigation.get("key_findings"):
-        key_findings_value = investigation.get("keyFindings") or investigation.get("key_findings", "")
-        demisto.debug(f"getRemoteData: keyFindings value length: {len(str(key_findings_value))}")
+        key_findings_value = investigation.get("keyFindings") or investigation.get(
+            "key_findings", ""
+        )
+        demisto.debug(
+            f"getRemoteData: keyFindings value length: {len(str(key_findings_value))}"
+        )
 
     # Log when investigation was last updated (for debugging). We always return mirrored_data below
     # so XSOAR can update Source Status and other fields (e.g. after we pushed status from update_remote_system).
@@ -2838,9 +3053,13 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     # from ever updating when the only change was our push to Taegis (lastUpdate could be after investigation_updated_ts).
     if last_update:
         try:
-            timestamp_field = (params.get("mirror_timestamp_field") or "updated_at").strip() or "updated_at"
+            timestamp_field = (
+                params.get("mirror_timestamp_field") or "updated_at"
+            ).strip() or "updated_at"
             investigation_updated = (
-                investigation.get(timestamp_field) or investigation.get("updated_at") or investigation.get("updatedAt")
+                investigation.get(timestamp_field)
+                or investigation.get("updated_at")
+                or investigation.get("updatedAt")
             )
             if investigation_updated:
                 demisto.debug(
@@ -2853,9 +3072,13 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     # Fetch case entities via Entity Context Associated Entities API
     entities_data = []
     try:
-        entities_data = fetch_entity_context_associated_entities(client, investigation_id, page_size=100)
+        entities_data = fetch_entity_context_associated_entities(
+            client, investigation_id, page_size=100
+        )
     except Exception as e:
-        demisto.debug(f"getRemoteData: Could not fetch entity context associated entities: {e}")
+        demisto.debug(
+            f"getRemoteData: Could not fetch entity context associated entities: {e}"
+        )
 
     # Transform entities to grid format (supports new entityContextAssociatedEntities shape)
     entities_grid = transform_entities_to_grid(entities_data)
@@ -2863,9 +3086,13 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     # Fetch investigation alerts (detections) for grid display
     alerts_grid = []
     try:
-        alerts_grid = fetch_investigation_alerts_for_grid(client, xdr_base_url, investigation_id)
+        alerts_grid = fetch_investigation_alerts_for_grid(
+            client, xdr_base_url, investigation_id
+        )
     except Exception as e:
-        demisto.debug(f"getRemoteData: Could not fetch investigation alerts for grid: {e}")
+        demisto.debug(
+            f"getRemoteData: Could not fetch investigation alerts for grid: {e}"
+        )
 
     # Fetch comments (used to add new comments as War Room notes and for synced-IDs dedup)
     comments_result = fetch_comments_command(client, xdr_base_url, investigation_args)
@@ -2890,16 +3117,25 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
                 if not current_url:
                     cf = data.get("CustomFields")
                     if isinstance(cf, dict):
-                        current_url = (cf.get("url") or cf.get("incidentlink") or cf.get("Incident Link") or "").strip()
+                        current_url = (
+                            cf.get("url")
+                            or cf.get("incidentlink")
+                            or cf.get("Incident Link")
+                            or ""
+                        ).strip()
             if current_url and "/share/" in str(current_url):
                 sharelink_url = current_url
-                demisto.debug("getRemoteData: Keeping existing sharelink URL (not expired / no unnecessary update)")
+                demisto.debug(
+                    "getRemoteData: Keeping existing sharelink URL (not expired / no unnecessary update)"
+                )
     except Exception as e:
         demisto.debug(f"getRemoteData: Could not get current incident URL: {e}")
     if not sharelink_url:
         try:
             sharelink_args = {"id": investigation_id, "type": "investigationId"}
-            sharelink_result = create_sharelink_command(client, xdr_base_url, sharelink_args)
+            sharelink_result = create_sharelink_command(
+                client, xdr_base_url, sharelink_args
+            )
             if sharelink_result.outputs:
                 sharelink_url = sharelink_result.outputs.get("url", "")
         except Exception as e:
@@ -2920,7 +3156,10 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     # When assignee_id is @customer or @secureworks, always use it for assignee/display (API may still
     # return previous user in assignee object).
     # Otherwise when assignee_id is set but assignee.name is missing, derive name from assignee_id.
-    if assignee_id and str(assignee_id).strip().lower() in ("@customer", "@secureworks"):
+    if assignee_id and str(assignee_id).strip().lower() in (
+        "@customer",
+        "@secureworks",
+    ):
         assignee = {"name": str(assignee_id).strip(), "id": assignee_id}
     elif assignee_id and not (assignee.get("name") or assignee.get("displayName")):
         assignee = {"name": str(assignee_id).strip(), "id": assignee_id}
@@ -2931,7 +3170,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         "taegisxdrcasestatus": inv_status,
         "priority": investigation.get("priority"),
         "description": investigation.get("title", investigation.get("description", "")),
-        "key_findings": investigation.get("keyFindings", investigation.get("key_findings", "")),
+        "key_findings": investigation.get(
+            "keyFindings", investigation.get("key_findings", "")
+        ),
         "tenant_id": investigation.get("tenant_id", tenant_id),
         "shortId": investigation.get("shortId", ""),
         "assignee": assignee,
@@ -2940,7 +3181,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         "created_at": investigation.get("created_at", ""),
         "created_by": investigation.get("created_by", ""),
         "updated_at": investigation.get("updatedAt")
-        or investigation.get("updated_at", ""),  # Prefer updatedAt (v2 API) with fallback to updated_at
+        or investigation.get(
+            "updated_at", ""
+        ),  # Prefer updatedAt (v2 API) with fallback to updated_at
         "url": sharelink_url or investigation.get("url", ""),
         "taegisxdr_type": "case",
     }
@@ -2986,17 +3229,24 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
             mirrored_data["taegisxdrassignee"] = display_value or assignee_id_str or ""
     except (ValueError, TypeError, KeyError):
         assignee_id_str_ex = str(assignee_id).strip() if assignee_id else ""
-        if assignee_id_str_ex and assignee_id_str_ex.lower() not in ("@customer", "@secureworks"):
+        if assignee_id_str_ex and assignee_id_str_ex.lower() not in (
+            "@customer",
+            "@secureworks",
+        ):
             try:
                 user_dict = _fetch_tenant_user_by_id(client, assignee_id_str_ex)
                 if user_dict:
-                    mirrored_data["taegisxdrassignee"] = _friendly_owner_label(user_dict)
+                    mirrored_data["taegisxdrassignee"] = _friendly_owner_label(
+                        user_dict
+                    )
                 else:
                     mirrored_data["taegisxdrassignee"] = assignee_id_str_ex
             except Exception:
                 mirrored_data["taegisxdrassignee"] = assignee_id_str_ex
         else:
-            mirrored_data["taegisxdrassignee"] = assignee_id_str_ex or (assignee_id or "")
+            mirrored_data["taegisxdrassignee"] = assignee_id_str_ex or (
+                assignee_id or ""
+            )
 
     # Force assignee display to match assignee_id when @customer or @secureworks (handles API returning
     # "customer"/"secureworks" without @, or mapper/merge overwriting taegisxdrassignee with stale assignee name).
@@ -3015,13 +3265,20 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     # Ensure assignee object matches assignee_id and resolved display name so the incoming mapper
     # does not overwrite taegisxdrassignee with stale assignee.name from the API (e.g. API returns
     # assignee_id=Sam but assignee/assigneeSubject still has Ryan).
-    if assignee_id and str(assignee_id).strip().lower() not in ("@customer", "@secureworks"):
-        display_for_assignee = mirrored_data.get("taegisxdrassignee") or str(assignee_id).strip()
+    if assignee_id and str(assignee_id).strip().lower() not in (
+        "@customer",
+        "@secureworks",
+    ):
+        display_for_assignee = (
+            mirrored_data.get("taegisxdrassignee") or str(assignee_id).strip()
+        )
         mirrored_data["assignee"] = {"id": assignee_id, "name": display_for_assignee}
 
     # Force status/taegisxdrcasestatus from investigation so Taegis is source of truth (e.g. user changed
     # status in Taegis to ACTIVE; XSOAR must show ACTIVE).
-    current_status = (investigation.get("status") or investigation.get("Status") or inv_status or "").strip()
+    current_status = (
+        investigation.get("status") or investigation.get("Status") or inv_status or ""
+    ).strip()
     if current_status and current_status in INVESTIGATION_STATUSES:
         mirrored_data["status"] = current_status
         mirrored_data["taegisxdrcasestatus"] = current_status
@@ -3043,11 +3300,15 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     last_update_dt = None
     if last_update:
         try:
-            last_update_dt = dateparser.parse(str(last_update), settings={"TIMEZONE": "UTC"})
+            last_update_dt = dateparser.parse(
+                str(last_update), settings={"TIMEZONE": "UTC"}
+            )
             if last_update_dt and getattr(last_update_dt, "tzinfo", None) is None:
                 last_update_dt = last_update_dt.replace(tzinfo=UTC)
         except Exception as e:
-            demisto.debug(f"getRemoteData: Could not parse lastUpdate for comment dedup: {e}")
+            demisto.debug(
+                f"getRemoteData: Could not parse lastUpdate for comment dedup: {e}"
+            )
     comment_tag_from_taegis = params.get("comment_tag_from_taegis", "CommentFromTaegis")
     all_comment_ids = []
     for comment in comments or []:
@@ -3059,7 +3320,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         comment_dt = None
         if created_str:
             try:
-                comment_dt = dateparser.parse(str(created_str), settings={"TIMEZONE": "UTC"})
+                comment_dt = dateparser.parse(
+                    str(created_str), settings={"TIMEZONE": "UTC"}
+                )
                 if comment_dt and getattr(comment_dt, "tzinfo", None) is None:
                     comment_dt = comment_dt.replace(tzinfo=UTC)
             except Exception:
@@ -3091,7 +3354,12 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
     close_incident = params.get("close_incident", "true")
     investigation_status = investigation.get("status", "")
 
-    if close_incident and close_incident != "false" and investigation_status and investigation_status.startswith("CLOSED_"):
+    if (
+        close_incident
+        and close_incident != "false"
+        and investigation_status
+        and investigation_status.startswith("CLOSED_")
+    ):
         # Investigation is closed - add entry to close XSOAR incident unless we might be in a "recently reopened" race
         # (user reopened XSOAR, set ACTIVE; we might still see stale CLOSED_ from Taegis; skip close entry to avoid re-closing)
         REOPEN_GRACE_SECONDS = 90
@@ -3112,12 +3380,16 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
                     except (TypeError, ValueError):
                         inc_status_int = 2
                     if inc_status_int != 2 and data:
-                        modified_raw = data.get("modified") or data.get("modifiedDate") or ""
+                        modified_raw = (
+                            data.get("modified") or data.get("modifiedDate") or ""
+                        )
                         if modified_raw:
                             from datetime import datetime
 
                             try:
-                                mod_dt = dateparser.parse(str(modified_raw), settings={"TIMEZONE": "UTC"})
+                                mod_dt = dateparser.parse(
+                                    str(modified_raw), settings={"TIMEZONE": "UTC"}
+                                )
                                 if mod_dt:
                                     now_utc = datetime.now(UTC)
                                     if mod_dt.tzinfo is None:
@@ -3131,13 +3403,21 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
                                             f"(reopen grace period {REOPEN_GRACE_SECONDS}s)"
                                         )
                             except Exception as e:
-                                demisto.debug(f"getRemoteData: Could not parse modified for grace check: {e}")
+                                demisto.debug(
+                                    f"getRemoteData: Could not parse modified for grace check: {e}"
+                                )
         except Exception as e:
-            demisto.debug(f"getRemoteData: Could not get current incident for reopen grace check: {e}")
+            demisto.debug(
+                f"getRemoteData: Could not get current incident for reopen grace check: {e}"
+            )
         if not skip_close_entry:
-            close_reason = investigation_status.replace("CLOSED_", "").replace("_", " ").title()
+            close_reason = (
+                investigation_status.replace("CLOSED_", "").replace("_", " ").title()
+            )
             close_notes = f"Investigation closed in Taegis XDR with status: {investigation_status}"
-            taegis_close_reason = investigation.get("closeReason") or investigation.get("close_reason")
+            taegis_close_reason = investigation.get("closeReason") or investigation.get(
+                "close_reason"
+            )
             if taegis_close_reason and str(taegis_close_reason).strip():
                 close_notes += f"\n\nTaegis XDR close reason: {taegis_close_reason}"
             entries.append(
@@ -3165,7 +3445,9 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
                 "ContentsFormat": "json",
             }
         )
-        demisto.debug(f"getRemoteData: Investigation is open ({investigation_status}), adding reopen entry for XSOAR incident")
+        demisto.debug(
+            f"getRemoteData: Investigation is open ({investigation_status}), adding reopen entry for XSOAR incident"
+        )
 
     # Return mirrored object data - XSOAR will use this with the mapper to update the incident
     # XSOAR expects: [incident_data] + [entries...]
@@ -3174,14 +3456,18 @@ def get_remote_data_command(client: Client, xdr_base_url: str, args: dict = None
         f"getRemoteData returning: investigation data with "
         f"key_findings='{mirrored_data.get('key_findings', '')[:50]}...' + {len(entries)} entries"
     )
-    demisto.debug(f"getRemoteData full mirrored_data keys: {list(mirrored_data.keys())}")
+    demisto.debug(
+        f"getRemoteData full mirrored_data keys: {list(mirrored_data.keys())}"
+    )
 
     # Ensure we return a list with the investigation data as first element
     result = [mirrored_data] + entries
     return result
 
 
-def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: dict = None, params: dict = None):
+def get_modified_remote_data_command(
+    client: Client, xdr_base_url: str, args: dict = None, params: dict = None
+):
     """
     get-modified-remote-data command for XSOAR mirroring
     Queries for investigations that were modified since the last update.
@@ -3218,10 +3504,14 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
     try:
         parsed_args = GetModifiedRemoteDataArgs(args)
         last_update_str = parsed_args.last_update
-        demisto.debug(f"get-modified-remote-data: Using GetModifiedRemoteDataArgs - last_update={last_update_str}")
+        demisto.debug(
+            f"get-modified-remote-data: Using GetModifiedRemoteDataArgs - last_update={last_update_str}"
+        )
     except Exception as e:
         # Fallback to manual parsing
-        demisto.debug(f"get-modified-remote-data: GetModifiedRemoteDataArgs failed ({str(e)}), using manual parsing")
+        demisto.debug(
+            f"get-modified-remote-data: GetModifiedRemoteDataArgs failed ({str(e)}), using manual parsing"
+        )
         last_update_str = args.get("lastUpdate") or args.get("last_update")
 
     if not last_update_str:
@@ -3231,7 +3521,9 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
 
         default_dt = datetime.now(UTC) - timedelta(days=1)
         last_update_str = default_dt.isoformat().replace("+00:00", "Z")
-        demisto.debug(f"get-modified-remote-data: No lastUpdate in args (manual call?), using default: {last_update_str}")
+        demisto.debug(
+            f"get-modified-remote-data: No lastUpdate in args (manual call?), using default: {last_update_str}"
+        )
 
     # Parse last_update timestamp to Taegis query format
     try:
@@ -3240,12 +3532,16 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
 
         last_update_dt = dateparse(str(last_update_str), settings={"TIMEZONE": "UTC"})
         if not last_update_dt:
-            demisto.debug(f"get-modified-remote-data: Could not parse last_update: {last_update_str}")
+            demisto.debug(
+                f"get-modified-remote-data: Could not parse last_update: {last_update_str}"
+            )
             return GetModifiedRemoteDataResponse([])
         # Subtract 10s buffer so status/assignee changes in Taegis are not missed at the boundary
         last_update_dt = last_update_dt - timedelta(seconds=10)
         last_update_iso = last_update_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-        demisto.debug(f"get-modified-remote-data: Parsed last_update to: {last_update_iso} (with 10s buffer)")
+        demisto.debug(
+            f"get-modified-remote-data: Parsed last_update to: {last_update_iso} (with 10s buffer)"
+        )
     except Exception as e:
         demisto.error(f"get-modified-remote-data: Error parsing last_update: {str(e)}")
         return GetModifiedRemoteDataResponse([])
@@ -3256,7 +3552,9 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
     # Timestamp field for "when was the investigation last updated" (like ServiceNow sys_updated_on)
     # investigationsSearch uses Investigation type and OrderFieldInput enum: both require snake_case (updated_at).
     # Normalize so "updatedAt" from config is sent as "updated_at" to avoid GRAPHQL_VALIDATION_FAILED.
-    _raw = (params.get("mirror_timestamp_field") or "updated_at").strip() or "updated_at"
+    _raw = (
+        params.get("mirror_timestamp_field") or "updated_at"
+    ).strip() or "updated_at"
     timestamp_field = "updated_at" if _raw.lower() == "updatedat" else _raw
 
     # Get tenant_id from params
@@ -3295,7 +3593,9 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
         query_parts.append(f"tenant_id = '{tenant_id}'")
     query_parts.append(f"{timestamp_field} >= '{last_update_iso}'")
     query_filter = "WHERE " + " AND ".join(query_parts)
-    demisto.debug(f"get-modified-remote-data: timestamp_field={timestamp_field}, filter: {query_filter}, perPage: {mirror_limit}")
+    demisto.debug(
+        f"get-modified-remote-data: timestamp_field={timestamp_field}, filter: {query_filter}, perPage: {mirror_limit}"
+    )
 
     modified_investigation_ids = []
     page = 0
@@ -3313,7 +3613,10 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
             if result.get("errors") and result["errors"]:
                 error_msg = result["errors"][0].get("message", "Unknown error")
                 demisto.error(f"get-modified-remote-data: GraphQL error: {error_msg}")
-                if "rate limit" in error_msg.lower() or "rate_limit" in error_msg.lower():
+                if (
+                    "rate limit" in error_msg.lower()
+                    or "rate_limit" in error_msg.lower()
+                ):
                     return_error("API rate limit")
                 return_error(f"skip update: {error_msg}")
             search_result = result.get("data", {}).get("investigationsSearch", {})
@@ -3321,10 +3624,15 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
             total_count = search_result.get("totalCount", 0)
             ids_page = [inv.get("id") for inv in investigations if inv.get("id")]
             modified_investigation_ids.extend(ids_page)
-            if len(investigations) < mirror_limit or len(modified_investigation_ids) >= total_count:
+            if (
+                len(investigations) < mirror_limit
+                or len(modified_investigation_ids) >= total_count
+            ):
                 break
             page += 1
-        demisto.debug(f"get-modified-remote-data: Found {len(modified_investigation_ids)} modified investigations")
+        demisto.debug(
+            f"get-modified-remote-data: Found {len(modified_investigation_ids)} modified investigations"
+        )
         return GetModifiedRemoteDataResponse(modified_investigation_ids)
     except Exception as e:
         error_msg = str(e)
@@ -3334,7 +3642,9 @@ def get_modified_remote_data_command(client: Client, xdr_base_url: str, args: di
         return_error(f"skip update: {error_msg}")
 
 
-def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args: dict = None, params: dict = None):
+def taegis_push_assignee_status_command(
+    client: Client, xdr_base_url: str, args: dict = None, params: dict = None
+):
     """
     Push current XSOAR incident assignee and Taegis case status to Taegis (explicit sync).
     Reads assignee and status from the current incident (CustomFields). Use this after changing
@@ -3343,18 +3653,26 @@ def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args:
     args = args or demisto.args()
     incident = demisto.incident()
     if not incident or not isinstance(incident, dict):
-        raise ValueError("No current incident context. Run this action from an incident.")
+        raise ValueError(
+            "No current incident context. Run this action from an incident."
+        )
     inner = incident.get("incident") or incident.get("Incident") or incident
     if not isinstance(inner, dict):
         inner = incident
     custom = inner.get("CustomFields") or inner.get("customFields") or {}
     if not isinstance(custom, dict):
         custom = {}
-    investigation_id = args.get("id") or inner.get("dbotMirrorId") or custom.get("dbotMirrorId")
+    investigation_id = (
+        args.get("id") or inner.get("dbotMirrorId") or custom.get("dbotMirrorId")
+    )
     if not investigation_id or str(investigation_id).strip() == "":
-        raise ValueError("Investigation ID is required. This incident must be mirrored from Taegis (dbotMirrorId set).")
+        raise ValueError(
+            "Investigation ID is required. This incident must be mirrored from Taegis (dbotMirrorId set)."
+        )
     investigation_id = str(investigation_id).strip()
-    tenant_id = args.get("tenant_id") or inner.get("tenant_id") or custom.get("tenantid") or ""
+    tenant_id = (
+        args.get("tenant_id") or inner.get("tenant_id") or custom.get("tenantid") or ""
+    )
     if tenant_id:
         tenant_id = str(tenant_id).strip()
     # Prefer form/args over incident so layout button form can drive the update (display fields stay read-only and never dirty)
@@ -3362,27 +3680,46 @@ def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args:
     assignee_raw = (
         assignee_from_args
         if assignee_from_args and str(assignee_from_args).strip()
-        else (inner.get("taegisxdrassignee") or custom.get("taegisxdrassignee") or inner.get("assignee"))
+        else (
+            inner.get("taegisxdrassignee")
+            or custom.get("taegisxdrassignee")
+            or inner.get("assignee")
+        )
     )
     assignee = str(assignee_raw).strip() if assignee_raw else None
     status_from_args = args.get("status")
     status_raw = (
-        (status_from_args if status_from_args and str(status_from_args).strip() in INVESTIGATION_STATUSES else None)
+        (
+            status_from_args
+            if status_from_args
+            and str(status_from_args).strip() in INVESTIGATION_STATUSES
+            else None
+        )
         or inner.get("taegisxdrcaseclosereason")
         or custom.get("taegisxdrcaseclosereason")
         or inner.get("taegisxdrcasestatus")
         or custom.get("taegisxdrcasestatus")
         or inner.get("status")
     )
-    status = str(status_raw).strip() if status_raw and str(status_raw).strip() in INVESTIGATION_STATUSES else None
+    status = (
+        str(status_raw).strip()
+        if status_raw and str(status_raw).strip() in INVESTIGATION_STATUSES
+        else None
+    )
     if not assignee and not status:
         raise ValueError(
             "Enter Assignee and/or Status in the form, or set Taegis XDR Assignee and/or Taegis XDR Case "
             "Status on the incident, then run this action."
         )
     label_to_id = None
-    options_raw = inner.get("taegisxdrassigneeoptionsdata") or custom.get("taegisxdrassigneeoptionsdata")
-    if options_raw and isinstance(options_raw, str) and options_raw.strip().startswith("taegis_users:"):
+    options_raw = inner.get("taegisxdrassigneeoptionsdata") or custom.get(
+        "taegisxdrassigneeoptionsdata"
+    )
+    if (
+        options_raw
+        and isinstance(options_raw, str)
+        and options_raw.strip().startswith("taegis_users:")
+    ):
         import base64
         import json
 
@@ -3402,7 +3739,9 @@ def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args:
                 if uid:
                     label_to_id[_friendly_owner_label(u)] = uid
         except Exception as e:
-            demisto.debug(f"taegis-push-assignee-status: Could not build label_to_id: {e}")
+            demisto.debug(
+                f"taegis-push-assignee-status: Could not build label_to_id: {e}"
+            )
 
     def _resolve_assignee(val):
         if not val:
@@ -3422,12 +3761,20 @@ def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args:
         update_args["tenant_id"] = tenant_id
     if assignee_id:
         if not _is_valid_assignee_id(assignee_id):
-            raise ValueError("assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID")
+            raise ValueError(
+                "assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID"
+            )
         update_args["assigneeId"] = assignee_id
     if status:
         update_args["status"] = status
-    if len(update_args) <= 2 and "assigneeId" not in update_args and "status" not in update_args:
-        raise ValueError("No valid assignee or status to push. Set Taegis XDR Assignee and/or Taegis XDR Case Status.")
+    if (
+        len(update_args) <= 2
+        and "assigneeId" not in update_args
+        and "status" not in update_args
+    ):
+        raise ValueError(
+            "No valid assignee or status to push. Set Taegis XDR Assignee and/or Taegis XDR Case Status."
+        )
     update_investigation_command(client, xdr_base_url, update_args)
     parts = []
     if assignee_id:
@@ -3443,11 +3790,18 @@ def taegis_push_assignee_status_command(client: Client, xdr_base_url: str, args:
         readable_output=readable,
         outputs_prefix="TaegisXDR.PushAssigneeStatus",
         outputs_key_field="id",
-        outputs={"id": investigation_id, "assigneeId": assignee_id, "status": status, "message": readable},
+        outputs={
+            "id": investigation_id,
+            "assigneeId": assignee_id,
+            "status": status,
+            "message": readable,
+        },
     )
 
 
-def update_remote_system_command(client: Client, xdr_base_url: str, args: dict = None, params: dict = None):
+def update_remote_system_command(
+    client: Client, xdr_base_url: str, args: dict = None, params: dict = None
+):
     """
     updateRemoteSystem command for XSOAR mirroring
     Updates Taegis investigation based on changes made in XSOAR
@@ -3459,7 +3813,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
         str: The remote investigation ID
     """
     demisto.debug("updateRemoteSystem command called for mirroring")
-    demisto.debug(f"updateRemoteSystem - integration instance: {demisto.integrationInstance()}")
+    demisto.debug(
+        f"updateRemoteSystem - integration instance: {demisto.integrationInstance()}"
+    )
 
     if not args:
         args = {}
@@ -3488,7 +3844,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
         incident_changed = args.get("incident_changed", True)
         delta = args.get("delta", {})
         inc_status = args.get("inc_status")  # Try to get from args directly
-        demisto.debug(f"updateRemoteSystem: Using manual parsing - remoteId={investigation_id}, inc_status={inc_status}")
+        demisto.debug(
+            f"updateRemoteSystem: Using manual parsing - remoteId={investigation_id}, inc_status={inc_status}"
+        )
 
     # Parse incident_data if it's a string (JSON)
     if isinstance(incident_data, str):
@@ -3543,7 +3901,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             return v
         cf = d.get("CustomFields") or {}
         if isinstance(cf, dict):
-            return cf.get("severity") or cf.get("Severity") or cf.get("External Severity")
+            return (
+                cf.get("severity") or cf.get("Severity") or cf.get("External Severity")
+            )
         return None
 
     # Helper to get current Key Findings from a dict (delta or incident_data).
@@ -3552,12 +3912,23 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     def get_details_from_dict(d: dict):
         if not isinstance(d, dict):
             return None
-        v = d.get("taegisxdrkeyfindings") or d.get("details") or d.get("Details") or d.get("keyFindings") or d.get("key_findings")
+        v = (
+            d.get("taegisxdrkeyfindings")
+            or d.get("details")
+            or d.get("Details")
+            or d.get("keyFindings")
+            or d.get("key_findings")
+        )
         if v is not None:
             return v if isinstance(v, str) else str(v)
         cf = d.get("CustomFields") or {}
         if isinstance(cf, dict):
-            v = cf.get("taegisxdrkeyfindings") or cf.get("details") or cf.get("Details") or cf.get("key_findings")
+            v = (
+                cf.get("taegisxdrkeyfindings")
+                or cf.get("details")
+                or cf.get("Details")
+                or cf.get("key_findings")
+            )
             if v is not None:
                 return v if isinstance(v, str) else str(v)
         return None
@@ -3567,12 +3938,21 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     def get_alert_resolution_status_from_dict(d: dict):
         if not isinstance(d, dict):
             return None
-        v = d.get("taegisxdrdetectionstatus") or d.get("alertsResolutionStatus") or d.get("alertstatus") or d.get("alert_status")
+        v = (
+            d.get("taegisxdrdetectionstatus")
+            or d.get("alertsResolutionStatus")
+            or d.get("alertstatus")
+            or d.get("alert_status")
+        )
         if v is not None and str(v).strip() != "":
             return str(v).strip()
         cf = d.get("CustomFields") or {}
         if isinstance(cf, dict):
-            v = cf.get("taegisxdrdetectionstatus") or cf.get("alertsResolutionStatus") or cf.get("alertstatus")
+            v = (
+                cf.get("taegisxdrdetectionstatus")
+                or cf.get("alertsResolutionStatus")
+                or cf.get("alertstatus")
+            )
             if v is not None and str(v).strip() != "":
                 return str(v).strip()
         return None
@@ -3691,12 +4071,20 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     def get_taegis_status_from_dict(d: dict):
         if not isinstance(d, dict):
             return None
-        v = d.get("taegisxdrcaseclosereason") or d.get("taegisxdrcasestatus") or d.get("status")
+        v = (
+            d.get("taegisxdrcaseclosereason")
+            or d.get("taegisxdrcasestatus")
+            or d.get("status")
+        )
         if v is not None and str(v).strip() != "" and v in INVESTIGATION_STATUSES:
             return str(v).strip()
         cf = d.get("CustomFields") or {}
         if isinstance(cf, dict):
-            v = cf.get("taegisxdrcaseclosereason") or cf.get("taegisxdrcasestatus") or cf.get("status")
+            v = (
+                cf.get("taegisxdrcaseclosereason")
+                or cf.get("taegisxdrcasestatus")
+                or cf.get("status")
+            )
             if v is not None and str(v).strip() != "" and v in INVESTIGATION_STATUSES:
                 return str(v).strip()
         return None
@@ -3715,7 +4103,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
                     if inner is not None and isinstance(inner, dict):
                         label_to_id = get_label_to_id_from_incident(inner)
         except Exception as e:
-            demisto.debug(f"updateRemoteSystem: Could not get label_to_id from demisto.incident(): {e}")
+            demisto.debug(
+                f"updateRemoteSystem: Could not get label_to_id from demisto.incident(): {e}"
+            )
     if not label_to_id:
         try:
             tenant_users = _fetch_all_tenant_users(client, page_size=100)
@@ -3730,7 +4120,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
                     f"({len(label_to_id)} entries) for assignee resolution"
                 )
         except Exception as e:
-            demisto.debug(f"updateRemoteSystem: Could not build label_to_id from tenant users: {e}")
+            demisto.debug(
+                f"updateRemoteSystem: Could not build label_to_id from tenant users: {e}"
+            )
 
     def resolve_assignee_to_id(label_or_id):
         if not label_or_id:
@@ -3756,26 +4148,40 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             inv_result = fetch_investigation_command(client, xdr_base_url, inv_args)
             if inv_result and inv_result.outputs and len(inv_result.outputs) > 0:
                 inv = inv_result.outputs[0]
-                out = inv.get("assignee_id") or inv.get("assigneeId") or (inv.get("assignee") or {}).get("id")
+                out = (
+                    inv.get("assignee_id")
+                    or inv.get("assigneeId")
+                    or (inv.get("assignee") or {}).get("id")
+                )
                 if out is not None:
                     out = str(out).strip()
         except Exception as e:
-            demisto.debug(f"updateRemoteSystem: Could not fetch current investigation for assignee check: {e}")
+            demisto.debug(
+                f"updateRemoteSystem: Could not fetch current investigation for assignee check: {e}"
+            )
         return out
 
     # Use delta if available (from UpdateRemoteSystemArgs) - it contains only changed fields
     # Otherwise, check incident_data for changes
     if delta:
-        demisto.debug(f"updateRemoteSystem: Processing delta fields: {list(delta.keys())}")
+        demisto.debug(
+            f"updateRemoteSystem: Processing delta fields: {list(delta.keys())}"
+        )
         # Assignee and status are NOT pushed here; use the "Update assignee & status in Taegis" action
         # (taegis-push-assignee-status) to push from XSOAR to Taegis.
         # Check delta for severity changes (then fall back to incident_data so we always push current severity)
-        current_severity = get_severity_from_dict(delta) or get_severity_from_dict(incident_data)
+        current_severity = get_severity_from_dict(delta) or get_severity_from_dict(
+            incident_data
+        )
         if current_severity is not None:
             priority = map_priority_to_taegis(current_severity)
             update_args["priority"] = priority
-            updates_made.append(f"Priority: {priority} (from severity {current_severity})")
-            demisto.debug(f"updateRemoteSystem: Mapped severity {current_severity} to priority {priority}")
+            updates_made.append(
+                f"Priority: {priority} (from severity {current_severity})"
+            )
+            demisto.debug(
+                f"updateRemoteSystem: Mapped severity {current_severity} to priority {priority}"
+            )
 
         # Key Findings: only push when user explicitly changed details in XSOAR (delta contains details/key_findings),
         # unless details_master_xsoar is set (XSOAR is master - always push).
@@ -3788,7 +4194,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
         if current_details is not None:
             update_args["keyFindings"] = current_details
             updates_made.append("Key Findings updated")
-            demisto.debug(f"updateRemoteSystem: Pushing Key Findings to Taegis (length={len(str(current_details))})")
+            demisto.debug(
+                f"updateRemoteSystem: Pushing Key Findings to Taegis (length={len(str(current_details))})"
+            )
     else:
         # Fallback: when delta is not available (e.g. XSOAR called us after getRemoteData with pre-merge incident_data),
         # do not push status to Taegis so we don't overwrite Taegis with stale XSOAR status (e.g. user set ACTIVE in Taegis,
@@ -3800,15 +4208,23 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
         if current_severity is not None:
             priority = map_priority_to_taegis(current_severity)
             update_args["priority"] = priority
-            updates_made.append(f"Priority: {priority} (from severity {current_severity})")
-            demisto.debug(f"updateRemoteSystem: Mapped severity {current_severity} to priority {priority}")
+            updates_made.append(
+                f"Priority: {priority} (from severity {current_severity})"
+            )
+            demisto.debug(
+                f"updateRemoteSystem: Mapped severity {current_severity} to priority {priority}"
+            )
 
         # Assignee is NOT pushed here; use the "Update assignee & status in Taegis" action to push from XSOAR to Taegis.
         # When delta is not available: only push Key Findings if details_master_xsoar is set (XSOAR is master).
         # Otherwise skip so we don't overwrite Taegis (bidirectional-friendly).
         details_master_xsoar_fallback = params.get("details_master_xsoar", False)
         if isinstance(details_master_xsoar_fallback, str):
-            details_master_xsoar_fallback = details_master_xsoar_fallback.lower() in ("true", "1", "yes")
+            details_master_xsoar_fallback = details_master_xsoar_fallback.lower() in (
+                "true",
+                "1",
+                "yes",
+            )
         if details_master_xsoar_fallback:
             current_details_fb = get_details_from_dict(incident_data)
             if current_details_fb is not None:
@@ -3827,48 +4243,93 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     inc_is_closed = inc_status in (2, "2") if inc_status is not None else False
     if (
         not update_args.get("status")
-        or (isinstance(update_args.get("status"), str) and not update_args["status"].startswith("CLOSED_"))
+        or (
+            isinstance(update_args.get("status"), str)
+            and not update_args["status"].startswith("CLOSED_")
+        )
     ) and inc_is_closed:
         close_reason_status = None
         if delta:
             close_reason_status = get_taegis_status_from_dict(delta)
-        if (not close_reason_status or not str(close_reason_status).startswith("CLOSED_")) and incident_data:
+        if (
+            not close_reason_status
+            or not str(close_reason_status).startswith("CLOSED_")
+        ) and incident_data:
             close_reason_status = get_taegis_status_from_dict(incident_data)
-        if not close_reason_status or not str(close_reason_status).startswith("CLOSED_"):
+        if not close_reason_status or not str(close_reason_status).startswith(
+            "CLOSED_"
+        ):
             try:
                 current_incident = demisto.incident()
                 if current_incident is not None and isinstance(current_incident, dict):
-                    data = current_incident.get("incident") or current_incident.get("Incident")
+                    data = current_incident.get("incident") or current_incident.get(
+                        "Incident"
+                    )
                     data = data if isinstance(data, dict) else current_incident
-                    close_reason_status = get_taegis_status_from_dict(data) if isinstance(data, dict) else None
+                    close_reason_status = (
+                        get_taegis_status_from_dict(data)
+                        if isinstance(data, dict)
+                        else None
+                    )
             except Exception as e:
-                demisto.debug(f"updateRemoteSystem: Could not get current incident for close reason: {e}")
-        if close_reason_status and str(close_reason_status).strip().startswith("CLOSED_"):
+                demisto.debug(
+                    f"updateRemoteSystem: Could not get current incident for close reason: {e}"
+                )
+        if close_reason_status and str(close_reason_status).strip().startswith(
+            "CLOSED_"
+        ):
             update_args["status"] = close_reason_status.strip()
-            updates_made.append(f"Status: {close_reason_status} (from delta/incident_data/current incident)")
-            demisto.debug(f"updateRemoteSystem: Got Taegis close status for closeInvestigation: {close_reason_status}")
+            updates_made.append(
+                f"Status: {close_reason_status} (from delta/incident_data/current incident)"
+            )
+            demisto.debug(
+                f"updateRemoteSystem: Got Taegis close status for closeInvestigation: {close_reason_status}"
+            )
 
     # Assignee and status are only pushed via the "Update assignee & status in Taegis" action;
     # update_args["status"] here is only from close form below.
     # When XSOAR incident is open (inc_status 1), payload may still have stale taegisxdrcaseclosereason (CLOSED_*).
     # Do not push closed status when incident is open - push ACTIVE so Taegis reopens and we avoid re-closing.
     status_to_push = update_args.get("status")
-    if not inc_is_closed and status_to_push and isinstance(status_to_push, str) and status_to_push.startswith("CLOSED_"):
+    if (
+        not inc_is_closed
+        and status_to_push
+        and isinstance(status_to_push, str)
+        and status_to_push.startswith("CLOSED_")
+    ):
         update_args["status"] = "ACTIVE"
         status_to_push = "ACTIVE"
-        updates_made.append("Status: ACTIVE (incident is open; ignoring stale closed status)")
-        demisto.debug("updateRemoteSystem: XSOAR incident is open (inc_status=1); pushing ACTIVE instead of stale CLOSED_*")
+        updates_made.append(
+            "Status: ACTIVE (incident is open; ignoring stale closed status)"
+        )
+        demisto.debug(
+            "updateRemoteSystem: XSOAR incident is open (inc_status=1); pushing ACTIVE instead of stale CLOSED_*"
+        )
 
     # Push Service Desk fields from XSOAR to Taegis (XSOAR is source of truth; Taegis users see XSOAR values).
     # Computed here (before close/archive) so the values are available when we need to update before archiving.
     # Prefer delta for latest, then incident_data; default serviceDeskType to "Cortex XSOAR" when pushing.
-    service_desk_id_delta, service_desk_type_delta = get_service_desk_from_dict(delta) if delta else (None, None)
-    service_desk_id_inc, service_desk_type_inc = get_service_desk_from_dict(incident_data) if incident_data else (None, None)
-    service_desk_id = service_desk_id_delta if service_desk_id_delta is not None else service_desk_id_inc
-    service_desk_type = service_desk_type_delta if service_desk_type_delta is not None else service_desk_type_inc
+    service_desk_id_delta, service_desk_type_delta = (
+        get_service_desk_from_dict(delta) if delta else (None, None)
+    )
+    service_desk_id_inc, service_desk_type_inc = (
+        get_service_desk_from_dict(incident_data) if incident_data else (None, None)
+    )
+    service_desk_id = (
+        service_desk_id_delta
+        if service_desk_id_delta is not None
+        else service_desk_id_inc
+    )
+    service_desk_type = (
+        service_desk_type_delta
+        if service_desk_type_delta is not None
+        else service_desk_type_inc
+    )
     if service_desk_type is None or service_desk_type == "":
         service_desk_type = "Cortex XSOAR"
-    if (service_desk_id is None or service_desk_id == "") and isinstance(incident_data, dict):
+    if (service_desk_id is None or service_desk_id == "") and isinstance(
+        incident_data, dict
+    ):
         xsoar_incident_id = incident_data.get("id")
         if xsoar_incident_id is not None and str(xsoar_incident_id).strip() != "":
             service_desk_id = str(xsoar_incident_id).strip()
@@ -3883,7 +4344,10 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     # payload can still contain taegisxdrcaseclosereason; we must not call closeInvestigation.
     close_out = params.get("close_out", "true")
     taegis_close_requested = (
-        inc_is_closed and status_to_push is not None and isinstance(status_to_push, str) and status_to_push.startswith("CLOSED_")
+        inc_is_closed
+        and status_to_push is not None
+        and isinstance(status_to_push, str)
+        and status_to_push.startswith("CLOSED_")
     )
 
     if close_out and close_out != "false" and taegis_close_requested:
@@ -3919,12 +4383,18 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
         if xsoar_close_notes is None and incident_data:
             xsoar_close_notes = get_close_notes_from_dict(incident_data)
         if not xsoar_close_notes and args:
-            xsoar_close_notes = args.get("closenotes") or args.get("closeNotes") or args.get("close_notes")
+            xsoar_close_notes = (
+                args.get("closenotes")
+                or args.get("closeNotes")
+                or args.get("close_notes")
+            )
             if xsoar_close_notes is not None and str(xsoar_close_notes).strip() != "":
                 xsoar_close_notes = str(xsoar_close_notes).strip()
             else:
                 xsoar_close_notes = None
-        close_reason = xsoar_close_notes if xsoar_close_notes else "Closed from Cortex XSOAR"
+        close_reason = (
+            xsoar_close_notes if xsoar_close_notes else "Closed from Cortex XSOAR"
+        )
         if not xsoar_close_notes:
             demisto.debug(
                 "updateRemoteSystem: No close notes found in current incident, delta, incident_data, "
@@ -3935,7 +4405,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             if len(close_reason) > 80
             else f"updateRemoteSystem: close_reason for Taegis: {close_reason}"
         )
-        alerts_resolution = get_alert_resolution_status_from_dict(delta) if delta else None
+        alerts_resolution = (
+            get_alert_resolution_status_from_dict(delta) if delta else None
+        )
         if alerts_resolution is None and incident_data:
             alerts_resolution = get_alert_resolution_status_from_dict(incident_data)
         if not alerts_resolution or str(alerts_resolution).strip() == "":
@@ -3952,7 +4424,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             if tenant_id:
                 close_args["tenant_id"] = tenant_id
             close_investigation_command(client, xdr_base_url, close_args)
-            updates_made.append(f"Investigation closed via closeInvestigation (status={current_status})")
+            updates_made.append(
+                f"Investigation closed via closeInvestigation (status={current_status})"
+            )
             demisto.debug(
                 f"updateRemoteSystem: Taegis case status set to closed - called closeInvestigation "
                 f"with status={current_status}, reason length={len(close_reason)}"
@@ -3965,13 +4439,19 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             _pre_archive_fields = set(update_args.keys()) - {"id", "tenant_id"}
             if _pre_archive_fields:
                 try:
-                    demisto.debug(f"updateRemoteSystem: Applying pending updates before archive: {_pre_archive_fields}")
+                    demisto.debug(
+                        f"updateRemoteSystem: Applying pending updates before archive: {_pre_archive_fields}"
+                    )
                     update_investigation_command(client, xdr_base_url, update_args)
-                    updates_made.append(f"Investigation updated before archive ({', '.join(sorted(_pre_archive_fields))})")
+                    updates_made.append(
+                        f"Investigation updated before archive ({', '.join(sorted(_pre_archive_fields))})"
+                    )
                     for _k in list(_pre_archive_fields):
                         update_args.pop(_k, None)
                 except Exception as _ue:
-                    demisto.debug(f"updateRemoteSystem: Pre-archive update failed (non-fatal): {_ue}")
+                    demisto.debug(
+                        f"updateRemoteSystem: Pre-archive update failed (non-fatal): {_ue}"
+                    )
             # Archive the Taegis case if the user checked "Taegis XDR Archive on Close" on the close form,
             # or if the integration-level default is enabled.
             _archive_val = None
@@ -3987,7 +4467,11 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
                 try:
                     _cur_inc = demisto.incident()
                     if _cur_inc and isinstance(_cur_inc, dict):
-                        _cf = _cur_inc.get("CustomFields") or _cur_inc.get("customFields") or {}
+                        _cf = (
+                            _cur_inc.get("CustomFields")
+                            or _cur_inc.get("customFields")
+                            or {}
+                        )
                         _archive_val = _cf.get("taegisxdrcasearchiveonclose")
                 except Exception:
                     pass
@@ -3995,15 +4479,27 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             # archive_on_close_default is used only at incident creation (fetch_incidents) to stamp
             # the initial checkbox value. At close time, if the field is absent from all sources
             # (XSOAR silently drops false boolean close-form values), the safe default is to not archive.
-            _do_archive = str(_archive_val).lower() in ("true", "1", "yes") if _archive_val is not None else False
-            demisto.debug(f"updateRemoteSystem: archive_on_close check: _archive_val={_archive_val!r}, _do_archive={_do_archive}")
+            _do_archive = (
+                str(_archive_val).lower() in ("true", "1", "yes")
+                if _archive_val is not None
+                else False
+            )
+            demisto.debug(
+                f"updateRemoteSystem: archive_on_close check: _archive_val={_archive_val!r}, _do_archive={_do_archive}"
+            )
             if _do_archive:
                 try:
-                    archive_investigation_command(client, xdr_base_url, {"id": investigation_id})
+                    archive_investigation_command(
+                        client, xdr_base_url, {"id": investigation_id}
+                    )
                     updates_made.append("Investigation archived")
-                    demisto.debug(f"updateRemoteSystem: Taegis case archived after close (investigation_id={investigation_id})")
+                    demisto.debug(
+                        f"updateRemoteSystem: Taegis case archived after close (investigation_id={investigation_id})"
+                    )
                 except Exception as _ae:
-                    demisto.debug(f"updateRemoteSystem: Failed to archive Taegis case after close: {_ae}")
+                    demisto.debug(
+                        f"updateRemoteSystem: Failed to archive Taegis case after close: {_ae}"
+                    )
         except Exception as e:
             demisto.debug(
                 f"updateRemoteSystem: closeInvestigation failed ({e}), falling back to "
@@ -4031,7 +4527,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
 
             # Skip entries that came from Taegis (to prevent loops)
             if comment_tag_from_taegis in entry_tags:
-                demisto.debug(f"updateRemoteSystem: Skipping entry with tag '{comment_tag_from_taegis}' (from Taegis)")
+                demisto.debug(
+                    f"updateRemoteSystem: Skipping entry with tag '{comment_tag_from_taegis}' (from Taegis)"
+                )
                 continue
 
             # Type 1 = Note, Type 4 = Error (skip), Type 8 = Entry (skip)
@@ -4078,41 +4576,76 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     if not inc_is_closed:
         _allow_reopen_archived = params.get("allow_reopen_archived", False)
         if isinstance(_allow_reopen_archived, str):
-            _allow_reopen_archived = _allow_reopen_archived.lower() in ("true", "1", "yes")
+            _allow_reopen_archived = _allow_reopen_archived.lower() in (
+                "true",
+                "1",
+                "yes",
+            )
         try:
-            _inv_check_result = fetch_investigation_command(client, xdr_base_url, {"id": investigation_id})
-            _inv_check = _inv_check_result.outputs[0] if _inv_check_result and _inv_check_result.outputs else {}
-            _inv_archived_at = _inv_check.get("archivedAt") or _inv_check.get("archived_at")
-            _is_archived = bool(_inv_archived_at and str(_inv_archived_at).strip() not in ("", "None", "null"))
+            _inv_check_result = fetch_investigation_command(
+                client, xdr_base_url, {"id": investigation_id}
+            )
+            _inv_check = (
+                _inv_check_result.outputs[0]
+                if _inv_check_result and _inv_check_result.outputs
+                else {}
+            )
+            _inv_archived_at = _inv_check.get("archivedAt") or _inv_check.get(
+                "archived_at"
+            )
+            _is_archived = bool(
+                _inv_archived_at
+                and str(_inv_archived_at).strip() not in ("", "None", "null")
+            )
             _inv_current_status = str(_inv_check.get("status") or "")
             _is_closed_in_taegis = _inv_current_status.startswith("CLOSED_")
-            _current_assignee_id = str(_inv_check.get("assigneeId") or _inv_check.get("assignee_id") or "").strip().lower()
+            _current_assignee_id = (
+                str(_inv_check.get("assigneeId") or _inv_check.get("assignee_id") or "")
+                .strip()
+                .lower()
+            )
         except Exception as _check_err:
-            demisto.debug(f"updateRemoteSystem: Could not check archived/status for reopen: {_check_err}")
+            demisto.debug(
+                f"updateRemoteSystem: Could not check archived/status for reopen: {_check_err}"
+            )
             _is_archived = False
             _is_closed_in_taegis = False
             _current_assignee_id = ""
         if _is_archived:
             if _allow_reopen_archived:
                 try:
-                    unarchive_investigation_command(client, xdr_base_url, {"id": investigation_id})
+                    unarchive_investigation_command(
+                        client, xdr_base_url, {"id": investigation_id}
+                    )
                     updates_made.append("Investigation unarchived for reopen")
-                    demisto.debug("updateRemoteSystem: Investigation unarchived (allow_reopen_archived=true)")
+                    demisto.debug(
+                        "updateRemoteSystem: Investigation unarchived (allow_reopen_archived=true)"
+                    )
                     update_args["status"] = "ACTIVE"
                     updates_made.append("Status: ACTIVE (reopen after unarchive)")
                     if _current_assignee_id == "@secureworks":
                         update_args["assigneeId"] = "@customer"
-                        updates_made.append("Assignee: @customer (transferring from @secureworks on reopen)")
-                        demisto.debug("updateRemoteSystem: Assigning @customer on reopen (was @secureworks)")
+                        updates_made.append(
+                            "Assignee: @customer (transferring from @secureworks on reopen)"
+                        )
+                        demisto.debug(
+                            "updateRemoteSystem: Assigning @customer on reopen (was @secureworks)"
+                        )
                 except Exception as _unarchive_err:
-                    demisto.debug(f"updateRemoteSystem: Failed to unarchive investigation before reopen: {_unarchive_err}")
+                    demisto.debug(
+                        f"updateRemoteSystem: Failed to unarchive investigation before reopen: {_unarchive_err}"
+                    )
             else:
                 # Block ALL updates: pop every field except id/tenant_id from update_args so the
                 # update_investigation_command call is skipped entirely for this sync cycle.
-                _fields_to_clear = [k for k in list(update_args.keys()) if k not in ("id", "tenant_id")]
+                _fields_to_clear = [
+                    k for k in list(update_args.keys()) if k not in ("id", "tenant_id")
+                ]
                 for _k in _fields_to_clear:
                     update_args.pop(_k, None)
-                updates_made.append("All updates blocked: Taegis case is archived (allow_reopen_archived=false)")
+                updates_made.append(
+                    "All updates blocked: Taegis case is archived (allow_reopen_archived=false)"
+                )
                 demisto.debug(
                     "updateRemoteSystem: All updates blocked for archived case; "
                     "'Allow reopen of archived cases' is disabled in integration settings"
@@ -4123,11 +4656,17 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             # so it is unambiguously back in the customer's hands.
             update_args["status"] = "ACTIVE"
             updates_made.append("Status: ACTIVE (reopening closed investigation)")
-            demisto.debug(f"updateRemoteSystem: Pushing ACTIVE for reopen (Taegis status was {_inv_current_status!r})")
+            demisto.debug(
+                f"updateRemoteSystem: Pushing ACTIVE for reopen (Taegis status was {_inv_current_status!r})"
+            )
             if _current_assignee_id == "@secureworks":
                 update_args["assigneeId"] = "@customer"
-                updates_made.append("Assignee: @customer (transferring from @secureworks on reopen)")
-                demisto.debug("updateRemoteSystem: Assigning @customer on reopen (was @secureworks)")
+                updates_made.append(
+                    "Assignee: @customer (transferring from @secureworks on reopen)"
+                )
+                demisto.debug(
+                    "updateRemoteSystem: Assigning @customer on reopen (was @secureworks)"
+                )
 
     # Update investigation if there are changes
     # Check if there are any fields to update beyond just 'id' (and optionally 'tenant_id')
@@ -4138,14 +4677,22 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
     )
 
     if fields_to_update:  # There are fields to update beyond id and tenant_id
-        demisto.debug(f"updateRemoteSystem: Calling update_investigation_command with args: {update_args}")
+        demisto.debug(
+            f"updateRemoteSystem: Calling update_investigation_command with args: {update_args}"
+        )
         try:
-            update_result = update_investigation_command(client, xdr_base_url, update_args)
+            update_result = update_investigation_command(
+                client, xdr_base_url, update_args
+            )
             if update_result.outputs:
                 updates_made.append("Investigation updated successfully")
-                demisto.debug(f"updateRemoteSystem: Investigation updated successfully. Result: {update_result.outputs}")
+                demisto.debug(
+                    f"updateRemoteSystem: Investigation updated successfully. Result: {update_result.outputs}"
+                )
             else:
-                demisto.debug("updateRemoteSystem: update_investigation_command returned no outputs")
+                demisto.debug(
+                    "updateRemoteSystem: update_investigation_command returned no outputs"
+                )
         except Exception as e:
             demisto.error(f"Failed to update investigation: {str(e)}")
             import traceback
@@ -4153,7 +4700,9 @@ def update_remote_system_command(client: Client, xdr_base_url: str, args: dict =
             demisto.error(f"Traceback: {traceback.format_exc()}")
             raise
     else:
-        demisto.debug("updateRemoteSystem: No updates to apply (only id and tenant_id in update_args)")
+        demisto.debug(
+            "updateRemoteSystem: No updates to apply (only id and tenant_id in update_args)"
+        )
 
     # Return the investigation ID for XSOAR mirroring
     # XSOAR expects the remote ID to be returned
@@ -4232,7 +4781,9 @@ def get_mirroring():
     comment_tag = params.get("comment_tag", "comments")
     comment_tag_from_taegis = params.get("comment_tag_from_taegis", "CommentFromTaegis")
     return {
-        "mirror_direction": MIRROR_DIRECTION.get(params.get("mirror_direction", "None")),
+        "mirror_direction": MIRROR_DIRECTION.get(
+            params.get("mirror_direction", "None")
+        ),
         "mirror_tags": [comment_tag, comment_tag_from_taegis],
         "mirror_instance": demisto.integrationInstance(),
     }
@@ -4475,7 +5026,9 @@ def main():
     PARAMS = demisto.params()
     try:
         if command not in commands:
-            raise NotImplementedError(f'The "{command}" command has not been implemented.')
+            raise NotImplementedError(
+                f'The "{command}" command has not been implemented.'
+            )
 
         # User-defined URLs (supports any Taegis environment)
         api_base_url = (PARAMS.get("api_base_url") or "").strip().rstrip("/")
@@ -4497,7 +5050,9 @@ def main():
         verify_cert = not PARAMS.get("insecure", False)
         _rl_en, _rl_mr, _rl_bd = _taegis_rate_limit_params_from_dict(PARAMS)
 
-        client_id, client_secret, missing_credentials = _taegis_credentials_from_params(PARAMS)
+        client_id, client_secret, missing_credentials = _taegis_credentials_from_params(
+            PARAMS
+        )
         if missing_credentials:
             message = (
                 f"Missing {missing_credentials}. In the instance settings, enter the Client ID as the username "
@@ -4533,28 +5088,46 @@ def main():
                 fetch_type=PARAMS.get("fetch_type"),
                 max_fetch=PARAMS.get("max_fetch"),
                 include_assets=PARAMS.get("include_assets"),
-                first_fetch_interval=PARAMS.get("first_fetch", DEFAULT_FIRST_FETCH_INTERVAL),
+                first_fetch_interval=PARAMS.get(
+                    "first_fetch", DEFAULT_FIRST_FETCH_INTERVAL
+                ),
                 params=PARAMS,  # Pass params to enable mirroring configuration
             )
             demisto.incidents(incidents)
         elif command == "taegis-get-remote-data":
             # Manual test command - return as CommandResults for visibility in War Room
-            demisto.debug(f"taegis-get-remote-data (manual test) called with args: {ARGS}")
+            demisto.debug(
+                f"taegis-get-remote-data (manual test) called with args: {ARGS}"
+            )
             try:
-                result = get_remote_data_command(client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS)
+                result = get_remote_data_command(
+                    client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS
+                )
                 demisto.debug(
                     f"taegis-get-remote-data returning: {type(result)}, "
                     f"length: {len(result) if isinstance(result, list) else 'N/A'}"
                 )
 
                 if isinstance(result, list) and len(result) > 0:
-                    investigation_data = result[0] if isinstance(result[0], dict) else {}
+                    investigation_data = (
+                        result[0] if isinstance(result[0], dict) else {}
+                    )
                     # Create readable output
-                    readable_lines = [f"**Investigation ID:** {investigation_data.get('id', 'N/A')}"]
-                    readable_lines.append(f"**Status:** {investigation_data.get('status', 'N/A')}")
-                    readable_lines.append(f"**Priority:** {investigation_data.get('priority', 'N/A')}")
-                    readable_lines.append(f"**Key Findings:** {investigation_data.get('key_findings', 'N/A')[:200]}...")
-                    readable_lines.append(f"**Tenant ID:** {investigation_data.get('tenant_id', 'N/A')}")
+                    readable_lines = [
+                        f"**Investigation ID:** {investigation_data.get('id', 'N/A')}"
+                    ]
+                    readable_lines.append(
+                        f"**Status:** {investigation_data.get('status', 'N/A')}"
+                    )
+                    readable_lines.append(
+                        f"**Priority:** {investigation_data.get('priority', 'N/A')}"
+                    )
+                    readable_lines.append(
+                        f"**Key Findings:** {investigation_data.get('key_findings', 'N/A')[:200]}..."
+                    )
+                    readable_lines.append(
+                        f"**Tenant ID:** {investigation_data.get('tenant_id', 'N/A')}"
+                    )
                     readable_output = "\n".join(readable_lines)
 
                     return_results(
@@ -4602,7 +5175,9 @@ def main():
                 import traceback
 
                 error_trace = traceback.format_exc()
-                demisto.error(f"get-modified-remote-data command failed: {str(e)}\nTraceback: {error_trace}")
+                demisto.error(
+                    f"get-modified-remote-data command failed: {str(e)}\nTraceback: {error_trace}"
+                )
                 return_error(f"get-modified-remote-data command failed: {str(e)}")
         elif command in ["getRemoteData", "get-remote-data"]:
             # getRemoteData returns the mirrored object data
@@ -4611,17 +5186,23 @@ def main():
             try:
                 mirror_args = demisto.args()
             except Exception as e:
-                demisto.debug(f"getRemoteData: demisto.args() raised exception: {str(e)}")
+                demisto.debug(
+                    f"getRemoteData: demisto.args() raised exception: {str(e)}"
+                )
                 mirror_args = {}
 
             try:
                 mirror_params = demisto.params()
             except Exception as e:
-                demisto.debug(f"getRemoteData: demisto.params() raised exception: {str(e)}")
+                demisto.debug(
+                    f"getRemoteData: demisto.params() raised exception: {str(e)}"
+                )
                 mirror_params = PARAMS  # Fallback to PARAMS from main
 
             demisto.debug(f"getRemoteData command invoked with args: {mirror_args}")
-            demisto.debug(f"getRemoteData - integration instance: {demisto.integrationInstance()}")
+            demisto.debug(
+                f"getRemoteData - integration instance: {demisto.integrationInstance()}"
+            )
             try:
                 # Use the function directly, not through commands dict, to match ServiceNow pattern
                 # Pass None to let the function get args/params itself if needed
@@ -4646,7 +5227,9 @@ def main():
                 import traceback
 
                 error_trace = traceback.format_exc()
-                demisto.error(f"getRemoteData command failed: {str(e)}\nTraceback: {error_trace}")
+                demisto.error(
+                    f"getRemoteData command failed: {str(e)}\nTraceback: {error_trace}"
+                )
                 return_error(f"getRemoteData command failed: {str(e)}")
         elif command in ["updateRemoteSystem", "update-remote-system"]:
             # updateRemoteSystem is called when changes are made in XSOAR
@@ -4655,11 +5238,16 @@ def main():
             mirror_args = demisto.args()
             mirror_params = demisto.params()
             demisto.debug(f"updateRemoteSystem called with args: {mirror_args}")
-            demisto.debug(f"updateRemoteSystem - integration instance: {demisto.integrationInstance()}")
+            demisto.debug(
+                f"updateRemoteSystem - integration instance: {demisto.integrationInstance()}"
+            )
             try:
                 # Use the function directly, not through commands dict, to match ServiceNow pattern
                 result = update_remote_system_command(
-                    client=client, xdr_base_url=xdr_base_url, args=mirror_args, params=mirror_params
+                    client=client,
+                    xdr_base_url=xdr_base_url,
+                    args=mirror_args,
+                    params=mirror_params,
                 )
                 demisto.debug(f"updateRemoteSystem returning: {result}")
                 # XSOAR expects updateRemoteSystem to return the remote ID as a string
@@ -4668,7 +5256,9 @@ def main():
                 import traceback
 
                 error_trace = traceback.format_exc()
-                demisto.error(f"updateRemoteSystem command failed: {str(e)}\nTraceback: {error_trace}")
+                demisto.error(
+                    f"updateRemoteSystem command failed: {str(e)}\nTraceback: {error_trace}"
+                )
                 return_error(f"updateRemoteSystem command failed: {str(e)}")
         elif command == "get-mapping-fields":
             # XSOAR calls this when selecting "Select schema" in mapper configuration
@@ -4681,19 +5271,27 @@ def main():
                 import traceback
 
                 error_trace = traceback.format_exc()
-                demisto.error(f"get-mapping-fields command failed: {str(e)}\nTraceback: {error_trace}")
+                demisto.error(
+                    f"get-mapping-fields command failed: {str(e)}\nTraceback: {error_trace}"
+                )
                 return_error(f"get-mapping-fields command failed: {str(e)}")
         elif command == "taegis-update-remote-system":
             # Manual test command - return as CommandResults for visibility in War Room
-            demisto.debug(f"taegis-update-remote-system (manual test) called with args: {ARGS}")
+            demisto.debug(
+                f"taegis-update-remote-system (manual test) called with args: {ARGS}"
+            )
             try:
-                result = update_remote_system_command(client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS)
+                result = update_remote_system_command(
+                    client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS
+                )
                 demisto.debug(f"taegis-update-remote-system returning: {result}")
 
                 # Create readable output
                 readable_output = "**Update Remote System Result:**\n"
                 readable_output += f"- Investigation ID: {result}\n"
-                readable_output += "- Status: Successfully updated investigation in Taegis XDR"
+                readable_output += (
+                    "- Status: Successfully updated investigation in Taegis XDR"
+                )
 
                 return_results(
                     CommandResults(
@@ -4712,15 +5310,21 @@ def main():
                 return_error(error_msg)
         elif command == "taegis-push-assignee-status":
             try:
-                result = taegis_push_assignee_status_command(client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS)
+                result = taegis_push_assignee_status_command(
+                    client=client, xdr_base_url=xdr_base_url, args=ARGS, params=PARAMS
+                )
                 return_results(result)
             except Exception as e:
                 import traceback
 
-                demisto.error(f"taegis-push-assignee-status failed: {str(e)}\nTraceback: {traceback.format_exc()}")
+                demisto.error(
+                    f"taegis-push-assignee-status failed: {str(e)}\nTraceback: {traceback.format_exc()}"
+                )
                 return_error(f"taegis-push-assignee-status failed: {str(e)}")
         else:
-            return_results(commands[command](client=client, xdr_base_url=xdr_base_url, args=ARGS))
+            return_results(
+                commands[command](client=client, xdr_base_url=xdr_base_url, args=ARGS)
+            )
     except Exception as e:
         error_string = str(e)
         demisto.error(f"Error running command: {e}")

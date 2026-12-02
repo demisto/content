@@ -60,7 +60,9 @@ def test_main_reads_options_from_wrapped_incident(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"incident": {"customFields": {"taegisxdrassigneeoptionsdata": data}}},
+        return_value={
+            "incident": {"customFields": {"taegisxdrassigneeoptionsdata": data}}
+        },
     )
     return_results_mock = mocker.patch("TaegisXDRAssigneeOptions.return_results")
 

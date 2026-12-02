@@ -63,11 +63,17 @@ def _fetch_latest_incident(incident_id):
         contents = entry.get("Contents")
         if isinstance(contents, dict) and contents.get("id"):
             return contents
-        if isinstance(contents, list) and len(contents) > 0 and isinstance(contents[0], dict):
+        if (
+            isinstance(contents, list)
+            and len(contents) > 0
+            and isinstance(contents[0], dict)
+        ):
             return contents[0]
         return None
     except Exception as e:
-        demisto.debug(f"TaegisXDRSetRequestedStatusFromRequestedAssignee: getIncident failed: {e}")
+        demisto.debug(
+            f"TaegisXDRSetRequestedStatusFromRequestedAssignee: getIncident failed: {e}"
+        )
         return None
 
 
@@ -141,7 +147,9 @@ def main():
 
     new_assignee = _get_field(incident, REQUESTED_ASSIGNEE_FIELD)
     if not new_assignee or new_assignee == PLACEHOLDER_ASSIGNEE:
-        demisto.debug("TaegisXDRSetRequestedStatusFromRequestedAssignee: no assignee or placeholder; skipping")
+        demisto.debug(
+            "TaegisXDRSetRequestedStatusFromRequestedAssignee: no assignee or placeholder; skipping"
+        )
         return
 
     current_queue = _resolve_current_assignee_queue(incident)
@@ -171,4 +179,6 @@ if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main()
     except Exception as e:
-        return_error(f"Failed to execute TaegisXDRSetRequestedStatusFromRequestedAssignee. Error: {str(e)}")
+        return_error(
+            f"Failed to execute TaegisXDRSetRequestedStatusFromRequestedAssignee. Error: {str(e)}"
+        )

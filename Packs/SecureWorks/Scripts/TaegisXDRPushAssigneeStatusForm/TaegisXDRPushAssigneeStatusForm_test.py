@@ -17,7 +17,10 @@ def test_main_no_fields_selected_prompts_user(mocker):
         demisto,
         "incident",
         return_value={
-            "CustomFields": {"taegisxdrrequestedassignee": "Select Assignee", "taegisxdrrequestedstatus": "Select Status"}
+            "CustomFields": {
+                "taegisxdrrequestedassignee": "Select Assignee",
+                "taegisxdrrequestedstatus": "Select Status",
+            }
         },
     )
     return_results_mock = mocker.patch("TaegisXDRPushAssigneeStatusForm.return_results")
@@ -55,16 +58,24 @@ def test_main_pushes_assignee_and_status_then_resets_placeholders(mocker):
         },
     )
     push_result = [{"Type": 1, "Contents": "pushed"}]
-    execute_command_mock = mocker.patch.object(demisto, "executeCommand", return_value=push_result)
+    execute_command_mock = mocker.patch.object(
+        demisto, "executeCommand", return_value=push_result
+    )
     return_results_mock = mocker.patch("TaegisXDRPushAssigneeStatusForm.return_results")
 
     main()
 
     push_call, reset_call = execute_command_mock.call_args_list
-    assert push_call.args == ("taegis-push-assignee-status", {"id": "inv-42", "assignee_id": "userA", "status": "ACTIVE"})
+    assert push_call.args == (
+        "taegis-push-assignee-status",
+        {"id": "inv-42", "assignee_id": "userA", "status": "ACTIVE"},
+    )
     assert reset_call.args == (
         "setIncident",
-        {"taegisxdrrequestedassignee": "Select Assignee", "taegisxdrrequestedstatus": "Select Status"},
+        {
+            "taegisxdrrequestedassignee": "Select Assignee",
+            "taegisxdrrequestedstatus": "Select Status",
+        },
     )
     return_results_mock.assert_called_once_with(push_result)
 
@@ -73,7 +84,12 @@ def test_main_handles_failed_push(mocker):
     mocker.patch.object(
         demisto,
         "incident",
-        return_value={"CustomFields": {"taegisxdrrequestedassignee": "userA", "dbotMirrorId": "inv-42"}},
+        return_value={
+            "CustomFields": {
+                "taegisxdrrequestedassignee": "userA",
+                "dbotMirrorId": "inv-42",
+            }
+        },
     )
     mocker.patch.object(demisto, "executeCommand", return_value=None)
     return_results_mock = mocker.patch("TaegisXDRPushAssigneeStatusForm.return_results")

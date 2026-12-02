@@ -10,10 +10,22 @@ AUTH_ENDPOINT = "/auth/api/v2/auth/token"
 GRAPHQL_ENDPOINT = "/graphql"
 
 ENV_URLS = {
-    "us1 (charlie)": {"api": "https://api.ctpx.secureworks.com", "xdr": "https://ctpx.secureworks.com"},
-    "us2 (delta)": {"api": "https://api.delta.taegis.secureworks.com", "xdr": "https://delta.taegis.secureworks.com"},
-    "us3 (foxtrot)": {"api": "https://api.foxtrot.taegis.secureworks.com", "xdr": "https://foxtrot.taegis.secureworks.com"},
-    "eu (echo)": {"api": "https://api.echo.taegis.secureworks.com", "xdr": "https://echo.taegis.secureworks.com"},
+    "us1 (charlie)": {
+        "api": "https://api.ctpx.secureworks.com",
+        "xdr": "https://ctpx.secureworks.com",
+    },
+    "us2 (delta)": {
+        "api": "https://api.delta.taegis.secureworks.com",
+        "xdr": "https://delta.taegis.secureworks.com",
+    },
+    "us3 (foxtrot)": {
+        "api": "https://api.foxtrot.taegis.secureworks.com",
+        "xdr": "https://foxtrot.taegis.secureworks.com",
+    },
+    "eu (echo)": {
+        "api": "https://api.echo.taegis.secureworks.com",
+        "xdr": "https://echo.taegis.secureworks.com",
+    },
 }
 
 ALERT_STATUSES = {
@@ -196,8 +208,14 @@ def add_evidence_to_investigation_command(client: Client, env: str, args=None):
 
     if not args.get("id"):
         raise ValueError("Cannot add evidence to investigation, id cannot be empty")
-    if not args.get("alerts") and not args.get("events") and not args.get("alert_query"):
-        raise ValueError("Cannot add evidence to investigation. alerts, events, or alert_query must be defined")
+    if (
+        not args.get("alerts")
+        and not args.get("events")
+        and not args.get("alert_query")
+    ):
+        raise ValueError(
+            "Cannot add evidence to investigation. alerts, events, or alert_query must be defined"
+        )
 
     variables: dict = {
         "input": {
@@ -221,9 +239,13 @@ def add_evidence_to_investigation_command(client: Client, env: str, args=None):
     result = client.graphql_run(query=query, variables=variables)
     try:
         investigation = result["data"]["addEvidenceToInvestigation"]
-        investigation["url"] = generate_id_url(env, "investigations", investigation["investigationId"])
+        investigation["url"] = generate_id_url(
+            env, "investigations", investigation["investigationId"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.InvestigationEvidenceUpdate",
@@ -310,7 +332,10 @@ def create_investigation_command(client: Client, env: str, args=None):
         }
     }
 
-    if not variables["input"]["assigneeId"].startswith("auth0") and variables["input"]["assigneeId"] != "@secureworks":
+    if (
+        not variables["input"]["assigneeId"].startswith("auth0")
+        and variables["input"]["assigneeId"] != "@secureworks"
+    ):
         raise ValueError("assigneeId MUST be in 'auth0|12345' format or '@secureworks'")
     if variables["input"]["priority"] and not 0 < variables["input"]["priority"] < 5:
         raise ValueError("Priority must be between 1-4")
@@ -331,9 +356,13 @@ def create_investigation_command(client: Client, env: str, args=None):
 
     try:
         investigation = result["data"]["createInvestigationV2"]
-        investigation["url"] = generate_id_url(env, "investigations", investigation["id"])
+        investigation["url"] = generate_id_url(
+            env, "investigations", investigation["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Investigation",
@@ -390,7 +419,9 @@ def create_sharelink_command(client: Client, env: str, args=None):
     try:
         link_result = result["data"]["createShareLink"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to create ShareLink: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to create ShareLink: {result['errors'][0]['message']}"
+        )
 
     link_result.update({"url": generate_id_url(env, "share", link_result["id"])})
 
@@ -439,10 +470,14 @@ def execute_playbook_command(client: Client, env: str, args=None):
     result = client.graphql_run(query=query, variables=variables)
 
     if not result.get("data"):
-        raise ValueError(f"Failed to execute playbook: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to execute playbook: {result['errors'][0]['message']}"
+        )
 
     execution = result["data"]["executePlaybookInstance"]
-    execution["url"] = generate_id_url(env, "automations/playbook-executions", execution["id"])
+    execution["url"] = generate_id_url(
+        env, "automations/playbook-executions", execution["id"]
+    )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Execution",
@@ -465,14 +500,14 @@ def fetch_alerts_command(client: Client, env: str, args=None):
     Fetch a specific alert or a list of alerts based on a CQL Taegis query
     """
     variables: dict = {
-        "cql_query": args.get("cql_query", "from alert severity >= 0.4 and status='OPEN'"),
+        "cql_query": args.get(
+            "cql_query", "from alert severity >= 0.4 and status='OPEN'"
+        ),
         "limit": arg_to_number(args.get("limit", 10)),
         "offset": arg_to_number(args.get("offset", 0)),
         "ids": args.get("ids", []),  # ["alert://id1", "alert://id2"]
     }
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         status
         reason
         alerts {
@@ -529,7 +564,6 @@ def fetch_alerts_command(client: Client, env: str, args=None):
             }
         }
     """
-    )
 
     if args.get("ids"):
         field = "alertsServiceRetrieveAlertsById"
@@ -601,9 +635,7 @@ def fetch_assets_command(client: Client, env: str, args=None):
         if args.get(field):
             variables["input"][field] = args.get(field).strip()
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         id
         ingestTime
         createdAt
@@ -635,7 +667,6 @@ def fetch_assets_command(client: Client, env: str, args=None):
         hostId
         sensorId
         """
-    )
     query = f"""
     query searchAssetsV2($input: SearchAssetsInput!, $pagination_input: SearchAssetsPaginationInput!) {{
         searchAssetsV2(input: $input, paginationInput: $pagination_input) {{
@@ -672,9 +703,7 @@ def fetch_comment_command(client: Client, env: str, args=None):
     if not comment_id:
         raise ValueError("Cannot fetch comment, missing comment_id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         author_user {
             id
             family_name
@@ -689,7 +718,6 @@ def fetch_comment_command(client: Client, env: str, args=None):
         parent_id
         parent_type
         """
-    )
 
     query = f"""
     query comment ($comment_id: ID!) {{
@@ -727,9 +755,7 @@ def fetch_comments_command(client: Client, env: str, args=None):
     if not args.get("id"):
         raise ValueError("Cannot fetch comments, missing id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         author {
             id
             family_name
@@ -742,7 +768,6 @@ def fetch_comments_command(client: Client, env: str, args=None):
         createdAt
         updatedAt
         """
-    )
 
     query = f"""
     query commentsV2 ($arguments: CommentsV2Arguments!) {{
@@ -791,9 +816,7 @@ def fetch_endpoint_command(client: Client, env: str, args=None):
 
     variables: dict[str, Any] = {"id": args.get("id")}
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         hostId
         hostName
         actualIsolationStatus
@@ -809,7 +832,6 @@ def fetch_endpoint_command(client: Client, env: str, args=None):
         lastConnectTime
         sensorVersion
         """
-    )
 
     query = f"""
     query assetEndpointInfo($id: ID!) {{
@@ -823,7 +845,9 @@ def fetch_endpoint_command(client: Client, env: str, args=None):
     try:
         endpoint = result["data"]["assetEndpointInfo"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch endpoint information: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch endpoint information: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Endpoint",
@@ -855,12 +879,16 @@ def fetch_incidents(
         raise ValueError("Max Fetch must be between 1 and 200")
 
     if fetch_type not in ["alerts", "investigations"]:
-        raise ValueError("Incident Type is invalid. Supported types: ['alerts', 'investigations']")
+        raise ValueError(
+            "Incident Type is invalid. Supported types: ['alerts', 'investigations']"
+        )
 
     last_run = demisto.getLastRun()
     demisto.debug(f"Last Fetch Incident Run: {last_run}")
     now = datetime.now()
-    start_time = str(dateparser.parse(first_fetch_interval))  # Default start if first ever run
+    start_time = str(
+        dateparser.parse(first_fetch_interval)
+    )  # Default start if first ever run
     if last_run and "start_time" in last_run:
         start_time = last_run.get("start_time")
 
@@ -1030,7 +1058,9 @@ def fetch_incidents(
 
     result = client.graphql_run(query=query, variables=variables)
     if result.get("errors") and result["errors"]:
-        raise DemistoException(f"Error when fetching incidents: {result['errors'][0]['message']}")
+        raise DemistoException(
+            f"Error when fetching incidents: {result['errors'][0]['message']}"
+        )
 
     try:
         results = (
@@ -1047,17 +1077,25 @@ def fetch_incidents(
         created_date = (
             incident["created_at"]
             if fetch_type == "investigations"
-            else datetime.fromtimestamp(int(incident["metadata"]["created_at"]["seconds"])).strftime("%Y-%m-%d %H:%M:%S.%f")
+            else datetime.fromtimestamp(
+                int(incident["metadata"]["created_at"]["seconds"])
+            ).strftime("%Y-%m-%d %H:%M:%S.%f")
         )
         if start_time == created_date:
             continue
 
         # Skip archived, if necessary
         if fetch_type == "investigations" and incident["archived_at"]:
-            demisto.debug(f"Skipping Archived Investigation: {incident['description']} ({incident['id']})")
+            demisto.debug(
+                f"Skipping Archived Investigation: {incident['description']} ({incident['id']})"
+            )
             continue
 
-        incident_name: str = incident["description"] if fetch_type == "investigations" else incident["metadata"]["title"]
+        incident_name: str = (
+            incident["description"]
+            if fetch_type == "investigations"
+            else incident["metadata"]["title"]
+        )
         demisto.debug(f"Found New Incident: [{incident['id']}] {incident_name}")
 
         incident.update({"url": generate_id_url(env, fetch_type, incident["id"])})
@@ -1088,9 +1126,7 @@ def fetch_investigation_alerts_command(client: Client, env: str, args=None):
     if not investigation_id:
         raise ValueError("Cannot fetch investigation, missing investigation_id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         alerts {
             id
         }
@@ -1099,7 +1135,6 @@ def fetch_investigation_alerts_command(client: Client, env: str, args=None):
         }
         totalCount
         """
-    )
 
     query = f"""
     query investigationAlerts($investigation_id: ID!, $page: Int, $perPage: Int) {{
@@ -1109,7 +1144,11 @@ def fetch_investigation_alerts_command(client: Client, env: str, args=None):
     }}
     """
 
-    variables = {"page": page, "perPage": page_size, "investigation_id": investigation_id}
+    variables = {
+        "page": page,
+        "perPage": page_size,
+        "investigation_id": investigation_id,
+    }
     result = client.graphql_run(query=query, variables=variables)
 
     try:
@@ -1141,9 +1180,7 @@ def fetch_investigation_command(client: Client, env: str, args=None):
     variables: Dict[str, Any] = {}
     if args.get("id"):
         # alerts, assets, and assignee to be deprecated in the future
-        fields = (
-            args.get("fields")
-            or """
+        fields = args.get("fields") or """
             id
             shortId
             title
@@ -1168,7 +1205,6 @@ def fetch_investigation_command(client: Client, env: str, args=None):
             archivedAt
             tags
             """
-        )
 
         query = f"""
         query investigationV2($arguments: InvestigationV2Arguments!) {{
@@ -1182,9 +1218,7 @@ def fetch_investigation_command(client: Client, env: str, args=None):
         result = client.graphql_run(query=query, variables=variables)
     else:
         # assignee {} to be deprecated in the future
-        fields = (
-            args.get("fields")
-            or """
+        fields = args.get("fields") or """
             id
             tenant_id
             description
@@ -1262,7 +1296,6 @@ def fetch_investigation_command(client: Client, env: str, args=None):
             assetsEvidence {id assetId}
             tags
             """
-        )
 
         query = f"""
         query investigationsSearch(
@@ -1297,7 +1330,9 @@ def fetch_investigation_command(client: Client, env: str, args=None):
 
     try:
         investigations = (
-            [result["data"]["investigationV2"]] if args.get("id") else result["data"]["investigationsSearch"]["investigations"]
+            [result["data"]["investigationV2"]]
+            if args.get("id")
+            else result["data"]["investigationsSearch"]["investigations"]
         )
     except (KeyError, TypeError):
         investigations = []
@@ -1307,7 +1342,9 @@ def fetch_investigation_command(client: Client, env: str, args=None):
         investigations = []
 
     for investigation in investigations:
-        investigation.update({"url": generate_id_url(env, "investigations", investigation["id"])})
+        investigation.update(
+            {"url": generate_id_url(env, "investigations", investigation["id"])}
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Investigations",
@@ -1330,9 +1367,7 @@ def fetch_playbook_execution_command(client: Client, env: str, args=None):
     if not execution_id:
         raise ValueError("Cannot fetch playbook execution, missing execution id")
 
-    fields: str = (
-        args.get("fields")
-        or """
+    fields: str = args.get("fields") or """
         id
         state
         instance {
@@ -1347,7 +1382,6 @@ def fetch_playbook_execution_command(client: Client, env: str, args=None):
         executionTime
         outputs
         """
-    )
 
     query = f"""
     query playbookExecution($playbookExecutionId: ID!) {{
@@ -1363,9 +1397,13 @@ def fetch_playbook_execution_command(client: Client, env: str, args=None):
 
     try:
         execution = result["data"]["playbookExecution"]
-        execution["url"] = generate_id_url(env, "automations/playbook-executions", execution["id"])
+        execution["url"] = generate_id_url(
+            env, "automations/playbook-executions", execution["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch playbook execution: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch playbook execution: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.PlaybookExecution",
@@ -1429,7 +1467,9 @@ def fetch_users_command(client: Client, env: str, args=None):
         else:
             user = result["data"]["tdrUsersSearch"]["results"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to fetch user information: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to fetch user information: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.Users",
@@ -1525,7 +1565,9 @@ def update_alert_status_command(client: Client, env: str, args=None):
     try:
         update_result = result["data"]["alertsServiceUpdateResolutionInfo"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update alert: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update alert: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.AlertStatusUpdate",
@@ -1570,7 +1612,9 @@ def update_comment_command(client: Client, env: str, args=None):
     try:
         comment = result["data"]["updateInvestigationComment"]
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update comment: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update comment: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.CommentUpdate",
@@ -1607,8 +1651,14 @@ def update_investigation_command(client: Client, env: str, args=None):
         if not args.get(field):
             continue
 
-        if field == "assigneeId" and not args["assigneeId"].startswith("auth0") and args["assigneeId"] != "@secureworks":
-            raise ValueError("assigneeId MUST be in 'auth0|12345' format or '@secureworks'")
+        if (
+            field == "assigneeId"
+            and not args["assigneeId"].startswith("auth0")
+            and args["assigneeId"] != "@secureworks"
+        ):
+            raise ValueError(
+                "assigneeId MUST be in 'auth0|12345' format or '@secureworks'"
+            )
         if field == "priority" and not 0 < int(args.get("priority", 0)) < 5:
             raise ValueError("Priority must be between 1-4")
         if field == "status" and args.get("status") not in INVESTIGATION_STATUSES:
@@ -1628,15 +1678,21 @@ def update_investigation_command(client: Client, env: str, args=None):
             variables["input"][field] = args.get(field)
 
     if len(variables["input"]) < 2:
-        raise ValueError(f"No valid investigation fields provided. Supported Update Fields: {INVESTIGATION_UPDATE_FIELDS}")
+        raise ValueError(
+            f"No valid investigation fields provided. Supported Update Fields: {INVESTIGATION_UPDATE_FIELDS}"
+        )
 
     result = client.graphql_run(query=query, variables=variables)
 
     try:
         investigation = result["data"]["updateInvestigationV2"]
-        investigation["url"] = generate_id_url(env, "investigations", investigation["id"])
+        investigation["url"] = generate_id_url(
+            env, "investigations", investigation["id"]
+        )
     except (KeyError, TypeError):
-        raise ValueError(f"Failed to locate/update investigation: {result['errors'][0]['message']}")
+        raise ValueError(
+            f"Failed to locate/update investigation: {result['errors'][0]['message']}"
+        )
 
     results = CommandResults(
         outputs_prefix="TaegisXDR.InvestigationUpdate",
@@ -1725,7 +1781,9 @@ def unarchive_investigation_command(client: Client, env: str, args=None):
             investigation = {}
             status = "Investigation is not currently archived"
         else:
-            raise ValueError(f"Could not locate investigation with id: {investigation_id}")
+            raise ValueError(
+                f"Could not locate investigation with id: {investigation_id}"
+            )
 
     archive_results = {
         "id": investigation_id,
@@ -1785,8 +1843,12 @@ def fetch_events_command(client: Client, env: str, args=None):
         try:
             events = result["data"]["eventsServiceRetrieveEventsById"]
         except (KeyError, TypeError) as e:
-            demisto.debug(f"fetch_events_command (ids) exception: {e}\nFull result: {result}")
-            raise ValueError(f"Failed to fetch events by ID: {result.get('errors', [{}])[0].get('message', 'Unknown error')}")
+            demisto.debug(
+                f"fetch_events_command (ids) exception: {e}\nFull result: {result}"
+            )
+            raise ValueError(
+                f"Failed to fetch events by ID: {result.get('errors', [{}])[0].get('message', 'Unknown error')}"
+            )
 
     elif args.get("next"):
         # Fetch next page using pagination cursor — no CQL query involved
@@ -1802,8 +1864,12 @@ def fetch_events_command(client: Client, env: str, args=None):
         try:
             events = result["data"]["eventsServiceEventPage"]
         except (KeyError, TypeError) as e:
-            demisto.debug(f"fetch_events_command (next page) exception: {e}\nFull result: {result}")
-            raise ValueError(f"Failed to fetch events page: {result.get('errors', [{}])[0].get('message', 'Unknown error')}")
+            demisto.debug(
+                f"fetch_events_command (next page) exception: {e}\nFull result: {result}"
+            )
+            raise ValueError(
+                f"Failed to fetch events page: {result.get('errors', [{}])[0].get('message', 'Unknown error')}"
+            )
 
     else:
         # Standard CQL query — assign default only here
@@ -1831,8 +1897,12 @@ def fetch_events_command(client: Client, env: str, args=None):
         try:
             events = result["data"]["eventsServiceSearch"]
         except (KeyError, TypeError) as e:
-            demisto.debug(f"fetch_events_command (cql_query) exception: {e}\nFull result: {result}")
-            raise ValueError(f"Failed to fetch events: {result.get('errors', [{}])[0].get('message', 'Unknown error')}")
+            demisto.debug(
+                f"fetch_events_command (cql_query) exception: {e}\nFull result: {result}"
+            )
+            raise ValueError(
+                f"Failed to fetch events: {result.get('errors', [{}])[0].get('message', 'Unknown error')}"
+            )
 
     if not events:
         events = []
@@ -1937,7 +2007,9 @@ def main():
     PARAMS = demisto.params()
     try:
         if command not in commands:
-            raise NotImplementedError(f'The "{command}" command has not been implemented.')
+            raise NotImplementedError(
+                f'The "{command}" command has not been implemented.'
+            )
 
         environment = PARAMS.get("environment", "us1").lower()
         if not ENV_URLS.get(environment):
@@ -1966,7 +2038,9 @@ def main():
                 fetch_type=PARAMS.get("fetch_type"),
                 max_fetch=PARAMS.get("max_fetch"),
                 include_assets=PARAMS.get("include_assets"),
-                first_fetch_interval=PARAMS.get("first_fetch", DEFAULT_FIRST_FETCH_INTERVAL),
+                first_fetch_interval=PARAMS.get(
+                    "first_fetch", DEFAULT_FIRST_FETCH_INTERVAL
+                ),
             )
         else:
             return_results(commands[command](client=client, env=environment, args=ARGS))

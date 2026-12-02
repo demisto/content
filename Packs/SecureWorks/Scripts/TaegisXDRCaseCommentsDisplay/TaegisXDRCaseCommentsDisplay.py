@@ -29,20 +29,19 @@ DEFAULT_TAGS = "xdrcomment,CommentFromTaegis"
 # Per-tag presentation: direction label + fallback author when none is embedded.
 # Add entries here to reuse this script for other tagged comment streams.
 TAG_META = {
-    "CommentFromTaegis": {"direction": "from Taegis XDR", "default_author": "Taegis XDR"},
-    "xdrcomment": {"direction": "to Taegis XDR", "default_author": "Sophos (via XSOAR)"},
+    "CommentFromTaegis": {
+        "direction": "from Taegis XDR",
+        "default_author": "Taegis XDR",
+    },
+    "xdrcomment": {
+        "direction": "to Taegis XDR",
+        "default_author": "Sophos (via XSOAR)",
+    },
 }
 UNKNOWN_META = {"direction": "", "default_author": "Unknown"}
 
 
-def _is_truthy(value):
-    """Return True for 'true', '1', 'yes', True (case-insensitive)."""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in ("true", "1", "yes")
-
-
-def _fetch_entries():
+def _fetch_entries() -> list[dict[str, Any]]:
     """Call the built-in getEntries command and return a flat list of entry dicts."""
     res = demisto.executeCommand("getEntries", {})
     if not isinstance(res, list):
@@ -50,7 +49,7 @@ def _fetch_entries():
     return res
 
 
-def _entry_tags(ent):
+def _entry_tags(ent: dict[str, Any]) -> list[str]:
     """Return the entry's tags as a list (top-level Tags, falling back to Metadata.tags)."""
     tags = demisto.get(ent, "Tags") or demisto.get(ent, "Metadata.tags") or []
     if isinstance(tags, str):
@@ -58,7 +57,7 @@ def _entry_tags(ent):
     return [t for t in tags if t]
 
 
-def _meta_for(tags, wanted):
+def _meta_for(tags: list[str], wanted: list[str]) -> dict[str, Any]:
     """Pick presentation metadata for the first known wanted tag the entry carries."""
     for tag in wanted:
         if tag in tags and tag in TAG_META:
@@ -77,7 +76,7 @@ def _clean_timestamp(created: Any) -> str:
     return f"{text} UTC" if text else ""
 
 
-def _split_author_body(contents):
+def _split_author_body(contents: Any) -> tuple[str | None, str]:
     """Pull an embedded '<author> - <ts>\\n\\n<body>' header out of a comment entry.
 
     Handles both shapes: Taegis inbound ('**Author** - ts\\n\\nbody') and our XSOAR
@@ -141,7 +140,7 @@ def _render(entries, wanted):
 def main():
     args = demisto.args()
     wanted = argToList(args.get("tags") or DEFAULT_TAGS)
-    debug = _is_truthy(args.get("debug"))
+    debug = argToBoolean(args.get("debug"))
 
     entries = _fetch_entries()
 

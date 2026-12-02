@@ -17,7 +17,9 @@ def test_is_truthy():
 
 
 def test_clean_timestamp_strips_micros_and_z():
-    assert _clean_timestamp("2026-02-02T19:32:51.772601189Z") == "2026-02-02 19:32:51 UTC"
+    assert (
+        _clean_timestamp("2026-02-02T19:32:51.772601189Z") == "2026-02-02 19:32:51 UTC"
+    )
 
 
 def test_clean_timestamp_empty():
@@ -50,8 +52,18 @@ def test_split_author_body_none_contents():
 
 
 def test_meta_for_known_and_unknown_tag():
-    assert _meta_for(["CommentFromTaegis"], ["CommentFromTaegis", "xdrcomment"])["direction"] == "from Taegis XDR"
-    assert _meta_for(["someothertag"], ["CommentFromTaegis", "xdrcomment"])["default_author"] == "Unknown"
+    assert (
+        _meta_for(["CommentFromTaegis"], ["CommentFromTaegis", "xdrcomment"])[
+            "direction"
+        ]
+        == "from Taegis XDR"
+    )
+    assert (
+        _meta_for(["someothertag"], ["CommentFromTaegis", "xdrcomment"])[
+            "default_author"
+        ]
+        == "Unknown"
+    )
 
 
 def test_render_no_matching_comments():
@@ -80,8 +92,13 @@ def test_render_sorts_newest_first_and_labels_direction():
 
 
 def test_render_degrades_per_malformed_entry(mocker):
-    mocker.patch("TaegisXDRCaseCommentsDisplay._clean_timestamp", side_effect=Exception("bad entry"))
-    entries = [{"Tags": ["xdrcomment"], "Metadata": {"created": "x"}, "Contents": "text"}]
+    mocker.patch(
+        "TaegisXDRCaseCommentsDisplay._clean_timestamp",
+        side_effect=Exception("bad entry"),
+    )
+    entries = [
+        {"Tags": ["xdrcomment"], "Metadata": {"created": "x"}, "Contents": "text"}
+    ]
 
     rendered = _render(entries, ["xdrcomment"])
 
@@ -91,7 +108,11 @@ def test_render_degrades_per_malformed_entry(mocker):
 
 def test_main_debug_mode_dumps_json(mocker):
     mocker.patch.object(demisto, "args", return_value={"debug": "true"})
-    mocker.patch.object(demisto, "executeCommand", return_value=[{"Tags": ["xdrcomment"], "Contents": "hi"}])
+    mocker.patch.object(
+        demisto,
+        "executeCommand",
+        return_value=[{"Tags": ["xdrcomment"], "Contents": "hi"}],
+    )
     return_results_mock = mocker.patch("TaegisXDRCaseCommentsDisplay.return_results")
 
     main()

@@ -27,7 +27,11 @@ def _get_raw(d: Any) -> Any:
 
 def _decode_options_data(raw):
     """Decode value that may be 'taegis_users:' + base64 (avoids indicator extraction)."""
-    if not raw or not isinstance(raw, _STRING_TYPES) or not (raw.strip() if isinstance(raw, _STRING_TYPES) else True):
+    if (
+        not raw
+        or not isinstance(raw, _STRING_TYPES)
+        or not (raw.strip() if isinstance(raw, _STRING_TYPES) else True)
+    ):
         return raw
     s = raw.strip() if isinstance(raw, _STRING_TYPES) else raw
     if isinstance(s, _STRING_TYPES) and s.startswith("taegis_users:"):
@@ -44,9 +48,17 @@ def main():
     try:
         inc_full = demisto.incident() or {}
         incident = inc_full
-        if isinstance(incident, dict) and "incident" in incident and isinstance(incident.get("incident"), dict):
+        if (
+            isinstance(incident, dict)
+            and "incident" in incident
+            and isinstance(incident.get("incident"), dict)
+        ):
             incident = incident["incident"]
-        elif isinstance(incident, dict) and "Incident" in incident and isinstance(incident.get("Incident"), dict):
+        elif (
+            isinstance(incident, dict)
+            and "Incident" in incident
+            and isinstance(incident.get("Incident"), dict)
+        ):
             incident = incident["Incident"]
         raw = None
         if isinstance(incident, dict):
@@ -64,7 +76,11 @@ def main():
                     data = None
             else:
                 data = raw if isinstance(raw, dict) else None
-            if isinstance(data, dict) and "options" in data and isinstance(data["options"], list):
+            if (
+                isinstance(data, dict)
+                and "options" in data
+                and isinstance(data["options"], list)
+            ):
                 options = [str(o) for o in data["options"] if o is not None]
         if options == STATIC_OPTIONS:
             raw_json = None
@@ -85,7 +101,11 @@ def main():
                             data = raw
                         else:
                             data = None
-                        if isinstance(data, dict) and "options" in data and isinstance(data["options"], list):
+                        if (
+                            isinstance(data, dict)
+                            and "options" in data
+                            and isinstance(data["options"], list)
+                        ):
                             options = [str(o) for o in data["options"] if o is not None]
                 except (ValueError, TypeError, KeyError):
                     pass
