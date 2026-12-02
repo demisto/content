@@ -200,6 +200,25 @@ def to_api_time(value: datetime) -> str:
     return value.astimezone(UTC).strftime(API_TIME_FORMAT)
 
 
+def parse_time(value: Any, arg_name: str) -> datetime:
+    """Parse an ISO 8601 or relative time (for example "3 hours ago" or "now") into a timezone-aware UTC datetime.
+
+    Args:
+        value (Any): The value to parse.
+        arg_name (str): The name of the argument, for the error message.
+
+    Returns:
+        datetime: The time in UTC.
+
+    Raises:
+        ValueError: If the value is missing or is not a valid time.
+    """
+    parsed = arg_to_datetime(
+        value, arg_name=arg_name, required=True, settings={"TIMEZONE": "UTC", "RETURN_AS_TIMEZONE_AWARE": True}
+    )
+    return cast(datetime, parsed).astimezone(UTC)
+
+
 def format_as_events(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Add `_time` and `source_log_type` to each record, keeping all original fields.
 
@@ -216,7 +235,7 @@ def format_as_events(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for record in records:
         event = dict(record)
         try:
-            event_time = arg_to_datetime(event.get(TIMESTAMP_FIELD), arg_name=TIMESTAMP_FIELD, required=True)
+            event_time = parse_time(event.get(TIMESTAMP_FIELD), TIMESTAMP_FIELD)
         except ValueError:
             event_time = None
         if event_time is None:
@@ -367,10 +386,8 @@ def get_events_command(client: FastlyLogExplorerClient, args: dict[str, Any]) ->
     Returns:
         CommandResults: The parsed events, as sent to Cortex XSIAM.
     """
-    start_time = cast(datetime, arg_to_datetime(args.get("start_time"), arg_name="start_time", required=True))
-    end_time = cast(
-        datetime, arg_to_datetime(args.get("end_time", DEFAULT_GET_EVENTS_END_TIME), arg_name="end_time", required=True)
-    )
+    start_time = parse_time(args.get("start_time"), "start_time")
+    end_time = parse_time(args.get("end_time", DEFAULT_GET_EVENTS_END_TIME), "end_time")
     limit = arg_to_number(args.get("limit", DEFAULT_GET_EVENTS_LIMIT), arg_name="limit", required=True)
     should_push = argToBoolean(args.get("should_push_events", "false"))
 
