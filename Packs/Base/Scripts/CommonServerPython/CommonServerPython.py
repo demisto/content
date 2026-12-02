@@ -12007,15 +12007,15 @@ class CortexPermissionError(CortexError):
     retry_guidance = RetryGuidance.NOT_RETRYABLE
     _default_message = "Permission denied. You do not have the required permissions to perform this action."
 
-    def __init__(self, override_message=None, missing_permissions=None):
+    def __init__(self, override_message=None, missing_permissions=None, details=None, **kwargs):
         if isinstance(missing_permissions, (list, tuple, set)):
             self.missing_permissions = [str(p) for p in missing_permissions]
         else:
             self.missing_permissions = [str(missing_permissions)] if missing_permissions else []
-        details = {}  # type: dict
+        details = dict(details or {})  # type: dict
         if self.missing_permissions:
             details["missing_permissions"] = self.missing_permissions
-        super(CortexPermissionError, self).__init__(override_message, details=details)
+        super(CortexPermissionError, self).__init__(override_message, details=details, **kwargs)
 
     def _base_message(self):
         if self.missing_permissions:

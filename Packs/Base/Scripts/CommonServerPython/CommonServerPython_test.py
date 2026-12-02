@@ -2185,6 +2185,29 @@ def test_permission_error_accepts_single_permission_string():
     assert 'Missing: CSP.' in error.build_message()
 
 
+def test_permission_error_keeps_base_class_details_and_error_code():
+    """
+    Given
+    - A CortexPermissionError built with the base-class details and error_code kwargs
+    When
+    - It is constructed together with missing_permissions
+    Then
+    - The caller's details and error_code are kept and missing_permissions is merged in
+    """
+    from CommonServerPython import CortexPermissionError
+    # given
+    details = {'scope': 'admin'}
+
+    # when
+    error = CortexPermissionError(details=details, error_code='CUSTOM', missing_permissions=['CSP'])
+
+    # then
+    assert error.error_code == 'CUSTOM'
+    assert error.details['scope'] == 'admin'
+    assert error.details['missing_permissions'] == ['CSP']
+    assert 'missing_permissions' not in details
+
+
 def test_content_error_api_auth_status_not_retryable():
     """
     Given
