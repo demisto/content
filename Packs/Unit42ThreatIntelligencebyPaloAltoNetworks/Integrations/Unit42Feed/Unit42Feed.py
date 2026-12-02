@@ -11,6 +11,9 @@ API_LIMIT = 5000
 TOTAL_INDICATOR_LIMIT = 20000
 THREAT_OBJECTS_FETCH_INTERVAL_HOURS = 24
 THREAT_OBJECTS_LIMIT = 5000
+# Max indicators per createIndicators call. Kept small so each call finishes quickly: large batches
+# keep the worker-to-server stream open for minutes and are more likely to be cut mid-response.
+CREATE_INDICATORS_BATCH_SIZE = 500
 
 # List of all indicator types
 INDICATOR_TYPES_LIST = ["File", "IP", "URL", "Domain"]
@@ -809,7 +812,7 @@ def parse_threat_objects(threat_objects_data: list, feed_tags: list = [], tlp_co
     return threat_objects
 
 
-def push_indicators_in_batches(indicators: list, batch_size: int = 2000) -> None:
+def push_indicators_in_batches(indicators: list, batch_size: int = CREATE_INDICATORS_BATCH_SIZE) -> None:
     """
     Push indicators to the server immediately in fixed-size batches.
 
@@ -842,7 +845,7 @@ def fetch_indicator_type(
     query (the API accepts a list of types), rather than one type at a time.
 
     Each fetched page (up to API_LIMIT indicators) is parsed and immediately pushed
-    to the server in batches of 2000, instead of being accumulated in memory until
+    to the server in batches of CREATE_INDICATORS_BATCH_SIZE, instead of being accumulated in memory until
     the entire fetch cycle completes. This prevents out-of-memory issues when large
     numbers of indicators are fetched.
 
@@ -917,7 +920,7 @@ def fetch_threat_objects_with_limit(
     Fetch threat objects with pagination and limit enforcement.
 
     Each fetched page (up to API_LIMIT threat objects) is parsed and immediately pushed
-    to the server in batches of 2000, instead of being accumulated in memory until
+    to the server in batches of CREATE_INDICATORS_BATCH_SIZE, instead of being accumulated in memory until
     the entire fetch cycle completes. This prevents out-of-memory issues when large
     numbers of threat objects are fetched.
 
