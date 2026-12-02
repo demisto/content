@@ -164,6 +164,14 @@ class Client(BaseClient):
         response = self.request(method="GET", full_url=full_url)
         return response
 
+    def get_case_threat_timeline_request(self, case_id: str, params: dict) -> dict:
+        """
+        Retrieves the threat timeline of a specific case by its ID.
+        """
+        full_url = f"{self._base_url}/threat-center/v1/threat-timeline/cases/{case_id}"
+        response = self.request(method="GET", full_url=full_url, params=params)
+        return response
+
     def alert_search_request(self, data_dict: dict) -> dict:
         """
         Searches for alerts in the threat center.
@@ -1197,6 +1205,69 @@ def list_case_notes(client: Client, args: dict) -> CommandResults:
     )
 
 
+def get_case_threat_timeline_command(client: Client, args: dict) -> CommandResults:
+    """
+    Implements `exabeam-platform-get-case-threat-timeline`; Retrieve the threat timeline of the specified case.
+
+    Args:
+        client (Client): API client instance.
+        args (dict[str, Any]): The command arguments, including 'case_id', 'limit', 'page' and 'page_size'.
+
+    Returns:
+        CommandResults: Command results containing the threat timeline elements.
+    """
+    case_id = args["case_id"]
+    limit = arg_to_number(args.get("limit")) or DEFAULT_LIMIT
+    page = arg_to_number(args.get("page"))
+    page_size = arg_to_number(args.get("page_size"))
+    timelines: list = []
+    offset = 0
+
+    if page:
+        limit = min(page_size or DEFAULT_LIMIT, MAX_LIMIT)
+        offset = (page - 1) * limit
+
+    while len(timelines) < limit:
+        params = {"limit": min(limit - len(timelines), MAX_LIMIT), "offset": offset}
+
+        response = client.get_case_threat_timeline_request(case_id, params)
+        fetched_timelines = response.get("threatTimelines", [])
+        if not fetched_timelines:
+            break
+
+        timelines.extend(fetched_timelines)
+        offset += len(fetched_timelines)
+        if not response.get("paging", {}).get("next"):
+            break
+
+    human_readable = []
+    for timeline in timelines:
+        timeline["caseId"] = case_id
+        details = timeline.get("alertCaseDetectionDto") or {}
+        human_readable.append(
+            remove_empty_elements(
+                {
+                    "Element Timestamp": timeline.get("elementTimestamp"),
+                    "Type": timeline.get("type"),
+                    "ID": details.get("id") or details.get("detectionId") or details.get("alertId"),
+                    "Name": details.get("name"),
+                    "Priority": details.get("priority"),
+                    "Risk Score": details.get("riskScore"),
+                }
+            )
+        )
+
+    return CommandResults(
+        outputs_prefix="ExabeamPlatform.ThreatTimeline",
+        outputs=timelines,
+        readable_output=tableToMarkdown(
+            name=f"Threat Timeline for Case ID: {case_id}",
+            t=human_readable,
+            headers=["Element Timestamp", "Type", "ID", "Name", "Priority", "Risk Score"],
+        ),
+    )
+
+
 def create_case_note(client: Client, args: dict) -> CommandResults:
     """
     Implements `exabeam-platform-create-case-note`; Add a new note to the specified case.
@@ -1286,6 +1357,8 @@ def main() -> None:  # pragma: no cover
             return_results(list_case_notes(client, args))
         elif command == "exabeam-platform-create-case-note":
             return_results(create_case_note(client, args))
+        elif command == "exabeam-platform-get-case-threat-timeline":
+            return_results(get_case_threat_timeline_command(client, args))
         else:
             raise NotImplementedError(f"Command {command} is not supported")
 

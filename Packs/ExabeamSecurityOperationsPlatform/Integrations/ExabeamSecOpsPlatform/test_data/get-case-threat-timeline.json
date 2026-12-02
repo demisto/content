@@ -1,0 +1,32 @@
+{
+    "threatTimelines": [
+        {
+            "elementTimestamp": "2026-11-30T10:00:00Z",
+            "type": "CASE",
+            "alertCaseDetectionDto": {
+                "creationBy": "system",
+                "timestamp": "2026-11-30T10:00:00Z",
+                "id": "case-1"
+            }
+        },
+        {
+            "elementTimestamp": "2026-11-30T09:59:00Z",
+            "type": "DETECTION",
+            "alertCaseDetectionDto": {
+                "detectionId": "detection-1",
+                "alertId": "alert-1",
+                "name": "Suspicious Login",
+                "priority": "HIGH",
+                "riskScore": 80,
+                "srcIp": "1.1.1.1",
+                "user": "user1"
+            }
+        }
+    ],
+    "paging": {
+        "next": false,
+        "limit": 50,
+        "offset": 0,
+        "count": 2
+    }
+}

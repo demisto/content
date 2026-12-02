@@ -857,3 +857,60 @@ def test_get_events_command(mocker: MockerFixture):
     }
 
     assert mock_table_to_markdown.call_args_list[0][0] == ("Events", mock_events_data)
+
+
+@pytest.mark.parametrize(
+    "args, mock_responses, expected_params, expected_count",
+    [
+        # Single page: paging.next is false, so only one call is made.
+        (
+            {"case_id": "case-1"},
+            [util_load_json("test_data/get-case-threat-timeline.json")],
+            [{"limit": 50, "offset": 0}],
+            2,
+        ),
+        # Two pages until the limit is reached.
+        (
+            {"case_id": "case-1", "limit": "3"},
+            [
+                {"threatTimelines": [{"type": "ALERT"}, {"type": "ALERT"}], "paging": {"next": True}},
+                {"threatTimelines": [{"type": "ALERT"}], "paging": {"next": True}},
+            ],
+            [{"limit": 3, "offset": 0}, {"limit": 1, "offset": 2}],
+            3,
+        ),
+        # A specific page is requested.
+        (
+            {"case_id": "case-1", "page": "2", "page_size": "5"},
+            [{"threatTimelines": [{"type": "ALERT"}], "paging": {"next": False}}],
+            [{"limit": 5, "offset": 5}],
+            1,
+        ),
+        # Empty response.
+        (
+            {"case_id": "case-1"},
+            [{"threatTimelines": [], "paging": {"next": False}}],
+            [{"limit": 50, "offset": 0}],
+            0,
+        ),
+    ],
+)
+def test_get_case_threat_timeline_command(mocker: MockerFixture, args, mock_responses, expected_params, expected_count):
+    """
+    Given: A case ID and paging arguments.
+    When: Running the exabeam-platform-get-case-threat-timeline command.
+    Then: The API is called with the expected offsets and the timeline elements are returned with the case ID.
+    """
+    from ExabeamSecOpsPlatform import get_case_threat_timeline_command
+
+    client = MockClient("example.com", "", "", False, False)
+    mock_request = mocker.patch.object(client, "get_case_threat_timeline_request", side_effect=mock_responses)
+
+    result = get_case_threat_timeline_command(client, args)
+
+    assert [call.args for call in mock_request.call_args_list] == [("case-1", params) for params in expected_params]
+    assert result.outputs_prefix == "ExabeamPlatform.ThreatTimeline"
+    assert len(result.outputs) == expected_count
+    assert all(timeline["caseId"] == "case-1" for timeline in result.outputs)
+    if expected_count == 2:
+        assert "| DETECTION | detection-1 | Suspicious Login | HIGH | 80 |" in result.readable_output

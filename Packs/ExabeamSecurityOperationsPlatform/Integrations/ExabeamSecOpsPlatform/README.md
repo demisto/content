@@ -465,6 +465,52 @@ Add a new note to the specified case.
 
 There is no context output for this command.
 
+### exabeam-platform-get-case-threat-timeline
+
+***
+Retrieve the threat timeline of the specified case.
+
+#### Base Command
+
+`exabeam-platform-get-case-threat-timeline`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| case_id | Unique ID that identifies a case. | Required |
+| limit | The number of threat timeline elements to return. Default is 50. | Optional |
+| page | The page number to retrieve. | Optional |
+| page_size | The number of threat timeline elements per page, maximum value is '3000'. Default value is '50'. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| ExabeamPlatform.ThreatTimeline.caseId | String | The ID of the case the threat timeline element belongs to. |
+| ExabeamPlatform.ThreatTimeline.elementTimestamp | Date | The timestamp of the threat timeline element. |
+| ExabeamPlatform.ThreatTimeline.type | String | The type of the threat timeline element. For example, ALERT, CASE or DETECTION. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.id | String | The ID of the alert or case. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.alertId | String | The ID of the alert the detection belongs to. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.detectionId | String | The ID of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.name | String | The name of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.description | String | The description of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.priority | String | The priority of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.riskScore | Number | The risk score of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.creationBy | String | The creator of the alert, case or detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.timestamp | Date | The creation timestamp of the alert or case. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.product | String | The product that generated the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.vendor | String | The vendor of the product that generated the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.srcIp | String | The source IP address of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.srcHost | String | The source host of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.destIp | String | The destination IP address of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.destHost | String | The destination host of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.user | String | The user of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.mitres | Unknown | The MITRE ATT&CK tactics and techniques of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.rules | Unknown | The rules that triggered the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.useCases | Unknown | The use cases of the detection. |
+| ExabeamPlatform.ThreatTimeline.alertCaseDetectionDto.tags | Unknown | The tags of the detection. |
+
 <~PLATFORM>
 
 ## License Requirements
