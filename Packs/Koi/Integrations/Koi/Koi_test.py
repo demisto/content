@@ -552,7 +552,10 @@ class TestFetchEventsCommand:
         client, _api, sent, state = fetch_env
         demisto.params.return_value = {"event_types_to_fetch": "Alerts", "max_fetch": "5000"}
         state["last_run"] = {"cursor_alerts": json.dumps(["1", "a0"])}
-        client._http_request.side_effect = lambda method, url_suffix, params: {"alerts": [], "next_cursor": json.dumps(["2", "a9"])}
+        client._http_request.side_effect = lambda method, url_suffix, params: {
+            "alerts": [],
+            "next_cursor": json.dumps(["2", "a9"]),
+        }
 
         fetch_events_command(client)
 
