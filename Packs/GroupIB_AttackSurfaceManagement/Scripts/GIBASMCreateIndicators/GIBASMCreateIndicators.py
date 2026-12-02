@@ -9,6 +9,7 @@ entry of their own.
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from traceback import format_exc
 from typing import Any, ClassVar
 
 import demistomock as demisto  # noqa: F401
@@ -342,8 +343,11 @@ def main() -> None:
         if report.failed_entirely():
             raise NothingCreated(report.failure())
         return_results(report.results())
+    except NothingCreated as exc:
+        return_error(str(exc))
     except Exception as exc:  # noqa: BLE001 - the automation boundary
-        return_error(str(exc) if isinstance(exc, NothingCreated) else f"GIBASMCreateIndicators failed: {exc}")
+        demisto.debug(format_exc())
+        return_error(f"GIBASMCreateIndicators failed: {exc}", error=exc)
     finally:
         # Replaced, not merged: an earlier run's outcomes would read as this run's.
         demisto.setContext(OUTPUT_PREFIX, outputs)

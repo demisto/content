@@ -49,6 +49,9 @@ For each incoming Group-IB ASM incident (issue, asset or leak), the script:
    incident at its next re-read, not only when its data changed; close such a record through a
    status decision in ASM, or keep the setting on.
 
+A failure of the script itself is written to the error log with its traceback, and the incoming
+incident is kept, so a failure does not cost a record.
+
 ## Inputs / Outputs
 
 | Argument | Description |

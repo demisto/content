@@ -8,6 +8,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from traceback import format_exc
 from typing import Any, Self
 
 import demistomock as demisto  # noqa: F401
@@ -234,9 +235,10 @@ class FetchStateWidget:
 def main() -> None:
     try:
         settings = WidgetSettings.from_args(demisto.args())
-        demisto.results(FetchStateWidget(FetchStateReader().read(settings), settings.max_rows).entry())
+        return_results(FetchStateWidget(FetchStateReader().read(settings), settings.max_rows).entry())
     except Exception as exc:  # noqa: BLE001 - the widget boundary
-        return_error(f"GIBASMFetchStateWidget failed: {exc}")
+        demisto.debug(format_exc())
+        return_error(f"GIBASMFetchStateWidget failed: {exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

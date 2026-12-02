@@ -206,7 +206,7 @@ configuration:
   - solved
   - ignored
   - false positive
-  additionalinfo: A server-side filter passed to `/issues/updated` as `status[]`. Leave empty to fetch every status. Values mirror the API contract, including the spaces in `under review` and `false positive`. The statuses selected in **Close the incident when the issue is** are requested as well, so that an issue leaving the filtered statuses still closes its incident; a record in such a status opens none.
+  additionalinfo: The server-side filter passed to `/issues/updated` as `status[]`. Leave empty to fetch every status. Values mirror the API contract, including the spaces in `under review` and `false positive`. The statuses selected in **Close the incident when the issue is** are requested as well, so that an issue leaving the filtered statuses still closes its incident; a record in such a status opens none.
   section: Collect
 - display: Filter by Issue Severity
   name: issue_severities
@@ -217,26 +217,26 @@ configuration:
   - high
   - medium
   - low
-  additionalinfo: A server-side filter passed to `/issues/updated` as `severity[]`. The API enum uses `crit`, not `critical`. Leave empty to fetch every severity. ASM lowers a vulnerability issue's severity a few days after it finds it, and a person can set it by hand, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
+  additionalinfo: The server-side filter passed to `/issues/updated` as `severity[]`. The API enum uses `crit`, not `critical`. Leave empty to fetch every severity. ASM lowers a vulnerability issue's severity a few days after it finds it, and a person can set it by hand, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
   section: Collect
 - display: Filter by Issue Category
   name: issue_categories
   type: 12
   required: false
-  additionalinfo: 'An optional comma-separated list of ASM issue categories (server-side filter on `category[]`): SSL/TLS Security, Vulnerabilities, Leaked Credentials, Network Security, DNS & Domains, Darkweb mentions, Malware Security, Email Security. Leave empty to fetch every category.'
+  additionalinfo: 'A comma-separated list of ASM issue categories (server-side filter on `category[]`): SSL/TLS Security, Vulnerabilities, Leaked Credentials, Network Security, DNS & Domains, Darkweb mentions, Malware Security, Email Security. Leave empty to fetch every category.'
   section: Collect
 - display: Filter by Issue Free Text
   name: issue_filter_string
   type: 0
   required: false
-  additionalinfo: 'A server-side filter passed to `/issues/updated` as `filterString`: a case-insensitive substring match on the issue''s asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well.'
+  additionalinfo: 'The server-side filter passed to `/issues/updated` as `filterString`: a case-insensitive substring match on the issue''s asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well.'
   section: Collect
   advanced: true
 - display: Filter by Issue Test Name
   name: issue_test_names
   type: 12
   required: false
-  additionalinfo: An optional comma-separated list of ASM check names (server-side filter on `testName[]`). Use to ingest only the checks your SOC acts on.
+  additionalinfo: A comma-separated list of ASM check names (server-side filter on `testName[]`). Use to ingest only the checks your SOC acts on.
   section: Collect
   advanced: true
 - display: Filter by Leak Status
@@ -249,7 +249,7 @@ configuration:
   - solved
   - ignored
   - false positive
-  additionalinfo: A server-side filter on `/leaks/updated` `status[]`. Used only when `leaks/updated` is in **Collections to fetch**. The statuses selected in **Close the incident when the issue is** are requested as well.
+  additionalinfo: The server-side filter on `/leaks/updated` `status[]`. Used only when `leaks/updated` is in **Collections to fetch**. The statuses selected in **Close the incident when the issue is** are requested as well.
   section: Collect
   advanced: true
 - display: Filter by Asset Type
@@ -264,7 +264,7 @@ configuration:
   - software
   - login_form
   - typosq
-  additionalinfo: A server-side filter on `/assets/updated` `type[]`. Used only when `assets/updated` is in **Collections to fetch**. Leave empty for the six inventory types. `typosq` selects the look-alike domains ASM finds, registered domains that resemble the company's own, which can outnumber the inventory and are re-observed every day; to fetch them beside the inventory, select all seven types.
+  additionalinfo: The server-side filter on `/assets/updated` `type[]`. Used only when `assets/updated` is in **Collections to fetch**. Leave empty for the six inventory types. `typosq` selects the look-alike domains ASM finds, registered domains that resemble the company's own, which can outnumber the inventory and are re-observed every day; to fetch them beside the inventory, select all seven types.
   section: Collect
   advanced: true
 - display: Filter by Asset Discovery Source (issues)
@@ -277,7 +277,7 @@ configuration:
   - manual
   - cloud
   - integration
-  additionalinfo: A server-side filter on `/issues/updated` `assetDiscovered[]`, the discovery source of the asset an issue sits on. A company list that adds the asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
+  additionalinfo: The server-side filter on `/issues/updated` `assetDiscovered[]`, the discovery source of the asset an issue sits on. A company list that adds the asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
   section: Collect
   advanced: true
 - display: Filter by Asset Status (issues)
@@ -288,7 +288,7 @@ configuration:
   - new
   - "false"
   - confirmed
-  additionalinfo: A server-side filter on `/issues/updated` `assetStatus[]`, the confirmation status of the asset an issue sits on. Used only when `issues/updated` is in **Collections to fetch**. An asset is confirmed or excluded after its issues are found, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
+  additionalinfo: The server-side filter on `/issues/updated` `assetStatus[]`, the confirmation status of the asset an issue sits on. Used only when `issues/updated` is in **Collections to fetch**. An asset is confirmed or excluded after its issues are found, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README).
   section: Collect
   advanced: true
 - display: Filter by Asset Status (assets)
@@ -299,7 +299,7 @@ configuration:
   - new
   - "false"
   - confirmed
-  additionalinfo: A server-side filter on `/assets/updated` `status[]`. Used only when `assets/updated` is in **Collections to fetch**; the statuses selected in **Close the incident when the asset is** are requested as well.
+  additionalinfo: The server-side filter on `/assets/updated` `status[]`. Used only when `assets/updated` is in **Collections to fetch**; the statuses selected in **Close the incident when the asset is** are requested as well.
   section: Collect
   advanced: true
 - display: Filter by Asset Discovery Source (assets)
@@ -312,7 +312,7 @@ configuration:
   - manual
   - cloud
   - integration
-  additionalinfo: A server-side filter on `/assets/updated` `discover[]`, the source that discovered the asset. Used only when `assets/updated` is in **Collections to fetch**; the issue feed is filtered by **Filter by Asset Discovery Source (issues)**. A company list that adds an asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README).
+  additionalinfo: The server-side filter on `/assets/updated` `discover[]`, the source that discovered the asset. Used only when `assets/updated` is in **Collections to fetch**; the issue feed is filtered by **Filter by Asset Discovery Source (issues)**. A company list that adds an asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README).
   section: Collect
   advanced: true
 - display: Filter by Asset Health
@@ -325,7 +325,7 @@ configuration:
   - medium
   - low
   - clean
-  additionalinfo: A server-side filter on `/assets/updated` `hasIssues[]`, the worst open finding on the asset; `clean` selects assets without findings. Used only when `assets/updated` is in **Collections to fetch**. A finding solved or raised changes it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README).
+  additionalinfo: The server-side filter on `/assets/updated` `hasIssues[]`, the worst open finding on the asset; `clean` selects assets without findings. Used only when `assets/updated` is in **Collections to fetch**. A finding solved or raised changes it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README).
   section: Collect
   advanced: true
 - display: Only manual-review issues
@@ -393,21 +393,21 @@ configuration:
   name: issue_name_template
   type: 0
   required: false
-  additionalinfo: 'A template that overrides the incident name for issues. Any key of the issue''s `GIBASM.Issue` context (see `gibasm-list-issues`) except `title` and `summary` can be used, for example `{severity_label} | {category} | {asset} ({company_name})` or `{type} - {asset}:{port_text}`. Leave empty for the default `{headline} - {asset} [{short_id}]`, which reads `Server uses old protocol: TLS1.1 on port 8443 - 198.51.100.3 [1f2e3d4c]`, `Server supports weak ciphers on port 2053 - 198.51.100.22 [5a6b7c8d]` and `CVE vulnerability - CVE-2099-1101 on port 80 - 203.0.113.20 [a1b2c3d4]`: `headline` is the type with the CVEs of a vulnerability issue (`cve_label`, up to three IDs in sorted order and a count of the rest, `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`) and its port when the record names one (`on ports 80, 443` on two ports), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters, or the type alone without either. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it (spaces around at most one of `- : | / , ;`), so `{type} - {asset}:{port_text}` renders `Open port - 203.0.113.10` on an issue without a port, while `{type} ({score}) - {asset}` keeps its parentheses on an issue without a score. A template that names a field no issue carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
+  additionalinfo: 'The template that overrides the incident name for issues. Any key of the issue''s `GIBASM.Issue` context (see `gibasm-list-issues`) except `title` and `summary` can be used, for example `{severity_label} | {category} | {asset} ({company_name})` or `{type} - {asset}:{port_text}`. Leave empty for the default `{headline} - {asset} [{short_id}]`, which reads `Server uses old protocol: TLS1.1 on port 8443 - 198.51.100.3 [1f2e3d4c]`, `Server supports weak ciphers on port 2053 - 198.51.100.22 [5a6b7c8d]` and `CVE vulnerability - CVE-2099-1101 on port 80 - 203.0.113.20 [a1b2c3d4]`: `headline` is the type with the CVEs of a vulnerability issue (`cve_label`, up to three IDs in sorted order and a count of the rest, `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`) and its port when the record names one (`on ports 80, 443` on two ports), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters, or the type alone without either. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it (spaces around at most one of `- : | / , ;`), so `{type} - {asset}:{port_text}` renders `Open port - 203.0.113.10` on an issue without a port, while `{type} ({score}) - {asset}` keeps its parentheses on an issue without a score. A template that names a field no issue carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
   section: Optimize
   advanced: true
 - display: Asset incident name template
   name: asset_name_template
   type: 0
   required: false
-  additionalinfo: 'A template that overrides the incident name for assets, for example `{company_name}: new {type} {asset}`. Leave empty for the default `{asset_category}: {asset_label} - {vulnerable_product} - {typosquat_root_domain} [{short_id}]`, which reads `Domain asset: www.example.com [1a2b3c4d]`, `Software asset: 198.51.100.12 - nginx [5e6f7a8b]`, `SSL certificate asset: www.example.com - CERTIFICATE_HASH [9c0d1e2f]` and `Look-alike domain: examp1e.example - example.com [2f3e4d5c]`; `asset_label` is the asset value, with the common name of a certificate before it. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no asset carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
+  additionalinfo: 'The template that overrides the incident name for assets, for example `{company_name}: new {type} {asset}`. Leave empty for the default `{asset_category}: {asset_label} - {vulnerable_product} - {typosquat_root_domain} [{short_id}]`, which reads `Domain asset: www.example.com [1a2b3c4d]`, `Software asset: 198.51.100.12 - nginx [5e6f7a8b]`, `SSL certificate asset: www.example.com - CERTIFICATE_HASH [9c0d1e2f]` and `Look-alike domain: examp1e.example - example.com [2f3e4d5c]`; `asset_label` is the asset value, with the common name of a certificate before it. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no asset carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
   section: Optimize
   advanced: true
 - display: Leak incident name template
   name: leak_name_template
   type: 0
   required: false
-  additionalinfo: 'A template that overrides the incident name for leaks, for example `{count} credentials leaked - {asset}`. Leave empty for the default `Leaked credentials: {leak_type} - {asset} - {count_text} - {leak_date} [{short_id}]`, which reads `Leaked credentials: Combolist - example.com - 12 accounts - 2026-07-17 [7b8c9d0e]`; `leak_type` lists the source types in sorted order, `count_text` counts the credential rows (`1 account`, `12 accounts`) and `leak_date` is the UTC day of the leak, from the first scanner observation or, without one, the first-seen date of the record. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no leak carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
+  additionalinfo: 'The template that overrides the incident name for leaks, for example `{count} credentials leaked - {asset}`. Leave empty for the default `Leaked credentials: {leak_type} - {asset} - {count_text} - {leak_date} [{short_id}]`, which reads `Leaked credentials: Combolist - example.com - 12 accounts - 2026-07-17 [7b8c9d0e]`; `leak_type` lists the source types in sorted order, `count_text` counts the credential rows (`1 account`, `12 accounts`) and `leak_date` is the UTC day of the leak, from the first scanner observation or, without one, the first-seen date of the record. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no leak carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`.'
   section: Optimize
   advanced: true
 - display: Leaked credential rows
@@ -581,37 +581,37 @@ script:
     description: List ASM companies visible to the current API key. The context holds the full API record.
     outputs:
     - contextPath: GIBASM.Company.id
-      description: Company ID.
+      description: The company ID.
       type: string
     - contextPath: GIBASM.Company.name
-      description: Company name.
+      description: The company name.
       type: string
     - contextPath: GIBASM.Company.status
-      description: Company status.
+      description: The company status.
       type: string
     - contextPath: GIBASM.Company.website
-      description: Company website.
+      description: The company website.
       type: string
     - contextPath: GIBASM.Company.clientId
-      description: ID of the client the company belongs to.
+      description: The ID of the client the company belongs to.
       type: string
     - contextPath: GIBASM.Company.branch
-      description: Industry-segment branches of the company.
+      description: The industry-segment branches of the company.
       type: string
     - contextPath: GIBASM.Company.score
-      description: Current posture score of the company, 0 to 10, the lower the worse.
+      description: The current posture score of the company, 0 to 10, the lower the worse.
       type: number
     - contextPath: GIBASM.Company.footprint.domains
-      description: Domains scanned in the most recent scan.
+      description: The domains scanned in the most recent scan.
       type: number
     - contextPath: GIBASM.Company.footprint.ip
-      description: IPs scanned in the most recent scan.
+      description: The IPs scanned in the most recent scan.
       type: number
     - contextPath: GIBASM.Company.reportValuesDates.date
-      description: Day of one of the last daily posture scores, as `Mon DD`.
+      description: The day of one of the last daily posture scores, as `Mon DD`.
       type: string
     - contextPath: GIBASM.Company.reportValuesDates.value
-      description: Posture score on that day.
+      description: The posture score on that day.
       type: number
   - name: gibasm-get-company
     arguments:
@@ -621,31 +621,31 @@ script:
     description: Get a single ASM company by its ID.
     outputs:
     - contextPath: GIBASM.Company.id
-      description: Company ID.
+      description: The company ID.
       type: string
     - contextPath: GIBASM.Company.name
-      description: Company name.
+      description: The company name.
       type: string
     - contextPath: GIBASM.Company.website
-      description: Company website.
+      description: The company website.
       type: string
     - contextPath: GIBASM.Company.clientId
-      description: ID of the client the company belongs to.
+      description: The ID of the client the company belongs to.
       type: string
     - contextPath: GIBASM.Company.clientName
-      description: Name of the client the company belongs to.
+      description: The name of the client the company belongs to.
       type: string
     - contextPath: GIBASM.Company.branches
-      description: Industry-segment branches of the company.
+      description: The industry-segment branches of the company.
       type: string
     - contextPath: GIBASM.Company.licenseType
-      description: Provisioned ASM license type.
+      description: The provisioned ASM license type.
       type: string
     - contextPath: GIBASM.Company.activeScan
       description: Whether active scanning is enabled for the company.
       type: boolean
     - contextPath: GIBASM.Company.licensedAssets
-      description: Licensed asset counters as ASM serves them. It can be empty; do not read it as the license count.
+      description: The licensed asset counters as ASM serves them. It can be empty; do not read it as the license count.
       type: unknown
     - contextPath: GIBASM.Company.useOnlyConfirmedAssets
       description: Whether ASM scans only the company's confirmed assets and, as Group-IB documents it, counts only those toward the license.
@@ -667,69 +667,69 @@ script:
     description: Return the action log of one ASM company in the given window.
     outputs:
     - contextPath: GIBASM.CompanyLog.companyId
-      description: Company the entry belongs to.
+      description: The company the entry belongs to.
       type: string
     - contextPath: GIBASM.CompanyLog.companyName
-      description: Company name.
+      description: The company name.
       type: string
     - contextPath: GIBASM.CompanyLog.timestamp
-      description: Log entry timestamp.
+      description: The log entry timestamp.
       type: date
     - contextPath: GIBASM.CompanyLog.action
-      description: Recorded action.
+      description: The recorded action.
       type: string
     - contextPath: GIBASM.CompanyLog.reason
-      description: What the action was about.
+      description: The subject of the action.
       type: string
     - contextPath: GIBASM.CompanyLog.value
-      description: Value of the log entry.
+      description: The value of the log entry.
       type: unknown
   - name: gibasm-list-partners
     arguments: []
     description: List all ASM partners visible to the current API key.
     outputs:
     - contextPath: GIBASM.Partner.id
-      description: Partner ID.
+      description: The partner ID.
       type: string
     - contextPath: GIBASM.Partner.name
-      description: Partner name.
+      description: The partner name.
       type: string
     - contextPath: GIBASM.Partner.subscribeStart
-      description: Start of the partner's subscription.
+      description: The start of the partner's subscription.
       type: date
     - contextPath: GIBASM.Partner.subscribeEnd
-      description: End of the partner's subscription.
+      description: The end of the partner's subscription.
       type: date
     - contextPath: GIBASM.Partner.region
-      description: Partner region.
+      description: The partner region.
       type: string
     - contextPath: GIBASM.Partner.country
-      description: Partner country code.
+      description: The partner country code.
       type: string
     - contextPath: GIBASM.Partner.managerEmail
-      description: Account manager email; `[masked]` while **Mask account contacts** is enabled.
+      description: The account manager email; `[masked]` while **Mask account contacts** is enabled.
       type: string
   - name: gibasm-list-clients
     arguments: []
     description: List ASM clients visible to the current API key. A client is the purchasing entity a company belongs to; a partner account sees its clients.
     outputs:
     - contextPath: GIBASM.Client.id
-      description: Client ID.
+      description: The client ID.
       type: string
     - contextPath: GIBASM.Client.name
-      description: Client name.
+      description: The client name.
       type: string
     - contextPath: GIBASM.Client.status
-      description: Client status.
+      description: The client status.
       type: string
     - contextPath: GIBASM.Client.country
-      description: Client country code.
+      description: The client country code.
       type: string
     - contextPath: GIBASM.Client.industry
-      description: Client industry segment.
+      description: The client industry segment.
       type: string
     - contextPath: GIBASM.Client.managerEmail
-      description: Account manager email; `[masked]` while **Mask account contacts** is enabled.
+      description: The account manager email; `[masked]` while **Mask account contacts** is enabled.
       type: string
   - name: gibasm-get-client
     arguments:
@@ -739,22 +739,22 @@ script:
     description: Get a single ASM client by ID.
     outputs:
     - contextPath: GIBASM.Client.id
-      description: Client ID.
+      description: The client ID.
       type: string
     - contextPath: GIBASM.Client.name
-      description: Client name.
+      description: The client name.
       type: string
     - contextPath: GIBASM.Client.managerEmail
-      description: Account manager email; `[masked]` while **Mask account contacts** is enabled.
+      description: The account manager email; `[masked]` while **Mask account contacts** is enabled.
       type: string
     - contextPath: GIBASM.Client.status
-      description: Client status.
+      description: The client status.
       type: string
     - contextPath: GIBASM.Client.country
-      description: Client country code.
+      description: The client country code.
       type: string
     - contextPath: GIBASM.Client.industry
-      description: Client industry segment.
+      description: The client industry segment.
       type: string
   - name: gibasm-create-client
     execution: true
@@ -771,7 +771,7 @@ script:
     - name: industry
       description: The industry segment string.
     - name: manager_id
-      description: An optional manager ID.
+      description: The manager ID.
     - name: acknowledge_license_impact
       required: true
       auto: PREDEFINED
@@ -783,13 +783,13 @@ script:
     description: Create a new ASM client under a partner. **Affects license quota.** Requires `acknowledge_license_impact=true`. An account without a partner cannot create clients.
     outputs:
     - contextPath: GIBASM.Client.id
-      description: ID of the created client, taken from `clientId` of the API's `result`; empty when the answer has none.
+      description: The ID of the created client, taken from `clientId` of the API's `result`; empty when the answer has none.
       type: string
     - contextPath: GIBASM.Client.clientId
-      description: ID of the created client when the API's answer carries one; the same value as `id`.
+      description: The ID of the created client when the API's answer carries one; the same value as `id`.
       type: string
     - contextPath: GIBASM.Client.response_status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-create-company
     execution: true
@@ -839,29 +839,29 @@ script:
     description: Create a new ASM company under a client. **Affects license quota.** Requires `acknowledge_license_impact=true`.
     outputs:
     - contextPath: GIBASM.Company.id
-      description: ID of the created company.
+      description: The ID of the created company.
       type: string
     - contextPath: GIBASM.Company.companyId
-      description: ID of the created company as the API answers it; the same value as `id`.
+      description: The ID of the created company as the API answers it; the same value as `id`.
       type: string
     - contextPath: GIBASM.Company.name
-      description: Name of the created company.
+      description: The name of the created company.
       type: string
     - contextPath: GIBASM.Company.domain
-      description: Domain of the created company.
+      description: The domain of the created company.
       type: string
     - contextPath: GIBASM.Company.clientName
-      description: Name of the client the company was created under.
+      description: The name of the client the company was created under.
       type: string
     - contextPath: GIBASM.Company.response_status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-create-companies-bulk
     execution: true
     arguments:
     - name: companies
       required: true
-      description: 'A JSON array of companies to create, each with `client_id`, `root` and `name`, and optionally `license_type` (default `asm`), `active_scan`, `branch` (comma-separated) and `sub_as_root`. Example: `[{"client_id": "client-1", "root": "example.com", "name": "Example"}]`.'
+      description: 'The JSON array of companies to create, each with `client_id`, `root` and `name`, and optionally `license_type` (default `asm`), `active_scan`, `branch` (comma-separated) and `sub_as_root`. Example: `[{"client_id": "client-1", "root": "example.com", "name": "Example"}]`.'
     - name: acknowledge_license_impact
       required: true
       auto: PREDEFINED
@@ -872,37 +872,37 @@ script:
     description: Create several ASM companies in one request. **Affects license quota.** Requires `acknowledge_license_impact=true`. Companies the API refused are listed separately; the others are created.
     outputs:
     - contextPath: GIBASM.CompanyBulkCreate.status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.count
-      description: Number of companies created.
+      description: The number of companies created.
       type: number
     - contextPath: GIBASM.CompanyBulkCreate.created.companyId
-      description: ID of a created company.
+      description: The ID of a created company.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.created.name
-      description: Name of a created company.
+      description: The name of a created company.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.created.domain
-      description: Domain of a created company.
+      description: The domain of a created company.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.created.clientName
-      description: Name of the client a created company belongs to.
+      description: The name of the client a created company belongs to.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.errors.name
-      description: Name of a company the API refused.
+      description: The name of a company the API refused.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.errors.error
-      description: Why the API refused it, for example a license limit on the client.
+      description: The reason the API refused it, for example a license limit on the client.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.errors.root
-      description: Root of a company the API refused.
+      description: The root of a company the API refused.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.errors.clientId
-      description: Client of a company the API refused.
+      description: The client of a company the API refused.
       type: string
     - contextPath: GIBASM.CompanyBulkCreate.errors.status
-      description: HTTP status the API gave for that company.
+      description: The HTTP status the API gave for that company.
       type: number
   - name: gibasm-update-company
     execution: true
@@ -940,10 +940,10 @@ script:
     description: Update an existing ASM company. **Affects license quota.** Requires `acknowledge_license_impact=true`. At least one field besides the ID is required.
     outputs:
     - contextPath: GIBASM.Company.id
-      description: Updated company ID.
+      description: The updated company ID.
       type: string
     - contextPath: GIBASM.Company.response_status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-get-user-logs
     arguments:
@@ -955,16 +955,16 @@ script:
     description: Return the portal sessions and actions of the API user in the given window. Sign-ins, sign-outs and portal actions such as creating a report are logged; API calls are not.
     outputs:
     - contextPath: GIBASM.UserLog.timestamp
-      description: Log entry timestamp.
+      description: The log entry timestamp.
       type: date
     - contextPath: GIBASM.UserLog.action
-      description: Recorded action, such as `log in` or `log out`.
+      description: The recorded action, such as `log in` or `log out`.
       type: string
     - contextPath: GIBASM.UserLog.reason
-      description: What the action was about.
+      description: The subject of the action.
       type: string
     - contextPath: GIBASM.UserLog.value.x_real_ip
-      description: Source address of the session; `[masked]` while **Mask account contacts** is enabled.
+      description: The source address of the session; `[masked]` while **Mask account contacts** is enabled.
       type: string
   - name: gibasm-create-user
     execution: true
@@ -1006,16 +1006,16 @@ script:
     - User Soft Remediation
     outputs:
     - contextPath: GIBASM.User.id
-      description: ID of the created user, taken from `userId` of the API's `result`; empty when the answer has none.
+      description: The ID of the created user, taken from `userId` of the API's `result`; empty when the answer has none.
       type: string
     - contextPath: GIBASM.User.userId
-      description: ID of the created user when the API's answer carries one; the same value as `id`.
+      description: The ID of the created user when the API's answer carries one; the same value as `id`.
       type: string
     - contextPath: GIBASM.User.clientId
-      description: ID of the client the user was created under, when the API's answer carries one.
+      description: The ID of the client the user was created under, when the API's answer carries one.
       type: string
     - contextPath: GIBASM.User.response_status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-list-issues
     arguments:
@@ -1040,7 +1040,7 @@ script:
     - name: test_name
       description: A comma-separated list of ASM check names (`testName[]`).
     - name: filter_string
-      description: 'A server-side filter passed as `filterString`: a case-insensitive substring match on the issue''s asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well.'
+      description: 'The server-side filter passed as `filterString`: a case-insensitive substring match on the issue''s asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well.'
     - name: manual_review
       description: Whether to return only issues that need manual review.
       auto: PREDEFINED
@@ -1078,73 +1078,73 @@ script:
     description: List ASM issues for one or more companies. All filters map 1:1 to the `/api/v1/issues/updated` request body and run server-side.
     outputs:
     - contextPath: GIBASM.Issue.id
-      description: Issue ID.
+      description: The issue ID.
       type: string
     - contextPath: GIBASM.Issue.short_id
       description: 'The first eight characters of the issue ID, which the built-in incident name ends with: `a1b2c3d4` of `a1b2c3d4e5f60718293a4b5c6d7e8f90`.'
       type: string
     - contextPath: GIBASM.Issue.title
-      description: Rendered incident title, following **Issue incident name template**.
+      description: The rendered incident title, following **Issue incident name template**.
       type: string
     - contextPath: GIBASM.Issue.occurred
-      description: Timestamp the incident is dated by.
+      description: The timestamp the incident is dated by.
       type: date
     - contextPath: GIBASM.Issue.description
-      description: Issue reason, falling back to the long description.
+      description: The issue reason, falling back to the long description.
       type: string
     - contextPath: GIBASM.Issue.status
-      description: Issue status.
+      description: The issue status.
       type: string
     - contextPath: GIBASM.Issue.severity_label
-      description: Severity of the issue as a bare token, `low`, `medium`, `high` or `critical`.
+      description: The severity of the issue as a bare token, `low`, `medium`, `high` or `critical`.
       type: string
     - contextPath: GIBASM.Issue.severity_xsoar
-      description: Cortex incident severity (0..4).
+      description: The Cortex incident severity (0..4).
       type: number
     - contextPath: GIBASM.Issue.score
       description: The score ASM gives the finding, on a vulnerability issue.
       type: number
     - contextPath: GIBASM.Issue.category
-      description: Issue category.
+      description: The issue category.
       type: string
     - contextPath: GIBASM.Issue.type
-      description: Issue type (the ASM check that produced it).
+      description: The issue type (the ASM check that produced it).
       type: string
     - contextPath: GIBASM.Issue.asset
-      description: Affected asset.
+      description: The affected asset.
       type: string
     - contextPath: GIBASM.Issue.asset_id
-      description: Affected asset ID.
+      description: The affected asset ID.
       type: string
     - contextPath: GIBASM.Issue.company_id
-      description: Owning company ID.
+      description: The owning company ID.
       type: string
     - contextPath: GIBASM.Issue.company_name
-      description: Owning company name.
+      description: The owning company name.
       type: string
     - contextPath: GIBASM.Issue.first_seen
-      description: First-seen timestamp.
+      description: The first-seen timestamp.
       type: date
     - contextPath: GIBASM.Issue.last_seen
-      description: Last-seen timestamp.
+      description: The last-seen timestamp.
       type: date
     - contextPath: GIBASM.Issue.scanner_first_seen
-      description: First scanner observation of the underlying finding.
+      description: The first scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Issue.scanner_last_seen
-      description: Last scanner observation of the underlying finding.
+      description: The last scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Issue.ports
-      description: Ports the finding was observed on.
+      description: The ports the finding was observed on.
       type: string
     - contextPath: GIBASM.Issue.port_text
       description: The ports as an incident name shows them, in numeric order and joined with commas; empty without a port.
       type: string
     - contextPath: GIBASM.Issue.cves
-      description: CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`.
+      description: The CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`.
       type: string
     - contextPath: GIBASM.Issue.mitre
-      description: MITRE ATT&CK techniques rendered as `Txxxx - Name`.
+      description: The MITRE ATT&CK techniques rendered as `Txxxx - Name`.
       type: string
     - contextPath: GIBASM.Issue.cve_id
       description: The CVE IDs of a vulnerability issue joined with commas, in sorted order.
@@ -1153,16 +1153,16 @@ script:
       description: The CVE IDs as the built-in incident name shows them, up to three in sorted order and a count of the rest, for example `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`.
       type: string
     - contextPath: GIBASM.Issue.headline
-      description: 'What the built-in incident name says of the finding: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either.'
+      description: 'The wording of the finding in the built-in incident name: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either.'
       type: string
     - contextPath: GIBASM.Issue.vulnerable_product
       description: The software and version a vulnerability issue was found in.
       type: string
     - contextPath: GIBASM.Issue.mitre_technique_ids
-      description: IDs of the MITRE ATT&CK techniques of the issue.
+      description: The IDs of the MITRE ATT&CK techniques of the issue.
       type: string
     - contextPath: GIBASM.Issue.mitre_technique_names
-      description: Names of the MITRE ATT&CK techniques of the issue.
+      description: The names of the MITRE ATT&CK techniques of the issue.
       type: string
     - contextPath: GIBASM.Issue.asset_domains
       description: The asset when it is a domain name. The services the credential rows of a leaked-credential issue name are in `leak_domains`.
@@ -1171,136 +1171,136 @@ script:
       description: The asset when it is an IP address.
       type: string
     - contextPath: GIBASM.Issue.summary
-      description: 'A plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details.'
+      description: 'The plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details.'
       type: string
     - contextPath: GIBASM.Issue.graph_path.name
-      description: Node value on the attribution path.
+      description: The node value on the attribution path.
       type: string
     - contextPath: GIBASM.Issue.graph_path.type
-      description: Node type on the attribution path.
+      description: The node type on the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_ips
-      description: IPs and IP ranges extracted from the attribution path.
+      description: The IPs and IP ranges extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_domains
-      description: Domains extracted from the attribution path.
+      description: The domains extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_certificates
-      description: Certificate hashes extracted from the attribution path.
+      description: The certificate hashes extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.leak_type
-      description: Leak source types of a leaked-credential issue, sorted and joined with commas.
+      description: The leak source types of a leaked-credential issue, sorted and joined with commas.
       type: string
     - contextPath: GIBASM.Issue.leak_name
-      description: Breach or dump a leaked-credential issue comes from.
+      description: The breach or dump a leaked-credential issue comes from.
       type: string
     - contextPath: GIBASM.Issue.count
-      description: Number of credential rows on a leaked-credential issue.
+      description: The number of credential rows on a leaked-credential issue.
       type: number
     - contextPath: GIBASM.Issue.leaks_not_copied
-      description: Number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
+      description: The number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
       type: number
     - contextPath: GIBASM.Issue.leaks.domain
-      description: Service a leaked credential row was for.
+      description: The service a leaked credential row was for.
       type: string
     - contextPath: GIBASM.Issue.leaks.login
-      description: Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
+      description: The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leaks.password
-      description: Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
+      description: The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leaks.date
-      description: Date the credential row was observed.
+      description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Issue.leak_logins
-      description: Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leak_domains
-      description: Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Issue.portal_link
-      description: Direct link to the issue in the ASM portal.
+      description: The direct link to the issue in the ASM portal.
       type: string
     - contextPath: GIBASM.Issue.detected
-      description: Detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation.
+      description: The detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation.
       type: date
     - contextPath: GIBASM.Issue.reason
-      description: Why ASM raised the issue - the specific finding.
+      description: The reason ASM raised the issue - the specific finding.
       type: string
     - contextPath: GIBASM.Issue.context
-      description: Generic explanation of the check behind the issue.
+      description: The generic explanation of the check behind the issue.
       type: string
     - contextPath: GIBASM.Issue.asset_discovered
-      description: Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
+      description: The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
       type: string
     - contextPath: GIBASM.Issue.asset_status
-      description: Confirmation status of the affected asset (`new`, `false`, `confirmed`).
+      description: The confirmation status of the affected asset (`new`, `false`, `confirmed`).
       type: string
     - contextPath: GIBASM.Issue.company_website
-      description: Owning company website.
+      description: The owning company website.
       type: string
     - contextPath: GIBASM.Issue.manual_review
-      description: True when the request filtered on issues that need manual review; empty otherwise.
+      description: Whether the request filtered on issues that need manual review; empty when it did not.
       type: boolean
     - contextPath: GIBASM.Issue.active_scan
-      description: True when the request filtered on issues found by an active scan; empty otherwise.
+      description: Whether the request filtered on issues found by an active scan; empty when it did not.
       type: boolean
     - contextPath: GIBASM.Issue.manual_severity
-      description: True when the request filtered on issues whose severity an analyst set by hand; empty otherwise.
+      description: Whether the request filtered on issues whose severity an analyst set by hand; empty when it did not.
       type: boolean
     - contextPath: GIBASM.Issue.cloud_issue
-      description: True when the asset of the issue has cloud details or the request filtered on cloud issues; empty otherwise.
+      description: Whether the asset of the issue has cloud details or the request filtered on cloud issues; empty when neither holds.
       type: boolean
     - contextPath: GIBASM.Issue.cloud_info
-      description: Cloud provider details of the affected asset, as served.
+      description: The cloud provider details of the affected asset, as served.
       type: unknown
     - contextPath: GIBASM.Issue.leaks.leak_name
-      description: Breach or dump the credential row comes from.
+      description: The breach or dump the credential row comes from.
       type: string
     - contextPath: GIBASM.Issue.evidence
       description: The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**.
       type: string
     - contextPath: GIBASM.Issue.gibType
-      description: Collection the record came from (`issues/updated`); the classifier routes on it.
+      description: The collection the record came from (`issues/updated`); the classifier routes on it.
       type: string
     - contextPath: GIBASM.Issue.addition_info
-      description: Type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability.
+      description: The type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability.
       type: unknown
     - contextPath: GIBASM.Issue.details.name
-      description: Label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it.
+      description: The label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it.
       type: string
     - contextPath: GIBASM.Issue.details.value
-      description: Value of the detail as text; a list is joined with commas.
+      description: The value of the detail as text; a list is joined with commas.
       type: string
     - contextPath: GIBASM.Issue.mentions.datetime
-      description: When the darkweb post was published, as an ISO 8601 UTC timestamp.
+      description: The time the darkweb post was published, as an ISO 8601 UTC timestamp.
       type: string
     - contextPath: GIBASM.Issue.mentions.forum
-      description: Forum or channel of the post.
+      description: The forum or channel of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.nickname
-      description: Author of the post.
+      description: The author of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.topic
-      description: Topic of the post.
+      description: The topic of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.message
-      description: An excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text.
+      description: The excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text.
       type: string
     - contextPath: GIBASM.Paging.collection
-      description: Collection the page came from.
+      description: The collection the page came from.
       type: string
     - contextPath: GIBASM.Paging.company_id
-      description: Company the page came from.
+      description: The company the page came from.
       type: string
     - contextPath: GIBASM.Paging.seqUpdate
-      description: Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
+      description: The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
       type: number
     - contextPath: GIBASM.Paging.returned
-      description: Records on this page.
+      description: The records on this page.
       type: number
     - contextPath: GIBASM.Paging.total
-      description: Records matching the filters, as the server counts them.
+      description: The records matching the filters, as the server counts them.
       type: number
   - name: gibasm-get-issue
     arguments:
@@ -1325,73 +1325,73 @@ script:
     description: Look up a single ASM issue. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window, page by page from the newest record backward. Same context shape as `gibasm-list-issues`. When the issue is not found, the command writes no context and reports the miss in the War Room; the raw response holds where the search stopped.
     outputs:
     - contextPath: GIBASM.Issue.id
-      description: Issue ID.
+      description: The issue ID.
       type: string
     - contextPath: GIBASM.Issue.short_id
       description: 'The first eight characters of the issue ID, which the built-in incident name ends with: `a1b2c3d4` of `a1b2c3d4e5f60718293a4b5c6d7e8f90`.'
       type: string
     - contextPath: GIBASM.Issue.title
-      description: Rendered incident title, following **Issue incident name template**.
+      description: The rendered incident title, following **Issue incident name template**.
       type: string
     - contextPath: GIBASM.Issue.occurred
-      description: Timestamp the incident is dated by.
+      description: The timestamp the incident is dated by.
       type: date
     - contextPath: GIBASM.Issue.description
-      description: Issue reason, falling back to the long description.
+      description: The issue reason, falling back to the long description.
       type: string
     - contextPath: GIBASM.Issue.status
-      description: Issue status.
+      description: The issue status.
       type: string
     - contextPath: GIBASM.Issue.severity_label
-      description: Severity of the issue as a bare token, `low`, `medium`, `high` or `critical`.
+      description: The severity of the issue as a bare token, `low`, `medium`, `high` or `critical`.
       type: string
     - contextPath: GIBASM.Issue.severity_xsoar
-      description: Cortex incident severity (0..4).
+      description: The Cortex incident severity (0..4).
       type: number
     - contextPath: GIBASM.Issue.score
       description: The score ASM gives the finding, on a vulnerability issue.
       type: number
     - contextPath: GIBASM.Issue.category
-      description: Issue category.
+      description: The issue category.
       type: string
     - contextPath: GIBASM.Issue.type
-      description: Issue type (the ASM check that produced it).
+      description: The issue type (the ASM check that produced it).
       type: string
     - contextPath: GIBASM.Issue.asset
-      description: Affected asset.
+      description: The affected asset.
       type: string
     - contextPath: GIBASM.Issue.asset_id
-      description: Affected asset ID.
+      description: The affected asset ID.
       type: string
     - contextPath: GIBASM.Issue.company_id
-      description: Owning company ID.
+      description: The owning company ID.
       type: string
     - contextPath: GIBASM.Issue.company_name
-      description: Owning company name.
+      description: The owning company name.
       type: string
     - contextPath: GIBASM.Issue.first_seen
-      description: First-seen timestamp.
+      description: The first-seen timestamp.
       type: date
     - contextPath: GIBASM.Issue.last_seen
-      description: Last-seen timestamp.
+      description: The last-seen timestamp.
       type: date
     - contextPath: GIBASM.Issue.scanner_first_seen
-      description: First scanner observation of the underlying finding.
+      description: The first scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Issue.scanner_last_seen
-      description: Last scanner observation of the underlying finding.
+      description: The last scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Issue.ports
-      description: Ports the finding was observed on.
+      description: The ports the finding was observed on.
       type: string
     - contextPath: GIBASM.Issue.port_text
       description: The ports as an incident name shows them, in numeric order and joined with commas; empty without a port.
       type: string
     - contextPath: GIBASM.Issue.cves
-      description: CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`.
+      description: The CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`.
       type: string
     - contextPath: GIBASM.Issue.mitre
-      description: MITRE ATT&CK techniques rendered as `Txxxx - Name`.
+      description: The MITRE ATT&CK techniques rendered as `Txxxx - Name`.
       type: string
     - contextPath: GIBASM.Issue.cve_id
       description: The CVE IDs of a vulnerability issue joined with commas, in sorted order.
@@ -1400,16 +1400,16 @@ script:
       description: The CVE IDs as the built-in incident name shows them, up to three in sorted order and a count of the rest, for example `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`.
       type: string
     - contextPath: GIBASM.Issue.headline
-      description: 'What the built-in incident name says of the finding: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either.'
+      description: 'The wording of the finding in the built-in incident name: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either.'
       type: string
     - contextPath: GIBASM.Issue.vulnerable_product
       description: The software and version a vulnerability issue was found in.
       type: string
     - contextPath: GIBASM.Issue.mitre_technique_ids
-      description: IDs of the MITRE ATT&CK techniques of the issue.
+      description: The IDs of the MITRE ATT&CK techniques of the issue.
       type: string
     - contextPath: GIBASM.Issue.mitre_technique_names
-      description: Names of the MITRE ATT&CK techniques of the issue.
+      description: The names of the MITRE ATT&CK techniques of the issue.
       type: string
     - contextPath: GIBASM.Issue.asset_domains
       description: The asset when it is a domain name. The services the credential rows of a leaked-credential issue name are in `leak_domains`.
@@ -1418,121 +1418,121 @@ script:
       description: The asset when it is an IP address.
       type: string
     - contextPath: GIBASM.Issue.summary
-      description: 'A plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details.'
+      description: 'The plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details.'
       type: string
     - contextPath: GIBASM.Issue.graph_path.name
-      description: Node value on the attribution path.
+      description: The node value on the attribution path.
       type: string
     - contextPath: GIBASM.Issue.graph_path.type
-      description: Node type on the attribution path.
+      description: The node type on the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_ips
-      description: IPs and IP ranges extracted from the attribution path.
+      description: The IPs and IP ranges extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_domains
-      description: Domains extracted from the attribution path.
+      description: The domains extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.ioc_certificates
-      description: Certificate hashes extracted from the attribution path.
+      description: The certificate hashes extracted from the attribution path.
       type: string
     - contextPath: GIBASM.Issue.leak_type
-      description: Leak source types of a leaked-credential issue, sorted and joined with commas.
+      description: The leak source types of a leaked-credential issue, sorted and joined with commas.
       type: string
     - contextPath: GIBASM.Issue.leak_name
-      description: Breach or dump a leaked-credential issue comes from.
+      description: The breach or dump a leaked-credential issue comes from.
       type: string
     - contextPath: GIBASM.Issue.count
-      description: Number of credential rows on a leaked-credential issue.
+      description: The number of credential rows on a leaked-credential issue.
       type: number
     - contextPath: GIBASM.Issue.leaks_not_copied
-      description: Number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
+      description: The number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
       type: number
     - contextPath: GIBASM.Issue.leaks.domain
-      description: Service a leaked credential row was for.
+      description: The service a leaked credential row was for.
       type: string
     - contextPath: GIBASM.Issue.leaks.login
-      description: Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
+      description: The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leaks.password
-      description: Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
+      description: The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leaks.date
-      description: Date the credential row was observed.
+      description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Issue.leak_logins
-      description: Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leak_domains
-      description: Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Issue.portal_link
-      description: Direct link to the issue in the ASM portal.
+      description: The direct link to the issue in the ASM portal.
       type: string
     - contextPath: GIBASM.Issue.detected
-      description: Detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation.
+      description: The detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation.
       type: date
     - contextPath: GIBASM.Issue.reason
-      description: Why ASM raised the issue - the specific finding.
+      description: The reason ASM raised the issue - the specific finding.
       type: string
     - contextPath: GIBASM.Issue.context
-      description: Generic explanation of the check behind the issue.
+      description: The generic explanation of the check behind the issue.
       type: string
     - contextPath: GIBASM.Issue.asset_discovered
-      description: Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
+      description: The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
       type: string
     - contextPath: GIBASM.Issue.asset_status
-      description: Confirmation status of the affected asset (`new`, `false`, `confirmed`).
+      description: The confirmation status of the affected asset (`new`, `false`, `confirmed`).
       type: string
     - contextPath: GIBASM.Issue.company_website
-      description: Owning company website.
+      description: The owning company website.
       type: string
     - contextPath: GIBASM.Issue.manual_review
-      description: Empty on this command, which does not filter on manual review.
+      description: The value is empty on this command, which does not filter on manual review.
       type: boolean
     - contextPath: GIBASM.Issue.active_scan
-      description: Empty on this command, which does not filter on active scans.
+      description: The value is empty on this command, which does not filter on active scans.
       type: boolean
     - contextPath: GIBASM.Issue.manual_severity
-      description: Empty on this command, which does not filter on a severity set by hand.
+      description: The value is empty on this command, which does not filter on a severity set by hand.
       type: boolean
     - contextPath: GIBASM.Issue.cloud_issue
-      description: True when the asset of the issue has cloud details; empty otherwise.
+      description: Whether the asset of the issue has cloud details; empty when it has none.
       type: boolean
     - contextPath: GIBASM.Issue.cloud_info
-      description: Cloud provider details of the affected asset, as served.
+      description: The cloud provider details of the affected asset, as served.
       type: unknown
     - contextPath: GIBASM.Issue.leaks.leak_name
-      description: Breach or dump the credential row comes from.
+      description: The breach or dump the credential row comes from.
       type: string
     - contextPath: GIBASM.Issue.evidence
       description: The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**.
       type: string
     - contextPath: GIBASM.Issue.gibType
-      description: Collection the record came from (`issues/updated`); the classifier routes on it.
+      description: The collection the record came from (`issues/updated`); the classifier routes on it.
       type: string
     - contextPath: GIBASM.Issue.addition_info
-      description: Type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability.
+      description: The type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability.
       type: unknown
     - contextPath: GIBASM.Issue.details.name
-      description: Label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it.
+      description: The label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it.
       type: string
     - contextPath: GIBASM.Issue.details.value
-      description: Value of the detail as text; a list is joined with commas.
+      description: The value of the detail as text; a list is joined with commas.
       type: string
     - contextPath: GIBASM.Issue.mentions.datetime
-      description: When the darkweb post was published, as an ISO 8601 UTC timestamp.
+      description: The time the darkweb post was published, as an ISO 8601 UTC timestamp.
       type: string
     - contextPath: GIBASM.Issue.mentions.forum
-      description: Forum or channel of the post.
+      description: The forum or channel of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.nickname
-      description: Author of the post.
+      description: The author of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.topic
-      description: Topic of the post.
+      description: The topic of the post.
       type: string
     - contextPath: GIBASM.Issue.mentions.message
-      description: An excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text.
+      description: The excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text.
       type: string
   - name: gibasm-get-issue-evidence
     arguments:
@@ -1545,10 +1545,10 @@ script:
     description: Fetch the supporting evidence rows for one ASM issue. The row shape depends on the issue type. The rows of a leaked-credential issue are its credentials and follow the instance's `Leaked credential rows` setting, and the WHOIS data of a DNS & Domains issue follows `Mask registrant data`.
     outputs:
     - contextPath: GIBASM.IssueEvidence.issue_id
-      description: ASM issue ID.
+      description: The ASM issue ID.
       type: string
     - contextPath: GIBASM.IssueEvidence.category
-      description: Issue category.
+      description: The issue category.
       type: string
     - contextPath: GIBASM.IssueEvidence.test_name
       description: The ASM check that produced the issue.
@@ -1557,13 +1557,13 @@ script:
       description: Whether the evidence endpoint serves this issue type.
       type: boolean
     - contextPath: GIBASM.IssueEvidence.count
-      description: Number of evidence rows the API returned.
+      description: The number of evidence rows the API returned.
       type: number
     - contextPath: GIBASM.IssueEvidence.truncated
       description: Whether `limit` cut the rows.
       type: boolean
     - contextPath: GIBASM.IssueEvidence.items
-      description: Evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type.
+      description: The evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type.
       type: unknown
   - name: gibasm-get-issue-evidence-bulk
     arguments:
@@ -1576,10 +1576,10 @@ script:
     description: Fetch the supporting evidence rows for several ASM issues in one request. The bulk endpoint serves a fixed set of issue types; an issue it does not serve comes back with `supported` false and ASM's `reason`; fetch its rows with `gibasm-get-issue-evidence`. The rows of a Malware Security issue come without their first-seen and last-seen dates on this route; `gibasm-get-issue-evidence` returns them. Credential rows follow the instance's `Leaked credential rows` setting, and the War Room says how many rows of each issue it withheld; WHOIS data follows `Mask registrant data`.
     outputs:
     - contextPath: GIBASM.IssueEvidence.issue_id
-      description: ASM issue ID.
+      description: The ASM issue ID.
       type: string
     - contextPath: GIBASM.IssueEvidence.category
-      description: Issue category.
+      description: The issue category.
       type: string
     - contextPath: GIBASM.IssueEvidence.test_name
       description: The ASM check that produced the issue.
@@ -1588,16 +1588,16 @@ script:
       description: Whether the bulk endpoint serves this issue type.
       type: boolean
     - contextPath: GIBASM.IssueEvidence.reason
-      description: Why the bulk endpoint did not serve the issue, in ASM's words; present only when ASM gave a reason.
+      description: The reason the bulk endpoint did not serve the issue, in ASM's words; present only when ASM gave a reason.
       type: string
     - contextPath: GIBASM.IssueEvidence.count
-      description: Number of evidence rows the API returned.
+      description: The number of evidence rows the API returned.
       type: number
     - contextPath: GIBASM.IssueEvidence.truncated
       description: Whether `limit` cut the rows.
       type: boolean
     - contextPath: GIBASM.IssueEvidence.items
-      description: Evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type.
+      description: The evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type.
       type: unknown
   - name: gibasm-change-issue-status
     execution: true
@@ -1618,16 +1618,16 @@ script:
     description: Change the status of one or more ASM issues. Each issue goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no issue took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The feed does not re-emit a changed issue; the next full re-walk picks the change up.
     outputs:
     - contextPath: GIBASM.IssueStatusChange.id
-      description: ID of the issue the row is for.
+      description: The ID of the issue the row is for.
       type: string
     - contextPath: GIBASM.IssueStatusChange.status
-      description: Status sent to ASM, in the title-cased form the API takes, for example `Under review`.
+      description: The status sent to ASM, in the title-cased form the API takes, for example `Under review`.
       type: string
     - contextPath: GIBASM.IssueStatusChange.outcome
-      description: '`written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404, or HTTP 422 for an issue ID it does not know; `failed` for any other failure, such as a server error or a timeout.'
+      description: 'The outcome: `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404, or HTTP 422 for an issue ID it does not know; `failed` for any other failure, such as a server error or a timeout.'
       type: string
     - contextPath: GIBASM.IssueStatusChange.reason
-      description: Why ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID.
+      description: The reason ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID.
       type: string
   - name: gibasm-add-issue-comment
     execution: true
@@ -1644,13 +1644,13 @@ script:
     description: Add a free-text comment to an ASM issue. Use it to write the Cortex incident ID back to ASM for two-way traceability. The comment is visible in the portal only; the API cannot read, edit or delete it.
     outputs:
     - contextPath: GIBASM.IssueComment.issue_id
-      description: ASM issue ID the comment was posted to.
+      description: The ASM issue ID the comment was posted to.
       type: string
     - contextPath: GIBASM.IssueComment.company_id
-      description: Owning company ID.
+      description: The owning company ID.
       type: string
     - contextPath: GIBASM.IssueComment.response.status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-extract-issue-iocs
     arguments:
@@ -1675,19 +1675,19 @@ script:
     description: Return the IPs, domains and certificates named on an ASM issue's attribution path, for a playbook to look up in the SOC's asset inventory. No reputation is asserted - these are the organization's own assets. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window. When the path names no identifier, the War Room shows `Issue ISSUE_ID names no identifiers on its attribution path.` and the context holds `found` true with empty lists; an issue the search did not find has `found` false and empty lists.
     outputs:
     - contextPath: GIBASM.IssueIOC.issue_id
-      description: ASM issue ID.
+      description: The ASM issue ID.
       type: string
     - contextPath: GIBASM.IssueIOC.found
       description: Whether the issue was found in the window.
       type: boolean
     - contextPath: GIBASM.IssueIOC.ips
-      description: IPs and IP ranges named on the issue's attribution path.
+      description: The IPs and IP ranges named on the issue's attribution path.
       type: string
     - contextPath: GIBASM.IssueIOC.domains
-      description: Domains named on the issue's attribution path.
+      description: The domains named on the issue's attribution path.
       type: string
     - contextPath: GIBASM.IssueIOC.certificates
-      description: Certificate hashes named on the issue's attribution path.
+      description: The certificate hashes named on the issue's attribution path.
       type: string
   - name: gibasm-list-assets
     arguments:
@@ -1714,112 +1714,112 @@ script:
     description: List ASM assets for one or more companies with optional type, status, discovery and health filters.
     outputs:
     - contextPath: GIBASM.Asset.id
-      description: Asset ID.
+      description: The asset ID.
       type: string
     - contextPath: GIBASM.Asset.short_id
       description: The first eight characters of the asset ID, which the built-in incident name ends with.
       type: string
     - contextPath: GIBASM.Asset.title
-      description: Rendered incident title for the asset.
+      description: The rendered incident title for the asset.
       type: string
     - contextPath: GIBASM.Asset.occurred
-      description: Timestamp the incident is dated by.
+      description: The timestamp the incident is dated by.
       type: date
     - contextPath: GIBASM.Asset.asset
-      description: Asset value (domain, IP, IP range, certificate hash, URL).
+      description: The asset value (domain, IP, IP range, certificate hash, URL).
       type: string
     - contextPath: GIBASM.Asset.type
-      description: Asset type.
+      description: The asset type.
       type: string
     - contextPath: GIBASM.Asset.status
-      description: Asset confirmation status.
+      description: The asset confirmation status.
       type: string
     - contextPath: GIBASM.Asset.has_issues
       description: Whether ASM has open findings on the asset.
       type: boolean
     - contextPath: GIBASM.Asset.has_issues_label
-      description: Raw health label returned by ASM.
+      description: The raw health label returned by ASM.
       type: string
     - contextPath: GIBASM.Asset.score
-      description: Group-IB attribution score of the asset.
+      description: The Group-IB attribution score of the asset.
       type: number
     - contextPath: GIBASM.Asset.company_id
-      description: Owning company ID.
+      description: The owning company ID.
       type: string
     - contextPath: GIBASM.Asset.detection_date
-      description: When the asset was first attributed.
+      description: The time the asset was first attributed.
       type: date
     - contextPath: GIBASM.Asset.last_seen
-      description: When the asset was last observed; on a look-alike domain, the time of the latest scan, which stamps every look-alike domain it covers.
+      description: The time the asset was last observed; on a look-alike domain, the time of the latest scan, which stamps every look-alike domain it covers.
       type: date
     - contextPath: GIBASM.Asset.last_scan
-      description: When the asset was last scanned.
+      description: The time the asset was last scanned.
       type: date
     - contextPath: GIBASM.Asset.discover_by
-      description: Discovery source (auto, enrich, manual, cloud, integration).
+      description: The discovery source (auto, enrich, manual, cloud, integration).
       type: string
     - contextPath: GIBASM.Asset.registrar
-      description: Domain registrar.
+      description: The domain registrar.
       type: string
     - contextPath: GIBASM.Asset.registration_date
-      description: Domain registration date.
+      description: The domain registration date.
       type: date
     - contextPath: GIBASM.Asset.expiration_date
-      description: Domain expiration date.
+      description: The domain expiration date.
       type: date
     - contextPath: GIBASM.Asset.owner
-      description: Registered owner; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`.
+      description: The registered owner; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`.
       type: string
     - contextPath: GIBASM.Asset.email
-      description: Registration contact email; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`.
+      description: The registration contact email; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`.
       type: string
     - contextPath: GIBASM.Asset.redirecting
       description: The `redirecting` value ASM reports for the asset.
       type: string
     - contextPath: GIBASM.Asset.tags
-      description: Tags attached to the asset.
+      description: The tags attached to the asset.
       type: string
     - contextPath: GIBASM.Asset.alert_tags
       description: The asset's tags as one comma-separated text; empty when the asset has none.
       type: string
     - contextPath: GIBASM.Asset.graph_path.name
-      description: Node value on the attribution path.
+      description: The node value on the attribution path.
       type: string
     - contextPath: GIBASM.Asset.graph_path.type
-      description: Node type on the attribution path.
+      description: The node type on the attribution path.
       type: string
     - contextPath: GIBASM.Asset.certificate_common_name
-      description: Common name of a certificate asset.
+      description: The common name of a certificate asset.
       type: string
     - contextPath: GIBASM.Asset.certificate_issuer
-      description: Issuer of a certificate asset.
+      description: The issuer of a certificate asset.
       type: string
     - contextPath: GIBASM.Asset.certificate_valid_from
-      description: Start of a certificate asset's validity window.
+      description: The start of a certificate asset's validity window.
       type: date
     - contextPath: GIBASM.Asset.certificate_valid_till
-      description: End of a certificate asset's validity window.
+      description: The end of a certificate asset's validity window.
       type: date
     - contextPath: GIBASM.Asset.software_name
-      description: Product name of an exposed software asset.
+      description: The product name of an exposed software asset.
       type: string
     - contextPath: GIBASM.Asset.software_version
-      description: Version of an exposed software asset.
+      description: The version of an exposed software asset.
       type: string
     - contextPath: GIBASM.Asset.software_type
-      description: Product category of an exposed software asset.
+      description: The product category of an exposed software asset.
       type: string
     - contextPath: GIBASM.Asset.software_port
-      description: Port the software asset was observed on.
+      description: The port the software asset was observed on.
       type: string
     - contextPath: GIBASM.Asset.software_vulnerabilities
-      description: Vulnerabilities Group-IB attributes to the software asset.
+      description: The vulnerabilities Group-IB attributes to the software asset.
       type: string
     - contextPath: GIBASM.Asset.cves
-      description: CVE IDs Group-IB attributes to a software asset, as `CVE-YYYY-NNNN`.
+      description: The CVE IDs Group-IB attributes to a software asset, as `CVE-YYYY-NNNN`.
       type: string
     - contextPath: GIBASM.Asset.asset_category
-      description: What the asset is, for example `Domain asset`, `Software asset` or `Look-alike domain`.
+      description: The kind of asset, for example `Domain asset`, `Software asset` or `Look-alike domain`.
       type: string
     - contextPath: GIBASM.Asset.asset_label
       description: The asset as the built-in incident name shows it, a certificate by its common name followed by its value, any other asset by its value.
@@ -1837,28 +1837,28 @@ script:
       description: The asset when it is an IP address.
       type: string
     - contextPath: GIBASM.Asset.summary
-      description: 'A plain-text summary of the asset: what was discovered, its status and health, and the attributes of its type. A fetched incident shows it as its details.'
+      description: 'The plain-text summary of the asset: what was discovered, its status and health, and the attributes of its type. A fetched incident shows it as its details.'
       type: string
     - contextPath: GIBASM.Asset.login_form_domain
-      description: Domain hosting a login-form asset.
+      description: The domain hosting a login-form asset.
       type: string
     - contextPath: GIBASM.Asset.login_form_software
-      description: Software behind a login-form asset.
+      description: The software behind a login-form asset.
       type: string
     - contextPath: GIBASM.Asset.is_cloud
       description: Whether the asset lives in a cloud provider.
       type: boolean
     - contextPath: GIBASM.Asset.asn
-      description: Autonomous system of an IP or IP-range asset.
+      description: The autonomous system of an IP or IP-range asset.
       type: string
     - contextPath: GIBASM.Asset.netname
-      description: Network name of an IP or IP-range asset.
+      description: The network name of an IP or IP-range asset.
       type: string
     - contextPath: GIBASM.Asset.location
-      description: Geographic location of an IP or IP-range asset.
+      description: The geographic location of an IP or IP-range asset.
       type: string
     - contextPath: GIBASM.Asset.ports
-      description: Open ports observed on an IP or IP-range asset.
+      description: The open ports observed on an IP or IP-range asset.
       type: string
     - contextPath: GIBASM.Asset.shared_hosting
       description: Whether an IP asset sits on shared hosting.
@@ -1870,73 +1870,73 @@ script:
       description: The company domain a look-alike domain imitates.
       type: string
     - contextPath: GIBASM.Asset.typosquat_http_status
-      description: HTTP status the look-alike domain answered with; 0 when it did not answer.
+      description: The HTTP status the look-alike domain answered with; 0 when it did not answer.
       type: number
     - contextPath: GIBASM.Asset.typosquat_redirect
-      description: Where the look-alike domain redirects.
+      description: The address the look-alike domain redirects to.
       type: string
     - contextPath: GIBASM.Asset.typosquat_mx
-      description: Mail exchanger of the look-alike domain, when it can receive mail.
+      description: The mail exchanger of the look-alike domain, when it can receive mail.
       type: string
     - contextPath: GIBASM.Asset.typosquat_threats
-      description: Threats ASM attributes to the look-alike domain.
+      description: The threats ASM attributes to the look-alike domain.
       type: string
     - contextPath: GIBASM.Asset.typosquat_owner
-      description: Registrant of the look-alike domain; `[masked]` when it names someone and `Mask registrant data` selects `Look-alike domains`, as it does by default.
+      description: The registrant of the look-alike domain; `[masked]` when it names someone and `Mask registrant data` selects `Look-alike domains`, as it does by default.
       type: string
     - contextPath: GIBASM.Asset.ioc_certificates
-      description: Certificate hashes on the asset's attribution path.
+      description: The certificate hashes on the asset's attribution path.
       type: string
     - contextPath: GIBASM.Asset.portal_link
-      description: Direct link to the asset in the ASM portal.
+      description: The direct link to the asset in the ASM portal.
       type: string
     - contextPath: GIBASM.Asset.severity_label
-      description: Asset health as a severity token - `clean`, the level of the worst open finding (`low`, `medium`, `high` or `critical`), or `has issues` when the record names no level.
+      description: The asset health as a severity token - `clean`, the level of the worst open finding (`low`, `medium`, `high` or `critical`), or `has issues` when the record names no level.
       type: string
     - contextPath: GIBASM.Asset.severity_xsoar
-      description: Cortex incident severity (0..4), following the `Asset incident severity` setting, and for a look-alike domain the `Look-alike domain severity` setting.
+      description: The Cortex incident severity (0..4), following the `Asset incident severity` setting, and for a look-alike domain the `Look-alike domain severity` setting.
       type: number
     - contextPath: GIBASM.Asset.client_id
-      description: ID of the client the owning company belongs to.
+      description: The ID of the client the owning company belongs to.
       type: string
     - contextPath: GIBASM.Asset.company_name
-      description: Owning company name.
+      description: The owning company name.
       type: string
     - contextPath: GIBASM.Asset.company_website
-      description: Owning company website.
+      description: The owning company website.
       type: string
     - contextPath: GIBASM.Asset.cloud_info
-      description: Cloud provider details of the asset, as served.
+      description: The cloud provider details of the asset, as served.
       type: unknown
     - contextPath: GIBASM.Asset.software_location
-      description: Where a software asset was found; empty on any other asset type.
+      description: The location where a software asset was found; empty on any other asset type.
       type: string
     - contextPath: GIBASM.Asset.ioc_ips
-      description: IPs and IP ranges on the asset's attribution path.
+      description: The IPs and IP ranges on the asset's attribution path.
       type: string
     - contextPath: GIBASM.Asset.ioc_domains
-      description: Domains on the asset's attribution path.
+      description: The domains on the asset's attribution path.
       type: string
     - contextPath: GIBASM.Asset.evidence
       description: The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; the registrant data `Mask registrant data` selects is masked.
       type: string
     - contextPath: GIBASM.Asset.gibType
-      description: Collection the record came from (`assets/updated`); the classifier routes on it.
+      description: The collection the record came from (`assets/updated`); the classifier routes on it.
       type: string
     - contextPath: GIBASM.Paging.collection
-      description: Collection the page came from.
+      description: The collection the page came from.
       type: string
     - contextPath: GIBASM.Paging.company_id
-      description: Company the page came from.
+      description: The company the page came from.
       type: string
     - contextPath: GIBASM.Paging.seqUpdate
-      description: Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
+      description: The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
       type: number
     - contextPath: GIBASM.Paging.returned
-      description: Records on this page.
+      description: The records on this page.
       type: number
     - contextPath: GIBASM.Paging.total
-      description: Records matching the filters, as the server counts them.
+      description: The records matching the filters, as the server counts them.
       type: number
   - name: gibasm-get-company-assets
     arguments:
@@ -1946,22 +1946,22 @@ script:
     description: Return the configured attack-surface scope of a company - the confirmed and excluded domains and IPs.
     outputs:
     - contextPath: GIBASM.CompanyScope.company_id
-      description: Company ID.
+      description: The company ID.
       type: string
     - contextPath: GIBASM.CompanyScope.name
-      description: Company name as returned by the scope endpoint.
+      description: The company name as returned by the scope endpoint.
       type: string
     - contextPath: GIBASM.CompanyScope.confirmed_domain
-      description: Domains explicitly confirmed as in-scope.
+      description: The domains explicitly confirmed as in-scope.
       type: string
     - contextPath: GIBASM.CompanyScope.excluded_domain
-      description: Domains explicitly excluded from the surface.
+      description: The domains explicitly excluded from the surface.
       type: string
     - contextPath: GIBASM.CompanyScope.confirmed_ip
-      description: IPs explicitly confirmed as in-scope.
+      description: The IPs explicitly confirmed as in-scope.
       type: string
     - contextPath: GIBASM.CompanyScope.excluded_ip
-      description: IPs explicitly excluded from the surface.
+      description: The IPs explicitly excluded from the surface.
       type: string
   - name: gibasm-change-asset-status
     execution: true
@@ -2001,16 +2001,16 @@ script:
     description: Change the status of one or more ASM assets. Each asset goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no asset took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The ASM license counts a domain or an IP address in status `new` or `confirmed`, and a company whose `use_only_confirmed_assets` is on counts only its confirmed assets, as Group-IB documents it. Setting `confirmed` therefore brings an excluded asset into the count in any company, and a `new` one in such a company; setting `new` brings an excluded asset into the count in a company that counts new assets. The command cannot read the asset's status or the company's setting first. A refusal that reads "You don't have an access to this asset" names the company's lists as the other way to the status; `use_company_lists` takes it for one domain or IP address asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to set `new` or `confirmed`; `false`, which excludes the asset, needs none.
     outputs:
     - contextPath: GIBASM.AssetStatusChange.id
-      description: ID of the asset the row is for.
+      description: The ID of the asset the row is for.
       type: string
     - contextPath: GIBASM.AssetStatusChange.status
-      description: Status sent to ASM, in lowercase.
+      description: The status sent to ASM, in lowercase.
       type: string
     - contextPath: GIBASM.AssetStatusChange.outcome
-      description: '`written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404; `failed` for any other failure, such as a server error or a timeout.'
+      description: 'The outcome: `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404; `failed` for any other failure, such as a server error or a timeout.'
       type: string
     - contextPath: GIBASM.AssetStatusChange.reason
-      description: Why ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`, unless `use_company_lists` set the status through a list, which the reason then says. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID.
+      description: The reason ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`, unless `use_company_lists` set the status through a list, which the reason then says. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID.
       type: string
   - name: gibasm-add-assets
     execution: true
@@ -2036,13 +2036,13 @@ script:
     description: Add domains and IPs to a Group-IB ASM company's confirmed or excluded list. A domain or IP that has no domain or IP address asset in ASM becomes a permanent one with the discovery source `manual`; one that has such an asset keeps it, and the list sets that asset's status, as Group-IB documents it. `gibasm-remove-assets` takes an entry off the list but deletes no asset. A confirmed domain or IP counts toward the ASM license, as a new one does unless the company counts only its confirmed assets; an excluded one does not. **Affects license quota.** Requires `acknowledge_license_impact=true` to confirm a domain or IP. Never add a look-alike domain to either list; ASM holds it as a look-alike domain, not as a domain asset, so the list creates a second, permanent asset of someone else's domain and leaves the look-alike domain as it is.
     outputs:
     - contextPath: GIBASM.AssetMutation.company_id
-      description: Company ID the mutation applied to.
+      description: The company ID the mutation applied to.
       type: string
     - contextPath: GIBASM.AssetMutation.operation
-      description: Mutation performed (`add`).
+      description: The mutation performed (`add`).
       type: string
     - contextPath: GIBASM.AssetMutation.response.status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-remove-assets
     execution: true
@@ -2068,13 +2068,13 @@ script:
     description: Remove domains and IPs from a Group-IB ASM company's confirmed or excluded list. The asset stays in ASM in status `new`, which the license counts unless the company counts only its confirmed assets; ASM has no endpoint that deletes an asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to take a domain or IP off the excluded list.
     outputs:
     - contextPath: GIBASM.AssetMutation.company_id
-      description: Company ID the mutation applied to.
+      description: The company ID the mutation applied to.
       type: string
     - contextPath: GIBASM.AssetMutation.operation
-      description: Mutation performed (`remove`).
+      description: The mutation performed (`remove`).
       type: string
     - contextPath: GIBASM.AssetMutation.response.status
-      description: API acknowledgment status.
+      description: The API acknowledgment status.
       type: string
   - name: gibasm-list-leaks
     arguments:
@@ -2103,73 +2103,73 @@ script:
     description: List the leaked-credential issues of one or more companies with their credential rows. The feed serves the same records `gibasm-list-issues` returns for the Leaked Credentials category, with a narrower filter set.
     outputs:
     - contextPath: GIBASM.Leak.id
-      description: Leak ID, the ID of the leaked-credential issue.
+      description: The leak ID, the ID of the leaked-credential issue.
       type: string
     - contextPath: GIBASM.Leak.short_id
       description: The first eight characters of the leak ID, which the built-in incident name ends with.
       type: string
     - contextPath: GIBASM.Leak.title
-      description: Rendered incident title for the leak.
+      description: The rendered incident title for the leak.
       type: string
     - contextPath: GIBASM.Leak.occurred
-      description: Timestamp the incident is dated by.
+      description: The timestamp the incident is dated by.
       type: date
     - contextPath: GIBASM.Leak.status
-      description: Leak status.
+      description: The leak status.
       type: string
     - contextPath: GIBASM.Leak.severity_label
-      description: Severity of the leak as a bare token, `low`, `medium`, `high` or `critical`.
+      description: The severity of the leak as a bare token, `low`, `medium`, `high` or `critical`.
       type: string
     - contextPath: GIBASM.Leak.severity_xsoar
-      description: Cortex incident severity (0..4).
+      description: The Cortex incident severity (0..4).
       type: number
     - contextPath: GIBASM.Leak.asset
-      description: Affected asset.
+      description: The affected asset.
       type: string
     - contextPath: GIBASM.Leak.leak_type
-      description: Leak source types, sorted and joined with commas.
+      description: The leak source types, sorted and joined with commas.
       type: string
     - contextPath: GIBASM.Leak.count
-      description: Number of credential rows on the leak.
+      description: The number of credential rows on the leak.
       type: number
     - contextPath: GIBASM.Leak.leaks_not_copied
-      description: Number of credential rows of the leak that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
+      description: The number of credential rows of the leak that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies.
       type: number
     - contextPath: GIBASM.Leak.count_text
       description: The credential rows as the built-in incident name counts them, `1 account` or `427 accounts`; empty when the record states no count.
       type: string
     - contextPath: GIBASM.Leak.leaks.domain
-      description: Service a leaked credential row was for.
+      description: The service a leaked credential row was for.
       type: string
     - contextPath: GIBASM.Leak.leaks.login
-      description: Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
+      description: The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Leak.leaks.password
-      description: Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
+      description: The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Leak.leaks.date
-      description: Date the credential row was observed.
+      description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Leak.leak_logins
-      description: Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Leak.leak_domains
-      description: Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Leak.category
-      description: Leak category.
+      description: The leak category.
       type: string
     - contextPath: GIBASM.Leak.reason
-      description: Why ASM raised the leak.
+      description: The reason ASM raised the leak.
       type: string
     - contextPath: GIBASM.Leak.mitre
-      description: MITRE ATT&CK techniques rendered as `Txxxx - Name`.
+      description: The MITRE ATT&CK techniques rendered as `Txxxx - Name`.
       type: string
     - contextPath: GIBASM.Leak.mitre_technique_ids
-      description: IDs of the MITRE ATT&CK techniques of the leak.
+      description: The IDs of the MITRE ATT&CK techniques of the leak.
       type: string
     - contextPath: GIBASM.Leak.mitre_technique_names
-      description: Names of the MITRE ATT&CK techniques of the leak.
+      description: The names of the MITRE ATT&CK techniques of the leak.
       type: string
     - contextPath: GIBASM.Leak.asset_domains
       description: The asset when it is a domain name. The services the credential rows name are in `leak_domains`.
@@ -2178,97 +2178,97 @@ script:
       description: The asset when it is an IP address.
       type: string
     - contextPath: GIBASM.Leak.summary
-      description: A plain-text summary of the leak and its credential rows as **Leaked credential rows**, or a stricter `leak_records`, discloses them. A fetched incident shows it as its details.
+      description: The plain-text summary of the leak and its credential rows as **Leaked credential rows**, or a stricter `leak_records`, discloses them. A fetched incident shows it as its details.
       type: string
     - contextPath: GIBASM.Leak.first_seen
-      description: First-seen timestamp.
+      description: The first-seen timestamp.
       type: date
     - contextPath: GIBASM.Leak.last_seen
-      description: Last-seen timestamp.
+      description: The last-seen timestamp.
       type: date
     - contextPath: GIBASM.Leak.portal_link
-      description: Direct link to the leak in the ASM portal.
+      description: The direct link to the leak in the ASM portal.
       type: string
     - contextPath: GIBASM.Leak.type
-      description: Leak type (the ASM check that produced it).
+      description: The leak type (the ASM check that produced it).
       type: string
     - contextPath: GIBASM.Leak.description
-      description: Generic description of the check behind the leak.
+      description: The generic description of the check behind the leak.
       type: string
     - contextPath: GIBASM.Leak.context
-      description: Generic explanation of the check behind the leak.
+      description: The generic explanation of the check behind the leak.
       type: string
     - contextPath: GIBASM.Leak.leak_name
-      description: Breach or dump the leak comes from.
+      description: The breach or dump the leak comes from.
       type: string
     - contextPath: GIBASM.Leak.leaks.leak_name
-      description: Breach or dump the credential row comes from.
+      description: The breach or dump the credential row comes from.
       type: string
     - contextPath: GIBASM.Leak.asset_id
-      description: Affected asset ID.
+      description: The affected asset ID.
       type: string
     - contextPath: GIBASM.Leak.asset_discovered
-      description: Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
+      description: The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`).
       type: string
     - contextPath: GIBASM.Leak.asset_status
-      description: Confirmation status of the affected asset (`new`, `false`, `confirmed`).
+      description: The confirmation status of the affected asset (`new`, `false`, `confirmed`).
       type: string
     - contextPath: GIBASM.Leak.company_id
-      description: Owning company ID.
+      description: The owning company ID.
       type: string
     - contextPath: GIBASM.Leak.company_name
-      description: Owning company name.
+      description: The owning company name.
       type: string
     - contextPath: GIBASM.Leak.company_website
-      description: Owning company website.
+      description: The owning company website.
       type: string
     - contextPath: GIBASM.Leak.scanner_first_seen
-      description: First scanner observation of the underlying finding.
+      description: The first scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Leak.leak_date
       description: The UTC day of the leak as `YYYY-MM-DD`, from the first scanner observation or, without one, the first-seen date of the record; empty without either.
       type: string
     - contextPath: GIBASM.Leak.scanner_last_seen
-      description: Last scanner observation of the underlying finding.
+      description: The last scanner observation of the underlying finding.
       type: date
     - contextPath: GIBASM.Leak.graph_path.name
-      description: Node value on the attribution path.
+      description: The node value on the attribution path.
       type: string
     - contextPath: GIBASM.Leak.graph_path.type
-      description: Node type on the attribution path.
+      description: The node type on the attribution path.
       type: string
     - contextPath: GIBASM.Leak.ioc_ips
-      description: IPs and IP ranges on the leak's attribution path.
+      description: The IPs and IP ranges on the leak's attribution path.
       type: string
     - contextPath: GIBASM.Leak.ioc_domains
-      description: Domains on the leak's attribution path.
+      description: The domains on the leak's attribution path.
       type: string
     - contextPath: GIBASM.Leak.ioc_certificates
-      description: Certificate hashes on the leak's attribution path.
+      description: The certificate hashes on the leak's attribution path.
       type: string
     - contextPath: GIBASM.Leak.evidence
       description: The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**.
       type: string
     - contextPath: GIBASM.Leak.gibType
-      description: Collection the record came from (`leaks/updated`); the classifier routes on it.
+      description: The collection the record came from (`leaks/updated`); the classifier routes on it.
       type: string
     - contextPath: GIBASM.Leak.addition_info
-      description: Type-dependent details of the leak as served, for example `Leak Name` and `Count` of a massive leak.
+      description: The type-dependent details of the leak as served, for example `Leak Name` and `Count` of a massive leak.
       type: unknown
     - contextPath: GIBASM.Paging.collection
-      description: Collection the page came from.
+      description: The collection the page came from.
       type: string
     - contextPath: GIBASM.Paging.company_id
-      description: Company the page came from.
+      description: The company the page came from.
       type: string
     - contextPath: GIBASM.Paging.seqUpdate
-      description: Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
+      description: The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward.
       type: number
     - contextPath: GIBASM.Paging.returned
-      description: Records on this page.
+      description: The records on this page.
       type: number
     - contextPath: GIBASM.Paging.total
-      description: Records matching the filters, as the server counts them.
+      description: The records matching the filters, as the server counts them.
       type: number
   - name: gibasm-get-dashboard-scores
     arguments:
@@ -2293,10 +2293,10 @@ script:
     description: Return the ASM security score, its trend, issue counters and per-category scores for a company over a window. Counts are for the window, not the whole attack surface. Scores run from 0 to 10, the lower the worse. Feeds the **GIB ASM Security Score** widget of the pack dashboard.
     outputs:
     - contextPath: GIBASM.DashboardScore.company_id
-      description: Company ID.
+      description: The company ID.
       type: string
     - contextPath: GIBASM.DashboardScore.current_score
-      description: Overall score of the last report in the window; empty when the company has no report.
+      description: The overall score of the last report in the window; empty when the company has no report.
       type: number
     - contextPath: GIBASM.DashboardScore.previous_score
       description: The previous score ASM reports beside the current one; it follows the end of the window, not its start. Empty when there is none.
@@ -2305,67 +2305,67 @@ script:
       description: The current score minus the previous score; empty when there is none.
       type: number
     - contextPath: GIBASM.DashboardScore.score_trend
-      description: Trend direction from the change ASM reports (`improving`, `declining`, `stable`); empty when ASM reports no change figure.
+      description: The trend direction from the change ASM reports (`improving`, `declining`, `stable`); empty when ASM reports no change figure.
       type: string
     - contextPath: GIBASM.DashboardScore.counters.new_assets
-      description: Assets first detected in the window, except software assets, look-alike domains and assets in status `false`.
+      description: The assets first detected in the window, except software assets, look-alike domains and assets in status `false`.
       type: number
     - contextPath: GIBASM.DashboardScore.counters.new_issues
-      description: Newly detected issues in the window.
+      description: The newly detected issues in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.counters.resolved_issues
-      description: Solved issues whose first-seen to last-seen span overlaps the window.
+      description: The solved issues whose first-seen to last-seen span overlaps the window.
       type: number
     - contextPath: GIBASM.DashboardScore.counters.ignored_issues
-      description: Issues in status `ignored` in the window.
+      description: The issues in status `ignored` in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.severity.critical
-      description: Detected critical issues in the window.
+      description: The detected critical issues in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.severity.high
-      description: Detected high-severity issues in the window.
+      description: The detected high-severity issues in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.severity.medium
-      description: Detected medium-severity issues in the window.
+      description: The detected medium-severity issues in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.severity.low
-      description: Detected low-severity issues in the window.
+      description: The detected low-severity issues in the window.
       type: number
     - contextPath: GIBASM.DashboardScore.categories
-      description: Last score per ASM category.
+      description: The last score per ASM category.
       type: unknown
     - contextPath: GIBASM.DashboardScore.lowest_scoring_category
-      description: Category with the lowest last score, the one that needs the most attention; empty when no category has a score.
+      description: The category with the lowest last score, the one that needs the most attention; empty when no category has a score.
       type: string
     - contextPath: GIBASM.DashboardScore.top_confirmed_assets
-      description: Confirmed assets that carry issues, each with its issue count; the same for any window.
+      description: The confirmed assets that carry issues, each with its issue count; the same for any window.
       type: unknown
     - contextPath: GIBASM.DashboardScore.industry_score
-      description: Industry benchmark score, when ASM reports one.
+      description: The industry benchmark score, when ASM reports one.
       type: unknown
     - contextPath: GIBASM.DashboardScore.category_checks.name
-      description: ASM category.
+      description: The ASM category.
       type: string
     - contextPath: GIBASM.DashboardScore.category_checks.last_score
-      description: Last score of the category.
+      description: The last score of the category.
       type: number
     - contextPath: GIBASM.DashboardScore.category_checks.new
-      description: Detected issues of the category first seen in the window, by severity (`crit`, `high`, `medium`, `low`).
+      description: The detected issues of the category first seen in the window, by severity (`crit`, `high`, `medium`, `low`).
       type: unknown
     - contextPath: GIBASM.DashboardScore.category_checks.total
-      description: Detected issues of the category whose first-seen to last-seen span overlaps the window, by severity (`crit`, `high`, `medium`, `low`).
+      description: The detected issues of the category whose first-seen to last-seen span overlaps the window, by severity (`crit`, `high`, `medium`, `low`).
       type: unknown
     - contextPath: GIBASM.DashboardScore.graph
-      description: Score time series, one point per report in the window.
+      description: The score time series, one point per report in the window.
       type: unknown
     - contextPath: GIBASM.DashboardScore.retrieved_at
-      description: When ASM gave these scores (UTC).
+      description: The time ASM gave these scores (UTC).
       type: date
     - contextPath: GIBASM.DashboardScore.from_cache
-      description: True when the scores are ones the instance kept from an earlier request (`max_age`, `cache_only`), false when ASM gave them to this call.
+      description: Whether the scores are ones the instance kept from an earlier request (`max_age`, `cache_only`); false when ASM gave them to this call.
       type: boolean
     - contextPath: GIBASM.DashboardScore.refresh_error
-      description: Why the last request to ASM failed, when kept scores are returned in place of a new answer; empty otherwise.
+      description: The reason the last request to ASM failed, when kept scores are returned in place of a new answer; empty otherwise.
       type: string
   - name: gibasm-refresh-dashboard-scores
     arguments:
@@ -2385,19 +2385,19 @@ script:
     description: Ask Group-IB ASM for the dashboard scores of several companies within a time budget, asking last for the companies ASM failed for, and keep them for `gibasm-get-dashboard-scores` and the GIB ASM Security Score widget. On Cortex XSOAR, a recurring job that runs the Group-IB ASM - Refresh Security Scores playbook calls it, so the widget shows scores obtained outside the dashboard. Each request, the company list included, is paced by **Delay between API requests (seconds)**.
     outputs:
     - contextPath: GIBASM.DashboardScoreRefresh.company_id
-      description: Company ID.
+      description: The company ID.
       type: string
     - contextPath: GIBASM.DashboardScoreRefresh.company_name
-      description: Company name, for a company the refresh discovered.
+      description: The company name, for a company the refresh discovered.
       type: string
     - contextPath: GIBASM.DashboardScoreRefresh.outcome
-      description: What the refresh did for the company - `refreshed` (ASM answered), `failed` (ASM did not), `held` (its last request is younger than `max_age`) or `deferred` (the time budget was spent; the next run asks for it before the companies this run asked, or, if its last request failed, before those that failed in this run).
+      description: The outcome of the refresh for the company - `refreshed` (ASM answered), `failed` (ASM did not), `held` (its last request is younger than `max_age`) or `deferred` (the time budget was spent; the next run asks for it before the companies this run asked, or, if its last request failed, before those that failed in this run).
       type: string
     - contextPath: GIBASM.DashboardScoreRefresh.retrieved_at
-      description: When ASM gave the scores the refresh obtained (UTC).
+      description: The time ASM gave the scores the refresh obtained (UTC).
       type: date
     - contextPath: GIBASM.DashboardScoreRefresh.reason
-      description: Why the company was not refreshed - the failure, or what held or deferred it - on one line without HTML tags, at most 500 characters.
+      description: The reason the company was not refreshed - the failure, or what held or deferred it - on one line without HTML tags, at most 500 characters.
       type: string
   - name: gibasm-get-last-report
     arguments:
@@ -2409,112 +2409,112 @@ script:
     description: Return the most recent ASM scan report for a company. The context holds the full API record; the declared outputs are a subset.
     outputs:
     - contextPath: GIBASM.Report.score
-      description: Overall report score.
+      description: The overall report score.
       type: number
     - contextPath: GIBASM.Report.scanDate
-      description: When the scan behind the report ran.
+      description: The time the scan behind the report ran.
       type: date
     - contextPath: GIBASM.Report.rootIndicators
-      description: Root indicators the surface was seeded from.
+      description: The root indicators the surface was seeded from.
       type: string
     - contextPath: GIBASM.Report.detailedList.type
-      description: Check category.
+      description: The check category.
       type: string
     - contextPath: GIBASM.Report.detailedList.actual_score
-      description: Score of the check category.
+      description: The score of the check category.
       type: number
     - contextPath: GIBASM.Report.detailedList.critical
-      description: Critical findings in the category.
+      description: The critical findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.high
-      description: High-severity findings in the category.
+      description: The high-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.medium
-      description: Medium-severity findings in the category.
+      description: The medium-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.low
-      description: Low-severity findings in the category.
+      description: The low-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.id
-      description: Report ID.
+      description: The report ID.
       type: string
     - contextPath: GIBASM.Report.companyId
-      description: Company the report belongs to.
+      description: The company the report belongs to.
       type: string
     - contextPath: GIBASM.Report.detailedList.passed
-      description: Passed checks in the category.
+      description: The passed checks in the category.
       type: number
     - contextPath: GIBASM.Report.totalChecks.passed
-      description: Passed checks across all categories.
+      description: The passed checks across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.critical
-      description: Critical findings across all categories.
+      description: The critical findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.high
-      description: High-severity findings across all categories.
+      description: The high-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.medium
-      description: Medium-severity findings across all categories.
+      description: The medium-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.low
-      description: Low-severity findings across all categories.
+      description: The low-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.footprint.dom_count
-      description: Domains scanned in the scan behind the report.
+      description: The domains scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.footprint.ip_count
-      description: IPs scanned in the scan behind the report.
+      description: The IPs scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.footprint.ssl_count
-      description: Certificates scanned in the scan behind the report.
+      description: The certificates scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.graphIndicators
-      description: Hosts, IPs and certificate hashes attributed to the company through the discovery graph.
+      description: The hosts, IPs and certificate hashes attributed to the company through the discovery graph.
       type: string
     - contextPath: GIBASM.Report.additionalIndicators
-      description: Attributed assets outside the discovery graph.
+      description: The attributed assets outside the discovery graph.
       type: string
     - contextPath: GIBASM.Report.newGraph
-      description: Graph indicators newly attributed in this report.
+      description: The graph indicators newly attributed in this report.
       type: string
     - contextPath: GIBASM.Report.newAdditional
-      description: Additional indicators newly attributed in this report.
+      description: The additional indicators newly attributed in this report.
       type: string
     - contextPath: GIBASM.Report.errors.category
-      description: Category of a finding in the report.
+      description: The category of a finding in the report.
       type: string
     - contextPath: GIBASM.Report.errors.type
-      description: ASM check behind the finding.
+      description: The ASM check behind the finding.
       type: string
     - contextPath: GIBASM.Report.errors.status
-      description: Severity label of the finding, for example `High severity`.
+      description: The severity label of the finding, for example `High severity`.
       type: string
     - contextPath: GIBASM.Report.errors.reason
-      description: What the finding is.
+      description: The description of the finding.
       type: string
     - contextPath: GIBASM.Report.errors.asset
-      description: Asset the finding is on.
+      description: The asset the finding is on.
       type: string
     - contextPath: GIBASM.Report.errors.value
-      description: Value the check flagged; usually the asset.
+      description: The value the check flagged; usually the asset.
       type: string
     - contextPath: GIBASM.Report.errors.first_seen
-      description: When the finding was first seen, as served.
+      description: The time the finding was first seen, as served.
       type: string
     - contextPath: GIBASM.Report.errors.last_seen
-      description: When the finding was last seen, as served.
+      description: The time the finding was last seen, as served.
       type: string
     - contextPath: GIBASM.Report.errors.path.name
-      description: Node value on the finding's attribution path.
+      description: The node value on the finding's attribution path.
       type: string
     - contextPath: GIBASM.Report.errors.path.type
-      description: Node type on the finding's attribution path.
+      description: The node type on the finding's attribution path.
       type: string
     - contextPath: GIBASM.Report.errors.path.degree
       description: The node's `degree`, as served - an opaque value, not a distance.
       type: unknown
     - contextPath: GIBASM.Report.errors.path.edge
-      description: Relationship that links the node to its predecessor.
+      description: The relationship that links the node to its predecessor.
       type: string
   - name: gibasm-get-short-report
     arguments:
@@ -2526,13 +2526,13 @@ script:
     description: Return the list of available ASM reports for a company.
     outputs:
     - contextPath: GIBASM.Report.id
-      description: Report ID, to be passed to `gibasm-get-report-by-id`.
+      description: The report ID, to be passed to `gibasm-get-report-by-id`.
       type: string
     - contextPath: GIBASM.Report.timestamp
-      description: Report timestamp (ISO 8601).
+      description: The report timestamp (ISO 8601).
       type: date
     - contextPath: GIBASM.Report.score
-      description: Overall report score.
+      description: The overall report score.
       type: number
   - name: gibasm-get-report-by-id
     arguments:
@@ -2551,121 +2551,121 @@ script:
     description: Return the full content of an ASM report by ID. The context holds the full API record; the declared outputs are a subset. The War Room shows the summary `gibasm-get-last-report` shows - the report ID, the score, the scan date, the root indicators and the checks by category - not the findings.
     outputs:
     - contextPath: GIBASM.Report.score
-      description: Overall report score.
+      description: The overall report score.
       type: number
     - contextPath: GIBASM.Report.scanDate
-      description: When the scan behind the report ran.
+      description: The time the scan behind the report ran.
       type: date
     - contextPath: GIBASM.Report.detailedList.type
-      description: Check category.
+      description: The check category.
       type: string
     - contextPath: GIBASM.Report.rootIndicators
-      description: Root indicators the surface was seeded from.
+      description: The root indicators the surface was seeded from.
       type: string
     - contextPath: GIBASM.Report.detailedList.actual_score
-      description: Score of the check category.
+      description: The score of the check category.
       type: number
     - contextPath: GIBASM.Report.detailedList.critical
-      description: Critical findings in the category.
+      description: The critical findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.high
-      description: High-severity findings in the category.
+      description: The high-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.medium
-      description: Medium-severity findings in the category.
+      description: The medium-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.detailedList.low
-      description: Low-severity findings in the category.
+      description: The low-severity findings in the category.
       type: number
     - contextPath: GIBASM.Report.id
-      description: Report ID.
+      description: The report ID.
       type: string
     - contextPath: GIBASM.Report.companyId
-      description: Company the report belongs to.
+      description: The company the report belongs to.
       type: string
     - contextPath: GIBASM.Report.detailedList.passed
-      description: Passed checks in the category.
+      description: The passed checks in the category.
       type: number
     - contextPath: GIBASM.Report.totalChecks.passed
-      description: Passed checks across all categories.
+      description: The passed checks across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.critical
-      description: Critical findings across all categories.
+      description: The critical findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.high
-      description: High-severity findings across all categories.
+      description: The high-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.medium
-      description: Medium-severity findings across all categories.
+      description: The medium-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.totalChecks.low
-      description: Low-severity findings across all categories.
+      description: The low-severity findings across all categories.
       type: number
     - contextPath: GIBASM.Report.footprint.dom_count
-      description: Domains scanned in the scan behind the report.
+      description: The domains scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.footprint.ip_count
-      description: IPs scanned in the scan behind the report.
+      description: The IPs scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.footprint.ssl_count
-      description: Certificates scanned in the scan behind the report.
+      description: The certificates scanned in the scan behind the report.
       type: number
     - contextPath: GIBASM.Report.graphIndicators
-      description: Hosts, IPs and certificate hashes attributed to the company through the discovery graph.
+      description: The hosts, IPs and certificate hashes attributed to the company through the discovery graph.
       type: string
     - contextPath: GIBASM.Report.additionalIndicators
-      description: Attributed assets outside the discovery graph.
+      description: The attributed assets outside the discovery graph.
       type: string
     - contextPath: GIBASM.Report.newGraph
-      description: Graph indicators newly attributed in this report.
+      description: The graph indicators newly attributed in this report.
       type: string
     - contextPath: GIBASM.Report.newAdditional
-      description: Additional indicators newly attributed in this report.
+      description: The additional indicators newly attributed in this report.
       type: string
     - contextPath: GIBASM.Report.errors.category
-      description: Category of a finding in the report.
+      description: The category of a finding in the report.
       type: string
     - contextPath: GIBASM.Report.errors.type
-      description: ASM check behind the finding.
+      description: The ASM check behind the finding.
       type: string
     - contextPath: GIBASM.Report.errors.status
-      description: Severity label of the finding, for example `High severity`.
+      description: The severity label of the finding, for example `High severity`.
       type: string
     - contextPath: GIBASM.Report.errors.reason
-      description: What the finding is.
+      description: The description of the finding.
       type: string
     - contextPath: GIBASM.Report.errors.asset
-      description: Asset the finding is on.
+      description: The asset the finding is on.
       type: string
     - contextPath: GIBASM.Report.errors.value
-      description: Value the check flagged; usually the asset.
+      description: The value the check flagged; usually the asset.
       type: string
     - contextPath: GIBASM.Report.errors.first_seen
-      description: When the finding was first seen, as served.
+      description: The time the finding was first seen, as served.
       type: string
     - contextPath: GIBASM.Report.errors.last_seen
-      description: When the finding was last seen, as served.
+      description: The time the finding was last seen, as served.
       type: string
     - contextPath: GIBASM.Report.errors.path.name
-      description: Node value on the finding's attribution path.
+      description: The node value on the finding's attribution path.
       type: string
     - contextPath: GIBASM.Report.errors.path.type
-      description: Node type on the finding's attribution path.
+      description: The node type on the finding's attribution path.
       type: string
     - contextPath: GIBASM.Report.errors.path.degree
       description: The node's `degree`, as served - an opaque value, not a distance.
       type: unknown
     - contextPath: GIBASM.Report.errors.path.edge
-      description: Relationship that links the node to its predecessor.
+      description: The relationship that links the node to its predecessor.
       type: string
     - contextPath: GIBASM.Report.delivered_as
-      description: Set to `file` when the report was returned as an attachment.
+      description: 'The delivery form: `file` when the report was returned as an attachment.'
       type: string
     - contextPath: File.Name
-      description: Name of the downloaded report file.
+      description: The name of the downloaded report file.
       type: string
     - contextPath: File.EntryID
-      description: War Room entry ID of the downloaded report file.
+      description: The War Room entry ID of the downloaded report file.
       type: string
   - name: gibasm-get-fetch-state
     arguments:
@@ -2675,10 +2675,10 @@ script:
     description: Show where the instance's fetch stands for each company and collection - the newest feed instant read, the walk in progress with ASM's count, when the company's collection was last read, the incidents that read gave and why it failed - with what the fetch's last look at the pre-processing rule found and, when the last fetch failed as a whole, when and why. The state is the copy the last fetch left, so only an instance that fetches has one. The command adds the company names from ASM and shows the IDs alone when ASM does not list them.
     outputs:
     - contextPath: GIBASM.FetchState.company_id
-      description: Group-IB ASM company ID.
+      description: The Group-IB ASM company ID.
       type: string
     - contextPath: GIBASM.FetchState.company_name
-      description: Name of the company, when ASM lists it among the active companies.
+      description: The name of the company, when ASM lists it among the active companies.
       type: string
     - contextPath: GIBASM.FetchState.collection
       description: The collection the row is for - `issues/updated`, `assets/updated` or `leaks/updated`.
@@ -2690,28 +2690,28 @@ script:
       description: The walk of the company's collection - `not started` before its first read, `in progress` while a walk spans several fetches, `complete` otherwise.
       type: string
     - contextPath: GIBASM.FetchState.walk_from
-      description: Start of the window the walk in progress reads.
+      description: The start of the window the walk in progress reads.
       type: date
     - contextPath: GIBASM.FetchState.walk_records_read
-      description: Records the walk in progress has read, by ASM's count on its last page.
+      description: The records the walk in progress has read, by ASM's count on its last page.
       type: number
     - contextPath: GIBASM.FetchState.walk_records_total
-      description: Records in the window of the walk in progress, by ASM's count on its last page.
+      description: The records in the window of the walk in progress, by ASM's count on its last page.
       type: number
     - contextPath: GIBASM.FetchState.walk_requests
-      description: Pages the walk in progress has read.
+      description: The pages the walk in progress has read.
       type: number
     - contextPath: GIBASM.FetchState.last_full_walk
-      description: When the last full re-walk of the company's collection ended.
+      description: The time the last full re-walk of the company's collection ended.
       type: date
     - contextPath: GIBASM.FetchState.last_read
-      description: When a fetch last read the company's collection.
+      description: The time a fetch last read the company's collection.
       type: date
     - contextPath: GIBASM.FetchState.last_incidents
-      description: Incidents that fetch gave for the company's collection.
+      description: The incidents that fetch gave for the company's collection.
       type: number
     - contextPath: GIBASM.FetchState.last_failure
-      description: Why that fetch's read failed; empty when it did not.
+      description: The reason that fetch's read failed; empty when it did not.
       type: string
   - name: gibasm-check-preprocessing-rule
     arguments: []

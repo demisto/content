@@ -460,7 +460,7 @@ def test_the_result_lists_every_indicator_and_opts_out_of_extraction(mocker):
 
 
 def test_the_yaml_declares_the_argument_and_every_output_key():
-    with open(os.path.join(HERE, "GIBASMCreateIndicators.yml")) as handle:
+    with open(os.path.join(HERE, "GIBASMCreateIndicators.yml"), encoding="utf-8") as handle:
         spec = yaml.safe_load(handle)
     assert [argument["name"] for argument in spec["args"]] == ["indicator_data"]
     assert {output["contextPath"] for output in spec["outputs"]} == {

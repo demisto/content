@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from traceback import format_exc
 from typing import Any, Self
 
 import demistomock as demisto  # noqa: F401
@@ -448,9 +449,10 @@ def main() -> None:
         integration = AsmIntegration()
         selection = integration.resolve_companies(args)
         scores = integration.read_scores(selection, budget, settings.max_age)
-        demisto.results(ScoreWidget(scores, selection.left_out).entry())
+        return_results(ScoreWidget(scores, selection.left_out).entry())
     except Exception as exc:  # noqa: BLE001 - the widget boundary
-        return_error(f"GIBASMDashboardWidget failed: {exc}")
+        demisto.debug(format_exc())
+        return_error(f"GIBASMDashboardWidget failed: {exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

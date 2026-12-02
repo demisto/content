@@ -76,7 +76,7 @@ SECONDS_IN_AN_HOUR = 3600
 
 
 def load_fixture(name):
-    with open(f"{REALPATH}/test_data/{name}") as handle:
+    with open(f"{REALPATH}/test_data/{name}", encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -5890,7 +5890,7 @@ def test_create_client_needs_the_partner_the_api_requires(provisioning_commands,
 
 def _integration_calls():
     """Every call in the integration's source, as (callee, node) pairs."""
-    with open(os.path.join(REALPATH, "GroupIBAttackSurfaceManagement.py")) as handle:
+    with open(os.path.join(REALPATH, "GroupIBAttackSurfaceManagement.py"), encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
     return [(ast.unparse(node.func), node) for node in ast.walk(tree) if isinstance(node, ast.Call)]
 
@@ -6408,7 +6408,7 @@ def test_a_write_that_sets_a_value_reports_a_server_error_as_it_is(client, mocke
 
 
 def _load_pack_json(relative_path):
-    with open(os.path.join(PACK_ROOT, relative_path)) as handle:
+    with open(os.path.join(PACK_ROOT, relative_path), encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -7253,7 +7253,7 @@ def _playbooks():
     playbooks = {}
     for filename in sorted(os.listdir(directory)):
         if filename.endswith(".yml"):
-            with open(os.path.join(directory, filename)) as handle:
+            with open(os.path.join(directory, filename), encoding="utf-8") as handle:
                 playbooks[filename] = yaml.safe_load(handle)
     return playbooks
 
@@ -7386,7 +7386,9 @@ def test_the_leak_playbook_names_both_reasons_an_incident_names_no_account_and_w
     tasks = _playbooks()[_LEAK_RESPONSE]["tasks"]
     question = _task_named(tasks, "Were the leaked accounts disclosed to Cortex?")
     [portal] = tasks[question]["nexttasks"]["#default#"]
-    with open(os.path.join(PACK_ROOT, "Playbooks", "Group-IB_ASM_-_Leaked_Credentials_Response_README.md")) as handle:
+    with open(
+        os.path.join(PACK_ROOT, "Playbooks", "Group-IB_ASM_-_Leaked_Credentials_Response_README.md"), encoding="utf-8"
+    ) as handle:
         first_step = handle.read().split("\n1. ", 1)[1].split("\n2. ", 1)[0]
     for text in (tasks[question]["task"]["description"], tasks[portal]["task"]["description"], first_step):
         flat = " ".join(text.split())
@@ -7881,7 +7883,7 @@ def test_the_triage_playbook_starts_the_standard_remediation_sla_and_takes_its_m
     assert "gibasmremediationsla" not in pack
 
 
-with open(os.path.join(REALPATH, "GroupIBAttackSurfaceManagement.yml")) as _handle:
+with open(os.path.join(REALPATH, "GroupIBAttackSurfaceManagement.yml"), encoding="utf-8") as _handle:
     INTEGRATION_YML_SOURCE = _handle.read()
 INTEGRATION_YML = yaml.safe_load(INTEGRATION_YML_SOURCE)
 YML_PARAMETERS = {parameter["name"]: parameter for parameter in INTEGRATION_YML["configuration"]}
@@ -14095,7 +14097,7 @@ def test_every_playbook_input_is_used_as_demisto_sdk_finds_inputs_in_use():
     """PB118: demisto-sdk reads the inputs a playbook uses with a regex over its text, `inputs.<key>`."""
     directory = os.path.join(PACK_ROOT, "Playbooks")
     for filename, playbook in _playbooks().items():
-        with open(os.path.join(directory, filename)) as handle:
+        with open(os.path.join(directory, filename), encoding="utf-8") as handle:
             text = handle.read()
         used = {
             match.split(".")[1] for match in re.findall(r"inputs\.[-\w ?!():]+", text) if not match.split(".")[1].startswith(" ")
@@ -14487,7 +14489,7 @@ def test_the_issue_triage_says_when_the_status_it_compares_can_fall_behind_asm_a
     """Where incidents are updated a status changed in ASM arrives by the next full re-walk; with one alert per record,
     the default on Cortex XSIAM and Cortex Platform, or with full re-walks off, it never does after the incident is created."""
     playbook = _playbooks()[_ISSUE_TRIAGE]
-    with open(os.path.join(PACK_ROOT, "Playbooks", _ISSUE_TRIAGE.replace(".yml", "_README.md"))) as handle:
+    with open(os.path.join(PACK_ROOT, "Playbooks", _ISSUE_TRIAGE.replace(".yml", "_README.md")), encoding="utf-8") as handle:
         readme = " ".join(handle.read().split())
     for text in (" ".join(playbook["description"].split()), readme):
         for phrase in (
@@ -14543,7 +14545,9 @@ def test_an_asset_status_write_of_a_playbook_acknowledges_the_license_exactly_wh
     tasks = _playbooks()[_ASSET_CONFIRMATION]["tasks"]
     manual = tasks[_task_named(tasks, "Decide on the asset: the reply was neither Confirm nor Reject")]
     assert "`confirmed` with `acknowledge_license_impact=true`" in manual["task"]["description"]
-    with open(os.path.join(PACK_ROOT, "Playbooks", _ASSET_CONFIRMATION.replace(".yml", "_README.md"))) as handle:
+    with open(
+        os.path.join(PACK_ROOT, "Playbooks", _ASSET_CONFIRMATION.replace(".yml", "_README.md")), encoding="utf-8"
+    ) as handle:
         readme = " ".join(handle.read().split())
     assert "The confirmation passes `acknowledge_license_impact=true`, which the command requires for `confirmed`" in readme
     assert "(`confirmed` with `acknowledge_license_impact=true`, or `false`)" in readme
@@ -14610,7 +14614,7 @@ def test_the_issue_triage_advises_false_positive_for_a_wrong_finding_and_says_wh
     """In ASM, `ignored` also cancels later checks relating to the asset."""
     tasks = _playbooks()[_ISSUE_TRIAGE]["tasks"]
     advice = " ".join(tasks[_task_named(tasks, "Analyst review")]["task"]["description"].split())
-    with open(os.path.join(PACK_ROOT, "Playbooks", "Group-IB_ASM_-_Issue_Triage_README.md")) as handle:
+    with open(os.path.join(PACK_ROOT, "Playbooks", "Group-IB_ASM_-_Issue_Triage_README.md"), encoding="utf-8") as handle:
         readme = " ".join(handle.read().split())
     for text in (advice, readme):
         assert "`false positive` when the finding is wrong" in text
@@ -14624,7 +14628,7 @@ def test_a_playbook_that_ships_beyond_cortex_xsoar_calls_the_platform_cortex():
     for filename, playbook in _playbooks().items():
         if playbook.get("marketplaces") == ["xsoar"]:
             continue
-        with open(os.path.join(directory, filename)) as handle:
+        with open(os.path.join(directory, filename), encoding="utf-8") as handle:
             text = handle.read()
         assert "XSOAR" not in text.replace("as on Cortex XSOAR by default", ""), filename
 
@@ -14642,7 +14646,7 @@ def test_the_refresh_job_waits_as_long_as_asm_can_take_to_compute_a_score():
 def test_the_command_examples_run_every_command_but_the_ones_that_change_the_license():
     """`demisto-sdk generate-docs` reads its examples here. The examples of `gibasm-add-assets` and
     `gibasm-change-asset-status` leave out the values that need the license acknowledgment."""
-    with open(os.path.join(REALPATH, "command_examples.txt")) as handle:
+    with open(os.path.join(REALPATH, "command_examples.txt"), encoding="utf-8") as handle:
         lines = handle.read().splitlines()
     licensed = {
         name
@@ -14652,9 +14656,8 @@ def test_the_command_examples_run_every_command_but_the_ones_that_change_the_lic
             for argument in command.get("arguments") or []
         )
     }
-    header = " ".join(line.lstrip("# ") for line in lines if line.startswith("#"))
-    assert set(re.findall(r"gibasm-[a-z-]+", header.split("are not listed")[0])) == licensed
-    assert {line.split()[0].removeprefix("!") for line in lines if line.startswith("!")} == set(YML_COMMANDS) - licensed
+    assert all(line.startswith("!") for line in lines)
+    assert {line.split()[0].removeprefix("!") for line in lines} == set(YML_COMMANDS) - licensed
     assert [line for line in lines if line.startswith("!gibasm-add-assets") and "confirmed_" in line] == []
     assert [
         line for line in lines if line.startswith("!gibasm-change-asset-status") and re.search(r"status=(new|confirmed)", line)

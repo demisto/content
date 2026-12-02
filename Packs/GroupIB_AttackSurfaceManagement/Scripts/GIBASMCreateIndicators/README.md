@@ -24,7 +24,7 @@ The `Group-IB ASM - Incident Postprocessing` playbook, which every Group-IB ASM 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| indicator_data | A JSON list of indicators to create instead of the incident's GIB ASM Indicator Data, in the form that field holds. An entry's `tags` may be a list or a string, one value or comma-separated. A single JSON object instead of a list is refused with `indicator_data must be a JSON list of indicator objects, not a single object` as the reason. | Optional |
+| indicator_data | The JSON list of indicators to create instead of the incident's GIB ASM Indicator Data, in the form that field holds. An entry's `tags` may be a list or a string, one value or comma-separated. A single JSON object instead of a list is refused with `indicator_data must be a JSON list of indicator objects, not a single object` as the reason. | Optional |
 
 ## Outputs
 
@@ -33,8 +33,8 @@ The `Group-IB ASM - Incident Postprocessing` playbook, which every Group-IB ASM 
 | GIBASM.Indicator.value | String | The indicator value. |
 | GIBASM.Indicator.type | String | The indicator type \(CVE or Domain\). |
 | GIBASM.Indicator.created | Boolean | Whether the indicator was created and linked to the incident. |
-| GIBASM.Indicator.relationships | Number | How many relationships of the indicator the automation sent for the server to save. |
-| GIBASM.Indicator.error | String | Why the indicator was not created, why the host or domain of one of its relationships was not created and the relationship not sent, or that the entry's `relationships` were not a list (the indicator is still created, no relationship is sent); empty when the indicator and all its relationships were created and sent. |
+| GIBASM.Indicator.relationships | Number | The number of relationships of the indicator the automation sent for the server to save. |
+| GIBASM.Indicator.error | String | The reason why the indicator was not created, why the host or domain of one of its relationships was not created and the relationship not sent, or that the entry's `relationships` were not a list (the indicator is still created, no relationship is sent); empty when the indicator and all its relationships were created and sent. |
 
 ## Script Examples
 

@@ -1,14 +1,14 @@
-### Group-IB Attack Surface Management
+## Group-IB Attack Surface Management
 
-How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSOAR**.
+How to configure an **Attack Surface Management (ASM)** instance in **Cortex**.
 
-#### Step 1: Generate an API key
+### Step 1: Generate an API key
 
 1.1 Sign in to [https://asm.group-ib.com](https://asm.group-ib.com) with an **Admin** account; the API is not available to other roles.
 
 1.2 Open **Help** (lower left), then **API**, and click **Generate API key**. Confirm with your SSO password. The key is not your portal password; store it securely.
 
-#### Step 2: Set the connection details
+### Step 2: Set the connection details
 
 2.1 **GIB ASM URL** - `https://asm.group-ib.com`. The API's base URL, `https://asm.group-ib.com/api/v1`, works as well.
 
@@ -20,7 +20,7 @@ How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSO
 
 2.5 **Dashboard and report timeout (seconds)** - how long a dashboard-scores or report request waits for ASM, 270 by default. ASM computes dashboard scores when they are requested, and either request can take minutes on a loaded platform; a longer wait also needs a longer `execution-timeout` on the command.
 
-#### Step 3: Choose the company scope
+### Step 3: Choose the company scope
 
 3.1 Run the `gibasm-list-companies` command to see the companies your account can reach.
 
@@ -30,13 +30,13 @@ How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSO
 
 3.4 A `403` from ASM usually means a company ID this account cannot see. Check the ID with the `gibasm-list-companies` command before you suspect the key or the network.
 
-#### Step 4: Set the classifier and mapper
+### Step 4: Set the classifier and mapper
 
 4.1 **Classifier** is pre-selected: `Group-IB Attack Surface Management (classifier)`. Keep it.
 
 4.2 **Mapper (incoming)** is pre-selected: `Group-IB Attack Surface Management (mapper)`. Keep it. An instance created through the API has to name both explicitly; without them incidents arrive unclassified and with no ASM fields.
 
-#### Step 5: Choose the collections
+### Step 5: Choose the collections
 
 5.1 **Collections to fetch** accepts `issues/updated`, `assets/updated` and `leaks/updated`. Start with issues only.
 
@@ -44,7 +44,7 @@ How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSO
 
 5.3 Adding `assets/updated` creates one incident per asset in status `new`; assets already confirmed or rejected in ASM open none unless **Close the incident when the asset is** is set to `None`. On an attack surface where few assets were reviewed, the first read is a large burst, which the **Maximum incidents per fetch** budget (200 by default), shared across every company and collection, spreads over several fetches. Shorten it with a narrow **Incidents first fetch** window. Look-alike domains (`typosq`) can outnumber the inventory assets and are re-observed every day; they are fetched, and become Domain indicators (9.4), only when **Filter by Asset Type** names them. Select `typosq` together with the six inventory types, since a selection replaces the default.
 
-#### Step 6: How the fetch reads the feeds
+### Step 6: How the fetch reads the feeds
 
 6.1 Each fetch reads a feed backward, from its newest record to the newest record already read. A read that needs more pages than **Number of API requests per fetch** continues at the next fetch. While it is pending, each fetch first reads the newest page of the feed, so up to one page of new records does not wait for it; that page takes one of the requests, and with one request per fetch, fetches alternate between the two. The newest page is read only while deduplication is on (8.2, 8.6); disable **Read the head of the feed** to give every request to the pending read. A record that ASM places in the feed late, behind records already read, arrives at the next full re-walk (6.2), or at the next fetch when it lies within **Window overlap (minutes)** of the newest record already read.
 
@@ -54,7 +54,7 @@ How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSO
 
 6.4 The connection test checks every setting before its first request: each filter, selection, switch and numeric setting, **Severity mapping override**, **Incident delivery** and **Incidents first fetch** must hold an accepted value, **GIB ASM URL** must be an `https://` address, and a multi-select takes `None` only alone. With **Fetch incidents** enabled, every company in **Company IDs** must also be active for the API key, and a fetch needs a company or **Fetch every available company**. The test then reads one record of the first selected collection for the first company it would fetch, so a key that lists the companies but cannot read that feed fails the test rather than the first fetch. Last, on Cortex XSOAR, on an instance that fetches with **Incident delivery** at `Automatic` or `Update incidents`, the test checks the pack's pre-processing rule as **Pre-processing rule script** says (8.1). The fetch repeats the setting checks at every run but skips the incident name templates and **Portal link template**, which only the test validates. During a fetch, a company ID the key cannot see fails on its own and is named in the error log, and the other companies are fetched.
 
-#### Step 7: Severity values
+### Step 7: Severity values
 
 7.1 **Filter by Issue Severity** takes the values the API accepts: `crit`, `high`, `medium`, `low`.
 
@@ -62,7 +62,7 @@ How to configure an **Attack Surface Management (ASM)** instance in **Cortex XSO
 
 7.3 **Look-alike domain severity** sets the severity of a look-alike domain incident. `As other assets`, the default, follows **Asset incident severity** and **Severity mapping override** like every asset, so a look-alike domain without findings is Informational unless they change it. `Informational`, `Low`, `Medium`, `High` or `Critical` gives every look-alike domain that level. `Active: Low`, `Active: Medium`, `Active: High` or `Active: Critical` gives that level to an active look-alike domain, one that ASM attributes a threat to, that has a mail exchanger, or that answers HTTP with a 2xx or 3xx status; the others keep `As other assets` or the level selected beside it. Select one level of each kind at most, for example `Informational` and `Active: High`.
 
-#### Step 8: Suppressing unchanged records, updating duplicates and closing incidents
+### Step 8: Suppressing unchanged records, updating duplicates and closing incidents
 
 8.1 The pack ships the `GIB ASM Rule All Types` pre-processing rule, which runs `GIBASMIncidentUpdate` to update an existing incident in place. An installation or update of the pack can leave the rule without its script; it then drops nothing, so a record fetched again opens another incident. **Pre-processing rule script** decides what **Test** on an instance that fetches does about it: `Fill in`, the default, selects `GIBASMIncidentUpdate` in the rule and fails the test if it cannot; `Report` fails the test and says how to select the script; `Off` leaves the rule unchecked. With `Fill in` or `Report`, the test also fails when it cannot read the pre-processing rules and names the HTTP status; press **Test** as a user who may read the **Pre-Process Rules** settings, check the rule by hand, or select `Off`. The test of an instance that does not fetch selects the script where it can under `Fill in` and never fails over the rule. A fetch looks at the rule on every run and stops with an error while the rule has no script, until you press **Test** under `Fill in` or select the script by hand (a fetch tries to select it too, but the server may not let it); a fetch that cannot read the rules goes on only when the `gibasm-check-preprocessing-rule` command, run on the instance, has checked the rule under this version of the pack, and otherwise stops and asks for it. The rule is checked only with **Incident delivery** at `Automatic` or `Update incidents` (8.6). Press **Test** after every installation or update of the pack, or open the rule under **Pre-Process Rules**, select `GIBASMIncidentUpdate` if no script is selected, and save it. The test also fails while the script runs as Limited User: `GIBASMIncidentUpdate` runs as DBotRole. Under Limited User (DBotWeakRole) `getIncidents` does not return incidents that carry roles, so a playbook or an administrator that gives Group-IB ASM incidents roles would make their records open duplicates. A Run as changed by hand must stay a role that can read every Group-IB ASM incident. An update of the pack does not change the Run as of a script that is already installed. To change it, detach the script on the Scripts page, set Run as and save (Cortex XSOAR 6 changes Run as without detaching), then check that the rule still names the script. A detached script gets no updates from the pack.
 
@@ -78,7 +78,7 @@ Closed incidents are not reopened. A record that comes back after its incident w
 
 8.6 The pre-processing rule installs on Cortex XSOAR only. **Incident delivery** at `Automatic` updates incidents on Cortex XSOAR and gives each record one alert on Cortex XSIAM and Cortex Platform; `One alert per record` gives each record one incident or alert on any platform. That incident or alert is raised the first time the record is fetched outside the closing statuses (8.5), and again if it becomes active after one; a later change in ASM does not update it, and nothing is closed from ASM. The deduplication cache is then always used, whatever **Skip updated incidents (prevent duplicates)** says, and a **Deduplication lookback (days)** of `0` is refused. `Update incidents` sends a changed record again on any platform; on Cortex XSIAM and Cortex Platform each change then raises a new alert. The integration README (fetch-incidents) describes each mode.
 
-#### Step 9: Adjust to your environment (optional)
+### Step 9: Adjust to your environment (optional)
 
 9.1 **ASM portal URL (for incident links)** and **Portal link template** control the **GIB ASM Portal Link** of an incident. By default the link opens the record by its company and ID, as the ASM portal does (`PORTAL/issues?companyId=COMPANY&issueId=ID` for an issue or a leak, `PORTAL/assets?companyId=COMPANY&assetId=ID` for an asset). Adjust the template if your ASM portal addresses records differently, or clear it to omit the link.
 

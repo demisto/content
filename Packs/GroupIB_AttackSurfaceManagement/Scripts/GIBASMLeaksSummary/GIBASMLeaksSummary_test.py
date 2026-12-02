@@ -342,7 +342,11 @@ def test_main_reads_an_incident_that_is_not_an_object_as_empty(mocker):
 def test_main_reports_a_failure_as_one_error_entry(mocker):
     mocker.patch.object(SUMMARY.demisto, "incident", side_effect=RuntimeError("no incident in this context"))
     return_results = mocker.patch.object(SUMMARY, "return_results")
+    debug = mocker.patch.object(SUMMARY.demisto, "debug")
     return_error = mocker.patch.object(SUMMARY, "return_error")
     SUMMARY.main()
-    return_error.assert_called_once_with("GIBASMLeaksSummary failed: no incident in this context")
+    return_error.assert_called_once()
+    assert return_error.call_args.args == ("GIBASMLeaksSummary failed: no incident in this context",)
+    assert str(return_error.call_args.kwargs["error"]) == "no incident in this context"
+    assert debug.call_args.args[0].startswith("Traceback")
     return_results.assert_not_called()

@@ -3,6 +3,7 @@ import os
 import re
 import time
 from copy import deepcopy
+from itertools import islice
 
 import pytest
 
@@ -192,6 +193,14 @@ def test_open_duplicates_fetches_subsequent_pages_when_full(mocker):
     assert len(result) == PAGE_SIZE + 1
     assert execute_command_mock.call_args_list[0].args[1]["page"] == 0
     assert execute_command_mock.call_args_list[1].args[1]["page"] == 1
+
+
+def test_a_search_whose_pages_never_run_short_stops_at_the_pages_max_incidents_needs(mocker):
+    execute = mocker.patch.object(demisto, "executeCommand", return_value=_wrap_page(_make_full_page()))
+    store = IncidentStore(max_incidents=2 * PAGE_SIZE)
+    read = list(islice(store._results("gibasmid:any", PAGE_SIZE), 10 * PAGE_SIZE))
+    assert len(read) == 3 * PAGE_SIZE
+    assert execute.call_count == 3
 
 
 def test_open_duplicates_respects_the_max_incidents_cap(mocker):
@@ -576,22 +585,35 @@ def test_the_verdict_keeps_a_new_finding_and_an_incident_without_a_record(mocker
 
 def test_the_script_runs_as_a_role_that_reads_incidents_with_roles():
     """Under Limited User `getIncidents` returns no incident that carries roles, so their records would open duplicates."""
-    with open(os.path.join(os.path.dirname(__file__), "GIBASMIncidentUpdate.yml")) as handle:
+    with open(os.path.join(os.path.dirname(__file__), "GIBASMIncidentUpdate.yml"), encoding="utf-8") as handle:
         assert re.search(r"^runas: DBotRole$", handle.read(), re.MULTILINE)
-    with open(os.path.join(os.path.dirname(__file__), "..", "..", ".pack-ignore")) as handle:
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", ".pack-ignore"), encoding="utf-8") as handle:
         assert "[file:GIBASMIncidentUpdate.yml]\nignore=SC106\n" in handle.read()
 
 
-def test_main_fails_the_script_when_the_context_carries_no_incident(mocker):
+def test_main_keeps_the_incident_and_logs_the_failure_when_the_context_carries_no_incident(mocker):
     mocker.patch.object(demisto, "incident", return_value=None)
     logged = mocker.patch.object(demisto, "error")
     failed = mocker.patch("GIBASMIncidentUpdate.return_error")
     results = mocker.patch("GIBASMIncidentUpdate.return_results")
     main()
     message = "The pre-processing context carried no incident object; got NoneType."
-    logged.assert_called_once_with(f"[GIB-ASM-dedup] failed: {message}")
-    failed.assert_called_once_with(f"GIBASMIncidentUpdate failed: {message}")
-    results.assert_not_called()
+    [[text]] = [call.args for call in logged.call_args_list]
+    assert text.startswith(f"[GIB-ASM-dedup] failed, the incoming incident is kept: {message}\nTraceback")
+    results.assert_called_once_with(True)
+    failed.assert_not_called()
+
+
+def test_main_keeps_the_incoming_incident_when_the_rule_fails_on_it(mocker):
+    """A failure of the script must not cost the record: the incident is created and the error log has the traceback."""
+    mocker.patch.object(demisto, "incident", return_value=deepcopy(INCOMING_INCIDENT))
+    mocker.patch("GIBASMIncidentUpdate.IncomingRecordHandler.evaluate", side_effect=RuntimeError("search broke"))
+    logged = mocker.patch.object(demisto, "error")
+    results = mocker.patch("GIBASMIncidentUpdate.return_results")
+    main()
+    results.assert_called_once_with(True)
+    assert "the incoming incident is kept: search broke" in logged.call_args.args[0]
+    assert "RuntimeError: search broke" in logged.call_args.args[0]
 
 
 def test_main_duplicate_found_calls_setincident_and_returns_false(mocker):
@@ -676,13 +698,13 @@ PACK_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file
 def _mapper_asm_targets():
     """The cliNames of the ASM fields the incoming mapper populates."""
     path = os.path.join(PACK_ROOT, "Classifiers", "classifier-Group-IB_Attack_Surface_Management_(mapper).json")
-    with open(path) as handle:
+    with open(path, encoding="utf-8") as handle:
         mapper = json.load(handle)
     fields_dir = os.path.join(PACK_ROOT, "IncidentFields")
     name_to_cli = {}
     for filename in os.listdir(fields_dir):
         if filename.endswith(".json"):
-            with open(os.path.join(fields_dir, filename)) as handle:
+            with open(os.path.join(fields_dir, filename), encoding="utf-8") as handle:
                 field = json.load(handle)
             name_to_cli[field["name"]] = field["cliName"]
     targets = set()
@@ -699,7 +721,7 @@ def _pack_asm_field_clinames():
     clinames = set()
     for filename in os.listdir(fields_dir):
         if filename.endswith(".json"):
-            with open(os.path.join(fields_dir, filename)) as handle:
+            with open(os.path.join(fields_dir, filename), encoding="utf-8") as handle:
                 clinames.add(json.load(handle)["cliName"])
     return {cli for cli in clinames if cli.startswith(_ASM_FIELD_PREFIX)}
 
@@ -889,7 +911,7 @@ def test_the_yml_declares_the_argument_the_script_reads():
     """The YAML declares `skip_unchanged_updates` with the default the script assumes."""
     import yaml
 
-    with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "GIBASMIncidentUpdate.yml")) as handle:
+    with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "GIBASMIncidentUpdate.yml"), encoding="utf-8") as handle:
         spec = yaml.safe_load(handle)
     declared = {arg["name"]: arg for arg in spec.get("args") or []}
     assert "skip_unchanged_updates" in declared
@@ -1427,12 +1449,14 @@ def test_a_run_over_open_duplicates_ends_with_the_documented_debug_line(mocker):
 
 def _mapper_native_targets():
     """The cliNames of the fields the incoming mapper fills that the pack does not define, built-in ones aside."""
-    with open(os.path.join(PACK_ROOT, "Classifiers", "classifier-Group-IB_Attack_Surface_Management_(mapper).json")) as handle:
+    with open(
+        os.path.join(PACK_ROOT, "Classifiers", "classifier-Group-IB_Attack_Surface_Management_(mapper).json"), encoding="utf-8"
+    ) as handle:
         mapper = json.load(handle)
     pack_fields = set()
     for filename in os.listdir(os.path.join(PACK_ROOT, "IncidentFields")):
         if filename.endswith(".json"):
-            with open(os.path.join(PACK_ROOT, "IncidentFields", filename)) as handle:
+            with open(os.path.join(PACK_ROOT, "IncidentFields", filename), encoding="utf-8") as handle:
                 pack_fields.add(json.load(handle)["name"])
     built_in = {"occurred", "severity", "name", "details", "owner"}
     return {

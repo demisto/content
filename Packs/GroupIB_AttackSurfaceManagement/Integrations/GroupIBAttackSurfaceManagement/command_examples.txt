@@ -1,10 +1,3 @@
-# gibasm-create-client, gibasm-create-company, gibasm-create-companies-bulk, gibasm-create-user and
-# gibasm-update-company are not listed: each consumes or changes license quota on the ASM account.
-# The license also counts the domains and IP addresses in status new or confirmed (only confirmed
-# ones in a company that counts only its confirmed assets). The asset examples below add nothing to
-# that count: an excluded address or asset is not counted, and a confirmed domain taken off its list
-# goes to status new, where it stays counted or, in a company that counts only its confirmed assets,
-# leaves the count.
 !gibasm-list-companies status=active
 !gibasm-list-companies status=active,deleted client_id=client-1
 !gibasm-get-company company_id=company-id-1

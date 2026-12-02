@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, UTC
 from enum import StrEnum
 from itertools import islice
+from traceback import format_exc
 from typing import Any, Self
 
 import demistomock as demisto  # noqa: F401
@@ -376,13 +377,11 @@ class IncidentStore:
         return True
 
     def _results(self, query: str, page_size: int) -> Iterator[dict[str, Any]]:
-        page = 0
-        while True:
+        for page in range(self._max_incidents // page_size + 1):
             data = self._search_page(query, page, page_size)
             yield from data
             if len(data) < page_size:
                 return
-            page += 1
 
     def _search_page(self, query: str, page: int, page_size: int) -> list[dict[str, Any]]:
         res = demisto.executeCommand("getIncidents", {"query": query, "sort": "created.desc", "size": page_size, "page": page})
@@ -516,9 +515,9 @@ def main() -> None:
             raise IncidentContextError(f"The pre-processing context carried no incident object; got {type(incident).__name__}.")
         handler = IncomingRecordHandler(IncidentStore(), FieldComparator(), demisto.args() or {})
         return_results(handler.evaluate(incident).keep)
-    except Exception as exc:  # noqa: BLE001 - top-level XSOAR script handler
-        demisto.error(f"[GIB-ASM-dedup] failed: {exc}")
-        return_error(f"GIBASMIncidentUpdate failed: {exc}")
+    except Exception as exc:  # noqa: BLE001 - a failure of the rule must not cost the incoming incident
+        demisto.error(f"[GIB-ASM-dedup] failed, the incoming incident is kept: {exc}\n{format_exc()}")
+        return_results(True)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

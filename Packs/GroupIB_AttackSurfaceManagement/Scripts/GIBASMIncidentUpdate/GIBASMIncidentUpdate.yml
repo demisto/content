@@ -12,7 +12,8 @@ comment: |-
   status or discovery source of the asset an issue or a leak sits on. So does a record that a
   full re-walk read although the instance's filters leave it out (GIB ASM Outside Filters).
   With no incident at all, a record marked GIB ASM Outside Filters is dropped and opens none,
-  while a record marked GIB ASM Source Unchanged opens one.
+  while a record marked GIB ASM Source Unchanged opens one. A failure of the script is written
+  to the error log, and the incoming incident is kept.
 
   The script runs as DBotRole: `getIncidents` under Limited User does not return incidents
   that carry roles, so their records would open duplicates. A role set in Run as must be able
@@ -40,5 +41,9 @@ tags:
 - preProcessing
 type: python
 fromversion: 6.10.0
+marketplaces:
+- xsoar
+- marketplacev2
+- platform
 tests:
 - No tests (auto formatted)

@@ -751,12 +751,17 @@ def test_main_reports_a_command_the_server_refused_to_run_with_the_server_s_word
     mocker.patch.object(WIDGET.demisto, "args", return_value={})
     mocker.patch.object(WIDGET.demisto, "executeCommand", side_effect=refusal)
     results = mocker.patch.object(WIDGET.demisto, "results")
+    debug = mocker.patch.object(WIDGET.demisto, "debug")
     return_error = mocker.patch.object(WIDGET, "return_error")
     WIDGET.main()
-    return_error.assert_called_once_with(
-        "GIBASMDashboardWidget failed: The server did not run gibasm-list-companies: Command gibasm-list-companies "
+    reason = (
+        "The server did not run gibasm-list-companies: Command gibasm-list-companies "
         "was not found in module supports list. Check that an enabled Group-IB Attack Surface Management instance exists."
     )
+    return_error.assert_called_once()
+    assert return_error.call_args.args == (f"GIBASMDashboardWidget failed: {reason}",)
+    assert str(return_error.call_args.kwargs["error"]) == reason
+    assert debug.call_args.args[0].startswith("Traceback")
     results.assert_not_called()
 
 
@@ -775,7 +780,8 @@ def test_main_reports_an_unusable_argument_as_one_error_entry(mocker):
     execute = mocker.patch.object(WIDGET.demisto, "executeCommand")
     return_error = mocker.patch.object(WIDGET, "return_error")
     WIDGET.main()
-    return_error.assert_called_once_with("GIBASMDashboardWidget failed: `max_age` must be a whole number; got 'soon'.")
+    return_error.assert_called_once()
+    assert return_error.call_args.args == ("GIBASMDashboardWidget failed: `max_age` must be a whole number; got 'soon'.",)
     execute.assert_not_called()
 
 

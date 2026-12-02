@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from traceback import format_exc
 from typing import Any
 
 import demistomock as demisto  # noqa: F401
@@ -246,7 +247,8 @@ def main() -> None:
         section = LeaksSection.of(incident if isinstance(incident, Mapping) else {})
         return_results(CommandResults(readable_output=section.markdown()))
     except Exception as exc:  # noqa: BLE001 - the section boundary
-        return_error(f"{SCRIPT_NAME} failed: {exc}")
+        demisto.debug(format_exc())
+        return_error(f"{SCRIPT_NAME} failed: {exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

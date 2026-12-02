@@ -1,11 +1,12 @@
 {
     "name": "Group-IB Attack Surface Management",
-    "description": "Group-IB Attack Surface Management (ASM) is a cloud platform that continuously discovers an organization's internet-exposed assets (domains, IPs, certificates, software and login forms), attributes them to the organization, and raises issues when misconfigurations, exposures or vulnerabilities are detected. This pack ingests ASM issues, assets and leaks into Cortex XSOAR as incidents, and adds commands to triage issues, manage asset scope, monitor leaks, administer companies, and read dashboard scores and reports. Every new incident gets its CVE and look-alike domain indicators, with their Group-IB attributes, from a postprocessing playbook that can also run the pack's issue-triage, asset-confirmation and credential-leak-response playbooks. On Cortex XSOAR the pack adds an attack-surface dashboard and a pre-processing rule that updates the existing incident when a record is fetched again.",
+    "description": "Ingest attack surface issues, new assets and credential leaks as incidents with CVE and look-alike domain indicators, and triage them with playbooks.",
     "support": "partner",
     "currentVersion": "1.0.0",
     "author": "Group-IB",
     "url": "https://www.group-ib.com/",
     "email": "integration@group-ib.com",
+    "created": "2026-11-30T09:34:07Z",
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],

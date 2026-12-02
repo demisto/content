@@ -55,18 +55,18 @@ full setup walkthrough.
 | **Look-alike domain verdict** | Collect | Advanced | `None` | The verdict GIBASMCreateIndicators gives the Domain indicator of a look-alike domain (see **Create indicators**). `None` creates it without a verdict, for someone to decide on. `Suspicious` or `Malicious` marks every look-alike domain the integration fetches, and so feeds whatever acts on verdicts, a block list among them, although a look-alike domain is a registration that resembles the company's domain rather than a proven threat. A CVE indicator never takes a verdict. A change applies to the incidents created after it. |
 | **Look-alike domain severity** | Collect | Advanced | `As other assets` | The severity of a look-alike domain incident (asset type `typosq`). `As other assets` gives a look-alike domain the severity every asset gets from **Asset incident severity** and **Severity mapping override**, which is Informational for one without findings unless those settings change it. `Informational`, `Low`, `Medium`, `High` or `Critical` gives every look-alike domain that level instead, whatever those two settings say; the other assets keep theirs. `Active: Low`, `Active: Medium`, `Active: High` or `Active: Critical` gives that level to an active look-alike domain, one that ASM attributes a threat to, that has a mail exchanger, or that answers HTTP with a 2xx or 3xx status, and leaves the others at `As other assets` or at the level selected beside it. Select at most one level for every look-alike domain and one for an active one, for example `Informational` and `Active: High`. Where **Incident delivery** updates incidents, a look-alike domain that starts or stops being active arrives again with its new severity, and a change of this setting reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Relate indicators to affected assets** | Collect | Advanced | `false` | Whether GIBASMCreateIndicators relates each CVE indicator to the host it was found on (`related-to`), and each look-alike domain to the company domain it resembles (`impersonates`). Creating a relationship creates its other side as an indicator, without a verdict, when none exists, so the organization's own hosts and domains become indicators in Cortex, which an enrichment integration may then look up. A change applies to the incidents created after it. |
-| **Filter by Issue Status** | Collect |  |  | A server-side filter passed to `/issues/updated` as `status[]`. Leave empty to fetch every status. Values mirror the API contract, including the spaces in `under review` and `false positive`. The statuses selected in **Close the incident when the issue is** are requested as well, so that an issue leaving the filtered statuses still closes its incident; a record in such a status opens none. |
-| **Filter by Issue Severity** | Collect |  |  | A server-side filter passed to `/issues/updated` as `severity[]`. The API enum uses `crit`, not `critical`. Leave empty to fetch every severity. ASM lowers a vulnerability issue's severity a few days after it finds it, and a person can set it by hand, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
-| **Filter by Issue Category** | Collect |  |  | An optional comma-separated list of ASM issue categories (server-side filter on `category[]`): SSL/TLS Security, Vulnerabilities, Leaked Credentials, Network Security, DNS & Domains, Darkweb mentions, Malware Security, Email Security. Leave empty to fetch every category. |
-| **Filter by Issue Free Text** | Collect | Advanced |  | A server-side filter passed to `/issues/updated` as `filterString`: a case-insensitive substring match on the issue's asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well. |
-| **Filter by Issue Test Name** | Collect | Advanced |  | An optional comma-separated list of ASM check names (server-side filter on `testName[]`). Use to ingest only the checks your SOC acts on. |
-| **Filter by Leak Status** | Collect | Advanced |  | A server-side filter on `/leaks/updated` `status[]`. Used only when `leaks/updated` is in **Collections to fetch**. The statuses selected in **Close the incident when the issue is** are requested as well. |
-| **Filter by Asset Type** | Collect | Advanced |  | A server-side filter on `/assets/updated` `type[]`. Used only when `assets/updated` is in **Collections to fetch**. Leave empty for the six inventory types. `typosq` selects the look-alike domains ASM finds, registered domains that resemble the company's own, which can outnumber the inventory and are re-observed every day; to fetch them beside the inventory, select all seven types. |
-| **Filter by Asset Discovery Source (issues)** | Collect | Advanced |  | A server-side filter on `/issues/updated` `assetDiscovered[]`, the discovery source of the asset an issue sits on. A company list that adds the asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
-| **Filter by Asset Status (issues)** | Collect | Advanced |  | A server-side filter on `/issues/updated` `assetStatus[]`, the confirmation status of the asset an issue sits on. Used only when `issues/updated` is in **Collections to fetch**. An asset is confirmed or excluded after its issues are found, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
-| **Filter by Asset Status (assets)** | Collect | Advanced |  | A server-side filter on `/assets/updated` `status[]`. Used only when `assets/updated` is in **Collections to fetch**; the statuses selected in **Close the incident when the asset is** are requested as well. |
-| **Filter by Asset Discovery Source (assets)** | Collect | Advanced |  | A server-side filter on `/assets/updated` `discover[]`, the source that discovered the asset. Used only when `assets/updated` is in **Collections to fetch**; the issue feed is filtered by **Filter by Asset Discovery Source (issues)**. A company list that adds an asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README). |
-| **Filter by Asset Health** | Collect | Advanced |  | A server-side filter on `/assets/updated` `hasIssues[]`, the worst open finding on the asset; `clean` selects assets without findings. Used only when `assets/updated` is in **Collections to fetch**. A finding solved or raised changes it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README). |
+| **Filter by Issue Status** | Collect |  |  | The server-side filter passed to `/issues/updated` as `status[]`. Leave empty to fetch every status. Values mirror the API contract, including the spaces in `under review` and `false positive`. The statuses selected in **Close the incident when the issue is** are requested as well, so that an issue leaving the filtered statuses still closes its incident; a record in such a status opens none. |
+| **Filter by Issue Severity** | Collect |  |  | The server-side filter passed to `/issues/updated` as `severity[]`. The API enum uses `crit`, not `critical`. Leave empty to fetch every severity. ASM lowers a vulnerability issue's severity a few days after it finds it, and a person can set it by hand, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
+| **Filter by Issue Category** | Collect |  |  | A comma-separated list of ASM issue categories (server-side filter on `category[]`): SSL/TLS Security, Vulnerabilities, Leaked Credentials, Network Security, DNS & Domains, Darkweb mentions, Malware Security, Email Security. Leave empty to fetch every category. |
+| **Filter by Issue Free Text** | Collect | Advanced |  | The server-side filter passed to `/issues/updated` as `filterString`: a case-insensitive substring match on the issue's asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well. |
+| **Filter by Issue Test Name** | Collect | Advanced |  | A comma-separated list of ASM check names (server-side filter on `testName[]`). Use to ingest only the checks your SOC acts on. |
+| **Filter by Leak Status** | Collect | Advanced |  | The server-side filter on `/leaks/updated` `status[]`. Used only when `leaks/updated` is in **Collections to fetch**. The statuses selected in **Close the incident when the issue is** are requested as well. |
+| **Filter by Asset Type** | Collect | Advanced |  | The server-side filter on `/assets/updated` `type[]`. Used only when `assets/updated` is in **Collections to fetch**. Leave empty for the six inventory types. `typosq` selects the look-alike domains ASM finds, registered domains that resemble the company's own, which can outnumber the inventory and are re-observed every day; to fetch them beside the inventory, select all seven types. |
+| **Filter by Asset Discovery Source (issues)** | Collect | Advanced |  | The server-side filter on `/issues/updated` `assetDiscovered[]`, the discovery source of the asset an issue sits on. A company list that adds the asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
+| **Filter by Asset Status (issues)** | Collect | Advanced |  | The server-side filter on `/issues/updated` `assetStatus[]`, the confirmation status of the asset an issue sits on. Used only when `issues/updated` is in **Collections to fetch**. An asset is confirmed or excluded after its issues are found, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each issue itself; an issue fetched before that no longer matches still updates or closes its incident and opens none, and a new issue outside the filter is skipped (see *Filters on values that change* in the integration README). |
+| **Filter by Asset Status (assets)** | Collect | Advanced |  | The server-side filter on `/assets/updated` `status[]`. Used only when `assets/updated` is in **Collections to fetch**; the statuses selected in **Close the incident when the asset is** are requested as well. |
+| **Filter by Asset Discovery Source (assets)** | Collect | Advanced |  | The server-side filter on `/assets/updated` `discover[]`, the source that discovered the asset. Used only when `assets/updated` is in **Collections to fetch**; the issue feed is filtered by **Filter by Asset Discovery Source (issues)**. A company list that adds an asset can relabel it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README). |
+| **Filter by Asset Health** | Collect | Advanced |  | The server-side filter on `/assets/updated` `hasIssues[]`, the worst open finding on the asset; `clean` selects assets without findings. Used only when `assets/updated` is in **Collections to fetch**. A finding solved or raised changes it, so on Cortex XSOAR, where **Incident delivery** updates incidents and deduplication is on, as by default, a full re-walk asks without this filter and applies it to each asset itself; an asset fetched before that no longer matches still updates or closes its incident and opens none, and a new asset outside the filter is skipped (see *Filters on values that change* in the integration README). |
 | **Only manual-review issues** | Collect | Advanced | `false` | Whether to request only issues that require manual review (`manualReview=true`); every fetched issue then carries **GIB ASM Manual Review** as true. The switch stays on every request, the full re-walk included, since the record does not say whether the flag is set; an issue whose flag ASM clears is not read again and keeps its incident in its last state (see *Filters on values that change* in the integration README). Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Only active-scan issues** | Collect | Advanced | `false` | Whether to fetch only issues found by an active scan (`activeScan=true`); every fetched issue then carries **GIB ASM Active Scan** as true. The switch stays on every request, the full re-walk included, since the record does not say whether the flag is set; an issue whose flag ASM clears is not read again and keeps its incident in its last state (see *Filters on values that change* in the integration README). Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Only manual-severity issues** | Collect | Advanced | `false` | Whether to fetch only issues whose severity has been overridden by an analyst (`manualSeverity=true`); every fetched issue then carries **GIB ASM Manual Severity** as true. The switch stays on every request, the full re-walk included, since the record does not say whether the flag is set; an issue whose flag ASM clears is not read again and keeps its incident in its last state (see *Filters on values that change* in the integration README). Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
@@ -74,9 +74,9 @@ full setup walkthrough.
 | **Only exceeded-asset issues** | Collect | Advanced | `false` | Whether to fetch only issues on assets beyond the licensed surface limit (`exceededAsset=true`). The switch stays on every request, the full re-walk included, since the record does not say whether its asset exceeds the limit; an issue whose asset is back within it is not read again and keeps its incident in its last state (see *Filters on values that change* in the integration README). |
 | **Severity mapping override** | Optimize | Advanced |  | A comma-separated list of `label=severity` pairs that override how an ASM severity becomes a Cortex incident severity, for example `medium=low, critical=high`. The label is the severity as the record carries it: `critical`, `high`, `medium`, `low`; `crit`, the spelling of the issue filter, names `critical` as well. The severity may be a name (unknown, informational or info, low, medium, high, critical) or one of the Cortex severity numbers 0, 0.5, 1, 2, 3, 4; a value between them, such as 1.5, is refused. Unlisted labels keep the defaults: critical=Critical, high=High, medium=Medium, low=Low. An asset incident set to `by findings` takes the same labels from the worst open finding on the asset, `clean` when it has none (Informational by default), or `has issues` when its finding names no level (Low by default); both can be re-mapped the same way, for example `clean=low`. A label no record carries is refused. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Asset incident severity** | Optimize | Advanced | `by findings` | The severity of an asset incident. ASM assets have no severity of their own; `by findings` gives an asset the severity of its worst open finding, clean inventory Informational and an asset whose finding names no level Low, all as **Severity mapping override** maps them. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
-| **Issue incident name template** | Optimize | Advanced |  | A template that overrides the incident name for issues. Any key of the issue's `GIBASM.Issue` context (see `gibasm-list-issues`) except `title` and `summary` can be used, for example `{severity_label} \| {category} \| {asset} ({company_name})` or `{type} - {asset}:{port_text}`. Leave empty for the default `{headline} - {asset} [{short_id}]`, which reads `Server uses old protocol: TLS1.1 on port 8443 - 198.51.100.3 [1f2e3d4c]`, `Server supports weak ciphers on port 2053 - 198.51.100.22 [5a6b7c8d]` and `CVE vulnerability - CVE-2099-1101 on port 80 - 203.0.113.20 [a1b2c3d4]`: `headline` is the type with the CVEs of a vulnerability issue (`cve_label`, up to three IDs in sorted order and a count of the rest, `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`) and its port when the record names one (`on ports 80, 443` on two ports), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters, or the type alone without either. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it (spaces around at most one of `- : \| / , ;`), so `{type} - {asset}:{port_text}` renders `Open port - 203.0.113.10` on an issue without a port, while `{type} ({score}) - {asset}` keeps its parentheses on an issue without a score. A template that names a field no issue carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
-| **Asset incident name template** | Optimize | Advanced |  | A template that overrides the incident name for assets, for example `{company_name}: new {type} {asset}`. Leave empty for the default `{asset_category}: {asset_label} - {vulnerable_product} - {typosquat_root_domain} [{short_id}]`, which reads `Domain asset: www.example.com [1a2b3c4d]`, `Software asset: 198.51.100.12 - nginx [5e6f7a8b]`, `SSL certificate asset: www.example.com - CERTIFICATE_HASH [9c0d1e2f]` and `Look-alike domain: examp1e.example - example.com [2f3e4d5c]`; `asset_label` is the asset value, with the common name of a certificate before it. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no asset carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
-| **Leak incident name template** | Optimize | Advanced |  | A template that overrides the incident name for leaks, for example `{count} credentials leaked - {asset}`. Leave empty for the default `Leaked credentials: {leak_type} - {asset} - {count_text} - {leak_date} [{short_id}]`, which reads `Leaked credentials: Combolist - example.com - 12 accounts - 2026-07-17 [7b8c9d0e]`; `leak_type` lists the source types in sorted order, `count_text` counts the credential rows (`1 account`, `12 accounts`) and `leak_date` is the UTC day of the leak, from the first scanner observation or, without one, the first-seen date of the record. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no leak carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
+| **Issue incident name template** | Optimize | Advanced |  | The template that overrides the incident name for issues. Any key of the issue's `GIBASM.Issue` context (see `gibasm-list-issues`) except `title` and `summary` can be used, for example `{severity_label} \| {category} \| {asset} ({company_name})` or `{type} - {asset}:{port_text}`. Leave empty for the default `{headline} - {asset} [{short_id}]`, which reads `Server uses old protocol: TLS1.1 on port 8443 - 198.51.100.3 [1f2e3d4c]`, `Server supports weak ciphers on port 2053 - 198.51.100.22 [5a6b7c8d]` and `CVE vulnerability - CVE-2099-1101 on port 80 - 203.0.113.20 [a1b2c3d4]`: `headline` is the type with the CVEs of a vulnerability issue (`cve_label`, up to three IDs in sorted order and a count of the rest, `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`) and its port when the record names one (`on ports 80, 443` on two ports), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters, or the type alone without either. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it (spaces around at most one of `- : \| / , ;`), so `{type} - {asset}:{port_text}` renders `Open port - 203.0.113.10` on an issue without a port, while `{type} ({score}) - {asset}` keeps its parentheses on an issue without a score. A template that names a field no issue carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
+| **Asset incident name template** | Optimize | Advanced |  | The template that overrides the incident name for assets, for example `{company_name}: new {type} {asset}`. Leave empty for the default `{asset_category}: {asset_label} - {vulnerable_product} - {typosquat_root_domain} [{short_id}]`, which reads `Domain asset: www.example.com [1a2b3c4d]`, `Software asset: 198.51.100.12 - nginx [5e6f7a8b]`, `SSL certificate asset: www.example.com - CERTIFICATE_HASH [9c0d1e2f]` and `Look-alike domain: examp1e.example - example.com [2f3e4d5c]`; `asset_label` is the asset value, with the common name of a certificate before it. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no asset carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
+| **Leak incident name template** | Optimize | Advanced |  | The template that overrides the incident name for leaks, for example `{count} credentials leaked - {asset}`. Leave empty for the default `Leaked credentials: {leak_type} - {asset} - {count_text} - {leak_date} [{short_id}]`, which reads `Leaked credentials: Combolist - example.com - 12 accounts - 2026-07-17 [7b8c9d0e]`; `leak_type` lists the source types in sorted order, `count_text` counts the credential rows (`1 account`, `12 accounts`) and `leak_date` is the UTC day of the leak, from the first scanner observation or, without one, the first-seen date of the record. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no leak carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
 | **Leaked credential rows** | Optimize | Advanced | `signature` | The part of a leak's credential rows that is copied into Cortex - the incident, its raw evidence, and the output and raw response of every command that returns an issue or leak record. `signature` keeps the login as ASM serves it and writes each password as its length and the number of its masked characters, for example `<pwd:len=8,stars=6>`. `full` copies the password as ASM serves it; ASM masks passwords at the source, but its mask leaves some characters visible on part of the records. `redacted` drops the login and the password and keeps the domain, leak name and date; the login is personal data some organizations may not replicate into Cortex. `omit` keeps only the count. From the most to the least disclosed, the modes are `full`, `signature`, `redacted` and `omit`; `gibasm-list-leaks` can withhold more of the rows for one call, never less. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Maximum credential rows per record** | Optimize | Advanced | `1000` | The number of credential rows of one leak or leaked-credential issue that are copied into Cortex - the first rows, in the order ASM serves them, in the incident's **GIB ASM Leak Records** grid and **GIB ASM Evidence** field, in the output and raw response of `gibasm-list-leaks`, `gibasm-list-issues` and `gibasm-get-issue`, and in the raw response of `gibasm-extract-issue-iocs`. A lower value makes the incidents smaller and shows fewer rows in Cortex; a higher value shows more rows and makes them larger, and `0` copies every row. The rows copied follow **Leaked credential rows**, which under `omit` copies none. The count (**GIB ASM Leak Count**) and the accounts and domains the rows name (**GIB ASM Leak Accounts**, **GIB ASM Leak Domains**) cover every row, so the `Group-IB ASM - Leaked Credentials Response` playbook still names every account; an incident whose rows were cut says how many in its details, and the commands say so in the War Room. `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` are not cut by this setting; their `limit` argument bounds the rows in the context and the War Room, and their raw response keeps every row the API served, as **Leaked credential rows** discloses it. A whole number, 0 or greater. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Mask registrant data** | Optimize | Advanced | `Look-alike domains` | The registrant data that reads `[masked]` wherever the integration writes it - incident fields, context, the raw evidence field and the raw responses of the commands. `Look-alike domains` masks the registrant of a look-alike domain (**GIB ASM Typosquat Owner**), which can name a person, a privacy service or a domain seller. `Own domains` masks the registrant name and email of the organization's own domains (**GIB ASM Owner**, **GIB ASM Registration Email**), which the ownership decision on a new asset can rest on; the registrar stays shown. `Issue evidence` masks the WHOIS data in the evidence rows of DNS & Domains issues that `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` return. An empty value, or the dash ASM writes for one, is never masked; the raw response keeps the dash and the incident field reads empty. A kind left out of the selection is copied as ASM serves it; select `None` alone to mask nothing. Where **Incident delivery** updates incidents, a change to `Look-alike domains` or `Own domains` reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
@@ -591,6 +591,13 @@ that window too.
 
 A date argument takes a day (`2025-04-01`) or an ISO timestamp, so an incident field such as
 `GIB ASM First Seen` can be passed as it is.
+
+### Command examples
+
+`command_examples.txt` holds an example for every command except `gibasm-create-client`,
+`gibasm-create-company`, `gibasm-create-companies-bulk`, `gibasm-create-user` and
+`gibasm-update-company`. Each of them changes the license quota of the ASM account, so generating
+the documentation from the examples creates no client, company or user.
 
 ## Indicators
 
@@ -1243,17 +1250,17 @@ List ASM companies visible to the current API key. The context holds the full AP
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Company.id` | string | Company ID. |
-| `GIBASM.Company.name` | string | Company name. |
-| `GIBASM.Company.status` | string | Company status. |
-| `GIBASM.Company.website` | string | Company website. |
-| `GIBASM.Company.clientId` | string | ID of the client the company belongs to. |
-| `GIBASM.Company.branch` | string | Industry-segment branches of the company. |
-| `GIBASM.Company.score` | number | Current posture score of the company, 0 to 10, the lower the worse. |
-| `GIBASM.Company.footprint.domains` | number | Domains scanned in the most recent scan. |
-| `GIBASM.Company.footprint.ip` | number | IPs scanned in the most recent scan. |
-| `GIBASM.Company.reportValuesDates.date` | string | Day of one of the last daily posture scores, as `Mon DD`. |
-| `GIBASM.Company.reportValuesDates.value` | number | Posture score on that day. |
+| `GIBASM.Company.id` | string | The company ID. |
+| `GIBASM.Company.name` | string | The company name. |
+| `GIBASM.Company.status` | string | The company status. |
+| `GIBASM.Company.website` | string | The company website. |
+| `GIBASM.Company.clientId` | string | The ID of the client the company belongs to. |
+| `GIBASM.Company.branch` | string | The industry-segment branches of the company. |
+| `GIBASM.Company.score` | number | The current posture score of the company, 0 to 10, the lower the worse. |
+| `GIBASM.Company.footprint.domains` | number | The domains scanned in the most recent scan. |
+| `GIBASM.Company.footprint.ip` | number | The IPs scanned in the most recent scan. |
+| `GIBASM.Company.reportValuesDates.date` | string | The day of one of the last daily posture scores, as `Mon DD`. |
+| `GIBASM.Company.reportValuesDates.value` | number | The posture score on that day. |
 
 ### gibasm-get-company
 
@@ -1269,15 +1276,15 @@ Get a single ASM company by its ID.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Company.id` | string | Company ID. |
-| `GIBASM.Company.name` | string | Company name. |
-| `GIBASM.Company.website` | string | Company website. |
-| `GIBASM.Company.clientId` | string | ID of the client the company belongs to. |
-| `GIBASM.Company.clientName` | string | Name of the client the company belongs to. |
-| `GIBASM.Company.branches` | string | Industry-segment branches of the company. |
-| `GIBASM.Company.licenseType` | string | Provisioned ASM license type. |
+| `GIBASM.Company.id` | string | The company ID. |
+| `GIBASM.Company.name` | string | The company name. |
+| `GIBASM.Company.website` | string | The company website. |
+| `GIBASM.Company.clientId` | string | The ID of the client the company belongs to. |
+| `GIBASM.Company.clientName` | string | The name of the client the company belongs to. |
+| `GIBASM.Company.branches` | string | The industry-segment branches of the company. |
+| `GIBASM.Company.licenseType` | string | The provisioned ASM license type. |
 | `GIBASM.Company.activeScan` | boolean | Whether active scanning is enabled for the company. |
-| `GIBASM.Company.licensedAssets` | unknown | Licensed asset counters as ASM serves them. It can be empty; do not read it as the license count. |
+| `GIBASM.Company.licensedAssets` | unknown | The licensed asset counters as ASM serves them. It can be empty; do not read it as the license count. |
 | `GIBASM.Company.useOnlyConfirmedAssets` | boolean | Whether ASM scans only the company's confirmed assets and, as Group-IB documents it, counts only those toward the license. |
 | `GIBASM.Company.useAutoResolvingCloudAssets` | boolean | Whether ASM resolves cloud assets automatically. |
 
@@ -1297,12 +1304,12 @@ Return the action log of one ASM company in the given window.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.CompanyLog.companyId` | string | Company the entry belongs to. |
-| `GIBASM.CompanyLog.companyName` | string | Company name. |
-| `GIBASM.CompanyLog.timestamp` | date | Log entry timestamp. |
-| `GIBASM.CompanyLog.action` | string | Recorded action. |
-| `GIBASM.CompanyLog.reason` | string | What the action was about. |
-| `GIBASM.CompanyLog.value` | unknown | Value of the log entry. |
+| `GIBASM.CompanyLog.companyId` | string | The company the entry belongs to. |
+| `GIBASM.CompanyLog.companyName` | string | The company name. |
+| `GIBASM.CompanyLog.timestamp` | date | The log entry timestamp. |
+| `GIBASM.CompanyLog.action` | string | The recorded action. |
+| `GIBASM.CompanyLog.reason` | string | The subject of the action. |
+| `GIBASM.CompanyLog.value` | unknown | The value of the log entry. |
 
 ### gibasm-list-partners
 
@@ -1316,13 +1323,13 @@ No arguments.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Partner.id` | string | Partner ID. |
-| `GIBASM.Partner.name` | string | Partner name. |
-| `GIBASM.Partner.subscribeStart` | date | Start of the partner's subscription. |
-| `GIBASM.Partner.subscribeEnd` | date | End of the partner's subscription. |
-| `GIBASM.Partner.region` | string | Partner region. |
-| `GIBASM.Partner.country` | string | Partner country code. |
-| `GIBASM.Partner.managerEmail` | string | Account manager email; `[masked]` while **Mask account contacts** is enabled. |
+| `GIBASM.Partner.id` | string | The partner ID. |
+| `GIBASM.Partner.name` | string | The partner name. |
+| `GIBASM.Partner.subscribeStart` | date | The start of the partner's subscription. |
+| `GIBASM.Partner.subscribeEnd` | date | The end of the partner's subscription. |
+| `GIBASM.Partner.region` | string | The partner region. |
+| `GIBASM.Partner.country` | string | The partner country code. |
+| `GIBASM.Partner.managerEmail` | string | The account manager email; `[masked]` while **Mask account contacts** is enabled. |
 
 ### gibasm-list-clients
 
@@ -1336,12 +1343,12 @@ No arguments.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Client.id` | string | Client ID. |
-| `GIBASM.Client.name` | string | Client name. |
-| `GIBASM.Client.status` | string | Client status. |
-| `GIBASM.Client.country` | string | Client country code. |
-| `GIBASM.Client.industry` | string | Client industry segment. |
-| `GIBASM.Client.managerEmail` | string | Account manager email; `[masked]` while **Mask account contacts** is enabled. |
+| `GIBASM.Client.id` | string | The client ID. |
+| `GIBASM.Client.name` | string | The client name. |
+| `GIBASM.Client.status` | string | The client status. |
+| `GIBASM.Client.country` | string | The client country code. |
+| `GIBASM.Client.industry` | string | The client industry segment. |
+| `GIBASM.Client.managerEmail` | string | The account manager email; `[masked]` while **Mask account contacts** is enabled. |
 
 ### gibasm-get-client
 
@@ -1357,12 +1364,12 @@ Get a single ASM client by ID.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Client.id` | string | Client ID. |
-| `GIBASM.Client.name` | string | Client name. |
-| `GIBASM.Client.managerEmail` | string | Account manager email; `[masked]` while **Mask account contacts** is enabled. |
-| `GIBASM.Client.status` | string | Client status. |
-| `GIBASM.Client.country` | string | Client country code. |
-| `GIBASM.Client.industry` | string | Client industry segment. |
+| `GIBASM.Client.id` | string | The client ID. |
+| `GIBASM.Client.name` | string | The client name. |
+| `GIBASM.Client.managerEmail` | string | The account manager email; `[masked]` while **Mask account contacts** is enabled. |
+| `GIBASM.Client.status` | string | The client status. |
+| `GIBASM.Client.country` | string | The client country code. |
+| `GIBASM.Client.industry` | string | The client industry segment. |
 
 ### gibasm-create-client
 
@@ -1376,16 +1383,16 @@ Create a new ASM client under a partner. **Affects license quota.** Requires `ac
 | `country` | Yes | The two-letter ISO country code. |
 | `partner_id` | Yes | The Group-IB partner the client is created under. The API refuses a client without one; `!gibasm-list-partners` lists the partners the account can see. |
 | `industry` | No | The industry segment string. |
-| `manager_id` | No | An optional manager ID. |
+| `manager_id` | No | The manager ID. |
 | `acknowledge_license_impact` | Yes | Whether the license impact is acknowledged. Creating a client affects license quota on the Group-IB ASM account. Set this to `true` explicitly to confirm the operation. Values: `true`, `false`. |
 
 #### Context Output
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Client.id` | string | ID of the created client, taken from `clientId` of the API's `result`; empty when the answer has none. |
-| `GIBASM.Client.clientId` | string | ID of the created client when the API's answer carries one; the same value as `id`. |
-| `GIBASM.Client.response_status` | string | API acknowledgment status. |
+| `GIBASM.Client.id` | string | The ID of the created client, taken from `clientId` of the API's `result`; empty when the answer has none. |
+| `GIBASM.Client.clientId` | string | The ID of the created client when the API's answer carries one; the same value as `id`. |
+| `GIBASM.Client.response_status` | string | The API acknowledgment status. |
 
 ### gibasm-create-company
 
@@ -1408,12 +1415,12 @@ Create a new ASM company under a client. **Affects license quota.** Requires `ac
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Company.id` | string | ID of the created company. |
-| `GIBASM.Company.companyId` | string | ID of the created company as the API answers it; the same value as `id`. |
-| `GIBASM.Company.name` | string | Name of the created company. |
-| `GIBASM.Company.domain` | string | Domain of the created company. |
-| `GIBASM.Company.clientName` | string | Name of the client the company was created under. |
-| `GIBASM.Company.response_status` | string | API acknowledgment status. |
+| `GIBASM.Company.id` | string | The ID of the created company. |
+| `GIBASM.Company.companyId` | string | The ID of the created company as the API answers it; the same value as `id`. |
+| `GIBASM.Company.name` | string | The name of the created company. |
+| `GIBASM.Company.domain` | string | The domain of the created company. |
+| `GIBASM.Company.clientName` | string | The name of the client the company was created under. |
+| `GIBASM.Company.response_status` | string | The API acknowledgment status. |
 
 ### gibasm-create-companies-bulk
 
@@ -1423,24 +1430,24 @@ Create several ASM companies in one request. **Affects license quota.** Requires
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `companies` | Yes | A JSON array of companies to create, each with `client_id`, `root` and `name`, and optionally `license_type` (default `asm`), `active_scan`, `branch` (comma-separated) and `sub_as_root`. Example: `[{"client_id": "client-1", "root": "example.com", "name": "Example"}]`. |
+| `companies` | Yes | The JSON array of companies to create, each with `client_id`, `root` and `name`, and optionally `license_type` (default `asm`), `active_scan`, `branch` (comma-separated) and `sub_as_root`. Example: `[{"client_id": "client-1", "root": "example.com", "name": "Example"}]`. |
 | `acknowledge_license_impact` | Yes | Whether the license impact is acknowledged. Creating companies affects license quota. Set this to `true` explicitly to confirm. Values: `true`, `false`. |
 
 #### Context Output
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.CompanyBulkCreate.status` | string | API acknowledgment status. |
-| `GIBASM.CompanyBulkCreate.count` | number | Number of companies created. |
-| `GIBASM.CompanyBulkCreate.created.companyId` | string | ID of a created company. |
-| `GIBASM.CompanyBulkCreate.created.name` | string | Name of a created company. |
-| `GIBASM.CompanyBulkCreate.created.domain` | string | Domain of a created company. |
-| `GIBASM.CompanyBulkCreate.created.clientName` | string | Name of the client a created company belongs to. |
-| `GIBASM.CompanyBulkCreate.errors.name` | string | Name of a company the API refused. |
-| `GIBASM.CompanyBulkCreate.errors.error` | string | Why the API refused it, for example a license limit on the client. |
-| `GIBASM.CompanyBulkCreate.errors.root` | string | Root of a company the API refused. |
-| `GIBASM.CompanyBulkCreate.errors.clientId` | string | Client of a company the API refused. |
-| `GIBASM.CompanyBulkCreate.errors.status` | number | HTTP status the API gave for that company. |
+| `GIBASM.CompanyBulkCreate.status` | string | The API acknowledgment status. |
+| `GIBASM.CompanyBulkCreate.count` | number | The number of companies created. |
+| `GIBASM.CompanyBulkCreate.created.companyId` | string | The ID of a created company. |
+| `GIBASM.CompanyBulkCreate.created.name` | string | The name of a created company. |
+| `GIBASM.CompanyBulkCreate.created.domain` | string | The domain of a created company. |
+| `GIBASM.CompanyBulkCreate.created.clientName` | string | The name of the client a created company belongs to. |
+| `GIBASM.CompanyBulkCreate.errors.name` | string | The name of a company the API refused. |
+| `GIBASM.CompanyBulkCreate.errors.error` | string | The reason the API refused it, for example a license limit on the client. |
+| `GIBASM.CompanyBulkCreate.errors.root` | string | The root of a company the API refused. |
+| `GIBASM.CompanyBulkCreate.errors.clientId` | string | The client of a company the API refused. |
+| `GIBASM.CompanyBulkCreate.errors.status` | number | The HTTP status the API gave for that company. |
 
 ### gibasm-update-company
 
@@ -1463,8 +1470,8 @@ Update an existing ASM company. **Affects license quota.** Requires `acknowledge
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Company.id` | string | Updated company ID. |
-| `GIBASM.Company.response_status` | string | API acknowledgment status. |
+| `GIBASM.Company.id` | string | The updated company ID. |
+| `GIBASM.Company.response_status` | string | The API acknowledgment status. |
 
 ### gibasm-get-user-logs
 
@@ -1481,10 +1488,10 @@ Return the portal sessions and actions of the API user in the given window. Sign
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.UserLog.timestamp` | date | Log entry timestamp. |
-| `GIBASM.UserLog.action` | string | Recorded action, such as `log in` or `log out`. |
-| `GIBASM.UserLog.reason` | string | What the action was about. |
-| `GIBASM.UserLog.value.x_real_ip` | string | Source address of the session; `[masked]` while **Mask account contacts** is enabled. |
+| `GIBASM.UserLog.timestamp` | date | The log entry timestamp. |
+| `GIBASM.UserLog.action` | string | The recorded action, such as `log in` or `log out`. |
+| `GIBASM.UserLog.reason` | string | The subject of the action. |
+| `GIBASM.UserLog.value.x_real_ip` | string | The source address of the session; `[masked]` while **Mask account contacts** is enabled. |
 
 ### gibasm-create-user
 
@@ -1506,10 +1513,10 @@ Create a new ASM user. **Affects license quota.** Requires `acknowledge_license_
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.User.id` | string | ID of the created user, taken from `userId` of the API's `result`; empty when the answer has none. |
-| `GIBASM.User.userId` | string | ID of the created user when the API's answer carries one; the same value as `id`. |
-| `GIBASM.User.clientId` | string | ID of the client the user was created under, when the API's answer carries one. |
-| `GIBASM.User.response_status` | string | API acknowledgment status. |
+| `GIBASM.User.id` | string | The ID of the created user, taken from `userId` of the API's `result`; empty when the answer has none. |
+| `GIBASM.User.userId` | string | The ID of the created user when the API's answer carries one; the same value as `id`. |
+| `GIBASM.User.clientId` | string | The ID of the client the user was created under, when the API's answer carries one. |
+| `GIBASM.User.response_status` | string | The API acknowledgment status. |
 
 ### gibasm-list-issues
 
@@ -1528,7 +1535,7 @@ List ASM issues for one or more companies. All filters map 1:1 to the `/api/v1/i
 | `severity` | No | A comma-separated list of severities. The API enum is `crit, high, medium, low`. |
 | `category` | No | A comma-separated list of ASM categories: SSL/TLS Security, Vulnerabilities, Leaked Credentials, Network Security, DNS & Domains, Darkweb mentions, Malware Security, Email Security. The case does not matter; any other value is refused. |
 | `test_name` | No | A comma-separated list of ASM check names (`testName[]`). |
-| `filter_string` | No | A server-side filter passed as `filterString`: a case-insensitive substring match on the issue's asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well. |
+| `filter_string` | No | The server-side filter passed as `filterString`: a case-insensitive substring match on the issue's asset, reason and type, not on its additional info. A value also matches inside longer values: `203.0.113.1` matches `203.0.113.10` as well. |
 | `manual_review` | No | Whether to return only issues that need manual review. Values: `true`, `false`. |
 | `active_scan` | No | Whether to return only active-scan issues. Values: `true`, `false`. |
 | `manual_severity` | No | Whether to return only issues with analyst-overridden severity. Values: `true`, `false`. |
@@ -1541,81 +1548,81 @@ List ASM issues for one or more companies. All filters map 1:1 to the `/api/v1/i
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Issue.id` | string | Issue ID. |
+| `GIBASM.Issue.id` | string | The issue ID. |
 | `GIBASM.Issue.short_id` | string | The first eight characters of the issue ID, which the built-in incident name ends with: `a1b2c3d4` of `a1b2c3d4e5f60718293a4b5c6d7e8f90`. |
-| `GIBASM.Issue.title` | string | Rendered incident title, following **Issue incident name template**. |
-| `GIBASM.Issue.occurred` | date | Timestamp the incident is dated by. |
-| `GIBASM.Issue.description` | string | Issue reason, falling back to the long description. |
-| `GIBASM.Issue.status` | string | Issue status. |
-| `GIBASM.Issue.severity_label` | string | Severity of the issue as a bare token, `low`, `medium`, `high` or `critical`. |
-| `GIBASM.Issue.severity_xsoar` | number | Cortex incident severity (0..4). |
+| `GIBASM.Issue.title` | string | The rendered incident title, following **Issue incident name template**. |
+| `GIBASM.Issue.occurred` | date | The timestamp the incident is dated by. |
+| `GIBASM.Issue.description` | string | The issue reason, falling back to the long description. |
+| `GIBASM.Issue.status` | string | The issue status. |
+| `GIBASM.Issue.severity_label` | string | The severity of the issue as a bare token, `low`, `medium`, `high` or `critical`. |
+| `GIBASM.Issue.severity_xsoar` | number | The Cortex incident severity (0..4). |
 | `GIBASM.Issue.score` | number | The score ASM gives the finding, on a vulnerability issue. |
-| `GIBASM.Issue.category` | string | Issue category. |
-| `GIBASM.Issue.type` | string | Issue type (the ASM check that produced it). |
-| `GIBASM.Issue.asset` | string | Affected asset. |
-| `GIBASM.Issue.asset_id` | string | Affected asset ID. |
-| `GIBASM.Issue.company_id` | string | Owning company ID. |
-| `GIBASM.Issue.company_name` | string | Owning company name. |
-| `GIBASM.Issue.first_seen` | date | First-seen timestamp. |
-| `GIBASM.Issue.last_seen` | date | Last-seen timestamp. |
-| `GIBASM.Issue.scanner_first_seen` | date | First scanner observation of the underlying finding. |
-| `GIBASM.Issue.scanner_last_seen` | date | Last scanner observation of the underlying finding. |
-| `GIBASM.Issue.ports` | string | Ports the finding was observed on. |
+| `GIBASM.Issue.category` | string | The issue category. |
+| `GIBASM.Issue.type` | string | The issue type (the ASM check that produced it). |
+| `GIBASM.Issue.asset` | string | The affected asset. |
+| `GIBASM.Issue.asset_id` | string | The affected asset ID. |
+| `GIBASM.Issue.company_id` | string | The owning company ID. |
+| `GIBASM.Issue.company_name` | string | The owning company name. |
+| `GIBASM.Issue.first_seen` | date | The first-seen timestamp. |
+| `GIBASM.Issue.last_seen` | date | The last-seen timestamp. |
+| `GIBASM.Issue.scanner_first_seen` | date | The first scanner observation of the underlying finding. |
+| `GIBASM.Issue.scanner_last_seen` | date | The last scanner observation of the underlying finding. |
+| `GIBASM.Issue.ports` | string | The ports the finding was observed on. |
 | `GIBASM.Issue.port_text` | string | The ports as an incident name shows them, in numeric order and joined with commas; empty without a port. |
-| `GIBASM.Issue.cves` | string | CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`. |
-| `GIBASM.Issue.mitre` | string | MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
+| `GIBASM.Issue.cves` | string | The CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`. |
+| `GIBASM.Issue.mitre` | string | The MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
 | `GIBASM.Issue.cve_id` | string | The CVE IDs of a vulnerability issue joined with commas, in sorted order. |
 | `GIBASM.Issue.cve_label` | string | The CVE IDs as the built-in incident name shows them, up to three in sorted order and a count of the rest, for example `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`. |
-| `GIBASM.Issue.headline` | string | What the built-in incident name says of the finding: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either. |
+| `GIBASM.Issue.headline` | string | The wording of the finding in the built-in incident name: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either. |
 | `GIBASM.Issue.vulnerable_product` | string | The software and version a vulnerability issue was found in. |
-| `GIBASM.Issue.mitre_technique_ids` | string | IDs of the MITRE ATT&CK techniques of the issue. |
-| `GIBASM.Issue.mitre_technique_names` | string | Names of the MITRE ATT&CK techniques of the issue. |
+| `GIBASM.Issue.mitre_technique_ids` | string | The IDs of the MITRE ATT&CK techniques of the issue. |
+| `GIBASM.Issue.mitre_technique_names` | string | The names of the MITRE ATT&CK techniques of the issue. |
 | `GIBASM.Issue.asset_domains` | string | The asset when it is a domain name. The services the credential rows of a leaked-credential issue name are in `leak_domains`. |
 | `GIBASM.Issue.asset_ips` | string | The asset when it is an IP address. |
-| `GIBASM.Issue.summary` | string | A plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details. |
-| `GIBASM.Issue.graph_path.name` | string | Node value on the attribution path. |
-| `GIBASM.Issue.graph_path.type` | string | Node type on the attribution path. |
-| `GIBASM.Issue.ioc_ips` | string | IPs and IP ranges extracted from the attribution path. |
-| `GIBASM.Issue.ioc_domains` | string | Domains extracted from the attribution path. |
-| `GIBASM.Issue.ioc_certificates` | string | Certificate hashes extracted from the attribution path. |
-| `GIBASM.Issue.leak_type` | string | Leak source types of a leaked-credential issue, sorted and joined with commas. |
-| `GIBASM.Issue.leak_name` | string | Breach or dump a leaked-credential issue comes from. |
-| `GIBASM.Issue.count` | number | Number of credential rows on a leaked-credential issue. |
-| `GIBASM.Issue.leaks_not_copied` | number | Number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
-| `GIBASM.Issue.leaks.domain` | string | Service a leaked credential row was for. |
-| `GIBASM.Issue.leaks.login` | string | Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leaks.password` | string | Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leaks.date` | string | Date the credential row was observed. |
-| `GIBASM.Issue.leak_logins` | string | Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leak_domains` | string | Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
-| `GIBASM.Issue.portal_link` | string | Direct link to the issue in the ASM portal. |
-| `GIBASM.Issue.detected` | date | Detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation. |
-| `GIBASM.Issue.reason` | string | Why ASM raised the issue - the specific finding. |
-| `GIBASM.Issue.context` | string | Generic explanation of the check behind the issue. |
-| `GIBASM.Issue.asset_discovered` | string | Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
-| `GIBASM.Issue.asset_status` | string | Confirmation status of the affected asset (`new`, `false`, `confirmed`). |
-| `GIBASM.Issue.company_website` | string | Owning company website. |
-| `GIBASM.Issue.manual_review` | boolean | True when the request filtered on issues that need manual review; empty otherwise. |
-| `GIBASM.Issue.active_scan` | boolean | True when the request filtered on issues found by an active scan; empty otherwise. |
-| `GIBASM.Issue.manual_severity` | boolean | True when the request filtered on issues whose severity an analyst set by hand; empty otherwise. |
-| `GIBASM.Issue.cloud_issue` | boolean | True when the asset of the issue has cloud details or the request filtered on cloud issues; empty otherwise. |
-| `GIBASM.Issue.cloud_info` | unknown | Cloud provider details of the affected asset, as served. |
-| `GIBASM.Issue.leaks.leak_name` | string | Breach or dump the credential row comes from. |
+| `GIBASM.Issue.summary` | string | The plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details. |
+| `GIBASM.Issue.graph_path.name` | string | The node value on the attribution path. |
+| `GIBASM.Issue.graph_path.type` | string | The node type on the attribution path. |
+| `GIBASM.Issue.ioc_ips` | string | The IPs and IP ranges extracted from the attribution path. |
+| `GIBASM.Issue.ioc_domains` | string | The domains extracted from the attribution path. |
+| `GIBASM.Issue.ioc_certificates` | string | The certificate hashes extracted from the attribution path. |
+| `GIBASM.Issue.leak_type` | string | The leak source types of a leaked-credential issue, sorted and joined with commas. |
+| `GIBASM.Issue.leak_name` | string | The breach or dump a leaked-credential issue comes from. |
+| `GIBASM.Issue.count` | number | The number of credential rows on a leaked-credential issue. |
+| `GIBASM.Issue.leaks_not_copied` | number | The number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
+| `GIBASM.Issue.leaks.domain` | string | The service a leaked credential row was for. |
+| `GIBASM.Issue.leaks.login` | string | The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leaks.password` | string | The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leaks.date` | string | The date the credential row was observed. |
+| `GIBASM.Issue.leak_logins` | string | The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leak_domains` | string | The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
+| `GIBASM.Issue.portal_link` | string | The direct link to the issue in the ASM portal. |
+| `GIBASM.Issue.detected` | date | The detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation. |
+| `GIBASM.Issue.reason` | string | The reason ASM raised the issue - the specific finding. |
+| `GIBASM.Issue.context` | string | The generic explanation of the check behind the issue. |
+| `GIBASM.Issue.asset_discovered` | string | The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
+| `GIBASM.Issue.asset_status` | string | The confirmation status of the affected asset (`new`, `false`, `confirmed`). |
+| `GIBASM.Issue.company_website` | string | The owning company website. |
+| `GIBASM.Issue.manual_review` | boolean | Whether the request filtered on issues that need manual review; empty when it did not. |
+| `GIBASM.Issue.active_scan` | boolean | Whether the request filtered on issues found by an active scan; empty when it did not. |
+| `GIBASM.Issue.manual_severity` | boolean | Whether the request filtered on issues whose severity an analyst set by hand; empty when it did not. |
+| `GIBASM.Issue.cloud_issue` | boolean | Whether the asset of the issue has cloud details or the request filtered on cloud issues; empty when neither holds. |
+| `GIBASM.Issue.cloud_info` | unknown | The cloud provider details of the affected asset, as served. |
+| `GIBASM.Issue.leaks.leak_name` | string | The breach or dump the credential row comes from. |
 | `GIBASM.Issue.evidence` | string | The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**. |
-| `GIBASM.Issue.gibType` | string | Collection the record came from (`issues/updated`); the classifier routes on it. |
-| `GIBASM.Issue.addition_info` | unknown | Type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability. |
-| `GIBASM.Issue.details.name` | string | Label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it. |
-| `GIBASM.Issue.details.value` | string | Value of the detail as text; a list is joined with commas. |
-| `GIBASM.Issue.mentions.datetime` | string | When the darkweb post was published, as an ISO 8601 UTC timestamp. |
-| `GIBASM.Issue.mentions.forum` | string | Forum or channel of the post. |
-| `GIBASM.Issue.mentions.nickname` | string | Author of the post. |
-| `GIBASM.Issue.mentions.topic` | string | Topic of the post. |
-| `GIBASM.Issue.mentions.message` | string | An excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text. |
-| `GIBASM.Paging.collection` | string | Collection the page came from. |
-| `GIBASM.Paging.company_id` | string | Company the page came from. |
-| `GIBASM.Paging.seqUpdate` | number | Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
-| `GIBASM.Paging.returned` | number | Records on this page. |
-| `GIBASM.Paging.total` | number | Records matching the filters, as the server counts them. |
+| `GIBASM.Issue.gibType` | string | The collection the record came from (`issues/updated`); the classifier routes on it. |
+| `GIBASM.Issue.addition_info` | unknown | The type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability. |
+| `GIBASM.Issue.details.name` | string | The label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it. |
+| `GIBASM.Issue.details.value` | string | The value of the detail as text; a list is joined with commas. |
+| `GIBASM.Issue.mentions.datetime` | string | The time the darkweb post was published, as an ISO 8601 UTC timestamp. |
+| `GIBASM.Issue.mentions.forum` | string | The forum or channel of the post. |
+| `GIBASM.Issue.mentions.nickname` | string | The author of the post. |
+| `GIBASM.Issue.mentions.topic` | string | The topic of the post. |
+| `GIBASM.Issue.mentions.message` | string | The excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text. |
+| `GIBASM.Paging.collection` | string | The collection the page came from. |
+| `GIBASM.Paging.company_id` | string | The company the page came from. |
+| `GIBASM.Paging.seqUpdate` | number | The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
+| `GIBASM.Paging.returned` | number | The records on this page. |
+| `GIBASM.Paging.total` | number | The records matching the filters, as the server counts them. |
 
 ### gibasm-get-issue
 
@@ -1637,76 +1644,76 @@ Look up a single ASM issue. The API has no endpoint that reads one issue by its 
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Issue.id` | string | Issue ID. |
+| `GIBASM.Issue.id` | string | The issue ID. |
 | `GIBASM.Issue.short_id` | string | The first eight characters of the issue ID, which the built-in incident name ends with: `a1b2c3d4` of `a1b2c3d4e5f60718293a4b5c6d7e8f90`. |
-| `GIBASM.Issue.title` | string | Rendered incident title, following **Issue incident name template**. |
-| `GIBASM.Issue.occurred` | date | Timestamp the incident is dated by. |
-| `GIBASM.Issue.description` | string | Issue reason, falling back to the long description. |
-| `GIBASM.Issue.status` | string | Issue status. |
-| `GIBASM.Issue.severity_label` | string | Severity of the issue as a bare token, `low`, `medium`, `high` or `critical`. |
-| `GIBASM.Issue.severity_xsoar` | number | Cortex incident severity (0..4). |
+| `GIBASM.Issue.title` | string | The rendered incident title, following **Issue incident name template**. |
+| `GIBASM.Issue.occurred` | date | The timestamp the incident is dated by. |
+| `GIBASM.Issue.description` | string | The issue reason, falling back to the long description. |
+| `GIBASM.Issue.status` | string | The issue status. |
+| `GIBASM.Issue.severity_label` | string | The severity of the issue as a bare token, `low`, `medium`, `high` or `critical`. |
+| `GIBASM.Issue.severity_xsoar` | number | The Cortex incident severity (0..4). |
 | `GIBASM.Issue.score` | number | The score ASM gives the finding, on a vulnerability issue. |
-| `GIBASM.Issue.category` | string | Issue category. |
-| `GIBASM.Issue.type` | string | Issue type (the ASM check that produced it). |
-| `GIBASM.Issue.asset` | string | Affected asset. |
-| `GIBASM.Issue.asset_id` | string | Affected asset ID. |
-| `GIBASM.Issue.company_id` | string | Owning company ID. |
-| `GIBASM.Issue.company_name` | string | Owning company name. |
-| `GIBASM.Issue.first_seen` | date | First-seen timestamp. |
-| `GIBASM.Issue.last_seen` | date | Last-seen timestamp. |
-| `GIBASM.Issue.scanner_first_seen` | date | First scanner observation of the underlying finding. |
-| `GIBASM.Issue.scanner_last_seen` | date | Last scanner observation of the underlying finding. |
-| `GIBASM.Issue.ports` | string | Ports the finding was observed on. |
+| `GIBASM.Issue.category` | string | The issue category. |
+| `GIBASM.Issue.type` | string | The issue type (the ASM check that produced it). |
+| `GIBASM.Issue.asset` | string | The affected asset. |
+| `GIBASM.Issue.asset_id` | string | The affected asset ID. |
+| `GIBASM.Issue.company_id` | string | The owning company ID. |
+| `GIBASM.Issue.company_name` | string | The owning company name. |
+| `GIBASM.Issue.first_seen` | date | The first-seen timestamp. |
+| `GIBASM.Issue.last_seen` | date | The last-seen timestamp. |
+| `GIBASM.Issue.scanner_first_seen` | date | The first scanner observation of the underlying finding. |
+| `GIBASM.Issue.scanner_last_seen` | date | The last scanner observation of the underlying finding. |
+| `GIBASM.Issue.ports` | string | The ports the finding was observed on. |
 | `GIBASM.Issue.port_text` | string | The ports as an incident name shows them, in numeric order and joined with commas; empty without a port. |
-| `GIBASM.Issue.cves` | string | CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`. |
-| `GIBASM.Issue.mitre` | string | MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
+| `GIBASM.Issue.cves` | string | The CVE IDs of a vulnerability issue, as `CVE-YYYY-NNNN`. |
+| `GIBASM.Issue.mitre` | string | The MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
 | `GIBASM.Issue.cve_id` | string | The CVE IDs of a vulnerability issue joined with commas, in sorted order. |
 | `GIBASM.Issue.cve_label` | string | The CVE IDs as the built-in incident name shows them, up to three in sorted order and a count of the rest, for example `CVE-2099-1001, CVE-2099-1002, CVE-2099-1003 +17`. |
-| `GIBASM.Issue.headline` | string | What the built-in incident name says of the finding: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either. |
+| `GIBASM.Issue.headline` | string | The wording of the finding in the built-in incident name: the type with the CVEs of a vulnerability issue and its port when the record names one (`CVE vulnerability - CVE-2099-1101 on port 80`), otherwise the first sentence of the reason ASM gives (of its long description when it gives no reason), cut at 90 characters (`Server uses old protocol: TLS1.1 on port 8443`), or the type alone without either. |
 | `GIBASM.Issue.vulnerable_product` | string | The software and version a vulnerability issue was found in. |
-| `GIBASM.Issue.mitre_technique_ids` | string | IDs of the MITRE ATT&CK techniques of the issue. |
-| `GIBASM.Issue.mitre_technique_names` | string | Names of the MITRE ATT&CK techniques of the issue. |
+| `GIBASM.Issue.mitre_technique_ids` | string | The IDs of the MITRE ATT&CK techniques of the issue. |
+| `GIBASM.Issue.mitre_technique_names` | string | The names of the MITRE ATT&CK techniques of the issue. |
 | `GIBASM.Issue.asset_domains` | string | The asset when it is a domain name. The services the credential rows of a leaked-credential issue name are in `leak_domains`. |
 | `GIBASM.Issue.asset_ips` | string | The asset when it is an IP address. |
-| `GIBASM.Issue.summary` | string | A plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details. |
-| `GIBASM.Issue.graph_path.name` | string | Node value on the attribution path. |
-| `GIBASM.Issue.graph_path.type` | string | Node type on the attribution path. |
-| `GIBASM.Issue.ioc_ips` | string | IPs and IP ranges extracted from the attribution path. |
-| `GIBASM.Issue.ioc_domains` | string | Domains extracted from the attribution path. |
-| `GIBASM.Issue.ioc_certificates` | string | Certificate hashes extracted from the attribution path. |
-| `GIBASM.Issue.leak_type` | string | Leak source types of a leaked-credential issue, sorted and joined with commas. |
-| `GIBASM.Issue.leak_name` | string | Breach or dump a leaked-credential issue comes from. |
-| `GIBASM.Issue.count` | number | Number of credential rows on a leaked-credential issue. |
-| `GIBASM.Issue.leaks_not_copied` | number | Number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
-| `GIBASM.Issue.leaks.domain` | string | Service a leaked credential row was for. |
-| `GIBASM.Issue.leaks.login` | string | Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leaks.password` | string | Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leaks.date` | string | Date the credential row was observed. |
-| `GIBASM.Issue.leak_logins` | string | Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Issue.leak_domains` | string | Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
-| `GIBASM.Issue.portal_link` | string | Direct link to the issue in the ASM portal. |
-| `GIBASM.Issue.detected` | date | Detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation. |
-| `GIBASM.Issue.reason` | string | Why ASM raised the issue - the specific finding. |
-| `GIBASM.Issue.context` | string | Generic explanation of the check behind the issue. |
-| `GIBASM.Issue.asset_discovered` | string | Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
-| `GIBASM.Issue.asset_status` | string | Confirmation status of the affected asset (`new`, `false`, `confirmed`). |
-| `GIBASM.Issue.company_website` | string | Owning company website. |
-| `GIBASM.Issue.manual_review` | boolean | Empty on this command, which does not filter on manual review. |
-| `GIBASM.Issue.active_scan` | boolean | Empty on this command, which does not filter on active scans. |
-| `GIBASM.Issue.manual_severity` | boolean | Empty on this command, which does not filter on a severity set by hand. |
-| `GIBASM.Issue.cloud_issue` | boolean | True when the asset of the issue has cloud details; empty otherwise. |
-| `GIBASM.Issue.cloud_info` | unknown | Cloud provider details of the affected asset, as served. |
-| `GIBASM.Issue.leaks.leak_name` | string | Breach or dump the credential row comes from. |
+| `GIBASM.Issue.summary` | string | The plain-text summary of the issue: why it was raised, the check behind it and its main attributes. A fetched incident shows it as its details. |
+| `GIBASM.Issue.graph_path.name` | string | The node value on the attribution path. |
+| `GIBASM.Issue.graph_path.type` | string | The node type on the attribution path. |
+| `GIBASM.Issue.ioc_ips` | string | The IPs and IP ranges extracted from the attribution path. |
+| `GIBASM.Issue.ioc_domains` | string | The domains extracted from the attribution path. |
+| `GIBASM.Issue.ioc_certificates` | string | The certificate hashes extracted from the attribution path. |
+| `GIBASM.Issue.leak_type` | string | The leak source types of a leaked-credential issue, sorted and joined with commas. |
+| `GIBASM.Issue.leak_name` | string | The breach or dump a leaked-credential issue comes from. |
+| `GIBASM.Issue.count` | number | The number of credential rows on a leaked-credential issue. |
+| `GIBASM.Issue.leaks_not_copied` | number | The number of credential rows of a leaked-credential issue that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
+| `GIBASM.Issue.leaks.domain` | string | The service a leaked credential row was for. |
+| `GIBASM.Issue.leaks.login` | string | The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leaks.password` | string | The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leaks.date` | string | The date the credential row was observed. |
+| `GIBASM.Issue.leak_logins` | string | The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Issue.leak_domains` | string | The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
+| `GIBASM.Issue.portal_link` | string | The direct link to the issue in the ASM portal. |
+| `GIBASM.Issue.detected` | date | The detection timestamp - the issue's first-seen time, or its last-seen time when the record carries none; never the scanner's first observation. |
+| `GIBASM.Issue.reason` | string | The reason ASM raised the issue - the specific finding. |
+| `GIBASM.Issue.context` | string | The generic explanation of the check behind the issue. |
+| `GIBASM.Issue.asset_discovered` | string | The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
+| `GIBASM.Issue.asset_status` | string | The confirmation status of the affected asset (`new`, `false`, `confirmed`). |
+| `GIBASM.Issue.company_website` | string | The owning company website. |
+| `GIBASM.Issue.manual_review` | boolean | The value is empty on this command, which does not filter on manual review. |
+| `GIBASM.Issue.active_scan` | boolean | The value is empty on this command, which does not filter on active scans. |
+| `GIBASM.Issue.manual_severity` | boolean | The value is empty on this command, which does not filter on a severity set by hand. |
+| `GIBASM.Issue.cloud_issue` | boolean | Whether the asset of the issue has cloud details; empty when it has none. |
+| `GIBASM.Issue.cloud_info` | unknown | The cloud provider details of the affected asset, as served. |
+| `GIBASM.Issue.leaks.leak_name` | string | The breach or dump the credential row comes from. |
 | `GIBASM.Issue.evidence` | string | The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**. |
-| `GIBASM.Issue.gibType` | string | Collection the record came from (`issues/updated`); the classifier routes on it. |
-| `GIBASM.Issue.addition_info` | unknown | Type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability. |
-| `GIBASM.Issue.details.name` | string | Label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it. |
-| `GIBASM.Issue.details.value` | string | Value of the detail as text; a list is joined with commas. |
-| `GIBASM.Issue.mentions.datetime` | string | When the darkweb post was published, as an ISO 8601 UTC timestamp. |
-| `GIBASM.Issue.mentions.forum` | string | Forum or channel of the post. |
-| `GIBASM.Issue.mentions.nickname` | string | Author of the post. |
-| `GIBASM.Issue.mentions.topic` | string | Topic of the post. |
-| `GIBASM.Issue.mentions.message` | string | An excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text. |
+| `GIBASM.Issue.gibType` | string | The collection the record came from (`issues/updated`); the classifier routes on it. |
+| `GIBASM.Issue.addition_info` | unknown | The type-dependent details of the issue as served, for example `Cve`, `Score`, `Software` and `Version` of a vulnerability. |
+| `GIBASM.Issue.details.name` | string | The label of a type-dependent detail of the issue, for example `CVE`, `ASM score` or `Port`; a detail the integration has no label for keeps the name the API gives it. |
+| `GIBASM.Issue.details.value` | string | The value of the detail as text; a list is joined with commas. |
+| `GIBASM.Issue.mentions.datetime` | string | The time the darkweb post was published, as an ISO 8601 UTC timestamp. |
+| `GIBASM.Issue.mentions.forum` | string | The forum or channel of the post. |
+| `GIBASM.Issue.mentions.nickname` | string | The author of the post. |
+| `GIBASM.Issue.mentions.topic` | string | The topic of the post. |
+| `GIBASM.Issue.mentions.message` | string | The excerpt of the post on one line, at most 300 characters, around the first mention of the issue's asset, or the opening of the post when it does not name the asset. Untrusted text. |
 
 ### gibasm-get-issue-evidence
 
@@ -1723,13 +1730,13 @@ Fetch the supporting evidence rows for one ASM issue. The row shape depends on t
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.IssueEvidence.issue_id` | string | ASM issue ID. |
-| `GIBASM.IssueEvidence.category` | string | Issue category. |
+| `GIBASM.IssueEvidence.issue_id` | string | The ASM issue ID. |
+| `GIBASM.IssueEvidence.category` | string | The issue category. |
 | `GIBASM.IssueEvidence.test_name` | string | The ASM check that produced the issue. |
 | `GIBASM.IssueEvidence.supported` | boolean | Whether the evidence endpoint serves this issue type. |
-| `GIBASM.IssueEvidence.count` | number | Number of evidence rows the API returned. |
+| `GIBASM.IssueEvidence.count` | number | The number of evidence rows the API returned. |
 | `GIBASM.IssueEvidence.truncated` | boolean | Whether `limit` cut the rows. |
-| `GIBASM.IssueEvidence.items` | unknown | Evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type. |
+| `GIBASM.IssueEvidence.items` | unknown | The evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type. |
 
 ### gibasm-get-issue-evidence-bulk
 
@@ -1746,14 +1753,14 @@ Fetch the supporting evidence rows for several ASM issues in one request. The bu
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.IssueEvidence.issue_id` | string | ASM issue ID. |
-| `GIBASM.IssueEvidence.category` | string | Issue category. |
+| `GIBASM.IssueEvidence.issue_id` | string | The ASM issue ID. |
+| `GIBASM.IssueEvidence.category` | string | The issue category. |
 | `GIBASM.IssueEvidence.test_name` | string | The ASM check that produced the issue. |
 | `GIBASM.IssueEvidence.supported` | boolean | Whether the bulk endpoint serves this issue type. |
-| `GIBASM.IssueEvidence.reason` | string | Why the bulk endpoint did not serve the issue, in ASM's words; present only when ASM gave a reason. |
-| `GIBASM.IssueEvidence.count` | number | Number of evidence rows the API returned. |
+| `GIBASM.IssueEvidence.reason` | string | The reason the bulk endpoint did not serve the issue, in ASM's words; present only when ASM gave a reason. |
+| `GIBASM.IssueEvidence.count` | number | The number of evidence rows the API returned. |
 | `GIBASM.IssueEvidence.truncated` | boolean | Whether `limit` cut the rows. |
-| `GIBASM.IssueEvidence.items` | unknown | Evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type. |
+| `GIBASM.IssueEvidence.items` | unknown | The evidence rows returned by the API, with each text longer than 65,536 characters cut and a darkweb post shown as an excerpt of at most 300 characters; the raw response keeps the rows whole. When `Mask registrant data` selects `Issue evidence`, the WHOIS data of a DNS & Domains issue reads `[masked]` in both. The row shape depends on the issue type. |
 
 ### gibasm-change-issue-status
 
@@ -1770,10 +1777,10 @@ Change the status of one or more ASM issues. Each issue goes to ASM in a request
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.IssueStatusChange.id` | string | ID of the issue the row is for. |
-| `GIBASM.IssueStatusChange.status` | string | Status sent to ASM, in the title-cased form the API takes, for example `Under review`. |
-| `GIBASM.IssueStatusChange.outcome` | string | `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404, or HTTP 422 for an issue ID it does not know; `failed` for any other failure, such as a server error or a timeout. |
-| `GIBASM.IssueStatusChange.reason` | string | Why ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID. |
+| `GIBASM.IssueStatusChange.id` | string | The ID of the issue the row is for. |
+| `GIBASM.IssueStatusChange.status` | string | The status sent to ASM, in the title-cased form the API takes, for example `Under review`. |
+| `GIBASM.IssueStatusChange.outcome` | string | The outcome: `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404, or HTTP 422 for an issue ID it does not know; `failed` for any other failure, such as a server error or a timeout. |
+| `GIBASM.IssueStatusChange.reason` | string | The reason ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID. |
 
 ### gibasm-add-issue-comment
 
@@ -1791,9 +1798,9 @@ Add a free-text comment to an ASM issue. Use it to write the Cortex incident ID 
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.IssueComment.issue_id` | string | ASM issue ID the comment was posted to. |
-| `GIBASM.IssueComment.company_id` | string | Owning company ID. |
-| `GIBASM.IssueComment.response.status` | string | API acknowledgment status. |
+| `GIBASM.IssueComment.issue_id` | string | The ASM issue ID the comment was posted to. |
+| `GIBASM.IssueComment.company_id` | string | The owning company ID. |
+| `GIBASM.IssueComment.response.status` | string | The API acknowledgment status. |
 
 ### gibasm-extract-issue-iocs
 
@@ -1815,11 +1822,11 @@ Return the IPs, domains and certificates named on an ASM issue's attribution pat
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.IssueIOC.issue_id` | string | ASM issue ID. |
+| `GIBASM.IssueIOC.issue_id` | string | The ASM issue ID. |
 | `GIBASM.IssueIOC.found` | boolean | Whether the issue was found in the window. |
-| `GIBASM.IssueIOC.ips` | string | IPs and IP ranges named on the issue's attribution path. |
-| `GIBASM.IssueIOC.domains` | string | Domains named on the issue's attribution path. |
-| `GIBASM.IssueIOC.certificates` | string | Certificate hashes named on the issue's attribution path. |
+| `GIBASM.IssueIOC.ips` | string | The IPs and IP ranges named on the issue's attribution path. |
+| `GIBASM.IssueIOC.domains` | string | The domains named on the issue's attribution path. |
+| `GIBASM.IssueIOC.certificates` | string | The certificate hashes named on the issue's attribution path. |
 
 ### gibasm-list-assets
 
@@ -1843,81 +1850,81 @@ List ASM assets for one or more companies with optional type, status, discovery 
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Asset.id` | string | Asset ID. |
+| `GIBASM.Asset.id` | string | The asset ID. |
 | `GIBASM.Asset.short_id` | string | The first eight characters of the asset ID, which the built-in incident name ends with. |
-| `GIBASM.Asset.title` | string | Rendered incident title for the asset. |
-| `GIBASM.Asset.occurred` | date | Timestamp the incident is dated by. |
-| `GIBASM.Asset.asset` | string | Asset value (domain, IP, IP range, certificate hash, URL). |
-| `GIBASM.Asset.type` | string | Asset type. |
-| `GIBASM.Asset.status` | string | Asset confirmation status. |
+| `GIBASM.Asset.title` | string | The rendered incident title for the asset. |
+| `GIBASM.Asset.occurred` | date | The timestamp the incident is dated by. |
+| `GIBASM.Asset.asset` | string | The asset value (domain, IP, IP range, certificate hash, URL). |
+| `GIBASM.Asset.type` | string | The asset type. |
+| `GIBASM.Asset.status` | string | The asset confirmation status. |
 | `GIBASM.Asset.has_issues` | boolean | Whether ASM has open findings on the asset. |
-| `GIBASM.Asset.has_issues_label` | string | Raw health label returned by ASM. |
-| `GIBASM.Asset.score` | number | Group-IB attribution score of the asset. |
-| `GIBASM.Asset.company_id` | string | Owning company ID. |
-| `GIBASM.Asset.detection_date` | date | When the asset was first attributed. |
-| `GIBASM.Asset.last_seen` | date | When the asset was last observed; on a look-alike domain, the time of the latest scan, which stamps every look-alike domain it covers. |
-| `GIBASM.Asset.last_scan` | date | When the asset was last scanned. |
-| `GIBASM.Asset.discover_by` | string | Discovery source (auto, enrich, manual, cloud, integration). |
-| `GIBASM.Asset.registrar` | string | Domain registrar. |
-| `GIBASM.Asset.registration_date` | date | Domain registration date. |
-| `GIBASM.Asset.expiration_date` | date | Domain expiration date. |
-| `GIBASM.Asset.owner` | string | Registered owner; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`. |
-| `GIBASM.Asset.email` | string | Registration contact email; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`. |
+| `GIBASM.Asset.has_issues_label` | string | The raw health label returned by ASM. |
+| `GIBASM.Asset.score` | number | The Group-IB attribution score of the asset. |
+| `GIBASM.Asset.company_id` | string | The owning company ID. |
+| `GIBASM.Asset.detection_date` | date | The time the asset was first attributed. |
+| `GIBASM.Asset.last_seen` | date | The time the asset was last observed; on a look-alike domain, the time of the latest scan, which stamps every look-alike domain it covers. |
+| `GIBASM.Asset.last_scan` | date | The time the asset was last scanned. |
+| `GIBASM.Asset.discover_by` | string | The discovery source (auto, enrich, manual, cloud, integration). |
+| `GIBASM.Asset.registrar` | string | The domain registrar. |
+| `GIBASM.Asset.registration_date` | date | The domain registration date. |
+| `GIBASM.Asset.expiration_date` | date | The domain expiration date. |
+| `GIBASM.Asset.owner` | string | The registered owner; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`. |
+| `GIBASM.Asset.email` | string | The registration contact email; `[masked]` when it names someone and `Mask registrant data` selects `Own domains`. |
 | `GIBASM.Asset.redirecting` | string | The `redirecting` value ASM reports for the asset. |
-| `GIBASM.Asset.tags` | string | Tags attached to the asset. |
+| `GIBASM.Asset.tags` | string | The tags attached to the asset. |
 | `GIBASM.Asset.alert_tags` | string | The asset's tags as one comma-separated text; empty when the asset has none. |
-| `GIBASM.Asset.graph_path.name` | string | Node value on the attribution path. |
-| `GIBASM.Asset.graph_path.type` | string | Node type on the attribution path. |
-| `GIBASM.Asset.certificate_common_name` | string | Common name of a certificate asset. |
-| `GIBASM.Asset.certificate_issuer` | string | Issuer of a certificate asset. |
-| `GIBASM.Asset.certificate_valid_from` | date | Start of a certificate asset's validity window. |
-| `GIBASM.Asset.certificate_valid_till` | date | End of a certificate asset's validity window. |
-| `GIBASM.Asset.software_name` | string | Product name of an exposed software asset. |
-| `GIBASM.Asset.software_version` | string | Version of an exposed software asset. |
-| `GIBASM.Asset.software_type` | string | Product category of an exposed software asset. |
-| `GIBASM.Asset.software_port` | string | Port the software asset was observed on. |
-| `GIBASM.Asset.software_vulnerabilities` | string | Vulnerabilities Group-IB attributes to the software asset. |
-| `GIBASM.Asset.cves` | string | CVE IDs Group-IB attributes to a software asset, as `CVE-YYYY-NNNN`. |
-| `GIBASM.Asset.asset_category` | string | What the asset is, for example `Domain asset`, `Software asset` or `Look-alike domain`. |
+| `GIBASM.Asset.graph_path.name` | string | The node value on the attribution path. |
+| `GIBASM.Asset.graph_path.type` | string | The node type on the attribution path. |
+| `GIBASM.Asset.certificate_common_name` | string | The common name of a certificate asset. |
+| `GIBASM.Asset.certificate_issuer` | string | The issuer of a certificate asset. |
+| `GIBASM.Asset.certificate_valid_from` | date | The start of a certificate asset's validity window. |
+| `GIBASM.Asset.certificate_valid_till` | date | The end of a certificate asset's validity window. |
+| `GIBASM.Asset.software_name` | string | The product name of an exposed software asset. |
+| `GIBASM.Asset.software_version` | string | The version of an exposed software asset. |
+| `GIBASM.Asset.software_type` | string | The product category of an exposed software asset. |
+| `GIBASM.Asset.software_port` | string | The port the software asset was observed on. |
+| `GIBASM.Asset.software_vulnerabilities` | string | The vulnerabilities Group-IB attributes to the software asset. |
+| `GIBASM.Asset.cves` | string | The CVE IDs Group-IB attributes to a software asset, as `CVE-YYYY-NNNN`. |
+| `GIBASM.Asset.asset_category` | string | The kind of asset, for example `Domain asset`, `Software asset` or `Look-alike domain`. |
 | `GIBASM.Asset.asset_label` | string | The asset as the built-in incident name shows it, a certificate by its common name followed by its value, any other asset by its value. |
 | `GIBASM.Asset.cve_id` | string | The CVE IDs Group-IB attributes to a software asset, joined with commas in sorted order. |
 | `GIBASM.Asset.vulnerable_product` | string | The software and version of a software asset. |
 | `GIBASM.Asset.asset_domains` | string | The asset when it is a domain name, including a look-alike domain, and the domain a login form is served on. |
 | `GIBASM.Asset.asset_ips` | string | The asset when it is an IP address. |
-| `GIBASM.Asset.summary` | string | A plain-text summary of the asset: what was discovered, its status and health, and the attributes of its type. A fetched incident shows it as its details. |
-| `GIBASM.Asset.login_form_domain` | string | Domain hosting a login-form asset. |
-| `GIBASM.Asset.login_form_software` | string | Software behind a login-form asset. |
+| `GIBASM.Asset.summary` | string | The plain-text summary of the asset: what was discovered, its status and health, and the attributes of its type. A fetched incident shows it as its details. |
+| `GIBASM.Asset.login_form_domain` | string | The domain hosting a login-form asset. |
+| `GIBASM.Asset.login_form_software` | string | The software behind a login-form asset. |
 | `GIBASM.Asset.is_cloud` | boolean | Whether the asset lives in a cloud provider. |
-| `GIBASM.Asset.asn` | string | Autonomous system of an IP or IP-range asset. |
-| `GIBASM.Asset.netname` | string | Network name of an IP or IP-range asset. |
-| `GIBASM.Asset.location` | string | Geographic location of an IP or IP-range asset. |
-| `GIBASM.Asset.ports` | string | Open ports observed on an IP or IP-range asset. |
+| `GIBASM.Asset.asn` | string | The autonomous system of an IP or IP-range asset. |
+| `GIBASM.Asset.netname` | string | The network name of an IP or IP-range asset. |
+| `GIBASM.Asset.location` | string | The geographic location of an IP or IP-range asset. |
+| `GIBASM.Asset.ports` | string | The open ports observed on an IP or IP-range asset. |
 | `GIBASM.Asset.shared_hosting` | boolean | Whether an IP asset sits on shared hosting. |
 | `GIBASM.Asset.lookalike_domain` | string | The look-alike domain of a `typosq` asset; empty for the other asset types. |
 | `GIBASM.Asset.typosquat_root_domain` | string | The company domain a look-alike domain imitates. |
-| `GIBASM.Asset.typosquat_http_status` | number | HTTP status the look-alike domain answered with; 0 when it did not answer. |
-| `GIBASM.Asset.typosquat_redirect` | string | Where the look-alike domain redirects. |
-| `GIBASM.Asset.typosquat_mx` | string | Mail exchanger of the look-alike domain, when it can receive mail. |
-| `GIBASM.Asset.typosquat_threats` | string | Threats ASM attributes to the look-alike domain. |
-| `GIBASM.Asset.typosquat_owner` | string | Registrant of the look-alike domain; `[masked]` when it names someone and `Mask registrant data` selects `Look-alike domains`, as it does by default. |
-| `GIBASM.Asset.ioc_certificates` | string | Certificate hashes on the asset's attribution path. |
-| `GIBASM.Asset.portal_link` | string | Direct link to the asset in the ASM portal. |
-| `GIBASM.Asset.severity_label` | string | Asset health as a severity token - `clean`, the level of the worst open finding (`low`, `medium`, `high` or `critical`), or `has issues` when the record names no level. |
-| `GIBASM.Asset.severity_xsoar` | number | Cortex incident severity (0..4), following the `Asset incident severity` setting, and for a look-alike domain the `Look-alike domain severity` setting. |
-| `GIBASM.Asset.client_id` | string | ID of the client the owning company belongs to. |
-| `GIBASM.Asset.company_name` | string | Owning company name. |
-| `GIBASM.Asset.company_website` | string | Owning company website. |
-| `GIBASM.Asset.cloud_info` | unknown | Cloud provider details of the asset, as served. |
-| `GIBASM.Asset.software_location` | string | Where a software asset was found; empty on any other asset type. |
-| `GIBASM.Asset.ioc_ips` | string | IPs and IP ranges on the asset's attribution path. |
-| `GIBASM.Asset.ioc_domains` | string | Domains on the asset's attribution path. |
+| `GIBASM.Asset.typosquat_http_status` | number | The HTTP status the look-alike domain answered with; 0 when it did not answer. |
+| `GIBASM.Asset.typosquat_redirect` | string | The address the look-alike domain redirects to. |
+| `GIBASM.Asset.typosquat_mx` | string | The mail exchanger of the look-alike domain, when it can receive mail. |
+| `GIBASM.Asset.typosquat_threats` | string | The threats ASM attributes to the look-alike domain. |
+| `GIBASM.Asset.typosquat_owner` | string | The registrant of the look-alike domain; `[masked]` when it names someone and `Mask registrant data` selects `Look-alike domains`, as it does by default. |
+| `GIBASM.Asset.ioc_certificates` | string | The certificate hashes on the asset's attribution path. |
+| `GIBASM.Asset.portal_link` | string | The direct link to the asset in the ASM portal. |
+| `GIBASM.Asset.severity_label` | string | The asset health as a severity token - `clean`, the level of the worst open finding (`low`, `medium`, `high` or `critical`), or `has issues` when the record names no level. |
+| `GIBASM.Asset.severity_xsoar` | number | The Cortex incident severity (0..4), following the `Asset incident severity` setting, and for a look-alike domain the `Look-alike domain severity` setting. |
+| `GIBASM.Asset.client_id` | string | The ID of the client the owning company belongs to. |
+| `GIBASM.Asset.company_name` | string | The owning company name. |
+| `GIBASM.Asset.company_website` | string | The owning company website. |
+| `GIBASM.Asset.cloud_info` | unknown | The cloud provider details of the asset, as served. |
+| `GIBASM.Asset.software_location` | string | The location where a software asset was found; empty on any other asset type. |
+| `GIBASM.Asset.ioc_ips` | string | The IPs and IP ranges on the asset's attribution path. |
+| `GIBASM.Asset.ioc_domains` | string | The domains on the asset's attribution path. |
 | `GIBASM.Asset.evidence` | string | The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; the registrant data `Mask registrant data` selects is masked. |
-| `GIBASM.Asset.gibType` | string | Collection the record came from (`assets/updated`); the classifier routes on it. |
-| `GIBASM.Paging.collection` | string | Collection the page came from. |
-| `GIBASM.Paging.company_id` | string | Company the page came from. |
-| `GIBASM.Paging.seqUpdate` | number | Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
-| `GIBASM.Paging.returned` | number | Records on this page. |
-| `GIBASM.Paging.total` | number | Records matching the filters, as the server counts them. |
+| `GIBASM.Asset.gibType` | string | The collection the record came from (`assets/updated`); the classifier routes on it. |
+| `GIBASM.Paging.collection` | string | The collection the page came from. |
+| `GIBASM.Paging.company_id` | string | The company the page came from. |
+| `GIBASM.Paging.seqUpdate` | number | The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
+| `GIBASM.Paging.returned` | number | The records on this page. |
+| `GIBASM.Paging.total` | number | The records matching the filters, as the server counts them. |
 
 ### gibasm-get-company-assets
 
@@ -1933,12 +1940,12 @@ Return the configured attack-surface scope of a company - the confirmed and excl
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.CompanyScope.company_id` | string | Company ID. |
-| `GIBASM.CompanyScope.name` | string | Company name as returned by the scope endpoint. |
-| `GIBASM.CompanyScope.confirmed_domain` | string | Domains explicitly confirmed as in-scope. |
-| `GIBASM.CompanyScope.excluded_domain` | string | Domains explicitly excluded from the surface. |
-| `GIBASM.CompanyScope.confirmed_ip` | string | IPs explicitly confirmed as in-scope. |
-| `GIBASM.CompanyScope.excluded_ip` | string | IPs explicitly excluded from the surface. |
+| `GIBASM.CompanyScope.company_id` | string | The company ID. |
+| `GIBASM.CompanyScope.name` | string | The company name as returned by the scope endpoint. |
+| `GIBASM.CompanyScope.confirmed_domain` | string | The domains explicitly confirmed as in-scope. |
+| `GIBASM.CompanyScope.excluded_domain` | string | The domains explicitly excluded from the surface. |
+| `GIBASM.CompanyScope.confirmed_ip` | string | The IPs explicitly confirmed as in-scope. |
+| `GIBASM.CompanyScope.excluded_ip` | string | The IPs explicitly excluded from the surface. |
 
 ### gibasm-change-asset-status
 
@@ -1960,10 +1967,10 @@ Change the status of one or more ASM assets. Each asset goes to ASM in a request
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.AssetStatusChange.id` | string | ID of the asset the row is for. |
-| `GIBASM.AssetStatusChange.status` | string | Status sent to ASM, in lowercase. |
-| `GIBASM.AssetStatusChange.outcome` | string | `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404; `failed` for any other failure, such as a server error or a timeout. |
-| `GIBASM.AssetStatusChange.reason` | string | Why ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`, unless `use_company_lists` set the status through a list, which the reason then says. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID. |
+| `GIBASM.AssetStatusChange.id` | string | The ID of the asset the row is for. |
+| `GIBASM.AssetStatusChange.status` | string | The status sent to ASM, in lowercase. |
+| `GIBASM.AssetStatusChange.outcome` | string | The outcome: `written` when ASM accepted the change; `refused` when ASM answered that it does not apply it, with HTTP 400, 403 or 404; `failed` for any other failure, such as a server error or a timeout. |
+| `GIBASM.AssetStatusChange.reason` | string | The reason ASM refused the status, in its words where it gave any, or how the request failed; empty for `written`, unless `use_company_lists` set the status through a list, which the reason then says. After a server error, a timeout or a lost connection ASM may have applied the status, and the reason says so and asks to run the command again for that ID. |
 
 ### gibasm-add-assets
 
@@ -1984,9 +1991,9 @@ Add domains and IPs to a Group-IB ASM company's confirmed or excluded list. A do
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.AssetMutation.company_id` | string | Company ID the mutation applied to. |
-| `GIBASM.AssetMutation.operation` | string | Mutation performed (`add`). |
-| `GIBASM.AssetMutation.response.status` | string | API acknowledgment status. |
+| `GIBASM.AssetMutation.company_id` | string | The company ID the mutation applied to. |
+| `GIBASM.AssetMutation.operation` | string | The mutation performed (`add`). |
+| `GIBASM.AssetMutation.response.status` | string | The API acknowledgment status. |
 
 ### gibasm-remove-assets
 
@@ -2007,9 +2014,9 @@ Remove domains and IPs from a Group-IB ASM company's confirmed or excluded list.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.AssetMutation.company_id` | string | Company ID the mutation applied to. |
-| `GIBASM.AssetMutation.operation` | string | Mutation performed (`remove`). |
-| `GIBASM.AssetMutation.response.status` | string | API acknowledgment status. |
+| `GIBASM.AssetMutation.company_id` | string | The company ID the mutation applied to. |
+| `GIBASM.AssetMutation.operation` | string | The mutation performed (`remove`). |
+| `GIBASM.AssetMutation.response.status` | string | The API acknowledgment status. |
 
 ### gibasm-list-leaks
 
@@ -2031,62 +2038,62 @@ List the leaked-credential issues of one or more companies with their credential
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Leak.id` | string | Leak ID, the ID of the leaked-credential issue. |
+| `GIBASM.Leak.id` | string | The leak ID, the ID of the leaked-credential issue. |
 | `GIBASM.Leak.short_id` | string | The first eight characters of the leak ID, which the built-in incident name ends with. |
-| `GIBASM.Leak.title` | string | Rendered incident title for the leak. |
-| `GIBASM.Leak.occurred` | date | Timestamp the incident is dated by. |
-| `GIBASM.Leak.status` | string | Leak status. |
-| `GIBASM.Leak.severity_label` | string | Severity of the leak as a bare token, `low`, `medium`, `high` or `critical`. |
-| `GIBASM.Leak.severity_xsoar` | number | Cortex incident severity (0..4). |
-| `GIBASM.Leak.asset` | string | Affected asset. |
-| `GIBASM.Leak.leak_type` | string | Leak source types, sorted and joined with commas. |
-| `GIBASM.Leak.count` | number | Number of credential rows on the leak. |
-| `GIBASM.Leak.leaks_not_copied` | number | Number of credential rows of the leak that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
+| `GIBASM.Leak.title` | string | The rendered incident title for the leak. |
+| `GIBASM.Leak.occurred` | date | The timestamp the incident is dated by. |
+| `GIBASM.Leak.status` | string | The leak status. |
+| `GIBASM.Leak.severity_label` | string | The severity of the leak as a bare token, `low`, `medium`, `high` or `critical`. |
+| `GIBASM.Leak.severity_xsoar` | number | The Cortex incident severity (0..4). |
+| `GIBASM.Leak.asset` | string | The affected asset. |
+| `GIBASM.Leak.leak_type` | string | The leak source types, sorted and joined with commas. |
+| `GIBASM.Leak.count` | number | The number of credential rows on the leak. |
+| `GIBASM.Leak.leaks_not_copied` | number | The number of credential rows of the leak that **Maximum credential rows per record** left out of `leaks`, the raw evidence and the raw response; 0 when they hold every row the disclosure mode copies. |
 | `GIBASM.Leak.count_text` | string | The credential rows as the built-in incident name counts them, `1 account` or `427 accounts`; empty when the record states no count. |
-| `GIBASM.Leak.leaks.domain` | string | Service a leaked credential row was for. |
-| `GIBASM.Leak.leaks.login` | string | Login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Leak.leaks.password` | string | Password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Leak.leaks.date` | string | Date the credential row was observed. |
-| `GIBASM.Leak.leak_logins` | string | Accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
-| `GIBASM.Leak.leak_domains` | string | Services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
-| `GIBASM.Leak.category` | string | Leak category. |
-| `GIBASM.Leak.reason` | string | Why ASM raised the leak. |
-| `GIBASM.Leak.mitre` | string | MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
-| `GIBASM.Leak.mitre_technique_ids` | string | IDs of the MITRE ATT&CK techniques of the leak. |
-| `GIBASM.Leak.mitre_technique_names` | string | Names of the MITRE ATT&CK techniques of the leak. |
+| `GIBASM.Leak.leaks.domain` | string | The service a leaked credential row was for. |
+| `GIBASM.Leak.leaks.login` | string | The login of a leaked credential row. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Leak.leaks.password` | string | The password of a leaked credential row as ASM masks it at the source under the `full` disclosure mode, and its signature, such as `<pwd:len=8,stars=6>`, under `signature`. Absent under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Leak.leaks.date` | string | The date the credential row was observed. |
+| `GIBASM.Leak.leak_logins` | string | The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes. |
+| `GIBASM.Leak.leak_domains` | string | The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode. |
+| `GIBASM.Leak.category` | string | The leak category. |
+| `GIBASM.Leak.reason` | string | The reason ASM raised the leak. |
+| `GIBASM.Leak.mitre` | string | The MITRE ATT&CK techniques rendered as `Txxxx - Name`. |
+| `GIBASM.Leak.mitre_technique_ids` | string | The IDs of the MITRE ATT&CK techniques of the leak. |
+| `GIBASM.Leak.mitre_technique_names` | string | The names of the MITRE ATT&CK techniques of the leak. |
 | `GIBASM.Leak.asset_domains` | string | The asset when it is a domain name. The services the credential rows name are in `leak_domains`. |
 | `GIBASM.Leak.asset_ips` | string | The asset when it is an IP address. |
-| `GIBASM.Leak.summary` | string | A plain-text summary of the leak and its credential rows as **Leaked credential rows**, or a stricter `leak_records`, discloses them. A fetched incident shows it as its details. |
-| `GIBASM.Leak.first_seen` | date | First-seen timestamp. |
-| `GIBASM.Leak.last_seen` | date | Last-seen timestamp. |
-| `GIBASM.Leak.portal_link` | string | Direct link to the leak in the ASM portal. |
-| `GIBASM.Leak.type` | string | Leak type (the ASM check that produced it). |
-| `GIBASM.Leak.description` | string | Generic description of the check behind the leak. |
-| `GIBASM.Leak.context` | string | Generic explanation of the check behind the leak. |
-| `GIBASM.Leak.leak_name` | string | Breach or dump the leak comes from. |
-| `GIBASM.Leak.leaks.leak_name` | string | Breach or dump the credential row comes from. |
-| `GIBASM.Leak.asset_id` | string | Affected asset ID. |
-| `GIBASM.Leak.asset_discovered` | string | Discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
-| `GIBASM.Leak.asset_status` | string | Confirmation status of the affected asset (`new`, `false`, `confirmed`). |
-| `GIBASM.Leak.company_id` | string | Owning company ID. |
-| `GIBASM.Leak.company_name` | string | Owning company name. |
-| `GIBASM.Leak.company_website` | string | Owning company website. |
-| `GIBASM.Leak.scanner_first_seen` | date | First scanner observation of the underlying finding. |
+| `GIBASM.Leak.summary` | string | The plain-text summary of the leak and its credential rows as **Leaked credential rows**, or a stricter `leak_records`, discloses them. A fetched incident shows it as its details. |
+| `GIBASM.Leak.first_seen` | date | The first-seen timestamp. |
+| `GIBASM.Leak.last_seen` | date | The last-seen timestamp. |
+| `GIBASM.Leak.portal_link` | string | The direct link to the leak in the ASM portal. |
+| `GIBASM.Leak.type` | string | The leak type (the ASM check that produced it). |
+| `GIBASM.Leak.description` | string | The generic description of the check behind the leak. |
+| `GIBASM.Leak.context` | string | The generic explanation of the check behind the leak. |
+| `GIBASM.Leak.leak_name` | string | The breach or dump the leak comes from. |
+| `GIBASM.Leak.leaks.leak_name` | string | The breach or dump the credential row comes from. |
+| `GIBASM.Leak.asset_id` | string | The affected asset ID. |
+| `GIBASM.Leak.asset_discovered` | string | The discovery source of the affected asset (`auto`, `enrich`, `manual`, `cloud`, `integration`). |
+| `GIBASM.Leak.asset_status` | string | The confirmation status of the affected asset (`new`, `false`, `confirmed`). |
+| `GIBASM.Leak.company_id` | string | The owning company ID. |
+| `GIBASM.Leak.company_name` | string | The owning company name. |
+| `GIBASM.Leak.company_website` | string | The owning company website. |
+| `GIBASM.Leak.scanner_first_seen` | date | The first scanner observation of the underlying finding. |
 | `GIBASM.Leak.leak_date` | string | The UTC day of the leak as `YYYY-MM-DD`, from the first scanner observation or, without one, the first-seen date of the record; empty without either. |
-| `GIBASM.Leak.scanner_last_seen` | date | Last scanner observation of the underlying finding. |
-| `GIBASM.Leak.graph_path.name` | string | Node value on the attribution path. |
-| `GIBASM.Leak.graph_path.type` | string | Node type on the attribution path. |
-| `GIBASM.Leak.ioc_ips` | string | IPs and IP ranges on the leak's attribution path. |
-| `GIBASM.Leak.ioc_domains` | string | Domains on the leak's attribution path. |
-| `GIBASM.Leak.ioc_certificates` | string | Certificate hashes on the leak's attribution path. |
+| `GIBASM.Leak.scanner_last_seen` | date | The last scanner observation of the underlying finding. |
+| `GIBASM.Leak.graph_path.name` | string | The node value on the attribution path. |
+| `GIBASM.Leak.graph_path.type` | string | The node type on the attribution path. |
+| `GIBASM.Leak.ioc_ips` | string | The IPs and IP ranges on the leak's attribution path. |
+| `GIBASM.Leak.ioc_domains` | string | The domains on the leak's attribution path. |
+| `GIBASM.Leak.ioc_certificates` | string | The certificate hashes on the leak's attribution path. |
 | `GIBASM.Leak.evidence` | string | The record as served, rendered as JSON, with any text longer than 65,536 characters cut. Empty unless `Include raw evidence in incidents` is on; credential rows follow the disclosure mode and **Maximum credential rows per record**. |
-| `GIBASM.Leak.gibType` | string | Collection the record came from (`leaks/updated`); the classifier routes on it. |
-| `GIBASM.Leak.addition_info` | unknown | Type-dependent details of the leak as served, for example `Leak Name` and `Count` of a massive leak. |
-| `GIBASM.Paging.collection` | string | Collection the page came from. |
-| `GIBASM.Paging.company_id` | string | Company the page came from. |
-| `GIBASM.Paging.seqUpdate` | number | Cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
-| `GIBASM.Paging.returned` | number | Records on this page. |
-| `GIBASM.Paging.total` | number | Records matching the filters, as the server counts them. |
+| `GIBASM.Leak.gibType` | string | The collection the record came from (`leaks/updated`); the classifier routes on it. |
+| `GIBASM.Leak.addition_info` | unknown | The type-dependent details of the leak as served, for example `Leak Name` and `Count` of a massive leak. |
+| `GIBASM.Paging.collection` | string | The collection the page came from. |
+| `GIBASM.Paging.company_id` | string | The company the page came from. |
+| `GIBASM.Paging.seqUpdate` | number | The cursor to pass as `seq_update` on the next call, together with the same `date_from` and `date_to`. Pages run from the newest record backward. |
+| `GIBASM.Paging.returned` | number | The records on this page. |
+| `GIBASM.Paging.total` | number | The records matching the filters, as the server counts them. |
 
 ### gibasm-get-dashboard-scores
 
@@ -2107,31 +2114,31 @@ Return the ASM security score, its trend, issue counters and per-category scores
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.DashboardScore.company_id` | string | Company ID. |
-| `GIBASM.DashboardScore.current_score` | number | Overall score of the last report in the window; empty when the company has no report. |
+| `GIBASM.DashboardScore.company_id` | string | The company ID. |
+| `GIBASM.DashboardScore.current_score` | number | The overall score of the last report in the window; empty when the company has no report. |
 | `GIBASM.DashboardScore.previous_score` | number | The previous score ASM reports beside the current one; it follows the end of the window, not its start. Empty when there is none. |
 | `GIBASM.DashboardScore.score_change` | number | The current score minus the previous score; empty when there is none. |
-| `GIBASM.DashboardScore.score_trend` | string | Trend direction from the change ASM reports (`improving`, `declining`, `stable`); empty when ASM reports no change figure. |
-| `GIBASM.DashboardScore.counters.new_assets` | number | Assets first detected in the window, except software assets, look-alike domains and assets in status `false`. |
-| `GIBASM.DashboardScore.counters.new_issues` | number | Newly detected issues in the window. |
-| `GIBASM.DashboardScore.counters.resolved_issues` | number | Solved issues whose first-seen to last-seen span overlaps the window. |
-| `GIBASM.DashboardScore.counters.ignored_issues` | number | Issues in status `ignored` in the window. |
-| `GIBASM.DashboardScore.severity.critical` | number | Detected critical issues in the window. |
-| `GIBASM.DashboardScore.severity.high` | number | Detected high-severity issues in the window. |
-| `GIBASM.DashboardScore.severity.medium` | number | Detected medium-severity issues in the window. |
-| `GIBASM.DashboardScore.severity.low` | number | Detected low-severity issues in the window. |
-| `GIBASM.DashboardScore.categories` | unknown | Last score per ASM category. |
-| `GIBASM.DashboardScore.lowest_scoring_category` | string | Category with the lowest last score, the one that needs the most attention; empty when no category has a score. |
-| `GIBASM.DashboardScore.top_confirmed_assets` | unknown | Confirmed assets that carry issues, each with its issue count; the same for any window. |
-| `GIBASM.DashboardScore.industry_score` | unknown | Industry benchmark score, when ASM reports one. |
-| `GIBASM.DashboardScore.category_checks.name` | string | ASM category. |
-| `GIBASM.DashboardScore.category_checks.last_score` | number | Last score of the category. |
-| `GIBASM.DashboardScore.category_checks.new` | unknown | Detected issues of the category first seen in the window, by severity (`crit`, `high`, `medium`, `low`). |
-| `GIBASM.DashboardScore.category_checks.total` | unknown | Detected issues of the category whose first-seen to last-seen span overlaps the window, by severity (`crit`, `high`, `medium`, `low`). |
-| `GIBASM.DashboardScore.graph` | unknown | Score time series, one point per report in the window. |
-| `GIBASM.DashboardScore.retrieved_at` | date | When ASM gave these scores (UTC). |
-| `GIBASM.DashboardScore.from_cache` | boolean | True when the scores are ones the instance kept from an earlier request (`max_age`, `cache_only`), false when ASM gave them to this call. |
-| `GIBASM.DashboardScore.refresh_error` | string | Why the last request to ASM failed, when kept scores are returned in place of a new answer; empty otherwise. |
+| `GIBASM.DashboardScore.score_trend` | string | The trend direction from the change ASM reports (`improving`, `declining`, `stable`); empty when ASM reports no change figure. |
+| `GIBASM.DashboardScore.counters.new_assets` | number | The assets first detected in the window, except software assets, look-alike domains and assets in status `false`. |
+| `GIBASM.DashboardScore.counters.new_issues` | number | The newly detected issues in the window. |
+| `GIBASM.DashboardScore.counters.resolved_issues` | number | The solved issues whose first-seen to last-seen span overlaps the window. |
+| `GIBASM.DashboardScore.counters.ignored_issues` | number | The issues in status `ignored` in the window. |
+| `GIBASM.DashboardScore.severity.critical` | number | The detected critical issues in the window. |
+| `GIBASM.DashboardScore.severity.high` | number | The detected high-severity issues in the window. |
+| `GIBASM.DashboardScore.severity.medium` | number | The detected medium-severity issues in the window. |
+| `GIBASM.DashboardScore.severity.low` | number | The detected low-severity issues in the window. |
+| `GIBASM.DashboardScore.categories` | unknown | The last score per ASM category. |
+| `GIBASM.DashboardScore.lowest_scoring_category` | string | The category with the lowest last score, the one that needs the most attention; empty when no category has a score. |
+| `GIBASM.DashboardScore.top_confirmed_assets` | unknown | The confirmed assets that carry issues, each with its issue count; the same for any window. |
+| `GIBASM.DashboardScore.industry_score` | unknown | The industry benchmark score, when ASM reports one. |
+| `GIBASM.DashboardScore.category_checks.name` | string | The ASM category. |
+| `GIBASM.DashboardScore.category_checks.last_score` | number | The last score of the category. |
+| `GIBASM.DashboardScore.category_checks.new` | unknown | The detected issues of the category first seen in the window, by severity (`crit`, `high`, `medium`, `low`). |
+| `GIBASM.DashboardScore.category_checks.total` | unknown | The detected issues of the category whose first-seen to last-seen span overlaps the window, by severity (`crit`, `high`, `medium`, `low`). |
+| `GIBASM.DashboardScore.graph` | unknown | The score time series, one point per report in the window. |
+| `GIBASM.DashboardScore.retrieved_at` | date | The time ASM gave these scores (UTC). |
+| `GIBASM.DashboardScore.from_cache` | boolean | Whether the scores are ones the instance kept from an earlier request (`max_age`, `cache_only`); false when ASM gave them to this call. |
+| `GIBASM.DashboardScore.refresh_error` | string | The reason the last request to ASM failed, when kept scores are returned in place of a new answer; empty otherwise. |
 
 ### gibasm-refresh-dashboard-scores
 
@@ -2151,11 +2158,11 @@ Ask Group-IB ASM for the dashboard scores of several companies within a time bud
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.DashboardScoreRefresh.company_id` | string | Company ID. |
-| `GIBASM.DashboardScoreRefresh.company_name` | string | Company name, for a company the refresh discovered. |
-| `GIBASM.DashboardScoreRefresh.outcome` | string | What the refresh did for the company - `refreshed` (ASM answered), `failed` (ASM did not), `held` (its last request is younger than `max_age`) or `deferred` (the time budget was spent; the next run asks for it before the companies this run asked, or, if its last request failed, before those that failed in this run). |
-| `GIBASM.DashboardScoreRefresh.retrieved_at` | date | When ASM gave the scores the refresh obtained (UTC). |
-| `GIBASM.DashboardScoreRefresh.reason` | string | Why the company was not refreshed - the failure, or what held or deferred it - on one line without HTML tags, at most 500 characters. |
+| `GIBASM.DashboardScoreRefresh.company_id` | string | The company ID. |
+| `GIBASM.DashboardScoreRefresh.company_name` | string | The company name, for a company the refresh discovered. |
+| `GIBASM.DashboardScoreRefresh.outcome` | string | The outcome of the refresh for the company - `refreshed` (ASM answered), `failed` (ASM did not), `held` (its last request is younger than `max_age`) or `deferred` (the time budget was spent; the next run asks for it before the companies this run asked, or, if its last request failed, before those that failed in this run). |
+| `GIBASM.DashboardScoreRefresh.retrieved_at` | date | The time ASM gave the scores the refresh obtained (UTC). |
+| `GIBASM.DashboardScoreRefresh.reason` | string | The reason the company was not refreshed - the failure, or what held or deferred it - on one line without HTML tags, at most 500 characters. |
 
 ### gibasm-get-last-report
 
@@ -2172,42 +2179,42 @@ Return the most recent ASM scan report for a company. The context holds the full
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Report.score` | number | Overall report score. |
-| `GIBASM.Report.scanDate` | date | When the scan behind the report ran. |
-| `GIBASM.Report.rootIndicators` | string | Root indicators the surface was seeded from. |
-| `GIBASM.Report.detailedList.type` | string | Check category. |
-| `GIBASM.Report.detailedList.actual_score` | number | Score of the check category. |
-| `GIBASM.Report.detailedList.critical` | number | Critical findings in the category. |
-| `GIBASM.Report.detailedList.high` | number | High-severity findings in the category. |
-| `GIBASM.Report.detailedList.medium` | number | Medium-severity findings in the category. |
-| `GIBASM.Report.detailedList.low` | number | Low-severity findings in the category. |
-| `GIBASM.Report.id` | string | Report ID. |
-| `GIBASM.Report.companyId` | string | Company the report belongs to. |
-| `GIBASM.Report.detailedList.passed` | number | Passed checks in the category. |
-| `GIBASM.Report.totalChecks.passed` | number | Passed checks across all categories. |
-| `GIBASM.Report.totalChecks.critical` | number | Critical findings across all categories. |
-| `GIBASM.Report.totalChecks.high` | number | High-severity findings across all categories. |
-| `GIBASM.Report.totalChecks.medium` | number | Medium-severity findings across all categories. |
-| `GIBASM.Report.totalChecks.low` | number | Low-severity findings across all categories. |
-| `GIBASM.Report.footprint.dom_count` | number | Domains scanned in the scan behind the report. |
-| `GIBASM.Report.footprint.ip_count` | number | IPs scanned in the scan behind the report. |
-| `GIBASM.Report.footprint.ssl_count` | number | Certificates scanned in the scan behind the report. |
-| `GIBASM.Report.graphIndicators` | string | Hosts, IPs and certificate hashes attributed to the company through the discovery graph. |
-| `GIBASM.Report.additionalIndicators` | string | Attributed assets outside the discovery graph. |
-| `GIBASM.Report.newGraph` | string | Graph indicators newly attributed in this report. |
-| `GIBASM.Report.newAdditional` | string | Additional indicators newly attributed in this report. |
-| `GIBASM.Report.errors.category` | string | Category of a finding in the report. |
-| `GIBASM.Report.errors.type` | string | ASM check behind the finding. |
-| `GIBASM.Report.errors.status` | string | Severity label of the finding, for example `High severity`. |
-| `GIBASM.Report.errors.reason` | string | What the finding is. |
-| `GIBASM.Report.errors.asset` | string | Asset the finding is on. |
-| `GIBASM.Report.errors.value` | string | Value the check flagged; usually the asset. |
-| `GIBASM.Report.errors.first_seen` | string | When the finding was first seen, as served. |
-| `GIBASM.Report.errors.last_seen` | string | When the finding was last seen, as served. |
-| `GIBASM.Report.errors.path.name` | string | Node value on the finding's attribution path. |
-| `GIBASM.Report.errors.path.type` | string | Node type on the finding's attribution path. |
+| `GIBASM.Report.score` | number | The overall report score. |
+| `GIBASM.Report.scanDate` | date | The time the scan behind the report ran. |
+| `GIBASM.Report.rootIndicators` | string | The root indicators the surface was seeded from. |
+| `GIBASM.Report.detailedList.type` | string | The check category. |
+| `GIBASM.Report.detailedList.actual_score` | number | The score of the check category. |
+| `GIBASM.Report.detailedList.critical` | number | The critical findings in the category. |
+| `GIBASM.Report.detailedList.high` | number | The high-severity findings in the category. |
+| `GIBASM.Report.detailedList.medium` | number | The medium-severity findings in the category. |
+| `GIBASM.Report.detailedList.low` | number | The low-severity findings in the category. |
+| `GIBASM.Report.id` | string | The report ID. |
+| `GIBASM.Report.companyId` | string | The company the report belongs to. |
+| `GIBASM.Report.detailedList.passed` | number | The passed checks in the category. |
+| `GIBASM.Report.totalChecks.passed` | number | The passed checks across all categories. |
+| `GIBASM.Report.totalChecks.critical` | number | The critical findings across all categories. |
+| `GIBASM.Report.totalChecks.high` | number | The high-severity findings across all categories. |
+| `GIBASM.Report.totalChecks.medium` | number | The medium-severity findings across all categories. |
+| `GIBASM.Report.totalChecks.low` | number | The low-severity findings across all categories. |
+| `GIBASM.Report.footprint.dom_count` | number | The domains scanned in the scan behind the report. |
+| `GIBASM.Report.footprint.ip_count` | number | The IPs scanned in the scan behind the report. |
+| `GIBASM.Report.footprint.ssl_count` | number | The certificates scanned in the scan behind the report. |
+| `GIBASM.Report.graphIndicators` | string | The hosts, IPs and certificate hashes attributed to the company through the discovery graph. |
+| `GIBASM.Report.additionalIndicators` | string | The attributed assets outside the discovery graph. |
+| `GIBASM.Report.newGraph` | string | The graph indicators newly attributed in this report. |
+| `GIBASM.Report.newAdditional` | string | The additional indicators newly attributed in this report. |
+| `GIBASM.Report.errors.category` | string | The category of a finding in the report. |
+| `GIBASM.Report.errors.type` | string | The ASM check behind the finding. |
+| `GIBASM.Report.errors.status` | string | The severity label of the finding, for example `High severity`. |
+| `GIBASM.Report.errors.reason` | string | The description of the finding. |
+| `GIBASM.Report.errors.asset` | string | The asset the finding is on. |
+| `GIBASM.Report.errors.value` | string | The value the check flagged; usually the asset. |
+| `GIBASM.Report.errors.first_seen` | string | The time the finding was first seen, as served. |
+| `GIBASM.Report.errors.last_seen` | string | The time the finding was last seen, as served. |
+| `GIBASM.Report.errors.path.name` | string | The node value on the finding's attribution path. |
+| `GIBASM.Report.errors.path.type` | string | The node type on the finding's attribution path. |
 | `GIBASM.Report.errors.path.degree` | unknown | The node's `degree`, as served - an opaque value, not a distance. |
-| `GIBASM.Report.errors.path.edge` | string | Relationship that links the node to its predecessor. |
+| `GIBASM.Report.errors.path.edge` | string | The relationship that links the node to its predecessor. |
 
 ### gibasm-get-short-report
 
@@ -2224,9 +2231,9 @@ Return the list of available ASM reports for a company.
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Report.id` | string | Report ID, to be passed to `gibasm-get-report-by-id`. |
-| `GIBASM.Report.timestamp` | date | Report timestamp (ISO 8601). |
-| `GIBASM.Report.score` | number | Overall report score. |
+| `GIBASM.Report.id` | string | The report ID, to be passed to `gibasm-get-report-by-id`. |
+| `GIBASM.Report.timestamp` | date | The report timestamp (ISO 8601). |
+| `GIBASM.Report.score` | number | The overall report score. |
 
 ### gibasm-get-report-by-id
 
@@ -2244,45 +2251,45 @@ Return the full content of an ASM report by ID. The context holds the full API r
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.Report.score` | number | Overall report score. |
-| `GIBASM.Report.scanDate` | date | When the scan behind the report ran. |
-| `GIBASM.Report.detailedList.type` | string | Check category. |
-| `GIBASM.Report.rootIndicators` | string | Root indicators the surface was seeded from. |
-| `GIBASM.Report.detailedList.actual_score` | number | Score of the check category. |
-| `GIBASM.Report.detailedList.critical` | number | Critical findings in the category. |
-| `GIBASM.Report.detailedList.high` | number | High-severity findings in the category. |
-| `GIBASM.Report.detailedList.medium` | number | Medium-severity findings in the category. |
-| `GIBASM.Report.detailedList.low` | number | Low-severity findings in the category. |
-| `GIBASM.Report.id` | string | Report ID. |
-| `GIBASM.Report.companyId` | string | Company the report belongs to. |
-| `GIBASM.Report.detailedList.passed` | number | Passed checks in the category. |
-| `GIBASM.Report.totalChecks.passed` | number | Passed checks across all categories. |
-| `GIBASM.Report.totalChecks.critical` | number | Critical findings across all categories. |
-| `GIBASM.Report.totalChecks.high` | number | High-severity findings across all categories. |
-| `GIBASM.Report.totalChecks.medium` | number | Medium-severity findings across all categories. |
-| `GIBASM.Report.totalChecks.low` | number | Low-severity findings across all categories. |
-| `GIBASM.Report.footprint.dom_count` | number | Domains scanned in the scan behind the report. |
-| `GIBASM.Report.footprint.ip_count` | number | IPs scanned in the scan behind the report. |
-| `GIBASM.Report.footprint.ssl_count` | number | Certificates scanned in the scan behind the report. |
-| `GIBASM.Report.graphIndicators` | string | Hosts, IPs and certificate hashes attributed to the company through the discovery graph. |
-| `GIBASM.Report.additionalIndicators` | string | Attributed assets outside the discovery graph. |
-| `GIBASM.Report.newGraph` | string | Graph indicators newly attributed in this report. |
-| `GIBASM.Report.newAdditional` | string | Additional indicators newly attributed in this report. |
-| `GIBASM.Report.errors.category` | string | Category of a finding in the report. |
-| `GIBASM.Report.errors.type` | string | ASM check behind the finding. |
-| `GIBASM.Report.errors.status` | string | Severity label of the finding, for example `High severity`. |
-| `GIBASM.Report.errors.reason` | string | What the finding is. |
-| `GIBASM.Report.errors.asset` | string | Asset the finding is on. |
-| `GIBASM.Report.errors.value` | string | Value the check flagged; usually the asset. |
-| `GIBASM.Report.errors.first_seen` | string | When the finding was first seen, as served. |
-| `GIBASM.Report.errors.last_seen` | string | When the finding was last seen, as served. |
-| `GIBASM.Report.errors.path.name` | string | Node value on the finding's attribution path. |
-| `GIBASM.Report.errors.path.type` | string | Node type on the finding's attribution path. |
+| `GIBASM.Report.score` | number | The overall report score. |
+| `GIBASM.Report.scanDate` | date | The time the scan behind the report ran. |
+| `GIBASM.Report.detailedList.type` | string | The check category. |
+| `GIBASM.Report.rootIndicators` | string | The root indicators the surface was seeded from. |
+| `GIBASM.Report.detailedList.actual_score` | number | The score of the check category. |
+| `GIBASM.Report.detailedList.critical` | number | The critical findings in the category. |
+| `GIBASM.Report.detailedList.high` | number | The high-severity findings in the category. |
+| `GIBASM.Report.detailedList.medium` | number | The medium-severity findings in the category. |
+| `GIBASM.Report.detailedList.low` | number | The low-severity findings in the category. |
+| `GIBASM.Report.id` | string | The report ID. |
+| `GIBASM.Report.companyId` | string | The company the report belongs to. |
+| `GIBASM.Report.detailedList.passed` | number | The passed checks in the category. |
+| `GIBASM.Report.totalChecks.passed` | number | The passed checks across all categories. |
+| `GIBASM.Report.totalChecks.critical` | number | The critical findings across all categories. |
+| `GIBASM.Report.totalChecks.high` | number | The high-severity findings across all categories. |
+| `GIBASM.Report.totalChecks.medium` | number | The medium-severity findings across all categories. |
+| `GIBASM.Report.totalChecks.low` | number | The low-severity findings across all categories. |
+| `GIBASM.Report.footprint.dom_count` | number | The domains scanned in the scan behind the report. |
+| `GIBASM.Report.footprint.ip_count` | number | The IPs scanned in the scan behind the report. |
+| `GIBASM.Report.footprint.ssl_count` | number | The certificates scanned in the scan behind the report. |
+| `GIBASM.Report.graphIndicators` | string | The hosts, IPs and certificate hashes attributed to the company through the discovery graph. |
+| `GIBASM.Report.additionalIndicators` | string | The attributed assets outside the discovery graph. |
+| `GIBASM.Report.newGraph` | string | The graph indicators newly attributed in this report. |
+| `GIBASM.Report.newAdditional` | string | The additional indicators newly attributed in this report. |
+| `GIBASM.Report.errors.category` | string | The category of a finding in the report. |
+| `GIBASM.Report.errors.type` | string | The ASM check behind the finding. |
+| `GIBASM.Report.errors.status` | string | The severity label of the finding, for example `High severity`. |
+| `GIBASM.Report.errors.reason` | string | The description of the finding. |
+| `GIBASM.Report.errors.asset` | string | The asset the finding is on. |
+| `GIBASM.Report.errors.value` | string | The value the check flagged; usually the asset. |
+| `GIBASM.Report.errors.first_seen` | string | The time the finding was first seen, as served. |
+| `GIBASM.Report.errors.last_seen` | string | The time the finding was last seen, as served. |
+| `GIBASM.Report.errors.path.name` | string | The node value on the finding's attribution path. |
+| `GIBASM.Report.errors.path.type` | string | The node type on the finding's attribution path. |
 | `GIBASM.Report.errors.path.degree` | unknown | The node's `degree`, as served - an opaque value, not a distance. |
-| `GIBASM.Report.errors.path.edge` | string | Relationship that links the node to its predecessor. |
-| `GIBASM.Report.delivered_as` | string | Set to `file` when the report was returned as an attachment. |
-| `File.Name` | string | Name of the downloaded report file. |
-| `File.EntryID` | string | War Room entry ID of the downloaded report file. |
+| `GIBASM.Report.errors.path.edge` | string | The relationship that links the node to its predecessor. |
+| `GIBASM.Report.delivered_as` | string | The delivery form: `file` when the report was returned as an attachment. |
+| `File.Name` | string | The name of the downloaded report file. |
+| `File.EntryID` | string | The War Room entry ID of the downloaded report file. |
 
 ### gibasm-get-fetch-state
 
@@ -2298,19 +2305,19 @@ Show where the instance's fetch stands for each company and collection - the new
 
 | Path | Type | Description |
 | --- | --- | --- |
-| `GIBASM.FetchState.company_id` | string | Group-IB ASM company ID. |
-| `GIBASM.FetchState.company_name` | string | Name of the company, when ASM lists it among the active companies. |
+| `GIBASM.FetchState.company_id` | string | The Group-IB ASM company ID. |
+| `GIBASM.FetchState.company_name` | string | The name of the company, when ASM lists it among the active companies. |
 | `GIBASM.FetchState.collection` | string | The collection the row is for - `issues/updated`, `assets/updated` or `leaks/updated`. |
 | `GIBASM.FetchState.watermark` | date | The newest feed instant a completed walk that asks with every filter has read; the next walk starts after it, or **Window overlap (minutes)** before it, unless a full re-walk is due. Empty until a walk has completed with a record. |
 | `GIBASM.FetchState.walk` | string | The walk of the company's collection - `not started` before its first read, `in progress` while a walk spans several fetches, `complete` otherwise. |
-| `GIBASM.FetchState.walk_from` | date | Start of the window the walk in progress reads. |
-| `GIBASM.FetchState.walk_records_read` | number | Records the walk in progress has read, by ASM's count on its last page. |
-| `GIBASM.FetchState.walk_records_total` | number | Records in the window of the walk in progress, by ASM's count on its last page. |
-| `GIBASM.FetchState.walk_requests` | number | Pages the walk in progress has read. |
-| `GIBASM.FetchState.last_full_walk` | date | When the last full re-walk of the company's collection ended. |
-| `GIBASM.FetchState.last_read` | date | When a fetch last read the company's collection. |
-| `GIBASM.FetchState.last_incidents` | number | Incidents that fetch gave for the company's collection. |
-| `GIBASM.FetchState.last_failure` | string | Why that fetch's read failed; empty when it did not. |
+| `GIBASM.FetchState.walk_from` | date | The start of the window the walk in progress reads. |
+| `GIBASM.FetchState.walk_records_read` | number | The records the walk in progress has read, by ASM's count on its last page. |
+| `GIBASM.FetchState.walk_records_total` | number | The records in the window of the walk in progress, by ASM's count on its last page. |
+| `GIBASM.FetchState.walk_requests` | number | The pages the walk in progress has read. |
+| `GIBASM.FetchState.last_full_walk` | date | The time the last full re-walk of the company's collection ended. |
+| `GIBASM.FetchState.last_read` | date | The time a fetch last read the company's collection. |
+| `GIBASM.FetchState.last_incidents` | number | The incidents that fetch gave for the company's collection. |
+| `GIBASM.FetchState.last_failure` | string | The reason that fetch's read failed; empty when it did not. |
 
 ### gibasm-check-preprocessing-rule
 

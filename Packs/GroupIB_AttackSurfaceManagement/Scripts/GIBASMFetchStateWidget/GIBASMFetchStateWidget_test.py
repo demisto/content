@@ -201,18 +201,20 @@ def test_main_returns_the_widget_as_a_markdown_entry(mocker):
 
 def test_main_reports_a_failure_as_the_widget_s_own(mocker):
     mocker.patch.object(WIDGET.demisto, "args", return_value={"max_rows": "none"})
+    debug = mocker.patch.object(WIDGET.demisto, "debug")
     failed = mocker.patch.object(WIDGET, "return_error")
     WIDGET.main()
-    assert (
-        failed.call_args.args[0] == "GIBASMFetchStateWidget failed: `max_rows` must be a whole number, 1 or greater; got 'none'."
-    )
+    reason = "`max_rows` must be a whole number, 1 or greater; got 'none'."
+    assert failed.call_args.args == (f"GIBASMFetchStateWidget failed: {reason}",)
+    assert str(failed.call_args.kwargs["error"]) == reason
+    assert debug.call_args.args[0].startswith("Traceback")
 
 
 def test_the_script_yaml_declares_the_arguments_the_script_reads():
     import yaml
     from pathlib import Path
 
-    declared = yaml.safe_load((Path(__file__).parent / "GIBASMFetchStateWidget.yml").read_text())
+    declared = yaml.safe_load((Path(__file__).parent / "GIBASMFetchStateWidget.yml").read_text(encoding="utf-8"))
     assert [argument["name"] for argument in declared["args"]] == ["instance", "company_id", "max_rows"]
     assert (declared["commonfields"]["id"], declared["name"], declared["tags"]) == (
         "GIBASMFetchStateWidget",

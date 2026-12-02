@@ -16,12 +16,12 @@ registration, so that decision stays in Cortex.
 The pack's dashboard shows the ASM security score, which covers the whole attack surface whether
 ingested or not, beside the open issue, asset and leak incidents.
 
-## What's included
+## What does this pack do?
 
 ### Integration
 
 `Group-IB Attack Surface Management`. Fetches the `issues/updated`, `assets/updated` and
-`leaks/updated` collections for the companies **Company IDs** names or, with **Fetch every available
+`leaks/updated` collections for the companies specified in **Company IDs** or, with **Fetch every available
 company**, for every active company the account can reach. Each company and collection keeps its own
 fetch state and deduplication cache; **Maximum incidents per fetch** caps them together. Commands
 cover issue triage, asset scope management, leaks, companies, clients, users, dashboard scores and
@@ -42,6 +42,9 @@ reports.
 - `Group-IB ASM - Refresh Security Scores`, on Cortex XSOAR, runs from a recurring job you create
   and keeps the scores of the `GIB ASM Security Score` widget current outside the dashboard.
 
+For more information, visit the
+[Cortex XSOAR Developer Docs](https://xsoar.pan.dev/docs/reference/playbooks/group-ib-asm---incident-postprocessing).
+
 ### Dashboard
 
 `GIB ASM Overview`, on Cortex XSOAR, with its widgets. The score, the count widgets, the action
@@ -50,7 +53,7 @@ charts count the incidents created inside it.
 
 | Widget | Shows |
 | --- | --- |
-| `GIB ASM Security Score` | The ASM security score, 0 to 10, with its trend, its change and when ASM gave it: one large figure for a single company, otherwise a table of up to ten active companies, the first ten by name, worst first. A render asks ASM for a company once its last request is older than the widget's `max_age`, an hour by default, or sooner when that request failed and the render can wait at least twice as long as that request did and at least a minute longer, and shows the last score ASM gave in between; where ASM takes longer than a render can wait, a job that runs `Group-IB ASM - Refresh Security Scores` keeps the scores current (`GIBASMDashboardWidget`) |
+| `GIB ASM Security Score` | The ASM security score, 0 to 10, with its trend, its change and when ASM gave it: one large figure for a single company, otherwise a table of up to ten active companies, the first ten by name, worst first. A render asks ASM for a company once its last request is older than the widget's `max_age`, an hour by default. It asks sooner when that request failed and the render can wait at least twice as long as that request did and at least a minute longer. In between it shows the last score ASM gave. Where ASM takes longer than a render can wait, a job that runs `Group-IB ASM - Refresh Security Scores` keeps the scores current (`GIBASMDashboardWidget`) |
 | `GIB ASM Open Issues` | Open issue incidents |
 | `GIB ASM Critical and High Open Issues` | Open issue incidents of severity Critical or High |
 | `GIB ASM Overdue Issues and Leaks` | Open issue and leak incidents past the due date the type's SLA sets: three days for an issue, two for a leak |
@@ -73,7 +76,7 @@ charts count the incidents created inside it.
 | Script | What it does |
 | --- | --- |
 | `GIBASMCreateIndicators` | Creates the incident's indicators with their attributes and links them to it |
-| `GIBASMDashboardWidget` | Security score of up to ten active companies, or of the one `company_id` names, and its change, from the ASM dashboard-scores endpoint |
+| `GIBASMDashboardWidget` | Security score of up to ten active companies, or of the one specified by `company_id`, and its change, from the ASM dashboard-scores endpoint |
 | `GIBASMFetchStateWidget` | Where the fetch of each instance stands, per company and collection |
 | `GIBASMIncidentUpdate` | Updates the existing incident when a record arrives again |
 | `GIBASMLeaksSummary` | The summary section of the issue layout's **Leaks & Darkweb** tab |
@@ -165,7 +168,7 @@ playbook enriches the CVEs of a software asset (see Indicators in the integratio
    - To check by hand, open the rule under **Pre-Process Rules**, select `GIBASMIncidentUpdate` if
      no script is selected, and save it.
    - `GIBASMIncidentUpdate` runs as DBotRole: under Limited User it does not see incidents that
-     carry roles, and their records open duplicates. Keep a Run as that can read every Group-IB ASM
+     carry roles, and their records open duplicates. Keep a **Run as** role that can read every Group-IB ASM
      incident; the test fails while it is Limited User.
    - The integration README (Pre-Processing Rule) explains the other outcomes.
 6. Every new incident runs `Group-IB ASM - Incident Postprocessing`, which creates its indicators.
