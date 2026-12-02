@@ -1934,7 +1934,7 @@ def test_module(client: Client) -> str:
 
     except DemistoException as e:
         if "Forbidden" in str(e) or "Authorization" in str(e):
-            message = "Authorization Error: make sure API Key is correctly set"
+            message = "Authorization Error: make sure the API credentials are correctly set"
         else:
             raise e
     return message
