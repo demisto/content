@@ -24,7 +24,7 @@ For more details, see the [Fastly API authentication reference](https://www.fast
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL | The API base URL. This is a single global endpoint, with no regional variants. Default is https://api.fastly.com. | True |
+| Server URL | The API base URL. This is a single global endpoint, with no regional variants. Default is <https://api.fastly.com>. | True |
 | API Token | The Fastly API token, sent in the Fastly-Key HTTP header on every request. | True |
 | Service ID | The Fastly service ID whose Log Explorer records are collected. | True |
 | Use system proxy settings | Whether to use the system proxy settings for the connection to the API. | False |
