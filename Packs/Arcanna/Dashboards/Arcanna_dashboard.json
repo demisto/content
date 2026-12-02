@@ -3,7 +3,7 @@
 	"definitionId": "",
 	"fromDate": "0001-01-01T00:00:00Z",
 	"fromDateLicense": "0001-01-01T00:00:00Z",
-	"fromServerVersion": "",
+	"fromServerVersion": "6.2.0",
 	"hidePivot": false,
 	"hideSearch": false,
 	"id": "Arcanna dashboard",
@@ -1140,5 +1140,6 @@
 	"system": false,
 	"toDate": "0001-01-01T00:00:00Z",
 	"toServerVersion": "",
-	"version": -1
+	"version": -1,
+	"fromVersion": "6.2.0"
 }

@@ -10,7 +10,7 @@ configuration:
   type: 0
   required: true
   additionalinfo: URL for Arcanna REST API
-- display: Authentication
+- displaypassword: Authentication
   name: credentials
   type: 9
   required: false
@@ -51,11 +51,13 @@ configuration:
   hidden: true
   additionalinfo: ( Deprecated )This field use to signal to Arcanna the status for
     closing an alert or marking feedback for Arcanna
-- display: Default Arcanna Job Id
+- display: Default Arcanna Job Id (Deprecated)
   name: default_job_id
   defaultvalue: "1201"
   type: 0
   required: false
+  hidden: true
+  additionalinfo: Deprecated. Set the job_id argument in each command, or the job_id input in Arcanna-Playbook, instead.
 description: Arcanna integration for using the power of AI in SOC.
 display: Arcanna.AI
 name: Arcanna.AI
@@ -68,35 +70,34 @@ script:
     - contextPath: Arcanna.Default_Job_Id
       description: Arcanna Default Job id.
       type: String
-    description: Retrieves Arcanna Default Job ID.
+    description: Deprecated. Pass the job_id argument to each command instead.
   - name: arcanna-set-default-job-id
     deprecated: true
     arguments:
     - name: job_id
       required: true
-      description: job_id.
+      description: The Arcanna job ID.
     outputs:
     - contextPath: Arcanna.Default_Job_Id
       description: An Arcanna  job id used as default(if not specified, default job_id
         will be used).
       type: String
-    description: Sets Arcanna Default Job ID.
+    description: Deprecated. Pass the job_id argument to each command instead.
   - name: arcanna-send-bulk-events
     deprecated: true
     arguments:
     - name: job_id
       required: true
-      description: An Arcanna job id.
+      description: The Arcanna job ID.
     - name: events
       required: true
-      description: A comma-separated list of Arcanna evens ids to be sent.
+      description: A comma-separated list of Arcanna event IDs to be sent.
       isArray: true
     outputs:
     - contextPath: Arcanna.Bulk.status
       description: Arcanna response status for bulk events indexing.
       type: String
-    description: Send to Arcanna a bulk of events as a dict encoded JSON string filled
-      with XSOAR fields.
+    description: Deprecated. Use the arcanna-send-event command instead.
   - name: arcanna-get-feedback-field
     deprecated: true
     arguments: []
@@ -104,7 +105,7 @@ script:
     - contextPath: Arcanna.FeedbackField
       description: XSOAR field used to signal feedback/label for Arcanna.
       type: String
-    description: Returns the Feedback field set on integration.
+    description: Deprecated. No available replacement. Feedback is sent with the arcanna-send-event-feedback command.
   - name: arcanna-get-jobs
     arguments: []
     outputs:
@@ -128,10 +129,10 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: Job ID to use for exporting event.
+      description: The job ID to use for exporting the event.
     - name: event_id
       required: true
-      description: Event ID to use for exporting event.
+      description: The event ID to use for exporting the event.
     outputs:
     - contextPath: Arcanna.RawEvent.arcanna_event
       description: Full export for specified event.
@@ -141,10 +142,10 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: Job ID for which training will be triggered.
+      description: The job ID for which training will be triggered.
     - name: username
       required: true
-      description: Username that will be assigned for train.
+      description: The username that will be assigned to the training.
     outputs:
     - contextPath: Arcanna.Train.status
       description: Status of request ( OK if successful ).
@@ -157,7 +158,7 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: Job ID for which to get decision labels set.
+      description: The job ID for which to get the decision labels set.
     outputs:
     - contextPath: Arcanna.GetDecisionSet.decision_set
       description: List of available labels for specified AI Job.
@@ -167,17 +168,17 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: An Arcanna running job_id.
+      description: The ID of a running Arcanna job.
     - name: event_json
       required: true
-      description: json event for arcanna to inference.
+      description: The event, as a JSON string, for Arcanna to run inference on.
     - name: title
       required: true
-      description: event title.
+      description: The event title.
     - name: severity
-      description: event severity.
+      description: The event severity.
     - name: id_value
-      description: Value to use for ID Reference.
+      description: The value to use as the ID reference.
     outputs:
     - contextPath: Arcanna.SendEventDetails.event_id
       description: Arcanna event id.
@@ -199,20 +200,20 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: Arcanna Job Id.
+      description: The Arcanna job ID.
     - name: event_id
       required: true
-      description: Arcanna generated unique event id.
+      description: The unique event ID generated by Arcanna.
     - name: polling
       auto: PREDEFINED
       predefined:
       - "true"
       - "false"
-      description: Run until specified or until result is valid.
+      description: Whether to poll until the inference result is available or the timeout is reached.
     - name: interval
-      description: Polling interval.
+      description: The polling interval, in seconds.
     - name: timeout
-      description: Total time allowed for polling.
+      description: The total time allowed for polling, in seconds.
     outputs:
     - contextPath: Arcanna.GetEventDetails.event_id
       description: Arcanna event id.
@@ -226,10 +227,6 @@ script:
     - contextPath: Arcanna.GetEventDetails.confidence_score
       description: Arcanna ML confidence_score.
       type: Number
-    - contextPath: Arcanna.GetEventDetails.is_duplicated
-      description: Deprecated. Arcanna signalling if event is duplicated by another
-        alert.
-      type: boolean
     - contextPath: Arcanna.GetEventDetails.confidence_level
       description: Deprecated. Arcanna ML confidence_level.
       type: Number
@@ -257,25 +254,27 @@ script:
     arguments:
     - name: job_id
       required: true
-      description: An Arcanna job id.
+      description: The Arcanna job ID.
     - name: event_id
       required: true
-      description: An Arcanna event id.
+      description: The Arcanna event ID.
     - name: feedback
       required: true
-      description: Provided feedback from analyst.
+      description: The feedback (decision) provided by the analyst.
+    - name: decision_set
+      isArray: true
+      description: Deprecated. Not used.
     - name: label
-      description: An Arcanna feedback label.
+      description: Deprecated. Use the feedback argument instead.
     - name: username
       required: true
-      description: A username providing the feedback.
+      description: The username of the analyst providing the feedback.
     - name: closing_notes
-      description: Cortex closing notes if any.
+      description: Deprecated. Not used by Arcanna.
     - name: indicators
-      description: Cortex Indicator if any as a dict containing 3 keys (type, value,
-        source) as mandatory.
+      description: Deprecated. Not used by Arcanna.
     outputs:
-    - contextPath: Arcanna.SendEventFeedback.feedback_status
+    - contextPath: Arcanna.SendEventFeedback.status
       description: An Arcanna feedback status response.
       type: String
   dockerimage: demisto/python3:3.12.13.10116658
@@ -286,4 +285,4 @@ script:
 tests:
 - No tests (auto formatted)
 defaultclassifier: 'null'
-
+fromversion: 5.5.0

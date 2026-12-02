@@ -1,16 +1,29 @@
 # Arcanna integration for using the power of AI in SOC
 
-This integration was integrated and tested with version 1.63.2 of Arcanna.AI
+This integration was tested with version 1.63.2 of Arcanna.AI.
+
+## Breaking changes in version 1.2.9
+
+Each command now writes to its own context path instead of the shared `Arcanna.Event` path. Update any playbooks, scripts, or layouts that read `Arcanna.Event`:
+
+| **Command** | **Previous context path** | **New context path** |
+| --- | --- | --- |
+| arcanna-send-event | Arcanna.Event | Arcanna.SendEventDetails |
+| arcanna-get-event-status | Arcanna.Event | Arcanna.GetEventDetails |
+| arcanna-get-decision-set | Arcanna.Event.decision_set | Arcanna.GetDecisionSet.decision_set |
+| arcanna-export-event | Arcanna.Event | Arcanna.RawEvent |
+| arcanna-send-event-feedback | Arcanna.Event.feedback_status | Arcanna.SendEventFeedback.status |
+
+The *Arcanna-Generic-Investigation* and *Arcanna-Generic-Investigation-V2-With-Feedback* playbooks are deprecated and no longer work with this version. Use the *Arcanna-Playbook* playbook instead. The deprecated *ArcannaFeedbackPostProcessing* script also reads `Arcanna.Event` and no longer sends feedback.
 
 ## Configure Arcanna.AI in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL (e.g. https://&lt;your arcanna ai api&gt;) | URL of Arcanna API | True |
-| API Key | Api Key for Arcanna API | True |
-| Trust any certificate (not secure) |  | False |
+| Authentication | API key for the Arcanna API. | False |
+| SSL Certificate verification |  | False |
 | Use system proxy settings |  | False |
-| Default Arcanna Job Id |  | False |
 
 ## Commands
 
@@ -79,7 +92,7 @@ There are no input arguments for this command.
 ### arcanna-send-event
 
 ***
-Sends a raw event to Arcanna
+Sends an event to Arcanna.
 
 #### Base Command
 
@@ -89,11 +102,11 @@ Sends a raw event to Arcanna
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | An Arcanna running job_id. | Required |
-| event_json | json event for arcanna to inference. | Required |
-| title | event title. | Required |
-| severity | event severity. | Optional |
-| id_value | event id. | Optional |
+| job_id | The ID of a running Arcanna job. | Required |
+| event_json | The event, as a JSON string, for Arcanna to run inference on. | Required |
+| title | The event title. | Required |
+| severity | The event severity. | Optional |
+| id_value | The value to use as the ID reference. | Optional |
 
 #### Context Output
 
@@ -149,8 +162,8 @@ Trigger AI Train for specified Arcanna.ai Job.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | Job ID to trigger train for. | Required |
-| username | Username for audit. | Required |
+| job_id | The job ID for which training will be triggered. | Required |
+| username | The username that will be assigned to the training. | Required |
 
 #### Context Output
 
@@ -188,7 +201,7 @@ Trigger AI Train for specified Arcanna.ai Job.
 ### arcanna-get-decision-set
 
 ***
-Retrieve avaiable decision points for specified AI Job.
+Retrieve available decision points for specified AI Job.
 
 #### Base Command
 
@@ -198,7 +211,7 @@ Retrieve avaiable decision points for specified AI Job.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | Job ID to use for exporting decision set. | Required |
+| job_id | The job ID for which to get the decision labels set. | Required |
 
 #### Context Output
 
@@ -216,9 +229,10 @@ Retrieve avaiable decision points for specified AI Job.
 {
     "Arcanna": {
         "GetDecisionSet": {
-			"decision_set": {
-				"decision_set": ["Drop", "Escalate"]
-			}
+            "decision_set": [
+                "Drop",
+                "Escalate"
+            ]
         }
     }
 }
@@ -246,8 +260,8 @@ Export full event with metadata from Arcanna.ai based on specified Job ID and Ev
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | Job ID to use for exporting event. | Required |
-| event_id | Event ID to use for exporting event. | Required |
+| job_id | The job ID to use for exporting the event. | Required |
+| event_id | The event ID to use for exporting the event. | Required |
 
 #### Context Output
 
@@ -265,12 +279,12 @@ Export full event with metadata from Arcanna.ai based on specified Job ID and Ev
 {
     "Arcanna": {
         "RawEvent": {
-			"arcanna_event": {
-				...
-			}
-			"event_id": "615471",
-			"ingest_timestamp": "2025-07-14T20:34:06.946556Z",
-			"status": "OK"
+            "arcanna_event": {
+                ...
+            },
+            "event_id": "615471",
+            "ingest_timestamp": "2025-07-14T20:34:06.946556Z",
+            "status": "OK"
         }
     }
 }
@@ -297,11 +311,11 @@ Retrieves Arcanna Inference result.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | Arcanna Job Id. | Required |
-| event_id | Arcanna generated unique event id. | Required |
-| polling | Run until specified or until result is valid. | Optional |
-| interval | Polling interval. | Optional |
-| timeout | Total time allowed for polling. | Optional |
+| job_id | The Arcanna job ID. | Required |
+| event_id | The unique event ID generated by Arcanna. | Required |
+| polling | Whether to poll until the inference result is available or the timeout is reached. Possible values are: true, false. | Optional |
+| interval | The polling interval, in seconds. | Optional |
+| timeout | The total time allowed for polling, in seconds. | Optional |
 
 #### Context Output
 
@@ -313,7 +327,7 @@ Retrieves Arcanna Inference result.
 | Arcanna.GetEventDetails.error_message | String | Arcanna error message if any. |
 | Arcanna.GetEventDetails.status | String | Arcanna event status. |
 | Arcanna.GetEventDetails.result_label | String | Arcanna event result label |
-| Arcanna.GetEventDetails.is_duplicated | boolean | Deprecated. Arcanna signalling if event is duplicated by another alert. |
+| Arcanna.GetEventDetails.is_duplicated | boolean | Marks event as duplicate if seen before by Arcanna.ai. |
 | Arcanna.GetEventDetails.confidence_level | Number | Deprecated. Arcanna ML confidence_level |
 | Arcanna.GetEventDetails.confidence_score | Number | Arcanna ML confidence_score |
 | Arcanna.GetEventDetails.bucket_state | String | Flag to indicate the current event's state in the AI Model |
@@ -337,7 +351,7 @@ Retrieves Arcanna Inference result.
             "result_label": "Escalate",
             "outlier": false,
             "status": "OK",
-			"bucket_state" : "in_knowledge_base"
+            "bucket_state": "in_knowledge_base"
         }
     }
 }
@@ -371,13 +385,14 @@ Send Arcanna feedback for a previous inferred event.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| job_id | An Arcanna job id. | Required |
-| event_id | An Arcanna event id. | Required |
-| feedback | An Arcanna feedback label. | Required |
-| username | A username providing the feedback. | Required |
-| closing_notes | Deprecated. Prior used for audit. | Optional |
-| label | Deprecated. Replaced by `feedback`. | Optional |
-| indicators | Deprecated. Prior used for metadata. | Optional |
+| job_id | The Arcanna job ID. | Required |
+| event_id | The Arcanna event ID. | Required |
+| feedback | The feedback (decision) provided by the analyst. | Required |
+| username | The username of the analyst providing the feedback. | Required |
+| label | Deprecated. Use the feedback argument instead. | Optional |
+| closing_notes | Deprecated. Not used by Arcanna. | Optional |
+| indicators | Deprecated. Not used by Arcanna. | Optional |
+| decision_set | Deprecated. Not used. | Optional |
 
 #### Context Output
 

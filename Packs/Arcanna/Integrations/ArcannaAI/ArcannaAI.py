@@ -240,7 +240,7 @@ def get_event_status(args: Dict[str, Any], client: Client, default_job_id) -> Co
     job_id = args.get("job_id", default_job_id)
     event_id = str(args.get("event_id"))
     result = client.get_event_status(job_id, event_id)
-    polling = args.get("polling")
+    polling = argToBoolean(args.get("polling", True))
     successful_response = result.get("status", "pending_inference") != 'pending_inference'
     outputs = {
         'Arcanna.GetEventDetails': createContext(result)
@@ -252,7 +252,7 @@ def get_event_status(args: Dict[str, Any], client: Client, default_job_id) -> Co
         readable_output=tableToMarkdown(name="Arcanna Get Event Status", headers=headers, t=result),
         raw_response=result
     )
-    if successful_response or polling == 'false':
+    if successful_response or not polling:
         return PollResult(response=return_data, continue_to_poll=False)
     else:
         return PollResult(continue_to_poll=True, response=return_data)
@@ -271,9 +271,6 @@ def send_event_feedback(client: Client, default_job_id: int, args: Dict[str, Any
     event_id = str(args.get("event_id"))
     username = str(args.get("username"))
     feedback = args.get("feedback", "<empty>")
-    decision_set = args.get("valid_decisions", [])
-    if feedback in decision_set is False:
-        raise Exception(f"Error in arcanna-send-event-feedback.Unknown decision - {feedback} ; Valid options: {decision_set} ")
 
     payload = map_to_arcanna_label(feedback, username)
     result = client.send_feedback(job_id, event_id, payload)
@@ -305,7 +302,8 @@ def main() -> None:
     base_url = urljoin(demisto.params()['url'])
     verify_certificate = demisto.params().get('ssl_verification', False)
     proxy = demisto.params().get('proxy', False)
-    default_job_id = int(demisto.params().get('default_job_id', 1201))
+    # Deprecated parameter. job_id is a required argument in all non-deprecated commands.
+    default_job_id = arg_to_number(demisto.params().get('default_job_id'))
     demisto.debug(f'Command being called is {demisto.command()}')
     headers = {
         'accept': 'application/json',

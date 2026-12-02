@@ -10,7 +10,9 @@ No Sub-playbooks.
 This playbook uses ArcannaAi integration.
 
 ### Scripts
-No Scripts.
+* DeleteContext
+* Set
+* GetErrorsFromEntry
 
 ### Commands
 * arcanna-send-event

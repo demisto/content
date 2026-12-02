@@ -13,10 +13,10 @@
 	"content": false,
 	"defaultRows": null,
 	"definitionId": "",
-	"description": "",
+	"description": "The decision returned by Arcanna for this incident.",
 	"editForm": true,
 	"fieldCalcScript": "",
-	"fromServerVersion": "",
+	"fromServerVersion": "6.2.0",
 	"group": 0,
 	"hidden": false,
 	"id": "incident_arcannadecision",
@@ -49,5 +49,6 @@
 	"validatedError": "",
 	"validationRegex": "",
 	"version": -1,
+	"fromVersion": "6.2.0",
 	"x2_fields": ""
 }

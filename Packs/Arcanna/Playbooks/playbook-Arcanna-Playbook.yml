@@ -1,15 +1,5 @@
-id: Arcanna Playbook
-version: 3
-contentitemexportablefields:
-  contentitemfields:
-    packID: ""
-    packName: ArcannaAI
-    itemVersion: 1.2.2
-    fromServerVersion: 6.2.0
-    toServerVersion: ""
-    definitionid: ""
-    prevname: ""
-vcShouldKeepItemLegacyProdMachine: false
+id: Arcanna-Playbook
+version: -1
 name: Arcanna-Playbook
 description: "Can be integrated as a sub-playbook into current production playbooks.\nThis
   process automates event analysis and feedback exchange with Arcanna in XSOAR:  \n\n1.
@@ -555,11 +545,12 @@ view: |-
   }
 inputs:
 - key: job_id
-  value:
-    simple: "1208"
+  value: {}
   required: true
   description: Provide the Job ID from Arcanna (visible in the URL bar after clicking
     on an AI Job title)
   playbookInputQuery: null
 outputs: []
-sourceplaybookid: Arcanna-Generic-Investigation
+tests:
+- No tests (auto formatted)
+fromversion: 6.2.0
