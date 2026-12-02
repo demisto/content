@@ -453,7 +453,7 @@ tasks:
       body:
         simple: |-
           Please see the following firewall change request and approve or reject accordingly:
-          ${inputs.TickedSummery}
+          ${inputs.TicketSummary}
           SRC:${inputs.addr-src}
           DST:${inputs.addr-dst}
           Action:${inputs.Action}

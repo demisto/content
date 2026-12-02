@@ -1365,6 +1365,13 @@ script:
       - 'true'
       - 'false'
     - auto: PREDEFINED
+      deprecated: true
+      description: Deprecated. Use the reputationApprovalsEnabled argument instead.
+      name: 'reputationApprovalsEnabled '
+      predefined:
+      - 'true'
+      - 'false'
+    - auto: PREDEFINED
       description: (Boolean) "True" if this file is forced to act as installer, even if the product detected it as ‘not installer’.
       name: forceInstaller
       predefined:
@@ -1547,7 +1554,7 @@ script:
     - contextPath: CBP.UserDelete.Name
       description: The name of the user account.
     description: Sends request to delete user account.
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15110613
   subtype: python3
   isfetch: true
   script: ''
