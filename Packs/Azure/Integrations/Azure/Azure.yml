@@ -143,6 +143,13 @@ script:
       - automation_only
       - both
       - none
+    - name: persist
+      description: "true saves the scenario so the connector's own health check (test-module) also returns it. Run scenario=real persist=true to go back to the real health check."
+      auto: PREDEFINED
+      defaultValue: "false"
+      predefined:
+      - "true"
+      - "false"
   - name: azure-auth-start
     description: Starts the authorization process for the Device Code / Authorization Code flows. Follow the instructions in the command results.
     hidden:

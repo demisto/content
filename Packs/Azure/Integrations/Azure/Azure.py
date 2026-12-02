@@ -14735,8 +14735,9 @@ def main():  # pragma: no cover
     demisto.debug(f"{connector_id=}")
     handle_proxy()
     try:
-        if command == "azure-cspm-health-check-scenario-test":  # TEMPORARY - tenant testing only. Do NOT merge.
-            return return_results(cspm_health_check_scenario_test_command(args))
+        # TEMPORARY - tenant testing only. Do NOT merge.
+        if (scenario_args := resolve_health_check_scenario_args(command, args, "azure-cspm-health-check-scenario-test")) is not None:
+            return return_results(cspm_health_check_scenario_test_command(scenario_args))
 
         is_all_commands_allowed = get_is_all_commands_allowed()
         validate_command_is_allowed(

@@ -184,6 +184,13 @@ script:
       - automation_only
       - both
       - none
+    - name: persist
+      description: "true saves the scenario so the connector's own health check (test-module) also returns it. Run scenario=real persist=true to go back to the real health check."
+      auto: PREDEFINED
+      defaultValue: "false"
+      predefined:
+      - "true"
+      - "false"
   - name: aws-s3-public-access-block-update
     description: "Creates or modifies the PublicAccessBlock configuration for an Amazon S3 bucket. Required IAM permission: s3:PutBucketPublicAccessBlock."
     arguments:

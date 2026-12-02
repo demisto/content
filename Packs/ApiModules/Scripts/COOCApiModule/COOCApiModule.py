@@ -752,3 +752,42 @@ def run_health_check_scenario(
             )
     finally:
         demisto.callingContext = original_context
+
+
+HEALTH_CHECK_SCENARIO_CONTEXT_KEY = "cspm_health_check_scenario_test"
+
+
+def resolve_health_check_scenario_args(command: str, args: dict, scenario_command: str) -> dict | None:
+    """TEMPORARY - returns the scenario args to run instead of the command, or None to run the command normally.
+
+    - ``scenario_command`` with ``persist=true`` saves the scenario in the integration context, so the connector's
+      own health check (``test-module``) runs it too. ``scenario=real persist=true`` removes the saved scenario.
+    - ``test-module`` returns the saved scenario, if there is one.
+    Only this key of the integration context is changed, other data (e.g. tokens) is kept.
+
+    Args:
+        command (str): The command being executed.
+        args (dict): The command arguments.
+        scenario_command (str): The name of the integration's scenario test command.
+
+    Returns:
+        dict | None: The scenario args to run, or None to run the command normally.
+    """
+    if command == scenario_command:
+        if argToBoolean(args.get("persist", False)):
+            integration_context = get_integration_context() or {}
+            if (args.get("scenario") or "real") == "real":
+                integration_context.pop(HEALTH_CHECK_SCENARIO_CONTEXT_KEY, None)
+                demisto.debug("[COOC API] Removed the saved health check scenario, test-module runs the real health check")
+            else:
+                integration_context[HEALTH_CHECK_SCENARIO_CONTEXT_KEY] = {
+                    "scenario": args.get("scenario"),
+                    "capabilities": args.get("capabilities") or "connector",
+                }
+                demisto.debug(f"[COOC API] Saved the health check scenario {integration_context[HEALTH_CHECK_SCENARIO_CONTEXT_KEY]}")
+            set_integration_context(integration_context)
+        return args
+    if command == "test-module" and (saved_args := (get_integration_context() or {}).get(HEALTH_CHECK_SCENARIO_CONTEXT_KEY)):
+        demisto.debug(f"[COOC API] test-module runs the saved health check scenario {saved_args}")
+        return saved_args
+    return None
