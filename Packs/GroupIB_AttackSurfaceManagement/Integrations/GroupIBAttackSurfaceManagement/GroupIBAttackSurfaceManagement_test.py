@@ -732,7 +732,7 @@ def test_leak_records_can_be_omitted(record, count):
 def test_the_raw_evidence_is_the_whole_record_under_the_disclosure_mode(parser, record):
     redacted = parser.parse(record, _options(disclosure=ASM.LeakDisclosure(ASM.LeakRecordsMode.REDACTED)))
     assert "user1@example.com" not in redacted["evidence"]
-    assert "smtp.example.net" in redacted["evidence"]
+    assert record["body"]["leaks"][0]["domain"] in redacted["evidence"]
     omitted = parser.parse(record, _options(disclosure=ASM.LeakDisclosure(ASM.LeakRecordsMode.OMIT)))
     assert json.loads(omitted["evidence"])["body"]["leaks"] == []
     full = json.loads(parser.parse(record, _options(disclosure=ASM.LeakDisclosure(ASM.LeakRecordsMode.FULL)))["evidence"])
@@ -1380,9 +1380,10 @@ def test_a_mention_excerpt_takes_the_opening_when_the_post_does_not_name_the_ass
 
 @pytest.mark.parametrize("named_at", ["opening", "end"])
 def test_a_mention_excerpt_marks_only_the_end_it_cut(named_at):
-    post = f"example.com named first {_words('word', 200)}" if named_at == "opening" else f"{_words('word', 200)} and example.com"
-    text = ASM.MentionExcerpt.of(post, "example.com").text
-    assert "example.com" in text
+    term = "example.com"
+    post = f"{term} named first {_words('word', 200)}" if named_at == "opening" else f"{_words('word', 200)} and {term}"
+    text = ASM.MentionExcerpt.of(post, term).text
+    assert term in text
     assert text.startswith("\u2026") is (named_at == "end")
     assert text.endswith("\u2026") is (named_at == "opening")
 
@@ -14895,7 +14896,7 @@ def test_the_bulk_raw_response_carries_no_served_password_whatever_shape_the_ans
     assert '"***"' not in raw
     assert ("user3@example.com" in raw) is (mode is ASM.LeakRecordsMode.SIGNATURE)
     assert ("<pwd:len=3,stars=3>" in raw) is (mode is ASM.LeakRecordsMode.SIGNATURE)
-    assert ("example.com" in raw) is not (mode is ASM.LeakRecordsMode.OMIT and answer is not CREDENTIAL_ROW)
+    assert (CREDENTIAL_ROW["domain"] in raw) is not (mode is ASM.LeakRecordsMode.OMIT and answer is not CREDENTIAL_ROW)
 
 
 @UNREAD_BULK_SHAPES
