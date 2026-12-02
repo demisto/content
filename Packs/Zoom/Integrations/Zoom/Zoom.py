@@ -1,6 +1,10 @@
+import base64
 import hashlib
 import hmac
+import json
 import shutil
+import time
+from collections.abc import Mapping
 from copy import copy
 from datetime import datetime
 from secrets import compare_digest
@@ -10,24 +14,21 @@ from traceback import format_exc
 import demistomock as demisto  # noqa: F401
 import uvicorn
 from CommonServerPython import *  # noqa: F401
-from fastapi import Depends, FastAPI, Request, Response, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from fastapi.security.api_key import APIKey, APIKeyHeader
 from fastapi_utils.tasks import repeat_every
 from uvicorn.logging import AccessFormatter
 from ZoomApiModule import *
 
 app = FastAPI()
 
-basic_auth = HTTPBasic(auto_error=False)
-token_auth = APIKeyHeader(auto_error=False, name="Authorization")
-
 SYNC_CONTEXT = True
 OBJECTS_TO_KEYS = {
     "messages": "entitlement",
 }
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+# Maximum allowed age (in seconds) of a signed Zoom webhook request, to prevent replay attacks.
+ZOOM_SIGNATURE_MAX_AGE_SECONDS = 300
 PLAYGROUND_INVESTIGATION_TYPE = 9
 
 # Note#1: type "Pro" is the old version, and "Licensed" is the new one, and i want to support both.
@@ -695,35 +696,115 @@ async def event_url_validation(payload):
     return json_res
 
 
+def safe_compare(received: str, expected: str) -> bool:
+    """Constant-time string comparison that also supports non-ASCII values.
+    Args:
+        received: The value received in the request.
+        expected: The configured value to compare against.
+    Returns:
+        bool: True if both values are non-empty and equal.
+    """
+    if not received or not expected:
+        return False
+    return compare_digest(received.encode("utf-8"), expected.encode("utf-8"))
+
+
+def is_valid_zoom_signature(headers: Mapping[str, str], raw_body: bytes, secret_token: str | None) -> bool:
+    """Verify the Zoom webhook signature (x-zm-signature) of a request, signed with the app Secret Token.
+    See https://developers.zoom.us/docs/api/webhooks/#verify-webhook-events
+    Args:
+        headers: The request headers.
+        raw_body: The raw request body, exactly as received.
+        secret_token: The Secret Token configured in the integration instance.
+    Returns:
+        bool: True if the signature is valid and the request timestamp is recent.
+    """
+    signature = headers.get("x-zm-signature", "")
+    timestamp = headers.get("x-zm-request-timestamp", "")
+    if not secret_token or not signature or not timestamp.isdigit():
+        return False
+    timestamp_seconds = int(timestamp)
+    if timestamp_seconds > 10**12:  # The timestamp was sent in milliseconds.
+        timestamp_seconds //= 1000
+    if abs(time.time() - timestamp_seconds) > ZOOM_SIGNATURE_MAX_AGE_SECONDS:
+        demisto.debug("Zoom request signature timestamp is outside the allowed time window.")
+        return False
+    message = f"v0:{timestamp}:".encode() + raw_body
+    expected_signature = "v0=" + hmac.new(secret_token.encode("utf-8"), msg=message, digestmod=hashlib.sha256).hexdigest()
+    return safe_compare(signature, expected_signature)
+
+
+def is_valid_basic_auth(authorization: str, credentials_param: dict) -> bool:
+    """Verify a Basic Authorization header against the configured OAuth Client ID and Client Secret.
+    Args:
+        authorization: The value of the Authorization header.
+        credentials_param: The 'credentials' integration parameter.
+    Returns:
+        bool: True if the header uses exactly the Basic scheme and the credentials match.
+    """
+    scheme, _, encoded_credentials = authorization.partition(" ")
+    username = credentials_param.get("identifier", "")
+    password = credentials_param.get("password", "")
+    if scheme.lower() != "basic" or not encoded_credentials.strip() or not username or not password:
+        return False
+    try:
+        decoded_credentials = base64.b64decode(encoded_credentials.strip(), validate=True).decode("utf-8")
+    except ValueError:  # Malformed base64 (binascii.Error), non-ASCII input, or non-UTF-8 credentials.
+        return False
+    request_username, separator, request_password = decoded_credentials.partition(":")
+    if not separator:
+        return False
+    username_matches = safe_compare(request_username, username)
+    password_matches = safe_compare(request_password, password)
+    return username_matches and password_matches
+
+
+def is_authorized_zoom_request(headers: Mapping[str, str], raw_body: bytes, params: dict) -> bool:
+    """Check that an incoming request was authenticated by at least one configured method. Fails closed.
+    Accepted methods:
+        1. A valid Zoom signature (x-zm-signature), when a Secret Token is configured.
+        2. An Authorization header equal to the configured Verification Token.
+        3. A Basic Authorization header matching the configured OAuth Client ID and Client Secret.
+    Args:
+        headers: The request headers.
+        raw_body: The raw request body.
+        params: The integration parameters.
+    Returns:
+        bool: True if the request is authenticated, False otherwise.
+    """
+    authorization = headers.get("authorization", "")
+    verification_token = (params.get("verification_token") or {}).get("password", "")
+    secret_token = (params.get("secret_token") or {}).get("password", "")
+    if is_valid_zoom_signature(headers, raw_body, secret_token):
+        return True
+    if safe_compare(authorization, verification_token):
+        return True
+    return is_valid_basic_auth(authorization, params.get("credentials") or {})
+
+
 @app.post("/")
-async def handle_zoom_response(
-    request: Request, credentials: HTTPBasicCredentials = Depends(basic_auth), token: APIKey = Depends(token_auth)
-):
+async def handle_zoom_response(request: Request):
     """handle any response that came from Zoom app
     Args:
         request : zoom request
     Returns:
         JSONResponse:response to zoom
     """
-    request = await request.json()
-    demisto.debug(request)
-    credentials_param = demisto.params().get("credentials")
-    auth_failed = False
-    v_token = demisto.params().get("verification_token", {}).get("password")
-    if not str(token).startswith("Basic") and v_token:
-        if token != v_token:
-            auth_failed = True
-
-    elif credentials and credentials_param and (username := credentials_param.get("identifier")):
-        password = credentials_param.get("password", "")
-        if not compare_digest(credentials.username, username) or not compare_digest(credentials.password, password):
-            auth_failed = True
-    if auth_failed:
-        demisto.debug("Authorization failed")
+    raw_body = await request.body()
+    if not is_authorized_zoom_request(request.headers, raw_body, demisto.params()):
+        demisto.debug("Authorization failed for an incoming Zoom request.")
         return Response(status_code=status.HTTP_401_UNAUTHORIZED, content="Authorization failed.")
 
-    event_type = request["event"]
-    payload = request["payload"]
+    try:
+        request_json = json.loads(raw_body)
+    except ValueError:
+        return Response(status_code=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(request_json, dict):
+        return Response(status_code=status.HTTP_400_BAD_REQUEST)
+    demisto.debug(request_json)
+
+    event_type = request_json.get("event")
+    payload = request_json.get("payload") or {}
     try:
         if event_type == "endpoint.url_validation" and SECRET_TOKEN:
             res = await event_url_validation(payload)
