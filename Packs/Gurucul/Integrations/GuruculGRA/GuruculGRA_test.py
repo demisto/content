@@ -1123,3 +1123,223 @@ def test_legacy_resource_accounts_route_unchanged(requests_mock):
     )
     assert response.outputs_prefix == "Gra.Active.Resource.Accounts"
     assert response.outputs[0]["resource"] == "Linux"
+
+
+def test_normalize_search_expression_single_quotes():
+    from GuruculGRA import _normalize_search_expression
+
+    assert _normalize_search_expression("gra.alertid='AL-101'") == 'gra.alertid="AL-101"'
+    assert _normalize_search_expression("gra.alertid = 'AL-101' and datasourcename='Okta'") == (
+        'gra.alertid = "AL-101" and datasourcename="Okta"'
+    )
+    assert _normalize_search_expression('gra.alertid="AL-101"') == 'gra.alertid="AL-101"'
+    assert _normalize_search_expression('name="O\'Brien"') == 'name="O\'Brien"'
+
+
+def test_resolve_search_events_dates_alert_omits_and_other_defaults_24h():
+    from datetime import datetime, timedelta
+    from GuruculGRA import API_DATE_FORMAT, _default_search_events_last_24h, _resolve_search_events_dates
+
+    assert _resolve_search_events_dates('gra.alertid="AL-1"', None, None) == (None, None)
+    assert _resolve_search_events_dates('gra.incidentid="IN-1"', None, None) == (None, None)
+
+    from_date, to_date = _resolve_search_events_dates(
+        'datasourcename="Okta"', None, None, "Asia/Kolkata"
+    )
+    assert from_date is not None and to_date is not None
+    start = datetime.strptime(from_date, API_DATE_FORMAT)
+    end = datetime.strptime(to_date, API_DATE_FORMAT)
+    assert end - start == timedelta(hours=24)
+
+    assert _resolve_search_events_dates(
+        'datasourcename="Okta"', "2026-07-12 00:00:00", "2026-07-12 23:59:59", "Asia/Kolkata"
+    ) == ("2026-07-12 00:00:00", "2026-07-12 23:59:59")
+
+    try:
+        _resolve_search_events_dates('datasourcename="Okta"', "2026-07-12 00:00:00", None)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "from_date" in str(exc) and "to_date" in str(exc)
+
+
+def test_default_search_events_last_24h_uses_gra_timezone(monkeypatch):
+    from datetime import datetime, timezone
+    import GuruculGRA as gra
+
+    fixed_utc = datetime(2026, 11, 27, 12, 0, 0, tzinfo=timezone.utc)
+
+    class _FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return fixed_utc.replace(tzinfo=None)
+            return fixed_utc.astimezone(tz)
+
+    monkeypatch.setattr(gra, "datetime", _FixedDateTime)
+
+    from_date, to_date = gra._default_search_events_last_24h("Asia/Kolkata")
+    # 12:00 UTC == 17:30 Asia/Kolkata
+    assert to_date == "2026-11-27 17:30:00"
+    assert from_date == "2026-11-26 17:30:00"
+
+    from_utc, to_utc = gra._default_search_events_last_24h("UTC")
+    assert to_utc == "2026-11-27 12:00:00"
+    assert from_utc == "2026-11-26 12:00:00"
+
+    # Invalid timezone falls back to UTC
+    from_bad, to_bad = gra._default_search_events_last_24h("Not/AZone")
+    assert (from_bad, to_bad) == (from_utc, to_utc)
+
+
+def test_gra_search_events_omits_dates_for_alert_expression(requests_mock):
+    """Alert/incident expressions can omit dates so the API resolves the range."""
+    from GuruculGRA import Client, search_events_command
+    from urllib.parse import unquote_plus
+
+    mock_response = util_load_json("test_data/gra-search-events.json")
+    requests_mock.post("https://test.com/api/v1/searchBigDataEvents", json=mock_response)
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    result = search_events_command(client, {"expression": "gra.alertid='AL-101'"})
+
+    assert result.outputs_prefix == "Gurucul.Event"
+    assert len(result.outputs) == 2
+    assert result.outputs[0]["gra.alertid"] == "AL-101"
+    request = requests_mock.request_history[0]
+    assert request.method == "POST"
+    body = unquote_plus(request.text)
+    assert 'expression=gra.alertid="AL-101"' in body
+    assert "eventFromDate" not in body
+    assert "eventToDate" not in body
+    assert "includeRawMessage=false" in body
+    assert "max=25" in body
+    assert "page=1" in body
+
+
+def test_gra_search_events_defaults_last_24h_without_alert_or_incident(requests_mock):
+    from GuruculGRA import Client, search_events_command
+    from urllib.parse import unquote_plus
+
+    requests_mock.post(
+        "https://test.com/api/v1/searchBigDataEvents",
+        json={"Status": "OK", "Result": []},
+    )
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    search_events_command(client, {"expression": "datasourcename='Okta'"})
+
+    body = unquote_plus(requests_mock.request_history[0].text)
+    assert "eventFromDate=" in body
+    assert "eventToDate=" in body
+
+
+def test_gra_search_events_sends_dates_and_include_raw(requests_mock):
+    from GuruculGRA import Client, search_events_command
+
+    mock_response = util_load_json("test_data/gra-search-events.json")
+    requests_mock.post("https://test.com/api/v1/searchBigDataEvents", json=mock_response)
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    result = search_events_command(
+        client,
+        {
+            "expression": 'gra.alertid = "AL-101"',
+            "from_date": "2026-07-12 00:00:00",
+            "to_date": "2026-07-12 23:59:59",
+            "include_raw": "true",
+            "page": "1",
+            "max": "50",
+            "limit": "100",
+        },
+    )
+
+    assert len(result.outputs) == 2
+    body = requests_mock.request_history[0].text
+    assert "eventFromDate=2026-07-12+00%3A00%3A00" in body or "eventFromDate=2026-07-12 00:00:00" in body
+    assert "includeRawMessage=true" in body
+    assert "max=50" in body
+
+
+def test_gra_search_events_pages_until_limit(requests_mock):
+    from GuruculGRA import Client, search_events_command
+
+    page1 = {
+        "Status": "OK",
+        "Result": [{"eventdate": "2026-07-12 08:00:00", "n": 1}, {"eventdate": "2026-07-12 08:01:00", "n": 2}],
+    }
+    page2 = {
+        "Status": "OK",
+        "Result": [{"eventdate": "2026-07-12 08:02:00", "n": 3}, {"eventdate": "2026-07-12 08:03:00", "n": 4}],
+    }
+    requests_mock.post("https://test.com/api/v1/searchBigDataEvents", [{"json": page1}, {"json": page2}])
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    result = search_events_command(
+        client,
+        {
+            "expression": 'datasourcename = "Okta"',
+            "from_date": "2026-07-12 00:00:00",
+            "to_date": "2026-07-12 23:59:59",
+            "max": "2",
+            "limit": "3",
+        },
+    )
+
+    assert [e["n"] for e in result.outputs] == [1, 2, 3]
+    assert len(requests_mock.request_history) == 2
+    assert "max=2" in requests_mock.request_history[0].text
+    assert "max=1" in requests_mock.request_history[1].text
+    assert "page=2" in requests_mock.request_history[1].text
+
+
+def test_gra_search_events_caps_max_at_100(requests_mock):
+    from GuruculGRA import Client, search_events_command
+
+    requests_mock.post(
+        "https://test.com/api/v1/searchBigDataEvents",
+        json={"Status": "OK", "Result": []},
+    )
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    search_events_command(client, {"expression": 'gra.incidentid = "IN-1"', "max": "500"})
+
+    assert "max=100" in requests_mock.request_history[0].text
+
+
+def test_gra_search_events_requires_both_dates_or_neither():
+    from GuruculGRA import Client, search_events_command
+
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+    try:
+        search_events_command(client, {"expression": 'gra.alertid = "AL-1"', "from_date": "2026-07-12 00:00:00"})
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "from_date" in str(exc) and "to_date" in str(exc)
+
+
+def test_gra_search_events_async_raises(requests_mock):
+    from CommonServerPython import DemistoException
+    from GuruculGRA import Client, search_events_command
+
+    requests_mock.post(
+        "https://test.com/api/v1/searchBigDataEvents",
+        json={
+            "Status": "ACCEPTED",
+            "Message": "Request accepted.",
+            "Request Endpoint": "/api/v1/getAsyncQueryResults/token-1?page=1&max=25",
+        },
+    )
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    try:
+        search_events_command(
+            client,
+            {
+                "expression": 'datasourcename = "Okta"',
+                "from_date": "2025-01-01 00:00:00",
+                "to_date": "2025-01-02 00:00:00",
+            },
+        )
+        raise AssertionError("expected DemistoException")
+    except DemistoException as exc:
+        assert "getAsyncQueryResults/token-1" in str(exc)

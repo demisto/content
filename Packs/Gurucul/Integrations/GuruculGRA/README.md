@@ -2038,6 +2038,60 @@ Retrieve update history for a GRA alert.
 
 #### Human Readable Output
 
+### gra-search-events
+
+***
+Search GRA events. With `gra.alertid` or `gra.incidentid`, dates are optional. For other searches, omitted dates use the last 24 hours. Prefer single quotes in expression, e.g. `gra.alertid='AL-123'`.
+
+#### Base Command
+
+`gra-search-events`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| expression | Search filter for events. Examples: `gra.alertid='AL-123'`, `gra.incidentid='IN-10'`, `datasourcename='Okta'`. Prefer single quotes. Use `gra.` for reserved fields. | Required |
+| from_date | Start time (`yyyy-MM-dd HH:mm:ss`). Optional. Not needed with `gra.alertid` or `gra.incidentid`. Otherwise defaults to 24 hours ago if omitted. | Optional |
+| to_date | End time (`yyyy-MM-dd HH:mm:ss`). Optional. Not needed with `gra.alertid` or `gra.incidentid`. Otherwise defaults to now if omitted. | Optional |
+| page | Starting page number. Default: 1. | Optional |
+| max | Events per page (maximum 100). Default: 25. | Optional |
+| limit | Maximum total events to return. Default: 500. | Optional |
+| include_raw | Include raw message fields (for `gra.alertid` or `gra.incidentid` searches). Default: false. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Gurucul.Event | Unknown | Matching GRA events (fields vary by data source and expression). |
+
+#### Command Example
+
+```!gra-search-events expression="gra.alertid='AL-101'"```
+
+```!gra-search-events expression="datasourcename='Okta'" from_date="2026-07-12 00:00:00" to_date="2026-07-12 23:59:59" page=1 max=25 limit=500```
+
+#### Context Example
+
+```
+{
+  "Gra": {
+    "Events": [
+      {
+        "accountName": "jdoe",
+        "datasourcename": "Okta",
+        "eventdate": "2026-07-12 08:14:55",
+        "gra.alertid": "AL-101",
+        "ipaddress": "10.0.0.8",
+        "username": "jdoe"
+      }
+    ]
+  }
+}
+```
+
+#### Human Readable Output
+
 ### gra-validate-api
 
 ***
