@@ -48,7 +48,7 @@ script:
     - name: limit
       description: The maximum number of versions to return, in the order the API returns them.
       required: false
-      defaultvalue: '50'
+      defaultValue: '50'
     outputs:
     - contextPath: EndOfLifeAI.Product.product
       description: The slug of the tracked product.
@@ -343,7 +343,7 @@ script:
     - name: chunk_size
       description: The number of pairs to send in one API request. A free API key accepts 5 pairs per request. Each request counts against the daily request allowance of the API key.
       required: false
-      defaultvalue: '5'
+      defaultValue: '5'
     outputs:
     - contextPath: EndOfLifeAI.Version.product
       description: The slug of the tracked product the answer is for.
@@ -504,5 +504,9 @@ script:
   subtype: python3
   type: python
 fromversion: 6.10.0
+marketplaces:
+- xsoar
+- marketplacev2
+- platform
 tests:
 - No tests (auto formatted)

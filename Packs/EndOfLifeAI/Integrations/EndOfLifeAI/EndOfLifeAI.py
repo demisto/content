@@ -206,9 +206,16 @@ class Client(BaseClient):
                 res=res,
             )
         if status == 403:
+            request_path = str(getattr(res.request, "path_url", "") or getattr(res.request, "url", "") or "")
+            if "/v1/batch" in request_path:
+                raise DemistoException(
+                    "The endoflife.ai API refused the request: it holds more items than this API key accepts in one "
+                    "request. Lower the chunk_size argument (a free API key accepts 5 items per request).",
+                    res=res,
+                )
             raise DemistoException(
-                "The endoflife.ai API refused the request: it holds more items than this API key accepts in one request. "
-                "Lower the chunk_size argument (a free API key accepts 5 items per request).",
+                "The endoflife.ai API refused the request: the API key is not allowed to make this request."
+                + (f" {api_message}" if api_message else ""),
                 res=res,
             )
         raise DemistoException(f"endoflife.ai API error [{status}]: {api_message or 'no details returned'}", res=res)

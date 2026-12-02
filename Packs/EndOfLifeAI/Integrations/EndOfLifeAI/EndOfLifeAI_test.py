@@ -485,6 +485,24 @@ def test_version_batch_get_over_key_allowance(client, requests_mock):
     assert "Lower the chunk_size argument" in str(e.value)
 
 
+def test_version_get_forbidden_is_generic(client, requests_mock):
+    """
+    Given:
+        - The API answers 403 to a single-version request (not a batch).
+    When:
+        - Running endoflife-ai-version-get.
+    Then:
+        - The error says the API key is not allowed to make the request and does not mention chunk_size.
+    """
+    requests_mock.get(f"{BASE_URL}/v1/score/nodejs/18", status_code=403, json={"error": "Forbidden"})
+
+    with pytest.raises(DemistoException) as e:
+        version_get_command(client, {"product": "nodejs", "version": "18"})
+
+    assert "the API key is not allowed to make this request" in str(e.value)
+    assert "chunk_size" not in str(e.value)
+
+
 @pytest.mark.parametrize("products", ["", " , ", ":18", "nodejs:18,:20"])
 def test_version_batch_get_invalid_entries(client, products):
     """

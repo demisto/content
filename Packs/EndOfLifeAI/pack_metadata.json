@@ -1,5 +1,5 @@
 {
-    "name": "endoflife.ai",
+    "name": "EndOfLife AI",
     "description": "Check end-of-life dates, EOL risk scores and CISA KEV exposure for your software and hardware. Each date is labeled with its source.",
     "support": "community",
     "githubUser": [
@@ -37,6 +37,7 @@
     ],
     "marketplaces": [
         "xsoar",
-        "marketplacev2"
+        "marketplacev2",
+        "platform"
     ]
 }

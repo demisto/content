@@ -81,6 +81,135 @@ Returns the lifecycle of a product: each tracked version with its end-of-life da
 | EndOfLifeAI.Product.versions.methodology_url | String | The page that describes how the EOL risk score is calculated. |
 | EndOfLifeAI.Product.versions.generated_at | Date | The time the API generated the answer. |
 
+#### Command example
+
+```!endoflife-ai-product-get product=nodejs limit=2```
+
+#### Context Example
+
+```json
+{
+    "EndOfLifeAI": {
+        "Product": {
+            "product": "nodejs",
+            "version_count": 26,
+            "product_url": "https://endoflife.ai/nodejs",
+            "versions": [
+                {
+                    "product": "nodejs",
+                    "version": "26",
+                    "latest_release": "26.13.1",
+                    "release_date": "2026-05-05",
+                    "status": "active",
+                    "is_supported": true,
+                    "eol_date": "2029-04-30",
+                    "eol_boolean": null,
+                    "eol_date_precision": "day",
+                    "days_until_eol": 883,
+                    "days_past_eol": null,
+                    "support_date": "2027-10-20",
+                    "support_date_precision": "day",
+                    "extended_support_available": true,
+                    "extended_support_date": null,
+                    "extended_support_date_precision": null,
+                    "extended_support_ships_fixes": null,
+                    "score": 50,
+                    "grade": "C",
+                    "grade_label": "Medium risk",
+                    "band": "Medium",
+                    "factors": {
+                        "eol_recency": 0,
+                        "attack_surface": 30,
+                        "cisa_kev_exposure": 20,
+                        "extended_support": 0
+                    },
+                    "cpe": [
+                        "cpe:2.3:a:nodejs:node.js"
+                    ],
+                    "purl": [
+                        "pkg:generic/node",
+                        "pkg:docker/circleci/node"
+                    ],
+                    "eol_date_source": "vendor-fetched",
+                    "eol_date_source_url": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                    "eol_date_verified_at": "2026-11-23",
+                    "eol_date_status": "ok",
+                    "eol_date_agreement": 3,
+                    "eol_date_confidence": "high",
+                    "data_source": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                    "score_card_url": "https://endoflife.ai/score/nodejs/26",
+                    "product_url": "https://endoflife.ai/nodejs",
+                    "methodology_url": "https://endoflife.ai/risk-score",
+                    "generated_at": "2026-11-29T08:52:52.990Z",
+                    "kev_exposed": true
+                },
+                {
+                    "product": "nodejs",
+                    "version": "25",
+                    "latest_release": "25.9.0",
+                    "release_date": "2025-10-15",
+                    "status": "eol",
+                    "is_supported": false,
+                    "eol_date": "2026-06-01",
+                    "eol_boolean": null,
+                    "eol_date_precision": "day",
+                    "days_until_eol": null,
+                    "days_past_eol": 181,
+                    "support_date": "2026-04-01",
+                    "support_date_precision": "day",
+                    "extended_support_available": true,
+                    "extended_support_date": null,
+                    "extended_support_date_precision": null,
+                    "extended_support_ships_fixes": null,
+                    "score": 80,
+                    "grade": "D",
+                    "grade_label": "Critical risk",
+                    "band": "Critical",
+                    "factors": {
+                        "eol_recency": 30,
+                        "attack_surface": 30,
+                        "cisa_kev_exposure": 20,
+                        "extended_support": 0
+                    },
+                    "cpe": [
+                        "cpe:2.3:a:nodejs:node.js"
+                    ],
+                    "purl": [
+                        "pkg:generic/node",
+                        "pkg:docker/circleci/node"
+                    ],
+                    "eol_date_source": "vendor-fetched",
+                    "eol_date_source_url": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                    "eol_date_verified_at": "2026-11-23",
+                    "eol_date_status": "ok",
+                    "eol_date_agreement": 3,
+                    "eol_date_confidence": "high",
+                    "data_source": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                    "score_card_url": "https://endoflife.ai/score/nodejs/25",
+                    "product_url": "https://endoflife.ai/nodejs",
+                    "methodology_url": "https://endoflife.ai/risk-score",
+                    "generated_at": "2026-11-29T08:52:52.990Z",
+                    "kev_exposed": true
+                }
+            ]
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### endoflife.ai lifecycle of nodejs
+>
+>|Version|Status|EOL Date|Days Until EOL|Days Past EOL|Risk Score|Grade|Band|KEV Exposed|EOL Date Source|Source URL|
+>|---|---|---|---|---|---|---|---|---|---|---|
+>| 26 | Supported | 2029-04-30 | 883 |  | 50 | C | Medium | Yes | vendor-fetched | https://github.com/nodejs/Release/blob/main/schedule.json |
+>| 25 | End of life | 2026-06-01 |  | 181 | 80 | D | Critical | Yes | vendor-fetched | https://github.com/nodejs/Release/blob/main/schedule.json |
+>
+>Showing 2 of 26 versions. Raise the limit argument to see more.
+>
+>Product page: https://endoflife.ai/nodejs
+
 ### endoflife-ai-version-get
 
 ***
@@ -146,6 +275,77 @@ Returns the lifecycle status and EOL risk score of one product version. A patch 
 | EndOfLifeAI.Version.product_url | String | The product page on endoflife.ai. |
 | EndOfLifeAI.Version.methodology_url | String | The page that describes how the EOL risk score is calculated. |
 | EndOfLifeAI.Version.generated_at | Date | The time the API generated the answer. |
+
+#### Command example
+
+```!endoflife-ai-version-get product=nodejs version=18```
+
+#### Context Example
+
+```json
+{
+    "EndOfLifeAI": {
+        "Version": {
+            "product": "nodejs",
+            "version": "18",
+            "latest_release": "18.20.8",
+            "release_date": "2022-04-19",
+            "status": "eol",
+            "is_supported": false,
+            "eol_date": "2025-04-30",
+            "eol_boolean": null,
+            "eol_date_precision": "day",
+            "days_until_eol": null,
+            "days_past_eol": 578,
+            "support_date": "2023-10-18",
+            "support_date_precision": "day",
+            "extended_support_available": true,
+            "extended_support_date": null,
+            "extended_support_date_precision": null,
+            "extended_support_ships_fixes": null,
+            "score": 85,
+            "grade": "F",
+            "grade_label": "Critical risk",
+            "band": "Critical",
+            "factors": {
+                "eol_recency": 35,
+                "attack_surface": 30,
+                "cisa_kev_exposure": 20,
+                "extended_support": 0
+            },
+            "cpe": [
+                "cpe:2.3:a:nodejs:node.js"
+            ],
+            "purl": [
+                "pkg:generic/node",
+                "pkg:docker/circleci/node"
+            ],
+            "eol_date_source": "vendor-fetched",
+            "eol_date_source_url": "https://github.com/nodejs/Release/blob/main/schedule.json",
+            "eol_date_verified_at": "2026-11-23",
+            "eol_date_status": "ok",
+            "eol_date_agreement": 3,
+            "eol_date_confidence": "high",
+            "data_source": "https://github.com/nodejs/Release/blob/main/schedule.json",
+            "score_card_url": "https://endoflife.ai/score/nodejs/18",
+            "product_url": "https://endoflife.ai/nodejs",
+            "methodology_url": "https://endoflife.ai/risk-score",
+            "generated_at": "2026-11-29T08:52:53.069Z",
+            "kev_exposed": true
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### endoflife.ai status of nodejs 18
+>
+>|Product|Version|Status|EOL Date|Days Past EOL|Risk Score|Grade|Band|KEV Exposed|EOL Date Source|Source URL|
+>|---|---|---|---|---|---|---|---|---|---|---|
+>| nodejs | 18 | End of life | 2025-04-30 | 578 | 85 | F | Critical | Yes | vendor-fetched | https://github.com/nodejs/Release/blob/main/schedule.json |
+>
+>Score card: https://endoflife.ai/score/nodejs/18
 
 ### endoflife-ai-version-batch-get
 
@@ -218,3 +418,174 @@ Returns the lifecycle status and EOL risk score of each product version in a lis
 | EndOfLifeAI.BatchError.candidates | String | The release cycles or models the entry could refer to, when it is ambiguous. |
 | EndOfLifeAI.BatchError.cycle | String | The release line of a version that is above the last published release of that line. |
 | EndOfLifeAI.BatchError.last_published | String | The last published release of the release line named in cycle. |
+
+#### Command example
+
+```!endoflife-ai-version-batch-get products=nodejs:18,python:3.8,ubuntu:20.04```
+
+#### Context Example
+
+```json
+{
+    "EndOfLifeAI": {
+        "Version": [
+            {
+                "product": "nodejs",
+                "version": "18",
+                "latest_release": "18.20.8",
+                "release_date": "2022-04-19",
+                "status": "eol",
+                "is_supported": false,
+                "eol_date": "2025-04-30",
+                "eol_boolean": null,
+                "eol_date_precision": "day",
+                "days_until_eol": null,
+                "days_past_eol": 578,
+                "support_date": "2023-10-18",
+                "support_date_precision": "day",
+                "extended_support_available": true,
+                "extended_support_date": null,
+                "extended_support_date_precision": null,
+                "extended_support_ships_fixes": null,
+                "score": 85,
+                "grade": "F",
+                "grade_label": "Critical risk",
+                "band": "Critical",
+                "factors": {
+                    "eol_recency": 35,
+                    "attack_surface": 30,
+                    "cisa_kev_exposure": 20,
+                    "extended_support": 0
+                },
+                "cpe": [
+                    "cpe:2.3:a:nodejs:node.js"
+                ],
+                "purl": [
+                    "pkg:generic/node",
+                    "pkg:docker/circleci/node"
+                ],
+                "eol_date_source": "vendor-fetched",
+                "eol_date_source_url": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                "eol_date_verified_at": "2026-11-23",
+                "eol_date_status": "ok",
+                "eol_date_agreement": 3,
+                "eol_date_confidence": "high",
+                "data_source": "https://github.com/nodejs/Release/blob/main/schedule.json",
+                "score_card_url": "https://endoflife.ai/score/nodejs/18",
+                "product_url": "https://endoflife.ai/nodejs",
+                "methodology_url": "https://endoflife.ai/risk-score",
+                "generated_at": "2026-11-29T08:52:53.141Z",
+                "kev_exposed": true
+            },
+            {
+                "product": "python",
+                "version": "3.8",
+                "latest_release": "3.8.20",
+                "release_date": "2019-10-14",
+                "status": "eol",
+                "is_supported": false,
+                "eol_date": "2024-10-07",
+                "eol_boolean": null,
+                "eol_date_precision": "day",
+                "days_until_eol": null,
+                "days_past_eol": 783,
+                "support_date": "2021-05-03",
+                "support_date_precision": "day",
+                "extended_support_available": true,
+                "extended_support_date": null,
+                "extended_support_date_precision": null,
+                "extended_support_ships_fixes": null,
+                "score": 70,
+                "grade": "D",
+                "grade_label": "High risk",
+                "band": "High",
+                "factors": {
+                    "eol_recency": 40,
+                    "attack_surface": 30,
+                    "cisa_kev_exposure": 0,
+                    "extended_support": 0
+                },
+                "cpe": [
+                    "cpe:2.3:a:python:python"
+                ],
+                "purl": [
+                    "pkg:generic/python",
+                    "pkg:deb/ubuntu/python"
+                ],
+                "eol_date_source": "vendor-fetched",
+                "eol_date_source_url": "https://devguide.python.org/versions/",
+                "eol_date_verified_at": "2026-11-23",
+                "eol_date_status": "ok",
+                "eol_date_agreement": 3,
+                "eol_date_confidence": "high",
+                "data_source": "https://devguide.python.org/versions/",
+                "score_card_url": "https://endoflife.ai/score/python/3.8",
+                "product_url": "https://endoflife.ai/python",
+                "methodology_url": "https://endoflife.ai/risk-score",
+                "generated_at": "2026-11-29T08:52:53.208Z",
+                "kev_exposed": false
+            },
+            {
+                "product": "ubuntu",
+                "version": "20.04",
+                "latest_release": "20.04.6",
+                "release_date": "2020-04-23",
+                "status": "eol",
+                "is_supported": false,
+                "eol_date": "2025-05-31",
+                "eol_boolean": null,
+                "eol_date_precision": "month",
+                "date_precision_note": "eol_date is the last day of May 2025: the vendor publishes this date to the month only, so show it as May 2025; days_until_eol and days_past_eol count to that last day. extended_support_date is the last day of May 2030: the vendor publishes this date to the month only, so show it as May 2030.",
+                "days_until_eol": null,
+                "days_past_eol": 547,
+                "support_date": "2022-10-01",
+                "support_date_precision": "day",
+                "extended_support_available": true,
+                "extended_support_date": "2030-05-31",
+                "extended_support_date_precision": "month",
+                "extended_support_ships_fixes": null,
+                "score": 75,
+                "grade": "D",
+                "grade_label": "High risk",
+                "band": "High",
+                "factors": {
+                    "eol_recency": 35,
+                    "attack_surface": 30,
+                    "cisa_kev_exposure": 10,
+                    "extended_support": 0
+                },
+                "cpe": [
+                    "cpe:2.3:o:canonical:ubuntu_linux"
+                ],
+                "purl": [
+                    "pkg:docker/library/ubuntu"
+                ],
+                "eol_date_source": "vendor-fetched",
+                "eol_date_source_url": "https://ubuntu.com/about/release-cycle",
+                "eol_date_verified_at": "2026-11-23",
+                "eol_date_status": "ok",
+                "eol_date_agreement": 3,
+                "eol_date_confidence": "high",
+                "data_source": "https://ubuntu.com/about/release-cycle",
+                "score_card_url": "https://endoflife.ai/score/ubuntu/20.04",
+                "product_url": "https://endoflife.ai/ubuntu",
+                "methodology_url": "https://endoflife.ai/risk-score",
+                "generated_at": "2026-11-29T08:52:53.210Z",
+                "kev_exposed": true
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### endoflife.ai batch check
+>
+>|Product|Version|Status|EOL Date|Days Past EOL|Risk Score|Grade|Band|KEV Exposed|Extended Support Until|EOL Date Source|Source URL|
+>|---|---|---|---|---|---|---|---|---|---|---|---|
+>| nodejs | 18 | End of life | 2025-04-30 | 578 | 85 | F | Critical | Yes |  | vendor-fetched | https://github.com/nodejs/Release/blob/main/schedule.json |
+>| python | 3.8 | End of life | 2024-10-07 | 783 | 70 | D | High | No |  | vendor-fetched | https://devguide.python.org/versions/ |
+>| ubuntu | 20.04 | End of life | May 2025 |  | 75 | D | High | Yes | May 2030 | vendor-fetched | https://ubuntu.com/about/release-cycle |
+>
+>eol_date is the last day of May 2025: the vendor publishes this date to the month only, so show it as May 2025; days_until_eol and days_past_eol count to that last day. extended_support_date is the last day of May 2030: the vendor publishes this date to the month only, so show it as May 2030.
