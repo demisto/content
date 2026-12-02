@@ -3470,4 +3470,54 @@ def test_parse_integration_params_skips_key_correlation_under_ucp(ucp):
     assert config["admin_api_key"] == ""
 
 
+LOG_COLLECTION_ONLY_PROFILES = [profile for profile in PLATFORM_PROFILES if profile["capability"] == "log-collection"]
+
+
+@pytest.mark.parametrize("command", ["gpt-send-message", "gpt-list-models", "gpt-create-moderation"])
+def test_automation_command_without_automation_capability_raises(ucp, command):
+    """
+    Given: An API Platform connector instance with only Log Collection enabled.
+    When: An automation command runs.
+    Then: A clear error says the Automation and Remediation capability is not enabled.
+    """
+    ucp(LOG_COLLECTION_ONLY_PROFILES, command)
+
+    with pytest.raises(DemistoException, match="Automation and Remediation capability is not enabled") as exc_info:
+        module.ensure_automation_enabled(Service.API_PLATFORM, command)
+
+    assert f"'{command}'" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "profiles, service, command",
+    [
+        pytest.param(PLATFORM_PROFILES, Service.API_PLATFORM, "gpt-send-message", id="automation-enabled"),
+        pytest.param(LOG_COLLECTION_ONLY_PROFILES, Service.API_PLATFORM, "openai-get-events", id="get-events"),
+        pytest.param(LOG_COLLECTION_ONLY_PROFILES, Service.API_PLATFORM, "fetch-events", id="fetch-events"),
+        pytest.param(LOG_COLLECTION_ONLY_PROFILES, Service.API_PLATFORM, "test-module", id="test-module"),
+        pytest.param(WORKSPACE_PROFILES, Service.WORKSPACE, "openai-workspace-get-events", id="workspace"),
+    ],
+)
+def test_ensure_automation_enabled_allows(ucp, profiles, service, command):
+    """
+    Given: Automation and Remediation is enabled, or the command does not need it.
+    When: Checking the command before it runs.
+    Then: No error is raised.
+    """
+    ucp(profiles, command)
+
+    module.ensure_automation_enabled(service, command)
+
+
+def test_ensure_automation_enabled_skips_legacy_instances(mocker):
+    """
+    Given: A regular (non-connector) instance with no API Key.
+    When: An automation command runs.
+    Then: The capability check is skipped (it applies only to connector instances).
+    """
+    mocker.patch.object(module, "should_use_ucp_auth", return_value=False)
+
+    module.ensure_automation_enabled(Service.API_PLATFORM, "gpt-send-message")
+
+
 # endregion
