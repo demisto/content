@@ -170,7 +170,7 @@ def shorten_iec_reference(reference: str) -> str:
     cleaned_reference = reference.strip()
 
     if cleaned_reference.startswith(standard_prefix):
-        return cleaned_reference[len(standard_prefix) :]
+        return cleaned_reference[len(standard_prefix):]
 
     return cleaned_reference
 

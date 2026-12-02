@@ -644,7 +644,7 @@ def incident_identifiers(incidents: list[dict]) -> list[str]:
 def mock_vulnerability_inventory(mocker: MockerFixture, client: "Client", rows: list[dict | None]) -> Any:
     def response(**kwargs: Any) -> dict:
         params = kwargs["params"]
-        selected = rows[params["offset"] : params["offset"] + params["pagelength"]]
+        selected = rows[params["offset"]: params["offset"] + params["pagelength"]]
         return {"items": [record for record in selected if record is not None], "total": len(rows)}
 
     return mocker.patch.object(client, "_http_request", side_effect=response)
