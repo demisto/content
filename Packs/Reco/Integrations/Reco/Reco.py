@@ -1130,8 +1130,10 @@ def normalize_policy_violations(detail: dict[str, Any]) -> dict[str, Any]:
                 parsed = json.loads(json_data)
                 parsed.pop("violation", None)
                 violation["jsonData"] = parsed
-            except json.JSONDecodeError:
-                pass
+            except json.JSONDecodeError as e:
+                demisto.debug(
+                    f"Skipping policy violation jsonData parsing for violation id {violation.get('id', 'unknown')}: {e}"
+                )
     return detail
 
 
