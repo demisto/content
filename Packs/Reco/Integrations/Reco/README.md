@@ -14,14 +14,14 @@ This integration was integrated and tested with Reco External API v1.
 | Fetch incidents | Enable automatic incident fetching | False |
 | Max fetch | Maximum incidents to fetch per run (up to 500) | False |
 | Source | Filter fetched incidents by SaaS source | False |
-| Before | Fetch incidents created before this timestamp. A date-only value (e.g. `2026-10-31`) includes that whole day. | False |
+| Before | The Created At time before which the integration fetches incidents. A date-only value \(for example, 2026-10-31\) includes that entire day. | False |
 | After | Fetch incidents created after this timestamp | False |
 | Minimum risk level (e.g. MEDIUM fetches medium and higher) | The minimum severity threshold for fetched incidents. Accepts a single value: LOW, MEDIUM, HIGH, or CRITICAL (or numeric equivalents 10, 20, 30, 40). Alerts at or above this severity are fetched. | False |
-| SaaS application/platform | Only fetch alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. `Microsoft 365, Okta`) | False |
-| Alert status | Only fetch alerts in these statuses (New, In Progress, Closed). Empty means any status. Preview-state alerts are never fetched. | False |
-| Include labels | Only fetch alerts carrying at least one of these labels (comma-separated) | False |
-| Exclude labels | Do not fetch alerts carrying any of these labels (comma-separated). Alerts without labels are still fetched. | False |
-| Advanced filter (SCIM) | A Reco SCIM v2 filter expression, combined with all other filters using AND. Use it for OR / NOT logic and any other alert field the Reco API can filter on. | False |
+| SaaS application/platform | A comma-separated list of SaaS applications or platforms from which to fetch alerts \(for example, Microsoft 365, Okta\). The Reco API matches each value against the app instance name and applies this filter before the integration ingests the alerts. | False |
+| Alert status | The statuses of the alerts to fetch. Leave empty to fetch alerts in any status. The integration never fetches alerts in the Preview state. | False |
+| Include labels | A comma-separated list of labels \(for example, Identity, Privileged Access\). The integration fetches only alerts that have at least one of these labels. Labels are assigned to the alert policy in Reco. | False |
+| Exclude labels | A comma-separated list of labels. The integration does not fetch alerts that have any of these labels, but still fetches alerts that have no labels. | False |
+| Advanced filter (SCIM) | The advanced Reco SCIM v2 filter expression. The integration combines it with all of the filters above using AND. Use it for OR and NOT logic and for any other alert field the Reco API can filter on, for example, actors co "@example.com" or description co "Former Employees". Some older Reco versions reject the SCIM "in" operator on severity and status. If you get an error, use "eq" clauses joined with "or". | False |
 | First fetch timestamp | How far back to fetch on first run (e.g. `7 days`, `12 hours`) | False |
 
 ### Filtering alerts before ingestion
@@ -567,7 +567,7 @@ List all discovered SaaS applications (auto-paginates all results).
 ### reco-set-app-authorization-status
 
 ***
-Update the authorization status of an application.
+Set authorization status for an application in Reco.
 
 #### Base Command
 
@@ -577,9 +577,9 @@ Update the authorization status of an application.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| app_id | Application ID. | Required |
-| authorization_status | Authorization status. Possible values: `AUTH_STATUS_SANCTIONED`, `AUTH_STATUS_UNSANCTIONED`, `AUTH_STATUS_TO_REVIEW`, `AUTH_STATUS_ACCEPTED_RISK`, `AUTH_STATUS_EVALUATING`, `AUTH_STATUS_UNDER_INVESTIGATION`, `AUTH_STATUS_INVESTIGATED`, `AUTH_STATUS_CLOUD_INVENTORY`, `AUTH_STATUS_SYSTEM_SANCTIONED`. | Required |
-| app_type | The app inventory the application belongs to: `APP_ENTITY_TYPE_APP_DISCOVERY` (default), `APP_ENTITY_TYPE_SAAS_TO_SAAS`, or `APP_ENTITY_TYPE_APP_PORTFOLIO`. | Optional |
+| app_id | Application ID to update authorization status for. | Required |
+| authorization_status | Authorization status to set for the application. Possible values are: AUTH_STATUS_UNSPECIFIED, AUTH_STATUS_TO_REVIEW, AUTH_STATUS_SANCTIONED, AUTH_STATUS_UNSANCTIONED, AUTH_STATUS_ACCEPTED_RISK, AUTH_STATUS_EVALUATING, AUTH_STATUS_UNDER_INVESTIGATION, AUTH_STATUS_INVESTIGATED, AUTH_STATUS_CLOUD_INVENTORY, AUTH_STATUS_SYSTEM_SANCTIONED. | Required |
+| app_type | The app inventory that the application belongs to. The default is APP_ENTITY_TYPE_APP_DISCOVERY. Possible values are: APP_ENTITY_TYPE_APP_DISCOVERY, APP_ENTITY_TYPE_SAAS_TO_SAAS, APP_ENTITY_TYPE_APP_PORTFOLIO. | Optional |
 
 #### Context Output
 
@@ -587,7 +587,7 @@ Update the authorization status of an application.
 | --- | --- | --- |
 | Reco.AppAuthorization.app_id | String | The application ID that was updated. |
 | Reco.AppAuthorization.authorization_status | String | The authorization status that was set. |
-| Reco.AppAuthorization.updated | Boolean | Whether the update was successful. |
+| Reco.AppAuthorization.updated | Boolean | The value that indicates whether the update was successful. |
 | Reco.AppAuthorization.rows_affected | Number | Number of rows affected by the update operation. |
 
 #### Command example
@@ -621,7 +621,7 @@ All commands below accept `filters` (SCIM v2 expression) and `limit` (default 10
 ### reco-list-alerts
 
 ***
-List alerts for a specified time range and filters, without using or changing the fetch-incidents configuration or last-run timestamp. All filters are applied by the Reco API. Returns alert summaries; use `reco-get-alert` or `reco-fetch-alerts` for full details.
+Lists Reco alerts for a specified time range and filters, without using or changing the fetch-incidents configuration or last-run timestamp. The Reco API applies all filters. The command returns alert summaries. To get full alert details, use reco-get-alert or reco-fetch-alerts.
 
 #### Base Command
 
@@ -631,17 +631,17 @@ List alerts for a specified time range and filters, without using or changing th
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| after | Only alerts created after this time. ISO 8601 (e.g. "2026-11-01T00:00:00Z") or relative (e.g. "7 days ago"). UTC is assumed when no time zone is given. | Optional |
-| before | Only alerts created before this time. ISO 8601 (e.g. "2026-11-08T23:59:59Z") or relative. UTC is assumed when no time zone is given. A date-only value (e.g. "2026-10-31") includes that whole day. | Optional |
-| saas_platform | Only alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. "Microsoft 365"). | Optional |
-| risk_level | Only alerts with one of these risk levels (comma-separated): LOW, MEDIUM, HIGH, CRITICAL (or 10, 20, 30, 40). An explicit list, not a minimum. | Optional |
-| labels | Only alerts carrying at least one of these labels (comma-separated, e.g. "Identity,Privileged Access"). | Optional |
-| exclude_labels | Exclude alerts carrying any of these labels (comma-separated). | Optional |
-| status | Only alerts in these statuses (comma-separated): New, In Progress, Closed. | Optional |
-| source | Only alerts whose source application contains this value (e.g. "GOOGLE_DRIVE"). | Optional |
-| filters | An advanced Reco SCIM v2 filter expression, combined with the other arguments using AND. Use it for OR / NOT logic and other alert fields, e.g. actors co "@example.com". | Optional |
+| after | The date and time after which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-01T00:00:00Z) or a relative time (for example, 7 days ago). If you do not specify a time zone, the command uses UTC. | Optional |
+| before | The date and time before which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-08T23:59:59Z) or a relative time. If you do not specify a time zone, the command uses UTC. A date-only value (for example, 2026-10-31) includes that entire day. | Optional |
+| saas_platform | A comma-separated list of SaaS applications or platforms from which to return alerts (for example, Microsoft 365). The Reco API matches each value against the app instance name. | Optional |
+| risk_level | A comma-separated list of the risk levels of the alerts to return. Possible values are LOW, MEDIUM, HIGH, or CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this argument is an explicit list, not a minimum. | Optional |
+| labels | A comma-separated list of labels (for example, Identity,Privileged Access). The command returns only alerts that have at least one of these labels. | Optional |
+| exclude_labels | A comma-separated list of labels. The command excludes alerts that have any of these labels. | Optional |
+| status | A comma-separated list of the statuses of the alerts to return. Possible values are: New, In Progress, Closed. | Optional |
+| source | The value to search for in the alert source application (for example, GOOGLE_DRIVE). The command returns only alerts whose source application contains this value. | Optional |
+| filters | The advanced Reco SCIM v2 filter expression. The command combines it with the other arguments using AND. Use it for OR and NOT logic and for other alert fields, for example, actors co "@example.com". | Optional |
 | limit | The maximum number of alerts to return. Default is 50. | Optional |
-| sort_order | The order of the results by creation time: descending or ascending. Default is descending. | Optional |
+| sort_order | The order of the results by creation time. Possible values are: descending, ascending. Default is descending. | Optional |
 
 #### Context Output
 
@@ -649,8 +649,8 @@ List alerts for a specified time range and filters, without using or changing th
 | --- | --- | --- |
 | Reco.Alerts.id | String | The alert ID. |
 | Reco.Alerts.description | String | The alert description. |
-| Reco.Alerts.severity | String | The alert severity (LOW, MEDIUM, HIGH, CRITICAL). |
-| Reco.Alerts.status | String | The alert status (ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED). |
+| Reco.Alerts.severity | String | The alert severity \(LOW, MEDIUM, HIGH, CRITICAL\). |
+| Reco.Alerts.status | String | The alert status \(ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED\). |
 | Reco.Alerts.createdAt | Date | The alert creation time. |
 | Reco.Alerts.updatedAt | Date | The alert last update time. |
 | Reco.Alerts.apps | Unknown | The source applications that triggered the alert. |
@@ -714,7 +714,7 @@ List alerts for a specified time range and filters, without using or changing th
 ### reco-fetch-alerts
 
 ***
-Retrieve full alert details (including policy violations, the same data fetch-incidents ingests) for a historical time range and filters, for investigations, mapping tests, and controlled backfills. It returns the alerts to the context only: it does not create incidents and does not use or change the fetch-incidents last-run timestamp.
+Retrieves full alert details, including policy violations, for a historical time range and filters. This is the same data that fetch-incidents ingests. Use this command for investigations, mapping tests, and controlled backfills. The command returns the alerts to the context only. It does not create incidents and does not use or change the fetch-incidents last-run timestamp.
 
 #### Base Command
 
@@ -724,35 +724,36 @@ Retrieve full alert details (including policy violations, the same data fetch-in
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| after | Only alerts created after this time. ISO 8601 (e.g. "2026-11-01T00:00:00Z") or relative (e.g. "7 days ago"). UTC is assumed when no time zone is given. | Optional |
-| before | Only alerts created before this time. ISO 8601 (e.g. "2026-11-08T23:59:59Z") or relative. UTC is assumed when no time zone is given. A date-only value (e.g. "2026-10-31") includes that whole day. | Optional |
-| saas_platform | Only alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. "Microsoft 365"). | Optional |
-| risk_level | Only alerts with one of these risk levels (comma-separated): LOW, MEDIUM, HIGH, CRITICAL (or 10, 20, 30, 40). An explicit list, not a minimum. | Optional |
-| labels | Only alerts carrying at least one of these labels (comma-separated, e.g. "Identity,Privileged Access"). | Optional |
-| exclude_labels | Exclude alerts carrying any of these labels (comma-separated). | Optional |
-| status | Only alerts in these statuses (comma-separated): New, In Progress, Closed. | Optional |
-| source | Only alerts whose source application contains this value (e.g. "GOOGLE_DRIVE"). | Optional |
-| filters | An advanced Reco SCIM v2 filter expression, combined with the other arguments using AND. Use it for OR / NOT logic and other alert fields, e.g. actors co "@example.com". | Optional |
-| limit | The maximum number of alerts to return. Every alert is enriched with one detail API call, so large values are slow and may reach the command timeout. Default is 50. | Optional |
-| sort_order | The order of the results by creation time: ascending or descending. Default is ascending. | Optional |
+| after | The date and time after which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-01T00:00:00Z) or a relative time (for example, 7 days ago). If you do not specify a time zone, the command uses UTC. | Optional |
+| before | The date and time before which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-08T23:59:59Z) or a relative time. If you do not specify a time zone, the command uses UTC. A date-only value (for example, 2026-10-31) includes that entire day. | Optional |
+| saas_platform | A comma-separated list of SaaS applications or platforms from which to return alerts (for example, Microsoft 365). The Reco API matches each value against the app instance name. | Optional |
+| risk_level | A comma-separated list of the risk levels of the alerts to return. Possible values are LOW, MEDIUM, HIGH, or CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this argument is an explicit list, not a minimum. | Optional |
+| labels | A comma-separated list of labels (for example, Identity,Privileged Access). The command returns only alerts that have at least one of these labels. | Optional |
+| exclude_labels | A comma-separated list of labels. The command excludes alerts that have any of these labels. | Optional |
+| status | A comma-separated list of the statuses of the alerts to return. Possible values are: New, In Progress, Closed. | Optional |
+| source | The value to search for in the alert source application (for example, GOOGLE_DRIVE). The command returns only alerts whose source application contains this value. | Optional |
+| filters | The advanced Reco SCIM v2 filter expression. The command combines it with the other arguments using AND. Use it for OR and NOT logic and for other alert fields, for example, actors co "@example.com". | Optional |
+| limit | The maximum number of alerts to return. The command enriches every alert with its full details, using one API call per alert, so large values are slow and might reach the command timeout. Default is 50. | Optional |
+| sort_order | The order of the results by creation time. Possible values are: ascending, descending. Default is ascending. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Reco.Alerts.id | String | The alert ID. |
-| Reco.Alerts.policyId | String | The ID of the policy that triggered the alert. |
 | Reco.Alerts.description | String | The alert description. |
-| Reco.Alerts.status | String | The alert status (ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED). |
-| Reco.Alerts.riskLevel | String | The alert severity (LOW, MEDIUM, HIGH, CRITICAL). |
-| Reco.Alerts.policyViolations | Unknown | The policy violations of the alert. |
+| Reco.Alerts.severity | String | The alert severity \(LOW, MEDIUM, HIGH, CRITICAL\). |
+| Reco.Alerts.status | String | The alert status \(ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED\). |
 | Reco.Alerts.createdAt | Date | The alert creation time. |
 | Reco.Alerts.updatedAt | Date | The alert last update time. |
-| Reco.Alerts.instanceId | String | The ID of the app instance the alert belongs to. |
-| Reco.Alerts.extractionSources | Unknown | The source applications that contributed to the alert. |
-| Reco.Alerts.riskType | String | The risk type of the alert. |
-| Reco.Alerts.alertType | String | The alert type. |
+| Reco.Alerts.apps | Unknown | The source applications that triggered the alert. |
+| Reco.Alerts.actors | Unknown | The actor emails involved in the alert. |
 | Reco.Alerts.customLabels | Unknown | The custom labels of the policy that triggered the alert. |
+| Reco.Alerts.instance.id | String | The ID of the app instance the alert belongs to. |
+| Reco.Alerts.instance.appName | String | The name of the app instance the alert belongs to. |
+| Reco.Alerts.ticketId | String | The linked ticket ID, if any. |
+| Reco.Alerts.ticketUrl | String | The linked ticket URL, if any. |
+| Reco.Alerts.policyViolations | Unknown | The policy violations of the alert \(detailed alert only\). |
 
 #### Command example
 
@@ -807,7 +808,7 @@ Retrieve full alert details (including policy violations, the same data fetch-in
 ### reco-get-alert
 
 ***
-Retrieve a single alert, including its policy violations, by ID. Does not use or change the fetch-incidents last-run timestamp.
+Retrieves a single Reco alert by ID, including its policy violations. The command does not use or change the fetch-incidents last-run timestamp.
 
 #### Base Command
 
@@ -824,18 +825,19 @@ Retrieve a single alert, including its policy violations, by ID. Does not use or
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Reco.Alerts.id | String | The alert ID. |
-| Reco.Alerts.policyId | String | The ID of the policy that triggered the alert. |
 | Reco.Alerts.description | String | The alert description. |
-| Reco.Alerts.status | String | The alert status (ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED). |
-| Reco.Alerts.riskLevel | String | The alert severity (LOW, MEDIUM, HIGH, CRITICAL). |
-| Reco.Alerts.policyViolations | Unknown | The policy violations of the alert. |
+| Reco.Alerts.severity | String | The alert severity \(LOW, MEDIUM, HIGH, CRITICAL\). |
+| Reco.Alerts.status | String | The alert status \(ALERT_STATUS_NEW, ALERT_STATUS_IN_PROGRESS, ALERT_STATUS_CLOSED\). |
 | Reco.Alerts.createdAt | Date | The alert creation time. |
 | Reco.Alerts.updatedAt | Date | The alert last update time. |
-| Reco.Alerts.instanceId | String | The ID of the app instance the alert belongs to. |
-| Reco.Alerts.extractionSources | Unknown | The source applications that contributed to the alert. |
-| Reco.Alerts.riskType | String | The risk type of the alert. |
-| Reco.Alerts.alertType | String | The alert type. |
+| Reco.Alerts.apps | Unknown | The source applications that triggered the alert. |
+| Reco.Alerts.actors | Unknown | The actor emails involved in the alert. |
 | Reco.Alerts.customLabels | Unknown | The custom labels of the policy that triggered the alert. |
+| Reco.Alerts.instance.id | String | The ID of the app instance the alert belongs to. |
+| Reco.Alerts.instance.appName | String | The name of the app instance the alert belongs to. |
+| Reco.Alerts.ticketId | String | The linked ticket ID, if any. |
+| Reco.Alerts.ticketUrl | String | The linked ticket URL, if any. |
+| Reco.Alerts.policyViolations | Unknown | The policy violations of the alert \(detailed alert only\). |
 
 #### Command example
 
@@ -888,7 +890,7 @@ Retrieve a single alert, including its policy violations, by ID. Does not use or
 ### reco-update-alert-severity
 
 ***
-Set the severity of a Reco threat alert. The change is recorded in the Reco audit log.
+Sets the severity of a Reco threat alert. Reco records the change in its audit log.
 
 #### Base Command
 
@@ -898,8 +900,8 @@ Set the severity of a Reco threat alert. The change is recorded in the Reco audi
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| alert_id | The ID (UUID) of the alert, as returned in `id` by `reco-list-alerts`. | Required |
-| severity | The new severity: `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. | Required |
+| alert_id | The ID (UUID) of the alert, as returned in the id field by reco-list-alerts. | Required |
+| severity | The new severity. Possible values are: LOW, MEDIUM, HIGH, CRITICAL. | Required |
 
 #### Context Output
 
@@ -938,7 +940,7 @@ Set the severity of a Reco threat alert. The change is recorded in the Reco audi
 ### reco-add-entity-label
 
 ***
-Add an existing label from the label catalog to a Reco entity.
+Adds an existing label from the label catalog to a Reco entity.
 
 #### Base Command
 
@@ -948,10 +950,14 @@ Add an existing label from the label catalog to a Reco entity.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entity_id | The ID (UUID) of the entity to add the label. | Required |
-| entity_type | The entity type: `account`, `app`, `identity`, `posture`, `saas-to-saas`, `ip-address`, `ai-agent`, or `device`. | Required |
-| label_name | The name of the label. It must already exist in the label catalog of your Reco tenant. | Required |
+| entity_id | The ID (UUID) of the entity to which to add the label. | Required |
+| entity_type | The type of the entity. Possible values are: account, app, identity, posture, saas-to-saas, ip-address, ai-agent, device. | Required |
+| label_name | The name of the label. When adding, the label must already exist in the label catalog of your Reco tenant. | Required |
 | instance_id | The instance ID (UUID) for instance-scoped entities such as accounts. Leave empty for global entities. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
 
 #### Command example
 
@@ -964,7 +970,7 @@ Add an existing label from the label catalog to a Reco entity.
 ### reco-remove-entity-label
 
 ***
-Remove a label from a Reco entity.
+Removes a label from a Reco entity.
 
 #### Base Command
 
@@ -974,10 +980,14 @@ Remove a label from a Reco entity.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entity_id | The ID (UUID) of the entity to remove the label. | Required |
-| entity_type | The entity type: `account`, `app`, `identity`, `posture`, `saas-to-saas`, `ip-address`, `ai-agent`, or `device`. | Required |
-| label_name | The name of the label. | Required |
+| entity_id | The ID (UUID) of the entity from which to remove the label. | Required |
+| entity_type | The type of the entity. Possible values are: account, app, identity, posture, saas-to-saas, ip-address, ai-agent, device. | Required |
+| label_name | The name of the label. When adding, the label must already exist in the label catalog of your Reco tenant. | Required |
 | instance_id | The instance ID (UUID) for instance-scoped entities such as accounts. Leave empty for global entities. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
 
 #### Command example
 

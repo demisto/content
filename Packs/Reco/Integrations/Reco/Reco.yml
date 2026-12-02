@@ -70,7 +70,7 @@ configuration:
   supportedModules:
   - agentix
   - xsiam
-- additionalinfo: Created At time before which incidents will be fetched. A date-only value (e.g. 2026-10-31) includes that whole day.
+- additionalinfo: The Created At time before which the integration fetches incidents. A date-only value (for example, 2026-10-31) includes that entire day.
   display: Before
   name: before
   type: 0
@@ -97,7 +97,7 @@ configuration:
   supportedModules:
   - agentix
   - xsiam
-- additionalinfo: 'Only fetch alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. "Microsoft 365, Okta"). Applied by the Reco API before alerts are ingested.'
+- additionalinfo: 'A comma-separated list of SaaS applications or platforms from which to fetch alerts (for example, Microsoft 365, Okta). The Reco API matches each value against the app instance name and applies this filter before the integration ingests the alerts.'
   display: SaaS application/platform
   name: saas_platform
   type: 0
@@ -106,7 +106,7 @@ configuration:
   - agentix
   - xsiam
   required: false
-- additionalinfo: Only fetch alerts in these statuses. Leave empty to fetch alerts in any status (Preview-state alerts are never fetched).
+- additionalinfo: The statuses of the alerts to fetch. Leave empty to fetch alerts in any status. The integration never fetches alerts in the Preview state.
   display: Alert status
   name: alert_status
   type: 16
@@ -119,7 +119,7 @@ configuration:
   - New
   - In Progress
   - Closed
-- additionalinfo: 'Only fetch alerts carrying at least one of these labels (comma-separated, e.g. "Identity, Privileged Access"). Labels are assigned to the alert policy in Reco.'
+- additionalinfo: 'A comma-separated list of labels (for example, Identity, Privileged Access). The integration fetches only alerts that have at least one of these labels. Labels are assigned to the alert policy in Reco.'
   display: Include labels
   name: include_labels
   type: 0
@@ -128,7 +128,7 @@ configuration:
   supportedModules:
   - agentix
   - xsiam
-- additionalinfo: 'Do not fetch alerts carrying any of these labels (comma-separated). Alerts without labels are still fetched.'
+- additionalinfo: 'A comma-separated list of labels. The integration does not fetch alerts that have any of these labels, but still fetches alerts that have no labels.'
   display: Exclude labels
   name: exclude_labels
   type: 0
@@ -137,7 +137,7 @@ configuration:
   supportedModules:
   - agentix
   - xsiam
-- additionalinfo: 'An advanced Reco SCIM v2 filter expression, combined with all of the filters above using AND. Use it for OR / NOT logic and any other alert field the Reco API can filter on, e.g. actors co "@example.com" or description co "Former Employees". Some older Reco versions reject the SCIM "in" operator on severity and status; if you get an error, use "eq" clauses joined with "or".'
+- additionalinfo: 'The advanced Reco SCIM v2 filter expression. The integration combines it with all of the filters above using AND. Use it for OR and NOT logic and for any other alert field the Reco API can filter on, for example, actors co "@example.com" or description co "Former Employees". Some older Reco versions reject the SCIM "in" operator on severity and status. If you get an error, use "eq" clauses joined with "or".'
   display: Advanced filter (SCIM)
   name: custom_filter
   type: 0
@@ -774,7 +774,7 @@ script:
       - AUTH_STATUS_INVESTIGATED
       - AUTH_STATUS_CLOUD_INVENTORY
       - AUTH_STATUS_SYSTEM_SANCTIONED
-    - description: The app inventory the application belongs to. Defaults to app discovery.
+    - description: The app inventory that the application belongs to. The default is APP_ENTITY_TYPE_APP_DISCOVERY.
       name: app_type
       required: false
       auto: PREDEFINED
@@ -1243,29 +1243,29 @@ script:
       description: The number of files tracked in this instance.
       type: Number
   - arguments:
-    - description: 'Only alerts created after this time. ISO 8601 (e.g. "2026-11-01T00:00:00Z") or relative (e.g. "7 days ago"). UTC is assumed when no time zone is given.'
+    - description: 'The date and time after which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-01T00:00:00Z) or a relative time (for example, 7 days ago). If you do not specify a time zone, the command uses UTC.'
       name: after
       required: false
-    - description: 'Only alerts created before this time. ISO 8601 (e.g. "2026-11-08T23:59:59Z") or relative. UTC is assumed when no time zone is given. A date-only value (e.g. "2026-10-31") includes that whole day.'
+    - description: 'The date and time before which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-08T23:59:59Z) or a relative time. If you do not specify a time zone, the command uses UTC. A date-only value (for example, 2026-10-31) includes that entire day.'
       name: before
       required: false
-    - description: 'Only alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. "Microsoft 365").'
+    - description: 'A comma-separated list of SaaS applications or platforms from which to return alerts (for example, Microsoft 365). The Reco API matches each value against the app instance name.'
       name: saas_platform
       required: false
       isArray: true
-    - description: 'Only alerts with one of these risk levels (comma-separated): LOW, MEDIUM, HIGH, CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this is an explicit list, not a minimum.'
+    - description: 'A comma-separated list of the risk levels of the alerts to return. Possible values are LOW, MEDIUM, HIGH, or CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this argument is an explicit list, not a minimum.'
       name: risk_level
       required: false
       isArray: true
-    - description: 'Only alerts carrying at least one of these labels (comma-separated, e.g. "Identity,Privileged Access").'
+    - description: 'A comma-separated list of labels (for example, Identity,Privileged Access). The command returns only alerts that have at least one of these labels.'
       name: labels
       required: false
       isArray: true
-    - description: Exclude alerts carrying any of these labels (comma-separated).
+    - description: A comma-separated list of labels. The command excludes alerts that have any of these labels.
       name: exclude_labels
       required: false
       isArray: true
-    - description: Only alerts in these statuses (comma-separated).
+    - description: A comma-separated list of the statuses of the alerts to return.
       name: status
       required: false
       isArray: true
@@ -1273,10 +1273,10 @@ script:
       - New
       - In Progress
       - Closed
-    - description: 'Only alerts whose source application contains this value (e.g. "GOOGLE_DRIVE").'
+    - description: 'The value to search for in the alert source application (for example, GOOGLE_DRIVE). The command returns only alerts whose source application contains this value.'
       name: source
       required: false
-    - description: 'An advanced Reco SCIM v2 filter expression, combined with the other arguments using AND. Use it for OR / NOT logic and other alert fields, e.g. actors co "@example.com".'
+    - description: 'The advanced Reco SCIM v2 filter expression. The command combines it with the other arguments using AND. Use it for OR and NOT logic and for other alert fields, for example, actors co "@example.com".'
       name: filters
       required: false
     - description: The maximum number of alerts to return.
@@ -1291,7 +1291,7 @@ script:
       - descending
       - ascending
       defaultValue: descending
-    description: Lists Reco alerts for a specified time range and filters, without using or changing the fetch-incidents configuration or last-run timestamp. All filters are applied by the Reco API. Returns alert summaries; use reco-get-alert or reco-fetch-alerts for full alert details.
+    description: Lists Reco alerts for a specified time range and filters, without using or changing the fetch-incidents configuration or last-run timestamp. The Reco API applies all filters. The command returns alert summaries. To get full alert details, use reco-get-alert or reco-fetch-alerts.
     name: reco-list-alerts
     outputs:
     - contextPath: Reco.Alerts.id
@@ -1334,29 +1334,29 @@ script:
       description: The linked ticket URL, if any.
       type: String
   - arguments:
-    - description: 'Only alerts created after this time. ISO 8601 (e.g. "2026-11-01T00:00:00Z") or relative (e.g. "7 days ago"). UTC is assumed when no time zone is given.'
+    - description: 'The date and time after which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-01T00:00:00Z) or a relative time (for example, 7 days ago). If you do not specify a time zone, the command uses UTC.'
       name: after
       required: false
-    - description: 'Only alerts created before this time. ISO 8601 (e.g. "2026-11-08T23:59:59Z") or relative. UTC is assumed when no time zone is given. A date-only value (e.g. "2026-10-31") includes that whole day.'
+    - description: 'The date and time before which the returned alerts were created. Use the ISO 8601 format (for example, 2026-11-08T23:59:59Z) or a relative time. If you do not specify a time zone, the command uses UTC. A date-only value (for example, 2026-10-31) includes that entire day.'
       name: before
       required: false
-    - description: 'Only alerts from these SaaS applications/platforms (comma-separated, matched against the app instance name, e.g. "Microsoft 365").'
+    - description: 'A comma-separated list of SaaS applications or platforms from which to return alerts (for example, Microsoft 365). The Reco API matches each value against the app instance name.'
       name: saas_platform
       required: false
       isArray: true
-    - description: 'Only alerts with one of these risk levels (comma-separated): LOW, MEDIUM, HIGH, CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this is an explicit list, not a minimum.'
+    - description: 'A comma-separated list of the risk levels of the alerts to return. Possible values are LOW, MEDIUM, HIGH, or CRITICAL (or 10, 20, 30, 40). Unlike the integration parameter, this argument is an explicit list, not a minimum.'
       name: risk_level
       required: false
       isArray: true
-    - description: 'Only alerts carrying at least one of these labels (comma-separated, e.g. "Identity,Privileged Access").'
+    - description: 'A comma-separated list of labels (for example, Identity,Privileged Access). The command returns only alerts that have at least one of these labels.'
       name: labels
       required: false
       isArray: true
-    - description: Exclude alerts carrying any of these labels (comma-separated).
+    - description: A comma-separated list of labels. The command excludes alerts that have any of these labels.
       name: exclude_labels
       required: false
       isArray: true
-    - description: Only alerts in these statuses (comma-separated).
+    - description: A comma-separated list of the statuses of the alerts to return.
       name: status
       required: false
       isArray: true
@@ -1364,13 +1364,13 @@ script:
       - New
       - In Progress
       - Closed
-    - description: 'Only alerts whose source application contains this value (e.g. "GOOGLE_DRIVE").'
+    - description: 'The value to search for in the alert source application (for example, GOOGLE_DRIVE). The command returns only alerts whose source application contains this value.'
       name: source
       required: false
-    - description: 'An advanced Reco SCIM v2 filter expression, combined with the other arguments using AND. Use it for OR / NOT logic and other alert fields, e.g. actors co "@example.com".'
+    - description: 'The advanced Reco SCIM v2 filter expression. The command combines it with the other arguments using AND. Use it for OR and NOT logic and for other alert fields, for example, actors co "@example.com".'
       name: filters
       required: false
-    - description: The maximum number of alerts to return. Every alert is enriched with its full details, one API call each, so large values are slow and may reach the command timeout.
+    - description: The maximum number of alerts to return. The command enriches every alert with its full details, using one API call per alert, so large values are slow and might reach the command timeout.
       name: limit
       required: false
       defaultValue: '50'
@@ -1382,7 +1382,7 @@ script:
       - ascending
       - descending
       defaultValue: ascending
-    description: Retrieves full alert details (including policy violations, the same data fetch-incidents ingests) for a historical time range and filters, for investigations, mapping tests and controlled backfills. It returns the alerts to the context only; it does not create incidents and does not use or change the fetch-incidents last-run timestamp.
+    description: Retrieves full alert details, including policy violations, for a historical time range and filters. This is the same data that fetch-incidents ingests. Use this command for investigations, mapping tests, and controlled backfills. The command returns the alerts to the context only. It does not create incidents and does not use or change the fetch-incidents last-run timestamp.
     name: reco-fetch-alerts
     outputs:
     - contextPath: Reco.Alerts.id
@@ -1431,7 +1431,7 @@ script:
     - description: The ID of the alert to retrieve.
       name: alert_id
       required: true
-    description: Retrieves a single Reco alert, including its policy violations, by ID. Does not use or change the fetch-incidents last-run timestamp.
+    description: Retrieves a single Reco alert by ID, including its policy violations. The command does not use or change the fetch-incidents last-run timestamp.
     name: reco-get-alert
     outputs:
     - contextPath: Reco.Alerts.id
@@ -1477,7 +1477,7 @@ script:
       description: The policy violations of the alert (detailed alert only).
       type: Unknown
   - arguments:
-    - description: The ID (UUID) of the alert, as returned in `id` by reco-list-alerts.
+    - description: The ID (UUID) of the alert, as returned in the id field by reco-list-alerts.
       name: alert_id
       required: true
     - auto: PREDEFINED
@@ -1489,7 +1489,7 @@ script:
       - MEDIUM
       - HIGH
       - CRITICAL
-    description: Sets the severity of a Reco threat alert. The change is recorded in the Reco audit log.
+    description: Sets the severity of a Reco threat alert. Reco records the change in its audit log.
     name: reco-update-alert-severity
     outputs:
     - contextPath: Reco.Alerts.id
@@ -1508,7 +1508,7 @@ script:
       description: The alert last update time.
       type: Date
   - arguments:
-    - description: The ID (UUID) of the entity to add the label.
+    - description: The ID (UUID) of the entity to which to add the label.
       name: entity_id
       required: true
     - auto: PREDEFINED
@@ -1533,7 +1533,7 @@ script:
     description: Adds an existing label from the label catalog to a Reco entity.
     name: reco-add-entity-label
   - arguments:
-    - description: The ID (UUID) of the entity to remove the label.
+    - description: The ID (UUID) of the entity from which to remove the label.
       name: entity_id
       required: true
     - auto: PREDEFINED
