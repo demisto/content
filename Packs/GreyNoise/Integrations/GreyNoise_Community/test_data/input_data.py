@@ -402,7 +402,7 @@ ip_reputation_command_data = [
         "negative",
         {},
         429,
-        "Invalid response from GreyNoise. Response: ",
+        "Invalid response from GreyNoise. Response: rate limit exceeded (HTTP 429)",
     ),
     (
         {"ip": "71.6.135.131"},
