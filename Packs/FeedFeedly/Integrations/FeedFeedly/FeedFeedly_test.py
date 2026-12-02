@@ -201,6 +201,38 @@ def test_parse_location_falls_back_to_the_country_code():
     assert location["customFields"]["countrycode"] == "FR"
 
 
+def test_parse_location_with_a_null_country_has_no_country_code():
+    """
+    Given:
+        - A named location whose country is null
+    When:
+        - Parsing the STIX objects
+    Then:
+        - The Location indicator is named after the location and has an empty country code
+    """
+    [location] = STIX2Parser().parse_stix2_objects([{"type": "location", "id": "location--1", "name": "Europe", "country": None}])
+
+    assert location["value"] == "Europe"
+    assert location["customFields"]["countrycode"] == ""
+
+
+def test_parse_vulnerability_skips_empty_cvss_vector_parts():
+    """
+    Given:
+        - A vulnerability whose CVSS vector has a trailing slash
+    When:
+        - Parsing the STIX objects
+    Then:
+        - The CVSS table has no empty row
+    """
+    vulnerability = make_vulnerability()
+    vulnerability["x_feedly_cvss_v3_vector"] = CVSS_VECTOR + "/"
+
+    [cve] = STIX2Parser().parse_stix2_objects([vulnerability])
+
+    assert all(row["metrics"] and row["value"] for row in cve["customFields"]["cvsstable"])
+
+
 def test_parse_software_creates_a_software_indicator_with_its_cpe():
     """
     Given:

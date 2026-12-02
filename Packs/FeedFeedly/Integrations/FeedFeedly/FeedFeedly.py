@@ -723,7 +723,9 @@ class STIX2Parser:
             fields["cvssvector"] = vector
             fields["cvssversion"] = version.removeprefix("CVSS:")
             fields["cvsstable"] = [
-                {"metrics": metric, "value": value} for metric, _, value in (pair.partition(":") for pair in metrics.split("/"))
+                {"metrics": metric, "value": value}
+                for metric, _, value in (pair.partition(":") for pair in metrics.split("/"))
+                if metric and value
             ]
         return fields
 
@@ -773,7 +775,7 @@ class STIX2Parser:
         Args:
             location_obj (dict): location object, e.g. a country.
         """
-        country_code = str(location_obj.get("country", "")).upper()
+        country_code = (location_obj.get("country") or "").upper()
         location = {
             "value": location_obj.get("name") or country_code,
             "indicator_type": FeedIndicatorType.Location,
@@ -888,7 +890,9 @@ class STIX2Parser:
         Args:
             objects (list): all the STIX objects fetched from the feed.
         """
-        software_id_to_cpe = {obj["id"]: obj["cpe"] for obj in objects if obj.get("type") == "software" and obj.get("cpe")}
+        software_id_to_cpe = {
+            obj["id"]: obj["cpe"] for obj in objects if obj.get("type") == "software" and obj.get("cpe") and obj.get("id")
+        }
         for obj in objects:
             if obj.get("type") != "relationship" or obj.get("relationship_type") != "related-to":
                 continue
