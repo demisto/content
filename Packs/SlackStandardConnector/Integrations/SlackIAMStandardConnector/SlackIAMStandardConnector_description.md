@@ -1,8 +1,10 @@
 ## Get Your Slack User Token
 This integration uses an Enterprise organization (or Business+) user token (starting with `xoxp-`).
-In the Slack Enterprise connector this is the shared **User OAuth Token**, which also serves SaaS
-posture, identity and data security and Slack audit log collection. It must hold the scopes of every
-capability you enable, including the scopes in the SSPM onboarding documentation.
+In the Slack Enterprise connector this is the **User OAuth Token**. With the **Recommended**
+authentication setup one token also serves SaaS posture, identity and data security and Slack audit log
+collection, so it must hold the scopes of every capability you enable, including the scopes in the SSPM
+onboarding documentation. Choose **Advanced** to enter a separate token for provisioning that holds only
+`admin` (and `admin.users:write` for `slack-user-session-reset`).
 
 | Feature | Required scope | Who can create the token |
 |---|---|---|
