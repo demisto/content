@@ -105,7 +105,7 @@ You can execute these commands from the CLI, from a playbook, or from an agent.
 ### koat-chatter-check
 
 ***
-Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change. A supporting signal for prioritization, not a severity verdict.
+Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change. The result is a supporting signal for prioritization, not a severity verdict.
 
 #### Base Command
 
@@ -172,7 +172,7 @@ Summarizes what KOAT sees being said about a query (exploitation claims, proof-o
 ### koat-auth-test
 
 ***
-Tests the connection and API key against the KOAT MCP server.
+Tests the connection and the API key against the KOAT MCP server.
 
 #### Base Command
 

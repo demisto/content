@@ -916,7 +916,7 @@ view: '{"linkLabelsPosition": {}, "paper": {"dimensions": {"height": 2750, "widt
 inputs:
 - key: Product
   value: {}
-  required: false
+  required: true
   description: Product or appliance name, for example NetScaler. Required.
   playbookInputQuery: null
 - key: Vendor
@@ -941,7 +941,7 @@ inputs:
   playbookInputQuery: null
 - key: InventoryJson
   value: {}
-  required: false
+  required: true
   description: Required. JSON list of assets to check, for example from a CMDB export or a Cortex asset query. Each asset needs name, vendor or product, version and internet_facing, plus any Precondition field.
   playbookInputQuery: null
 - key: LookbackDays

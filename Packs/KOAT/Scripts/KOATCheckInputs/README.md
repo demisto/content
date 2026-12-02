@@ -1,4 +1,4 @@
-Checks that the inputs of a KOAT playbook are present and safe to put in a KOAT query (no quotes or backslashes, and a well-formed CVE ID).
+The script checks that the inputs of a KOAT playbook are present and safe to put in a KOAT query (no quotes or backslashes, and a well-formed CVE ID).
 
 ## Script Data
 
@@ -21,7 +21,7 @@ Checks that the inputs of a KOAT playbook are present and safe to put in a KOAT 
 | product | Product name to check. |  | No |
 | entity | Threat actor, malware family or campaign name to check. |  | No |
 | inventory_json | Asset inventory JSON. Only checked for being non-empty when listed in required. |  | No |
-| required | Comma-separated names of the arguments above that must not be empty, for example product,inventory_json. |  | No |
+| required | A comma-separated list of the names of the arguments above that must not be empty, for example product,inventory_json. |  | No |
 
 ## Outputs
 

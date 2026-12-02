@@ -31,12 +31,12 @@ This playbook does not use any sub-playbooks.
 
 | **Name** | **Description** | **Default Value** | **Required** |
 | --- | --- | --- | --- |
-| Product | Product or appliance name, for example NetScaler. Required. |  | Optional |
+| Product | Product or appliance name, for example NetScaler. Required. |  | Required |
 | Vendor | Optional vendor name, for example Citrix. Narrows the asset match. |  | Optional |
 | CVE | Optional CVE ID; when set, conversation about the CVE is measured instead of the product. |  | Optional |
 | FixedVersions | Comma-separated fixed builds, one per branch, for example 14.1-73.41,13.1-64.28. Empty skips the version check. |  | Optional |
 | Precondition | Optional asset field that must be true to be exposed, for example saml_configured. |  | Optional |
-| InventoryJson | Required. JSON list of assets to check, for example from a CMDB export or a Cortex asset query. Each asset needs name, vendor or product, version and internet_facing, plus any Precondition field. |  | Optional |
+| InventoryJson | Required. JSON list of assets to check, for example from a CMDB export or a Cortex asset query. Each asset needs name, vendor or product, version and internet_facing, plus any Precondition field. |  | Required |
 | LookbackDays | Recent window in days (1-31). | 3 | Optional |
 | BaselineDays | Baseline window in days before the recent window (1-31). | 14 | Optional |
 | SpikeThreshold | Recent/baseline daily-rate ratio above 1 at or above which the level is Spike. | 3 | Optional |

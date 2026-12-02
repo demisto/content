@@ -28,7 +28,7 @@ This playbook does not use any commands.
 
 | **Name** | **Description** | **Default Value** | **Required** |
 | --- | --- | --- | --- |
-| Vendors | Comma-separated vendors to watch. Required. | Citrix,Palo Alto Networks,Fortinet,Microsoft | Optional |
+| Vendors | Comma-separated vendors to watch. Required. | Citrix,Palo Alto Networks,Fortinet,Microsoft | Required |
 | LookbackDays | Recent window in days (1-31). | 1 | Optional |
 | BaselineDays | Baseline window in days before the recent window (1-31). | 14 | Optional |
 | SpikeThreshold | Recent/baseline daily-rate ratio above 1 at or above which a vendor is a Spike. | 3 | Optional |

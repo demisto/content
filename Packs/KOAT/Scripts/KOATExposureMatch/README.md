@@ -1,4 +1,4 @@
-Matches a vendor or product against an asset inventory and reports which assets are exposed to a vulnerability (below the fixed build and, optionally, with the triggering configuration present).
+The script matches a vendor or product against an asset inventory and reports which assets are exposed to a vulnerability (below the fixed build and, optionally, with the triggering configuration present).
 
 ## Script Data
 
@@ -18,7 +18,7 @@ Matches a vendor or product against an asset inventory and reports which assets 
 | --- | --- | --- | --- |
 | vendor | Vendor name, for example Citrix. Matched as a whole word against the asset's vendor field. When a product is also given, both must match. |  | No |
 | product | Product name, for example NetScaler. Matched as a whole word against the asset's product field. Provide a product, a vendor or both. |  | No |
-| fixed_versions | Comma-separated fixed builds, one per branch, for example 14.1-73.41,13.1-64.28. |  | No |
+| fixed_versions | A comma-separated list of fixed builds, one per branch, for example 14.1-73.41,13.1-64.28. |  | No |
 | precondition | Asset field that must be true for the asset to be exposed, for example saml_configured. |  | No |
 | inventory_json | JSON list of assets (name, vendor, product, version, internet_facing, plus any precondition field), for example from a CMDB export or a Cortex asset query. |  | Yes |
 

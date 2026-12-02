@@ -20,13 +20,13 @@ configuration:
     required: true
     additionalinfo: Your organization's KOAT API key. It identifies your KOAT account, so Cortex sees the data and tools your KOAT licence allows. It is stored encrypted and sent in the `X-Api-Key` header. If you do not have a key, contact your KOAT account team (support@koat.ai).
     section: Connect
-description: Use this integration to connect Cortex to the KOAT MCP server and automatically discover KOAT's media and social intelligence tools.
+description: The integration connects Cortex to the KOAT MCP server and automatically discovers KOAT's media and social intelligence tools.
 display: KOAT MCP
 name: KOATMCP
 script:
   commands:
   - arguments: []
-    description: Retrieves a list of available tools in the KOAT MCP server.
+    description: Retrieves a list of the available tools in the KOAT MCP server.
     name: list-tools
     hidden: true
     outputs: []
@@ -40,7 +40,7 @@ script:
     hidden: true
     outputs: []
   - name: koat-chatter-check
-    description: Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change as None, Normal, Elevated or Spike. A supporting signal for prioritization, not a severity verdict.
+    description: Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change as None, Normal, Elevated or Spike. The result is a supporting signal for prioritization, not a severity verdict.
     arguments:
     - name: query
       required: true
@@ -109,7 +109,7 @@ script:
     - contextPath: KOAT.Summary.Text
       description: The summary as markdown, including source links.
       type: String
-  - description: Test the connection and API key against the KOAT MCP server.
+  - description: Tests the connection and the API key against the KOAT MCP server.
     name: koat-auth-test
   script: '-'
   type: python
@@ -117,5 +117,6 @@ script:
   dockerimage: demisto/mcp:1.0.0.13526390
   mcp: true
 fromversion: 8.13.0
+supportlevelheader: partner
 tests:
 - No tests (auto formatted)

@@ -4,6 +4,7 @@ from MCPApiModule import *
 
 import asyncio
 import json
+import math
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, UTC
@@ -96,8 +97,8 @@ def number_arg(args: dict[str, Any], name: str, default: Any, whole: bool = True
     try:
         value = float(str(raw).strip())
     except ValueError:
-        value = float("nan")
-    if value != value or (whole and value != int(value)):  # NaN, or a fraction where a whole number is needed
+        value = math.nan
+    if not math.isfinite(value) or (whole and value != int(value)):  # NaN, infinity, or a fraction where a whole number is needed
         raise DemistoException(f"{name} must be {'a whole number' if whole else 'a number'}, got {raw!r}.")
     return int(value) if whole else value
 
@@ -278,7 +279,7 @@ async def main() -> None:
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 
-    except BaseException as eg:
+    except Exception as eg:
         root_msg = error_message(extract_root_error_message(eg))
         return_error(f"Failed to execute {command} command.\nError:\n{root_msg}")
 

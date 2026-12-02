@@ -84,17 +84,23 @@ def exposure_match(inventory, vendor, product, fixed_versions, precondition):
 
 
 def parse_inventory(raw):
-    """The asset list from the inventory_json argument, with a readable error when it is not one."""
-    try:
-        inventory = json.loads(raw)
-    except (TypeError, ValueError) as err:
-        raise DemistoException(f"inventory_json is not valid JSON: {err}")
+    """The asset list from the inventory_json argument, with a readable error when it is not one.
+
+    Accepts a JSON string, or a list that is already parsed (for example from context data).
+    """
+    if isinstance(raw, (list, dict)):
+        inventory = [raw] if isinstance(raw, dict) else raw
+    else:
+        try:
+            inventory = json.loads(raw)
+        except (TypeError, ValueError) as err:
+            raise DemistoException(f"inventory_json is not valid JSON: {err}")
     if not isinstance(inventory, list) or not all(isinstance(a, dict) for a in inventory):
         raise DemistoException("inventory_json must be a JSON list of asset objects.")
     return inventory
 
 
-def main():
+def run():
     args = demisto.args()
     if not args.get("vendor") and not args.get("product"):
         raise DemistoException("Provide a vendor or a product.")
@@ -109,6 +115,13 @@ def main():
         headers=["name", "product", "version", "internet_facing", "status", "reason"],
     )
     return_results(CommandResults(outputs_prefix="KOAT.Exposure", outputs=result, readable_output=table, raw_response=result))
+
+
+def main():
+    try:
+        run()
+    except Exception as err:
+        return_error(f"Failed to execute KOATExposureMatch. Error: {err}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

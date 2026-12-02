@@ -6,13 +6,13 @@ script: '-'
 type: python
 subtype: python3
 tags: []
-comment: Checks a list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and adds a cited summary for the vendors that are spiking. Built for a scheduled daily watch.
+comment: The script checks a list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and adds a cited summary for the vendors that are spiking. Built for a scheduled daily watch.
 enabled: true
 args:
 - name: vendors
   required: true
   isArray: true
-  description: Comma-separated vendors to watch, for example Citrix,Fortinet,Microsoft.
+  description: A comma-separated list of vendors to watch, for example Citrix,Fortinet,Microsoft.
 - name: lookback_days
   defaultValue: '1'
   description: Recent window in days (1-31).

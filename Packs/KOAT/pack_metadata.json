@@ -3,6 +3,7 @@
     "description": "Connects Cortex to the KOAT MCP server so agents and playbooks can use KOAT media and social intelligence: conversation volume, spikes against baseline, summaries and source posts around CVEs, vendors, appliances and threat actors. KOAT's tools are discovered automatically and exposed as agentic actions. All KOAT tools are read-only. Optional dark web data, sourced from DarkOwl, is available through the same tools when it is enabled on the customer's KOAT subscription.",
     "support": "partner",
     "currentVersion": "1.0.0",
+    "created": "2026-12-02T00:00:00Z",
     "serverMinVersion": "8.13.0",
     "author": "KOAT AI",
     "url": "https://koat.ai",

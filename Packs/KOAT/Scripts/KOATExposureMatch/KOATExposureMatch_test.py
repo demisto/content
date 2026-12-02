@@ -162,4 +162,19 @@ def test_main_writes_the_exposure_result(monkeypatch):
 def test_main_needs_a_vendor_or_product(monkeypatch):
     monkeypatch.setattr(demisto, "args", lambda: {"inventory_json": "[]"})
     with pytest.raises(DemistoException, match="vendor or a product"):
-        M.main()
+        M.run()
+
+
+def test_main_turns_an_error_into_return_error(monkeypatch):
+    errors = []
+    monkeypatch.setattr(demisto, "args", lambda: {"inventory_json": "[]"})
+    monkeypatch.setattr(M, "return_error", errors.append)
+    M.main()
+    assert "vendor or a product" in errors[0]
+
+
+def test_parse_inventory_accepts_an_already_parsed_list():
+    assert M.parse_inventory([{"name": "a"}]) == [{"name": "a"}]
+    assert M.parse_inventory({"name": "a"}) == [{"name": "a"}]
+    with pytest.raises(DemistoException, match="list of asset objects"):
+        M.parse_inventory([1, 2])

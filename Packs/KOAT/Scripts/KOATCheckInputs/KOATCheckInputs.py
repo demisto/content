@@ -28,13 +28,20 @@ def check_inputs(values, required):
     return ""
 
 
-def main():
+def run():
     args = demisto.args()
     values = {k: args.get(k) for k in ("cve", "vendor", "product", "entity", "inventory_json")}
     problem = check_inputs(values, [r.strip().lower() for r in argToList(args.get("required"))])
     outputs = {"Valid": "false" if problem else "true", "Problem": problem}
     readable = f"Inputs are not valid: {problem}" if problem else "Inputs are valid."
     return_results(CommandResults(outputs_prefix="KOAT.Inputs", outputs=outputs, readable_output=readable, raw_response=outputs))
+
+
+def main():
+    try:
+        run()
+    except Exception as err:
+        return_error(f"Failed to execute KOATCheckInputs. Error: {err}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

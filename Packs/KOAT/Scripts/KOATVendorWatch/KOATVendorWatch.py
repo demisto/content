@@ -1,3 +1,5 @@
+import math
+
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
@@ -100,15 +102,15 @@ def number_arg(args, name, default, low, high=None, whole=True):
     try:
         value = float(str(raw).strip())
     except ValueError:
-        value = float("nan")
-    if value != value or (whole and value != int(value)) or value < low or (high is not None and value > high):
+        value = math.nan
+    if not math.isfinite(value) or (whole and value != int(value)) or value < low or (high is not None and value > high):
         kind = "a whole number" if whole else "a number"
         limits = f"between {low} and {high}" if high is not None else f"at least {low}"
         raise DemistoException(f"{name} must be {kind} {limits}, got {raw!r}.")
     return int(value) if whole else value
 
 
-def main():
+def run():
     args = demisto.args()
     vendors = [v.strip() for v in argToList(args.get("vendors")) if v and v.strip()]
     if not vendors:
@@ -125,6 +127,13 @@ def main():
     return_results(
         CommandResults(outputs_prefix="KOAT.Watch", outputs=outputs, readable_output=outputs["Report"], raw_response=outputs)
     )
+
+
+def main():
+    try:
+        run()
+    except Exception as err:
+        return_error(f"Failed to execute KOATVendorWatch. Error: {err}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

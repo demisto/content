@@ -344,7 +344,7 @@ view: '{"linkLabelsPosition": {}, "paper": {"dimensions": {"height": 1560, "widt
 inputs:
 - key: Entity
   value: {}
-  required: false
+  required: true
   description: Threat actor, malware family or campaign name. Required.
   playbookInputQuery: null
 - key: LookbackDays

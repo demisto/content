@@ -6,7 +6,7 @@ script: '-'
 type: python
 subtype: python3
 tags: []
-comment: Checks that the inputs of a KOAT playbook are present and safe to put in a KOAT query (no quotes or backslashes, and a well-formed CVE ID).
+comment: The script checks that the inputs of a KOAT playbook are present and safe to put in a KOAT query (no quotes or backslashes, and a well-formed CVE ID).
 enabled: true
 args:
 - name: cve
@@ -21,7 +21,7 @@ args:
   description: Asset inventory JSON. Only checked for being non-empty when listed in required.
 - name: required
   isArray: true
-  description: Comma-separated names of the arguments above that must not be empty, for example product,inventory_json.
+  description: A comma-separated list of the names of the arguments above that must not be empty, for example product,inventory_json.
 outputs:
 - contextPath: KOAT.Inputs.Valid
   description: "true when every required input is present and every input is safe to query, otherwise false."

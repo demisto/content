@@ -29,7 +29,7 @@ This playbook does not use any sub-playbooks.
 
 | **Name** | **Description** | **Default Value** | **Required** |
 | --- | --- | --- | --- |
-| Entity | Threat actor, malware family or campaign name. Required. |  | Optional |
+| Entity | Threat actor, malware family or campaign name. Required. |  | Required |
 | LookbackDays | Recent window in days (1-31). | 14 | Optional |
 | BaselineDays | Baseline window in days before the recent window (1-31). | 28 | Optional |
 | SpikeThreshold | Recent/baseline daily-rate ratio above 1 at or above which the level is Spike. | 3 | Optional |

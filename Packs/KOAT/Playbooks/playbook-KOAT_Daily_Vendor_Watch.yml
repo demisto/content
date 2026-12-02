@@ -424,7 +424,7 @@ inputs:
 - key: Vendors
   value:
     simple: Citrix,Palo Alto Networks,Fortinet,Microsoft
-  required: false
+  required: true
   description: Comma-separated vendors to watch. Required.
   playbookInputQuery: null
 - key: LookbackDays

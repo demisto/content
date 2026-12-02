@@ -29,7 +29,7 @@ This playbook does not use any sub-playbooks.
 
 | **Name** | **Description** | **Default Value** | **Required** |
 | --- | --- | --- | --- |
-| CVE | CVE ID to validate, for example CVE-2026-0001. Required. |  | Optional |
+| CVE | CVE ID to validate, for example CVE-2026-0001. Required. |  | Required |
 | LookbackDays | Recent window in days (1-31). | 7 | Optional |
 | BaselineDays | Baseline window in days before the recent window (1-31). | 23 | Optional |
 | SpikeThreshold | Recent/baseline daily-rate ratio above 1 at or above which the level is Spike. | 3 | Optional |

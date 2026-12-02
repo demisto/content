@@ -118,4 +118,12 @@ def test_main_runs_the_watch_with_the_arguments(monkeypatch):
 def test_main_requires_vendors(monkeypatch):
     monkeypatch.setattr(demisto, "args", lambda: {"vendors": " , "})
     with pytest.raises(DemistoException, match="vendors is required"):
-        W.main()
+        W.run()
+
+
+def test_main_turns_an_error_into_return_error(monkeypatch):
+    errors = []
+    monkeypatch.setattr(demisto, "args", lambda: {"vendors": " , "})
+    monkeypatch.setattr(W, "return_error", errors.append)
+    W.main()
+    assert "vendors is required" in errors[0]

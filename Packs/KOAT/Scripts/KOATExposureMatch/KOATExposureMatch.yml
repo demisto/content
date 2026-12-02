@@ -6,7 +6,7 @@ script: '-'
 type: python
 subtype: python3
 tags: []
-comment: Matches a vendor or product against an asset inventory and reports which assets are exposed to a vulnerability (below the fixed build and, optionally, with the triggering configuration present).
+comment: The script matches a vendor or product against an asset inventory and reports which assets are exposed to a vulnerability (below the fixed build and, optionally, with the triggering configuration present).
 enabled: true
 args:
 - name: vendor
@@ -15,7 +15,7 @@ args:
   description: Product name, for example NetScaler. Matched as a whole word against the asset's product field. Provide a product, a vendor or both.
 - name: fixed_versions
   isArray: true
-  description: Comma-separated fixed builds, one per branch, for example 14.1-73.41,13.1-64.28.
+  description: A comma-separated list of fixed builds, one per branch, for example 14.1-73.41,13.1-64.28.
 - name: precondition
   description: Asset field that must be true for the asset to be exposed, for example saml_configured.
 - name: inventory_json

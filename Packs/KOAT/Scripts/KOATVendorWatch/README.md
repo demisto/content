@@ -1,4 +1,4 @@
-Checks a list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and adds a cited summary for the vendors that are spiking. Built for a scheduled daily watch.
+The script checks a list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and adds a cited summary for the vendors that are spiking. Built for a scheduled daily watch.
 
 ## Script Data
 
@@ -16,7 +16,7 @@ Checks a list of vendors in KOAT for vulnerability and exploitation conversation
 
 | **Argument Name** | **Description** | **Default** | **Required** |
 | --- | --- | --- | --- |
-| vendors | Comma-separated vendors to watch, for example Citrix,Fortinet,Microsoft. |  | Yes |
+| vendors | A comma-separated list of vendors to watch, for example Citrix,Fortinet,Microsoft. |  | Yes |
 | lookback_days | Recent window in days (1-31). | 1 | No |
 | baseline_days | Baseline window in days before the recent window (1-31). | 14 | No |
 | spike_threshold | Recent/baseline daily-rate ratio (above 1) at or above which a vendor is a Spike. | 3 | No |
