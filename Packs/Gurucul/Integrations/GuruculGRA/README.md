@@ -2063,7 +2063,7 @@ Search GRA events. With `gra.alertid` or `gra.incidentid`, dates are optional. F
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| Gra.Events | Unknown | Matching GRA events (fields vary by data source and expression). |
+| Gurucul.Event | Unknown | Matching GRA events (fields vary by data source and expression). |
 
 #### Command Example
 

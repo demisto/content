@@ -1202,7 +1202,7 @@ def test_gra_search_events_omits_dates_for_alert_expression(requests_mock):
 
     result = search_events_command(client, {"expression": "gra.alertid='AL-101'"})
 
-    assert result.outputs_prefix == "Gra.Events"
+    assert result.outputs_prefix == "Gurucul.Event"
     assert len(result.outputs) == 2
     assert result.outputs[0]["gra.alertid"] == "AL-101"
     request = requests_mock.request_history[0]
@@ -1249,7 +1249,7 @@ def test_gra_search_events_sends_dates_and_include_raw(requests_mock):
             "include_raw": "true",
             "page": "1",
             "max": "50",
-            "limit": "10",
+            "limit": "100",
         },
     )
 
