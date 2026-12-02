@@ -1240,13 +1240,6 @@
         },
         {
             "integrations": "Generic SQL",
-            "playbookID": "generic-sql",
-            "instance_names": "Microsoft SQL instance",
-            "fromversion": "5.0.0",
-            "has_api": false
-        },
-        {
-            "integrations": "Generic SQL",
             "playbookID": "generic-sql-oracle",
             "instance_names": "Oracle instance",
             "fromversion": "5.0.0",
@@ -3236,7 +3229,8 @@
         },
         {
             "integrations": "MailListener - POP3",
-            "playbookID": "MailListener-POP3 - Test"
+            "playbookID": "MailListener-POP3 - Test",
+            "fromversion": "8.0.0"
         },
         {
             "playbookID": "sumList - Test"
@@ -5717,13 +5711,6 @@
             ]
         },
         {
-            "integrations": "Generic SQL",
-            "playbookID": "generic-sql",
-            "instance_names": "Microsoft SQL Server - MS ODBC Driver",
-            "fromversion": "5.0.0",
-            "has_api": false
-        },
-        {
             "integrations": "Microsoft Teams via Webhook",
             "playbookID": "Microsoft Teams Webhook - Test"
         },
@@ -5963,6 +5950,7 @@
         }
     ],
     "skipped_tests": {
+        "IBM Resilient Systems Test": "Fails consistently in nightly, test instance credentials need to be fixed - CIAC-19401",
         "Gmail Convert Html Test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
         "Get Original Email - Gmail v2 - test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
         "Microsoft_365_Defender-Test": "Fails consistently in nightly, test instance credentials need to be fixed - CIAC-18016",
@@ -5989,6 +5977,7 @@
         "Retrieve File from Endpoint - Generic V2 Test": "The playbook is deprecated",
         "test-threatConnectv3": "No instance - Instance issues",
         "generic-sql-mssql-encrypted-connection": "Instance issues",
+        "generic-sql-oracle": "Oracle test DB is unreachable from the XSOAR Server Master test server (test-module times out before and after content updates) - CIAC-19318",
         "RSANetWitnessv115-Test": "mocking error CIAC-7576",
         "playbook-CiscoWSA_Test": "No instance - developed by Qmasters",
         "DatadogCloudSIEM": "No instance - developed by Login soft",
