@@ -894,6 +894,72 @@ async def test_discover_oauth_protected_resource_metadata_defaults_to_origin_whe
     assert result == "https://mcp.example.com"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [["not", "an", "object"], "a string", 42, None])
+async def test_fetch_json_ignores_non_object_bodies(mocker: MockerFixture, body):
+    """
+    Given: A successful discovery response whose JSON body is not an object.
+    When: _fetch_json is called.
+    Then: None is returned so callers never treat it as a metadata document.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=_json_response(body)))
+
+    # when
+    result = await handler._fetch_json("https://mcp.example.com/.well-known/x")
+
+    # then
+    assert result is None
+
+
+@pytest.mark.asyncio
+async def test_fetch_json_logs_traceback_on_failure(mocker: MockerFixture):
+    """
+    Given: A discovery request that raises.
+    When: _fetch_json is called.
+    Then: None is returned and the traceback is written to the debug log.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "get", AsyncMock(side_effect=ValueError("boom")))
+    debug = mocker.patch("MCPApiModule.demisto.debug")
+
+    # when
+    result = await handler._fetch_json("https://mcp.example.com/.well-known/x")
+
+    # then
+    assert result is None
+    logged = " ".join(str(call.args[0]) for call in debug.call_args_list)
+    assert "Traceback" in logged
+    assert "boom" in logged
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "authorization_servers",
+    ["https://auth.example.com", [], {"0": "https://auth.example.com"}, [None], [123], 7],
+)
+async def test_discover_oauth_protected_resource_metadata_ignores_malformed_authorization_servers(
+    mocker: MockerFixture, authorization_servers
+):
+    """
+    Given: Resource metadata whose authorization_servers is not a non-empty list of strings.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The malformed value is ignored and the origin of the base URL is returned.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    response = _json_response({"authorization_servers": authorization_servers})
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=response))
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == "https://mcp.example.com"
+
+
 def test_validate_authorization_response_skips_iss_when_discovery_produced_no_metadata():
     """
     Given: A flow where discovery failed, so no issuer was ever recorded.

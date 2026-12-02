@@ -418,13 +418,18 @@ class OAuthHandler:
             await self.session.aclose()
 
     async def _fetch_json(self, url: str) -> dict[str, Any] | None:
-        """Returns the JSON body of a successful discovery GET, or None on any failure."""
+        """Returns the JSON object of a successful discovery GET, or None on any failure or non-object body."""
         try:
             response = await self.session.get(url, headers=OAUTH_DISCOVERY_HEADERS)
-            if response.is_success:
-                return response.json()
-            demisto.debug(f"OAuth discovery request to {url} was unsuccessful")
+            if not response.is_success:
+                demisto.debug(f"OAuth discovery request to {url} was unsuccessful")
+                return None
+            data = response.json()
+            if isinstance(data, dict):
+                return data
+            demisto.debug(f"OAuth discovery response from {url} is not a JSON object")
         except Exception as error:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"OAuth discovery request to {url} failed: {error}")
         return None
 
@@ -441,8 +446,9 @@ class OAuthHandler:
 
         for url in urls:
             metadata = await self._fetch_json(url)
-            if metadata and metadata.get("authorization_servers"):
-                return metadata["authorization_servers"][0]
+            authorization_servers = metadata.get("authorization_servers") if metadata else None
+            if isinstance(authorization_servers, list) and authorization_servers and isinstance(authorization_servers[0], str):
+                return authorization_servers[0]
 
         demisto.debug(
             f"Error discovering OAuth protected resource metadata for {self.base_url}, falling back to default base URL"
