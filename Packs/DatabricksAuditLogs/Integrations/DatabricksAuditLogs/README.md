@@ -1,0 +1,78 @@
+Collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex XSIAM, using the SQL Statement Execution API.
+This integration is configured from the **Databricks** connector, under the **Log Collection** capability. The events are stored in the `databricks_audit_raw` dataset.
+
+## Prerequisites
+
+1. Enable Unity Catalog on the workspace, and enable the `system.access` system schema.
+2. **Databricks Workspace URL**: the first part of the address in your browser when you are logged in to the workspace, for example `https://dbc-xxxxx.cloud.databricks.com`.
+3. **Warehouse ID**: pick the SQL warehouse that runs the audit query.
+   1. In the left sidebar, click **SQL Warehouses**.
+   2. Click the warehouse you want to use (for example, **Serverless Starter Warehouse**).
+   3. Copy the ID shown in parentheses after the warehouse name, for example `Serverless Starter Warehouse (ID: abc123def4567890)`.
+4. **Personal Access Token**: create it with the `sql` scope (or with no scope restriction), which allows it to call the SQL Statement Execution API.
+   1. In your workspace, click your username in the upper-right corner and choose **Settings**.
+   2. In the left menu, click **Developer**.
+   3. Next to **Access tokens**, click **Manage**.
+   4. Create a new token: give it a description and a lifetime, then copy the value right away. You can't view it again later.
+5. Give the user or service principal that owns the token:
+   - The **CAN USE** permission on the warehouse, which allows it to run queries.
+   - Unity Catalog permission to read `system.access.audit`.
+   - (Optional) To include the SQL-definition keys in `request_params` (`function_info`, `view_definition`, `definition_json`, `managed_definition`), make the token owner an account admin or a member of the account-level `databricks_pii_access` group. Without this, those keys are left out of the events; all other fields are collected normally.
+
+Most audit events are available only in the region of their workspace, while account-level events are global. To cover several regions, configure one instance per region, using a warehouse in that region, and keep **Collect account-level events** enabled on exactly one of those instances.
+
+## Configure Databricks Audit Logs in Cortex
+
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| Databricks Workspace URL | The workspace host, for example `https://dbc-xxxxx.cloud.databricks.com`. | True |
+| Personal Access Token | A personal access token with the `sql` scope (or with no scope restriction). | True |
+| Warehouse ID | The ID of the SQL warehouse that runs the audit query. | True |
+| Trust any certificate (not secure) | | False |
+| Use system proxy settings | | False |
+| Fetch events | | False |
+| The maximum number of events per fetch | Upper bound on the number of rows read per fetch. Default: 10000. | False |
+| Collect account-level events | When cleared, account-level events (`workspace_id` 0) are excluded. Default: cleared. | False |
+| Events Fetch Interval | | False |
+
+## How events are collected
+
+Each fetch runs the audit query as a SQL statement on the configured warehouse:
+
+1. Submit the query (`POST /api/2.0/sql/statements`), waiting up to 50 seconds for it to finish.
+2. If it is still running, poll its status (`GET /api/2.0/sql/statements/{statement_id}`).
+3. Download any further result chunks (`GET /api/2.0/sql/statements/{statement_id}/result/chunks/{chunk_index}`).
+
+Each fetch makes at most 9 calls (1 submit plus up to 8 poll or chunk calls). If the statement is still running when the budget is used up, it is cancelled and the next fetch retries from the same checkpoint.
+
+The checkpoint is the `event_time` and `event_id` of the last event sent. Each fetch resumes strictly after that event in `(event_time, event_id)` order, so no event is dropped or duplicated. The first fetch starts 1 minute in the past. When a fetch finds no events, the checkpoint moves forward to the time that fetch's query was submitted.
+
+## Commands
+
+You can execute these commands from the CLI, as part of an automation, or in a playbook.
+After you successfully execute a command, a DBot message appears in the War Room with the command details.
+
+### databricks-get-events
+
+***
+Gets audit events from the `system.access.audit` table. This command is used for developing and debugging and should be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+
+#### Base Command
+
+`databricks-get-events`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| should_push_events | Set this argument to true to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
+| limit | The maximum number of events to return. Default is 50. | Optional |
+| start_time | Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 1 hour. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+#### Human Readable Output
+
+A table titled **Databricks Audit Events**, with one column per result column and one row per event.

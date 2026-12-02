@@ -1,0 +1,30 @@
+{
+    "name": "Databricks Audit Logs",
+    "description": "Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex XSIAM. Used by the Databricks Standard Connector.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "serverMinVersion": "8.15.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "created": "2026-12-02T00:00:00Z",
+    "categories": [
+        "Analytics & SIEM"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "databricks",
+        "audit",
+        "unity catalog",
+        "system tables"
+    ],
+    "githubUser": [],
+    "marketplaces": [
+        "platform"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ],
+    "hidden": false
+}
