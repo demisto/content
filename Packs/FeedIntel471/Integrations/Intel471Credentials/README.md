@@ -1,27 +1,8 @@
 # Intel471 Credentials
 
-Fetches leaked credentials from the Intel471 Credentials API (`/credentials/stream`) and creates an incident per credential. The **Intel 471 Leaked Credential** playbook then extracts the indicators carried by each credential from the incident and links them to it.
+Fetches leaked credentials from the Intel471 Credentials API (`/credentials/stream`).
 
-Some changes have been made that might affect your existing content.
-If you are upgrading from a previous version of this integration, see [Breaking Changes](#breaking-changes-from-the-previous-version-of-this-integration---intel471-credentials).
-
-## How it works
-
-The primary command is `fetch-incidents`:
-
-1. Leaked credentials are pulled from `/credentials/stream`.
-2. Each credential becomes one incident of type **Intel 471 Leaked Credential** (configurable), named `Intel 471 Leaked Credential: <login> @ <domain>`, with the info stealer attributes attached as incident labels and the raw API record kept in `rawJSON`.
-3. The incidents are returned to the server, which creates them. The fetch itself does not create any indicators.
-4. The **Intel 471 Leaked Credential** playbook runs on each new incident and extracts its indicators with `extractIndicators`, which links them to the incident. The incident details carry the observables the credential holds:
-
-   | Source field | Observable |
-   | --- | --- |
-   | `data.credential_login` | Login (email address or account name) |
-   | `data.detection_domain`, `data.credential_domain` | Domain |
-   | `data.info_stealer.ip` | IP address of the infected host |
-   | `data.info_stealer.pc_name` | PC name of the infected host |
-
-Use `intel471-credentials-get-indicators` to preview the typed indicators a credential carries, with the configured reputation, TLP color and tags applied. The command creates nothing.
+The primary command is `fetch-indicators`: each credential is converted into one Cortex indicator (`Email` if the login contains `@`, otherwise `Account`). While iterating the indicator-creation loop, the integration also creates an associated Cortex incident for the same credential and links it back via the indicator's `relatedIncidents` field.
 
 ## Notes
 
@@ -43,7 +24,7 @@ The integration authenticates to the Intel471 Credentials API with HTTP Basic au
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Username | HTTP Basic auth credentials for the Intel471 Credentials API — enter your API username and API key. | True |
-| Password | The API key used as the HTTP Basic auth password. | True |
+| Password |  | True |
 | Use system proxy settings | When enabled, requests are routed through the system proxy configured on the Cortex engine. | False |
 | Trust any certificate (not secure) | When enabled, SSL certificate verification is skipped. Not recommended for production use. | False |
 | Fetch incidents |  | False |
@@ -53,7 +34,7 @@ The integration authenticates to the Intel471 Credentials API with HTTP Basic au
 | Incidents Fetch Interval | How often \(in minutes\) the integration polls the Intel471 API for new credentials. | False |
 | Indicator Reputation | The reputation applied to the indicators returned by the intel471-credentials-get-indicators command. Indicators created from fetched incidents are extracted by the playbook and are not affected. | False |
 | Traffic Light Protocol Color | The Traffic Light Protocol \(TLP\) designation applied to the indicators returned by the intel471-credentials-get-indicators command. | False |
-| Tags | Tags applied to the indicators returned by the intel471-credentials-get-indicators command. Supports CSV values. | False |
+| Tags | The tags applied to the indicators returned by the intel471-credentials-get-indicators command. Supports CSV values. | False |
 | Credential set name | The credential set name to filter results by. | False |
 | Credential set id | The credential set ID to filter results by. | False |
 | Credential login | Search results by credential login. | False |
@@ -78,7 +59,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### intel471-credentials-get-indicators
 
 ***
-Gets a preview of the indicators carried by the latest credentials, along with the incident each credential would produce. No state is persisted and nothing is created.
+Gets a preview of the indicators that the next fetch would extract, along with the incident each one would be associated with. No state is persisted and nothing is created.
 
 #### Base Command
 
@@ -99,7 +80,7 @@ Gets a preview of the indicators carried by the latest credentials, along with t
 | Intel471Credentials.Indicators.score | Number | The reputation score applied to the indicator, derived from the Indicator Reputation parameter. |
 | Intel471Credentials.Indicators.fields.firstseenbysource | Date | Timestamp when the credential was first observed by Intel471. |
 | Intel471Credentials.Indicators.fields.lastseenbysource | Date | Timestamp when the credential was last observed by Intel471. |
-| Intel471Credentials.Indicators.fields.tags | Unknown | Aggregated tags — malware families, affiliations, and the configured instance tags. |
+| Intel471Credentials.Indicators.fields.tags | Unknown | The aggregated tags — malware families, affiliations, and the configured instance tags. |
 | Intel471Credentials.Indicators.fields.trafficlightprotocol | String | The Traffic Light Protocol designation applied to the indicator. |
 | Intel471Credentials.Indicators.fields.intel471infostealerantivirussoftware | String | Antivirus software detected on the machine infected by the info stealer. |
 | Intel471Credentials.Indicators.fields.intel471infostealercomputerusername | String | Operating-system username logged in on the infected machine. |
@@ -113,211 +94,3 @@ Gets a preview of the indicators carried by the latest credentials, along with t
 | Intel471Credentials.Indicators.fields.intel471infostealerpcname | String | Hostname \(PC name\) of the machine infected by the info stealer. |
 | Intel471Credentials.Indicators.fields.intel471infostealerscreenshotpath | String | Path to the desktop screenshot captured by the info stealer. |
 | Intel471Credentials.Indicators.fields.intel471infostealerversion | String | Version identifier reported by the info stealer malware. |
-
-#### Command example
-
-```!intel471-credentials-get-indicators limit=10```
-
-#### Context Example
-
-```json
-{
-    "Intel471Credentials": {
-        "Indicators": [
-            {
-                "value": "victim@example.com",
-                "type": "Email",
-                "rawJSON": {
-                    "id": "cred--00000000-0000-0000-0000-000000000001",
-                    "last_updated_ts": "2026-06-20T10:00:00Z",
-                    "activity": {
-                        "first_seen_ts": "2026-06-01T00:00:00Z",
-                        "last_seen_ts": "2026-06-20T00:00:00Z"
-                    },
-                    "data": {
-                        "credential_login": "victim@example.com",
-                        "credential_domain": "example.com",
-                        "detection_domain": "example.com",
-                        "affiliations": [
-                            "my_employees"
-                        ],
-                        "info_stealer": {
-                            "antivirus_software": [
-                                "Defender"
-                            ],
-                            "computer_username": [
-                                "jdoe"
-                            ],
-                            "infection_ts": [
-                                "2026-06-19T12:00:00Z"
-                            ],
-                            "ip": [
-                                "1.2.3.4",
-                                "5.6.7.8"
-                            ],
-                            "isp": [
-                                "ExampleISP"
-                            ],
-                            "machine_id": [
-                                "m-1"
-                            ],
-                            "malware_family": [
-                                "lumma"
-                            ],
-                            "malware_install_path": [
-                                "C:/Users/jdoe/AppData/Roaming"
-                            ],
-                            "os": [
-                                "Windows 11"
-                            ],
-                            "pc_name": [
-                                "DESKTOP-XYZ"
-                            ],
-                            "screenshot_path": [
-                                "screens/abc.png"
-                            ],
-                            "version": [
-                                "1.2.3"
-                            ]
-                        },
-                        "password": {
-                            "strength": "weak"
-                        }
-                    }
-                },
-                "fields": {
-                    "firstseenbysource": "2026-06-01T00:00:00Z",
-                    "lastseenbysource": "2026-06-20T00:00:00Z",
-                    "trafficlightprotocol": "AMBER",
-                    "tags": [
-                        "lumma",
-                        "my_employees",
-                        "Intel471"
-                    ],
-                    "intel471infostealerantivirussoftware": "Defender",
-                    "intel471infostealercomputerusername": "jdoe",
-                    "intel471infostealerinfectiontimestamp": "2026-06-19T12:00:00Z",
-                    "intel471infostealerip": "1.2.3.4, 5.6.7.8",
-                    "intel471infostealerisp": "ExampleISP",
-                    "intel471infostealermachineid": "m-1",
-                    "intel471infostealermalwarefamily": "lumma",
-                    "intel471infostealermalwareinstallpath": "C:/Users/jdoe/AppData/Roaming",
-                    "intel471infostealeros": "Windows 11",
-                    "intel471infostealerpcname": "DESKTOP-XYZ",
-                    "intel471infostealerscreenshotpath": "screens/abc.png",
-                    "intel471infostealerversion": "1.2.3"
-                },
-                "score": 2
-            },
-            {
-                "value": "example.com",
-                "type": "Domain",
-                "rawJSON": {
-                    "id": "cred--00000000-0000-0000-0000-000000000001",
-                    "last_updated_ts": "2026-06-20T10:00:00Z",
-                    "activity": {
-                        "first_seen_ts": "2026-06-01T00:00:00Z",
-                        "last_seen_ts": "2026-06-20T00:00:00Z"
-                    },
-                    "data": {
-                        "credential_login": "victim@example.com",
-                        "credential_domain": "example.com",
-                        "detection_domain": "example.com",
-                        "affiliations": [
-                            "my_employees"
-                        ],
-                        "info_stealer": {
-                            "antivirus_software": [
-                                "Defender"
-                            ],
-                            "computer_username": [
-                                "jdoe"
-                            ],
-                            "infection_ts": [
-                                "2026-06-19T12:00:00Z"
-                            ],
-                            "ip": [
-                                "1.2.3.4",
-                                "5.6.7.8"
-                            ],
-                            "isp": [
-                                "ExampleISP"
-                            ],
-                            "machine_id": [
-                                "m-1"
-                            ],
-                            "malware_family": [
-                                "lumma"
-                            ],
-                            "malware_install_path": [
-                                "C:/Users/jdoe/AppData/Roaming"
-                            ],
-                            "os": [
-                                "Windows 11"
-                            ],
-                            "pc_name": [
-                                "DESKTOP-XYZ"
-                            ],
-                            "screenshot_path": [
-                                "screens/abc.png"
-                            ],
-                            "version": [
-                                "1.2.3"
-                            ]
-                        },
-                        "password": {
-                            "strength": "weak"
-                        }
-                    }
-                },
-                "fields": {
-                    "firstseenbysource": "2026-06-01T00:00:00Z",
-                    "lastseenbysource": "2026-06-20T00:00:00Z",
-                    "trafficlightprotocol": "AMBER",
-                    "tags": [
-                        "lumma",
-                        "my_employees",
-                        "Intel471"
-                    ]
-                },
-                "score": 2
-            }
-        ]
-    }
-}
-```
-
-#### Human Readable Output
-
->### Indicators extracted from Intel471 Credentials
->
->|Value|Type|Incident|fields|
->|---|---|---|---|
->| victim@example.com | Email | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471<br>intel471infostealerantivirussoftware: Defender<br>intel471infostealercomputerusername: jdoe<br>intel471infostealerinfectiontimestamp: 2026-06-19T12:00:00Z<br>intel471infostealerip: 1.2.3.4, 5.6.7.8<br>intel471infostealerisp: ExampleISP<br>intel471infostealermachineid: m-1<br>intel471infostealermalwarefamily: lumma<br>intel471infostealermalwareinstallpath: C:/Users/jdoe/AppData/Roaming<br>intel471infostealeros: Windows 11<br>intel471infostealerpcname: DESKTOP-XYZ<br>intel471infostealerscreenshotpath: screens/abc.png<br>intel471infostealerversion: 1.2.3 |
->| example.com | Domain | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
->| 1.2.3.4 | IP | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
->| 5.6.7.8 | IP | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
->| DESKTOP-XYZ | Host | Intel 471 Leaked Credential: victim@example.com @ example.com | firstseenbysource: 2026-06-01T00:00:00Z<br>lastseenbysource: 2026-06-20T00:00:00Z<br>trafficlightprotocol: AMBER<br>tags: lumma,<br>my_employees,<br>Intel471 |
-
-## Breaking changes from the previous version of this integration - Intel471 Credentials
-
-The integration changed from a feed to a fetch-incidents integration. Existing instances must be reconfigured after the upgrade — the differences below describe what changed.
-
-### Fetch mode
-
-The previous version was a feed and ran `fetch-indicators`; this version runs `fetch-incidents`. The **Fetch indicators** toggle is replaced by **Fetch incidents**, and **Feed Fetch Interval** by **Incidents Fetch Interval**. The feed-only parameters **Bypass exclusion list**, **Source Reliability**, **Indicator Expiration Method** and **Indicator Expiration Interval** were removed. **Indicator Reputation**, **Traffic Light Protocol Color** and **Tags** now apply only to the `intel471-credentials-get-indicators` preview.
-
-### Indicators
-
-The previous version created one indicator per credential (the login) from the integration itself. This version creates no indicators during the fetch: the **Intel 471 Leaked Credential** playbook extracts them from the incident with `extractIndicators`, which links each one to the incident. Indicator reputation, TLP and tags configured on the instance are therefore not applied to them, and the type of each extracted indicator follows the server's indicator extraction rules.
-
-### Commands
-
-#### The following commands were changed in this version
-
-* *intel471-credentials-get-indicators* - now also reports the incident each previewed indicator's credential would produce, and previews the domain, IP and host indicators in addition to the login.
-
-## Additional Considerations for this version
-
-* The fetch returns its incidents to the server together with its stored position (`lastRun`), so the same credentials are not created as incidents twice.
-* Indicator deduplication is the server's, not the integration's: the same login seen in a later credential is linked to the new incident as well.
