@@ -14736,7 +14736,9 @@ def main():  # pragma: no cover
     handle_proxy()
     try:
         # TEMPORARY - tenant testing only. Do NOT merge.
-        if (scenario_args := resolve_health_check_scenario_args(command, args, "azure-cspm-health-check-scenario-test")) is not None:
+        if (
+            scenario_args := resolve_health_check_scenario_args(command, args, "azure-cspm-health-check-scenario-test")
+        ) is not None:
             return return_results(cspm_health_check_scenario_test_command(scenario_args))
 
         is_all_commands_allowed = get_is_all_commands_allowed()
