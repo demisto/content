@@ -11,8 +11,6 @@ API_LIMIT = 5000
 TOTAL_INDICATOR_LIMIT = 20000
 THREAT_OBJECTS_FETCH_INTERVAL_HOURS = 24
 THREAT_OBJECTS_LIMIT = 5000
-# Max indicators per createIndicators call. Kept small so each call finishes quickly: large batches
-# keep the worker-to-server stream open for minutes and are more likely to be cut mid-response.
 CREATE_INDICATORS_BATCH_SIZE = 500
 
 # List of all indicator types
