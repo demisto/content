@@ -1,5 +1,6 @@
 import copy
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ from pytest_mock import MockerFixture
 
 from CommonServerPython import DemistoException
 from ContentClientApiModule import ContentClient, ContentClientAuthenticationError
+from FastlyLogExplorer import test_module as run_test_module  # not named test_*, so pytest does not collect it
 from FastlyLogExplorer import (
     API_PATH,
     CONTEXT_PREFIX,
@@ -26,8 +28,9 @@ from FastlyLogExplorer import (
     get_events_command,
     main,
     parse_log_records_response,
+    parse_time,
     send_events,
-    test_module,
+    to_api_time,
     validate_max_fetch,
 )
 
@@ -254,7 +257,7 @@ def test_log_optional_diagnostic_report_enabled(mocker: MockerFixture, client: F
     Then:
         - The report and the metrics summary are logged, and a failure is swallowed.
     """
-    mock_report = mocker.patch.object(client, "get_diagnostic_report", return_value=mocker.Mock(__dict__={"requests": 1}))
+    mock_report = mocker.patch.object(client, "get_diagnostic_report", return_value=SimpleNamespace(requests=1))
     mock_summary = mocker.patch.object(client.logger, "log_metrics_summary")
     client._diagnostic_mode = True
     client.log_optional_diagnostic_report()
@@ -310,6 +313,64 @@ def test_parse_log_records_response_unexpected_shape(response: Any) -> None:
 # endregion
 
 # region Events
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        pytest.param("2026-01-01T00:00:01Z", "2026-01-01T00:00:01Z", id="UTC"),
+        pytest.param("2026-01-01T02:00:01+02:00", "2026-01-01T00:00:01Z", id="Offset converted to UTC"),
+        pytest.param("2026-01-01T00:00:01", "2026-01-01T00:00:01Z", id="No timezone is taken as UTC"),
+    ],
+)
+def test_parse_time(value: str, expected: str) -> None:
+    """
+    Given:
+        - An ISO 8601 time with or without a timezone.
+    When:
+        - Parsing it.
+    Then:
+        - The result is a timezone-aware UTC time.
+    """
+    parsed = parse_time(value, "start_time")
+    assert parsed.utcoffset().total_seconds() == 0  # type: ignore[union-attr]
+    assert to_api_time(parsed) == expected
+
+
+@freeze_time("2026-01-01 12:00:00")
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        pytest.param("now", "2026-01-01T12:00:00Z", id="Now"),
+        pytest.param("3 hours ago", "2026-01-01T09:00:00Z", id="Relative time"),
+    ],
+)
+def test_parse_time_relative(value: str, expected: str) -> None:
+    """
+    Given:
+        - A relative time.
+    When:
+        - Parsing it.
+    Then:
+        - The result is timezone-aware and in UTC, so it can be compared with ISO 8601 times.
+    """
+    parsed = parse_time(value, "end_time")
+    assert parsed.tzinfo is not None
+    assert to_api_time(parsed) == expected
+
+
+@pytest.mark.parametrize("value", [None, "not-a-date"])
+def test_parse_time_invalid(value: str | None) -> None:
+    """
+    Given:
+        - A missing or invalid time.
+    When:
+        - Parsing it.
+    Then:
+        - A ValueError names the argument.
+    """
+    with pytest.raises(ValueError, match="start_time"):
+        parse_time(value, "start_time")
 
 
 def test_format_as_events() -> None:
@@ -619,7 +680,7 @@ def test_test_module_ok(mocker: MockerFixture, client: FastlyLogExplorerClient) 
         - It makes a real fetch request for one record without sending events, and returns 'ok'.
     """
     mock_fetch = mocker.patch("FastlyLogExplorer.fetch_events")
-    assert test_module(client) == "ok"
+    assert run_test_module(client) == "ok"
     mock_fetch.assert_called_once_with(client, FastlyLogExplorerLastRun(), max_fetch=1, should_push=False)
 
 
@@ -634,7 +695,7 @@ def test_test_module_authentication_error(mocker: MockerFixture, client: FastlyL
     """
     mocker.patch("FastlyLogExplorer.fetch_events", side_effect=ContentClientAuthenticationError("401 Unauthorized"))
     mocker.patch("FastlyLogExplorer.demisto.error")
-    result = test_module(client)
+    result = run_test_module(client)
     assert result.startswith("AuthenticationError: make sure the API Token and the Service ID are correct")
     assert "401 Unauthorized" in result
 
@@ -650,7 +711,7 @@ def test_test_module_other_error_is_raised(mocker: MockerFixture, client: Fastly
     """
     mocker.patch("FastlyLogExplorer.fetch_events", side_effect=DemistoException("Could not connect"))
     with pytest.raises(DemistoException, match="Could not connect"):
-        test_module(client)
+        run_test_module(client)
 
 
 # endregion
@@ -697,6 +758,21 @@ def test_get_events_command_defaults(mocker: MockerFixture, client: FastlyLogExp
     assert limit == DEFAULT_GET_EVENTS_LIMIT == 50
     assert start < end
     assert end.endswith("Z")
+
+
+@freeze_time("2026-01-01 12:00:00")
+def test_get_events_command_iso_start_with_default_end(mocker: MockerFixture, client: FastlyLogExplorerClient) -> None:
+    """
+    Given:
+        - An ISO 8601 start_time with a Z suffix, and no end_time (the default is "now").
+    When:
+        - Running the get-events command.
+    Then:
+        - The two time formats can be compared (no naive vs. aware error), and the window ends now, in UTC.
+    """
+    mock_get = mocker.patch.object(client, "get_log_records", return_value=([], None))
+    get_events_command(client, {"start_time": START})
+    mock_get.assert_called_once_with(START, "2026-01-01T12:00:00Z", DEFAULT_GET_EVENTS_LIMIT)
 
 
 def test_get_events_command_no_events(mocker: MockerFixture, client: FastlyLogExplorerClient) -> None:
