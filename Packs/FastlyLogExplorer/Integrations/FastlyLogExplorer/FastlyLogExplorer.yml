@@ -76,14 +76,18 @@ script:
   isfetchevents:xsoar: false
   commands:
   - name: fastly-log-explorer-get-events
-    description: Retrieves log records from the Fastly Log Explorer API. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
+    hidden: true
+    description: Retrieves log records from the Fastly Log Explorer API. This command is used for developing/ debugging and is to be used with caution, as it can create events, leading to events duplication and API request limitation exceeding. This command is not supported on XSOAR. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     arguments:
     - name: start_time
-      description: The time from which to retrieve log records, up to the current time. Supports relative time (e.g., "3 hours ago") or ISO 8601 format (e.g., "2025-12-01T00:00:00Z").
+      description: The start of the time range for which to retrieve log records. Supports relative time (e.g., "3 hours ago") or ISO 8601 format (e.g., "2025-12-01T00:00:00Z").
       required: true
+    - name: end_time
+      description: The end of the time range for which to retrieve log records. Supports relative time (e.g., "1 hour ago") or ISO 8601 format (e.g., "2025-12-01T00:00:00Z").
+      defaultValue: now
     - name: limit
       description: The maximum number of log records to retrieve.
-      defaultValue: '10'
+      defaultValue: '50'
     - name: should_push_events
       description: Whether to push the retrieved events to Cortex XSIAM.
       auto: PREDEFINED
