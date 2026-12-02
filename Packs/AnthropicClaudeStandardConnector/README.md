@@ -3,13 +3,14 @@
 
 ## What does this pack do?
 
-This pack contains the integration behind the Cortex XSOAR handler of the Claude connector. The integration provides:
+This pack contains the integrations behind the Cortex XSOAR handlers of the Claude connector.
 
-- **Automation and Remediation.** All Anthropic Claude commands:
-  - Compliance actions: the directory, chat and project read commands, and the irreversible chat file and project document delete commands. These use the Compliance Access Key.
-  - Claude model commands: send a message, check email headers and bodies, and create SOC email templates. These use the Messages API key.
-- **Log Collection.** The Compliance API Activity Feed, collected into the *anthropic_claude_raw* dataset.
+- **Anthropic Claude Compliance (Standard Connector)** provides:
+  - **Automation and Remediation > Compliance actions**: the directory, chat and project read commands, and the irreversible chat file and project document delete commands. These use the Compliance Access Key.
+  - **Log Collection**: the Compliance API Activity Feed, collected into the *anthropic_claude_raw* dataset.
+- **Anthropic Claude Messages (Standard Connector)** provides:
+  - **Automation and Remediation > Claude model commands**: send a message, check email headers and bodies, and create SOC email templates. These use the Messages API key.
 
-The integration shares all of its code with the Anthropic Claude pack through the `AnthropicClaudeApiModule`.
+Both integrations share their code with the Anthropic Claude pack through the `AnthropicClaudeApiModule`.
 
-This pack is configured automatically as part of the Claude connector. Do **not** configure the integration directly. Set it up from the connector page instead.
+This pack is configured automatically as part of the Claude connector. Do **not** configure the integrations directly. Set them up from the connector page instead.

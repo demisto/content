@@ -21,6 +21,7 @@ from AnthropicClaudeApiModule import (
     ApiPaths,
     ComplianceClient,
     Config,
+    IntegrationScope,
     UcpIds,
     _delete_command,
     add_time_to_events,
@@ -1093,3 +1094,143 @@ def test_legacy_path_still_requires_keys(mocker):
     run_anthropic_claude_integration()
 
     assert "Compliance Access Key" in error.call_args.args[0]
+
+
+# ── Integration scope (one Standard Connector integration per sub-capability) ──
+
+COMPLIANCE_FAMILY = [
+    ("fetch-events", "fetch_events_command"),
+    ("claude-get-events", "get_events_command"),
+    ("claude-list-roles", "list_roles_command"),
+    ("claude-list-chats", "list_chats_command"),
+    ("claude-chat-file-delete", "chat_file_delete_command"),
+]
+MODEL_FAMILY = [
+    ("claude-send-message", "send_message_command"),
+    ("claude-check-email-header", "check_email_headers_command"),
+    ("claude-create-soc-email-template", "create_soc_email_template_command"),
+]
+ALL_PROFILES = [COMPLIANCE_PROFILE, MODEL_PROFILE, LOG_COLLECTION_PROFILE]
+
+
+def _run_scoped(mocker, scope, command, target):
+    """Run *command* under *scope* with every profile present; return (handler mock, return_error mock)."""
+    mock_ucp(mocker, ALL_PROFILES, command=command)
+    handler = mocker.patch(
+        f"AnthropicClaudeApiModule.{target}",
+        return_value=([], CommandResults(readable_output="x")) if target == "get_events_command" else CommandResults(readable_output="x"),
+    )
+    if target == "send_message_command":
+        handler.return_value = (CommandResults(readable_output="x"), {})
+    mocker.patch("AnthropicClaudeApiModule.return_results")
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+    run_anthropic_claude_integration(scope)
+    return handler, error
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY + MODEL_FAMILY)
+def test_scope_all_dispatches_every_family(mocker, command, target):
+    """The default scope is the legacy behaviour: every command dispatches."""
+    handler, error = _run_scoped(mocker, IntegrationScope.ALL, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY)
+def test_scope_compliance_dispatches_compliance_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.COMPLIANCE, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", MODEL_FAMILY)
+def test_scope_compliance_rejects_model_family(mocker, command, target):
+    """Out-of-scope commands are not implemented in this integration, even with the model key present."""
+    handler, error = _run_scoped(mocker, IntegrationScope.COMPLIANCE, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize("command, target", MODEL_FAMILY)
+def test_scope_model_dispatches_model_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.MODEL, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY)
+def test_scope_model_rejects_compliance_family(mocker, command, target):
+    """Includes fetch-events: the model integration never collects events."""
+    handler, error = _run_scoped(mocker, IntegrationScope.MODEL, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize(
+    "scope, expect_llm, expect_compliance",
+    [
+        (IntegrationScope.ALL, True, True),
+        (IntegrationScope.COMPLIANCE, False, True),
+        (IntegrationScope.MODEL, True, False),
+    ],
+)
+def test_test_module_tests_only_in_scope_keys(mocker, scope, expect_llm, expect_compliance):
+    """Each integration verifies only its own key, even when the connector carries both profiles."""
+    mock_ucp(mocker, ALL_PROFILES)
+    llm_test = mocker.patch("AnthropicClaudeApiModule.module_test_llm", return_value="ok")
+    compliance_test = mocker.patch("AnthropicClaudeApiModule.module_test_compliance", return_value="ok")
+    results = mocker.patch("AnthropicClaudeApiModule.return_results")
+
+    run_anthropic_claude_integration(scope)
+
+    assert llm_test.called is expect_llm
+    assert compliance_test.called is expect_compliance
+    results.assert_called_once_with("ok")
+
+
+@pytest.mark.parametrize(
+    "scope, profiles, expected_fragment, forbidden_fragment",
+    [
+        # Model integration on an instance whose only key is the Compliance key: point at the model option only.
+        (IntegrationScope.MODEL, [COMPLIANCE_PROFILE, LOG_COLLECTION_PROFILE], "'Claude model commands'", "Compliance actions"),
+        # Compliance integration on an instance whose only key is the Messages key.
+        (IntegrationScope.COMPLIANCE, [MODEL_PROFILE], "'Compliance actions'", "Claude model commands"),
+    ],
+)
+def test_test_module_without_in_scope_profile_names_the_right_option(
+    mocker, scope, profiles, expected_fragment, forbidden_fragment
+):
+    mock_ucp(mocker, profiles)
+    llm_test = mocker.patch("AnthropicClaudeApiModule.module_test_llm", return_value="ok")
+    compliance_test = mocker.patch("AnthropicClaudeApiModule.module_test_compliance", return_value="ok")
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+
+    run_anthropic_claude_integration(scope)
+
+    llm_test.assert_not_called()
+    compliance_test.assert_not_called()
+    message = error.call_args.args[0]
+    assert expected_fragment in message
+    assert forbidden_fragment not in message
+
+
+@pytest.mark.parametrize(
+    "scope, expected_fragment",
+    [(IntegrationScope.COMPLIANCE, "'Compliance Access Key'"), (IntegrationScope.MODEL, "'Messages API Key'")],
+)
+def test_legacy_test_module_without_keys_names_the_scoped_key(mocker, scope, expected_fragment):
+    mocker.patch("AnthropicClaudeApiModule.should_use_ucp_auth", return_value=False)
+    mocker.patch("AnthropicClaudeApiModule.demisto.command", return_value="test-module")
+    mocker.patch("AnthropicClaudeApiModule.demisto.params", return_value={})
+    mocker.patch("AnthropicClaudeApiModule.demisto.args", return_value={})
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+
+    run_anthropic_claude_integration(scope)
+
+    assert expected_fragment in error.call_args.args[0]
+
+
+def test_unknown_scope_fails_loudly():
+    """A typo in a shim must not silently turn every command into 'not implemented'."""
+    with pytest.raises(ValueError, match="Unknown integration scope"):
+        run_anthropic_claude_integration("modle")

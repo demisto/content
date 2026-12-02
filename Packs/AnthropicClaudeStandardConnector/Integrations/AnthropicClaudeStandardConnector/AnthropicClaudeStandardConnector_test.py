@@ -1,14 +1,15 @@
 """Sanity tests for the AnthropicClaudeStandardConnector shim integration.
 
-Full behavioural coverage lives in the AnthropicClaudeApiModule tests; this file
-exists only to confirm the shim wires through to the ApiModule correctly. The
-satellite integration exposes only the two delete commands in its YAML, but the
-shared ``run_anthropic_claude_integration()`` function still holds the full
-dispatcher — the YAML is the enforcement boundary.
+Full behavioural coverage lives in the AnthropicClaudeApiModule tests; this file only
+confirms the shim dispatches the Compliance command family (Compliance actions and Log
+Collection). The Claude model commands live in AnthropicClaudeMessagesStandardConnector;
+the scope is what keeps this integration from serving them even though the shared module
+contains them.
 """
 
 import pytest
 
+import AnthropicClaudeApiModule as api_module
 import AnthropicClaudeStandardConnector as integration_module
 
 
@@ -19,20 +20,19 @@ def test_shim_imports_run_entry_point():
 
 
 def test_shim_imports_delete_commands():
-    """The satellite integration YAML surfaces exactly these two delete commands."""
     assert hasattr(integration_module, "chat_file_delete_command")
     assert hasattr(integration_module, "project_document_delete_command")
 
 
 def test_shim_imports_compliance_client():
-    """The delete commands require the ComplianceClient (Compliance Access Key auth)."""
+    """Compliance actions and Log Collection require the ComplianceClient (Compliance Access Key auth)."""
     assert hasattr(integration_module, "ComplianceClient")
 
 
-def test_main_delegates_to_api_module(mocker):
+def test_main_delegates_with_compliance_scope(mocker):
     mock_run = mocker.patch("AnthropicClaudeStandardConnector.run_anthropic_claude_integration")
     integration_module.main()
-    mock_run.assert_called_once_with()
+    mock_run.assert_called_once_with(integration_module.IntegrationScope.COMPLIANCE)
 
 
 def test_main_propagates_exceptions(mocker):
@@ -42,3 +42,24 @@ def test_main_propagates_exceptions(mocker):
     )
     with pytest.raises(RuntimeError, match="boom"):
         integration_module.main()
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["claude-send-message", "claude-check-email-header", "claude-check-email-body", "claude-create-soc-email-template"],
+)
+def test_model_commands_are_not_served(mocker, command):
+    """End to end through the real dispatcher: a Claude model command is out of scope here.
+
+    The dispatcher resolves its helpers in the ApiModule's namespace, so that is where they are patched.
+    """
+    mocker.patch.object(api_module.demisto, "command", return_value=command)
+    mocker.patch.object(api_module.demisto, "params", return_value={"url": "https://api.anthropic.com/"})
+    mocker.patch.object(api_module.demisto, "args", return_value={})
+    mocker.patch.object(api_module, "should_use_ucp_auth", return_value=False)
+    for client in ("ComplianceClient", "AnthropicClient"):
+        mocker.patch.object(api_module, client, side_effect=AssertionError(f"{client} must not be built"))
+    return_error = mocker.patch.object(api_module, "return_error")
+    integration_module.main()
+    assert return_error.called
+    assert f"Command {command} is not implemented" in return_error.call_args[0][0]
