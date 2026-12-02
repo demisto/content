@@ -2,25 +2,16 @@
 
 NodeZero is an autonomous penetration testing platform that continuously identifies exploitable weaknesses across your infrastructure. By simulating real-world attack paths, NodeZero provides proof-based findings that help security teams prioritize remediation efforts.
 
-This pack integrates NodeZero with Cortex XSOAR to automatically ingest discovered weaknesses as incidents for tracking, triage, and remediation workflows.
+This pack fetches NodeZero weakness series into Cortex XSOAR as incidents for triage and remediation workflows. A weakness series is one weakness on one asset, tracked across every pentest that finds it, as shown in the NodeZero Remediation Hub.
 
 ## What Does This Pack Do?
 
-- Fetches HIGH and CRITICAL severity weaknesses from NodeZero pentest operations
-- Creates incidents with full weakness context including severity scores, attack paths, and proof status
-- Tracks CISA KEV (Known Exploited Vulnerabilities) and ransomware campaign associations
-- Enables automated remediation workflows based on weakness severity and exploitability
+- Creates one incident per weakness on an asset, however many pentests find it.
+- Lets you choose which severities create incidents (CRITICAL and HIGH by default).
+- Keeps each incident up to date with incoming mirroring (Cortex XSOAR only): last seen, pentest count, lifecycle status and severity. An incident whose weakness regresses is reopened.
+- Gives each incident what you need to act: the proof NodeZero collected, downstream impacts and attack paths, context score, remediation guidance, CISA KEV and ransomware use, and a link to the weakness in NodeZero.
+- Fetches weaknesses without a CVE too, identified by their NodeZero ID.
 
-## Configure NodeZero in Cortex
+## Upgrading From Version 1
 
-| **Parameter** | **Description** | **Required** |
-| --- | --- | --- |
-| Server URL | The NodeZero API server URL. | True |
-| API Key | The API Key required to authenticate to the NodeZero service. | True |
-| Trust any certificate (not secure) | When selected, certificates are not checked. | False |
-| Use system proxy settings | Runs the integration instance using the proxy server defined in the server configuration. | False |
-| Fetch incidents | When selected, the integration fetches incidents. | False |
-| Incident type | The incident type to create for fetched incidents. | False |
-| Maximum number of weaknesses to fetch | Maximum number of incidents to fetch per run. | False |
-| First fetch time | How far back to fetch on first run (e.g., "7 days", "3 days"). | False |
-| Incidents Fetch Interval | How often to fetch new incidents (in minutes). Default is 10080 (7 days). | False |
+Version 2 creates incidents from weakness series instead of from each pentest's weaknesses. Incidents created by version 1 are left as they are; they are no longer updated. See the integration README for details.

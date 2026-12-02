@@ -1,5 +1,5 @@
 {
-    "description": "Maps incoming NodeZero Weakness fields.",
+    "description": "Maps NodeZero weakness series to NodeZero Weakness incidents, at fetch and on incoming mirroring.",
     "feed": false,
     "id": "NodeZero - Incoming Mapper",
     "mapping": {
@@ -7,10 +7,16 @@
             "dontMapEventToLabels": false,
             "internalMapping": {
                 "dbotMirrorId": {
-                    "simple": "uuid"
+                    "simple": "finding_series_uuid"
+                },
+                "dbotMirrorDirection": {
+                    "simple": "mirror_direction"
+                },
+                "dbotMirrorInstance": {
+                    "simple": "mirror_instance"
                 },
                 "occurred": {
-                    "simple": "created_at"
+                    "simple": "first_seen_at"
                 },
                 "severity": {
                     "complex": {
@@ -23,13 +29,13 @@
                                     "input_values": {
                                         "isContext": false,
                                         "value": {
-                                            "simple": "CRITICAL,HIGH"
+                                            "simple": "CRITICAL,HIGH,MEDIUM,LOW,INFO"
                                         }
                                     },
                                     "mapped_values": {
                                         "isContext": false,
                                         "value": {
-                                            "simple": "4,3"
+                                            "simple": "4,3,2,1,0.5"
                                         }
                                     }
                                 },
@@ -38,14 +44,32 @@
                         ]
                     }
                 },
+                "details": {
+                    "simple": "vuln_description"
+                },
                 "External ID": {
                     "simple": "vuln_id"
                 },
                 "Source Hostname": {
-                    "simple": "affected_asset_display_name"
+                    "simple": "target_hostname"
                 },
                 "Source IP": {
-                    "simple": "ip"
+                    "simple": "source_ip"
+                },
+                "NodeZero Weakness Series ID": {
+                    "simple": "weakness_series_id"
+                },
+                "NodeZero Lifecycle Status": {
+                    "simple": "status"
+                },
+                "NodeZero Pentest Count": {
+                    "simple": "weakness_series_found_count"
+                },
+                "NodeZero First Seen": {
+                    "simple": "first_seen_at"
+                },
+                "NodeZero Last Seen": {
+                    "simple": "last_seen_at"
                 },
                 "NodeZero Weakness Score": {
                     "simple": "score"
@@ -56,17 +80,84 @@
                 "NodeZero Weakness Proven": {
                     "simple": "has_proof"
                 },
+                "NodeZero Proof Types": {
+                    "complex": {
+                        "accessor": "",
+                        "filters": [],
+                        "root": "proof_types",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                },
                 "NodeZero Attack Paths Count": {
                     "simple": "attack_paths_count"
                 },
+                "NodeZero Impacts Count": {
+                    "simple": "total_impacts_count"
+                },
+                "NodeZero Critical Impacts Count": {
+                    "simple": "critical_impacts_count"
+                },
+                "NodeZero Downstream Impacts": {
+                    "complex": {
+                        "accessor": "",
+                        "filters": [],
+                        "root": "downstream_impact_types_and_counts",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                },
+                "NodeZero Context Score": {
+                    "simple": "context_score"
+                },
+                "NodeZero Context Score Description": {
+                    "simple": "context_score_description"
+                },
+                "NodeZero Remediation": {
+                    "simple": "remediation"
+                },
+                "NodeZero Portal URL": {
+                    "simple": "portal_url"
+                },
+                "NodeZero Affected Asset": {
+                    "simple": "affected_asset_name"
+                },
+                "NodeZero Affected Asset Type": {
+                    "simple": "affected_asset_type"
+                },
                 "NodeZero CISA KEV": {
+                    "simple": "vuln_cisa_kev"
+                },
+                "NodeZero CISA Known Exploited": {
                     "simple": "vuln_cisa_kev"
                 },
                 "NodeZero Ransomware Use": {
                     "simple": "vuln_known_ransomware_campaign_use"
                 },
                 "NodeZero Operation ID": {
-                    "simple": "op_id"
+                    "simple": "last_found_op_id"
                 }
             }
         }

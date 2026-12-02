@@ -47,33 +47,189 @@ configuration:
   type: 13
   required: false
   section: Collect
-- display: Maximum number of weaknesses to fetch
+- display: Severities to fetch
+  name: severity
+  type: 16
+  defaultvalue: CRITICAL,HIGH
+  options:
+  - CRITICAL
+  - HIGH
+  - MEDIUM
+  - LOW
+  - INFO
+  required: false
+  additionalinfo: The weakness series severities that create incidents. A series whose severity rises into the selection, or that is selected because the selection is widened, gets an incident the next time NodeZero finds it.
+  section: Collect
+- display: Maximum number of incidents per fetch
   name: max_fetch
   type: 0
   defaultvalue: '200'
   required: false
-  additionalinfo: Maximum number of incidents to fetch per run.
+  additionalinfo: The most new weakness series incidents one fetch creates (1-1000). The rest are created by the next fetches.
   section: Collect
 - display: First fetch time
   name: first_fetch
   type: 0
   defaultvalue: 7 days
   required: false
-  additionalinfo: How far back to fetch on first run (e.g., "7 days", "3 days").
+  additionalinfo: How far back the first fetch reads, by when NodeZero last found the weakness (for example, "7 days" or "30 days").
   section: Collect
+  advanced: true
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   type: 19
-  defaultvalue: '10080'
+  defaultvalue: '30'
   required: false
   section: Collect
-description: Integrates with the NodeZero autonomous penetration testing platform to fetch weaknesses discovered during pentest operations. Automatically ingests HIGH and CRITICAL severity weaknesses as incidents for tracking and remediation.
+- display: Incident Mirroring Direction
+  name: mirror_direction
+  type: 15
+  defaultvalue: Incoming
+  options:
+  - None
+  - Incoming
+  required: false
+  additionalinfo: 'Incoming keeps each incident up to date with its weakness series: last seen, pentest count, status and severity. A series that regresses reopens its incident. Choose None to stop updates. Cortex XSOAR only parameter.'
+  section: Collect
+  hidden:
+  - marketplacev2
+  - platform
+description: Fetches NodeZero weakness series as incidents, one incident per weakness on an asset across pentests. Each incident is updated when NodeZero finds the weakness again, and reopened if it regresses.
 display: NodeZero
 name: NodeZero
 script:
   commands:
+  - name: nodezero-weakness-series-fetch
+    description: Returns NodeZero weakness series (the account-wide view of each weakness on an asset across pentests, shown in Remediation Hub) that NodeZero found since a given date. Creates no incidents. Unlike fetch, which takes only OPEN and REGRESSED series, it returns every lifecycle status unless the status argument is given.
+    arguments:
+    - name: since
+      description: 'Return series that NodeZero found on or after this time, for example "7 days" or 2026-01-01. Defaults to 7 days ago.'
+      required: false
+    - name: severity
+      description: The severities to return. Defaults to the severities selected in the instance settings.
+      required: false
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - CRITICAL
+      - HIGH
+      - MEDIUM
+      - LOW
+      - INFO
+    - name: status
+      description: The lifecycle statuses to return. Defaults to all.
+      required: false
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - OPEN
+      - REGRESSED
+      - MITIGATED
+      - NO_LONGER_FOUND
+    - name: limit
+      description: The maximum number of series to return (1-1000).
+      required: false
+      defaultValue: '50'
+    outputs:
+    - contextPath: NodeZero.WeaknessSeries.WeaknessSeriesId
+      description: "The NodeZero Weakness Series ID: the first 32 hex characters of the SHA-256 of the series' finding_series_uuid. Other NodeZero integrations, such as ServiceNow Vulnerability Response, use the same ID for the same weakness on the same asset. It stays the same across pentests; it changes if NodeZero re-identifies the affected asset."
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.FindingSeriesUuid
+      description: 'The NodeZero path the Weakness Series ID is computed from. Incoming mirroring uses it to look the series up.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.WeaknessSeriesUuid
+      description: 'The weakness series UUID in NodeZero. It can change when NodeZero rebuilds the account''s weakness history; use WeaknessSeriesId to track a weakness.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.Name
+      description: 'The weakness series name: the weakness and the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.Status
+      description: 'The lifecycle status: OPEN, REGRESSED, MITIGATED or NO_LONGER_FOUND.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.IsOpen
+      description: 'Whether the weakness is open (OPEN or REGRESSED).'
+      type: Boolean
+    - contextPath: NodeZero.WeaknessSeries.Severity
+      description: 'The severity from the most recent pentest: CRITICAL, HIGH, MEDIUM, LOW or INFO.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.Score
+      description: 'The NodeZero score of the weakness series.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.VulnId
+      description: 'The vulnerability ID: a CVE ID, or a NodeZero ID such as H3-2026-0040.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.VulnName
+      description: 'The vulnerability name.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.VulnShortName
+      description: 'The short vulnerability name.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.VulnCategory
+      description: 'The vulnerability category.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.FirstSeenAt
+      description: 'When NodeZero first found the weakness (ISO 8601, UTC).'
+      type: Date
+    - contextPath: NodeZero.WeaknessSeries.LastSeenAt
+      description: 'When NodeZero most recently found the weakness (ISO 8601, UTC).'
+      type: Date
+    - contextPath: NodeZero.WeaknessSeries.FirstFoundOpId
+      description: 'The ID of the pentest that first found the weakness.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.LastFoundOpId
+      description: 'The ID of the pentest that most recently found the weakness.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.LastPentestedOpId
+      description: 'The ID of the most recent pentest that tested the affected asset, whether or not it found the weakness.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.LastWeaknessUuid
+      description: 'The ID of the weakness in the most recent pentest that found it.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.FoundCount
+      description: 'The number of pentests that found the weakness.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.AttackPathsCount
+      description: 'The number of attack paths through the weakness.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.TotalImpactsCount
+      description: 'The number of downstream impacts reachable from the weakness.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.CriticalImpactsCount
+      description: 'The number of critical downstream impacts reachable from the weakness.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.CredentialsCount
+      description: 'The number of credentials associated with the weakness.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.DownstreamImpactTypesAndCounts
+      description: 'Each downstream impact type and its count, formatted as Type,count.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.AffectedAssetName
+      description: 'The name of the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.AffectedAssetShortName
+      description: 'The short name of the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.AffectedAssetType
+      description: 'The type of the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.Ip
+      description: 'The IP address of the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.Port
+      description: 'The port of the affected service.'
+      type: Number
+    - contextPath: NodeZero.WeaknessSeries.Protocol
+      description: 'The network protocol of the affected service.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.TargetIpv4Addresses
+      description: 'The IPv4 addresses of the affected asset.'
+      type: String
+    - contextPath: NodeZero.WeaknessSeries.TargetIpv6Addresses
+      description: 'The IPv6 addresses of the affected asset.'
+      type: String
   - name: nodezero-get-weaknesses
-    description: Retrieves HIGH and CRITICAL weaknesses discovered by NodeZero pentests.
+    description: Deprecated. Use nodezero-weakness-series-fetch instead. Retrieves HIGH and CRITICAL weaknesses discovered by NodeZero pentests, one per pentest.
+    deprecated: true
     arguments:
     - name: since_date
       description: 'Fetch weaknesses created on or after this date (ISO 8601, e.g. 2024-01-01T00:00:00). Defaults to 7 days ago.'
@@ -131,8 +287,26 @@ script:
     - contextPath: NodeZero.Weakness.op_id
       description: ID of the pentest operation that discovered this weakness.
       type: String
+  - name: get-remote-data
+    description: Gets the current state of a weakness series. The incoming mirroring engine calls this command to update incidents; run it manually only to debug mirroring. A manual run does not update the current incident.
+    arguments:
+    - name: id
+      description: The finding_series_uuid of the weakness series (the incident's mirror ID).
+      required: true
+    - name: lastUpdate
+      description: The time the incident was last updated. A REGRESSED series last seen after one day before this time reopens its incident (series reach NodeZero's API up to hours after they are found).
+      required: false
+      defaultValue: '0'
+  - name: get-modified-remote-data
+    description: Gets the finding_series_uuid values (mirror IDs) of the weakness series that are new or changed (found again) since this command's last scan. The incoming mirroring engine calls this command to find the incidents to update; run it manually only to debug mirroring. It scans the series NodeZero found since yesterday at most every 15 minutes and reports nothing in between. On Cortex XSOAR versions before 6.6, it reports the series found after lastUpdate instead.
+    arguments:
+    - name: lastUpdate
+      description: The time of the last mirroring update. Used only on Cortex XSOAR versions before 6.6, which report the series found after this time.
+      required: true
   dockerimage: demisto/py3-tools:1.0.0.13712671
   isfetch: true
+  isremotesyncin: true
+  ismappable: false
   runonce: false
   script: '-'
   subtype: python3

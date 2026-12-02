@@ -1,0 +1,33 @@
+{
+    "id": "incident_nodezeroaffectedasset",
+    "version": -1,
+    "name": "NodeZero Affected Asset",
+    "ownerOnly": false,
+    "description": "The asset the weakness is on, for example an IP address with port and service, or a URL.",
+    "cliName": "nodezeroaffectedasset",
+    "type": "shortText",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 0,
+    "hidden": false,
+    "associatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "systemAssociatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": false,
+    "caseInsensitive": true,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.1.0"
+}

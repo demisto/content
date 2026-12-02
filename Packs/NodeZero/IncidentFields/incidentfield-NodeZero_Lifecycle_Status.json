@@ -1,0 +1,33 @@
+{
+    "id": "incident_nodezerolifecyclestatus",
+    "version": -1,
+    "name": "NodeZero Lifecycle Status",
+    "ownerOnly": false,
+    "description": "The lifecycle status of the weakness series: OPEN, REGRESSED, MITIGATED or NO_LONGER_FOUND. REGRESSED means NodeZero found the weakness again after it was mitigated.",
+    "cliName": "nodezerolifecyclestatus",
+    "type": "shortText",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 0,
+    "hidden": false,
+    "associatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "systemAssociatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": false,
+    "caseInsensitive": true,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.1.0"
+}
