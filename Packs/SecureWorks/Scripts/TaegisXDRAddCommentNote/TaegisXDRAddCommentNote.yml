@@ -16,11 +16,11 @@ fromversion: 6.13.0
 args:
 - name: note
   required: true
-  description: "Comment text to add as a note (will be mirrored to Taegis XDR as a comment)."
+  description: "The comment text to add as a note (will be mirrored to Taegis XDR as a comment)."
   isArray: false
 - name: assign_case_to_sophos
   required: true
-  description: "Assign case back to Sophos MDR team."
+  description: "Whether to assign the case back to the Sophos MDR team."
   isArray: false
   auto: PREDEFINED
   predefined:

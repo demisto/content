@@ -531,7 +531,7 @@ def fetch_comments_command(client: Client, env: str, args=None):
     parent_type = args.get("parent_type", "investigation")
     if parent_type not in COMMENT_TYPES:
         raise ValueError(
-            (f"The provided comment parent type, {parent_type}, is not valid. Supported Parent Types Values: {parent_type}")
+            (f"The provided comment parent type, {parent_type}, is not valid. Supported Parent Types Values: {COMMENT_TYPES}")
         )
 
     query = """
@@ -729,12 +729,12 @@ def fetch_incidents(client: Client, max_fetch: int = 15, include_assets: bool = 
 
         demisto.debug(f"Found New Investigation: {investigation['description']} ({investigation['id']})")
         incidents.append(
-            {"name": investigation["description"], "occured": investigation["created_at"], "rawJSON": json.dumps(investigation)}
+            {"name": investigation["description"], "occurred": investigation["created_at"], "rawJSON": json.dumps(investigation)}
         )
 
     demisto.debug(f"Located {len(incidents)} Incidents")
 
-    last_run = str(now) if not incidents else incidents[-1]["occured"]
+    last_run = str(now) if not incidents else incidents[-1]["occurred"]
     demisto.debug(f"Last Run/Incident Time: {last_run}")
     demisto.setLastRun({"start_time": last_run})
 

@@ -1,12 +1,12 @@
 For integration with the Secureworks Taegis XDR platform.
-This integration was integrated and tested with version xx of TaegisXDRv3.
+This integration connects Cortex XSOAR to the Secureworks Taegis XDR platform for case ingestion, bi-directional mirroring, assignee/status management, and threat investigation.
 
 ## Configure Taegis XDR v3 in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Client ID | The Taegis XDR API credential this instance authenticates as. Enter the Client ID as the username and the Client Secret as the password, or select a stored credential. Taegis displays the Client Secret only once, at creation. | True |
-| Client Secret |  | True |
+| Client Secret | The Taegis XDR API Client Secret. Taegis displays it only once, at creation. | True |
 | API base URL | Taegis API base URL for your environment. Do not include a trailing slash. Required for all commands. | False |
 | XDR base URL | Taegis XDR \(UI\) base URL for your environment. Used for investigation/alert links. Do not include a trailing slash. Required for all commands. | False |
 | Tenant ID | Optional. Leave blank if the credential is scoped to a single tenant. For multi-tenant credentials, supply the Tenant ID this instance should act against. | False |
@@ -642,8 +642,8 @@ To set up the mirroring:
     | Incoming And Outgoing | Changes in Cortex XSOAR incidents and Taegis XDR v3 events will be reflected in both directions. |
 
 3. Optional: You can go to the mirroring tags parameter and select the tags used to mark incident entries to be mirrored. Available tags are: Comment Entry Tag To Taegis.
-4. Optional: Check the *Close Mirrored XSOAR Incident* integration parameter to close the Cortex XSOAR incident when the corresponding event is closed in Taegis XDR v3.
-5. Optional: Check the *Close Mirrored Taegis XDR v3 event* integration parameter to close them when the corresponding Cortex XSOAR incident is closed.
+4. Optional: Check the *Close Cortex XSOAR incident when Taegis investigation is closed* integration parameter to close the Cortex XSOAR incident when the corresponding event is closed in Taegis XDR v3.
+5. Optional: Check the *Use closeInvestigation when Taegis XDR Case Status is set to closed* integration parameter to close them when the corresponding Cortex XSOAR incident is closed.
 
 Newly fetched incidents will be mirrored in the chosen direction. However, this selection does not affect existing incidents.
 **Important Note:** To ensure the mirroring works as expected, mappers are required, both for incoming and outgoing, to map the expected fields in Cortex XSOAR and Taegis XDR v3.

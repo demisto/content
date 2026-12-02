@@ -8,6 +8,8 @@ Optional: select 'Yes' for 'Assign case back to Sophos MDR team' to also assign 
 case to @secureworks (AWAITING_ACTION) immediately after submitting the comment.
 """
 
+from datetime import UTC
+
 import demistomock as demisto
 from CommonServerPython import *
 
@@ -15,13 +17,6 @@ from CommonServerPython import *
 TAEGIS_COMMENT_TAG = "xdrcomment"
 # Entry type: 1 = Note
 ENTRY_TYPE_NOTE = 1
-
-
-def _is_truthy(value):
-    """Return True for 'true', '1', 'yes', True (case-insensitive). Also accepts 'Yes' from predefined dropdown."""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in ("true", "1", "yes")
 
 
 def _current_user():
@@ -43,7 +38,7 @@ def _current_user():
         return ""
 
 
-def _format_comment(note, user):
+def _format_comment(note: str, user: str) -> str:
     """Prefix the note with the author as 'User - ts' so the display can attribute it.
 
     Deliberately NOT '**User**': the Taegis mirror skips '**'-prefixed entries, and a
@@ -53,9 +48,7 @@ def _format_comment(note, user):
     """
     if not user:
         return note
-    import datetime
-
-    ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts = datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     return f"{user} \u2014 {ts}\n\n{note}"
 
 
@@ -92,7 +85,7 @@ def main():
     # (e.g. script called programmatically without the arg), default to not assigning.
     assign_arg = args.get("assign_case_to_sophos")
     if assign_arg is not None and str(assign_arg).strip() != "":
-        do_assign = _is_truthy(assign_arg)
+        do_assign = argToBoolean(assign_arg)
     else:
         do_assign = False
 
@@ -121,34 +114,36 @@ def main():
         )
         return
 
-    try:
-        demisto.executeCommand(
-            "taegis-push-assignee-status",
-            {"id": investigation_id, "assignee_id": "@secureworks", "status": "AWAITING_ACTION"},
-        )
+    res = demisto.executeCommand(
+        "taegis-push-assignee-status",
+        {"id": investigation_id, "assignee_id": "@secureworks", "status": "AWAITING_ACTION"},
+    )
+    if is_error(res):
         return_results(
             [
                 {
                     "Type": ENTRY_TYPE_NOTE,
                     "ContentsFormat": "markdown",
-                    "Contents": "Comment added and case assigned to Sophos MDR team (status: AWAITING_ACTION).",
+                    "Contents": f"Comment added. Could not assign to Sophos MDR team: {get_error(res)}.",
                 }
             ]
         )
-    except Exception as e:
-        return_results(
-            [
-                {
-                    "Type": ENTRY_TYPE_NOTE,
-                    "ContentsFormat": "markdown",
-                    "Contents": f"Comment added. Could not assign to Sophos MDR team: {str(e)}.",
-                }
-            ]
-        )
+        return
+
+    return_results(
+        [
+            {
+                "Type": ENTRY_TYPE_NOTE,
+                "ContentsFormat": "markdown",
+                "Contents": "Comment added and case assigned to Sophos MDR team (status: AWAITING_ACTION).",
+            }
+        ]
+    )
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main()
     except Exception as e:
-        return_error(f"Failed to execute TaegisXDRAddCommentNote. Error: {str(e)}")
+        demisto.debug(traceback.format_exc())
+        return_error(f"Failed to execute TaegisXDRAddCommentNote. Error: {str(e)}", error=e)

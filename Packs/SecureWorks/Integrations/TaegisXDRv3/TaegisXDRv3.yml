@@ -1,7 +1,7 @@
+name: TaegisXDRv3
 commonfields:
   id: TaegisXDRv3
   version: -1
-name: TaegisXDRv3
 display: Taegis XDR v3
 category: Data Enrichment & Threat Intelligence
 sectionorder:
@@ -12,13 +12,6 @@ provider: Sophos
 description: For integration with the Secureworks Taegis XDR platform.
 supportlevelheader: partner
 configuration:
-- section: Connect
-  display: Client ID
-  displaypassword: Client Secret
-  name: credentials
-  required: true
-  type: 9
-  additionalinfo: The Taegis XDR API credential this instance authenticates as. Enter the Client ID as the username and the Client Secret as the password, or select a stored credential. Taegis displays the Client Secret only once, at creation.
 - display: API base URL
   name: api_base_url
   required: false
@@ -31,24 +24,31 @@ configuration:
   type: 0
   additionalinfo: Taegis XDR (UI) base URL for your environment. Used for investigation/alert links. Do not include a trailing slash. Required for all commands.
   section: Connect
-- display: Tenant ID
-  name: tenant_id
-  required: false
-  type: 0
-  section: Connect
-  additionalinfo: Optional. Leave blank if the credential is scoped to a single tenant. For multi-tenant credentials, supply the Tenant ID this instance should act against.
-- display: Trust any certificate (not secure)
-  name: insecure
-  required: false
-  type: 8
-  section: Connect
-  additionalinfo: Skip verification of the Taegis API server's TLS certificate. Not recommended outside troubleshooting.
+- section: Connect
+  display: Client ID
+  displaypassword: Client Secret
+  name: credentials
+  required: true
+  type: 9
+  additionalinfo: The Taegis XDR API credential this instance authenticates as. Enter the Client ID as the username and the Client Secret as the password, or select a stored credential. Taegis displays the Client Secret only once, at creation.
 - display: Use system proxy settings
   name: proxy
   required: false
   type: 8
   section: Connect
   additionalinfo: Route requests through the system proxy configured on the Cortex XSOAR server.
+- display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  type: 8
+  section: Connect
+  additionalinfo: Skip verification of the Taegis API server's TLS certificate. Not recommended outside troubleshooting.
+- display: Tenant ID
+  name: tenant_id
+  required: false
+  type: 0
+  section: Connect
+  additionalinfo: Optional. Leave blank if the credential is scoped to a single tenant. For multi-tenant credentials, supply the Tenant ID this instance should act against.
 - display: Fetch incidents
   name: isFetch
   required: false
@@ -73,13 +73,13 @@ configuration:
   required: false
   type: 19
   defaultvalue: '1'
-  additionalinfo: The interval in minutes to fetch incidents. The default is 1 minute.
+  additionalinfo: The interval in minutes to fetch incidents.
   section: Collect
 - display: First fetch timestamp
   name: first_fetch
   required: false
   type: 0
-  defaultvalue: 1 day
+  defaultvalue: '1 day'
   section: Collect
   additionalinfo: How far back to look for cases on the first fetch only, expressed as <number> <time unit>, for example 1 day, 12 hours, or 7 days. Later fetches resume from the previous run.
 - display: Fetch Incident Type
@@ -90,7 +90,7 @@ configuration:
   required: false
   type: 15
   defaultvalue: investigations
-  additionalinfo: The type of incidents to fetch. The default is investigations.
+  additionalinfo: The type of incidents to fetch.
   section: Collect
 - display: Include Assets in Fetch
   name: include_assets
@@ -234,6 +234,49 @@ script:
       required: false
     description: Fetch a specific investigation or list of investigations.
     name: taegis-fetch-investigation
+    outputs:
+    - contextPath: TaegisXDR.Investigations.id
+      description: The investigation ID.
+      type: String
+    - contextPath: TaegisXDR.Investigations.tenant_id
+      description: The tenant ID.
+      type: String
+    - contextPath: TaegisXDR.Investigations.description
+      description: The investigation description.
+      type: String
+    - contextPath: TaegisXDR.Investigations.status
+      description: The investigation status.
+      type: String
+    - contextPath: TaegisXDR.Investigations.priority
+      description: The investigation priority.
+      type: Number
+    - contextPath: TaegisXDR.Investigations.type
+      description: The investigation type.
+      type: String
+    - contextPath: TaegisXDR.Investigations.key_findings
+      description: The investigation key findings.
+      type: String
+    - contextPath: TaegisXDR.Investigations.created_at
+      description: The time the investigation was created.
+      type: Date
+    - contextPath: TaegisXDR.Investigations.updated_at
+      description: The time the investigation was last updated.
+      type: Date
+    - contextPath: TaegisXDR.Investigations.archived_at
+      description: The time the investigation was archived.
+      type: Date
+    - contextPath: TaegisXDR.Investigations.assignee.id
+      description: The assignee ID.
+      type: String
+    - contextPath: TaegisXDR.Investigations.assignee.name
+      description: The assignee name.
+      type: String
+    - contextPath: TaegisXDR.Investigations.assignee.email
+      description: The assignee email.
+      type: String
+    - contextPath: TaegisXDR.Investigations.url
+      description: The URL of the investigation in Taegis XDR.
+      type: String
   - arguments:
     - description: Investigation ID.
       name: id
@@ -243,6 +286,31 @@ script:
       required: false
     description: Fetch comments by Investigation ID.
     name: taegis-fetch-comments
+    outputs:
+    - contextPath: TaegisXDR.Comments.id
+      description: The comment ID.
+      type: String
+    - contextPath: TaegisXDR.Comments.authorId
+      description: The ID of the comment author.
+      type: String
+    - contextPath: TaegisXDR.Comments.author.given_name
+      description: The author given name.
+      type: String
+    - contextPath: TaegisXDR.Comments.author.family_name
+      description: The author family name.
+      type: String
+    - contextPath: TaegisXDR.Comments.author.email_normalized
+      description: The author normalized email.
+      type: String
+    - contextPath: TaegisXDR.Comments.comment
+      description: The comment text.
+      type: String
+    - contextPath: TaegisXDR.Comments.createdAt
+      description: The time the comment was created.
+      type: Date
+    - contextPath: TaegisXDR.Comments.updatedAt
+      description: The time the comment was last updated.
+      type: Date
   - arguments:
     - description: Investigation ID.
       name: id
@@ -380,6 +448,37 @@ script:
       required: false
     description: Fetch alerts by CQL query or by specific alert IDs.
     name: taegis-fetch-alerts
+    outputs:
+    - contextPath: TaegisXDR.Alerts.id
+      description: The alert ID.
+      type: String
+    - contextPath: TaegisXDR.Alerts.tenant_id
+      description: The tenant ID.
+      type: String
+    - contextPath: TaegisXDR.Alerts.status
+      description: The alert status.
+      type: String
+    - contextPath: TaegisXDR.Alerts.suppressed
+      description: Whether the alert is suppressed.
+      type: Boolean
+    - contextPath: TaegisXDR.Alerts.resolution_reason
+      description: The alert resolution reason.
+      type: String
+    - contextPath: TaegisXDR.Alerts.metadata.title
+      description: The alert title.
+      type: String
+    - contextPath: TaegisXDR.Alerts.metadata.description
+      description: The alert description.
+      type: String
+    - contextPath: TaegisXDR.Alerts.metadata.severity
+      description: The alert severity.
+      type: Number
+    - contextPath: TaegisXDR.Alerts.metadata.confidence
+      description: The alert confidence.
+      type: Number
+    - contextPath: TaegisXDR.Alerts.url
+      description: The URL of the alert in Taegis XDR.
+      type: String
   - arguments:
     - description: Page number (0-based).
       name: page
@@ -419,6 +518,40 @@ script:
       required: false
     description: Search Taegis assets.
     name: taegis-fetch-assets
+    outputs:
+    - contextPath: TaegisXDR.Assets.id
+      description: The asset ID.
+      type: String
+    - contextPath: TaegisXDR.Assets.hostId
+      description: The host ID.
+      type: String
+    - contextPath: TaegisXDR.Assets.sensorId
+      description: The sensor ID.
+      type: String
+    - contextPath: TaegisXDR.Assets.hostnames.hostname
+      description: The asset hostnames.
+      type: String
+    - contextPath: TaegisXDR.Assets.endpointPlatform
+      description: The endpoint platform.
+      type: String
+    - contextPath: TaegisXDR.Assets.osFamily
+      description: The operating system family.
+      type: String
+    - contextPath: TaegisXDR.Assets.osVersion
+      description: The operating system version.
+      type: String
+    - contextPath: TaegisXDR.Assets.sensorVersion
+      description: The sensor version.
+      type: String
+    - contextPath: TaegisXDR.Assets.endpointType
+      description: The endpoint type.
+      type: String
+    - contextPath: TaegisXDR.Assets.createdAt
+      description: The time the asset was created.
+      type: Date
+    - contextPath: TaegisXDR.Assets.updatedAt
+      description: The time the asset was last updated.
+      type: Date
   - arguments:
     - description: Asset/host ID.
       name: id

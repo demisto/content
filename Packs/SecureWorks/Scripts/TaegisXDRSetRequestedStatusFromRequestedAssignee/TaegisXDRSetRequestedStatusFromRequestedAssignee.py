@@ -71,7 +71,7 @@ def _fetch_latest_incident(incident_id):
         return None
 
 
-def _get_field(incident, field_name):
+def _get_field(incident: dict[str, Any], field_name: str) -> str | None:
     """Get field from incident or CustomFields."""
     if not isinstance(incident, dict):
         return None

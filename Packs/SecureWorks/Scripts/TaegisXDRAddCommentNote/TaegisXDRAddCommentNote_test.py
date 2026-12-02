@@ -1,19 +1,5 @@
 import demistomock as demisto
-from TaegisXDRAddCommentNote import _current_user, _format_comment, _is_truthy, main
-
-
-def test_is_truthy_true_values():
-    assert _is_truthy(True) is True
-    assert _is_truthy("true") is True
-    assert _is_truthy("Yes") is True
-    assert _is_truthy("1") is True
-
-
-def test_is_truthy_false_values():
-    assert _is_truthy(False) is False
-    assert _is_truthy("no") is False
-    assert _is_truthy("") is False
-    assert _is_truthy(None) is False
+from TaegisXDRAddCommentNote import _current_user, _format_comment, main
 
 
 def test_format_comment_with_user():
@@ -77,7 +63,7 @@ def test_main_assign_success(mocker):
     mocker.patch.object(demisto, "args", return_value={"note": "note text", "assign_case_to_sophos": "Yes"})
     mocker.patch.object(demisto, "callingContext", {})
     mocker.patch.object(demisto, "incident", return_value={"dbotMirrorId": "inv-123"})
-    execute_command_mock = mocker.patch.object(demisto, "executeCommand")
+    execute_command_mock = mocker.patch.object(demisto, "executeCommand", return_value=[{"Type": 1, "Contents": "ok"}])
     return_results_mock = mocker.patch("TaegisXDRAddCommentNote.return_results")
 
     main()
@@ -94,7 +80,11 @@ def test_main_assign_failure(mocker):
     mocker.patch.object(demisto, "args", return_value={"note": "note text", "assign_case_to_sophos": "Yes"})
     mocker.patch.object(demisto, "callingContext", {})
     mocker.patch.object(demisto, "incident", return_value={"dbotMirrorId": "inv-123"})
-    mocker.patch.object(demisto, "executeCommand", side_effect=Exception("boom"))
+    mocker.patch.object(
+        demisto,
+        "executeCommand",
+        return_value=[{"Type": 4, "ContentsFormat": "text", "Contents": "boom"}],
+    )
     return_results_mock = mocker.patch("TaegisXDRAddCommentNote.return_results")
 
     main()

@@ -1384,7 +1384,7 @@ def fetch_incidents(
         # Build incident data
         incident_data = {
             "name": incident_name,
-            "occured": created_date,
+            "occurred": created_date,
             "dbotMirrorId": incident["id"],
             "rawJSON": json.dumps(raw_payload),
         }
@@ -1498,7 +1498,7 @@ def fetch_incidents(
         demisto.setLastRun({"start_time": last_run_value, "known_mirror_ids": known_mirror_ids_list})
         demisto.debug(f"Setting New Last Run Time: {last_run_value}, known_mirror_ids count: {len(known_mirror_ids_list)}")
     else:
-        last_run = str(now) if not incidents else incidents[-1]["occured"]
+        last_run = str(now) if not incidents else incidents[-1]["occurred"]
         demisto.debug(f"Setting New Last Run Time: {last_run}")
         demisto.setLastRun({"start_time": last_run})
 

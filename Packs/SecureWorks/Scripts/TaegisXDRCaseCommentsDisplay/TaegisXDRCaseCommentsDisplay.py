@@ -66,7 +66,7 @@ def _meta_for(tags, wanted):
     return UNKNOWN_META
 
 
-def _clean_timestamp(created):
+def _clean_timestamp(created: Any) -> str:
     """Render an ISO8601 created stamp as 'YYYY-MM-DD HH:MM:SS UTC' without tz guessing."""
     if not created:
         return ""
@@ -140,8 +140,7 @@ def _render(entries, wanted):
 
 def main():
     args = demisto.args()
-    tags_csv = (args.get("tags") or DEFAULT_TAGS).strip() or DEFAULT_TAGS
-    wanted = [t.strip() for t in tags_csv.split(",") if t.strip()]
+    wanted = argToList(args.get("tags") or DEFAULT_TAGS)
     debug = _is_truthy(args.get("debug"))
 
     entries = _fetch_entries()

@@ -1,6 +1,4 @@
-## Secureworks Taegis XDR Help
-
-This integration connects Cortex XSOAR to the Secureworks Taegis XDR platform for case ingestion, bi-directional mirroring, assignee/status management, and threat investigation.
+## Secureworks Taegis XDR
 
 ### Authentication
 
@@ -21,9 +19,9 @@ Two different roles are involved, and it is worth keeping them apart:
 - Isolate an asset with ***taegis-isolate-asset***, covered by the **Able to trigger remediation response actions** permission.
 - Execute an existing Taegis XDR Automation with ***taegis-execute-playbook***, covered by the **Able to execute a Playbook Instance** permission.
 
-There is one operational prerequisite worth knowing before you rely on ***taegis-execute-playbook***. Tenant Analyst can *execute* a Playbook Instance but cannot *create* one, and it cannot execute a Playbook definition directly. This integration calls the `executePlaybookInstance` mutation, so it needs the Automation to already exist as a configured Playbook Instance in Taegis. Have a Tenant Admin create and configure the Automation once; afterwards an Analyst-scoped credential can trigger it from Cortex XSOAR indefinitely. Pass that Playbook Instance ID — not a Playbook ID — as the command's `id` argument.
+There is one operational prerequisite worth knowing before you rely on ***taegis-execute-playbook***. Tenant Analyst can *execute* a Playbook Instance but cannot *create* one, and it cannot execute a Playbook definition directly. This integration calls the `executePlaybookInstance` mutation, so it needs the Automation to already exist as a configured Playbook Instance in Taegis. Have a Tenant Admin create and configure the Automation once; afterwards an Analyst-scoped credential can trigger it from Cortex indefinitely. Pass that Playbook Instance ID — not a Playbook ID — as the command's `id` argument.
 
-Use Tenant Admin only if you also want Cortex XSOAR to create or modify Automations, which this integration does not do. Grant the credential access only to the tenants this Cortex XSOAR instance is meant to act against.
+Use Tenant Admin only if you also want Cortex to create or modify Automations, which this integration does not do. Grant the credential access only to the tenants this Cortex instance is meant to act against.
 
 Some Taegis operations require **privileged** client credentials rather than standard ones. If a command returns an authorization error while the rest of the integration works, see [Create Privileged Client Credentials](https://docs.taegis.secureworks.com/apis/api_authenticate/#create-privileged-client-credentials-optional) and re-create the credential as privileged.
 

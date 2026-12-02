@@ -7,6 +7,9 @@ when incidents are fetched. Falls back to @customer and @secureworks when
 the data is not present (e.g. incident created manually or before this feature).
 """
 
+import base64
+import json
+
 import demistomock as demisto
 from CommonServerPython import *
 
@@ -15,7 +18,7 @@ FIELD_KEY = "taegisxdrassigneeoptionsdata"
 _STRING_TYPES = (str,)
 
 
-def _get_raw(d):
+def _get_raw(d: Any) -> Any:
     """Get options data from dict (taegisxdrassigneeoptionsdata)."""
     if not isinstance(d, dict):
         return None
@@ -28,8 +31,6 @@ def _decode_options_data(raw):
         return raw
     s = raw.strip() if isinstance(raw, _STRING_TYPES) else raw
     if isinstance(s, _STRING_TYPES) and s.startswith("taegis_users:"):
-        import base64
-
         try:
             b = base64.b64decode(s[len("taegis_users:") :])
             return b.decode("utf-8") if isinstance(b, bytes) else b
@@ -55,8 +56,6 @@ def main():
             if not raw and isinstance(incident.get("customFields"), dict):
                 raw = _get_raw(incident.get("customFields"))
         if raw is not None:
-            import json
-
             raw = _decode_options_data(raw)
             if raw and (isinstance(raw, _STRING_TYPES) and raw.strip()):
                 try:
@@ -76,12 +75,12 @@ def main():
                         break
             if raw_json and isinstance(raw_json, _STRING_TYPES) and raw_json.strip():
                 try:
-                    parsed = __import__("json").loads(raw_json)
+                    parsed = json.loads(raw_json)
                     if isinstance(parsed, dict):
                         raw = parsed.get(FIELD_KEY)
                         raw = _decode_options_data(raw) if raw else raw
                         if isinstance(raw, _STRING_TYPES) and raw.strip():
-                            data = __import__("json").loads(raw)
+                            data = json.loads(raw)
                         elif isinstance(raw, dict):
                             data = raw
                         else:

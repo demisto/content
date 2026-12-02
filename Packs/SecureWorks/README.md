@@ -2,13 +2,19 @@
 
 Taegis XDR is a cloud-native security solution that combines the power of human intellect with security analytics to unify detection and response across cloud, network, and endpoint environments for improved security operations and outcomes.
 
-# What does this pack do?
+## What does this pack do?
 
 - Ingest Taegis XDR cases as Cortex XSOAR incidents with full field mapping
 - Mirror status, assignee, and comment changes bi-directionally between Cortex XSOAR and Taegis XDR
 - View Taegis security event alerts
 - View, create, and update Taegis Investigations
 - View, create, and update CTP health and security tickets
+- **Case ingestion** - Fetches Taegis XDR cases as Cortex XSOAR incidents with full field mapping.
+- **Bi-directional mirroring** - Status changes, assignee updates, and comments sync between Cortex XSOAR and Taegis XDR in both directions.
+- **Assignee management** - Update case assignees directly from the Cortex XSOAR incident layout using a dynamic user picker populated from Taegis XDR.
+- **Comment sync** - Add comments from the Cortex XSOAR War Room that automatically mirror to Taegis XDR case comments. Comments are attributed to their author and displayed newest-first in the case layout.
+- **Investigation enrichment** - Retrieve detections, entities, and key findings associated with a case.
+- **Archive on close** - Optionally archive Taegis XDR cases when closing the Cortex XSOAR incident.
 
 ## Integrations in this pack
 
@@ -27,7 +33,7 @@ Taegis XDR is a cloud-native security solution that combines the power of human 
 |---|---|---|
 | **Integration** | Taegis XDR v3 | Core integration for Taegis XDR case management, fetching, and bi-directional mirroring. |
 | **Incident Type** | Taegis XDR - Case | Custom incident type for ingested Taegis XDR cases. |
-| **Incident Fields** | 15 custom fields | Case status, assignee, detections, entities, key findings, close reason, and more. |
+| **Incident Fields** | 16 custom fields | Case status, assignee, detections, entities, key findings, close reason, and more. |
 | **Classifiers** | Ingestion classifier + incoming/outgoing mappers | Routes Taegis cases to the correct incident type and maps fields in both directions. |
 | **Layout** | Taegis XDR Case | Custom layout with tabs, close form (including archive-on-close), and action buttons. |
 | **Scripts** | TaegisXDRAddCommentNote | Adds a War Room note that mirrors to Taegis XDR as a comment, attributed to the Cortex XSOAR user who added it. |
@@ -43,15 +49,6 @@ Taegis XDR is a cloud-native security solution that combines the power of human 
 - A Secureworks Taegis XDR tenant with API access enabled.
 - A Taegis XDR API client ID and client secret, assigned the **Tenant Analyst** role. Tenant Analyst is the least-privilege role that covers every command in this integration, including asset isolation and executing an existing Taegis XDR Automation. See the [Taegis XDR API documentation](https://docs.taegis.secureworks.com/apis/api_authenticate/) for credential generation and region-specific base URLs.
 - Any Taegis XDR Automation you intend to run from Cortex XSOAR must already exist as a configured Playbook Instance. Tenant Analyst can execute one but cannot create one, so a Tenant Admin needs to set it up first.
-
-## Key Capabilities
-
-- **Case ingestion** - Fetches Taegis XDR cases as Cortex XSOAR incidents with full field mapping.
-- **Bi-directional mirroring** - Status changes, assignee updates, and comments sync between Cortex XSOAR and Taegis XDR in both directions.
-- **Assignee management** - Update case assignees directly from the Cortex XSOAR incident layout using a dynamic user picker populated from Taegis XDR.
-- **Comment sync** - Add comments from the Cortex XSOAR War Room that automatically mirror to Taegis XDR case comments. Comments are attributed to their author and displayed newest-first in the case layout.
-- **Investigation enrichment** - Retrieve detections, entities, and key findings associated with a case.
-- **Archive on close** - Optionally archive Taegis XDR cases when closing the Cortex XSOAR incident.
 
 ## Triage Workflow
 

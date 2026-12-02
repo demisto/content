@@ -76,6 +76,10 @@ def main():
         )
         return
 
+    if is_error(result):
+        return_results(result)
+        return
+
     # Set requested fields to placeholders so the user isn't confused with read-only Assignee/Status
     try:
         demisto.executeCommand(
