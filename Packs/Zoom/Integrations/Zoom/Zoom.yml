@@ -48,7 +48,7 @@ configuration:
   hiddenusername: true
   required: false
   displaypassword: Verification Token(Team Chat App)
-  additionalinfo: Token to verify the messages from Zoom.
+  additionalinfo: "The token to verify the messages from Zoom. Required when using the 'Default Header Provided by Zoom' authentication header option and no Secret Token is configured; otherwise incoming Zoom requests are rejected."
   section: Connect
 - display: Long running instance
   name: longRunning
@@ -1303,7 +1303,7 @@ script:
   runonce: false
   longRunning: true
   longRunningPort: true
-  dockerimage: demisto/fastapi:0.162.0.14169403
+  dockerimage: demisto/fastapi:0.163.1.14846051
   script: "-"
   subtype: python3
   type: python

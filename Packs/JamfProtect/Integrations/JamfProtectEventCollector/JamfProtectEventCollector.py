@@ -6,7 +6,7 @@ from CommonServerUserPython import *
 VENDOR = "Jamf"
 PRODUCT = "Protect"
 ASSETS_PRODUCT = "protect_computers"
-ALERT_PAGE_SIZE = 200
+ALERT_PAGE_SIZE = 100  # Jamf Protect API rejects listAlerts pageSize > 100
 AUDIT_PAGE_SIZE = 5000
 COMPUTER_PAGE_SIZE = 100
 DEFAULT_MAX_FETCH_ALERT = 1000
