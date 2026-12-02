@@ -431,3 +431,18 @@ def test_add_fields_to_events_with_computer_events():
     assert updated_events[0]["source_log_type"] == "computers"
     assert "_time" not in updated_events[1]
     assert updated_events[1]["source_log_type"] == "computers"
+
+
+def test_get_data_alert_page_size_within_api_limit(client, mocker: MockerFixture):
+    """
+    Given: A mock JamfProtect client.
+    When: Calling get_data for the "alert" event type.
+    Then: Ensure the listAlerts page_size sent to the API does not exceed the Jamf Protect API maximum of 100.
+    """
+    graphql_mock = mocker.patch.object(client, "graphql", return_value={})
+
+    client.get_data("alert", args={"created": MOCK_TIME_UTC_NOW})
+
+    variables = graphql_mock.call_args.args[1]
+    assert variables["page_size"] == 100
+    assert variables["created"] == MOCK_TIME_UTC_NOW
