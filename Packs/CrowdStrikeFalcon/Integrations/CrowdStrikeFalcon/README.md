@@ -43,6 +43,7 @@ The CrowdStrike Falcon OAuth 2 API (formerly the Falcon Firehose API), enables f
 | Spotlight vulnerabilities lookback (days) | The number of days to look back for Spotlight vulnerabilities. Only vulnerabilities updated within this window are fetched.<br/>Default and maximum are 100 days; a higher value is capped at 100.<br/>Lower this value for very large tenants: it is the most direct way to reduce the size of a fetch cycle, and therefore its duration and memory use. | False |
 | Trust any certificate (not secure) |  | False |
 | Use system proxy settings |  | False |
+| Member CID (Flight Control child CID) | For CrowdStrike Flight Control \(multi-CID\) environments. When the API client belongs to a parent CID, enter the child CID \(32-character CID without the checksum\) to authenticate against it. Leave empty to use the CID the API client belongs to. Can be overridden per command with the member_cid argument. | False |
 
 ### Required API client scope
 
@@ -175,6 +176,7 @@ Searches for a device that matches the query.
 | platform_name | The platform name of the device. Possible values are: Windows, Mac, Linux. | Optional |
 | site_name | The site name of the device. | Optional |
 | sort | The property to sort by (e.g., status.desc or hostname.asc). | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -282,6 +284,7 @@ Search for details of specific detections, either using a filter query, or by pr
 | ids | A comma-separated list of IDs of the detections to search. If provided, will override other arguments. | Optional |
 | filter | Filter detections using a query in Falcon Query Language (FQL).<br/>For example, filter="device.hostname:'CS-SE-TG-W7-01'"<br/>For a full list of valid filter options, see: <https://falcon.crowdstrike.com/support/documentation/2/query-api-reference#detectionsearch>. Default is product:'epp'+type:'ldt'. | Optional |
 | extended_data | Whether to get additional data such as device and behaviors processed. Possible values are: Yes, No. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -437,6 +440,7 @@ Resolves and updates a detection using the provided arguments. At least one opti
 | show_in_ui | If true, displays the detection in the UI. Possible values are: true, false. | Optional |
 | username | Username to assign the detections to. (This is usually the user's email address, but may vary based on your configuration). username and assigned_to_uuid are mutually exclusive. | Optional |
 | tag | The tag to add to the detection, supported only for API V3. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -456,6 +460,7 @@ Contains containment for a specified host. When contained, a host can only commu
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of host agent IDs (AID) of the host to contain. Get an agent ID from a detection. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -476,6 +481,7 @@ Lifts containment on the host, which returns its network communications to norma
 | --- | --- | --- |
 | ids | A comma-separated list of host agent IDs (AIDs) of the hosts to contain. Get an agent ID from a detection. | Required |
 | lift_filesystem_containment_all | Whether to lift filesystem containment instead of network containment. When set to true, uses the lift_filesystem_containment_all action to remove filesystem containment from the specified hosts. Possible values are: true, false. Default is false. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -510,6 +516,7 @@ Sends commands to hosts.
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. Default is 180. | Optional |
 | target | The target to run the command for. Possible values are: batch, single. Default is batch. | Optional |
 | batch_id | A batch ID to execute the command on. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -577,6 +584,7 @@ Uploads a script to Falcon CrowdStrike.
 | name | The script name to upload. | Required |
 | permission_type | The permission type for the custom script. Possible values are: "private", which is used only by the user who uploaded it, "group", which is used by all RTR Admins, and "public", which is used by all active-responders and RTR admins. Possible values are: private, group, public. Default is private. | Optional |
 | content | The content of the PowerShell script. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -608,6 +616,7 @@ Uploads a file to the CrowdStrike cloud. (Can be used for the RTR 'put' command)
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | entry_id | The file entry ID to upload. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -640,6 +649,7 @@ Deletes a file based on the provided ID or name. Can delete only one file at a t
 | --- | --- | --- |
 | file_id | The ID of the file to delete. Either this argument or file_name is required. When both are specified, file_id takes precedence. | Optional |
 | file_name | The name of the file to delete. Either this argument or file_id is required. When both are specified, file_id takes precedence. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -671,6 +681,7 @@ Returns files based on the provided IDs. These files are used for the RTR 'put' 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | file_id | A comma-separated list of file IDs to get. The list of file IDs can be retrieved by running the 'cs-falcon-list-files' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -737,6 +748,7 @@ Returns a list of put-file IDs that are available for the user in the 'put' comm
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -806,6 +818,7 @@ Returns custom scripts based on the provided ID. Used for the RTR 'runscript' co
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | script_id | A comma-separated list of script IDs to return. The script IDs can be retrieved by running the 'cs-falcon-list-scripts' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -876,6 +889,7 @@ Deletes a custom-script based on the provided ID. Can delete only one script at 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | script_id | The script ID to delete. The script IDs can be retrieved by running the 'cs-falcon-list-scripts' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -906,6 +920,7 @@ Returns a list of custom script IDs that are available for the user in the 'runs
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -981,6 +996,7 @@ Runs a script on the agent host.
 | command_line | The command-line arguments passed to the executed script. Use with the argument `script_name` only. | Optional |
 | timeout | Timeout for how long to wait for the request in seconds. Maximum is 600 (10 minutes). Default is 30. | Optional |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1041,6 +1057,7 @@ Batch executes 'get' command across hosts to retrieve files.
 | optional_hosts | A comma-separated list of a subset of hosts on which to run the command. | Optional |
 | timeout | The number of seconds to wait for the request before it times out. In ISO time format. For example: 2019-10-17T13:41:48.487520845Z. | Optional |
 | timeout_duration | The amount of time to wait for the request before it times out. In duration syntax. For example, 10s. Valid units are: ns, us, ms, s, m, h. Maximum value is 10 minutes. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1104,6 +1121,7 @@ Retrieves the status of the specified batch 'get' command.
 | request_ids | A comma-separated list of IDs of the command requested. | Required |
 | timeout | The number of seconds to wait for the request before it times out. In ISO time format. For example: 2019-10-17T13:41:48.487520845Z. | Optional |
 | timeout_duration | The amount of time to wait for the request before it times out. In duration syntax. For example, 10s. Valid units are: ns, us, ms, s, m, h. Maximum value is 10 minutes. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1173,6 +1191,7 @@ Gets the status of a command executed on a host.
 | request_id | The ID of the command requested. | Required |
 | sequence_id | The sequence ID in chunk requests. | Optional |
 | scope | The scope to run the command for. Possible values are: read, write, admin. Default is read. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1234,6 +1253,7 @@ Gets the RTR extracted file contents for the specified session and SHA256 hash.
 | host_id | The host agent ID. | Required |
 | sha256 | The SHA256 hash of the file. | Required |
 | filename | The filename to use for the archive name and the file within the archive. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1262,6 +1282,7 @@ Gets a list of files for the specified RTR session on a host.
 | --- | --- | --- |
 | host_id | The ID of the host agent that lists files in the session. | Required |
 | session_id | The ID of the existing session with the agent. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1337,6 +1358,7 @@ Refresh a session timeout on a single host.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | host_id | The ID of the host to extend the session for. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1375,6 +1397,7 @@ Returns a list of your uploaded IOCs that match the search criteria.
 | sort | The order the results are returned in. Possible values are: type.asc, type.desc, value.asc, value.desc, policy.asc, policy.desc, share_level.asc, share_level.desc, expiration_timestamp.asc, expiration_timestamp.desc. | Optional |
 | offset | The offset to begin the list from. For example, start from the 10th record and return the list. | Optional |
 | next_page_token | A pagination token used with the limit parameter to manage pagination of results. Matching the 'after' parameter in the API. Use instead of offset. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1469,6 +1492,7 @@ Gets the full definition of one or more indicators that you are watching.
 | type | The IOC type to retrieve. Either ioc_id or ioc_type and value must be provided. Possible values are: sha256, sha1, md5, domain, ipv4, ipv6. | Optional |
 | value | The string representation of the indicator. Either ioc_id or ioc_type and value must be provided. | Optional |
 | ioc_id | The ID of the IOC to get. The ID of the IOC can be retrieved by running the 'cs-falcon-search-custom-iocs' command. Either ioc_id or ioc_type and value must be provided. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1556,6 +1580,7 @@ Uploads an indicator for CrowdStrike to monitor.
 | tags | A comma-separated list of tags to apply to the indicator. | Optional |
 | file_name | Name of the file for file indicators. Applies to hashes only. A common filename, or a filename in your environment. Filenames can be helpful for identifying hashes or filtering IOCs. | Optional |
 | mobile_action | The action to take on mobile devices when a host observes the custom IOC.<br/>Note: To use this argument, a mobile platform (android or ios) must be included in the platforms argument.<br/>- no_action: The indicator is saved for future use, but no action is taken (no severity required).<br/>- allow: The indicator is allowed and not detected (severity does not apply and should not be provided).<br/>- detect: The connection is allowed and a detection is generated.<br/>- prevent: The indicator is blocked and shown as a detection. Possible values are: no_action, allow, detect, prevent. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1635,6 +1660,7 @@ Updates an indicator for CrowdStrike to monitor.
 | description | A meaningful description of the indicator. Limited to 200 characters. | Optional |
 | file_name | Name of the file for file indicators. Applies to hashes only. A common filename, or a filename in your environment. Filenames can be helpful for identifying hashes or filtering IOCs. | Optional |
 | mobile_action | The action to take on mobile devices when a host observes the custom IOC.<br/>Note: To use this argument, a mobile platform (android or ios) must be included in the platforms argument.<br/>- no_action: The indicator is saved for future use, but no action is taken (no severity required).<br/>- allow: The indicator is allowed and not detected (severity does not apply and should not be provided).<br/>- detect: The connection is allowed and a detection is generated.<br/>- prevent: The indicator is blocked and shown as a detection. Possible values are: no_action, allow, detect, prevent. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1703,6 +1729,7 @@ Deletes a monitored indicator.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ioc_id | The ID of the IOC to delete. The ID of the IOC can be retrieved by running the 'cs-falcon-search-custom-iocs' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1733,6 +1760,7 @@ If no devices have observed an indicator, the command returns a *DeviceCount* of
 | --- | --- | --- |
 | type | The IOC type. Applies to all the provided values. Possible values are: sha256, sha1, md5, domain, ipv4, ipv6. | Required |
 | value | A comma-separated list of string representations of indicators. All values must be of the type given in the type argument. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1783,6 +1811,7 @@ Get processes associated with a given IOC.
 | type | The IOC type. Possible values are: sha256, sha1, md5, domain, ipv4, ipv6. | Required |
 | value | The string representation of the indicator. | Required |
 | device_id | The device ID to check against. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1840,6 +1869,7 @@ Retrieves the details of a process, according to the process ID that is running 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of process IDs. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1904,6 +1934,7 @@ When more than one value is provided, a separate result is returned for each val
 | --- | --- | --- |
 | type | The type of indicator. Applies to all the provided values. Possible values are: domain, ipv4, ipv6, md5, sha1, sha256. | Required |
 | value | A comma-separated list of string representations of indicators. All values must be of the type given in the type argument. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -1951,6 +1982,7 @@ Lists detection summaries.
 | --- | --- | --- |
 | fetch_query | The query used to filter the results. | Optional |
 | ids | A comma-separated list of detection IDs. For example, ldt:1234:1234,ldt:5678:5678. If you use this argument, the fetch_query argument will be ignored. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2176,6 +2208,7 @@ Returns information about an endpoint. Does not support regex.
 | id | The endpoint ID. | Optional |
 | ip | The endpoint IP address. | Optional |
 | hostname | The endpoint hostname. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2238,6 +2271,7 @@ Create a host group.
 | group_type | The group type of the group. Possible values are: static, dynamic. | Required |
 | description | The description of the host. | Optional |
 | assignment_rule | The assignment rule. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2299,6 +2333,7 @@ List the available host groups.
 | filter | The query by which to filter the devices that belong to the host group. | Optional |
 | offset | Page offset. | Optional |
 | limit | Maximum number of results on a page. Default is 50. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2878,6 +2913,7 @@ Deletes the requested host groups.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | host_group_id | A comma-separated list of the IDs of the host groups to be deleted. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2909,6 +2945,7 @@ Updates a host group.
 | name | The name of the host group. | Optional |
 | description | The description of the host group. | Optional |
 | assignment_rule | The assignment rule. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -2973,6 +3010,7 @@ Gets the list of host group members.
 | offset | Page offset. | Optional |
 | limit | The maximum number of results on a page. Default is 50. | Optional |
 | sort | The property to sort by (e.g., status.desc or hostname.asc). | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3081,6 +3119,7 @@ Add host group members.
 | --- | --- | --- |
 | host_group_id | The ID of the host group. | Required |
 | host_ids | A comma-separated list of host agent IDs to run commands. The list of host agent IDs can be retrieved by running the 'cs-falcon-search-device' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3142,6 +3181,7 @@ Remove host group members.
 | --- | --- | --- |
 | host_group_id | The ID of the host group. | Required |
 | host_ids | A comma-separated list of host agent IDs to run commands. The list of host agent IDs can be retrieved by running the 'cs-falcon-search-device' command. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3203,6 +3243,7 @@ Uploads a batch of indicators.
 | --- | --- | --- |
 | multiple_indicators_json | A JSON object with a list of CrowdStrike Falcon indicators to upload. | Required |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. Default is 180. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3279,6 +3320,7 @@ Execute an active responder kill command on a single host.
 | process_ids | A comma-separated list of process IDs to kill. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3344,6 +3386,7 @@ Batch executes an RTR active-responder remove file across the hosts mapped to th
 | os | The operating system of the hosts given. Since the remove command is different in each operating system, you can choose only one operating system. Possible values are: Windows, Linux, Mac. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3395,6 +3438,7 @@ Executes an RTR active-responder ps command to get a list of active processes ac
 | host_id | The host ID to get the processes list from. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3456,6 +3500,7 @@ Executes an RTR active-responder netstat command to get a list of network status
 | host_id | The host ID to get the network status and protocol statistics list from. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3518,6 +3563,7 @@ Executes an RTR active-responder read registry keys command across the given hos
 | registry_keys | A comma-separated list of the registry keys, sub-keys, or value to get. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3586,6 +3632,7 @@ Executes an RTR active-responder netstat command to get a list of scheduled task
 | host_ids | A comma-separated list of the hosts IDs to get the list of scheduled tasks from. | Required |
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3651,6 +3698,7 @@ Gets the RTR extracted file contents for the specified file path.
 | queue_offline | Whether the command will run against an offline-queued session and be queued for execution when the host comes online. | Optional |
 | timeout | The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs. | Optional |
 | polling_timeout | Timeout for polling. Default is 600 seconds. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3768,6 +3816,7 @@ Retrieve vulnerability details according to the selected filter. Each request re
 | --- | --- | --- |
 | cve_id | Deprecated. Use cve instead. | Optional |
 | cve | Unique identifier for a vulnerability as cataloged in the National Vulnerability Database (NVD). This filter supports multiple values and negation. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3805,6 +3854,7 @@ Create an ML exclusion.
 | excluded_from | A comma-separated list from where to exclude the exclusion. Possible values are: blocking, extraction. | Required |
 | comment | Comment describing why the exclusions were created. | Optional |
 | groups | A comma-separated list of group ID(s) impacted by the exclusion OR all if empty. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3895,6 +3945,7 @@ Updates an ML exclusion. At least one argument is required in addition to the id
 | value | Value to match for the exclusion (the exclusion pattern). | Optional |
 | comment | Comment describing why the exclusions were created. | Optional |
 | groups | A comma-separated list of group ID(s) impacted by the exclusion. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -3983,6 +4034,7 @@ Delete the ML exclusions by ID.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of exclusion IDs to delete. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4015,6 +4067,7 @@ Get a list of ML exclusions by specifying their IDs, value, or a specific filter
 | limit | The maximum number of records to return. [1-500]. Applies only if the ids argument is not supplied. | Optional |
 | offset | The offset to start retrieving records from. Applies only if the ids argument is not supplied. | Optional |
 | sort | How to sort the retrieved exclusions. Possible values are: applied_globally.asc, applied_globally.desc, created_by.asc, created_by.desc, created_on.asc, created_on.desc, last_modified.asc, last_modified.desc, modified_by.asc, modified_by.desc, value.asc, value.desc. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4110,6 +4163,7 @@ Create an IOA exclusion.
 | description | Exclusion description. | Optional |
 | detection_json | JSON formatted detection template. | Optional |
 | groups | A comma-separated list of group ID(s) impacted by the exclusion OR all if empty. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4210,6 +4264,7 @@ Updates an IOA exclusion. At least one argument is required in addition to the i
 | description | Exclusion description. | Optional |
 | detection_json | JSON formatted detection template. | Optional |
 | groups | A comma-separated list of group ID(s) impacted by the exclusion. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4301,6 +4356,7 @@ Delete the IOA exclusions by ID.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of exclusion IDs to delete. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4332,6 +4388,7 @@ Get a list of IOA exclusions by specifying their IDs or a filter.
 | ids | A comma-separated list of exclusion IDs to retrieve. The IDs overwrite the filter and name. | Optional |
 | limit | The limit of how many exclusions to retrieve. Default is 50. Applies only if the ids argument is not supplied. | Optional |
 | offset | The offset of how many exclusions to skip. Default is 0. Applies only if the ids argument is not supplied. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4419,6 +4476,7 @@ Get quarantine file metadata by specified IDs or filter.
 | username | A comma-separated list of the usernames of the files to retrieve. | Optional |
 | limit | Maximum number of IDs to return. Max 5000. Default 50. | Optional |
 | offset | Starting index of the overall result set from which to return IDs. Default 0. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4502,6 +4560,7 @@ Apply action to quarantined files by file IDs or filter.
 | state | Update files based on the state. | Optional |
 | hostname | A comma-separated list of quarantined file hostnames to update. | Optional |
 | username | A comma-separated list of quarantined file usernames to update. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4537,6 +4596,7 @@ Retrieve ODS scan details.
 | scan_completed_on | UTC-format of the scan completion time to filter by. | Optional |
 | offset | Starting index of overall result set from which to return IDs. | Optional |
 | limit | Maximum number of resources to return. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4756,6 +4816,7 @@ Retrieve ODS scheduled scan details.
 | deleted | Deleted scans only. | Optional |
 | offset | Starting index of overall result set from which to return IDs. | Optional |
 | limit | Maximum number of resources to return. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -4908,6 +4969,7 @@ Retrieve ODS scan host details.
 | completed_on | UTC-format of scan completion time to filter by. | Optional |
 | offset | Starting index of the overall result set from which to return IDs. | Optional |
 | limit | Maximum number of resources to return. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5004,6 +5066,7 @@ Retrieve ODS malicious file details.
 | hash | Comma-separated list of hashes to filter by. | Optional |
 | offset | Starting index of the overall result set from which to return IDs. | Optional |
 | limit | Maximum number of resources to return. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5063,6 +5126,7 @@ Create an ODS scan and wait for the results.
 | cloud_pup_adware_level_detection | Potentially unwanted programs (PUPs) adware detection level. Possible values are 0–4 (0 = Disabled). If not specified, CrowdStrike applies the default behavior (Disabled). Possible values are: 0, 1, 2, 3, 4. | Optional |
 | cloud_pup_adware_level_prevention | Potentially unwanted programs (PUPs) adware prevention level. Possible values are 0–4 (0 = Disabled). If not specified, CrowdStrike applies the default behavior (Disabled). Possible values are: 0, 1, 2, 3, 4. | Optional |
 | polling | Whether to use polling to wait for the scan result. If set to false, the command will only create the scan and return immediately without waiting for results. Possible values are: true, false. Default is true. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5214,6 +5278,7 @@ Create an ODS scheduled scan.
 | schedule_interval | The schedule interval. Possible values are: Never, Daily, Weekly, Every other week, Every four weeks, Monthly. | Required |
 | cloud_pup_adware_level_detection | Potentially unwanted programs (PUPs) adware detection level. Possible values are 0–4 (0 = Disabled). If not specified, CrowdStrike applies the default behavior (Disabled). Possible values are: 0, 1, 2, 3, 4. | Optional |
 | cloud_pup_adware_level_prevention | Potentially unwanted programs (PUPs) adware prevention level. Possible values are 0–4 (0 = Disabled). If not specified, CrowdStrike applies the default behavior (Disabled). Possible values are: 0, 1, 2, 3, 4. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5363,6 +5428,7 @@ Delete ODS scheduled scans.
 | --- | --- | --- |
 | ids | Comma-separated list of scheduled scan IDs to delete. | Optional |
 | filter | Valid CS-Falcon-FQL filter to delete scans by. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5407,6 +5473,7 @@ List identity entities.
 | page_size | The maximum number of items to fetch per page. The maximum value allowed is 1000. Default is 50. | Optional |
 | page | The page number. Default is 1. | Optional |
 | limit | The maximum number of identity entities to list. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5437,6 +5504,7 @@ Given a CSV list of policy IDs, returns detailed policy information.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | policy_ids | Comma-separated list of policy IDs to look for. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5617,6 +5685,7 @@ Returns information about current policy settings.
 | cloud_platform | The cloud provider. Possible values are: aws, gcp, azure. Default is aws. | Optional |
 | service | Service type to filter by. | Optional |
 | limit | The maximum number of entities to list. Default is 50. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5825,6 +5894,7 @@ Updates a policy setting. Can be used to override policy severity or to disable 
 | regions | A comma-separated list of regions where this policy is enforced. | Optional |
 | severity | Policy severity value. Possible values are: critical, high, medium, informational. | Optional |
 | tag_excluded | Tag exclusion flag. Possible values are: false, true. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5861,6 +5931,7 @@ Perform actions on identity detection alerts.
 | update_status | Update the status of the alert to the specified value. Possible values are: new, in_progress, closed, reopened. | Optional |
 | unassign | Whether to unassign any assigned users to the specified detections. Possible values are: false, true. | Optional |
 | show_in_ui | If true, displays the detection in the UI. Possible values are: false, true. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5889,6 +5960,7 @@ Perform actions on mobile detection alerts.
 | update_status | Update the status of the alert to the specified value. Possible values are: new, in_progress, closed, reopened. | Optional |
 | unassign | Whether to unassign any assigned users to the specified detections. Possible values are: false, true. | Optional |
 | show_in_ui | If true, displays the detection in the UI. Possible values are: false, true. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5911,6 +5983,7 @@ List users.
 | filter | The filter expression that should be used to limit the results. FQL syntax. Available values: assigned_cids, cid, first_name, last_name, name, uid. Example: "first_name:'John'". | Optional |
 | offset | The integer offset to start retrieving records from. | Optional |
 | limit | The maximum number of records to return. Default is 50. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -5938,6 +6011,7 @@ Get IOA Rules.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | rule_ids | A comma-separated list of rule IDs to get IOA rules for. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6022,6 +6096,7 @@ Retrieve vulnerability details according to the selected filter. Each request re
 | display_host_info | Whether to return host information type of data for each vulnerability entity. Possible values are: True, False. Default is False. | Optional |
 | limit | The maximum number of items to return (1-2500). Use `next_token` to retrieve additional pages. Default is 50. | Optional |
 | next_token | Pagination cursor from a previous run's `CrowdStrike.VulnerabilityNextToken` output. Provide this value to fetch the next page of vulnerabilities. Expires in 120 seconds. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6157,6 +6232,7 @@ Retrieve vulnerability details for a specific ID and host. Supported with the Cr
 | --- | --- | --- |
 | limit | Maximum number of items to return (1-5000). Default is 50. | Optional |
 | cve_ids | Unique identifier for a vulnerability as cataloged in the National Vulnerability Database (NVD). This filter supports multiple values and negation. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6264,6 +6340,7 @@ Returns a list of CNAPP alerts. Used for debugging fetch-assets.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | filter | The filter to use for the query. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6355,6 +6432,7 @@ Lists case summaries.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of case IDs. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6385,6 +6463,7 @@ Adds tags to the specified case.
 | --- | --- | --- |
 | tags | A comma-separated list of tags. | Required |
 | id | The ID of the case the tags will be added to. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6404,6 +6483,7 @@ Get evidence for a specific case.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | id | The ID of the case to retrieve evidence for. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6434,6 +6514,7 @@ Resolves or updates a case.
 | severity | The new case severity rating (10-100). | Optional |
 | template_id | The unique ID of the template to apply to the case. | Optional |
 | name | The new name for the case. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6454,6 +6535,7 @@ Deletes a tag from the specified case.
 | --- | --- | --- |
 | id | The ID of the case the tags will be deleted from. | Required |
 | tag | The tag to delete. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6486,6 +6568,7 @@ Search NGSIEM historical events. Requires NGSIEM scope with read and write permi
 | limit | Maximum number of events to return. Ignored when around_number_events_before or around_number_events_after parameters are specified. Default is 50. | Optional |
 | interval_in_seconds | Interval between polling attempts in seconds. To prevent search timeouts, set this value within the 60–90 second range. Default is 60. | Optional |
 | timeout_in_seconds | Timeout for polling in seconds. Default is 600. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6553,6 +6636,7 @@ Lists workflow definitions from CrowdStrike Falcon.
 | offset | The offset to start retrieving records from. Default is 0. | Optional |
 | limit | The maximum number of records to return. Max is 500. Default is 50. | Optional |
 | sort | A comma-separated list of properties to sort by in the format property.direction (for example  name.desc, time.asc, created_at.desc). | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6581,6 +6665,7 @@ Executes an on-demand workflow. Use cs-falcon-list-workflow-definitions to find 
 | key | The key used for deduplication of workflow executions. If not set, a new UUID is used. | Optional |
 | source_event_url | The URL of the source that triggered the workflow execution. | Optional |
 | body | The JSON body to pass to the workflow execution. Can be an empty object {}. | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6610,6 +6695,7 @@ Lists workflow executions from CrowdStrike Falcon. Use cs-falcon-workflow-execut
 | offset | The offset to start retrieving records from. Default is 0. | Optional |
 | limit | The maximum number of records to return. Max is 500. Default is 50. | Optional |
 | sort | A comma-separated list of properties to sort by in the format property.direction (for example  name.desc, time.asc, created_at.desc). | Optional |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6633,6 +6719,7 @@ Gets detailed results for specific workflow executions. Use cs-falcon-list-workf
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | ids | A comma-separated list of workflow execution IDs to retrieve results for. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
@@ -6657,6 +6744,7 @@ Performs an action (cancel or resume) on one or more workflow executions. Use cs
 | --- | --- | --- |
 | ids | A comma-separated list of workflow execution IDs to perform the action on. Get the workflow execution ID using cs-falcon-list-workflow-executions. | Required |
 | action_name | The action to perform on the workflow executions. Possible values are: cancel, resume. | Required |
+| member_cid | The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter. | Optional |
 
 #### Context Output
 
