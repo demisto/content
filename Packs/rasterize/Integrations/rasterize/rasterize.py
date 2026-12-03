@@ -125,7 +125,6 @@ except Exception as e:
 
 FIRST_CHROME_PORT = 9301
 
-
 try:
     MAX_CHROMES_COUNT = arg_to_number(demisto.params().get("max_chromes_count") or os.getenv("MAX_CHROMES_COUNT")) or 64
 except ValueError as e:
@@ -221,60 +220,43 @@ class RasterizeType(Enum):
 ##### Memory Pressure Monitoring #####
 
 
-CGROUP_V2_DIR = "/sys/fs/cgroup"
-# cgroup v1 hosts (e.g. older Docker engines) expose the memory controller in its own directory.
-CGROUP_V1_MEMORY_DIR = "/sys/fs/cgroup/memory"
-# cgroup v1 reports "no limit" as a huge page-aligned number (e.g. 9223372036854771712) instead of "max".
-CGROUP_V1_NO_LIMIT_THRESHOLD = 2**60
-
-
-def _read_cgroup_stat(stat_path: str, key: str) -> int:
-    """Returns the value of *key* in a cgroup memory.stat file, or 0 when the key is missing."""
-    with open(stat_path) as f:
-        for line in f:
-            if line.startswith(f"{key} "):
-                return int(line.split()[1])
-    return 0
-
-
 def get_container_working_set_bytes() -> int:
     """
-    Calculates the container's memory working set in bytes, from cgroup v2 or, if unavailable, cgroup v1.
-    Matches the Kubernetes/cAdvisor formula: working_set = memory usage - inactive_file.
+    Calculates the container's memory working set in bytes.
+    Matches the Kubernetes/cAdvisor formula: working_set = memory.current - inactive_file.
 
     Returns:
-        int: Working set memory in bytes, or 0 if the cgroup files cannot be read.
+        int: Working set memory in bytes, or 0 if the cgroup v2 files cannot be read.
     """
     try:
-        with open(f"{CGROUP_V2_DIR}/memory.current") as f:
+        with open("/sys/fs/cgroup/memory.current") as f:
             mem_current = int(f.read().strip())
-        inactive_file = _read_cgroup_stat(f"{CGROUP_V2_DIR}/memory.stat", "inactive_file")
+
+        inactive_file = 0
+        with open("/sys/fs/cgroup/memory.stat") as f:
+            for line in f:
+                if line.startswith("inactive_file "):
+                    inactive_file = int(line.split()[1])
+                    break
+
         return max(0, mem_current - inactive_file)
+
     except (FileNotFoundError, ValueError, PermissionError) as e:
         demisto.debug(f"get_container_working_set_bytes: Could not read cgroup v2 memory stats: {e}")
-
-    try:
-        with open(f"{CGROUP_V1_MEMORY_DIR}/memory.usage_in_bytes") as f:
-            mem_usage = int(f.read().strip())
-        inactive_file = _read_cgroup_stat(f"{CGROUP_V1_MEMORY_DIR}/memory.stat", "total_inactive_file")
-        return max(0, mem_usage - inactive_file)
-    except (FileNotFoundError, ValueError, PermissionError) as e:
-        demisto.debug(f"get_container_working_set_bytes: Could not read cgroup v1 memory stats: {e}")
         return 0
 
 
 def get_container_total_memory_bytes() -> int:
     """
-    Returns the container's total (hard) memory limit in bytes, read from cgroup v2 memory.max or,
-    if unavailable, from cgroup v1 memory.limit_in_bytes.
+    Returns the container's total (hard) memory limit in bytes, read from cgroup v2 memory.max.
 
     Returns:
         int: Total memory limit in bytes.
-             Returns -1 when no hard memory limit is set on the cgroup.
-             Returns 0 when the cgroup files cannot be read.
+             Returns -1 when no hard memory limit is set on the cgroup ("max").
+             Returns 0 when the cgroup v2 files cannot be read.
     """
     try:
-        with open(f"{CGROUP_V2_DIR}/memory.max") as f:
+        with open("/sys/fs/cgroup/memory.max") as f:
             max_val = f.read().strip()
 
         if max_val == "max":
@@ -285,13 +267,6 @@ def get_container_total_memory_bytes() -> int:
 
     except (FileNotFoundError, ValueError, PermissionError) as e:
         demisto.debug(f"get_container_total_memory_bytes: Could not read cgroup v2 memory.max: {e}")
-
-    try:
-        with open(f"{CGROUP_V1_MEMORY_DIR}/memory.limit_in_bytes") as f:
-            limit = int(f.read().strip())
-        return -1 if limit >= CGROUP_V1_NO_LIMIT_THRESHOLD else limit
-    except (FileNotFoundError, ValueError, PermissionError) as e:
-        demisto.debug(f"get_container_total_memory_bytes: Could not read cgroup v1 memory.limit_in_bytes: {e}")
         return 0
 
 
@@ -584,14 +559,11 @@ def wait_for_page_load_with_memory_guard(
 
     deadline = time.monotonic() + navigation_timeout  # pylint: disable=E9003
 
-    # If there is no cgroup memory limit, or it cannot be read, the memory-pressure check is not
-    # applicable. Fall back to a single blocking wait instead of busy-polling every poll_interval.
-    # An unreadable limit also makes the available memory 0, which must not be read as memory pressure,
-    # otherwise every page that takes longer than one poll_interval to load is frozen half-loaded.
-    initial_available = get_container_available_memory_bytes()
-    if initial_available == -1 or (initial_available == 0 and get_container_total_memory_bytes() == 0):
+    # If there is no cgroup memory limit, the memory-pressure check is not applicable.
+    # Fall back to a single blocking wait instead of busy-polling every poll_interval.
+    if get_container_available_memory_bytes() == -1:
         demisto.debug(
-            f"wait_for_page_load_with_memory_guard: no readable cgroup memory limit ({initial_available=}); "
+            f"wait_for_page_load_with_memory_guard: no cgroup memory limit detected; "
             f"falling back to plain wait, {tab_id=}, {path=}",
         )
         tab_ready_event.wait(timeout=navigation_timeout)
