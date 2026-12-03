@@ -1,0 +1,500 @@
+import json
+from datetime import UTC, datetime
+from unittest.mock import MagicMock
+
+import pytest
+from CommonServerPython import DemistoException
+
+import DatabricksAuditLogs as integration
+from DatabricksAuditLogs import (
+    EXCLUDE_ACCOUNT_LEVEL_FILTER,
+    MAX_CALLS_PER_RUN,
+    WAREHOUSE_ID_MISSING_ERROR,
+    build_audit_query,
+    build_query_parameters,
+    fetch_events,
+    format_timestamp,
+    get_events_command,
+    normalize_base_url,
+    parse_json_string,
+    row_to_event,
+    run_audit_query,
+)
+
+# Imported under an alias so pytest does not collect it as a test.
+from DatabricksAuditLogs import test_module as run_test_module
+
+COLUMNS = [
+    "account_id",
+    "workspace_id",
+    "version",
+    "event_time",
+    "event_date",
+    "source_ip_address",
+    "user_agent",
+    "session_id",
+    "user_identity",
+    "service_name",
+    "action_name",
+    "request_id",
+    "request_params",
+    "response",
+    "audit_level",
+    "event_id",
+    "identity_metadata",
+]
+
+
+def make_row(event_time: str, event_id: str) -> list:
+    return [
+        "acc-1",
+        "0",
+        "2.0",
+        event_time,
+        event_time[:10],
+        "203.0.113.42",
+        "Mozilla/5.0",
+        "ephemeral-1",
+        '{"email":"analyst@example.com","subject_name":null}',
+        "unityCatalog",
+        "getMetastoreSummary",
+        "req-1",
+        '{"workspace_id":"123","metastore_id":"m-1"}',
+        '{"status_code":"200","error_message":null,"result":"{}"}',
+        "ACCOUNT_LEVEL",
+        event_id,
+        '{"run_as":"analyst@example.com","run_by":"analyst@example.com"}',
+    ]
+
+
+def succeeded_response(rows: list, next_chunk_index: int | None = None, truncated: bool = False) -> dict:
+    result: dict = {"chunk_index": 0, "row_offset": 0, "row_count": len(rows), "data_array": rows}
+    if next_chunk_index is not None:
+        result["next_chunk_index"] = next_chunk_index
+    return {
+        "statement_id": "stmt-1",
+        "status": {"state": "SUCCEEDED"},
+        "manifest": {
+            "format": "JSON_ARRAY",
+            "schema": {
+                "column_count": len(COLUMNS),
+                "columns": [{"name": name, "position": i} for i, name in enumerate(COLUMNS)],
+            },
+            "truncated": truncated,
+        },
+        "result": result,
+    }
+
+
+def state_response(state: str, error: dict | None = None) -> dict:
+    status: dict = {"state": state}
+    if error:
+        status["error"] = error
+    return {"statement_id": "stmt-1", "status": status}
+
+
+@pytest.fixture(autouse=True)
+def no_sleep(mocker):
+    return mocker.patch.object(integration.time, "sleep")
+
+
+@pytest.fixture
+def client():
+    return MagicMock(spec=integration.Client)
+
+
+# ---------- helpers ----------
+
+
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("https://dbc-1.cloud.databricks.com/", "https://dbc-1.cloud.databricks.com"),
+        ("dbc-1.cloud.databricks.com", "https://dbc-1.cloud.databricks.com"),
+        ("  https://adb-1.azuredatabricks.net  ", "https://adb-1.azuredatabricks.net"),
+    ],
+)
+def test_normalize_base_url(url, expected):
+    assert normalize_base_url(url) == expected
+
+
+def test_normalize_base_url_missing():
+    with pytest.raises(DemistoException, match="Workspace URL is required"):
+        normalize_base_url("")
+
+
+def test_format_timestamp_milliseconds_utc():
+    assert format_timestamp(datetime(2026, 10, 28, 9, 47, 5, 43999, tzinfo=UTC)) == "2026-10-28T09:47:05.043Z"
+    assert format_timestamp(datetime(2026, 10, 28, 9, 47, 5)) == "2026-10-28T09:47:05.000Z"
+
+
+def test_build_audit_query_account_level_filter():
+    with_account_level = build_audit_query(100, True)
+    without_account_level = build_audit_query(100, False)
+    assert EXCLUDE_ACCOUNT_LEVEL_FILTER not in with_account_level
+    assert EXCLUDE_ACCOUNT_LEVEL_FILTER in without_account_level
+    for query in (with_account_level, without_account_level):
+        assert query.startswith("SELECT * FROM system.access.audit WHERE event_date >= :start_date")
+        assert "(event_time > :start_time OR (event_time = :start_time AND event_id > :last_event_id))" in query
+        assert query.endswith("ORDER BY event_time, event_id LIMIT 100")
+    assert without_account_level.index(EXCLUDE_ACCOUNT_LEVEL_FILTER) < without_account_level.index("ORDER BY")
+
+
+def test_build_query_parameters():
+    assert build_query_parameters("2026-10-28T09:49:36.879Z", "evt-9") == [
+        {"name": "start_date", "value": "2026-10-28", "type": "DATE"},
+        {"name": "start_time", "value": "2026-10-28T09:49:36.879Z", "type": "TIMESTAMP"},
+        {"name": "last_event_id", "value": "evt-9", "type": "STRING"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ('{"a":"1"}', {"a": "1"}),
+        ("[1, 2]", [1, 2]),
+        ("123", "123"),
+        ("plain", "plain"),
+        ("{not json", "{not json"),
+        (None, None),
+    ],
+)
+def test_parse_json_string(value, expected):
+    assert parse_json_string(value) == expected
+
+
+def test_row_to_event_parses_struct_columns():
+    event = row_to_event(COLUMNS, make_row("2026-10-28T09:47:05.043Z", "evt-1"))
+    assert event["event_id"] == "evt-1"
+    assert event["user_identity"] == {"email": "analyst@example.com", "subject_name": None}
+    assert event["request_params"] == {"workspace_id": "123", "metastore_id": "m-1"}
+    assert event["response"] == {"status_code": "200", "error_message": None, "result": {}}
+    assert event["identity_metadata"]["run_as"] == "analyst@example.com"
+    assert event["workspace_id"] == "0"
+
+
+def test_row_to_event_keeps_non_json_result():
+    row = make_row("2026-10-28T09:47:05.043Z", "evt-1")
+    row[COLUMNS.index("response")] = json.dumps({"status_code": "200", "result": "done"})
+    assert row_to_event(COLUMNS, row)["response"]["result"] == "done"
+
+
+# ---------- run_audit_query (submit / poll / chunks / budget) ----------
+
+
+def test_run_audit_query_inline_success(client):
+    rows = [make_row("2026-10-28T09:47:05.043Z", "evt-1")]
+    client.execute_sql_statement.return_value = succeeded_response(rows)
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.completed
+    assert result.columns == COLUMNS
+    assert result.rows == rows
+    client.get_sql_statement_status.assert_not_called()
+    client.get_sql_result_chunk.assert_not_called()
+    body_args = client.execute_sql_statement.call_args.args
+    assert body_args == ("wh-1", "SELECT 1", [])
+
+
+def test_run_audit_query_polls_until_succeeded(client, no_sleep):
+    rows = [make_row("2026-10-28T09:47:05.043Z", "evt-1")]
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    client.get_sql_statement_status.side_effect = [state_response("RUNNING"), succeeded_response(rows)]
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.completed
+    assert result.rows == rows
+    assert client.get_sql_statement_status.call_count == 2
+    assert no_sleep.call_count == 2
+
+
+def test_run_audit_query_cancels_when_budget_used_while_pending(client):
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    client.get_sql_statement_status.return_value = state_response("RUNNING")
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert not result.completed
+    assert result.rows == []
+    # 1 submit + 8 polls = the full budget; then the reserved cancel call.
+    assert client.get_sql_statement_status.call_count == MAX_CALLS_PER_RUN - 1
+    client.cancel_sql_statement.assert_called_once_with("stmt-1")
+
+
+def test_run_audit_query_cancel_failure_is_swallowed(client):
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    client.get_sql_statement_status.return_value = state_response("RUNNING")
+    client.cancel_sql_statement.side_effect = Exception("boom")
+
+    assert not run_audit_query(client, "wh-1", "SELECT 1", []).completed
+
+
+@pytest.mark.parametrize("state", ["FAILED", "CANCELED", "CLOSED"])
+def test_run_audit_query_terminal_failure_raises(client, state):
+    client.execute_sql_statement.return_value = state_response(
+        state, error={"error_code": "PERMISSION_DENIED", "message": "User does not have SELECT on system.access.audit"}
+    )
+
+    with pytest.raises(DemistoException, match=f"ended in state {state}.*PERMISSION_DENIED"):
+        run_audit_query(client, "wh-1", "SELECT 1", [])
+    client.cancel_sql_statement.assert_not_called()
+
+
+def test_run_audit_query_downloads_all_chunks(client):
+    first = [make_row("2026-10-28T09:47:05.043Z", "evt-1")]
+    second = [make_row("2026-10-28T09:47:06.000Z", "evt-2")]
+    third = [make_row("2026-10-28T09:47:07.000Z", "evt-3")]
+    client.execute_sql_statement.return_value = succeeded_response(first, next_chunk_index=1)
+    client.get_sql_result_chunk.side_effect = [
+        {"chunk_index": 1, "data_array": second, "next_chunk_index": 2},
+        {"chunk_index": 2, "data_array": third},
+    ]
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.rows == first + second + third
+    assert [c.args for c in client.get_sql_result_chunk.call_args_list] == [("stmt-1", 1), ("stmt-1", 2)]
+
+
+def test_run_audit_query_stops_chunks_at_budget(client):
+    rows = [make_row("2026-10-28T09:47:05.043Z", "evt-0")]
+    client.execute_sql_statement.return_value = succeeded_response(rows, next_chunk_index=1)
+    client.get_sql_result_chunk.side_effect = [
+        {"chunk_index": i, "data_array": [make_row("2026-10-28T09:47:05.043Z", f"evt-{i}")], "next_chunk_index": i + 1}
+        for i in range(1, 20)
+    ]
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.completed
+    assert client.get_sql_result_chunk.call_count == MAX_CALLS_PER_RUN - 1
+    assert len(result.rows) == MAX_CALLS_PER_RUN
+    client.cancel_sql_statement.assert_not_called()
+
+
+def test_run_audit_query_budget_shared_between_polls_and_chunks(client):
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    statuses = [state_response("RUNNING")] * 5 + [succeeded_response([make_row("2026-10-28T09:47:05.043Z", "evt-0")], 1)]
+    client.get_sql_statement_status.side_effect = statuses
+    client.get_sql_result_chunk.side_effect = [
+        {"data_array": [make_row("2026-10-28T09:47:05.043Z", f"evt-{i}")], "next_chunk_index": i + 1} for i in range(1, 10)
+    ]
+
+    run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    # 1 submit + 6 polls leaves 2 calls for chunks.
+    assert client.get_sql_result_chunk.call_count == MAX_CALLS_PER_RUN - 1 - len(statuses)
+
+
+def test_run_audit_query_truncated_keeps_rows(client):
+    rows = [make_row("2026-10-28T09:47:05.043Z", "evt-1")]
+    client.execute_sql_statement.return_value = succeeded_response(rows, truncated=True)
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.completed
+    assert result.rows == rows
+
+
+def test_run_audit_query_no_rows(client):
+    response = succeeded_response([])
+    response["result"] = {"chunk_index": 0, "row_count": 0}
+    client.execute_sql_statement.return_value = response
+
+    result = run_audit_query(client, "wh-1", "SELECT 1", [])
+
+    assert result.completed
+    assert result.rows == []
+
+
+# ---------- fetch_events (checkpoint) ----------
+
+
+def test_fetch_events_first_fetch(client, mocker):
+    mocker.patch.object(integration, "datetime", wraps=datetime)
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 50, 36, 879000, tzinfo=UTC)
+    rows = [make_row("2026-10-28T09:49:40.000Z", "evt-1"), make_row("2026-10-28T09:49:41.000Z", "evt-2")]
+    client.execute_sql_statement.return_value = succeeded_response(rows)
+
+    events, next_run = fetch_events(client, "wh-1", 10000, False, {})
+
+    assert [e["event_id"] for e in events] == ["evt-1", "evt-2"]
+    assert next_run == {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
+    _, statement, parameters = client.execute_sql_statement.call_args.args
+    assert statement.endswith("LIMIT 10000")
+    assert EXCLUDE_ACCOUNT_LEVEL_FILTER in statement
+    assert parameters == build_query_parameters("2026-10-28T09:49:36.879Z", "")
+
+
+def test_fetch_events_resumes_from_checkpoint(client):
+    client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:49:41.000Z", "evt-3")])
+    last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
+
+    events, next_run = fetch_events(client, "wh-1", 2, True, last_run)
+
+    _, statement, parameters = client.execute_sql_statement.call_args.args
+    assert parameters == build_query_parameters("2026-10-28T09:49:41.000Z", "evt-2")
+    assert EXCLUDE_ACCOUNT_LEVEL_FILTER not in statement
+    assert statement.endswith("LIMIT 2")
+    assert next_run == {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-3"}
+
+
+def test_fetch_events_no_events_saves_query_time(client, mocker):
+    """An empty fetch after events were sent moves the checkpoint forward to the query time."""
+    mocker.patch.object(integration, "datetime", wraps=datetime)
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 52, 0, 500000, tzinfo=UTC)
+    client.execute_sql_statement.return_value = succeeded_response([])
+    last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
+
+    events, next_run = fetch_events(client, "wh-1", 10, False, last_run)
+
+    assert events == []
+    assert next_run == {"last_event_time": "2026-10-28T09:52:00.500Z", "last_event_id": ""}
+
+
+def test_fetch_events_first_fetch_no_events_saves_query_time(client, mocker):
+    """An empty first fetch saves the query time, and the next fetch starts from it."""
+    mocker.patch.object(integration, "datetime", wraps=datetime)
+    client.execute_sql_statement.return_value = succeeded_response([])
+
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 50, 0, tzinfo=UTC)
+    events, next_run = fetch_events(client, "wh-1", 10, False, {})
+    assert events == []
+    assert next_run == {"last_event_time": "2026-10-28T09:50:00.000Z", "last_event_id": ""}
+    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters("2026-10-28T09:49:00.000Z", "")
+
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 51, 0, tzinfo=UTC)
+    fetch_events(client, "wh-1", 10, False, next_run)
+    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters("2026-10-28T09:50:00.000Z", "")
+
+
+def test_fetch_events_no_events_never_moves_checkpoint_backwards(client, mocker):
+    mocker.patch.object(integration, "datetime", wraps=datetime)
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 0, 0, tzinfo=UTC)
+    client.execute_sql_statement.return_value = succeeded_response([])
+    last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
+
+    _, next_run = fetch_events(client, "wh-1", 10, False, last_run)
+
+    assert next_run == last_run
+
+
+def test_fetch_events_not_completed_leaves_checkpoint(client):
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    client.get_sql_statement_status.return_value = state_response("RUNNING")
+    last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
+
+    events, next_run = fetch_events(client, "wh-1", 10, False, last_run)
+
+    assert events == []
+    assert next_run is last_run
+
+
+def test_fetch_events_failed_statement_raises(client):
+    client.execute_sql_statement.return_value = state_response("FAILED", error={"message": "no warehouse"})
+    with pytest.raises(DemistoException):
+        fetch_events(client, "wh-1", 10, False, {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "x"})
+
+
+def test_fetch_events_requires_warehouse_id(client):
+    with pytest.raises(DemistoException, match="Warehouse ID is required"):
+        fetch_events(client, "", 10, False, {})
+    client.execute_sql_statement.assert_not_called()
+
+
+def test_add_fields_to_events():
+    events = [row_to_event(COLUMNS, make_row("2026-10-28T09:47:05.043Z", "evt-1"))]
+    integration.add_fields_to_events(events)
+    assert events[0]["_time"] == "2026-10-28T09:47:05.043Z"
+    assert events[0]["_source_log_type"] == "audit"
+
+
+# ---------- commands ----------
+
+
+def test_get_events_command(client, mocker):
+    send = mocker.patch.object(integration, "send_events_to_xsiam")
+    client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:47:05.043Z", "evt-1")])
+
+    result = get_events_command(client, "wh-1", True, {"limit": "5", "start_time": "2026-10-28T09:00:00Z"})
+
+    assert "Databricks Audit Events" in result.readable_output
+    assert "evt-1" in result.readable_output
+    assert result.raw_response[0]["event_id"] == "evt-1"
+    _, statement, parameters = client.execute_sql_statement.call_args.args
+    assert statement.endswith("LIMIT 5")
+    assert parameters == build_query_parameters("2026-10-28T09:00:00.000Z", "")
+    send.assert_not_called()
+
+
+def test_get_events_command_push(client, mocker):
+    send = mocker.patch.object(integration, "send_events_to_xsiam")
+    client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:47:05.043Z", "evt-1")])
+
+    get_events_command(client, "wh-1", False, {"should_push_events": "true"})
+
+    send.assert_called_once()
+    assert send.call_args.kwargs["vendor"] == "databricks"
+    assert send.call_args.kwargs["product"] == "audit"
+    assert send.call_args.kwargs["events"][0]["_time"] == "2026-10-28T09:47:05.043Z"
+    statement = client.execute_sql_statement.call_args.args[1]
+    assert statement.endswith("LIMIT 50")
+
+
+def test_get_events_command_not_completed(client):
+    client.execute_sql_statement.return_value = state_response("PENDING")
+    client.get_sql_statement_status.return_value = state_response("PENDING")
+
+    result = get_events_command(client, "wh-1", False, {})
+
+    assert "did not finish in time" in result.readable_output
+
+
+def test_get_events_command_requires_warehouse_id(client):
+    with pytest.raises(DemistoException, match="Warehouse ID is required"):
+        get_events_command(client, "", False, {})
+
+
+def test_test_module(client):
+    client.list_warehouses.return_value = {"warehouses": []}
+    assert run_test_module(client, "wh-1", True) == "ok"
+    assert run_test_module(client, "", False) == "ok"
+
+
+def test_test_module_missing_warehouse_when_fetching(client):
+    client.list_warehouses.return_value = {"warehouses": []}
+    with pytest.raises(DemistoException) as e:
+        run_test_module(client, "", True)
+    assert str(e.value) == WAREHOUSE_ID_MISSING_ERROR
+
+
+def test_client_request_shapes(mocker):
+    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", api_key="tok", verify=True, proxy=False)
+    http = mocker.patch.object(client, "_http_request", return_value={})
+
+    client.execute_sql_statement("wh-1", "SELECT 1", [{"name": "a"}])
+    method, suffix = http.call_args.args
+    body = http.call_args.kwargs["json_data"]
+    assert (method, suffix) == ("POST", "/api/2.0/sql/statements")
+    assert body == {
+        "warehouse_id": "wh-1",
+        "statement": "SELECT 1",
+        "parameters": [{"name": "a"}],
+        "byte_limit": 16000000,
+        "disposition": "INLINE",
+        "format": "JSON_ARRAY",
+        "wait_timeout": "50s",
+        "on_wait_timeout": "CONTINUE",
+    }
+
+    client.get_sql_statement_status("s1")
+    assert http.call_args.args == ("GET", "/api/2.0/sql/statements/s1")
+    client.get_sql_result_chunk("s1", 2)
+    assert http.call_args.args == ("GET", "/api/2.0/sql/statements/s1/result/chunks/2")
+    client.cancel_sql_statement("s1")
+    assert http.call_args.args == ("POST", "/api/2.0/sql/statements/s1/cancel")
+    client.list_warehouses()
+    assert http.call_args.args == ("GET", "/api/2.0/sql/warehouses")
+    assert client._headers["Authorization"] == "Bearer tok"
