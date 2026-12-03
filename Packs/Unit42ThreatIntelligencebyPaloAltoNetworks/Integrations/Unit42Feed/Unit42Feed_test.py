@@ -16,6 +16,7 @@ from Unit42Feed import (
     VALID_REGIONS,
     DATE_FORMAT,
     API_LIMIT,
+    CREATE_INDICATORS_BATCH_SIZE,
     INTEGRATION_NAME,
     RETRY_COUNT,
     STATUS_CODES_TO_RETRY,
@@ -2648,3 +2649,30 @@ def test_fetch_threat_objects_counts_api_objects_not_expanded_indicators(client,
     assert result == 3
     assert next_page_token is None
     assert mock_get_threat_objects.call_count == 1
+
+
+def test_fetch_indicator_type_pushes_in_small_batches(client, mocker):
+    """
+    Given:
+        - An API page with more indicators than CREATE_INDICATORS_BATCH_SIZE
+    When:
+        - Calling fetch_indicator_type
+    Then:
+        - The page is pushed in several createIndicators calls of at most CREATE_INDICATORS_BATCH_SIZE each
+        - Every indicator is pushed exactly once
+    """
+    page_size = CREATE_INDICATORS_BATCH_SIZE * 2 + 200
+    mock_response = {
+        "data": [{"indicator_value": f"1.1.{i // 256}.{i % 256}", "indicator_type": "ip"} for i in range(page_size)],
+        "metadata": {"next_page_token": None},
+    }
+    mocker.patch.object(client, "get_indicators", return_value=mock_response)
+    mock_create_indicators = mocker.patch("Unit42Feed.demisto.createIndicators")
+
+    result, _ = fetch_indicator_type(
+        client=client, indicator_types=["IP"], limit=page_size, start_time="2023-01-01T00:00:00Z", feed_tags=[], tlp_color=None
+    )
+
+    batch_sizes = [len(call[0][0]) for call in mock_create_indicators.call_args_list]
+    assert result == page_size
+    assert batch_sizes == [CREATE_INDICATORS_BATCH_SIZE, CREATE_INDICATORS_BATCH_SIZE, 200]
