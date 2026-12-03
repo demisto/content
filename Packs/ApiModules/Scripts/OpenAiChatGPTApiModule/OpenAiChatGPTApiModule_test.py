@@ -1031,7 +1031,12 @@ def test_send_events_routes_to_correct_dataset(mocker):
     events = [{"id": "e1"}]
     client.send_events(events, product=module.Config.PRODUCT_AUDIT)
 
-    sender.assert_called_once_with(events=events, vendor=module.Config.VENDOR, product=module.Config.PRODUCT_AUDIT)
+    sender.assert_called_once_with(
+        events=events,
+        vendor=module.Config.VENDOR,
+        product=module.Config.PRODUCT_AUDIT,
+        client_class=module.XsiamIngestClient,
+    )
 
 
 def test_send_events_skips_when_empty(mocker):
@@ -3271,6 +3276,30 @@ def test_ucp_legacy_authorization_header_is_not_written(ucp):
     assert "Authorization" not in client.headers
     assert "Authorization" not in client._build_auth_headers(CredentialScope.ADMIN, {})
     assert "Authorization" not in client._compliance_headers()
+
+
+def test_ucp_ingestion_request_keeps_tenant_token(mocker, ucp):
+    """
+    Given: UCP auth is active on the API Platform handler.
+    When: Events are sent to Cortex.
+    Then: The ingestion request carries the tenant token, not a connector credential.
+    """
+    ucp(PLATFORM_PROFILES, "fetch-events")
+    mocker.patch.object(
+        demisto,
+        "getLicenseCustomField",
+        side_effect=lambda key: {"Http_Connector.token": "TENANT_TOKEN", "Http_Connector.url": "tenant.example.com"}[key],
+    )
+    mocker.patch.object(demisto, "updateModuleHealth")
+    response = mocker.MagicMock(status_code=200, ok=True, text='{"error": "false"}', content=b'{"error": "false"}', headers={})
+    response.json.return_value = {"error": "false"}
+    request = mocker.patch("requests.Session.request", return_value=response)
+
+    _ucp_client(Service.API_PLATFORM).send_events([{"id": "e1"}], product=module.Config.PRODUCT_AUDIT)
+
+    headers = request.call_args.kwargs["headers"]
+    assert headers["authorization"] == "TENANT_TOKEN"
+    assert "Authorization" not in headers
 
 
 def test_ucp_audit_request_without_admin_profile_raises(mocker, ucp):
