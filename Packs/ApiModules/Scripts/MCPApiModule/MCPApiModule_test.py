@@ -765,12 +765,23 @@ async def test_discover_oauth_metadata_falls_back_to_origin_when_discovery_fails
 
 
 AUTH_SERVER_WITH_PATH = "https://descope.example.com/v1/apps/agentic/app-id/agent-id"
+RESOURCE_METADATA_URL = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp"
 
 
 def _json_response(payload: dict) -> Mock:
     response = Mock(is_success=True)
     response.json.return_value = payload
     return response
+
+
+def _challenge_response(resource_metadata_url: str) -> Mock:
+    return Mock(status_code=401, headers={"WWW-Authenticate": f'Bearer resource_metadata="{resource_metadata_url}"'})
+
+
+@pytest.fixture(autouse=True)
+def no_unauthenticated_challenge(mocker: MockerFixture):
+    """Keeps discovery tests from sending the unauthenticated challenge request to the network."""
+    mocker.patch.object(httpx2.AsyncClient, "post", AsyncMock(return_value=Mock(status_code=200, headers={})))
 
 
 @pytest.mark.asyncio
@@ -895,7 +906,11 @@ async def test_discover_oauth_protected_resource_metadata_defaults_to_origin_whe
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("body", [["not", "an", "object"], "a string", 42, None])
+@pytest.mark.parametrize(
+    "body",
+    [["not", "an", "object"], "a string", 42, None],
+    ids=["list", "string", "int", "null"],
+)
 async def test_fetch_json_ignores_non_object_bodies(mocker: MockerFixture, body):
     """
     Given: A successful discovery response whose JSON body is not an object.
@@ -939,6 +954,7 @@ async def test_fetch_json_logs_traceback_on_failure(mocker: MockerFixture):
 @pytest.mark.parametrize(
     "authorization_servers",
     ["https://auth.example.com", [], {"0": "https://auth.example.com"}, [None], [123], 7],
+    ids=["string", "empty-list", "dict", "null-entry", "int-entry", "int"],
 )
 async def test_discover_oauth_protected_resource_metadata_ignores_malformed_authorization_servers(
     mocker: MockerFixture, authorization_servers
@@ -958,6 +974,248 @@ async def test_discover_oauth_protected_resource_metadata_ignores_malformed_auth
 
     # then
     assert result == "https://mcp.example.com"
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_tries_challenge_url_first(mocker: MockerFixture):
+    """
+    Given: A server whose 401 WWW-Authenticate header points resource_metadata at a non-standard URL.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The URL from the header is requested first and its authorization server is returned.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    challenge_url = "https://meta.example.com/custom/resource-metadata.json"
+    post = AsyncMock(return_value=_challenge_response(challenge_url))
+    get = AsyncMock(return_value=_json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]}))
+    mocker.patch.object(handler.session, "post", post)
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == AUTH_SERVER_WITH_PATH
+    get.assert_called_once()
+    assert get.call_args.args[0] == challenge_url
+    assert post.call_args.args[0] == "https://mcp.example.com/mcp"
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_falls_back_when_challenge_url_fails(mocker: MockerFixture):
+    """
+    Given: A WWW-Authenticate resource_metadata URL that does not serve metadata.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: The path-aware well-known URL is tried next.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    challenge_url = "https://meta.example.com/custom/resource-metadata.json"
+    mocker.patch.object(handler.session, "post", AsyncMock(return_value=_challenge_response(challenge_url)))
+    get = AsyncMock(side_effect=[Mock(is_success=False), _json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]})])
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == AUTH_SERVER_WITH_PATH
+    assert [call.args[0] for call in get.call_args_list] == [challenge_url, RESOURCE_METADATA_URL]
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_protected_resource_metadata_does_not_repeat_challenge_url_equal_to_well_known(
+    mocker: MockerFixture,
+):
+    """
+    Given: A WWW-Authenticate resource_metadata URL equal to the path-aware well-known URL (Bold).
+    When: _discover_oauth_protected_resource_metadata is called and every fetch fails.
+    Then: Each URL is requested only once.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "post", AsyncMock(return_value=_challenge_response(RESOURCE_METADATA_URL)))
+    get = AsyncMock(return_value=Mock(is_success=False))
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert [call.args[0] for call in get.call_args_list] == [
+        RESOURCE_METADATA_URL,
+        "https://mcp.example.com/.well-known/oauth-protected-resource",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "challenge",
+    [
+        Mock(status_code=200, headers={}),
+        Mock(status_code=401, headers={}),
+        Mock(status_code=401, headers={"WWW-Authenticate": 'Bearer realm="mcp"'}),
+        Mock(status_code=401, headers={"WWW-Authenticate": 'Bearer resource_metadata="file:///etc/passwd"'}),
+        Mock(status_code=401, headers={"WWW-Authenticate": 'Bearer resource_metadata="javascript:alert(1)"'}),
+        Exception("connection refused"),
+    ],
+    ids=["not-a-challenge", "no-header", "no-resource-metadata", "file-scheme", "javascript-scheme", "request-fails"],
+)
+async def test_discover_oauth_protected_resource_metadata_ignores_unusable_challenge(mocker: MockerFixture, challenge):
+    """
+    Given: An unauthenticated response that carries no usable resource_metadata URL, or a request that fails.
+    When: _discover_oauth_protected_resource_metadata is called.
+    Then: Only the well-known URLs are requested.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    post = AsyncMock(side_effect=challenge) if isinstance(challenge, Exception) else AsyncMock(return_value=challenge)
+    mocker.patch.object(handler.session, "post", post)
+    get = AsyncMock(return_value=_json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]}))
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    result = await handler._discover_oauth_protected_resource_metadata()
+
+    # then
+    assert result == AUTH_SERVER_WITH_PATH
+    assert [call.args[0] for call in get.call_args_list] == [RESOURCE_METADATA_URL]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "issuer_url, metadata_issuer",
+    [
+        ("https://tenant.auth0.com/", "https://tenant.auth0.com/"),
+        ("https://idp.example.com/realms/x/", "https://idp.example.com/realms/x/"),
+        ("https://idp.example.com", "https://idp.example.com/"),
+        ("https://idp.example.com/", "https://idp.example.com"),
+    ],
+    ids=["root-trailing-slash", "path-trailing-slash", "root-served-with-slash", "root-served-without-slash"],
+)
+async def test_discover_oauth_metadata_accepts_issuer_matching_the_authorization_server_url(
+    mocker: MockerFixture, issuer_url: str, metadata_issuer: str
+):
+    """
+    Given: An authorization server URL and metadata whose issuer is identical to it, or a root issuer that
+           differs only by its trailing slash.
+    When: _discover_oauth_metadata is called.
+    Then: The issuer is accepted.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=_json_response({"issuer": metadata_issuer})))
+
+    # when
+    metadata = await handler._discover_oauth_metadata(issuer_url)
+
+    # then
+    assert metadata["issuer"] == metadata_issuer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "issuer_url, metadata_issuer",
+    [
+        ("https://idp.example.com/realms/x", "https://idp.example.com/realms/x/"),
+        ("https://idp.example.com/realms/x/", "https://idp.example.com/realms/x"),
+        ("https://idp.example.com/realms/x", "https://idp.example.com/realms/y"),
+        ("https://idp.example.com", "https://idp.example.com/realms/x"),
+    ],
+    ids=["path-gains-slash", "path-loses-slash", "different-path", "root-vs-path"],
+)
+async def test_discover_oauth_metadata_rejects_path_issuer_that_is_not_an_exact_match(
+    mocker: MockerFixture, issuer_url: str, metadata_issuer: str
+):
+    """
+    Given: Metadata whose issuer has a path and is not string-equal to the authorization server URL.
+    When: _discover_oauth_metadata is called.
+    Then: A DemistoException is raised, because only a root issuer may differ by its trailing slash.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    mocker.patch.object(handler.session, "get", AsyncMock(return_value=_json_response({"issuer": metadata_issuer})))
+
+    # when / then
+    with pytest.raises(DemistoException, match="RFC 8414"):
+        await handler._discover_oauth_metadata(issuer_url)
+
+
+@pytest.mark.asyncio
+async def test_discover_oauth_metadata_skips_documents_without_an_issuer(mocker: MockerFixture):
+    """
+    Given: An earlier discovery URL returning a JSON object that is not metadata (a catch-all route),
+           and the real metadata at a later URL.
+    When: _discover_oauth_metadata is called.
+    Then: The non-metadata object is not merged and the later metadata is used.
+    """
+    # given
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test")
+    catch_all = _json_response({"error": "not found"})
+    real_metadata = _json_response({"issuer": AUTH_SERVER_WITH_PATH, "token_endpoint": f"{AUTH_SERVER_WITH_PATH}/token"})
+    get = AsyncMock(side_effect=[catch_all, catch_all, real_metadata])
+    mocker.patch.object(handler.session, "get", get)
+
+    # when
+    metadata = await handler._discover_oauth_metadata(AUTH_SERVER_WITH_PATH)
+
+    # then
+    assert metadata["issuer"] == AUTH_SERVER_WITH_PATH
+    assert metadata["token_endpoint"] == f"{AUTH_SERVER_WITH_PATH}/token"
+    assert "error" not in metadata
+    assert get.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_generate_dynamic_registration_login_url_follows_the_full_discovery_chain(mocker: MockerFixture):
+    """
+    Given: A server like Bold's: a 401 challenge naming the path-aware resource metadata, an authorization
+           server whose issuer has a path, and a registration endpoint that rejects an empty scope.
+    When: generate_dynamic_registration_login_url is called.
+    Then: Discovery follows the challenge, the issuer with a path is accepted, a client is registered
+          without a scope, and the login URL targets the discovered authorization endpoint.
+    """
+    # given
+    registration_endpoint = "https://descope.example.com/v1/mgmt/mcp/client/app-id/agent-id/register"
+    authorization_endpoint = "https://descope.example.com/oauth2/v1/apps/agentic/app-id/agent-id/authorize"
+    responses = {
+        RESOURCE_METADATA_URL: _json_response({"authorization_servers": [AUTH_SERVER_WITH_PATH]}),
+        "https://descope.example.com/.well-known/oauth-authorization-server/v1/apps/agentic/app-id/agent-id": _json_response(
+            {
+                "issuer": AUTH_SERVER_WITH_PATH,
+                "authorization_endpoint": authorization_endpoint,
+                "token_endpoint": f"{AUTH_SERVER_WITH_PATH}/token",
+                "registration_endpoint": registration_endpoint,
+            }
+        ),
+    }
+    registrations: list[dict] = []
+
+    async def fake_get(url: str, **_kwargs):
+        return responses.get(url, Mock(is_success=False, status_code=404))
+
+    async def fake_post(url: str, **kwargs):
+        if url == registration_endpoint:
+            registrations.append(kwargs["json"])
+            return _json_response({"client_id": "registered-client-id"})
+        return _challenge_response(RESOURCE_METADATA_URL)
+
+    handler = OAuthHandler(base_url="https://mcp.example.com/mcp", command_prefix="test", scope="offline_access")
+    mocker.patch.object(handler.session, "get", fake_get)
+    mocker.patch.object(handler.session, "post", fake_post)
+    mocker.patch("MCPApiModule.demisto.demistoUrls", return_value={"server": "https://tenant.example.com"})
+
+    # when
+    auth_url, context_data = await handler.generate_dynamic_registration_login_url()
+
+    # then
+    assert len(registrations) == 1
+    assert "scope" not in registrations[0]
+    assert auth_url.startswith(f"{authorization_endpoint}?")
+    assert "client_id=registered-client-id" in auth_url
+    assert context_data["client_id"] == "registered-client-id"
+    assert context_data["token_endpoint"] == f"{AUTH_SERVER_WITH_PATH}/token"
+    assert context_data["oauth_metadata"]["issuer"] == AUTH_SERVER_WITH_PATH
 
 
 def test_validate_authorization_response_skips_iss_when_discovery_produced_no_metadata():

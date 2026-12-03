@@ -10,7 +10,12 @@ import traceback
 import hashlib
 
 from mcp.client.auth.exceptions import OAuthFlowError
-from mcp.client.auth.utils import validate_authorization_response_iss, validate_metadata_issuer
+from mcp.client.auth.utils import (
+    extract_resource_metadata_from_www_auth,
+    issuers_match,
+    validate_authorization_response_iss,
+    validate_metadata_issuer,
+)
 
 # Aliased: this module defines its own `Client`, which orchestrates authentication on top of
 # the SDK's MCP client.
@@ -433,16 +438,41 @@ class OAuthHandler:
             demisto.debug(f"OAuth discovery request to {url} failed: {error}")
         return None
 
+    async def _discover_resource_metadata_url_from_challenge(self) -> str | None:
+        """
+        Sends an unauthenticated request to the MCP server and returns the `resource_metadata` URL from
+        the `WWW-Authenticate` header of its 401 response (RFC 9728 section 5.1), if any.
+        """
+        try:
+            response = await self.session.post(
+                self.base_url,
+                json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                headers={**APPLICATION_JSON_HEADERS, "Accept": "application/json, text/event-stream"},
+            )
+        except Exception as error:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Unauthenticated request to {self.base_url} failed: {error}")
+            return None
+
+        resource_metadata_url = extract_resource_metadata_from_www_auth(response)
+        if resource_metadata_url and urlparse(resource_metadata_url).scheme in ("http", "https"):
+            return resource_metadata_url
+        return None
+
     async def _discover_oauth_protected_resource_metadata(self) -> str:
         """
         Metadata discovery for OAuth protected resources (RFC 9728).
-        Tries the path-aware well-known URL first, then the origin-level one.
+        Tries, in order, the URL from the server's `WWW-Authenticate` challenge, the path-aware
+        well-known URL and the origin-level well-known URL.
         Returns the authorization server URL.
         """
         origin_base_url = url_origin_join(self.base_url)
         resource_path = urlparse(self.base_url).path.rstrip("/")
         well_known = f"{origin_base_url}/.well-known/oauth-protected-resource"
         urls = [f"{well_known}{resource_path}", well_known] if resource_path else [well_known]
+        if challenge_url := await self._discover_resource_metadata_url_from_challenge():
+            urls.insert(0, challenge_url)
+        urls = list(dict.fromkeys(urls))
 
         for url in urls:
             metadata = await self._fetch_json(url)
@@ -480,9 +510,12 @@ class OAuthHandler:
             "authorization_endpoint": url_origin_join(base_url, "oauth2/authorize"),
         }
         for url in self._authorization_server_metadata_urls(base_url):
-            if discovered := await self._fetch_json(url):
+            discovered = await self._fetch_json(url)
+            if discovered and discovered.get("issuer"):
                 metadata.update(discovered)
                 break
+            if discovered:
+                demisto.debug(f"OAuth discovery response from {url} has no issuer, so it is not authorization server metadata")
         else:
             demisto.debug(f"Error discovering OAuth metadata for {base_url}, using default metadata.")
 
@@ -495,7 +528,8 @@ class OAuthHandler:
         # `iss` check then relies on whether the server advertised support, rather than on an
         # issuer value we invented.
         if parsed_metadata := build_oauth_metadata(metadata):
-            expected_issuer = url_origin_join(base_url) + urlparse(base_url).path.rstrip("/")
+            # The SDK compares the issuer as a plain string; only a root issuer is allowed to differ by its trailing slash.
+            expected_issuer = str(parsed_metadata.issuer) if issuers_match(str(parsed_metadata.issuer), base_url) else base_url
             try:
                 validate_metadata_issuer(parsed_metadata, expected_issuer)
             except OAuthFlowError as error:
