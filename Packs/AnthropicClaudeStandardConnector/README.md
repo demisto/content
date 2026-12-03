@@ -1,14 +1,16 @@
+
 # Anthropic Claude (Standard Connector)
 
 ## What does this pack do?
 
-Satellite pack of the Anthropic Claude integration used for the Standard
-Connector deployment. It ships a narrow integration exposing only the two
-irreversible Compliance API delete commands
-(`claude-chat-file-delete`, `claude-project-document-delete`), sharing all
-its code with the parent Anthropic Claude pack via the
-`AnthropicClaudeApiModule`.
+This pack contains the integrations behind the Cortex XSOAR handlers of the Claude connector.
 
-This pack is configured automatically as part of the Anthropic Claude
-Standard Connector. Do **not** configure the integration directly — set it up
-from the connector page instead.
+- **Anthropic Claude Compliance (Standard Connector)** provides:
+  - **Automation and Remediation > Compliance actions**: the directory, chat and project read commands, and the irreversible chat file and project document delete commands. These use the Compliance Access Key.
+  - **Log Collection**: the Compliance API Activity Feed, collected into the *anthropic_claude_raw* dataset.
+- **Anthropic Claude Messages (Standard Connector)** provides:
+  - **Automation and Remediation > Claude model commands**: send a message, check email headers and bodies, and create SOC email templates. These use the Messages API key.
+
+Both integrations share their code with the Anthropic Claude pack through the `AnthropicClaudeApiModule`.
+
+This pack is configured automatically as part of the Claude connector. Do **not** configure the integrations directly. Set them up from the connector page instead.
