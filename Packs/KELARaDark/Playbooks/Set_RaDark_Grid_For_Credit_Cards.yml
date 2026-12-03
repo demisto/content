@@ -1,4 +1,3 @@
-deprecated: true
 description: 'Deprecated. No available replacement. Set grid for RaDark - Credit Cards incidents.'
 id: Set RaDark Grid For Credit Cards
 inputs: []
@@ -141,8 +140,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Return the sub type of the incident in order to set the proper
-        grid table.
+      description: Return the sub type of the incident in order to set the proper grid table.
       id: 362f9722-e683-4150-8f81-ae1008755721
       iscommand: false
       name: RaDark - Extract Credit Cards Grid Type
@@ -244,3 +242,4 @@ view: |-
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true

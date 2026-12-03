@@ -1,4 +1,3 @@
-deprecated: true
 category: Data Enrichment & Threat Intelligence
 provider: KELA
 commonfields:
@@ -76,7 +75,6 @@ script:
     - description: The unique ID of an incident that requires enrichment.
       name: incident_id
       required: true
-    deprecated: true
     description: Deprecated. No available replacement. Fetch all items for an incident by the given incident ID.
     name: radark-incident-get-items
     outputs:
@@ -182,11 +180,11 @@ script:
     - contextPath: Radark.itemDetails.details
       description: General details of the incident.
       type: string
+    deprecated: true
   - arguments:
     - description: The email address tested for leaked credentials.
       name: email
       required: true
-    deprecated: true
     description: Deprecated. No available replacement. Search a specific email address to get all exposed leaked credentials collected by RaDark.
     name: radark-email-enrich
     outputs:
@@ -211,20 +209,21 @@ script:
     - contextPath: Radark.emailDetails.emails.source
       description: The posted date of the email.
       type: string
+    deprecated: true
   - arguments:
     - description: The unique ID of an item that should be marked as handled on RaDark.
       name: item_id
       required: true
-    deprecated: true
     description: Deprecated. No available replacement. Mark item as handled on RaDark.
     name: radark-item-handle
+    deprecated: true
   - arguments:
     - description: The unique ID of an item that should requires purchase.
       name: item_id
       required: true
-    deprecated: true
     description: Deprecated. No available replacement. Request to purchase an item offered for sale on an automated store.
     name: radark-item-purchase
+    deprecated: true
   dockerimage: demisto/python3:3.12.13.10116658
   isfetch: true
   script: ''
@@ -233,3 +232,4 @@ script:
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true

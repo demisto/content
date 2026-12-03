@@ -1,4 +1,3 @@
-deprecated: true
 description: 'Deprecated. No available replacement. Set grid for RaDark - Network Vulnerabilities incidents.'
 id: Set RaDark Grid For Network Vulnerabilities
 inputs: []
@@ -357,8 +356,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Return the sub type of the incident in order to set the proper
-        grid table.
+      description: Return the sub type of the incident in order to set the proper grid table.
       id: a4eb2df3-8ed5-49de-8ebb-e1a3603846d3
       iscommand: false
       name: RaDark - Extract Network Vulnerabilities Grid Type
@@ -662,3 +660,4 @@ view: |-
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true
