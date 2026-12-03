@@ -1,9 +1,9 @@
 fromversion: 8.4.0  # Will be updated with XSIAM version updates
-id: AWS_ELB_ModelingRule
-name: AWS ELB Modeling Rule
+id: IBM_LDAP_ModelingRule
+name: IBM LDAP Modeling Rule
 rules: ''
 schema: ''
 tags: ''
 supportedModules:
 - xsiam
-original_pack_id: AWS_ELB
+original_pack_id: IBMDirectoryServer
