@@ -182,6 +182,7 @@ class Commands:
         try:
             responses = self.execute(command, arguments)
         except Exception as exc:  # noqa: BLE001 - one indicator's failure must not cost the others
+            demisto.debug(f"[GIBASM][GIBASMCreateIndicators] {command} raised: {exc}")
             return str(exc)
         return get_error(responses) if is_error(responses) else ""
 

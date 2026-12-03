@@ -183,6 +183,7 @@ class FetchStateReader:
         try:
             responses = demisto.executeCommand(COMMAND, args) or []
         except Exception as exc:  # noqa: BLE001 - the server raised rather than answered; its words are reported
+            demisto.debug(f"[GIBASM][GIBASMFetchStateWidget] {COMMAND} raised: {exc}")
             raise DemistoException(
                 f"The server did not run {COMMAND}: {exc}. Check that an enabled {ASM_BRAND} instance exists."
             ) from None

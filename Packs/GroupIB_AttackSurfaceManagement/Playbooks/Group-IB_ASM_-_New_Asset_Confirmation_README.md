@@ -116,6 +116,9 @@ created, and needs no other integration.
 
 ## Notes for the SOC lead
 
+- Every ASM command is sent to the instance that fetched the incident (`using` is set to the
+  incident's source instance), so a deployment with several ASM instances does not write an asset's status
+  on an instance whose account cannot see the company.
 - Ingesting `assets/updated` produces one incident per asset in status `new` (with the default
   **Close the incident when the asset is** selection; set it to `None` to open one for every
   asset). On a large attack surface the first read is a burst, which **Maximum incidents per

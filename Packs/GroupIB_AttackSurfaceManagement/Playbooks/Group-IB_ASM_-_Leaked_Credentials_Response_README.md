@@ -75,6 +75,9 @@ the work, because the log source that holds the answer differs per deployment.
 
 ## Notes for the SOC lead
 
+- Every ASM command is sent to the instance that fetched the incident (`using` is set to the
+  incident's source instance), so a deployment with several ASM instances does not write a leak's status
+  on an instance whose account cannot see the company.
 - A leak is a Leaked Credentials issue in ASM under the same ID, so the write goes through
   `gibasm-change-issue-status`. A `solved` or `false positive` leak no longer counts toward
   ASM's category scores, which count issues in `detected` and `under review` only; set

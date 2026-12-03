@@ -3,6 +3,7 @@ examples, nested by company; the `*_updated_flat_example.json` ones carry the en
 `items` list, a cumulative `"N of M"` count and an integer cursor."""
 
 import ast
+import base64
 import hashlib
 import io
 import json
@@ -13073,7 +13074,7 @@ def test_a_dashboard_or_report_request_is_retried_only_when_asm_cannot_have_star
     assert set(retry.allowed_methods) == {"GET", "POST"}
 
 
-def _pool_answering(mocker, monkeypatch, *outcomes, headers=None):
+def _pool_answering(mocker, monkeypatch, *outcomes, headers=None, body=b"{}"):
     """Patch urllib3's pool, below every adapter, to answer with `outcomes`, the last repeating; return each request's timeout."""
     for variable in PROXY_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
@@ -13085,7 +13086,7 @@ def _pool_answering(mocker, monkeypatch, *outcomes, headers=None):
         if isinstance(outcome, BaseException):
             raise outcome
         return HTTPResponse(
-            body=io.BytesIO(b"{}"),
+            body=io.BytesIO(body),
             status=outcome,
             headers={"Content-Type": "application/json", **(headers or {})},
             preload_content=False,
@@ -13160,6 +13161,48 @@ def test_a_dashboard_request_whose_connection_never_opens_is_tried_a_bounded_num
         client.get_dashboard_scores("company-id-1", None, None)
     assert len(timeouts) == 1 + ASM.RetryPolicy.COMPUTED_READ_RETRIES
     # urllib3 logs each retry and the SDK the failure, which the forwarder carries into the error log.
+    caplog.clear()
+
+
+@pytest.mark.parametrize("command", ["test-module", "gibasm-get-companies", "fetch-incidents"])
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        401,
+        403,
+        404,
+        429,
+        500,
+        503,
+        200,
+        ReadTimeoutError(None, f"{BASE_URL}/api/v1/companies", "Read timed out."),
+        NewConnectionError(None, "Failed to establish a new connection"),
+        ProtocolError("Connection aborted."),
+    ],
+    ids=["401", "403", "404", "429", "500", "503", "not-json", "timeout", "refused", "aborted"],
+)
+def test_a_failed_request_writes_neither_the_api_key_nor_the_authorization_header(mocker, monkeypatch, caplog, command, outcome):
+    """Every answer is an HTML page that repeats the request's `Authorization` header, as a proxy's error page can."""
+    api_key = "sample-api-key"
+    credential = base64.b64encode(f"user@example.com:{api_key}".encode()).decode()
+    _pool_answering(
+        mocker,
+        monkeypatch,
+        outcome,
+        headers={"Content-Type": "text/html"},
+        body=f"<html>Authorization: Basic {credential}</html>".encode(),
+    )
+    logs = [mocker.patch.object(ASM.demisto, level) for level in ("debug", "info", "error")]
+    mocker.patch.object(ASM.demisto, "getLastRun", return_value={})
+    _, errors = _run_main(
+        mocker,
+        command,
+        params={"credentials": {"identifier": "user@example.com", "password": api_key}, "companyId": "company-id-1"},
+    )
+    errors.assert_called_once()
+    written = [str(call) for sink in (*logs, errors) for call in sink.call_args_list]
+    assert not [line for line in written if api_key in line or credential in line or "Authorization" in line]
+    # The SDK and urllib3 log each failure through `logging`.
     caplog.clear()
 
 

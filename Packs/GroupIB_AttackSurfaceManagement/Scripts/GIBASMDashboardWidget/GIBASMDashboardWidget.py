@@ -301,6 +301,7 @@ class AsmIntegration:
         try:
             responses = demisto.executeCommand(command.value, command_args) or []
         except Exception as exc:  # noqa: BLE001 - the server raised rather than answered; its words are reported
+            demisto.debug(f"[GIBASM][GIBASMDashboardWidget] {command.value} raised: {exc}")
             raise CommandNotRunError(command, exc) from None
         return CommandAnswers(tuple(entry for entry in responses if isinstance(entry, dict)))
 

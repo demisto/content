@@ -89,6 +89,9 @@ instance.
 
 ## Notes for the SOC lead
 
+- The `Instance` input sets `using` on the command, for a deployment with several ASM instances:
+  each instance keeps the scores of its own companies, so the job names the instance to refresh,
+  or leaves `Instance` empty to refresh every enabled instance.
 - On a loaded platform Group-IB ASM can take a quarter of an hour to compute a score, so the
   defaults let each request wait up to 15 minutes (`Timeout`) and a run take up to 30
   (`TimeBudget`). When ASM answers that slowly, a run refreshes only a few companies and the
