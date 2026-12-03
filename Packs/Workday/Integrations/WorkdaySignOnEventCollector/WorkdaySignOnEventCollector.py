@@ -473,6 +473,23 @@ def get_fetch_window(client: Client, max_fetch: int, from_date: str, from_time: 
         to_time = from_time + timedelta(seconds=new_window_seconds)
 
 
+def get_next_checkpoint(events: list, from_time: datetime, to_time: datetime, default: str) -> str:
+    """
+    The checkpoint is the newest event inside the window, whatever order Workday returned the events in.
+
+    Returns:
+        The Signon_DateTime of the newest event in [from_time - 1s, to_time], or default if there is none.
+    """
+    events_in_window = [
+        event
+        for event in events
+        if from_time - timedelta(seconds=TIMEDELTA) <= parse_event_time(event["Signon_DateTime"]) <= to_time
+    ]
+    if not events_in_window:
+        return default
+    return max(events_in_window, key=lambda event: parse_event_time(event["Signon_DateTime"]))["Signon_DateTime"]
+
+
 def log_events_order(events: list, from_time: datetime, to_time: datetime) -> None:
     """Debug whether Workday returned the events sorted, and how many fall outside the requested window."""
     if not events:
@@ -547,16 +564,7 @@ def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict)
     sign_on_events = fetch_sign_on_logs(client, first_page[1] * PAGE_SIZE, from_date, to_date, first_page=first_page)
     log_events_order(sign_on_events, from_time, to_time)
 
-    # The checkpoint is the newest event in the window, whatever order Workday returned the events in.
-    events_in_window = [
-        event
-        for event in sign_on_events
-        if from_time - timedelta(seconds=TIMEDELTA) <= parse_event_time(event["Signon_DateTime"]) <= to_time
-    ]
-    if events_in_window:
-        checkpoint = max(events_in_window, key=lambda event: parse_event_time(event["Signon_DateTime"]))["Signon_DateTime"]
-    else:
-        checkpoint = to_date
+    checkpoint = get_next_checkpoint(sign_on_events, from_time, to_time, default=to_date)
     non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(
         events=sign_on_events, previous_run_pseudo_ids=previous_run_pseudo_ids, checkpoint_time=parse_event_time(checkpoint)
     )
