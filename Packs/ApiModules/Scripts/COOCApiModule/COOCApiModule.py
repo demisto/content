@@ -756,10 +756,10 @@ def run_health_check_scenario(
 
 HEALTH_CHECK_SCENARIO_CONTEXT_KEY = "cspm_health_check_scenario_test"
 # TEMPORARY - test-module (the connector health check) ALWAYS returns this scenario. Change it to test other results:
-#   error:   {"scenario": "check-connectivity-error", "capabilities": "cspm_only"}
-#   warning: {"scenario": "check-permission-warning", "capabilities": "cspm_only"}
-#   success: {"scenario": "check-success", "capabilities": "cspm_only"}
-HARDCODED_TEST_MODULE_SCENARIO = {"scenario": "check-connectivity-error", "capabilities": "cspm_only"}
+#   scenario:     check-connectivity-error (error) / check-permission-warning (warning) / check-success (success)
+#   capabilities: connector = the connector's real capabilities (CSPM-only -> CSPM, otherwise AUTOMATION)
+#                 cspm_only / automation_only = force the capability for every connector
+HARDCODED_TEST_MODULE_SCENARIO = {"scenario": "check-connectivity-error", "capabilities": "connector"}
 
 
 def resolve_health_check_scenario_args(command: str, args: dict, scenario_command: str) -> dict | None:
