@@ -9,9 +9,17 @@
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],
-    "tags": [],
-    "useCases": [],
+    "tags": [
+        "Threat Intelligence",
+        "Dark Web"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Breach Notification"
+    ],
     "keywords": [
+        "KELA",
+        "RaDark",
         "Darknet",
         "darkweb",
         "dark",
@@ -26,7 +34,9 @@
         "intel",
         "recon"
     ],
-    "githubUser": [],
+    "githubUser": [
+        "hadarsapan-max"
+    ],
     "marketplaces": [
         "xsoar",
         "marketplacev2",
