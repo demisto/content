@@ -70,6 +70,26 @@ configuration:
   type: 8
   section: Collect
   required: false
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  defaultvalue: '1'
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 description: XSIAM collector for Microsoft Defender for Cloud alerts.
 display: Microsoft Defender for Cloud Event Collector
 name: Microsoft Defender for Cloud Event Collector
