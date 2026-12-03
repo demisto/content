@@ -64,7 +64,7 @@ Converts the contents of a URL to an image file or a PDF file.
 | height | The page height, for example, 800px. Specify with or without the px suffix. | Optional |
 | type | The file type to which to convert the contents of the URL. Can be "pdf" or "png". Default is "png". | Optional |
 | file_name | The name the file will be saved as. Default is "url". | Optional |
-| full_screen | Get the full page. The actual page width and height will be auto calculated up to a max value of 8000px. (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
+| full_screen | Get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
 | mode | Rasterize mode to use (WebDriver or Headless CLI). If not specified, will use according to the integration instance settings. | Optional |
 
 #### Context Output
@@ -131,7 +131,7 @@ Converts the body of an email to an image file or a PDF file.
 | type | The file type to which to convert the email body. Can be "pdf" or "png". Default is "png". | Optional |
 | offline | If "true", will block all outgoing communication. | Optional |
 | file_name | The name the file will be saved as. Default is "email". | Optional |
-| full_screen | Get the full page. The actual page width and height will be auto calculated up to a max value of 8000px. (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
+| full_screen | Get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
 | mode | Rasterize mode to use (WebDriver or Headless CLI). If not specified, will use according to the integration instance settings. | Optional |
 
 #### Context Output
@@ -185,7 +185,7 @@ Converts an image file to a PDF file.
 | width | The image width, for example, 600px. Specify with or without the px suffix. | Optional |
 | height | The image height, for example, 800px. Specify with or without the px suffix. If empty, the height is the entire image. | Optional |
 | file_name | The name the file will be saved as. Default is the EntryID. | Optional |
-| full_screen | Get the full page. The actual page width and height will be auto calculated up to a max value of 8000px. (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
+| full_screen | Get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
 | mode | Rasterize mode to use (WebDriver or Headless CLI). If not specified, will use according to the integration instance settings. | Optional |
 
 #### Context Output
@@ -289,7 +289,7 @@ Converts an html file to a PDF or PNG file.
 | height | The html file height, for example, 800px. Specify with or without the px suffix. If empty, the height is the entire image. | Optional |
 | file_name | The name the file will be saved as. Default is the EntryID. | Optional |
 | type | The file type to which to convert the html file. Can be "pdf" or "png". Default is "png". | Optional |
-| full_screen | Get the full page. The actual page width and height will be auto calculated up to a max value of 8000px. (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
+| full_screen | Get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected). | Optional |
 | wait_time | Time to wait before taking a screenshot (in seconds ). | Optional |
 
 #### Context Output
