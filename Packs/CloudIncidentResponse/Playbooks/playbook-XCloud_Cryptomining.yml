@@ -1584,5 +1584,6 @@ marketplaces:
 - marketplacev2
 - platform
 fromversion: 6.6.0
+toversion: 8.15.0
 supportedModules:
 - xsiam

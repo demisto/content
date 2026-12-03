@@ -509,3 +509,4 @@ outputs:
 sourceplaybookid: AWS - EC2 Instance Security Group Remediation
 adopted: true
 fromversion: 8.0.0
+toversion: 8.15.0

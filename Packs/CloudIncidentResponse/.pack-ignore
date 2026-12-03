@@ -28,6 +28,9 @@ ignore=BA101
 [file:playbook-XCloud_Cryptomining.yml]
 ignore=BA101
 
+[file:playbook-XCloud_Cryptomining_8_16.yml]
+ignore=BA101
+
 [file:playbook-Cortex_XDR_-_Cloud_Cryptomining_-_Set_Verdict.yml]
 ignore=BA101
 

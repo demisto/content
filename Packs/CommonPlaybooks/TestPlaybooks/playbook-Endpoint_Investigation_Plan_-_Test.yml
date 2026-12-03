@@ -1076,6 +1076,7 @@ tests:
 - No tests (auto formatted)
 description: Test Playbook for Endpoint Investigation Plan.
 fromversion: 6.6.0
+toversion: 8.15.0
 marketplaces:
 - platform
 - marketplacev2

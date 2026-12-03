@@ -1944,6 +1944,7 @@ tests:
 - No tests (auto formatted)
 marketplaces: ["marketplacev2", "platform"]
 fromversion: 6.10.0
+toversion: 8.15.0
 supportedModules:
 - cloud
 - cloud_runtime_security

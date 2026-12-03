@@ -40,6 +40,24 @@ ignore=PB106
 [file:ANYRUN_Detonate_File_Windows.yml]
 ignore=PB106
 
+[file:ANYRUN_Detonate_File_Android_for_XDR_8_16.yml]
+ignore=PB106
+
+[file:ANYRUN_Detonate_File_Linux_for_XDR_8_16.yml]
+ignore=PB106
+
+[file:ANYRUN_Detonate_File_Windows_for_XDR_8_16.yml]
+ignore=PB106
+
+[file:ANYRUN_Detonate_URL_Android_for_XDR_8_16.yml]
+ignore=PB106
+
+[file:ANYRUN_Detonate_URL_Linux_for_XDR_8_16.yml]
+ignore=PB106
+
+[file:ANYRUN_Detonate_URL_Windows_for_XDR_8_16.yml]
+ignore=PB106
+
 [known_words]
 Ubuntu
 VM

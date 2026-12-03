@@ -1,6 +1,7 @@
 id: ANYRUN Detonate File Linux for XDR
 version: -1
 fromversion: 6.0.0
+toversion: 8.15.0
 name: ANYRUN Detonate File Linux for XDR
 description: Submits a file retrieved from a Cortex XDR endpoint to the ANY.RUN Cloud Sandbox for dynamic analysis in a Linux environment and automates malware detonation and behavior observation on Linux OS.
 starttaskid: "0"

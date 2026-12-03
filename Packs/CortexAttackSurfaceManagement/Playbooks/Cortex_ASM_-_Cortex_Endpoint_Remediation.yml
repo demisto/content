@@ -521,3 +521,4 @@ quiet: true
 tests:
 - No tests (auto formatted)
 fromversion: 6.5.0
+toversion: 8.15.0
