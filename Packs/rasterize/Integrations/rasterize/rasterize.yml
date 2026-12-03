@@ -127,7 +127,7 @@ script:
       isArray:platform: false
     - auto: PREDEFINED
       defaultValue: "False"
-      description: Get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected).
+      description: Whether to get the full page. The actual page width and height will be auto calculated. Very large pages are scaled down so the image is at most 8000px on each side (and at most 32 megapixels). (Marking full_screen as true means that the values for width and height arguments might not be respected).
       name: full_screen
       predefined:
       - "True"
