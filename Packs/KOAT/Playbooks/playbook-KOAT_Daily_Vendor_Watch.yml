@@ -1,0 +1,478 @@
+id: KOAT - Daily Vendor Watch
+version: -1
+name: KOAT - Daily Vendor Watch
+description: Checks a watch list of vendors in KOAT for vulnerability and exploitation conversation, compares each with its baseline, and records a report with cited summaries for the vendors that are spiking. Says so plainly when the check failed or some vendors could not be checked, rather than reporting a quiet day. Meant to run on a schedule (daily). Conversation volume is a supporting signal, not proof of compromise.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 441802cd-b892-4f55-b699-0666064b07a1
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: &id001 []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 50}}'
+    type: start
+    task:
+      id: 130296c1-1157-421c-b3a1-4eb75690cd89
+      version: -1
+      name: ''
+      description: ''
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '1'
+  '1':
+    id: '1'
+    taskid: bda73631-6575-4089-b7f7-d2facb780f68
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 220}}'
+    type: regular
+    task:
+      id: 5366041c-7333-45a0-ae20-8e43c8c6263e
+      version: -1
+      name: Clear earlier watch results
+      description: Removes results of a previous run so values are not appended or mistaken for this run's.
+      script: DeleteContext
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      key:
+        simple: KOAT.Watch
+      subplaybook:
+        simple: auto
+  '2':
+    id: '2'
+    taskid: fcfae74e-e885-4e9f-ab77-b6b5c2e65a03
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 390}}'
+    type: condition
+    task:
+      id: 8cdb02ed-eeda-4845-a1a0-0d9d0c42f47b
+      version: -1
+      name: Is Vendors provided?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '3'
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: inputs.Vendors
+            iscontext: true
+  '3':
+    id: '3'
+    taskid: 732248ce-8edc-46fc-9df3-cf3d557a8db3
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 560}}'
+    type: regular
+    task:
+      id: 5d776691-8148-4848-9e38-fc9f4c8d33a4
+      version: -1
+      name: Record the input problem
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '12'
+    scriptarguments:
+      value:
+        simple: 'KOAT - DAILY VENDOR WATCH: Vendors is empty. Nothing was checked.'
+  '4':
+    id: '4'
+    taskid: df3d66b0-2ffe-4722-b0c3-4dee955e92f8
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 560}}'
+    continueonerror: true
+    type: regular
+    task:
+      id: 34c65ca0-8b04-4389-bdc1-a004a7eb9a02
+      version: -1
+      name: Check each vendor in KOAT
+      description: Measures vulnerability and exploitation conversation for each vendor against its baseline and summarizes the vendors that are spiking. Can take several minutes for a long list.
+      script: KOATVendorWatch
+      type: regular
+      iscommand: true
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '5'
+    scriptarguments:
+      vendors:
+        simple: ${inputs.Vendors}
+      lookback_days:
+        simple: ${inputs.LookbackDays}
+      baseline_days:
+        simple: ${inputs.BaselineDays}
+      spike_threshold:
+        simple: ${inputs.SpikeThreshold}
+      max_summaries:
+        simple: ${inputs.MaxSummaries}
+  '5':
+    id: '5'
+    taskid: c587ceac-66a7-4a32-bf2e-f57829571374
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 730}}'
+    type: condition
+    task:
+      id: 33603952-99c6-448a-9fa3-ba606a897c90
+      version: -1
+      name: Did the watch run?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '6'
+      'yes':
+      - '7'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: KOAT.Watch.Checked
+            iscontext: true
+  '6':
+    id: '6'
+    taskid: eaac5066-8b24-4500-a170-f5f946890c35
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 900}}'
+    type: regular
+    task:
+      id: 5e69b986-a2da-4197-b611-7394851d216b
+      version: -1
+      name: Record that the watch failed
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '12'
+    scriptarguments:
+      value:
+        simple: 'KOAT DAILY VENDOR WATCH FAILED: the check did not run (the KOAT MCP integration is unreachable or returned an error). This is NOT a quiet day. Nothing was checked.'
+  '7':
+    id: '7'
+    taskid: c142cf97-5a84-4ca2-be2f-2426751c52ea
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 900}}'
+    type: condition
+    task:
+      id: 9879d522-519c-4ffb-a69c-55949fae3a4d
+      version: -1
+      name: Is any vendor spiking?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '9'
+      'yes':
+      - '8'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: greaterThan
+          left:
+            value:
+              simple: KOAT.Watch.SpikeCount
+            iscontext: true
+          right:
+            value:
+              simple: '0'
+  '8':
+    id: '8'
+    taskid: 5ebe1080-f30c-428d-b1ab-1c039b40b269
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1070}}'
+    type: regular
+    task:
+      id: ecb908cd-b066-4424-b7b9-519ed20e7ef7
+      version: -1
+      name: Record the spiking vendors
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '12'
+    scriptarguments:
+      value:
+        simple: 'KOAT DAILY VENDOR WATCH: ${KOAT.Watch.SpikeCount} of ${KOAT.Watch.Checked} vendor(s) spiking: ${KOAT.Watch.Spiking}. ${KOAT.Watch.ErrorCount} vendor(s) could not be checked. Review the report below and open a case for any vendor you run. Conversation volume is a supporting signal, not proof of compromise.
+
+
+          ${KOAT.Watch.Report}'
+  '9':
+    id: '9'
+    taskid: a3dc4ce1-92ac-4181-a103-9940abf0aff2
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1070}}'
+    type: condition
+    task:
+      id: 47bd4274-5b7e-4070-a285-ed1c68b9e182
+      version: -1
+      name: Did any vendor fail?
+      description: ''
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '11'
+      'yes':
+      - '10'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: greaterThan
+          left:
+            value:
+              simple: KOAT.Watch.ErrorCount
+            iscontext: true
+          right:
+            value:
+              simple: '0'
+  '10':
+    id: '10'
+    taskid: 03185f6d-26cc-48f3-9d39-772a3ff0d0b4
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 610, "y": 1240}}'
+    type: regular
+    task:
+      id: 925b3847-9389-4138-85ce-1303969d1277
+      version: -1
+      name: Record the incomplete watch
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '12'
+    scriptarguments:
+      value:
+        simple: 'KOAT DAILY VENDOR WATCH INCOMPLETE: no checked vendor is spiking, but ${KOAT.Watch.ErrorCount} of ${KOAT.Watch.Checked} could not be checked: ${KOAT.Watch.Failed}. This is NOT a clear result.
+
+
+          ${KOAT.Watch.Report}'
+  '11':
+    id: '11'
+    taskid: f9076142-e5b3-4129-af7d-36e34084868c
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 290, "y": 1240}}'
+    type: regular
+    task:
+      id: 5456b6c7-6a61-46ca-ae95-703ee13fe31f
+      version: -1
+      name: Record a quiet day
+      description: ''
+      script: Print
+      type: regular
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '12'
+    scriptarguments:
+      value:
+        simple: 'KOAT DAILY VENDOR WATCH: no vendor is spiking (${KOAT.Watch.Checked} checked).
+
+
+          ${KOAT.Watch.Report}'
+  '12':
+    id: '12'
+    taskid: bcc40faa-4d61-4bf9-9df2-f21666d8ffa1
+    separatecontext: false
+    continueonerrortype: ''
+    note: false
+    timertriggers: *id001
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    view: '{"position": {"x": 450, "y": 1410}}'
+    type: title
+    task:
+      id: 81697c94-8364-4fa6-9c4d-7f1e32a09b62
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+view: '{"linkLabelsPosition": {}, "paper": {"dimensions": {"height": 1560, "width": 1000, "x": 50, "y": 50}}}'
+inputs:
+- key: Vendors
+  value:
+    simple: Citrix,Palo Alto Networks,Fortinet,Microsoft
+  required: true
+  description: Comma-separated vendors to watch. Required.
+  playbookInputQuery: null
+- key: LookbackDays
+  value:
+    simple: '1'
+  required: false
+  description: Recent window in days (1-31).
+  playbookInputQuery: null
+- key: BaselineDays
+  value:
+    simple: '14'
+  required: false
+  description: Baseline window in days before the recent window (1-31).
+  playbookInputQuery: null
+- key: SpikeThreshold
+  value:
+    simple: '3'
+  required: false
+  description: Recent/baseline daily-rate ratio above 1 at or above which a vendor is a Spike.
+  playbookInputQuery: null
+- key: MaxSummaries
+  value:
+    simple: '2'
+  required: false
+  description: How many spiking vendors get a cited summary.
+  playbookInputQuery: null
+outputs:
+- contextPath: KOAT.Watch.Checked
+  description: Vendors checked, including any that failed.
+  type: number
+- contextPath: KOAT.Watch.SpikeCount
+  description: Vendors whose conversation is a Spike.
+  type: number
+- contextPath: KOAT.Watch.Spiking
+  description: Names of the spiking vendors.
+  type: unknown
+- contextPath: KOAT.Watch.ErrorCount
+  description: Vendors that could not be checked.
+  type: number
+- contextPath: KOAT.Watch.Failed
+  description: Names of the vendors that could not be checked.
+  type: unknown
+- contextPath: KOAT.Watch.Results
+  description: Per-vendor level and counts, most urgent first.
+  type: unknown
+- contextPath: KOAT.Watch.Report
+  description: Markdown report with a table and cited summaries. Untrusted text from the web.
+  type: string
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
