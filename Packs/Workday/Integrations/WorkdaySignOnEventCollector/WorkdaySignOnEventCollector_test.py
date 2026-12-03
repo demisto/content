@@ -875,7 +875,7 @@ def test_fetch_moves_a_checkpoint_older_than_24_hours_forward() -> None:
 
     assert sorted(event["Short_Session_ID"] for event in events) == ["new0", "new1", "new2"]
     assert next_last_run["last_fetch_time"] == fetched_events[-1]["Signon_DateTime"]
-    skip_logs = [call.args[0] for call in mock_info.call_args_list if "less than 24 hours" in call.args[0]]
+    skip_logs = [call.args[0] for call in mock_info.call_args_list if "24 hours or more apart" in call.args[0]]
     assert len(skip_logs) == 1
     assert "2026-11-20T09:07:14.119-08:00" in skip_logs[0]
     assert "2026-11-24T13:57:00Z" in skip_logs[0]
@@ -899,7 +899,7 @@ def test_fetch_keeps_a_checkpoint_less_than_23h55m_old() -> None:
         events, _ = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
 
     assert len(events) == 5
-    assert not [call for call in mock_info.call_args_list if "less than 24 hours" in call.args[0]]
+    assert not [call for call in mock_info.call_args_list if "24 hours or more apart" in call.args[0]]
 
 
 @freeze_time("2026-11-25T13:52:00Z")

@@ -14,7 +14,8 @@ REQUEST_DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # Old format for making requests
 TIMEDELTA = 1
 # Workday accepts Count 1-999, and paging is page-number based, so the Count must be the same on every page.
 PAGE_SIZE = 999
-# Workday rejects Sign On requests whose range is 24 hours or more ("The range for Signon request criteria must be 0-24 hours").
+# Workday rejects Sign On requests whose start and end are 24 hours or more apart ("The range for Signon request criteria
+# must be 0-24 hours"). Older events can still be requested, as long as each request covers less than 24 hours.
 MAX_REQUEST_RANGE = timedelta(hours=23, minutes=55)
 DEFAULT_COMMAND_RANGE = timedelta(hours=1)
 VERSION_PATTERN = re.compile(r"^v\d+\.\d+$")
@@ -54,8 +55,9 @@ def parse_event_time(time_str: str) -> datetime:
 
 def limit_fetch_start(from_date: str, from_time: datetime, current_time: datetime) -> tuple[str, datetime]:
     """
-    Workday rejects Sign On requests with a range of 24 hours or more, so a fetch that fell that far behind would fail
-    on every run. Move the start forward to keep the range under 24 hours. The sign-ons in between are not fetched.
+    Workday rejects Sign On requests whose start and end are 24 hours or more apart, and a fetch always ends at the
+    current time, so a fetch that fell that far behind would fail on every run. Move the start forward to keep the
+    request under 24 hours. The sign-ons in between are not fetched.
 
     Returns:
         The (possibly moved) start of the fetch as a request string and as a UTC datetime.
@@ -66,9 +68,8 @@ def limit_fetch_start(from_date: str, from_time: datetime, current_time: datetim
     new_from_date = earliest_start.strftime(REQUEST_DATE_FORMAT)
     demisto.info(
         f"[Fetch] The last fetched sign-on time {from_date} is {current_time - from_time} behind the current time. "
-        f"Workday only accepts Sign On requests with a range of less than 24 hours, so this fetch starts from "
-        f"{new_from_date} instead. Sign-on events between {from_date} and {new_from_date} are not fetched. "
-        f"To retrieve them, run workday-get-sign-on-events with should_push_events=true over ranges of less than 24 hours."
+        f"Workday rejects requests whose start and end are 24 hours or more apart, and a fetch always ends at the current "
+        f"time, so this fetch starts from {new_from_date} instead. Sign-on events between {from_date} and {new_from_date} are not fetched."
     )
     return new_from_date, parse_event_time(new_from_date)
 
