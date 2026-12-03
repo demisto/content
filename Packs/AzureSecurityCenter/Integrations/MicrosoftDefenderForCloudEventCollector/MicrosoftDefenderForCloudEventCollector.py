@@ -326,8 +326,6 @@ def main() -> None:  # pragma: no cover
     private_key = params.get("private_key")
     first_fetch_time = params.get("first_fetch", "3 days")
 
-    validate_auth_params(enc_key, certificate_thumbprint, private_key)
-
     first_fetch_time: datetime = arg_to_datetime(  # type: ignore
         arg=first_fetch_time,
         arg_name="First fetch time",
@@ -338,6 +336,8 @@ def main() -> None:  # pragma: no cover
 
     demisto.debug(f"{LOG_PREFIX} Command being called is {command}")
     try:
+        validate_auth_params(enc_key, certificate_thumbprint, private_key)
+
         client = MsClient(
             tenant_id=tenant,
             auth_id=client_id,
