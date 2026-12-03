@@ -1996,6 +1996,137 @@ def test_get_container_available_memory_bytes_unreadable(mocker):
     assert rasterize.get_container_available_memory_bytes() == 0
 
 
+def _fake_cgroup_v1_open(limit_in_bytes: str):
+    """Returns an open() replacement that serves only cgroup v1 memory files (cgroup v2 files are missing)."""
+    from unittest.mock import mock_open
+
+    files = {
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes": f"{limit_in_bytes}\n",
+        "/sys/fs/cgroup/memory/memory.usage_in_bytes": "1000\n",
+        "/sys/fs/cgroup/memory/memory.stat": "cache 10\ntotal_inactive_file 300\n",
+    }
+
+    def fake_open(path, *args, **kwargs):
+        if path in files:
+            return mock_open(read_data=files[path])()
+        raise FileNotFoundError(path)
+
+    return fake_open
+
+
+def test_get_container_memory_cgroup_v1_with_limit(mocker):
+    """
+    Given: A cgroup v1 host (no /sys/fs/cgroup/memory.max) with a 1 GiB memory.limit_in_bytes.
+    When: Reading the total memory, working set and available memory.
+    Then: The cgroup v1 values are used instead of reporting an unreadable (0) limit.
+    """
+    mocker.patch("builtins.open", side_effect=_fake_cgroup_v1_open(str(1024**3)))
+    assert rasterize.get_container_total_memory_bytes() == 1024**3
+    assert rasterize.get_container_working_set_bytes() == 700
+    assert rasterize.get_container_available_memory_bytes() == 1024**3 - 700
+
+
+def test_get_container_total_memory_cgroup_v1_no_limit(mocker):
+    """
+    Given: A cgroup v1 host whose memory.limit_in_bytes holds the "unlimited" sentinel value.
+    When: Calling get_container_total_memory_bytes.
+    Then: It returns -1 (no hard limit).
+    """
+    mocker.patch("builtins.open", side_effect=_fake_cgroup_v1_open("9223372036854771712"))
+    assert rasterize.get_container_total_memory_bytes() == -1
+
+
+# endregion
+
+
+# region Chrome count settings tests
+
+
+@pytest.mark.parametrize(
+    "params, env, expected_chromes, expected_tabs",
+    [
+        ({"max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {"MAX_CHROME_TABS_COUNT": "7"}, 3, 2),  # params win
+        ({}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 5, 7),  # env vars when params are missing
+        ({"max_chromes_count": "", "max_chrome_tabs_count": "0"}, {}, 64, 10),  # defaults for empty / zero
+        ({"max_chromes_count": "abc", "max_chrome_tabs_count": "abc"}, {}, 64, 10),  # invalid values do not crash
+        # Lightweight mode always enforces one Chrome and one tab, whatever the settings say.
+        ({"lightweight": "true", "max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {}, 1, 1),
+        ({"lightweight": "true"}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 1, 1),
+    ],
+)
+def test_chrome_count_settings(mocker, monkeypatch, params, env, expected_chromes, expected_tabs):
+    """
+    Given: Different combinations of instance parameters, environment variables and lightweight mode.
+    When: The rasterize module is loaded (the settings are read at import time).
+    Then: The parameters take precedence over the env vars, invalid values fall back to the defaults,
+          and lightweight mode always enforces one Chrome instance and one tab.
+    """
+    import importlib
+
+    monkeypatch.delenv("MAX_CHROMES_COUNT", raising=False)
+    monkeypatch.delenv("MAX_CHROME_TABS_COUNT", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    mocker.patch.object(demisto, "params", return_value=params)
+    try:
+        importlib.reload(rasterize)
+        assert expected_chromes == rasterize.MAX_CHROMES_COUNT
+        assert expected_tabs == rasterize.MAX_CHROME_TABS_COUNT
+    finally:
+        # Restore the module state (default params, no env vars) for the other tests.
+        mocker.stopall()
+        monkeypatch.undo()
+        importlib.reload(rasterize)
+
+
+# endregion
+
+
+# region full-screen scale tests
+
+
+def test_compute_full_screen_capture_scale_small_page():
+    """
+    Given: A page within all full-screen limits.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned unchanged.
+    """
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 1) == 1
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 0.75) == 0.75
+
+
+@pytest.mark.parametrize(
+    "width, height",
+    [
+        (15461, 6874),  # 106 Mpx page that was OOM-killed on a 1 GiB Worker (XSUP-82427)
+        (11546, 5236),  # 60 Mpx
+        (5797, 7828),  # 45 Mpx, within the 8000px sides but above the pixel budget
+        (1200, 30000),  # very long page, above the height limit
+    ],
+)
+def test_compute_full_screen_capture_scale_large_page(width, height):
+    """
+    Given: A full-screen page above the side limits or the pixel budget.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The scale is reduced so the captured image is within 8000px per side and MAX_FULLSCREEN_PIXELS.
+    """
+    scale = rasterize.compute_full_screen_capture_scale(width, height, 1)
+
+    assert scale < 1
+    assert width * scale <= rasterize.MAX_FULLSCREEN_WIDTH + 1
+    assert height * scale <= rasterize.MAX_FULLSCREEN_HEIGHT + 1
+    assert (width * scale) * (height * scale) <= rasterize.MAX_FULLSCREEN_PIXELS * 1.001
+
+
+def test_compute_full_screen_capture_scale_empty_page():
+    """
+    Given: A page that reports a zero content size.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned without dividing by zero.
+    """
+    assert rasterize.compute_full_screen_capture_scale(0, 0, 1) == 1
+
+
 # endregion
 
 
@@ -2094,6 +2225,52 @@ def test_wait_for_page_load_no_cgroup_limit(mocker):
     assert result is True
     # In the no-limit fast path the tab is not frozen.
     freeze.assert_not_called()
+
+
+def test_wait_for_page_load_unreadable_cgroup_limit(mocker):
+    """
+    Given: A host whose cgroup memory limit cannot be read (available and total memory are both 0),
+           and a page that has not finished loading after the first poll interval.
+    When: Calling wait_for_page_load_with_memory_guard.
+    Then: It waits for the page instead of treating the unreadable limit as memory pressure,
+          so the tab is not frozen half-loaded.
+    """
+    mocker.patch.object(rasterize, "get_container_available_memory_bytes", return_value=0)
+    mocker.patch.object(rasterize, "get_container_total_memory_bytes", return_value=0)
+    freeze = mocker.patch.object(rasterize, "_freeze_tab_for_screenshot")
+    event = threading.Event()
+    threading.Timer(0.3, event.set).start()  # the page finishes loading after several poll intervals
+
+    result = rasterize.wait_for_page_load_with_memory_guard(
+        tab_ready_event=event, navigation_timeout=5, tab_id="tab_id", path="path", tab=mocker.MagicMock(), poll_interval=0.05
+    )
+
+    assert result is True
+    freeze.assert_not_called()
+
+
+def test_wait_for_page_load_zero_available_with_limit_is_pressure(mocker):
+    """
+    Given: A readable cgroup memory limit with no memory left (available memory is 0).
+    When: Calling wait_for_page_load_with_memory_guard on a page that is still loading.
+    Then: It is treated as memory pressure: the tab is frozen and the wait aborts early.
+    """
+    mocker.patch.object(rasterize, "get_container_available_memory_bytes", return_value=0)
+    mocker.patch.object(rasterize, "get_container_total_memory_bytes", return_value=1024**3)
+    freeze = mocker.patch.object(rasterize, "_freeze_tab_for_screenshot")
+
+    result = rasterize.wait_for_page_load_with_memory_guard(
+        tab_ready_event=threading.Event(),
+        navigation_timeout=5,
+        tab_id="tab_id",
+        path="path",
+        tab=mocker.MagicMock(),
+        poll_interval=0.01,
+        tolerance_bytes=1,
+    )
+
+    assert result is False
+    freeze.assert_called_once()
 
 
 def test_wait_for_page_load_normal_completion(mocker):

@@ -5,6 +5,7 @@ import logging
 import psutil
 import base64
 import fcntl
+import math
 import os
 import pychrome
 import random
@@ -124,19 +125,20 @@ except Exception as e:
 
 FIRST_CHROME_PORT = 9301
 
+
 try:
-    env_max_chromes_count = os.getenv("MAX_CHROMES_COUNT", "64")
-    MAX_CHROMES_COUNT = int(env_max_chromes_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROMES_COUNT, {e}")
+    MAX_CHROMES_COUNT = arg_to_number(demisto.params().get("max_chromes_count") or os.getenv("MAX_CHROMES_COUNT")) or 64
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chromes_count, {e}")
     MAX_CHROMES_COUNT = 64
 
 try:
     # Max number of tabs each Chrome will open before not responding for more requests
-    env_max_chrome_tabs_count = os.getenv("MAX_CHROME_TABS_COUNT", "10")
-    MAX_CHROME_TABS_COUNT = int(env_max_chrome_tabs_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROME_TABS_COUNT, {e}")
+    MAX_CHROME_TABS_COUNT = (
+        arg_to_number(demisto.params().get("max_chrome_tabs_count") or os.getenv("MAX_CHROME_TABS_COUNT")) or 10
+    )
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chrome_tabs_count, {e}")
     MAX_CHROME_TABS_COUNT = 10
 
 # Memory pressure tolerance: if available memory drops below this value while a page is loading,
@@ -184,6 +186,15 @@ MAX_FULLSCREEN_WIDTH = 8000
 MAX_FULLSCREEN_HEIGHT = 8000
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 600, 800
 
+# Full-screen captures render the page's whole content area into one bitmap (4 bytes per pixel, plus
+# the PNG and base64 copies). Very large pages (e.g. 15000x7000 px) exceed a 1 GiB container during the
+# capture, so the capture is scaled down to stay within this pixel budget and the 8000px side limit.
+try:
+    MAX_FULLSCREEN_PIXELS = int(os.getenv("MAX_FULLSCREEN_PIXELS", "32000000"))
+except Exception as e:
+    demisto.info(f"Exception trying to parse MAX_FULLSCREEN_PIXELS, {e}")
+    MAX_FULLSCREEN_PIXELS = 32_000_000
+
 # Local Chrome
 LOCAL_CHROME_HOST = "127.0.0.1"
 
@@ -210,43 +221,60 @@ class RasterizeType(Enum):
 ##### Memory Pressure Monitoring #####
 
 
+CGROUP_V2_DIR = "/sys/fs/cgroup"
+# cgroup v1 hosts (e.g. older Docker engines) expose the memory controller in its own directory.
+CGROUP_V1_MEMORY_DIR = "/sys/fs/cgroup/memory"
+# cgroup v1 reports "no limit" as a huge page-aligned number (e.g. 9223372036854771712) instead of "max".
+CGROUP_V1_NO_LIMIT_THRESHOLD = 2**60
+
+
+def _read_cgroup_stat(stat_path: str, key: str) -> int:
+    """Returns the value of *key* in a cgroup memory.stat file, or 0 when the key is missing."""
+    with open(stat_path) as f:
+        for line in f:
+            if line.startswith(f"{key} "):
+                return int(line.split()[1])
+    return 0
+
+
 def get_container_working_set_bytes() -> int:
     """
-    Calculates the container's memory working set in bytes.
-    Matches the Kubernetes/cAdvisor formula: working_set = memory.current - inactive_file.
+    Calculates the container's memory working set in bytes, from cgroup v2 or, if unavailable, cgroup v1.
+    Matches the Kubernetes/cAdvisor formula: working_set = memory usage - inactive_file.
 
     Returns:
-        int: Working set memory in bytes, or 0 if the cgroup v2 files cannot be read.
+        int: Working set memory in bytes, or 0 if the cgroup files cannot be read.
     """
     try:
-        with open("/sys/fs/cgroup/memory.current") as f:
+        with open(f"{CGROUP_V2_DIR}/memory.current") as f:
             mem_current = int(f.read().strip())
-
-        inactive_file = 0
-        with open("/sys/fs/cgroup/memory.stat") as f:
-            for line in f:
-                if line.startswith("inactive_file "):
-                    inactive_file = int(line.split()[1])
-                    break
-
+        inactive_file = _read_cgroup_stat(f"{CGROUP_V2_DIR}/memory.stat", "inactive_file")
         return max(0, mem_current - inactive_file)
-
     except (FileNotFoundError, ValueError, PermissionError) as e:
         demisto.debug(f"get_container_working_set_bytes: Could not read cgroup v2 memory stats: {e}")
+
+    try:
+        with open(f"{CGROUP_V1_MEMORY_DIR}/memory.usage_in_bytes") as f:
+            mem_usage = int(f.read().strip())
+        inactive_file = _read_cgroup_stat(f"{CGROUP_V1_MEMORY_DIR}/memory.stat", "total_inactive_file")
+        return max(0, mem_usage - inactive_file)
+    except (FileNotFoundError, ValueError, PermissionError) as e:
+        demisto.debug(f"get_container_working_set_bytes: Could not read cgroup v1 memory stats: {e}")
         return 0
 
 
 def get_container_total_memory_bytes() -> int:
     """
-    Returns the container's total (hard) memory limit in bytes, read from cgroup v2 memory.max.
+    Returns the container's total (hard) memory limit in bytes, read from cgroup v2 memory.max or,
+    if unavailable, from cgroup v1 memory.limit_in_bytes.
 
     Returns:
         int: Total memory limit in bytes.
-             Returns -1 when no hard memory limit is set on the cgroup ("max").
-             Returns 0 when the cgroup v2 files cannot be read.
+             Returns -1 when no hard memory limit is set on the cgroup.
+             Returns 0 when the cgroup files cannot be read.
     """
     try:
-        with open("/sys/fs/cgroup/memory.max") as f:
+        with open(f"{CGROUP_V2_DIR}/memory.max") as f:
             max_val = f.read().strip()
 
         if max_val == "max":
@@ -257,6 +285,13 @@ def get_container_total_memory_bytes() -> int:
 
     except (FileNotFoundError, ValueError, PermissionError) as e:
         demisto.debug(f"get_container_total_memory_bytes: Could not read cgroup v2 memory.max: {e}")
+
+    try:
+        with open(f"{CGROUP_V1_MEMORY_DIR}/memory.limit_in_bytes") as f:
+            limit = int(f.read().strip())
+        return -1 if limit >= CGROUP_V1_NO_LIMIT_THRESHOLD else limit
+    except (FileNotFoundError, ValueError, PermissionError) as e:
+        demisto.debug(f"get_container_total_memory_bytes: Could not read cgroup v1 memory.limit_in_bytes: {e}")
         return 0
 
 
@@ -549,11 +584,14 @@ def wait_for_page_load_with_memory_guard(
 
     deadline = time.monotonic() + navigation_timeout  # pylint: disable=E9003
 
-    # If there is no cgroup memory limit, the memory-pressure check is not applicable.
-    # Fall back to a single blocking wait instead of busy-polling every poll_interval.
-    if get_container_available_memory_bytes() == -1:
+    # If there is no cgroup memory limit, or it cannot be read, the memory-pressure check is not
+    # applicable. Fall back to a single blocking wait instead of busy-polling every poll_interval.
+    # An unreadable limit also makes the available memory 0, which must not be read as memory pressure,
+    # otherwise every page that takes longer than one poll_interval to load is frozen half-loaded.
+    initial_available = get_container_available_memory_bytes()
+    if initial_available == -1 or (initial_available == 0 and get_container_total_memory_bytes() == 0):
         demisto.debug(
-            f"wait_for_page_load_with_memory_guard: no cgroup memory limit detected; "
+            f"wait_for_page_load_with_memory_guard: no readable cgroup memory limit ({initial_available=}); "
             f"falling back to plain wait, {tab_id=}, {path=}",
         )
         tab_ready_event.wait(timeout=navigation_timeout)
@@ -1882,6 +1920,37 @@ def backoff(polled_item: Any, wait_time=DEFAULT_WAIT_TIME, polling_interval=DEFA
     return polled_item, operation_time
 
 
+def compute_full_screen_capture_scale(content_width: float, content_height: float, base_scale: float) -> float:
+    """
+    Computes the scale of a full-screen capture so the output image stays within the side limits
+    (MAX_FULLSCREEN_WIDTH / MAX_FULLSCREEN_HEIGHT) and the pixel budget (MAX_FULLSCREEN_PIXELS).
+    Scaling down, rather than cropping, keeps the whole page visible in the image.
+
+    Args:
+        content_width: The page content width in CSS pixels.
+        content_height: The page content height in CSS pixels.
+        base_scale: The scale to use when the page is within all limits.
+
+    Returns:
+        float: The capture scale, never larger than base_scale.
+    """
+    if content_width <= 0 or content_height <= 0:
+        return base_scale
+
+    scale = min(
+        base_scale,
+        MAX_FULLSCREEN_WIDTH / content_width,
+        MAX_FULLSCREEN_HEIGHT / content_height,
+        math.sqrt(MAX_FULLSCREEN_PIXELS / (content_width * content_height)),
+    )
+    if scale < base_scale:
+        demisto.debug(
+            f"compute_full_screen_capture_scale: page {content_width}x{content_height} exceeds the full-screen limits, "
+            f"scaling the capture from {base_scale} to {scale:.3f}"
+        )
+    return scale
+
+
 def screenshot_image(
     browser: pychrome.Browser,
     tab: pychrome.Tab,
@@ -1975,9 +2044,10 @@ def screenshot_image(
     try:
         if full_screen:
             viewport = css_content_size
-            viewport["scale"] = (
-                1 if not IS_LIGHTWEIGHT else 0.75
-            )  # In lightweight mode, use a smaller scale to reduce memory usage.
+            # In lightweight mode, use a smaller scale to reduce memory usage.
+            base_scale = 1 if not IS_LIGHTWEIGHT else 0.75
+            viewport["scale"] = compute_full_screen_capture_scale(viewport["width"], viewport["height"], base_scale)
+            demisto.debug(f"Full-screen capture {viewport=}, {tab.id=}, {path=}")
             screenshot_data = tab.Page.captureScreenshot(clip=viewport, captureBeyondViewport=True, _timeout=SCREENSHOT_TIMEOUT)[
                 "data"
             ]
