@@ -1372,6 +1372,39 @@ def test_stage10_kela_meta_values_for_the_mapper_are_always_masked(mask):
     assert card_raw["number"] == "411111******1111"
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Visa,[card number redacted],952,12/2018", "Visa,[card number redacted],***,12/2018"),
+        ("Visa,4111111111111111,123,12/2030", "Visa,411111******1111,***,12/2030"),
+        ("MasterCard | 5500 0000 0000 0004 | 1234 | 01/29", "MasterCard | 550000******0004 |***| 01/29"),
+        ("Credit Cards", "Credit Cards"),
+        ("BIN 491653 dump", "BIN 491653 dump"),
+    ],
+)
+def test_mask_card_text(text, expected):
+    """
+    Given: credit card dump lines as KELA returns them in the source field, and plain text.
+    When: mask_card_text runs.
+    Then: the CVV field becomes *** and full card numbers keep only the BIN and the last 4 digits; plain text is kept.
+    """
+    assert KELAMonitor.mask_card_text(text) == expected
+
+
+@pytest.mark.parametrize("mask", [True, False])
+def test_card_dump_line_in_source_is_always_masked(mask):
+    """
+    Given: a credit-card record whose source holds the original dump line with a CVV.
+    When: it is mapped to an incident with masking on and off.
+    Then: the CVV never reaches the rawJSON (read by the KELA Monitor Source field), the expiry is kept and the
+          input record is not modified.
+    """
+    card = {"id": "c", "type": "credit_cards", "incident_date": 1, "source": "Visa,[card number redacted],952,12/2018"}
+    raw = json.loads(incident_to_xsoar(card, mask, MON)["rawJSON"])
+    assert raw["source"] == "Visa,[card number redacted],***,12/2018"
+    assert card["source"] == "Visa,[card number redacted],952,12/2018"
+
+
 @pytest.mark.parametrize("mask", [True, False])
 def test_card_numbers_and_cvvs_are_always_masked(mask):
     """

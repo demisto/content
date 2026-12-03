@@ -80,7 +80,7 @@ With **Mask sensitive data** selected (default), passwords, cookies, tokens, ses
 
 > **Warning:** if you clear **Mask sensitive data**, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room. Keep it selected unless you have a specific need and have restricted access to these incidents.
 
-CVVs (`cvv`, `cvv2`, `cvc`, `cvc2`, at any depth) and full credit card numbers are always masked, whatever the option is: the card number keeps only the BIN and the last 4 digits. The **KELA Monitor Password Masked**, **KELA Monitor Card Number Masked** and **KELA Monitor Available Data** fields are always masked too. Free text (posts, messages) is never masked.
+CVVs (`cvv`, `cvv2`, `cvc`, `cvc2`, at any depth) and full credit card numbers are always masked, whatever the option is: the card number keeps only the BIN and the last 4 digits. For credit cards, the original dump line KELA returns in `source` (for example `Visa,<number>,<CVV>,<expiry>`, shown in **KELA Monitor Source**) is masked the same way: full card numbers keep the BIN and the last 4 digits and the CVV becomes `***`. The **KELA Monitor Password Masked**, **KELA Monitor Card Number Masked** and **KELA Monitor Available Data** fields are always masked too. Free text (posts, messages) is never masked.
 
 ## Context outputs
 

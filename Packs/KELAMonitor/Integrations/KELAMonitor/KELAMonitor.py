@@ -57,6 +57,11 @@ MASK = "********"
 SENSITIVE_KEYS = {"password", "passwd", "pass", "pwd", "cookie", "cookies", "token", "session", "secret", "cvv"}
 # Payment card keys masked at any depth of a record even when "Mask sensitive data" is cleared.
 ALWAYS_MASKED_KEYS = {"cvv", "cvv2", "cvc", "cvc2"}
+# Free-text keys of a credit_cards record that can hold the original dump line (brand,number,CVV,expiry).
+CARD_TEXT_KEYS = ("source", "text", "snippet", "full_text", "description")
+CARD_NUMBER_PATTERN = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
+CARD_DUMP_SEPARATORS = re.compile(r"([,;|:\t])")
+CVV_TOKEN_PATTERN = re.compile(r"\s*\d{3,4}\s*")
 # Epoch fields converted to ISO 8601 UTC in command outputs.
 EPOCH_SECONDS_KEYS = ("incident_date", "publish_date", "posted_date", "relevant_date")
 EPOCH_MILLISECONDS_RANGE_KEY = "posted_date_range"
@@ -170,14 +175,35 @@ def _mask_sensitive_keys(value: Any, keys: set[str] = SENSITIVE_KEYS) -> Any:
     return value
 
 
+def mask_card_text(text: str) -> str:
+    """Mask a credit card dump line such as "Visa,4111111111111111,123,12/2030".
+
+    Full card numbers keep only the BIN and the last 4 digits, and every 3 or 4 digit field of a separated line (the
+    CVV) becomes ***. Text without a card number or a separator is returned unchanged.
+    """
+    text = CARD_NUMBER_PATTERN.sub(lambda m: mask_card_number(re.sub(r"[ -]", "", m.group())), text)
+    if not CARD_DUMP_SEPARATORS.search(text):
+        return text
+    parts = CARD_DUMP_SEPARATORS.split(text)
+    return "".join("***" if CVV_TOKEN_PATTERN.fullmatch(part) else part for part in parts)
+
+
 def _mask_card_number_field(record: dict[str, Any]) -> dict[str, Any]:
-    if record.get("type") == "credit_cards" and record.get("number"):
+    if record.get("type") != "credit_cards":
+        return record
+    if record.get("number"):
         record["number"] = mask_card_number(record["number"])
+    for key in CARD_TEXT_KEYS:
+        if isinstance(record.get(key), str):
+            record[key] = mask_card_text(record[key])
     return record
 
 
 def mask_payment_data(record: dict[str, Any]) -> dict[str, Any]:
-    """Mask CVVs (any depth) and full credit card numbers (BIN + last 4 kept). Applied whatever "Mask sensitive data" is."""
+    """Mask CVVs (keyed at any depth, or inside a card dump line) and full credit card numbers (BIN + last 4 kept).
+
+    Applied whatever "Mask sensitive data" is.
+    """
     return _mask_card_number_field(_mask_sensitive_keys(record, ALWAYS_MASKED_KEYS))
 
 

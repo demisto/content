@@ -22,7 +22,7 @@ Fetches the incidents of your KELA Monitor into Cortex and lets you list them by
 - If the token has no access (403) to some of the selected incident types, those are skipped and the others keep working, but **Test** reports the forbidden types instead of a success. If it has no access to any of them, the fetch fails with a clear message.
 - Sensitive data (passwords, cookies, tokens, sessions, secrets, and the email or user name in incident names) is masked by default with **Mask sensitive data**.
 - **Warning:** if you clear **Mask sensitive data**, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room.
-- CVVs and full credit card numbers are always masked (the card keeps only the BIN and the last 4 digits), whatever **Mask sensitive data** is. The KELA Monitor Password Masked, Card Number Masked and Available Data fields are always masked too.
+- CVVs and full credit card numbers are always masked (the card keeps only the BIN and the last 4 digits), whatever **Mask sensitive data** is, including in the card dump line shown in KELA Monitor Source. The KELA Monitor Password Masked, Card Number Masked and Available Data fields are always masked too.
 - **Do not create incidents already handled in KELA** skips incidents a user already marked as handled in the KELA platform.
 - Hacking discussions are fetched as a snippet only, not the full text. Hidden and deleted incidents are not created in Cortex.
 - The KELA API allows 1 request per second; requests answered with 429 are retried with a growing delay, so a cycle that reads a large backlog can take a few minutes.
