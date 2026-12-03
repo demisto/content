@@ -1,7 +1,7 @@
 {
     "id": "CertManagerSaaS Certificate Expiry Layout",
     "name": "CertManagerSaaS Certificate Expiry Layout",
-    "description": "Layout for CyberArk Certificate Manager SaaS certificate expiry issues.",
+    "description": "Layout for certificate expiry and revocation-failed issues from Certificate Manager SaaS and Next-Gen Trust Security.",
     "group": "incident",
     "version": -1,
     "fromVersion": "6.10.0",

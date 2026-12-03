@@ -4,7 +4,7 @@
     "rule_id": "CertManagerSaaS_Certificate_Expiry_Layout_Rule",
     "rule_name": "CertManagerSaaS Certificate Expiry Layout Rule",
     "layout_id": "CertManagerSaaS Certificate Expiry Layout",
-    "description": "Displays the CyberArk Certificate Manager SaaS certificate expiry layout on certificate expiry issues.",
+    "description": "Displays the certificate layout on certificate expiry issues.",
     "alerts_filter": {
         "filter": {
             "AND": [

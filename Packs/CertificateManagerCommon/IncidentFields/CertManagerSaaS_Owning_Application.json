@@ -4,7 +4,7 @@
     "fromVersion": "6.10.0",
     "name": "CertManagerSaaS Owning Application",
     "cliName": "certmanagersaasowningapplication",
-    "description": "The application that owns the certificate in Certificate Manager SaaS.",
+    "description": "The application that owns the certificate in Certificate Manager SaaS. Certificate Manager SaaS only.",
     "type": "shortText",
     "group": 0,
     "ownerOnly": false,

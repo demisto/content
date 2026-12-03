@@ -4,7 +4,7 @@
     "fromVersion": "6.10.0",
     "name": "CertManagerSaaS Days To Expiry",
     "cliName": "certmanagersaasdaystoexpiry",
-    "description": "Whole days remaining until the certificate expires. Drives the severity of the expiry issue.",
+    "description": "Whole days remaining until the certificate expires, at the time of the fetch. The issue severity comes from the expiry threshold crossed, not from this value.",
     "type": "number",
     "group": 0,
     "ownerOnly": false,

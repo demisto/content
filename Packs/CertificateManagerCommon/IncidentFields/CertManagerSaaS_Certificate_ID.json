@@ -4,7 +4,7 @@
     "fromVersion": "6.10.0",
     "name": "CertManagerSaaS Certificate ID",
     "cliName": "certmanagersaascertificateid",
-    "description": "The Certificate Manager SaaS identifier of the certificate.",
+    "description": "The Certificate Manager SaaS or Next-Gen Trust Security identifier of the certificate.",
     "type": "shortText",
     "group": 0,
     "ownerOnly": false,
