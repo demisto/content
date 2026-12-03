@@ -1066,6 +1066,64 @@ class TestArcherV2:
         assert last_fetch == next_fetch
         assert not incidents, "Should not get new incidents."
 
+    @pytest.mark.parametrize(
+        "from_time, expected_filter_value",
+        [
+            pytest.param(datetime(2026, 11, 11, 9, 5, 0, tzinfo=UTC), "2026-11-11T09:04:00", id="exact minute"),
+            pytest.param(datetime(2026, 11, 11, 9, 5, 52, 977000, tzinfo=UTC), "2026-11-11T09:04:00", id="seconds and micros"),
+            pytest.param(datetime(2026, 11, 11, 9, 0, 30, tzinfo=UTC), "2026-11-11T08:59:00", id="hour boundary"),
+            pytest.param(datetime(2026, 11, 1, 0, 0, 10, tzinfo=UTC), "2026-10-31T23:59:00", id="day boundary"),
+        ],
+    )
+    def test_fetch_filter_value(self, mocker, from_time, expected_filter_value):
+        """
+        Given:
+            A last fetch time with seconds (XSUP-82218).
+        When:
+            Fetching incidents.
+        Then:
+            The GreaterThan filter value has no 'Z' suffix (the request already sends TimeZoneId=UTC, so a 'Z' makes
+            Archer convert the time twice) and starts one minute before the last fetch minute (Archer ignores seconds
+            when evaluating GreaterThan, so records created in the same minute would otherwise be skipped).
+        """
+        client = Client(BASE_URL, "", "", "", "", 400)
+        params = {"applicationId": "75", "applicationDateField": "Date/Time Reported"}
+        search_records = mocker.patch.object(client, "search_records", return_value=([], {}))
+
+        fetch_incidents(client, params, from_time, "305")
+
+        search_value = search_records.call_args.kwargs["search_value"]
+        assert search_value == expected_filter_value
+        assert not search_value.endswith("Z")
+        assert search_records.call_args.kwargs["date_operator"] == "GreaterThan"
+
+    def test_fetch_same_minute_record_is_fetched_once(self, mocker):
+        """
+        Given:
+            last_fetch is 09:05:00 and Archer (filtering by minute) returns the already fetched 09:05:00 record
+            together with a new 09:05:52 record created in the same minute (XSUP-82218).
+        When:
+            Fetching incidents, twice.
+        Then:
+            Only the new 09:05:52 record is returned, and it is not fetched again on the next run.
+        """
+        client = Client(BASE_URL, "", "", "", "", 400)
+        params = {"applicationId": "75", "applicationDateField": "Date/Time Reported"}
+        old_record, new_record = copy.deepcopy(INCIDENT_RECORD), copy.deepcopy(INCIDENT_RECORD)
+        for record, occurred in ((old_record, "2026-11-11T09:05:00.000Z"), (new_record, "2026-11-11T09:05:52.000Z")):
+            record["record"]["Date/Time Reported"] = occurred
+            record["raw"]["Field"][1]["@xmlConvertedValue"] = occurred
+        mocker.patch.object(client, "search_records", return_value=([old_record, new_record], {}))
+        last_fetch = datetime(2026, 11, 11, 9, 5, 0, tzinfo=UTC)
+
+        incidents, next_fetch = fetch_incidents(client, params, last_fetch, "305")
+        assert [incident["occurred"] for incident in incidents] == ["2026-11-11T09:05:52.000Z"]
+        assert next_fetch == datetime(2026, 11, 11, 9, 5, 52, tzinfo=UTC)
+
+        incidents, next_fetch = fetch_incidents(client, params, next_fetch, "305")
+        assert not incidents
+        assert next_fetch == datetime(2026, 11, 11, 9, 5, 52, tzinfo=UTC)
+
     @staticmethod
     def test_fetch_blacklisted_date_filter():
         """
