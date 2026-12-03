@@ -391,7 +391,7 @@ class TestFetchEvents:
             "pagination_found_search_detection_logs": [],
             "search_detection_next_link": "",
             "search_detection_window_end_time": "",
-            "search_detection_window_minutes": 1440,
+            "search_detection_window_minutes": 120,
             "search_detection_window_fetched_count": 0,
             "audit_start_time": "2023-01-01T14:00:01Z",
             "found_audit_logs": [],
@@ -453,7 +453,7 @@ class TestFetchEvents:
             "pagination_found_search_detection_logs": [],
             "search_detection_next_link": "",
             "search_detection_window_end_time": "",
-            "search_detection_window_minutes": 1440,
+            "search_detection_window_minutes": 120,
             "search_detection_window_fetched_count": 0,
             "audit_start_time": "2023-01-01T14:08:20Z",
             "found_audit_logs": ["77b363584231085e7909d48e0e103a07b6c10127e00da6e4739f07248eee7682"],
@@ -1168,7 +1168,7 @@ class TestSearchDetectionsQueryLimit:
     def test_query_limit_error_restarts_with_smaller_window(self, mocker, client: Client):
         """
         Given:
-         - the last run left by version 4.3.2 on the customer tenant: a stored nextLink that crossed the API record
+         - a last run without window state: a stored nextLink that crossed the API record
            limit, and no window state yet
         When:
          - fetching search detections
@@ -1213,8 +1213,8 @@ class TestSearchDetectionsQueryLimit:
         assert updated_last_run["search_detection_start_time"] == "2026-12-01T06:06:04Z"
         assert updated_last_run["search_detection_window_end_time"] == ""
         assert updated_last_run["search_detection_window_fetched_count"] == 0
-        # 2 records in 30 minutes is far below the target, so the next window grows to the maximum
-        assert updated_last_run["search_detection_window_minutes"] == 1440
+        # 2 records in 30 minutes is far below the target, but the window grows to at most twice its length
+        assert updated_last_run["search_detection_window_minutes"] == 60
 
     def test_query_limit_error_halves_current_window(self, mocker, client: Client):
         """
@@ -1390,12 +1390,15 @@ class TestSearchDetectionsQueryLimit:
     @pytest.mark.parametrize(
         "window_start_time, window_end_time, record_count, expected_minutes",
         [
-            ("2026-12-01T05:00:00Z", "2026-12-01T06:00:00Z", 0, 1440),  # empty window -> maximum
+            ("2026-12-01T05:00:00Z", "2026-12-01T06:00:00Z", 0, 120),  # empty window -> grows to twice its length
             ("2026-12-01T05:00:00Z", "2026-12-01T06:00:00Z", 50000, 60),  # on target -> same size
             ("2026-12-01T05:00:00Z", "2026-12-01T06:00:00Z", 100000, 30),  # twice the target -> half
-            ("2026-12-01T05:00:00Z", "2026-12-01T05:02:00Z", 1500, 66),  # sized from density, not window length
+            ("2026-12-01T05:00:00Z", "2026-12-01T05:02:00Z", 40000, 2),  # sized from density
+            ("2026-12-01T05:00:00Z", "2026-12-01T05:02:00Z", 1500, 4),  # quiet -> at most twice the window length
+            ("2026-12-01T05:00:00Z", "2026-12-01T05:30:00Z", 2, 60),  # quiet 30 minutes no longer jumps to 1440
             ("2026-12-01T05:00:00Z", "2026-12-01T05:01:00Z", 10_000_000, 1),  # never below the minimum
-            ("2026-12-01T05:00:00Z", "2026-12-01T06:00:00Z", 10, 1440),  # never above the maximum
+            ("2026-12-01T05:00:00Z", "2026-12-01T05:00:20Z", 0, 1),  # short empty window -> the minimum
+            ("2026-12-01T05:00:00Z", "2026-12-02T05:00:00Z", 10, 1440),  # never above the maximum
         ],
     )
     def test_compute_next_search_detection_window_minutes(
@@ -1409,3 +1412,21 @@ class TestSearchDetectionsQueryLimit:
             )
             == expected_minutes
         )
+
+    @pytest.mark.parametrize(
+        "error_text, expected",
+        [
+            (QUERY_LIMIT_ERROR, True),
+            ('Error in API call [500] - Internal Server Error {"number": 6000408}', False),
+            ("Error in API call [400] - Bad Request: invalid top value", False),
+        ],
+    )
+    def test_is_search_query_limit_error(self, error_text, expected):
+        """
+        Given: the 400 "Unsupported" (6000408) error, a non-400 error that contains 6000408, and another 400 error.
+        When: checking whether the error is the per-query record limit.
+        Then: only the 400 error with 6000408 matches.
+        """
+        from TrendMicroVisionOneEventCollector import is_search_query_limit_error
+
+        assert is_search_query_limit_error(DemistoException(error_text)) is expected
