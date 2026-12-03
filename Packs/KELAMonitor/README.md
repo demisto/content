@@ -10,4 +10,4 @@ KELA Monitor is the successor of KELA RaDark (KELA renamed the RaDark module to 
 - **KELA Monitor - Classifier** and **KELA Monitor - Incoming Mapper**: one incident type per KELA incident type and 41 **KELA Monitor** incident fields.
 - Seven incident types, each with its own layout: **KELA Monitor Hacking Discussion**, **KELA Monitor Instant Messaging**, **KELA Monitor Leaked Credentials**, **KELA Monitor Network Vulnerability**, **KELA Monitor Credit Cards**, **KELA Monitor Compromised Accounts**, and **KELA Monitor Incident** for any other KELA type.
 
-The integration is read-only. Passwords, card numbers and other keyed secrets are masked by default (free text such as posts and messages is not), and hacking discussions are fetched as a snippet only.
+The integration is read-only. Passwords and other keyed secrets are masked by default, and CVVs and full card numbers are always masked (free text such as posts and messages is not), and hacking discussions are fetched as a snippet only.

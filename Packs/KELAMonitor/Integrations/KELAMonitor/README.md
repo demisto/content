@@ -12,7 +12,7 @@ The KELA Monitor API uses three terms:
 
 ## Before you start
 
-- Use a **dedicated KELA platform user** for the integration. The API token is per user: it carries that user's access to monitors and incident types, and it can be rotated. Generate it in the KELA platform under **Settings** (bottom-left) > **API access**.
+- Use a **dedicated KELA platform user** for the integration. The API token is per user: it carries that user's access to monitors and incident types, and it can be rotated. Give that user the least privileged role available in your KELA account, with read access only to the monitors and incident types this instance fetches: the integration only reads incidents and never changes anything in KELA. Generate it in the KELA platform under **Settings** (bottom-left) > **API access**.
 - Get the **Monitor ID** from the browser address bar while you view the monitor in the KELA platform (the `monitorId` parameter). Create one instance per monitor.
 - Check which incident types your Monitor license includes. Types without access answer 403: **Test** names them, and fetch skips them.
 
@@ -36,7 +36,7 @@ The KELA Monitor API uses three terms:
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | Base URL of the KELA Monitor API. | True |
-| API Token | API token of a dedicated KELA platform user, generated under Settings (bottom-left) > API access. The token is per user and can be rotated. It is sent as the apiToken query parameter of each request and is masked in the integration's logs and error messages. | True |
+| API Token | API token of a dedicated KELA platform user, generated under Settings (bottom-left) > API access. Give that user the least privileged role available, with read access only to the monitors and incident types this instance fetches (the integration only reads incidents). The token is per user and can be rotated. It is sent as the apiToken query parameter of each request and is masked in the integration's logs and error messages. | True |
 | Monitor ID | Numeric ID of the monitor to connect to. It appears in the Monitor module URL, under the monitorId parameter. Create one instance per monitor. | True |
 | Trust any certificate (not secure) | When selected, certificates are not checked (not secure). Use it only for testing. | False |
 | Use system proxy settings | When selected, requests go through the proxy configured on the server or engine. | False |
@@ -47,7 +47,7 @@ The KELA Monitor API uses three terms:
 | First fetch time | How far back to fetch the first time (e.g. "3 days", "12 hours", "2026-10-01T00:00:00Z"). Applied to the incident date. Only used on the first run of each incident type. | False |
 | Maximum number of incidents per fetch (per incident type) | Between 1 and 200. | False |
 | Fetch only these severities | Optional. Leave empty to fetch every severity. | False |
-| Mask sensitive data | When selected (recommended), the leaked email and compromised user name are shortened in incident names (j***@example.com), passwords, cookies, tokens, sessions, secrets and CVVs are replaced by ******** and credit card numbers keep only the BIN and the last 4 digits, both in fetched incidents and in command outputs. Clear it to store the data exactly as KELA returns it. The masked incident fields stay masked either way. | False |
+| Mask sensitive data | When selected (recommended), the leaked email and compromised user name are shortened in incident names (j***@example.com), and passwords, cookies, tokens, sessions and secrets are replaced by ******** in fetched incidents and command outputs. WARNING - if you clear it, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room. CVVs and full credit card numbers are always masked (the card keeps only the BIN and the last 4 digits), and the KELA Monitor Password Masked, Card Number Masked and Available Data fields stay masked, whatever this option is. | False |
 | Do not create incidents already handled in KELA | When selected, incidents that a user already marked as handled in the KELA platform are not created. They still move the fetch position forward, so they are not created later either. | False |
 
 4. Click **Test** to validate the URL, token, monitor access and, when fetch is selected, the fetch settings.
@@ -63,7 +63,7 @@ Each selected incident type is fetched on its own and keeps its own position, so
 - **Severity**: the KELA severity (1 Low, 2 Medium, 3 High, 4 Critical) maps to the same Cortex severity; a missing or unknown value becomes Low.
 - **Details**: the text or snippet of the incident, without KELA's highlight tags (for instant messaging, the full message when KELA returns it).
 - **Type, fields and layout**: the **KELA Monitor - Classifier** sets one incident type per KELA incident type (see the table above; other values get **KELA Monitor Incident**), and the **KELA Monitor - Incoming Mapper** fills the **KELA Monitor ...** incident fields shown by the layout of each type. Raw KELA attributes are not copied to incident labels.
-- **Raw JSON**: the KELA incident as returned by the API (masked when **Mask sensitive data** is selected), plus a `kelaMeta` object with the Monitor ID, the posting date in ISO format and always-masked copies of passwords, card numbers and bot data for the mapper.
+- **Raw JSON**: the KELA incident as returned by the API (masked when **Mask sensitive data** is selected), with CVVs and full card numbers always masked, plus a `kelaMeta` object with the Monitor ID, the posting date in ISO format and always-masked copies of passwords, card numbers and bot data for the mapper.
 - **Fetch History** shows the KELA incident ID as the source ID.
 
 **How much is fetched per cycle**
@@ -76,7 +76,11 @@ Each selected incident type is fetched on its own and keeps its own position, so
 
 **Sensitive data**
 
-With **Mask sensitive data** selected (default), passwords, cookies, tokens, sessions, secrets and CVVs are replaced by `********` at any depth, and credit card numbers keep only the BIN and the last 4 digits, both in fetched incidents and in command outputs. The **KELA Monitor Password Masked**, **KELA Monitor Card Number Masked** and **KELA Monitor Available Data** fields are always masked, even when the option is cleared. Free text (posts, messages) is never masked.
+With **Mask sensitive data** selected (default), passwords, cookies, tokens, sessions and secrets are replaced by `********` at any depth, both in fetched incidents and in command outputs.
+
+> **Warning:** if you clear **Mask sensitive data**, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room. Keep it selected unless you have a specific need and have restricted access to these incidents.
+
+CVVs (`cvv`, `cvv2`, `cvc`, `cvc2`, at any depth) and full credit card numbers are always masked, whatever the option is: the card number keeps only the BIN and the last 4 digits. The **KELA Monitor Password Masked**, **KELA Monitor Card Number Masked** and **KELA Monitor Available Data** fields are always masked too. Free text (posts, messages) is never masked.
 
 ## Context outputs
 
@@ -168,7 +172,7 @@ Returns a batch of incidents of one incident type, with optional filters. When m
 | KELA.Monitor.Incident.posted_date | Date | [leaked_credentials, instant_messaging, credit_cards, botnets] The date and time (ISO 8601, UTC) the data was originally published. |
 | KELA.Monitor.Incident.email | String | [leaked_credentials] Email address of the credentials. |
 | KELA.Monitor.Incident.domain | String | [leaked_credentials] Domain of the email address. |
-| KELA.Monitor.Incident.password | String | [leaked_credentials] Password, masked unless Mask sensitive data is cleared. |
+| KELA.Monitor.Incident.password | String | [leaked_credentials] Password, masked unless Mask sensitive data is cleared (cleartext when it is cleared). |
 | KELA.Monitor.Incident.password_type | String | [leaked_credentials] Type of password. |
 | KELA.Monitor.Incident.source_id | String | [leaked_credentials, credit_cards] ID of the original incident. |
 | KELA.Monitor.Incident.dump_name | String | [leaked_credentials] Name of the dump. |
@@ -181,7 +185,7 @@ Returns a batch of incidents of one incident type, with optional filters. When m
 | KELA.Monitor.Incident.isp | String | [network_vulnerabilities, botnets] ISP. |
 | KELA.Monitor.Incident.technology | String | [network_vulnerabilities] Vulnerable technology. |
 | KELA.Monitor.Incident.cve_details | String | [network_vulnerabilities] CVEs the technology is vulnerable to. |
-| KELA.Monitor.Incident.number | String | [credit_cards] Card number, masked unless Mask sensitive data is cleared. |
+| KELA.Monitor.Incident.number | String | [credit_cards] Card number, always masked (BIN and last 4 digits kept). |
 | KELA.Monitor.Incident.bin | String | [credit_cards] Card BIN. |
 | KELA.Monitor.Incident.bot_id | String | [botnets] Bot identifier. |
 | KELA.Monitor.Incident.resource | String | [botnets] Server the credentials were used on. |
@@ -277,7 +281,7 @@ Continues a kela-monitor-incident-list request using its scroll ID. Repeat until
 | KELA.Monitor.Incident.posted_date | Date | [leaked_credentials, instant_messaging, credit_cards, botnets] The date and time (ISO 8601, UTC) the data was originally published. |
 | KELA.Monitor.Incident.email | String | [leaked_credentials] Email address of the credentials. |
 | KELA.Monitor.Incident.domain | String | [leaked_credentials] Domain of the email address. |
-| KELA.Monitor.Incident.password | String | [leaked_credentials] Password, masked unless Mask sensitive data is cleared. |
+| KELA.Monitor.Incident.password | String | [leaked_credentials] Password, masked unless Mask sensitive data is cleared (cleartext when it is cleared). |
 | KELA.Monitor.Incident.password_type | String | [leaked_credentials] Type of password. |
 | KELA.Monitor.Incident.source_id | String | [leaked_credentials, credit_cards] ID of the original incident. |
 | KELA.Monitor.Incident.dump_name | String | [leaked_credentials] Name of the dump. |
@@ -290,7 +294,7 @@ Continues a kela-monitor-incident-list request using its scroll ID. Repeat until
 | KELA.Monitor.Incident.isp | String | [network_vulnerabilities, botnets] ISP. |
 | KELA.Monitor.Incident.technology | String | [network_vulnerabilities] Vulnerable technology. |
 | KELA.Monitor.Incident.cve_details | String | [network_vulnerabilities] CVEs the technology is vulnerable to. |
-| KELA.Monitor.Incident.number | String | [credit_cards] Card number, masked unless Mask sensitive data is cleared. |
+| KELA.Monitor.Incident.number | String | [credit_cards] Card number, always masked (BIN and last 4 digits kept). |
 | KELA.Monitor.Incident.bin | String | [credit_cards] Card BIN. |
 | KELA.Monitor.Incident.bot_id | String | [botnets] Bot identifier. |
 | KELA.Monitor.Incident.resource | String | [botnets] Server the credentials were used on. |

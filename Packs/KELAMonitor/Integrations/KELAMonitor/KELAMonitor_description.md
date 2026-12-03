@@ -4,7 +4,7 @@ Fetches the incidents of your KELA Monitor into Cortex and lets you list them by
 
 ### Configuration steps
 
-1. **API Token**: use a dedicated KELA platform user for the integration. The token is per user and can be rotated. Generate it in the KELA platform under **Settings** (bottom-left) > **API access** (also available from the user menu as **Generate API Key**). It is sent as the `apiToken` query parameter of each request, and the integration masks it in its logs and error messages.
+1. **API Token**: use a dedicated KELA platform user for the integration, with the least privileged role available in your KELA account and read access only to the monitors and incident types this instance fetches. The integration only reads incidents, so it does not need any permission to handle, purchase or change them. The token is per user and can be rotated. Generate it in the KELA platform under **Settings** (bottom-left) > **API access** (also available from the user menu as **Generate API Key**). It is sent as the `apiToken` query parameter of each request, and the integration masks it in its logs and error messages.
 2. **Monitor ID**: open your Monitor in the KELA platform and copy the `monitorId` value from the page URL. One instance connects to one Monitor.
 3. Select **Fetch incidents** and leave **Incident type** empty: the KELA Monitor classifier and incoming mapper set one incident type per KELA incident type and fill the KELA Monitor incident fields.
 4. **Incident types to fetch** (required when **Fetch incidents** is selected): choose the types your Monitor license includes. `botnets` is the Compromised Accounts type of the KELA platform. Intelligence Report and Data-Loss Detection are not fetched. Each type is fetched with its own position, so adding a type later does not fetch the others again.
@@ -20,7 +20,9 @@ Fetches the incidents of your KELA Monitor into Cortex and lets you list them by
 ### Good to know
 
 - If the token has no access (403) to some of the selected incident types, those are skipped and the others keep working, but **Test** reports the forbidden types instead of a success. If it has no access to any of them, the fetch fails with a clear message.
-- Sensitive data (passwords, cookies, tokens, secrets, card numbers, and the email or user name in incident names) is masked by default. It can be disabled with **Mask sensitive data**; the masked incident fields stay masked either way.
+- Sensitive data (passwords, cookies, tokens, sessions, secrets, and the email or user name in incident names) is masked by default with **Mask sensitive data**.
+- **Warning:** if you clear **Mask sensitive data**, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room.
+- CVVs and full credit card numbers are always masked (the card keeps only the BIN and the last 4 digits), whatever **Mask sensitive data** is. The KELA Monitor Password Masked, Card Number Masked and Available Data fields are always masked too.
 - **Do not create incidents already handled in KELA** skips incidents a user already marked as handled in the KELA platform.
 - Hacking discussions are fetched as a snippet only, not the full text. Hidden and deleted incidents are not created in Cortex.
 - The KELA API allows 1 request per second; requests answered with 429 are retried with a growing delay, so a cycle that reads a large backlog can take a few minutes.

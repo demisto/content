@@ -1356,7 +1356,8 @@ def test_stage10_kela_meta_values_for_the_mapper_are_always_masked(mask):
     A6-MON-11.
     Given: a credential with a password, a card with a full number and a bot whose available data holds secrets.
     When: they are mapped with masking on and off.
-    Then: the kelaMeta copies read by the mapper are masked either way; rawJSON follows the masking flag.
+    Then: the kelaMeta copies read by the mapper are masked either way; rawJSON follows the masking flag, except for
+          the card number, which is masked either way.
     """
     leak = {"id": "l", "type": "leaked_credentials", "incident_date": 1, "password": "Example-Secret-1"}
     card = {"id": "c", "type": "credit_cards", "incident_date": 1, "number": "4111111111111111"}
@@ -1368,7 +1369,41 @@ def test_stage10_kela_meta_values_for_the_mapper_are_always_masked(mask):
     assert card_raw["kelaMeta"]["cardNumberMasked"] == "411111******1111"
     assert json.loads(bot_raw["kelaMeta"]["availableDataJson"]) == {"password": "********", "cookie": "********", "login": "u"}
     assert (leak_raw["password"] == "********") is mask
-    assert (card_raw["number"] == "411111******1111") is mask
+    assert card_raw["number"] == "411111******1111"
+
+
+@pytest.mark.parametrize("mask", [True, False])
+def test_card_numbers_and_cvvs_are_always_masked(mask):
+    """
+    Given: a credit-card record with a full number and a CVV (top level and nested), and a list response holding it.
+    When: it is mapped to an incident and listed by the list command, with masking on and off.
+    Then: the full card number and the CVV never appear in the incident or in the command outputs and raw response;
+          other values follow the masking flag.
+    """
+    card = {
+        "id": "c",
+        "type": "credit_cards",
+        "incident_date": 1,
+        "number": "4111111111111111",
+        "cvv": "987",
+        "holder": {"name": "Jane", "CVC2": "654", "password": "Example-Secret-1"},
+    }
+    incident = incident_to_xsoar(card, mask, MON)
+    raw = json.loads(incident["rawJSON"])
+    assert raw["number"] == "411111******1111"
+    assert raw["cvv"] == "********"
+    assert raw["holder"]["CVC2"] == "********"
+    assert (raw["holder"]["password"] == "********") is mask
+    assert card["number"] == "4111111111111111"
+    assert card["cvv"] == "987"
+
+    client = MagicMock()
+    client.incidents_list.return_value = {"incidents": [card], "scrollId": None}
+    result = incident_list_command(client, {"incident_type": "credit_cards"}, MON, mask=mask)[0]
+    for dumped in (json.dumps(result.outputs), json.dumps(result.raw_response), result.readable_output):
+        assert "4111111111111111" not in dumped
+        assert "987" not in dumped
+        assert "654" not in dumped
 
 
 @pytest.mark.parametrize("key", ["cookie", "Cookies", "token", "session", "secret", "CVV", "password"])

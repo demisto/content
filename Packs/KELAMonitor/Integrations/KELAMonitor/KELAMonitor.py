@@ -55,6 +55,8 @@ HTTP_BACKOFF_FACTOR = 1
 MASK = "********"
 # Keys whose values are masked at any depth of a record when "Mask sensitive data" is selected.
 SENSITIVE_KEYS = {"password", "passwd", "pass", "pwd", "cookie", "cookies", "token", "session", "secret", "cvv"}
+# Payment card keys masked at any depth of a record even when "Mask sensitive data" is cleared.
+ALWAYS_MASKED_KEYS = {"cvv", "cvv2", "cvc", "cvc2"}
 # Epoch fields converted to ISO 8601 UTC in command outputs.
 EPOCH_SECONDS_KEYS = ("incident_date", "publish_date", "posted_date", "relevant_date")
 EPOCH_MILLISECONDS_RANGE_KEY = "posted_date_range"
@@ -157,23 +159,31 @@ def mask_card_number(number: Any) -> str:
     return digits[:6] + "*" * (len(digits) - 10) + digits[-4:]
 
 
-def _mask_sensitive_keys(value: Any) -> Any:
+def _mask_sensitive_keys(value: Any, keys: set[str] = SENSITIVE_KEYS) -> Any:
     if isinstance(value, dict):
         return {
-            k: (MASK if str(k).lower() in SENSITIVE_KEYS and v not in (None, "") else _mask_sensitive_keys(v))
+            k: (MASK if str(k).lower() in keys and v not in (None, "") else _mask_sensitive_keys(v, keys))
             for k, v in value.items()
         }
     if isinstance(value, list):
-        return [_mask_sensitive_keys(item) for item in value]
+        return [_mask_sensitive_keys(item, keys) for item in value]
     return value
+
+
+def _mask_card_number_field(record: dict[str, Any]) -> dict[str, Any]:
+    if record.get("type") == "credit_cards" and record.get("number"):
+        record["number"] = mask_card_number(record["number"])
+    return record
+
+
+def mask_payment_data(record: dict[str, Any]) -> dict[str, Any]:
+    """Mask CVVs (any depth) and full credit card numbers (BIN + last 4 kept). Applied whatever "Mask sensitive data" is."""
+    return _mask_card_number_field(_mask_sensitive_keys(record, ALWAYS_MASKED_KEYS))
 
 
 def mask_record(record: dict[str, Any]) -> dict[str, Any]:
     """Mask sensitive data: secrets under SENSITIVE_KEYS (any depth) and credit card numbers (BIN + last 4 kept)."""
-    masked = _mask_sensitive_keys(record)
-    if masked.get("type") == "credit_cards" and masked.get("number"):
-        masked["number"] = mask_card_number(masked["number"])
-    return masked
+    return mask_payment_data(_mask_sensitive_keys(record))
 
 
 def format_dates_for_context(record: dict[str, Any]) -> dict[str, Any]:
@@ -256,10 +266,11 @@ def build_kela_meta(record: dict[str, Any], monitor_id: int) -> dict[str, Any]:
 def incident_to_xsoar(record: dict[str, Any], mask: bool, monitor_id: int | None = None) -> dict[str, Any]:
     """Map a Monitor incident to a Cortex incident. occurred = incident_date, severity from the KELA 1-4 scale.
 
-    The name, details and rawJSON come from the stored (masked when masking is on) record. The incident type is set by
-    the classifier from the raw `type`; the incident fields are set by the incoming mapper.
+    The name, details and rawJSON come from the stored (masked when masking is on) record. CVVs and full card numbers
+    are masked either way. The incident type is set by the classifier from the raw `type`; the incident fields are set
+    by the incoming mapper.
     """
-    stored = mask_record(record) if mask else dict(record)
+    stored = mask_record(record) if mask else mask_payment_data(record)
     if monitor_id is not None:
         stored["kelaMeta"] = build_kela_meta(record, monitor_id)
     return {
@@ -454,7 +465,7 @@ def _scroll_result(scroll_id: str, monitor_id: int, incident_type: str | None) -
 def _list_results(
     data: dict[str, Any], monitor_id: int, incident_type: str | None, mask: bool, title: str
 ) -> list[CommandResults]:
-    raw_incidents = [mask_record(i) if mask else i for i in (data.get("incidents") or [])]
+    raw_incidents = [mask_record(i) if mask else mask_payment_data(i) for i in (data.get("incidents") or [])]
     incidents = [format_dates_for_context(i) for i in raw_incidents]
     scroll_id = data.get("scrollId")
     results = [
@@ -463,7 +474,7 @@ def _list_results(
             outputs_key_field="id",
             outputs=incidents,
             readable_output=tableToMarkdown(f"{title} ({len(incidents)} returned)", _incident_rows(incidents), removeNull=True),
-            raw_response=data if not mask else {"incidents": raw_incidents, "scrollId": scroll_id},
+            raw_response={"incidents": raw_incidents, "scrollId": scroll_id},
         )
     ]
     if scroll_id and incidents:

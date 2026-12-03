@@ -20,7 +20,7 @@ configuration:
   hiddenusername: true
   required: true
   section: Connect
-  additionalinfo: API token of a dedicated KELA platform user, generated under Settings (bottom-left) > API access. The token is per user and can be rotated. It is sent as the apiToken query parameter of each request and is masked in the integration's logs and error messages.
+  additionalinfo: API token of a dedicated KELA platform user, generated under Settings (bottom-left) > API access. Give that user the least privileged role available, with read access only to the monitors and incident types this instance fetches (the integration only reads incidents). The token is per user and can be rotated. It is sent as the apiToken query parameter of each request and is masked in the integration's logs and error messages.
 - display: Monitor ID
   name: monitor_id
   type: 0
@@ -116,7 +116,7 @@ configuration:
   defaultvalue: 'true'
   required: false
   section: Collect
-  additionalinfo: When selected (recommended), the leaked email and compromised user name are shortened in incident names (j***@example.com), passwords, cookies, tokens, sessions, secrets and CVVs are replaced by ******** and credit card numbers keep only the BIN and the last 4 digits, both in fetched incidents and in command outputs. Clear it to store the data exactly as KELA returns it. The masked incident fields stay masked either way.
+  additionalinfo: 'When selected (recommended), the leaked email and compromised user name are shortened in incident names (j***@example.com), and passwords, cookies, tokens, sessions and secrets are replaced by ******** in fetched incidents and command outputs. WARNING - if you clear it, the incident details, the raw JSON and the command outputs hold cleartext passwords, cookies, tokens, sessions and secrets, visible to every user who can open the incident or read the War Room. CVVs and full credit card numbers are always masked (the card keeps only the BIN and the last 4 digits), and the KELA Monitor Password Masked, Card Number Masked and Available Data fields stay masked, whatever this option is.'
 - display: Do not create incidents already handled in KELA
   name: skip_handled
   type: 8
@@ -264,7 +264,7 @@ script:
       description: '[leaked_credentials] Domain of the email address.'
       type: String
     - contextPath: KELA.Monitor.Incident.password
-      description: '[leaked_credentials] Password, masked unless Mask sensitive data is cleared.'
+      description: '[leaked_credentials] Password, masked unless Mask sensitive data is cleared (cleartext when it is cleared).'
       type: String
     - contextPath: KELA.Monitor.Incident.password_type
       description: '[leaked_credentials] Type of password.'
@@ -303,7 +303,7 @@ script:
       description: '[network_vulnerabilities] CVEs the technology is vulnerable to.'
       type: String
     - contextPath: KELA.Monitor.Incident.number
-      description: '[credit_cards] Card number, masked unless Mask sensitive data is cleared.'
+      description: '[credit_cards] Card number, always masked (BIN and last 4 digits kept).'
       type: String
     - contextPath: KELA.Monitor.Incident.bin
       description: '[credit_cards] Card BIN.'
@@ -513,7 +513,7 @@ script:
       description: '[leaked_credentials] Domain of the email address.'
       type: String
     - contextPath: KELA.Monitor.Incident.password
-      description: '[leaked_credentials] Password, masked unless Mask sensitive data is cleared.'
+      description: '[leaked_credentials] Password, masked unless Mask sensitive data is cleared (cleartext when it is cleared).'
       type: String
     - contextPath: KELA.Monitor.Incident.password_type
       description: '[leaked_credentials] Type of password.'
@@ -552,7 +552,7 @@ script:
       description: '[network_vulnerabilities] CVEs the technology is vulnerable to.'
       type: String
     - contextPath: KELA.Monitor.Incident.number
-      description: '[credit_cards] Card number, masked unless Mask sensitive data is cleared.'
+      description: '[credit_cards] Card number, always masked (BIN and last 4 digits kept).'
       type: String
     - contextPath: KELA.Monitor.Incident.bin
       description: '[credit_cards] Card BIN.'
