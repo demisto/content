@@ -7,8 +7,8 @@ This integration was integrated and tested with version xx of OpenAIWorkspaceSta
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | ChatGPT Server URL | The base URL for the ChatGPT Platform Compliance APIs. | False |
-| Compliance API Key | The Compliance API key for the ChatGPT Platform. Required when fetching Compliance event types. | False |
-| Workspace ID | The Compliance workspace UUID \(for example, xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx\). Required when fetching Compliance event types. | False |
+| Compliance API Key | The Compliance API key used to collect ChatGPT Compliance logs. | False |
+| Workspace ID | The Compliance workspace UUID. | False |
 | Trust any certificate (not secure) |  | False |
 | Use system proxy settings |  | False |
 | Events types to fetch | The ChatGPT Compliance event types to fetch. | False |

@@ -16,19 +16,20 @@ configuration:
   defaultvalue: https://api.openai.com/
   section: Connect
   type: 0
+  additionalinfo: The base URL for the OpenAI API Platform (GPT commands and Audit logs).
 - displaypassword: OpenAI API Key
   name: apikey
   type: 9
   required: false
   section: Connect
   hiddenusername: true
-  additionalinfo: The OpenAI Platform API key used by the chat-completion commands. Required only when running those commands or when running test-module without the event-collector keys.
+  additionalinfo: The OpenAI API key used by the GPT commands. Required only for the GPT commands.
 - display: Admin API Key
   name: admin_api_key
   type: 14
   required: false
   section: Connect
-  additionalinfo: The Admin API key for the OpenAI Platform. Required only when fetching the "OpenAI Audit logs" event type.
+  additionalinfo: The OpenAI Admin API key used to collect OpenAI Audit logs. Required only for Audit log collection.
 - display: Model (deprecated)
   additionalinfo: Deprecated. Use the Model parameter instead. Kept hidden so existing instances keep their selected model.
   name: model-select

@@ -429,7 +429,7 @@ class OpenAiClient(BaseClient):
             raise DemistoException(
                 "API Key is required for the chat-completion commands "
                 "(gpt-send-message, gpt-check-email-header, gpt-check-email-body, gpt-create-soc-email-template). "
-                "Configure the 'API Key' integration parameter and try again."
+                "Configure the 'OpenAI API Key' integration parameter and try again."
             )
 
         options: Dict[str, Any] = {ArgAndParamNames.MODEL: self.model}
@@ -467,7 +467,7 @@ class OpenAiClient(BaseClient):
         if not self.has_credential(CredentialScope.CHAT):
             raise DemistoException(
                 "API Key is required for the gpt-list-models command. "
-                "Configure the 'API Key' integration parameter and try again."
+                "Configure the 'OpenAI API Key' integration parameter and try again."
             )
         demisto.debug("[API Models] Listing available models.")
         return self._scoped_http_request(
@@ -492,7 +492,7 @@ class OpenAiClient(BaseClient):
         if not self.has_credential(CredentialScope.CHAT):
             raise DemistoException(
                 "API Key is required for the gpt-create-moderation command. "
-                "Configure the 'API Key' integration parameter and try again."
+                "Configure the 'OpenAI API Key' integration parameter and try again."
             )
         demisto.debug(f"[API Moderations] Calling | model={body.get('model')}")
         return self._scoped_http_request(
@@ -521,7 +521,7 @@ class OpenAiClient(BaseClient):
             raise DemistoException(
                 "API Key is required for the Responses API commands "
                 "(gpt-create-response, gpt-analyze-email-header, gpt-analyze-email-body, gpt-draft-soc-email). "
-                "Configure the 'API Key' integration parameter and try again."
+                "Configure the 'OpenAI API Key' integration parameter and try again."
             )
         demisto.debug(
             f"[API Responses] Calling | model={body.get('model')} | "
@@ -556,7 +556,7 @@ class OpenAiClient(BaseClient):
         if not self.has_credential(CredentialScope.CHAT):
             raise DemistoException(
                 "API Key is required for polling Responses API results. "
-                "Configure the 'API Key' integration parameter and try again."
+                "Configure the 'OpenAI API Key' integration parameter and try again."
             )
         demisto.debug(f"[API Responses] Polling | response_id={response_id}")
         return self._scoped_http_request(
@@ -1068,7 +1068,7 @@ def test_module(client: OpenAiClient, params: dict) -> str:
         except DemistoException as e:
             if "Forbidden" in str(e) or "Authorization" in str(e) or "Unauthorized" in str(e):
                 demisto.error(f"[Test Module] Models probe failed with auth error: {e}")
-                return "Authorization Error: make sure API Key is correctly set"
+                return "Authorization Error: make sure the OpenAI API Key is correctly set"
             demisto.error(f"[Test Module] Models probe raised non-auth error: {e}")
             raise
         demisto.debug("[Test Module] Models probe passed.")
@@ -1085,7 +1085,7 @@ def test_module(client: OpenAiClient, params: dict) -> str:
     if not streams_to_probe:
         if not client.has_credential(CredentialScope.CHAT):
             raise DemistoException(
-                "No capability is configured: provide either the 'API Key' (for chat-completion commands) "
+                "No capability is configured: provide either the 'OpenAI API Key' (for chat-completion commands) "
                 "or an 'Admin API Key' / 'Compliance API Key' + 'Workspace ID' (for the event collector). "
                 "At least one is required."
             )

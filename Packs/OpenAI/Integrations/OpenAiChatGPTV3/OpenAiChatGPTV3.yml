@@ -59,7 +59,7 @@ configuration:
   type: 0
   required: false
   section: Connect
-  additionalinfo: 'The Compliance workspace UUID (for example, xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx). Required when fetching Compliance event types.'
+  additionalinfo: 'The Compliance workspace UUID. Required when fetching Compliance event types.'
   hidden:
   - xsoar
   supportedModules:

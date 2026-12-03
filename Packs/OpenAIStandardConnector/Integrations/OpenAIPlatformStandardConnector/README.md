@@ -6,9 +6,9 @@ This integration was integrated and tested with version xx of OpenAIPlatformStan
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL |  | True |
-| OpenAI API Key | The OpenAI Platform API key used by the chat-completion commands. Required only when running those commands or when running test-module without the event-collector keys. | False |
-| Admin API Key | The Admin API key for the OpenAI Platform. Required only when fetching the "OpenAI Audit logs" event type. | False |
+| Server URL | The base URL for the OpenAI API Platform \(GPT commands and Audit logs\). | True |
+| OpenAI API Key | The OpenAI API key used by the GPT commands. Required only for the GPT commands. | False |
+| Admin API Key | The OpenAI Admin API key used to collect OpenAI Audit logs. Required only for Audit log collection. | False |
 | Model | The ID of the model that processes the inputs and generates the completion \(for example, gpt-5.5\). Available model IDs: https://developers.openai.com/api/docs/models \(or run the gpt-list-models command\). The model is checked before each GPT command runs. | False |
 | Max tokens | The maximum number of tokens that can be generated for the response. \(Allows controlling tokens' consumption\). | False |
 | Temperature | Sets the randomness in responses. Lower values \(closer to 0\) produce more deterministic and consistent outputs, while higher values \(up to 2\) increase randomness and variety. It is generally recommended altering this or top_p but not both. | False |
