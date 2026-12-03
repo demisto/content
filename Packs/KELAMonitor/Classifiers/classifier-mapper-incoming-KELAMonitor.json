@@ -8,7 +8,7 @@
         "KELA Monitor Hacking Discussion": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -74,7 +74,7 @@
         "KELA Monitor Instant Messaging": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -143,7 +143,7 @@
         "KELA Monitor Leaked Credentials": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -215,7 +215,7 @@
         "KELA Monitor Network Vulnerability": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -304,7 +304,7 @@
         "KELA Monitor Credit Cards": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -364,7 +364,7 @@
         "KELA Monitor Compromised Accounts": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {
@@ -439,7 +439,7 @@
         "KELA Monitor Incident": {
             "dontMapEventToLabels": true,
             "internalMapping": {
-                "KELA Monitor ID": {
+                "KELA Monitor Source Monitor ID": {
                     "simple": "kelaMeta.monitorId"
                 },
                 "KELA Monitor Incident ID": {

@@ -133,9 +133,9 @@
                             },
                             {
                                 "endCol": 2,
-                                "fieldId": "kelamonitorid",
+                                "fieldId": "kelamonitorsourcemonitorid",
                                 "height": 22,
-                                "id": "kela-monitor-kelamonitorid",
+                                "id": "kela-monitor-kelamonitorsourcemonitorid",
                                 "index": 2,
                                 "sectionItemType": "field",
                                 "startCol": 0
