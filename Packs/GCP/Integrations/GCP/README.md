@@ -3635,7 +3635,7 @@ Performs a hard reset on the specified Compute Engine VM instance. Returns a zon
 ### gcp-compute-instance-metadata-set
 
 ***
-Deprecated. No available replacement. Sets metadata for the specified Compute Engine VM instance. Returns a zone Operation resource describing the asynchronous update. Required permission: compute.instances.setMetadata.
+Deprecated. Sets metadata for the specified Compute Engine VM instance. Returns a zone Operation resource describing the asynchronous update. Required permission: compute.instances.setMetadata.
 
 #### Base Command
 
