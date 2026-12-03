@@ -1,0 +1,22 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T10:00:04Z",
+            "service_id": "example-service-id",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/about.html",
+            "response_status": 404,
+            "fastly_pop": "YYY"
+        },
+        {
+            "timestamp": "2026-01-01T10:00:05Z",
+            "service_id": "example-service-id",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/contact.html",
+            "response_status": 200,
+            "fastly_pop": "XXX"
+        }
+    ]
+}
