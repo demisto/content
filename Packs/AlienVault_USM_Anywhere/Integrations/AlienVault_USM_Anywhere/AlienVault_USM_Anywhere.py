@@ -485,19 +485,19 @@ def fetch_alarms_page(start_fetch: int, limit: int, fetched_ids: dict) -> list:
     When a full page is made only of alarms that were already fetched, the cursor can never move past
     them, so the page size is doubled until the page contains a new alarm or is no longer full.
     """
-    page_size = limit
-    while True:
-        items = search_alarms(start_time=start_fetch, direction="asc", limit=page_size)
-        if not is_page_stalled(items, page_size, fetched_ids):
-            return items
-        if page_size >= MAX_FETCH_PAGE_SIZE:
-            demisto.error(
-                f"All {len(items)} alarms fetched from {start_fetch} were already fetched and the page size "
-                f"reached the maximum of {MAX_FETCH_PAGE_SIZE}. Increase the Fetch Limit parameter."
-            )
-            return items
+    page_size = min(max(limit, 1), MAX_FETCH_PAGE_SIZE)
+    items = search_alarms(start_time=start_fetch, direction="asc", limit=page_size)
+    # page_size strictly grows on every iteration and is capped by MAX_FETCH_PAGE_SIZE, so the loop is bounded
+    while is_page_stalled(items, page_size, fetched_ids) and page_size < MAX_FETCH_PAGE_SIZE:
         page_size = min(page_size * 2, MAX_FETCH_PAGE_SIZE)
         demisto.debug(f"Page of {len(items)} alarms holds only fetched alarms, retrying with size {page_size}")
+        items = search_alarms(start_time=start_fetch, direction="asc", limit=page_size)
+    if is_page_stalled(items, page_size, fetched_ids):
+        demisto.error(
+            f"All {len(items)} alarms fetched from {start_fetch} were already fetched and the page size "
+            f"reached the maximum of {MAX_FETCH_PAGE_SIZE}. Increase the Fetch Limit parameter."
+        )
+    return items
 
 
 def get_alarm_timestamp(incident: dict) -> int:
