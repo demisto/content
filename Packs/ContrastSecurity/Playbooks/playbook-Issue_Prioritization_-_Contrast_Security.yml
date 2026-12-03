@@ -251,6 +251,7 @@ tasks:
         complex:
           root: inputs.message
           transformers:
+          - operator: trim
           - operator: SetIfEmpty
             args:
               applyIfEmpty: {}

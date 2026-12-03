@@ -258,8 +258,7 @@ tasks:
     scriptarguments:
       expiration_date:
         complex:
-          root: inputs
-          accessor: expiration_date
+          root: inputs.expiration_date
       extend-context:
         simple: ip_data=ip::ip_expiration=expirationTime
       ip_address:
@@ -291,6 +290,7 @@ tasks:
         complex:
           root: inputs.incident_id
           transformers:
+          - operator: trim
           - operator: SetIfEmpty
             args:
               applyIfEmpty: {}
@@ -298,6 +298,7 @@ tasks:
                 value:
                   simple: incident.contrastsecurityincidentid
                 iscontext: true
+          - operator: trim
           - operator: SetIfEmpty
             args:
               applyIfEmpty: {}
@@ -407,6 +408,7 @@ tasks:
         complex:
           root: inputs.incident_id
           transformers:
+          - operator: trim
           - operator: SetIfEmpty
             args:
               applyIfEmpty: {}
@@ -414,6 +416,7 @@ tasks:
                 value:
                   simple: incident.contrastsecurityincidentid
                 iscontext: true
+          - operator: trim
           - operator: concat
             args:
               prefix:

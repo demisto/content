@@ -1,6 +1,6 @@
+import re
 from collections.abc import Callable
 from copy import deepcopy
-import re
 from typing import Any
 
 import demistomock as demisto  # noqa: F401

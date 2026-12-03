@@ -106,6 +106,12 @@ ignore=IF115
 [file:incidentfield-Contrast_Security_Updated_At.json]
 ignore=IF115
 
+[file:ContrastSecurity.yml]
+ignore=BA129
+
+[file:ContrastSecurityDisplayIncidentIssues.yml]
+ignore=BA129
+
 [known_words]
 adr
 traversal
