@@ -17,13 +17,6 @@ This integration was integrated and tested with version v37.0 of Workday Sign On
 
 The integration sends requests to `<Server URL>/ccx/service/<Tenant Name>/Identity_Management/<API Version>`.
 
-## Limitations
-
-- Workday accepts sign-on requests only for a range of less than 24 hours. Larger ranges fail with the error `The range for Signon request criteria must be 0-24 hours`.
-  - **Fetch events:** if the last fetched sign-on is 23 hours and 55 minutes or more in the past (for example, after the instance was disabled or could not connect for a day), the next fetch starts 23 hours and 55 minutes before the current time. Sign-on events before that time are not fetched, and an info-level log message shows the range that was skipped. To retrieve the skipped events, run the ***workday-get-sign-on-events*** command with `should_push_events=true` over ranges of less than 24 hours.
-  - ***workday-get-sign-on-events***: the range between *from_date* and *to_date* (or *relative_from_date* and the current time) must be less than 24 hours.
-- Workday does not return sign-on events sorted by time, so each fetch reads every page of its time range. If a range holds more events than *Max events per fetch*, the fetch shortens the range and collects the rest in the next runs.
-
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
@@ -51,3 +44,10 @@ Returns sign on events extracted from Workday. This command is used for developi
 #### Context Output
 
 There is no context output for this command.
+
+## Limitations
+
+- Workday accepts sign-on requests only for a range of less than 24 hours. Larger ranges fail with the error `The range for Signon request criteria must be 0-24 hours`.
+  - **Fetch events:** if the last fetched sign-on is 23 hours and 55 minutes or more in the past (for example, after the instance was disabled or could not connect for a day), the next fetch starts 23 hours and 55 minutes before the current time. Sign-on events before that time are not fetched, and an info-level log message shows the range that was skipped. To retrieve the skipped events, run the ***workday-get-sign-on-events*** command with `should_push_events=true` over ranges of less than 24 hours.
+  - ***workday-get-sign-on-events***: the range between *from_date* and *to_date* (or *relative_from_date* and the current time) must be less than 24 hours.
+- Workday does not return sign-on events sorted by time, so each fetch reads every page of its time range. If a range holds more events than *Max events per fetch*, the fetch shortens the range and collects the rest in the next runs.
