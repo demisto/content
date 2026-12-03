@@ -118,6 +118,7 @@ def get_configured_credentials_skipping_failures(client: Client) -> list[dict]:
             creds_list.append(client.get_credentials(creds_name))
         except Exception as e:
             demisto.error(f"Could not fetch credentials: {creds_name}. Skipping it. Error: {e}")
+            demisto.debug(traceback.format_exc())
     return creds_list
 
 
