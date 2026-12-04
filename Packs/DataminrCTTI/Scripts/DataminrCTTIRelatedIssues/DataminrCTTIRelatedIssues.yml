@@ -1,0 +1,22 @@
+commonfields:
+  id: DataminrCTTIRelatedIssues
+  version: -1
+name: DataminrCTTIRelatedIssues
+script: '-'
+type: python
+subtype: python3
+dockerimage: demisto/python3:3.12.16.15110613
+comment: Dynamic section for the Dataminr CTTI issue layout. Lists the other issues that share this issue's CTTI event ID.
+enabled: true
+tags:
+- dynamic-section
+scripttarget: 0
+runas: DBotWeakRole
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam
+tests:
+- No tests (auto formatted)

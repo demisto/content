@@ -1,0 +1,192 @@
+{
+    "dataminr_ctti_raw": {
+        "alert_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "alert_timestamp": {
+            "type": "datetime",
+            "is_array": false
+        },
+        "event_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "schema_version": {
+            "type": "string",
+            "is_array": false
+        },
+        "event_kind": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_log_type": {
+            "type": "string",
+            "is_array": false
+        },
+        "headline": {
+            "type": "string",
+            "is_array": false
+        },
+        "sub_headline_title": {
+            "type": "string",
+            "is_array": false
+        },
+        "sub_headline": {
+            "type": "string",
+            "is_array": false
+        },
+        "severity_level": {
+            "type": "float",
+            "is_array": false
+        },
+        "severity_label": {
+            "type": "string",
+            "is_array": false
+        },
+        "severity_name": {
+            "type": "string",
+            "is_array": false
+        },
+        "parent_alert_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_name": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_href": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_url": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_channels": {
+            "type": "string",
+            "is_array": false
+        },
+        "source_text": {
+            "type": "string",
+            "is_array": false
+        },
+        "location_name": {
+            "type": "string",
+            "is_array": false
+        },
+        "latitude": {
+            "type": "float",
+            "is_array": false
+        },
+        "longitude": {
+            "type": "float",
+            "is_array": false
+        },
+        "location_radius": {
+            "type": "float",
+            "is_array": false
+        },
+        "location_places": {
+            "type": "string",
+            "is_array": false
+        },
+        "location_place_levels": {
+            "type": "string",
+            "is_array": false
+        },
+        "location_state": {
+            "type": "string",
+            "is_array": false
+        },
+        "location_country": {
+            "type": "string",
+            "is_array": false
+        },
+        "topics": {
+            "type": "string",
+            "is_array": false
+        },
+        "matched_companies": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_ipAddress": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_url": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_vulnerability": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_cvss_scores": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_malware": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_threatActor": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_asOrg": {
+            "type": "string",
+            "is_array": false
+        },
+        "entity_hashValue": {
+            "type": "string",
+            "is_array": false
+        },
+        "max_cvss_score": {
+            "type": "string",
+            "is_array": false
+        },
+        "alert_url": {
+            "type": "string",
+            "is_array": false
+        },
+        "matched_search_ids": {
+            "type": "string",
+            "is_array": false
+        },
+        "matched_searches": {
+            "type": "string",
+            "is_array": false
+        },
+        "live_brief": {
+            "type": "string",
+            "is_array": false
+        },
+        "rti_link": {
+            "type": "string",
+            "is_array": false
+        },
+        "intel_agents": {
+            "type": "string",
+            "is_array": false
+        },
+        "predictive_intel": {
+            "type": "string",
+            "is_array": false
+        },
+        "intel_updated_at": {
+            "type": "string",
+            "is_array": false
+        },
+        "has_intel_agents": {
+            "type": "boolean",
+            "is_array": false
+        },
+        "updated_at": {
+            "type": "string",
+            "is_array": false
+        }
+    }
+}

@@ -1,0 +1,8 @@
+fromversion: 6.10.0
+id: DataminrCTTI_ModelingRule
+name: Dataminr CTTI Modeling Rule
+rules: ''
+schema: ''
+tags: ''
+supportedModules:
+- xsiam

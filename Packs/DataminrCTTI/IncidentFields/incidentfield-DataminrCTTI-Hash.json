@@ -1,0 +1,59 @@
+{
+  "id": "incident_dataminrcttihash",
+  "version": -1,
+  "name": "Dataminr CTTI Hash",
+  "ownerOnly": false,
+  "cliName": "dataminrcttihash",
+  "type": "grid",
+  "closeForm": true,
+  "editForm": true,
+  "required": false,
+  "neverSetAsRequired": false,
+  "isReadOnly": true,
+  "useAsKpi": false,
+  "locked": false,
+  "system": false,
+  "content": true,
+  "group": 0,
+  "hidden": false,
+  "openEnded": false,
+  "associatedTypes": [],
+  "associatedToAll": true,
+  "unmapped": false,
+  "unsearchable": false,
+  "caseInsensitive": true,
+  "columns": [
+    {
+      "key": "value",
+      "displayName": "Value",
+      "type": "shortText",
+      "required": false,
+      "script": "",
+      "width": 300,
+      "isDefault": true,
+      "fieldCalcScript": "",
+      "isReadOnly": true,
+      "selectValues": null
+    },
+    {
+      "key": "type",
+      "displayName": "Type",
+      "type": "shortText",
+      "required": false,
+      "script": "",
+      "width": 100,
+      "isDefault": true,
+      "fieldCalcScript": "",
+      "isReadOnly": true,
+      "selectValues": null
+    }
+  ],
+  "defaultRows": [
+    {},
+    {},
+    {}
+  ],
+  "sla": 0,
+  "threshold": 72,
+  "fromVersion": "6.10.0"
+}

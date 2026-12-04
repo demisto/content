@@ -1,0 +1,14 @@
+!dataminrctti-get-events should_push_events=false limit=2
+!dataminrctti-saved-searches-get
+!dataminrctti-alerts-get since="7 days" limit=2
+!dataminrctti-match-reasons-get alert_id=5354666098432117837880-1792603883586-1 saved_search="Attack Technique: Exploit Public-Facing Application"
+!dataminrctti-real-time-intelligence-get event_id=2151993965915760714783-1792496333000-1
+!dataminrctti-indicators-get limit=2
+!dataminrctti-entity-get entity_type=asOrg entity_id=4f0d4fabd16f0f924b62e931809946769de31e19
+!dataminrctti-entity-bulk-get entity_type=ipAddress entity_ids=101.53.225.128
+!ip ip=101.53.225.128
+!url url=support.sieens.de
+!file file=a8f92ff90a5b21165b0a1c8d574600aed1c97284
+!cve cve=CVE-2015-2051
+!dataminrctti-malware-enrich malware=blackcat
+!dataminrctti-threat-actor-enrich threat_actor=apt28

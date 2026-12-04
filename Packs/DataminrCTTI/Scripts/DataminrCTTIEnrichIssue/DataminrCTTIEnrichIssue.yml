@@ -1,0 +1,64 @@
+commonfields:
+  id: DataminrCTTIEnrichIssue
+  version: -1
+name: DataminrCTTIEnrichIssue
+script: '-'
+type: python
+subtype: python3
+dockerimage: demisto/python3:3.12.16.15110613
+comment: Fills the Dataminr CTTI issue fields (live brief, intel agents, predictive intelligence, mitigations, match reasons, media, the entity grids and the malware YARA rules) from the Dataminr CTTI Event Collector commands, and links the entities' TIM indicators to the issue. Each step is independent; a failure in one does not stop the others.
+enabled: true
+tags:
+- enhancement
+args:
+- name: event_id
+  description: The CTTI event ID of the issue (used for the real-time intelligence).
+- name: alert_id
+  description: The CTTI alert ID of the issue (used for the match reasons and the media).
+- name: alert_url
+  description: The alert's CTTI link (the issue's External Link). Shown at the bottom of the live brief and intel agents.
+- name: saved_search
+  description: The CTTI saved searches that matched the alert (names or UUIDs, as a JSON list or comma list). The match reasons are explained for each of them.
+- name: vulnerabilities
+  isArray: true
+  description: The CVE IDs on the alert. A list, a JSON list string, or comma separated.
+- name: threat_actors
+  isArray: true
+  description: The CTTI threat actor entity IDs on the alert.
+- name: malware
+  isArray: true
+  description: The CTTI malware entity IDs on the alert.
+- name: ip_addresses
+  isArray: true
+  description: The IP addresses on the alert.
+- name: urls
+  isArray: true
+  description: The URLs or domains on the alert.
+- name: asns
+  isArray: true
+  description: The CTTI ASN entity IDs (opaque ids) on the alert.
+- name: hashes
+  isArray: true
+  description: The file hashes on the alert.
+outputs:
+- contextPath: DataminrCTTI.EnrichIssue.fields
+  description: Names of the issue fields that were written.
+  type: Unknown
+- contextPath: DataminrCTTI.EnrichIssue.notes
+  description: One note per step with its outcome.
+  type: Unknown
+dependson:
+  must:
+  - '|||dataminrctti-real-time-intelligence-get'
+  - '|||dataminrctti-match-reasons-get'
+  - '|||dataminrctti-alerts-get'
+  - '|||dataminrctti-entity-bulk-get'
+runas: DBotWeakRole
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam
+tests:
+- No tests (auto formatted)

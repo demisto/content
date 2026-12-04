@@ -1,0 +1,295 @@
+{
+    "afterCursor": "CURSOR_A",
+    "beforeCursor": "CURSOR_B",
+    "hasMore": false,
+    "limit": 100,
+    "results": [
+        {
+            "alertId": "411414857406405944533-1783610902597-1",
+            "alertTimestamp": "2026-07-09 15:29:32.46+00",
+            "appLinks": {
+                "detail": "https://demo.ctti.us.dataminr.com/alert/411414857406405944533-1783610902597-1"
+            },
+            "classification": {
+                "topics": [
+                    {
+                        "id": "853086",
+                        "name": "Cybersecurity - Threats & Vulnerabilities"
+                    },
+                    {
+                        "id": "124022",
+                        "name": "Cybersecurity"
+                    },
+                    {
+                        "id": "963159",
+                        "name": "Exposure Management - Network Vulnerabilities"
+                    },
+                    {
+                        "id": "963101",
+                        "name": "Network Exposure"
+                    }
+                ]
+            },
+            "coreAlert": {
+                "headline": "Fontana, CA IP 54.37.177.104 has server configuration with CVE(s) including CVE-2024-3566, CVE-2024-25117, and CVE-2022-4900 CVE-2021-40438: Sensor via Shodan.",
+                "parentAlertId": "411414857406405944533-1783610902597-1",
+                "severity": {
+                    "label": "Low",
+                    "level": 1
+                },
+                "source": {
+                    "channels": [
+                        "sensor"
+                    ],
+                    "expandedHref": "https://www.shodan.io/host/908439912",
+                    "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+                    "name": "Shodan",
+                    "timestamp": "2026-07-09T15:28:22.597Z"
+                }
+            },
+            "cyberEntities": {
+                "ipAddress": [
+                    {
+                        "id": "54.37.177.104",
+                        "ip": "54.37.177.104"
+                    }
+                ],
+                "malware": [
+                    {
+                        "id": "blackcat"
+                    }
+                ],
+                "threatActor": [
+                    {
+                        "id": "qilinransomwaregroup"
+                    }
+                ],
+                "url": [
+                    {
+                        "id": "ip104.ip-54-37-177.eu",
+                        "url": "ip104.ip-54-37-177.eu"
+                    }
+                ],
+                "vulnerability": [
+                    {
+                        "cvssScore": 7.5,
+                        "id": "CVE-2006-20001"
+                    }
+                ]
+            },
+            "eventId": "411414857406405944533-1783610902597-1",
+            "links": {
+                "realTimeIntelligence": "/public/v1/real-time-intelligence/411414857406405944533-1783610902597-1"
+            },
+            "realTimeIntelligence": {
+                "agenticContext": [
+                    {
+                        "summary": [
+                            {
+                                "content": "This vulnerability affects widely deployed SSH implementations.",
+                                "title": "Vulnerability context",
+                                "type": "CYBER"
+                            }
+                        ],
+                        "timestamp": "2026-07-09T15:28:22.597Z",
+                        "version": "current"
+                    }
+                ],
+                "tacticalPredictiveIntelligence": {
+                    "report": [
+                        {
+                            "confidence": 45,
+                            "likelyNextAction": "Researchers may develop a working PoC.",
+                            "timeframe": "7-30 days",
+                            "title": "Exploit development",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "summary": [
+                        {
+                            "content": "Patch affected systems and monitor for exploitation attempts.",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "timestamp": "2026-07-09T15:28:22.597Z",
+                    "version": "1.0"
+                },
+                "updatedAt": "2026-07-09T15:28:22.597Z"
+            },
+            "schemaVersion": "1.0"
+        },
+        {
+            "alertId": "261314092479407908500-1782602872316-1",
+            "alertTimestamp": "2026-07-09 16:02:11.13+00",
+            "appLinks": {
+                "detail": "https://demo.ctti.us.dataminr.com/alert/261314092479407908500-1782602872316-1"
+            },
+            "classification": {
+                "companies": [
+                    {
+                        "id": "lhyqu3qb72epimnw5vfadmtfti",
+                        "name": "SWAN, a.s."
+                    }
+                ],
+                "topics": [
+                    {
+                        "id": "853086",
+                        "name": "Cybersecurity - Threats & Vulnerabilities"
+                    },
+                    {
+                        "id": "124022",
+                        "name": "Cybersecurity"
+                    },
+                    {
+                        "id": "963159",
+                        "name": "Exposure Management - Network Vulnerabilities"
+                    },
+                    {
+                        "id": "963101",
+                        "name": "Network Exposure"
+                    }
+                ]
+            },
+            "coreAlert": {
+                "headline": "SWAN IP 195.12.145.198 has server configuration with CVE(s) including CVE-2024-3566: Sensor via Shodan.",
+                "location": {
+                    "coordinates": {
+                        "lat": 35.7754301,
+                        "lng": -78.6377795
+                    },
+                    "name": "100 E Davie St, Raleigh, NC 27601, USA",
+                    "places": [
+                        {
+                            "level": "city",
+                            "name": "Raleigh"
+                        },
+                        {
+                            "level": "state",
+                            "name": "North Carolina"
+                        },
+                        {
+                            "level": "country",
+                            "name": "United States"
+                        }
+                    ],
+                    "probabilityRadius": 0.1
+                },
+                "parentAlertId": "261314092479407908500-1782602872316-1",
+                "severity": {
+                    "label": "Critical",
+                    "level": 4
+                },
+                "source": {
+                    "channels": [
+                        "sensor"
+                    ],
+                    "expandedHref": "https://www.shodan.io/host/908439912",
+                    "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+                    "name": "Shodan",
+                    "timestamp": "2026-07-09T15:28:22.597Z"
+                }
+            },
+            "cyberEntities": {
+                "asOrg": [
+                    {
+                        "asOrg": "Cloudflare, Inc.",
+                        "asn": "AS13335",
+                        "id": "AS13335"
+                    }
+                ],
+                "hashValue": [
+                    {
+                        "hashType": "MD5",
+                        "hashValue": "d41d8cd98f00b204e9800998ecf8427e",
+                        "id": "d41d8cd98f00b204e9800998ecf8427e"
+                    },
+                    {
+                        "hashType": "filepath",
+                        "hashValue": "/etc/passwd",
+                        "id": "/etc/passwd"
+                    }
+                ],
+                "ipAddress": [
+                    {
+                        "id": "195.12.145.198",
+                        "ip": "195.12.145.198"
+                    }
+                ],
+                "malware": [
+                    {
+                        "id": "trk25",
+                        "name": "trk25"
+                    }
+                ],
+                "threatActor": [
+                    {
+                        "id": "hasanbroker",
+                        "name": "hasan broker"
+                    }
+                ],
+                "url": [
+                    {
+                        "id": "eva.csaebo.sk",
+                        "url": "eva.csaebo.sk"
+                    }
+                ],
+                "vulnerability": [
+                    {
+                        "cvssScore": 9.8,
+                        "id": "CVE-2024-3566"
+                    },
+                    {
+                        "cvssScore": 7.5,
+                        "id": "CVE-2022-4900"
+                    }
+                ]
+            },
+            "eventId": "261314092479407908500-1782602872316-1",
+            "links": {
+                "realTimeIntelligence": "/public/v1/real-time-intelligence/411414857406405944533-1783610902597-1"
+            },
+            "matchedSavedSearches": [
+                {
+                    "id": "3f2a1b4c-5d6e-4f70-8192-a3b4c5d6e7f8",
+                    "name": "Corp Infrastructure"
+                }
+            ],
+            "realTimeIntelligence": {
+                "agenticContext": [
+                    {
+                        "summary": [
+                            {
+                                "content": "This vulnerability affects widely deployed SSH implementations.",
+                                "title": "Vulnerability context",
+                                "type": "CYBER"
+                            }
+                        ],
+                        "timestamp": "2026-07-09T15:28:22.597Z",
+                        "version": "current"
+                    }
+                ],
+                "tacticalPredictiveIntelligence": {
+                    "report": [
+                        {
+                            "confidence": 45,
+                            "likelyNextAction": "Researchers may develop a working PoC.",
+                            "timeframe": "7-30 days",
+                            "title": "Exploit development",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "summary": [
+                        {
+                            "content": "Patch affected systems and monitor for exploitation attempts.",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "timestamp": "2026-07-09T15:28:22.597Z",
+                    "version": "1.0"
+                },
+                "updatedAt": "2026-07-09T15:28:22.597Z"
+            },
+            "schemaVersion": "1.0"
+        }
+    ]
+}

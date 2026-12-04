@@ -1,0 +1,36 @@
+[
+  {
+    "entity": "_domainkey.fitbilt.com",
+    "payload": {
+      "CAL": [
+        {
+          "classifiers": [
+            "DNSRes.MultipleResolutions",
+            "Host.WHOIS.Expired",
+            "HostedInfrastructure.AWS"
+          ],
+          "status": "Unassigned"
+        }
+      ],
+      "certificate": {
+        "expirationDate": "2026-09-13T15:03:44Z",
+        "issuedByCommonName": "YE1",
+        "issuedByOrg": "Let's Encrypt",
+        "issuedDate": "2026-06-15T15:03:45Z",
+        "issuedToCommonName": "*.fitbilt.com"
+      },
+      "domainRegistration": {
+        "creationDate": "2025-06-15T00:00:00Z",
+        "expirationDate": "2026-06-15T00:00:00Z",
+        "nameServers": [
+          "ns1.afternic.com",
+          "ns2.afternic.com"
+        ],
+        "registrarName": "NameCheap, Inc."
+      },
+      "id": "_domainkey.fitbilt.com",
+      "rawUrl": "_domainkey.fitbilt[.]com",
+      "url": "_domainkey.fitbilt.com"
+    }
+  }
+]
