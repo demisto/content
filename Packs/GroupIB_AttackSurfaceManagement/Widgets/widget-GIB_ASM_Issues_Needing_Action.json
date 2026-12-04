@@ -1,0 +1,93 @@
+{
+    "id": "gib-asm-issues-needing-action",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Issues Needing Action",
+    "dataType": "incidents",
+    "widgetType": "table",
+    "query": "type:\"GIB ASM Issue\" and -status:closed",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "by": "",
+            "byFrom": "",
+            "byTo": "",
+            "field": "",
+            "fromValue": null,
+            "toValue": null
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "tableColumns": [
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "id",
+                "width": 90
+            },
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "severity",
+                "width": 80
+            },
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "name",
+                "width": 320
+            },
+            {
+                "displayed": true,
+                "key": "GIB ASM Asset",
+                "width": 180
+            },
+            {
+                "displayed": true,
+                "key": "GIB ASM Category",
+                "width": 150
+            },
+            {
+                "displayed": true,
+                "key": "GIB ASM Company Name",
+                "width": 140
+            },
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "occurred",
+                "width": 150
+            },
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "dueDate",
+                "width": 150
+            },
+            {
+                "displayed": true,
+                "isDefault": true,
+                "key": "owner",
+                "width": 120
+            }
+        ]
+    },
+    "sort": [
+        {
+            "asc": false,
+            "field": "severity",
+            "fieldType": ""
+        },
+        {
+            "asc": true,
+            "field": "occurred",
+            "fieldType": ""
+        }
+    ],
+    "size": 10,
+    "description": "The ten open Group-IB ASM issue incidents to act on first, regardless of the date range of the GIB ASM Overview dashboard: the highest severity first, then the longest waiting since ASM detected the issue, with asset, category, company, detection date, due date and owner. Click the incident ID to open the incident."
+}

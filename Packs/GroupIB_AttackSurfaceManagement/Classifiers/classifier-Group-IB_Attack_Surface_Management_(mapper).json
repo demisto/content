@@ -1,0 +1,578 @@
+{
+    "description": "Maps Group-IB ASM issue, asset and leak records onto the pack's incident fields.",
+    "feed": false,
+    "id": "Group-IB Attack Surface Management (mapper)",
+    "mapping": {
+        "GIB ASM Issue": {
+            "dontMapEventToLabels": true,
+            "internalMapping": {
+                "GIB ASM ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Title": {
+                    "simple": "title"
+                },
+                "GIB ASM Description": {
+                    "simple": "description"
+                },
+                "GIB ASM Context": {
+                    "simple": "context"
+                },
+                "GIB ASM Status": {
+                    "simple": "status"
+                },
+                "GIB ASM Severity": {
+                    "simple": "severity_label"
+                },
+                "GIB ASM Score": {
+                    "simple": "score"
+                },
+                "GIB ASM CVE": {
+                    "simple": "indicator_cves"
+                },
+                "GIB ASM Category": {
+                    "simple": "category"
+                },
+                "GIB ASM Type": {
+                    "simple": "type"
+                },
+                "GIB ASM Asset": {
+                    "simple": "asset"
+                },
+                "GIB ASM Asset ID": {
+                    "simple": "asset_id"
+                },
+                "GIB ASM Asset Discovered": {
+                    "simple": "asset_discovered"
+                },
+                "GIB ASM Asset Status": {
+                    "simple": "asset_status"
+                },
+                "GIB ASM Company ID": {
+                    "simple": "company_id"
+                },
+                "GIB ASM Company Name": {
+                    "simple": "company_name"
+                },
+                "GIB ASM Company Website": {
+                    "simple": "company_website"
+                },
+                "GIB ASM Detected": {
+                    "simple": "detected"
+                },
+                "GIB ASM First Seen": {
+                    "simple": "first_seen"
+                },
+                "GIB ASM Last Seen": {
+                    "simple": "last_seen"
+                },
+                "GIB ASM Scanner First Seen": {
+                    "simple": "scanner_first_seen"
+                },
+                "GIB ASM Scanner Last Seen": {
+                    "simple": "scanner_last_seen"
+                },
+                "GIB ASM Ports": {
+                    "simple": "ports"
+                },
+                "GIB ASM Finding Details": {
+                    "simple": "details"
+                },
+                "GIB ASM MITRE Techniques": {
+                    "simple": "mitre"
+                },
+                "GIB ASM Attribution Graph": {
+                    "simple": "graph_path"
+                },
+                "GIB ASM IOC IPs": {
+                    "simple": "ioc_ips"
+                },
+                "GIB ASM IOC Domains": {
+                    "simple": "ioc_domains"
+                },
+                "GIB ASM Evidence": {
+                    "simple": "evidence"
+                },
+                "GIB ASM Portal Link": {
+                    "simple": "portal_link"
+                },
+                "GIB ASM Manual Review": {
+                    "simple": "manual_review"
+                },
+                "GIB ASM Active Scan": {
+                    "simple": "active_scan"
+                },
+                "GIB ASM Manual Severity": {
+                    "simple": "manual_severity"
+                },
+                "GIB ASM Cloud Issue": {
+                    "simple": "cloud_issue"
+                },
+                "occurred": {
+                    "simple": "occurred"
+                },
+                "severity": {
+                    "simple": "severity_xsoar"
+                },
+                "GIB ASM IOC Certificates": {
+                    "simple": "ioc_certificates"
+                },
+                "GIB ASM Leak Type": {
+                    "simple": "leak_type"
+                },
+                "GIB ASM Leak Count": {
+                    "simple": "count"
+                },
+                "GIB ASM Leak Records": {
+                    "simple": "leaks"
+                },
+                "GIB ASM Leak Accounts": {
+                    "simple": "leak_logins"
+                },
+                "GIB ASM Leak Domains": {
+                    "simple": "leak_domains"
+                },
+                "GIB ASM Darkweb Mentions": {
+                    "simple": "mentions"
+                },
+                "GIB ASM Close Reason": {
+                    "simple": "close_reason"
+                },
+                "GIB ASM Skip Unchanged Updates": {
+                    "simple": "skip_unchanged_updates"
+                },
+                "GIB ASM Source Unchanged": {
+                    "simple": "source_unchanged"
+                },
+                "GIB ASM Outside Filters": {
+                    "simple": "outside_filters"
+                },
+                "External Link": {
+                    "simple": "portal_link"
+                },
+                "External Category Name": {
+                    "simple": "category"
+                },
+                "Sub Category": {
+                    "simple": "type"
+                },
+                "Asset Name": {
+                    "simple": "asset"
+                },
+                "Domain Name": {
+                    "simple": "asset_domains"
+                },
+                "Device External IPs": {
+                    "simple": "asset_ips"
+                },
+                "Affected Hosts": {
+                    "simple": "asset"
+                },
+                "MITRE Technique ID": {
+                    "simple": "mitre_technique_ids"
+                },
+                "MITRE Technique Name": {
+                    "simple": "mitre_technique_names"
+                },
+                "CVE ID": {
+                    "simple": "cve_id"
+                },
+                "Vulnerable Product": {
+                    "simple": "vulnerable_product"
+                },
+                "External Status": {
+                    "simple": "status"
+                },
+                "External Severity": {
+                    "simple": "severity_label"
+                },
+                "External System ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Indicator Data": {
+                    "simple": "indicator_data"
+                }
+            }
+        },
+        "GIB ASM Asset": {
+            "dontMapEventToLabels": true,
+            "internalMapping": {
+                "GIB ASM ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Asset": {
+                    "simple": "asset"
+                },
+                "GIB ASM Asset Type": {
+                    "simple": "type"
+                },
+                "GIB ASM Status": {
+                    "simple": "status"
+                },
+                "GIB ASM Score": {
+                    "simple": "score"
+                },
+                "GIB ASM Has Issues": {
+                    "simple": "has_issues"
+                },
+                "GIB ASM Asset Health": {
+                    "simple": "has_issues_label"
+                },
+                "GIB ASM Company ID": {
+                    "simple": "company_id"
+                },
+                "GIB ASM Company Name": {
+                    "simple": "company_name"
+                },
+                "GIB ASM Company Website": {
+                    "simple": "company_website"
+                },
+                "GIB ASM Client ID": {
+                    "simple": "client_id"
+                },
+                "GIB ASM Detection Date": {
+                    "simple": "detection_date"
+                },
+                "GIB ASM Last Seen": {
+                    "simple": "last_seen"
+                },
+                "GIB ASM Last Scan": {
+                    "simple": "last_scan"
+                },
+                "GIB ASM Asset Discovered": {
+                    "simple": "discover_by"
+                },
+                "GIB ASM Registrar": {
+                    "simple": "registrar"
+                },
+                "GIB ASM Registration Date": {
+                    "simple": "registration_date"
+                },
+                "GIB ASM Expiration Date": {
+                    "simple": "expiration_date"
+                },
+                "GIB ASM Owner": {
+                    "simple": "owner"
+                },
+                "GIB ASM Registration Email": {
+                    "simple": "email"
+                },
+                "GIB ASM Redirecting": {
+                    "simple": "redirecting"
+                },
+                "GIB ASM Tags": {
+                    "simple": "tags"
+                },
+                "GIB ASM Attribution Graph": {
+                    "simple": "graph_path"
+                },
+                "GIB ASM IOC IPs": {
+                    "simple": "ioc_ips"
+                },
+                "GIB ASM IOC Domains": {
+                    "simple": "ioc_domains"
+                },
+                "GIB ASM Evidence": {
+                    "simple": "evidence"
+                },
+                "GIB ASM Portal Link": {
+                    "simple": "portal_link"
+                },
+                "occurred": {
+                    "simple": "occurred"
+                },
+                "GIB ASM Title": {
+                    "simple": "title"
+                },
+                "severity": {
+                    "simple": "severity_xsoar"
+                },
+                "GIB ASM IOC Certificates": {
+                    "simple": "ioc_certificates"
+                },
+                "GIB ASM Certificate Common Name": {
+                    "simple": "certificate_common_name"
+                },
+                "GIB ASM Certificate Issuer": {
+                    "simple": "certificate_issuer"
+                },
+                "GIB ASM Certificate Valid From": {
+                    "simple": "certificate_valid_from"
+                },
+                "GIB ASM Certificate Valid Till": {
+                    "simple": "certificate_valid_till"
+                },
+                "GIB ASM Software": {
+                    "simple": "software_name"
+                },
+                "GIB ASM Software Version": {
+                    "simple": "software_version"
+                },
+                "GIB ASM Software Type": {
+                    "simple": "software_type"
+                },
+                "GIB ASM Software Port": {
+                    "simple": "software_port"
+                },
+                "GIB ASM Software Vulnerabilities": {
+                    "simple": "software_vulnerabilities"
+                },
+                "GIB ASM CVE": {
+                    "simple": "indicator_cves"
+                },
+                "GIB ASM Login Form Domain": {
+                    "simple": "login_form_domain"
+                },
+                "GIB ASM Login Form Software": {
+                    "simple": "login_form_software"
+                },
+                "GIB ASM Cloud Asset": {
+                    "simple": "is_cloud"
+                },
+                "GIB ASM ASN": {
+                    "simple": "asn"
+                },
+                "GIB ASM Netname": {
+                    "simple": "netname"
+                },
+                "GIB ASM Location": {
+                    "simple": "location"
+                },
+                "GIB ASM Ports": {
+                    "simple": "ports"
+                },
+                "GIB ASM Shared Hosting": {
+                    "simple": "shared_hosting"
+                },
+                "GIB ASM Typosquat Root Domain": {
+                    "simple": "typosquat_root_domain"
+                },
+                "GIB ASM Typosquat HTTP Status": {
+                    "simple": "typosquat_http_status"
+                },
+                "GIB ASM Typosquat Redirect": {
+                    "simple": "typosquat_redirect"
+                },
+                "GIB ASM Typosquat MX": {
+                    "simple": "typosquat_mx"
+                },
+                "GIB ASM Typosquat Threats": {
+                    "simple": "typosquat_threats"
+                },
+                "GIB ASM Typosquat Owner": {
+                    "simple": "typosquat_owner"
+                },
+                "GIB ASM Look-alike Domain": {
+                    "simple": "indicator_lookalike_domain"
+                },
+                "GIB ASM Close Reason": {
+                    "simple": "close_reason"
+                },
+                "GIB ASM Skip Unchanged Updates": {
+                    "simple": "skip_unchanged_updates"
+                },
+                "GIB ASM Source Unchanged": {
+                    "simple": "source_unchanged"
+                },
+                "GIB ASM Outside Filters": {
+                    "simple": "outside_filters"
+                },
+                "External Link": {
+                    "simple": "portal_link"
+                },
+                "External Category Name": {
+                    "simple": "asset_category"
+                },
+                "Sub Category": {
+                    "simple": "type"
+                },
+                "Asset Name": {
+                    "simple": "asset"
+                },
+                "Domain Name": {
+                    "simple": "asset_domains"
+                },
+                "Device External IPs": {
+                    "simple": "asset_ips"
+                },
+                "CVE ID": {
+                    "simple": "cve_id"
+                },
+                "Vulnerable Product": {
+                    "simple": "vulnerable_product"
+                },
+                "Alert tags": {
+                    "simple": "alert_tags"
+                },
+                "External Status": {
+                    "simple": "status"
+                },
+                "External Severity": {
+                    "simple": "severity_label"
+                },
+                "External System ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Indicator Data": {
+                    "simple": "indicator_data"
+                }
+            }
+        },
+        "GIB ASM Leak": {
+            "dontMapEventToLabels": true,
+            "internalMapping": {
+                "GIB ASM ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Status": {
+                    "simple": "status"
+                },
+                "GIB ASM Severity": {
+                    "simple": "severity_label"
+                },
+                "GIB ASM Asset": {
+                    "simple": "asset"
+                },
+                "GIB ASM Asset ID": {
+                    "simple": "asset_id"
+                },
+                "GIB ASM Leak Type": {
+                    "simple": "leak_type"
+                },
+                "GIB ASM Leak Count": {
+                    "simple": "count"
+                },
+                "GIB ASM Leak Records": {
+                    "simple": "leaks"
+                },
+                "GIB ASM Leak Reason": {
+                    "simple": "reason"
+                },
+                "GIB ASM Description": {
+                    "simple": "description"
+                },
+                "GIB ASM Category": {
+                    "simple": "category"
+                },
+                "GIB ASM Type": {
+                    "simple": "type"
+                },
+                "GIB ASM Company ID": {
+                    "simple": "company_id"
+                },
+                "GIB ASM Company Name": {
+                    "simple": "company_name"
+                },
+                "GIB ASM Company Website": {
+                    "simple": "company_website"
+                },
+                "GIB ASM MITRE Techniques": {
+                    "simple": "mitre"
+                },
+                "GIB ASM Attribution Graph": {
+                    "simple": "graph_path"
+                },
+                "GIB ASM IOC IPs": {
+                    "simple": "ioc_ips"
+                },
+                "GIB ASM IOC Domains": {
+                    "simple": "ioc_domains"
+                },
+                "GIB ASM First Seen": {
+                    "simple": "first_seen"
+                },
+                "GIB ASM Last Seen": {
+                    "simple": "last_seen"
+                },
+                "GIB ASM Evidence": {
+                    "simple": "evidence"
+                },
+                "GIB ASM Portal Link": {
+                    "simple": "portal_link"
+                },
+                "occurred": {
+                    "simple": "occurred"
+                },
+                "severity": {
+                    "simple": "severity_xsoar"
+                },
+                "GIB ASM Title": {
+                    "simple": "title"
+                },
+                "GIB ASM IOC Certificates": {
+                    "simple": "ioc_certificates"
+                },
+                "GIB ASM Leak Accounts": {
+                    "simple": "leak_logins"
+                },
+                "GIB ASM Leak Domains": {
+                    "simple": "leak_domains"
+                },
+                "GIB ASM Asset Discovered": {
+                    "simple": "asset_discovered"
+                },
+                "GIB ASM Asset Status": {
+                    "simple": "asset_status"
+                },
+                "GIB ASM Context": {
+                    "simple": "context"
+                },
+                "GIB ASM Scanner First Seen": {
+                    "simple": "scanner_first_seen"
+                },
+                "GIB ASM Scanner Last Seen": {
+                    "simple": "scanner_last_seen"
+                },
+                "GIB ASM Close Reason": {
+                    "simple": "close_reason"
+                },
+                "GIB ASM Skip Unchanged Updates": {
+                    "simple": "skip_unchanged_updates"
+                },
+                "GIB ASM Source Unchanged": {
+                    "simple": "source_unchanged"
+                },
+                "GIB ASM Outside Filters": {
+                    "simple": "outside_filters"
+                },
+                "External Link": {
+                    "simple": "portal_link"
+                },
+                "External Category Name": {
+                    "simple": "category"
+                },
+                "Sub Category": {
+                    "simple": "leak_type"
+                },
+                "Asset Name": {
+                    "simple": "asset"
+                },
+                "Domain Name": {
+                    "simple": "asset_domains"
+                },
+                "MITRE Technique ID": {
+                    "simple": "mitre_technique_ids"
+                },
+                "MITRE Technique Name": {
+                    "simple": "mitre_technique_names"
+                },
+                "External Status": {
+                    "simple": "status"
+                },
+                "External Severity": {
+                    "simple": "severity_label"
+                },
+                "External System ID": {
+                    "simple": "id"
+                },
+                "GIB ASM Indicator Data": {
+                    "simple": "indicator_data"
+                }
+            }
+        }
+    },
+    "name": "Group-IB Attack Surface Management (mapper)",
+    "type": "mapping-incoming",
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

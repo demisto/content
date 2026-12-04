@@ -1,0 +1,854 @@
+description: |-
+  Triage playbook for Group-IB Attack Surface Management issues.
+
+  Extracts the identifiers on the issue's attribution path into context for the analyst (no
+  indicator is created), enriches the issue's CVE indicators through CVE Enrichment - Generic
+  v2 with IBM X-Force Exchange, when it is enabled on the tenant, since an ASM
+  record carries no vulnerability text, closes issues on assets the SOC has already accepted as
+  exceptions, escalates issues whose severity reaches the EscalationSeverity input, High by
+  default, under the incident's Remediation SLA, to a named analyst when one is set, and writes
+  the Cortex incident ID back to Group-IB ASM so ASM and Cortex reference the same
+  investigation. An exception is closed only once ASM has taken the `false positive` status;
+  where ASM does not take it, the incident stays open with a manual task. The exception close
+  and the escalation run only on an issue that ASM reports
+  as `detected`; an issue in any other status goes to the analyst review with its ASM status
+  unchanged. The status is the incident's GIB ASM Status as the fetch last wrote it, current on
+  a new incident. Where incidents are updated, as on Cortex XSOAR by default, a status changed
+  in ASM reaches the incident at the latest at the next full re-walk, or, with Full re-walk
+  interval (hours) at 0, only when ASM detects the issue again, since a status change alone
+  does not move the record in the feed. A status that Filter by Issue Status and Close the
+  incident when the issue is both leave out never reaches the incident. With one alert per
+  record, the default on Cortex XSIAM and Cortex Platform, a status changed in ASM does not
+  reach the incident after it is created. Before running the playbook by hand on an incident
+  that is not new, check the issue's status in the ASM portal: ASM offers no read of one issue
+  by its ID that the playbook could make first.
+
+  The Group-IB ASM - Incident Postprocessing playbook runs it on a new `GIB ASM Issue`
+  incident when its RunTriagePlaybook input is `true`; an analyst can also run it on the
+  incident.
+id: Group-IB ASM - Issue Triage
+name: Group-IB ASM - Issue Triage
+version: -1
+fromversion: 6.10.0
+inputs:
+- key: KnownExceptionAssets
+  value:
+    simple: ""
+  required: false
+  description: Comma-separated assets the SOC has already accepted as exceptions. While AutoCloseExceptions is `true`, a matching issue that ASM reports as `detected` is set to `false positive` in Group-IB ASM and its incident is closed.
+  playbookInputQuery:
+- key: AutoCloseExceptions
+  value:
+    simple: "true"
+  required: false
+  description: Set to `false` to run exception incidents through the normal triage - nothing is set to `false positive` or closed automatically, and an exception that ASM reports as `detected` and whose severity reaches EscalationSeverity is escalated and set to `under review` in ASM.
+  playbookInputQuery:
+- key: EscalationSeverity
+  value:
+    simple: "3"
+  required: false
+  description: Incident severity at or above which an issue that ASM reports as `detected` is escalated - its Remediation SLA starts, EscalationOwner is assigned and the issue moves to `under review` in Group-IB ASM. Defaults to `3` (High); `4` escalates critical issues only, `2` medium ones as well, and `5` none. Do not leave it empty, which leaves the severity comparison without a threshold.
+  playbookInputQuery:
+- key: EscalationOwner
+  value:
+    simple: ""
+  required: false
+  description: Cortex user to assign escalated ASM issues to. Leave empty to keep the owner that queue routing gave the incident.
+  playbookInputQuery:
+- key: RemediationSLAMinutes
+  value:
+    simple: ""
+  required: false
+  description: Minutes from the escalation of an issue to its remediation deadline, set on the incident's Remediation SLA. Leave empty to keep the SLA of the Remediation SLA field, 7200 minutes (five days) unless your tenant changed it.
+  playbookInputQuery:
+outputs:
+- contextPath: GIBASM.IssueIOC.ips
+  description: IPs and IP ranges extracted from the issue's attribution path.
+  type: unknown
+- contextPath: GIBASM.IssueIOC.domains
+  description: Domains extracted from the issue's attribution path.
+  type: unknown
+- contextPath: GIBASM.IssueIOC.certificates
+  description: Certificate hashes extracted from the issue's attribution path.
+  type: unknown
+- contextPath: GIBASM.IssueIOC.found
+  description: Whether the issue was found in the window the extraction searched.
+  type: boolean
+- contextPath: GIBASM.IssueStatusChange.status
+  description: Status sent to Group-IB ASM, when the playbook changed it.
+  type: string
+- contextPath: GIBASM.IssueStatusChange.outcome
+  description: '`written` when ASM took the status; `refused` or `failed` otherwise, and an accepted exception then stays open.'
+  type: string
+- contextPath: GIBASM.IssueComment.issue_id
+  description: Issue the Cortex incident reference was written to as a comment.
+  type: string
+- contextPath: CVE.ID
+  description: CVE IDs of the issue as the CVE source returned them, when one is enabled.
+  type: string
+- contextPath: CVE.CVSS
+  description: CVSS of the CVE as the CVE source returned it.
+  type: unknown
+- contextPath: CVE.Description
+  description: Description of the CVE, from the CVE source.
+  type: string
+- contextPath: CVE.Published
+  description: Date the CVE was published, from the CVE source.
+  type: date
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 4f0f2f11-0001-4a10-9d01-000000000000
+    type: start
+    task:
+      id: 4f0f2f11-0001-4a10-9d01-000000000000
+      version: -1
+      name: ""
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "1"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+  "1":
+    id: "1"
+    taskid: 4f0f2f11-0002-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0002-4a10-9d01-000000000000
+      version: -1
+      name: gibasm-extract-issue-iocs
+      description: Pulls the IPs, domains and certificates out of the issue's attribution path into context for the analyst. No indicator is created.
+      script: '|||gibasm-extract-issue-iocs'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      company_id:
+        complex:
+          root: incident
+          accessor: gibasmcompanyid
+      issue_id:
+        complex:
+          root: incident
+          accessor: gibasmid
+      date_from:
+        complex:
+          root: incident
+          accessor: gibasmfirstseen
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+    nexttasks:
+      '#none#':
+      - "15"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+  "2":
+    id: "2"
+    taskid: 4f0f2f11-0003-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-0003-4a10-9d01-000000000000
+      version: -1
+      name: Is the asset an accepted exception?
+      description: Takes the yes branch when the KnownExceptionAssets input is set, the affected asset is in it, AutoCloseExceptions is `true` and ASM reports the issue as `detected`, in any letter case. An issue in any other status is under review, solved or decided in ASM, and the playbook writes no status over it. The status is the incident's GIB ASM Status as the fetch last wrote it, which can be behind ASM on an incident that is not new (see the playbook description).
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: inputs.KnownExceptionAssets
+            iscontext: true
+      - - operator: in
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmasset
+            iscontext: true
+          right:
+            value:
+              complex:
+                root: inputs.KnownExceptionAssets
+                transformers:
+                - operator: splitAndTrim
+                  args:
+                    delimiter:
+                      value:
+                        simple: ','
+            iscontext: true
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: inputs.AutoCloseExceptions
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmstatus
+            iscontext: true
+          right:
+            value:
+              simple: detected
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "5"
+      "yes":
+      - "3"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 720
+        }
+      }
+  "3":
+    id: "3"
+    taskid: 4f0f2f11-0004-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0004-4a10-9d01-000000000000
+      version: -1
+      name: Mark the issue as a false positive in ASM
+      description: Sets the issue to false positive in Group-IB ASM, so ASM and Cortex agree on its state.
+      script: '|||gibasm-change-issue-status'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      issue_ids:
+        complex:
+          root: incident
+          accessor: gibasmid
+      status:
+        simple: false positive
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+    nexttasks:
+      '#none#':
+      - "17"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 120,
+          "y": 895
+        }
+      }
+  "4":
+    id: "4"
+    taskid: 4f0f2f11-0005-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0005-4a10-9d01-000000000000
+      version: -1
+      name: Close the incident as an accepted exception
+      description: Closes the incident as False Positive, the close reason the pack gives an issue that ASM reports as `false positive`.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: False Positive
+      closeNotes:
+        simple: Asset is on the playbook's KnownExceptionAssets list; Group-IB ASM took the `false positive` status.
+    nexttasks:
+      '#none#':
+      - "10"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 120,
+          "y": 1245
+        }
+      }
+  "5":
+    id: "5"
+    taskid: 4f0f2f11-0006-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-0006-4a10-9d01-000000000000
+      version: -1
+      name: Does the severity warrant escalation?
+      description: Escalates an incident whose severity is at or above the EscalationSeverity input, High (3) by default, while ASM reports the issue as `detected`, in any letter case; the integration sets that severity from the ASM severity through the instance's severity mapping. An issue in any other status goes on to the analyst review, and the playbook writes no status over it. The status is the incident's GIB ASM Status as the fetch last wrote it, which can be behind ASM on an incident that is not new (see the playbook description).
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: escalate
+      condition:
+      - - operator: greaterThanOrEqual
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: severity
+            iscontext: true
+          right:
+            value:
+              complex:
+                root: inputs.EscalationSeverity
+            iscontext: true
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmstatus
+            iscontext: true
+          right:
+            value:
+              simple: detected
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "8"
+      escalate:
+      - "6"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 895
+        }
+      }
+  "6":
+    id: "6"
+    taskid: 4f0f2f11-0007-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0007-4a10-9d01-000000000000
+      version: -1
+      name: Start the remediation SLA
+      description: Starts the incident's Remediation SLA timer, so the deadline is shown on the incident.
+      script: Builtin|||startTimer
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      timerField:
+        simple: remediationsla
+    nexttasks:
+      '#none#':
+      - "13"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 1245
+        }
+      }
+  "7":
+    id: "7"
+    taskid: 4f0f2f11-0008-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0008-4a10-9d01-000000000000
+      version: -1
+      name: Move the ASM issue to under review
+      description: Tells Group-IB ASM the finding is being worked, so a parallel ASM-side reviewer does not duplicate the effort.
+      script: '|||gibasm-change-issue-status'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      issue_ids:
+        complex:
+          root: incident
+          accessor: gibasmid
+      status:
+        simple: under review
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 2120
+        }
+      }
+  "8":
+    id: "8"
+    taskid: 4f0f2f11-0009-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0009-4a10-9d01-000000000000
+      version: -1
+      name: Write the Cortex incident reference back to ASM
+      description: Posts the Cortex incident ID as an ASM comment. Without it, an ASM-side analyst has no way to find the investigation that covers the finding.
+      script: '|||gibasm-add-issue-comment'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      company_id:
+        complex:
+          root: incident
+          accessor: gibasmcompanyid
+      issue_id:
+        complex:
+          root: incident
+          accessor: gibasmid
+      body:
+        complex:
+          root: incident
+          accessor: id
+          transformers:
+          - operator: concat
+            args:
+              prefix:
+                value:
+                  simple: 'Tracked in Cortex incident #'
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+    nexttasks:
+      '#none#':
+      - "9"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 2295
+        }
+      }
+  "9":
+    id: "9"
+    taskid: 4f0f2f11-000a-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-000a-4a10-9d01-000000000000
+      version: -1
+      name: Analyst review
+      description: |-
+        Review the finding and decide on remediation.
+
+        The incident layout carries the Group-IB reason and the explanation of the check,
+        the attribution graph that shows why ASM attributes the asset to the organization,
+        and a portal link for the full ASM context. Before closing the incident, set the
+        matching status in ASM with `!gibasm-change-issue-status`: `false positive` when
+        the finding is wrong, `under review` when remediation is requested (the playbook
+        has already set it on an escalated issue). Set `ignored` only to accept the risk:
+        ASM then also cancels later checks relating to the asset, not only the check
+        behind this issue.
+
+        The playbook writes a status only over an issue whose GIB ASM Status is `detected`.
+        An issue whose GIB ASM Status is under review, solved, ignored or a false positive
+        reaches this task with its ASM status unchanged, whatever its severity or asset. The
+        field holds the status as the fetch last wrote it, which can be behind ASM on an
+        incident that is not new (see the playbook description).
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "10"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 2470
+        }
+      }
+  "10":
+    id: "10"
+    taskid: 4f0f2f11-000b-4a10-9d01-000000000000
+    type: title
+    task:
+      id: 4f0f2f11-000b-4a10-9d01-000000000000
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 2645
+        }
+      }
+  "11":
+    id: "11"
+    taskid: 4f0f2f11-000c-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-000c-4a10-9d01-000000000000
+      version: -1
+      name: Is an escalation owner configured?
+      description: The EscalationOwner input is optional. Without one the incident keeps whatever owner the queue routing gave it.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: inputs.EscalationOwner
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "7"
+      "yes":
+      - "12"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 1770
+        }
+      }
+  "12":
+    id: "12"
+    taskid: 4f0f2f11-000d-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-000d-4a10-9d01-000000000000
+      version: -1
+      name: Assign the escalation owner
+      description: Assigns the incident to the user named in the EscalationOwner input.
+      script: Builtin|||setIncident
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      owner:
+        complex:
+          root: inputs.EscalationOwner
+    nexttasks:
+      '#none#':
+      - "7"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 950,
+          "y": 1945
+        }
+      }
+  "13":
+    id: "13"
+    taskid: 4f0f2f11-000e-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-000e-4a10-9d01-000000000000
+      version: -1
+      name: Is a remediation SLA set?
+      description: Takes the yes branch when the RemediationSLAMinutes input names the minutes to the remediation deadline. Without it the incident keeps the SLA of the Remediation SLA field.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: inputs.RemediationSLAMinutes
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "11"
+      "yes":
+      - "14"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 1420
+        }
+      }
+  "14":
+    id: "14"
+    taskid: 4f0f2f11-000f-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-000f-4a10-9d01-000000000000
+      version: -1
+      name: Set the remediation SLA
+      description: Sets the incident's Remediation SLA to the minutes the RemediationSLAMinutes input names, counted from now.
+      script: Builtin|||setIncident
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      sla:
+        complex:
+          root: inputs.RemediationSLAMinutes
+      slaField:
+        simple: remediationsla
+    nexttasks:
+      '#none#':
+      - "11"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 950,
+          "y": 1595
+        }
+      }
+  "15":
+    id: "15"
+    taskid: 4f0f2f11-0010-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-0010-4a10-9d01-000000000000
+      version: -1
+      name: Does the issue carry CVE IDs?
+      description: Takes the yes branch when GIB ASM CVE names the CVE IDs of a vulnerability issue. The field is empty on any other issue, and on every issue while the instance's Create indicators leaves CVE out.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmcve
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "2"
+      "yes":
+      - "16"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 370
+        }
+      }
+  "16":
+    id: "16"
+    taskid: 4f0f2f11-0011-4a10-9d01-000000000000
+    type: playbook
+    task:
+      id: 4f0f2f11-0011-4a10-9d01-000000000000
+      version: -1
+      name: CVE Enrichment - Generic v2
+      description: Enriches the issue's CVE indicators through IBM X-Force Exchange, when it is enabled on the tenant; it fills the vulnerability text and the published date that an ASM record does not carry. VulnDB, which the sub-playbook also queries, fills only VulnDB in context. Without a CVE source nothing is enriched and the triage goes on.
+      playbookName: CVE Enrichment - Generic v2
+      type: playbook
+      iscommand: false
+      brand: ""
+    scriptarguments:
+      cve_id:
+        complex:
+          root: incident
+          accessor: gibasmcve
+          transformers:
+          - operator: splitAndTrim
+            args:
+              delimiter:
+                value:
+                  simple: ','
+    nexttasks:
+      '#none#':
+      - "2"
+    separatecontext: true
+    continueonerror: true
+    continueonerrortype: ""
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 100
+    view: |-
+      {
+        "position": {
+          "x": 120,
+          "y": 545
+        }
+      }
+  "17":
+    id: "17"
+    taskid: 4f0f2f11-0018-4a10-9d01-000000000000
+    type: condition
+    task:
+      id: 4f0f2f11-0018-4a10-9d01-000000000000
+      version: -1
+      name: Did ASM mark the issue as a false positive?
+      description: Takes the yes branch when the row gibasm-change-issue-status left in GIBASM.IssueStatusChange for this record and the status the playbook sent has the outcome `written`. Any other outcome, or no such row, means Group-IB ASM is not known to have taken the status, and the incident is not closed as decided.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: GIBASM.IssueStatusChange
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.IssueStatusChange.id
+                      iscontext: true
+                    right:
+                      value:
+                        simple: incident.gibasmid
+                      iscontext: true
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.IssueStatusChange.status
+                      iscontext: true
+                    right:
+                      value:
+                        simple: false positive
+                    ignorecase: true
+                accessor: outcome
+            iscontext: true
+          right:
+            value:
+              simple: written
+    nexttasks:
+      '#default#':
+      - "18"
+      "yes":
+      - "4"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 120,
+          "y": 1070
+        }
+      }
+  "18":
+    id: "18"
+    taskid: 4f0f2f11-0019-4a10-9d01-000000000000
+    type: regular
+    task:
+      id: 4f0f2f11-0019-4a10-9d01-000000000000
+      version: -1
+      name: 'Decide on the issue: ASM did not take the status'
+      description: Group-IB ASM is not known to have taken the `false positive` status the playbook sent, so the incident stays open. The War Room entry of the status task gives ASM's reason. Set the status in the ASM portal, or run gibasm-change-issue-status again. Close the incident as False Positive once ASM has the status, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "10"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": -280,
+          "y": 1245
+        }
+      }
+view: |-
+  {
+    "linkLabelsPosition": {
+      "2_3_yes": 0.4,
+      "2_5_#default#": 0.35,
+      "5_6_escalate": 0.4,
+      "5_8_#default#": 0.3,
+      "11_12_yes": 0.4,
+      "11_7_#default#": 0.4,
+      "13_14_yes": 0.4,
+      "13_11_#default#": 0.4,
+      "15_16_yes": 0.4,
+      "15_2_#default#": 0.35,
+      "17_4_yes": 0.4,
+      "17_18_#default#": 0.25
+    },
+    "paper": {
+      "dimensions": {
+        "height": 2675,
+        "width": 1610,
+        "x": -280,
+        "y": 50
+      }
+    }
+  }
+tests:
+- No tests (auto formatted)

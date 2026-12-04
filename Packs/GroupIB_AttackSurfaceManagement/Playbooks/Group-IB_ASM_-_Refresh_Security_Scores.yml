@@ -1,0 +1,415 @@
+description: |-
+  Refreshes the Group-IB ASM dashboard scores the GIB ASM Security Score widget shows, for a
+  time-triggered job.
+
+  Group-IB ASM computes a company's dashboard score when it is requested, which can take
+  several minutes on a loaded platform, longer than a dashboard render can wait. Run this
+  playbook from a recurring job every hour: it runs gibasm-refresh-dashboard-scores, which
+  asks Group-IB ASM for the scores of the active companies, those never asked first and those
+  Group-IB ASM failed for last, within the TimeBudget input, and keeps each answer on the
+  integration instance. The widget then shows those scores without waiting for Group-IB ASM;
+  a render still asks Group-IB ASM itself for a company whose last request grew older than the
+  widget's `max_age`, 60 minutes by default, before a run reached it.
+
+  The job's incident has no source instance, so the Instance input names the integration
+  instance; left empty, the command runs without `using`, on every enabled instance, and each
+  instance refreshes the companies it reaches. The ExecutionTimeout input is how long Cortex
+  lets the refresh command run. When CloseJobIncident is `true`, the playbook closes the job's
+  incident: as Resolved once the refresh has run, or as Other when the refresh command
+  failed, with the error in the War Room. A failed refresh takes the error path; the other
+  tasks continue on error.
+id: Group-IB ASM - Refresh Security Scores
+name: Group-IB ASM - Refresh Security Scores
+version: -1
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+inputs:
+- key: Instance
+  value: {}
+  required: false
+  description: Name of the Group-IB Attack Surface Management integration instance to refresh. Leave empty to run the refresh on every enabled instance; each refreshes the companies it reaches and keeps their scores itself, so several instances of one ASM account each ask Group-IB ASM for the same companies.
+  playbookInputQuery:
+- key: CompanyIDs
+  value: {}
+  required: false
+  description: Comma-separated Group-IB ASM company IDs to refresh. Leave empty for the active companies the instance reaches, the first by name, as many as Limit.
+  playbookInputQuery:
+- key: Limit
+  value:
+    simple: "10"
+  required: false
+  description: How many active companies to refresh when CompanyIDs is empty, 1 to 20. The score widget shows ten.
+  playbookInputQuery:
+- key: MaxAge
+  value:
+    simple: "25"
+  required: false
+  description: Minutes within which a company's last request, answered, running or failed, holds it back; after a failure, a request that can wait at least twice as long as the failed request and at least a minute longer goes out. 0 asks for every company. A run can ask for a company late in its TimeBudget and the next run can reach it at its start, so keep MaxAge at most the job's interval minus TimeBudget, 30 minutes for an hourly job with the default TimeBudget; a larger value can hold a company through a whole run.
+  playbookInputQuery:
+- key: Timeout
+  value:
+    simple: "900"
+  required: false
+  description: Seconds each request waits for Group-IB ASM, 1 to 1800, and never longer than what TimeBudget leaves. Defaults to 900, since on a loaded platform Group-IB ASM can take a quarter of an hour to compute a score; a request that runs out of time fails, and the widget keeps the last score it has. Leave empty for the instance's Dashboard and report timeout (seconds).
+  playbookInputQuery:
+- key: TimeBudget
+  value:
+    simple: "1800"
+  required: false
+  description: Seconds the refresh may run, 60 to 86400; the companies a run does not reach are asked by the next runs. Keep it below the job's interval, MaxAge at most the interval minus TimeBudget, and ExecutionTimeout at least a minute above it.
+  playbookInputQuery:
+- key: ExecutionTimeout
+  value:
+    simple: "1860"
+  required: false
+  description: Seconds Cortex lets the refresh command run before it stops it, passed as the command's `execution-timeout`. Keep it at least a minute above TimeBudget.
+  playbookInputQuery:
+- key: CloseJobIncident
+  value:
+    simple: "true"
+  required: false
+  description: Set to `false` to leave the job's incident open after the refresh, whether it ran or failed. A job set not to trigger a new instance while one runs then waits until someone closes that incident, so close it by hand or let the job run instances concurrently.
+  playbookInputQuery:
+outputs: []
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 9d3e6b41-0001-4c30-8f03-000000000000
+    type: start
+    task:
+      id: 9d3e6b41-0001-4c30-8f03-000000000000
+      version: -1
+      name: ""
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "5"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+  "1":
+    id: "1"
+    taskid: 9d3e6b41-0002-4c30-8f03-000000000000
+    type: regular
+    task:
+      id: 9d3e6b41-0002-4c30-8f03-000000000000
+      version: -1
+      name: Refresh the dashboard scores on the named instance
+      description: Asks Group-IB ASM, through the instance the Instance input names, for the dashboard scores of the companies, those never asked first and those Group-IB ASM failed for last, within the time budget, and keeps each answer for the score widget. A failure takes the error path.
+      script: '|||gibasm-refresh-dashboard-scores'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#error#':
+      - "7"
+      '#none#':
+      - "2"
+    scriptarguments:
+      using:
+        simple: ${inputs.Instance}
+      company_id:
+        complex:
+          root: inputs.CompanyIDs
+      limit:
+        complex:
+          root: inputs.Limit
+      max_age:
+        complex:
+          root: inputs.MaxAge
+      timeout:
+        complex:
+          root: inputs.Timeout
+      time_budget:
+        complex:
+          root: inputs.TimeBudget
+      execution-timeout:
+        simple: ${inputs.ExecutionTimeout}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 250,
+          "y": 370
+        }
+      }
+  "2":
+    id: "2"
+    taskid: 9d3e6b41-0003-4c30-8f03-000000000000
+    type: condition
+    task:
+      id: 9d3e6b41-0003-4c30-8f03-000000000000
+      version: -1
+      name: Close the job's incident?
+      description: Takes the yes branch when the CloseJobIncident input is `true`.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: inputs.CloseJobIncident
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "4"
+      "yes":
+      - "3"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 250,
+          "y": 545
+        }
+      }
+  "3":
+    id: "3"
+    taskid: 9d3e6b41-0004-4c30-8f03-000000000000
+    type: regular
+    task:
+      id: 9d3e6b41-0004-4c30-8f03-000000000000
+      version: -1
+      name: Close the job's incident
+      description: Closes the incident the job opened for this run as Resolved.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Resolved
+      closeNotes:
+        simple: The refresh of the Group-IB ASM dashboard scores ran; its War Room entry lists each company with what became of it.
+    nexttasks:
+      '#none#':
+      - "4"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 250,
+          "y": 720
+        }
+      }
+  "4":
+    id: "4"
+    taskid: 9d3e6b41-0005-4c30-8f03-000000000000
+    type: title
+    task:
+      id: 9d3e6b41-0005-4c30-8f03-000000000000
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 895
+        }
+      }
+  "5":
+    id: "5"
+    taskid: 9d3e6b41-0006-4c30-8f03-000000000000
+    type: condition
+    task:
+      id: 9d3e6b41-0006-4c30-8f03-000000000000
+      version: -1
+      name: Is an instance set?
+      description: Takes the yes branch when the Instance input names an integration instance. Otherwise the refresh runs without `using`, on every enabled instance; in a playbook task an empty `using` would name no instance, and the server would run nothing.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: inputs.Instance
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "6"
+      "yes":
+      - "1"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+  "6":
+    id: "6"
+    taskid: 9d3e6b41-0007-4c30-8f03-000000000000
+    type: regular
+    task:
+      id: 9d3e6b41-0007-4c30-8f03-000000000000
+      version: -1
+      name: Refresh the dashboard scores on every enabled instance
+      description: Asks Group-IB ASM, through every enabled instance, for the dashboard scores of the companies each instance reaches, those never asked first and those Group-IB ASM failed for last, within the time budget, and keeps each answer on its instance for the score widget. A failure on any instance takes the error path.
+      script: '|||gibasm-refresh-dashboard-scores'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#error#':
+      - "7"
+      '#none#':
+      - "2"
+    scriptarguments:
+      company_id:
+        complex:
+          root: inputs.CompanyIDs
+      limit:
+        complex:
+          root: inputs.Limit
+      max_age:
+        complex:
+          root: inputs.MaxAge
+      timeout:
+        complex:
+          root: inputs.Timeout
+      time_budget:
+        complex:
+          root: inputs.TimeBudget
+      execution-timeout:
+        simple: ${inputs.ExecutionTimeout}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 650,
+          "y": 370
+        }
+      }
+  "7":
+    id: "7"
+    taskid: 9d3e6b41-0008-4c30-8f03-000000000000
+    type: condition
+    task:
+      id: 9d3e6b41-0008-4c30-8f03-000000000000
+      version: -1
+      name: Close the job's incident after the failed refresh?
+      description: Takes the yes branch when the CloseJobIncident input is `true`.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: inputs.CloseJobIncident
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "4"
+      "yes":
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 650,
+          "y": 545
+        }
+      }
+  "8":
+    id: "8"
+    taskid: 9d3e6b41-0009-4c30-8f03-000000000000
+    type: regular
+    task:
+      id: 9d3e6b41-0009-4c30-8f03-000000000000
+      version: -1
+      name: Close the job's incident as failed
+      description: Closes the incident the job opened for this run as Other, since the refresh command failed; its error is in the War Room.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Other
+      closeNotes:
+        simple: The refresh of the Group-IB ASM dashboard scores failed; the refresh task's War Room entry holds the error.
+    nexttasks:
+      '#none#':
+      - "4"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 650,
+          "y": 720
+        }
+      }
+view: |-
+  {
+    "linkLabelsPosition": {
+      "1_7_#error#": 0.3,
+      "2_3_yes": 0.4,
+      "2_4_#default#": 0.3,
+      "5_1_yes": 0.5,
+      "5_6_#default#": 0.5,
+      "6_7_#error#": 0.4,
+      "7_4_#default#": 0.3,
+      "7_8_yes": 0.4
+    },
+    "paper": {
+      "dimensions": {
+        "height": 910,
+        "width": 780,
+        "x": 250,
+        "y": 50
+      }
+    }
+  }
+tests:
+- No tests (auto formatted)

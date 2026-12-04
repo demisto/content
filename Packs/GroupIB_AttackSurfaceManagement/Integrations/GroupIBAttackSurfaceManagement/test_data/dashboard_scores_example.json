@@ -1,0 +1,157 @@
+{
+    "overallScore": {
+        "previous": 7.6,
+        "current": 7.6,
+        "change": 0.0
+    },
+    "topConfirmedAssets": [
+        {
+            "key": "198.51.100.10",
+            "count": 10,
+            "type": "ip",
+            "firstSeenIssue": "2023-03-15"
+        },
+        {
+            "key": "203.0.113.25",
+            "count": 2,
+            "type": "ip",
+            "firstSeenIssue": "2023-03-15"
+        },
+        {
+            "key": "subdomain.example.com",
+            "count": 2,
+            "type": "domain",
+            "firstSeenIssue": "2023-12-07"
+        },
+        {
+            "key": "example.com",
+            "count": 2,
+            "type": "domain",
+            "firstSeenIssue": "2023-12-07"
+        },
+        {
+            "key": "example.org",
+            "count": 1,
+            "type": "domain",
+            "firstSeenIssue": "2023-12-07"
+        },
+        {
+            "key": "example.net",
+            "count": 1,
+            "type": "domain",
+            "firstSeenIssue": "2023-12-07"
+        },
+        {
+            "key": "mail.example.com",
+            "count": 1,
+            "type": "domain",
+            "firstSeenIssue": "2025-09-05"
+        }
+    ],
+    "counters": {
+        "newAssets": {
+            "current": 1,
+            "percentage": -50
+        },
+        "newIssues": {
+            "current": 1,
+            "percentage": 100
+        },
+        "resolvedIssues": {
+            "current": 1,
+            "percentage": 0
+        },
+        "ignoredIssues": {
+            "current": 0,
+            "percentage": 100
+        }
+    },
+    "graph": [
+        {
+            "date": "2025-09-01T08:55:54+00:00",
+            "value": 7.6
+        },
+        {
+            "date": "2025-09-02T10:32:13+00:00",
+            "value": 7.6
+        },
+        {
+            "date": "2025-09-03T10:47:06+00:00",
+            "value": 7.6
+        },
+        {
+            "date": "2025-09-04T10:15:57+00:00",
+            "value": 7.6
+        },
+        {
+            "date": "2025-09-05T08:24:58+00:00",
+            "value": 7.5
+        },
+        {
+            "date": "2025-09-06T09:08:55+00:00",
+            "value": 7.5
+        },
+        {
+            "date": "2025-09-07T09:05:56+00:00",
+            "value": 7.6
+        }
+    ],
+    "categoriesScores": {
+        "totalChecks": {
+            "crit": 9,
+            "high": 5,
+            "medium": 8,
+            "low": 0
+        },
+        "charts": [
+            {
+                "name": "Vulnerabilities",
+                "lastScore": 0.8,
+                "new": {
+                    "crit": 0,
+                    "high": 0,
+                    "medium": 0,
+                    "low": 0
+                },
+                "total": {
+                    "crit": 9,
+                    "high": 0,
+                    "medium": 0,
+                    "low": 0
+                }
+            },
+            {
+                "name": "Network Security",
+                "lastScore": 8.3,
+                "new": {
+                    "crit": 0,
+                    "high": 0,
+                    "medium": 0,
+                    "low": 0
+                },
+                "total": {
+                    "crit": 0,
+                    "high": 3,
+                    "medium": 0,
+                    "low": 0
+                }
+            },
+            {
+                "name": "Leaked Credentials",
+                "lastScore": 9.9,
+                "new": {
+                    "crit": 0,
+                    "high": 0,
+                    "medium": 0,
+                    "low": 0
+                }
+            }
+        ]
+    },
+    "industryScore": [
+        {
+            "industry": "Retail",
+            "score": 6.5
+        }
+    ]
+}

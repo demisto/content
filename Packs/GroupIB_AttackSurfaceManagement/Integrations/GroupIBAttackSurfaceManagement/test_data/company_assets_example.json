@@ -1,0 +1,9 @@
+{
+    "name": "Company A",
+    "confirmedDomain": [
+        "example.com"
+    ],
+    "excludedDomain": [],
+    "confirmedIP": [],
+    "excludedIP": []
+}

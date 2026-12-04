@@ -1,0 +1,151 @@
+{
+    "companyName": "Company A",
+    "count": "4 of 4",
+    "items": [
+        {
+            "companyName": "Company A",
+            "companyId": "company-uuid-001",
+            "clientId": "client-uuid-001",
+            "companyWebsite": "example-anon1.test",
+            "status": "new",
+            "discoverBy": "auto",
+            "hasIssues": "clean",
+            "tags": [],
+            "id": "typosq-id-001",
+            "asset": "example-anon1.example",
+            "type": "typosq",
+            "detectionDate": "2025-03-24T02:10:47+00:00",
+            "lastSeen": "2025-04-16T02:29:12+00:00",
+            "timestamp": "2025-03-24T02:10:47.273814+00:00",
+            "path": [
+                {
+                    "name": "example-anon1.test",
+                    "type": "Domain"
+                },
+                {
+                    "name": "example-anon1.example",
+                    "type": "Domain"
+                }
+            ],
+            "typosqRootDomain": "example-anon1.test",
+            "typosqDomainStatus": 302,
+            "typosqRedirect": "example.org",
+            "typosqMX": "—",
+            "typosqThreats": "—",
+            "typosqOwner": "—",
+            "typosqDotmagnetId": ""
+        },
+        {
+            "companyName": "Company A",
+            "companyId": "company-uuid-001",
+            "clientId": "client-uuid-001",
+            "companyWebsite": "example-anon1.test",
+            "status": "new",
+            "discoverBy": "auto",
+            "hasIssues": "clean",
+            "tags": [],
+            "id": "ip-id-001",
+            "asset": "203.0.113.25",
+            "type": "ip",
+            "detectionDate": "2025-02-05T01:51:51+00:00",
+            "lastScan": "2025-04-16T04:13:12+00:00",
+            "lastSeen": "—",
+            "timestamp": "2025-02-05T01:51:51.100000+00:00",
+            "score": 50,
+            "path": [
+                {
+                    "name": "example-anon1.test",
+                    "type": "Domain"
+                },
+                {
+                    "name": "203.0.113.25",
+                    "type": "IP"
+                }
+            ],
+            "cloudInfo": null,
+            "asn": "AS64496",
+            "netname": "EXAMPLE-NET",
+            "location": "United States of America",
+            "ports": "22, 25, 443",
+            "sharedHosting": false
+        },
+        {
+            "companyName": "Company A",
+            "companyId": "company-uuid-001",
+            "clientId": "client-uuid-001",
+            "companyWebsite": "example-anon1.test",
+            "status": "new",
+            "discoverBy": "auto",
+            "hasIssues": "High severity",
+            "tags": [],
+            "id": "range-id-001",
+            "asset": "198.51.100.0/24",
+            "type": "ip_range",
+            "detectionDate": "2025-02-05T01:51:51+00:00",
+            "lastScan": "2025-04-16T04:13:13+00:00",
+            "lastSeen": "—",
+            "timestamp": "2025-02-05T01:51:51.200000+00:00",
+            "score": 40,
+            "path": [
+                {
+                    "name": "example-anon1.test",
+                    "type": "Domain"
+                },
+                {
+                    "name": "198.51.100.0/24",
+                    "type": "IP Subnet"
+                }
+            ],
+            "cloudInfo": null,
+            "ipRangeLocation": "United States of America, Example City",
+            "ipRangeNetname": "EXAMPLE-RANGE",
+            "rangeAsn": "AS64497",
+            "rangeNumber": 0,
+            "rangePorts": "22, 53"
+        },
+        {
+            "asset": "smtp.example-anon1.test",
+            "detectionDate": "2025-02-05T01:51:51+00:00",
+            "lastScan": "2025-02-06T11:44:42+00:00",
+            "lastSeen": "2025-02-05T23:33:38+00:00",
+            "discoverBy": "auto",
+            "hasIssues": "clean",
+            "companyName": "Company A",
+            "companyId": "company-uuid-001",
+            "clientId": "client-uuid-001",
+            "companyWebsite": "example-anon1.test",
+            "status": "new",
+            "path": [
+                {
+                    "name": "example-anon1.test",
+                    "type": "Domain"
+                },
+                {
+                    "name": "smtp.example-anon1.test",
+                    "type": "Domain"
+                },
+                {
+                    "name": "2001:db8::19d",
+                    "type": "IP"
+                },
+                {
+                    "name": "smtp.example-anon1.test",
+                    "type": "Domain"
+                }
+            ],
+            "type": "domain",
+            "timestamp": "2025-02-05T01:51:51.647137+00:00",
+            "score": 79,
+            "tags": [],
+            "email": "—",
+            "expDate": "—",
+            "registrar": "Example Registrar",
+            "regDate": "2018-10-16T00:00:00+00:00",
+            "owner": "Example Registrar",
+            "redirecting": "—",
+            "id": "domain-id-001",
+            "cloudInfo": null
+        }
+    ],
+    "seqUpdate": 1738842282000000
+}

@@ -1,0 +1,32 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmseverity",
+    "closeForm": true,
+    "content": true,
+    "description": "ASM severity of the issue or leak as a bare token: low, medium, high or critical; an issue whose record carries only the API enum arrives as crit. The incident severity is derived from it through the default mapping and the instance's 'Severity mapping override', which treat crit and critical alike.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmseverity",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Severity",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

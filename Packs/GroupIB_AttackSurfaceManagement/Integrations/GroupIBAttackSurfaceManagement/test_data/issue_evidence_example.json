@@ -1,0 +1,15 @@
+{
+    "category": "Leaked Credentials",
+    "count": 1,
+    "issueId": "issue-id-3",
+    "testName": "Credentials from phishing or malware attack",
+    "items": [
+        {
+            "date": "11 Jan 2023",
+            "leak_name": "Example leak",
+            "password": "***",
+            "domain": "example.com",
+            "login": "user3@example.com"
+        }
+    ]
+}

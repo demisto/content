@@ -1,0 +1,38 @@
+!gibasm-list-companies status=active
+!gibasm-list-companies status=active,deleted client_id=client-1
+!gibasm-get-company company_id=company-id-1
+!gibasm-get-company-logs company_id=company-id-1 date_from=2025-04-01 date_to=2025-04-30
+!gibasm-list-partners
+!gibasm-list-clients
+!gibasm-get-client client_id=12345
+!gibasm-get-user-logs date_from=2025-04-01
+!gibasm-list-issues company_id=company-id-1 date_from=2025-04-01 date_to=2025-04-30 count=100
+!gibasm-list-issues company_id=company-id-1 severity=crit,high status="detected,under review"
+!gibasm-list-issues company_id=company-a,company-b severity=crit
+!gibasm-list-issues company_id=company-id-1 category="Leaked Credentials"
+!gibasm-list-issues company_id=company-id-1 test_name="Insecure Network Headers" exceeded_asset=true
+!gibasm-list-issues company_id=company-id-1 filter_string="tls" count=50
+!gibasm-list-issues company_id=company-id-1 date_from=2025-04-01 seq_update=1745107200000000 count=500
+!gibasm-get-issue company_id=company-id-1 issue_id=issue-id-1 date_from=2025-04-01
+!gibasm-get-issue-evidence issue_id=issue-id-1 limit=50
+!gibasm-get-issue-evidence-bulk issue_ids=issue-id-1,issue-id-2
+!gibasm-extract-issue-iocs company_id=company-id-1 issue_id=issue-id-1 date_from=2025-04-01
+!gibasm-add-issue-comment company_id=company-id-1 issue_id=issue-id-1 body="Tracked in Cortex incident #4213"
+!gibasm-change-issue-status issue_ids=issue-id-1,issue-id-2 status="under review"
+!gibasm-list-assets company_id=company-id-1 type=domain,ssl status=new count=100
+!gibasm-list-assets company_id=company-id-1 type=typosq has_issues=crit,high
+!gibasm-get-company-assets company_id=company-id-1
+!gibasm-change-asset-status asset_ids=domain-id-001 status=false
+!gibasm-add-assets company_id=company-id-1 excluded_ip=203.0.113.10
+!gibasm-remove-assets company_id=company-id-1 confirmed_domain=legacy.example.com
+!gibasm-list-leaks company_id=company-id-1 date_from=2025-04-01 date_to=2025-04-30 status=detected
+!gibasm-list-leaks company_id=company-id-1 leak_records=redacted
+!gibasm-get-dashboard-scores company_id=company-id-1 date_from=2025-04-01 date_to=2025-04-30
+!gibasm-refresh-dashboard-scores limit=10 time_budget=240 execution-timeout=300
+!gibasm-get-last-report company_id=company-id-1
+!gibasm-get-short-report company_id=company-id-1
+!gibasm-get-report-by-id report_id=report-1
+!gibasm-get-report-by-id report_id=report-1 as_file=true
+!gibasm-get-fetch-state
+!gibasm-get-fetch-state company_id=company-id-1
+!gibasm-check-preprocessing-rule
