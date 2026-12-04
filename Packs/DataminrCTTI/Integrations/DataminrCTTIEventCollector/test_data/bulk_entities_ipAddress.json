@@ -1,0 +1,45 @@
+[
+  {
+    "entity": "104.21.13.242",
+    "payload": {
+      "CAL": [
+        {
+          "calImpactFactors": [
+            "CIDR Provider Data"
+          ],
+          "classifiers": [
+            "DNSHosts.Excessive.Current",
+            "DNSHosts.MultipleResolutions",
+            "HostedInfrastructure.Cloudflare",
+            "Rel.URLs.MultipleQueries"
+          ],
+          "status": "Unassigned"
+        }
+      ],
+      "asnNumber": "AS13335",
+      "asnOrganization": "Cloudflare, Inc.",
+      "geoIpMapping": {
+        "city": "San Francisco",
+        "country": "US",
+        "region": "CA"
+      },
+      "id": "104.21.13.242",
+      "ip": "104.21.13.242",
+      "ports": [
+        80,
+        443,
+        2052,
+        2082,
+        2083,
+        2086,
+        2087,
+        2095,
+        8080,
+        8443,
+        8880
+      ],
+      "rawIp": "104.21.13[.]242",
+      "type": "IPv4"
+    }
+  }
+]

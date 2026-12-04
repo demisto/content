@@ -1,0 +1,672 @@
+display: Dataminr CTTI Event Collector
+name: DataminrCTTIEventCollector
+category: Analytics & SIEM
+provider: Dataminr
+sectionorder:
+- Connect
+- Collect
+commonfields:
+  id: DataminrCTTIEventCollector
+  version: -1
+configuration:
+- additionalinfo: The CTTI API URL for your tenant, ending in /api (for example https://demo.ctti.us.dataminr.com/api).
+  display: Server URL
+  name: url
+  required: true
+  type: 0
+  section: Connect
+- additionalinfo: The CTTI API key, created in CTTI under Server Configuration -> API Keys.
+  display: API Key
+  displaypassword: API Key
+  hiddenusername: true
+  name: credentials
+  required: true
+  type: 9
+  section: Connect
+- additionalinfo: Indicates whether to use the system proxy settings to connect to the API.
+  display: Use system proxy settings
+  name: proxy
+  required: false
+  type: 8
+  section: Connect
+- additionalinfo: Indicates whether to allow connections without verifying SSL certificate's validity.
+  display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  type: 8
+  section: Connect
+- additionalinfo: The comma-separated saved search names or UUIDs to fetch alerts for (up to 50). Leave empty to stream all stream-enabled saved searches; the first-fetch backfill covers all of the key's saved searches.
+  display: Saved Searches
+  name: saved_searches
+  required: false
+  type: 0
+  section: Collect
+- additionalinfo: The cyber entity types to keep on fetched alerts.
+  defaultvalue: ipAddress,url,vulnerability,malware,threatActor,asOrg,hashValue
+  display: Entity Types
+  name: entity_types
+  options:
+  - ipAddress
+  - url
+  - vulnerability
+  - malware
+  - threatActor
+  - asOrg
+  - hashValue
+  required: false
+  type: 16
+  section: Collect
+- additionalinfo: Whether to store the live brief, intel agents and predictive intelligence text in the dataset.
+  defaultvalue: 'false'
+  display: Include Event Context
+  name: include_event_context
+  required: false
+  type: 8
+  section: Collect
+- additionalinfo: The time range to fetch alerts from on the first fetch, for example "1 day" or "12 hours".
+  defaultvalue: 1 day
+  display: First Fetch Time
+  name: first_fetch
+  required: false
+  type: 0
+  section: Collect
+- additionalinfo: The maximum number of alerts to fetch per source (backfill and stream) in each fetch cycle.
+  defaultvalue: '1000'
+  display: Max Fetch
+  name: max_fetch
+  required: false
+  type: 0
+  section: Collect
+- additionalinfo: Whether to fetch alert updates as well as new alerts.
+  defaultvalue: 'true'
+  display: Include Alert Updates
+  name: include_alert_updates
+  required: false
+  type: 8
+  section: Collect
+  advanced: true
+- additionalinfo: Whether to create TIM indicators from the cyber entities on fetched alerts.
+  defaultvalue: 'true'
+  display: Create TIM Indicators
+  name: create_tim_indicators
+  required: false
+  type: 8
+  section: Collect
+- additionalinfo: The reputation given to indicators. CVEs with a CVSS score are scored from the CVSS score instead (4.0 and above Bad, above 0 Suspicious).
+  defaultvalue: Suspicious
+  display: Indicator Reputation
+  name: feedReputation
+  options:
+  - None
+  - Good
+  - Suspicious
+  - Bad
+  required: false
+  type: 18
+  section: Collect
+- additionalinfo: The reliability of the source providing the intelligence data.
+  defaultvalue: A - Completely reliable
+  display: Source Reliability
+  name: integrationReliability
+  options:
+  - A+ - 3rd party enrichment
+  - A - Completely reliable
+  - B - Usually reliable
+  - C - Fairly reliable
+  - D - Not usually reliable
+  - E - Unreliable
+  - F - Reliability cannot be judged
+  required: false
+  type: 15
+  section: Collect
+- additionalinfo: The Traffic Light Protocol (TLP) designation to apply to TIM indicators.
+  defaultvalue: AMBER
+  display: Traffic Light Protocol Color
+  name: tlp_color
+  options:
+  - RED
+  - AMBER
+  - GREEN
+  - WHITE
+  required: false
+  type: 15
+  section: Collect
+- additionalinfo: The comma-separated tags to add to indicators.
+  defaultvalue: Dataminr CTTI
+  display: Tags
+  name: feedTags
+  required: false
+  type: 0
+  section: Collect
+- additionalinfo: Whether to collect alerts into the dataset.
+  display: Fetch Events
+  name: isFetchEvents
+  supportedModules:
+  - xsiam
+  required: false
+  type: 8
+  section: Collect
+- additionalinfo: The interval, in minutes, at which to poll CTTI for new alerts.
+  defaultvalue: '5'
+  display: Events Fetch Interval
+  name: eventFetchInterval
+  supportedModules:
+  - xsiam
+  required: false
+  type: 19
+  section: Collect
+description: Collect Dataminr Client Tailored Threat Intelligence (CTTI) alerts into the
+  dataminr_ctti_raw dataset, and optionally create TIM indicators from their cyber entities.
+  This integration does not create issues; issue creation is handled by the correlation
+  rules you create (see the pack README).
+supportlevelheader: xsoar
+script:
+  commands:
+  - arguments:
+    - auto: PREDEFINED
+      defaultValue: 'false'
+      description: Whether to send the retrieved events to XSIAM. If false, they are only displayed.
+      isArray: false
+      name: should_push_events
+      predefined:
+      - 'true'
+      - 'false'
+      required: false
+    - defaultValue: '50'
+      description: The maximum number of alerts to read per source (backfill and stream) in this call, so a call can return up to twice this many events.
+      isArray: false
+      name: limit
+      required: false
+    - description: The start time for this call only, overriding the instance's "First fetch time", for
+        example "2 hours" or "2026-09-20T00:00:00Z". Leave empty to use the configured value.
+      isArray: false
+      name: since
+      required: false
+    - description: The end of the time range, for example "1 hour" or "2026-09-20T00:00:00Z". Events whose alert time is after it are left out. Leave empty to return events up to now.
+      isArray: false
+      name: end_time
+      required: false
+    - description: The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning.
+      isArray: false
+      name: cursor
+      required: false
+    description: Retrieve Dataminr CTTI alerts for manual inspection, optionally pushing them
+      to the dataset. Each call runs one fetch cycle and returns a cursor; pass it to the next call to continue with the next backfill page or saved search. The first call also starts the live stream, so later calls include new alerts. "since" applies to the first call only. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
+    execution: false
+    name: dataminrctti-get-events
+    outputs:
+    - contextPath: DataminrCTTI.Event.alert_id
+      description: The alert ID.
+      type: String
+    - contextPath: DataminrCTTI.Event.alert_timestamp
+      description: The alert time, as CTTI returns it.
+      type: String
+    - contextPath: DataminrCTTI.Event.headline
+      description: The alert headline.
+      type: String
+    - contextPath: DataminrCTTI.Event.severity_name
+      description: The severity name (Low, Medium, High or Critical).
+      type: String
+    - contextPath: DataminrCTTI.Event.source_log_type
+      description: The event type, dataminr_ctti_alert for a new alert or dataminr_ctti_alert_updated for an update.
+      type: String
+    - contextPath: DataminrCTTI.Event.alert_url
+      description: The link to the alert in Dataminr CTTI.
+      type: String
+    - contextPath: DataminrCTTI.EventsCursor.cursor
+      description: The cursor to pass to the next call.
+      type: String
+    - contextPath: DataminrCTTI.EventsCursor.backfill_done
+      description: Whether the backfill is complete. Later pages hold new alerts only.
+      type: Boolean
+  - description: List the CTTI saved searches visible to this API key, so real names/UUIDs
+      can be copied into "Saved searches" instead of retyped.
+    execution: false
+    name: dataminrctti-saved-searches-get
+    outputs:
+    - contextPath: DataminrCTTI.SavedSearches.id
+      description: The saved search UUID.
+      type: String
+    - contextPath: DataminrCTTI.SavedSearches.name
+      description: The saved search display name.
+      type: String
+  - name: dataminrctti-alerts-get
+    description: Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
+    arguments:
+    - name: since
+      description: The start of the window, for example "24 hours" or an ISO timestamp.
+      defaultValue: 24 hours
+    - name: until
+      description: The optional end of the window.
+    - name: saved_search
+      description: The optional saved search name or UUID to restrict the search to.
+    - name: alert_id
+      description: The optional alert ID to look up. Finds the alert at any age; since and until are ignored, and it cannot be combined with saved_search.
+    - name: limit
+      description: The maximum number of alerts to return (1-1000).
+      defaultValue: '50'
+    outputs:
+    - contextPath: DataminrCTTI.Alerts.alertId
+      description: The alert ID.
+      type: String
+    - contextPath: DataminrCTTI.Alerts.alertTimestamp
+      description: The alert time (e.g., 2020-01-01T00:11:22Z).
+      type: Date
+    - contextPath: DataminrCTTI.Alerts.eventId
+      description: The event ID.
+      type: String
+    - contextPath: DataminrCTTI.Alerts.coreAlert.headline
+      description: The alert headline.
+      type: String
+  - name: dataminrctti-match-reasons-get
+    description: Explain why an alert matches a saved search, with one POST /alerts/match-reasons call.
+    arguments:
+    - name: alert_id
+      description: The alert ID. In an issue's War Room it defaults to the issue's Dataminr CTTI Alert ID.
+    - name: saved_search
+      isArray: true
+      description: The comma-separated saved search names or UUIDs to explain the match for. In an issue's War Room it defaults to the issue's Matched Saved Searches.
+    outputs:
+    - contextPath: DataminrCTTI.MatchReasons.alertId
+      description: The alert ID.
+      type: String
+    - contextPath: DataminrCTTI.MatchReasons.savedSearchMatches
+      description: The match reasons per saved search (id, name, queryMatches, objectMatches).
+      type: Unknown
+    - contextPath: DataminrCTTI.MatchReasons.queryMatches
+      description: The query fields that matched.
+      type: Unknown
+    - contextPath: DataminrCTTI.MatchReasons.objectMatches
+      description: The data objects that matched.
+      type: Unknown
+  - name: dataminrctti-real-time-intelligence-get
+    description: Get real-time intelligence (live brief, agentic context, predictive intelligence) for one or more event IDs.
+    arguments:
+    - name: event_id
+      isArray: true
+      description: The comma-separated event IDs (up to 100). Use eventId, not alertId. In an issue's War Room it defaults to the issue's event ID.
+    outputs:
+    - contextPath: DataminrCTTI.RealTimeIntelligence.eventId
+      description: The event ID.
+      type: String
+    - contextPath: DataminrCTTI.RealTimeIntelligence.updatedAt
+      description: The time the intelligence was last updated (e.g., 2020-01-01T00:11:22Z).
+      type: Date
+    - contextPath: DataminrCTTI.RealTimeIntelligence.tailoredLiveBrief
+      description: The tailored live brief.
+      type: Unknown
+    - contextPath: DataminrCTTI.RealTimeIntelligence.agenticContext
+      description: The agentic context.
+      type: Unknown
+    - contextPath: DataminrCTTI.RealTimeIntelligence.tacticalPredictiveIntelligence
+      description: The tactical predictive intelligence.
+      type: Unknown
+  - arguments:
+    - defaultValue: '10'
+      description: The maximum number of alerts to read per source (backfill and stream) in this call. The indicators are built from the entities on those alerts.
+      isArray: false
+      name: limit
+      required: false
+    - description: The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning.
+      isArray: false
+      name: cursor
+      required: false
+    description: Preview the TIM indicators that Create TIM Indicators would build from recent
+      alerts. Does not create indicators in Threat Intelligence Management. Each call runs one fetch cycle and returns a cursor; pass it to the next call to continue.
+    execution: false
+    name: dataminrctti-indicators-get
+    outputs:
+    - contextPath: DataminrCTTI.IndicatorsCursor.cursor
+      description: The cursor to pass to the next call.
+      type: String
+    - contextPath: DataminrCTTI.IndicatorsCursor.backfill_done
+      description: Whether the backfill is complete. Later pages hold new alerts only.
+      type: Boolean
+  - arguments:
+    - name: entity_type
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - ipAddress
+      - url
+      - vulnerability
+      - malware
+      - threatActor
+      - asOrg
+      - hashValue
+      description: The CTTI entity type.
+    - name: entity_id
+      required: true
+      description: The entity ID or value, for example an IP or a CVE ID.
+    description: Get one CTTI entity with one POST /entity/bulk call.
+    name: dataminrctti-entity-get
+    outputs:
+    - contextPath: DataminrCTTI.Entity.type
+      description: The CTTI entity type.
+      type: String
+    - contextPath: DataminrCTTI.Entity.entity
+      description: The entity value as returned by CTTI (lowercased).
+      type: String
+    - contextPath: DataminrCTTI.Entity.payload
+      description: The entity detail from CTTI.
+      type: Unknown
+  - arguments:
+    - name: entity_type
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - ipAddress
+      - url
+      - vulnerability
+      - malware
+      - threatActor
+      - asOrg
+      - hashValue
+      description: The CTTI entity type. One type per call.
+    - name: entity_ids
+      required: true
+      isArray: true
+      description: The comma-separated entity IDs, up to 100.
+    description: Get up to 100 CTTI entities of one type with one POST /entity/bulk call. Unknown IDs are left out.
+    name: dataminrctti-entity-bulk-get
+    outputs:
+    - contextPath: DataminrCTTI.Entity.type
+      description: The CTTI entity type.
+      type: String
+    - contextPath: DataminrCTTI.Entity.entity
+      description: The entity value as returned by CTTI (lowercased).
+      type: String
+    - contextPath: DataminrCTTI.Entity.payload
+      description: The entity detail from CTTI.
+      type: Unknown
+  - arguments:
+    - description: The IPs to check, comma-separated. Looked up via a single
+        batched /entity/bulk call regardless of how many are given.
+      isArray: true
+      name: ip
+      required: true
+    description: Check whether one or more IPs are known to Dataminr CTTI. Batch-aware --
+      always one API call per invocation, never one per value.
+    name: ip
+    outputs:
+    - contextPath: DataminrCTTI.IP.value
+      description: The IP address.
+      type: String
+    - contextPath: DataminrCTTI.IP.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: DataminrCTTI.IP.asn
+      description: The ASN.
+      type: String
+    - contextPath: DataminrCTTI.IP.asowner
+      description: The ASN organization.
+      type: String
+    - contextPath: DataminrCTTI.IP.geocountry
+      description: The country.
+      type: String
+    - contextPath: DataminrCTTI.IP.region
+      description: The region.
+      type: String
+    - contextPath: DataminrCTTI.IP.port
+      description: The open ports.
+      type: Unknown
+    - contextPath: IP.Address
+      description: The IP address.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  - arguments:
+    - description: The URLs or domains to check, comma-separated. Looked up via a
+        single batched /entity/bulk call regardless of how many are given.
+      isArray: true
+      name: url
+      required: true
+    description: Check whether one or more URLs/domains are known to Dataminr CTTI.
+      Batch-aware -- always one API call per invocation, never one per value.
+    name: url
+    outputs:
+    - contextPath: DataminrCTTI.URL.value
+      description: The URL or domain.
+      type: String
+    - contextPath: DataminrCTTI.URL.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: DataminrCTTI.URL.creationdate
+      description: The domain creation date (e.g., 2020-01-01T00:11:22Z).
+      type: Date
+    - contextPath: DataminrCTTI.URL.expirationdate
+      description: The domain expiration date (e.g., 2020-01-01T00:11:22Z).
+      type: Date
+    - contextPath: DataminrCTTI.URL.registrarname
+      description: The domain registrar.
+      type: String
+    - contextPath: DataminrCTTI.URL.nameservers
+      description: The name servers.
+      type: Unknown
+    - contextPath: DataminrCTTI.URL.sslcertificateissuedto
+      description: The TLS certificate common name.
+      type: String
+    - contextPath: URL.Data
+      description: The URL or domain.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  - arguments:
+    - description: The file hashes to check, comma-separated (MD5/SHA1/SHA256).
+        Looked up via a single batched /entity/bulk call regardless of how many are given.
+      isArray: true
+      name: file
+      required: true
+    description: Check whether one or more file hashes are known to Dataminr CTTI.
+      Batch-aware -- always one API call per invocation, never one per value.
+    name: file
+    outputs:
+    - contextPath: DataminrCTTI.File.value
+      description: The file hash.
+      type: String
+    - contextPath: DataminrCTTI.File.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: File.MD5
+      description: The MD5 hash, if the value is one.
+      type: String
+    - contextPath: File.SHA1
+      description: The SHA1 hash, if the value is one.
+      type: String
+    - contextPath: File.SHA256
+      description: The SHA256 hash, if the value is one.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  - arguments:
+    - description: The CVE IDs to check, comma-separated. Looked up via a single
+        batched /entity/bulk call regardless of how many are given.
+      isArray: true
+      name: cve
+      required: true
+    description: Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware --
+      always one API call per invocation, never one per value.
+    name: cve
+    outputs:
+    - contextPath: DataminrCTTI.CVE.value
+      description: The CVE ID.
+      type: String
+    - contextPath: DataminrCTTI.CVE.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: DataminrCTTI.CVE.cvss
+      description: The CVSS score.
+      type: Number
+    - contextPath: DataminrCTTI.CVE.cvssvector
+      description: The CVSS vector.
+      type: String
+    - contextPath: DataminrCTTI.CVE.cvssversion
+      description: The CVSS version.
+      type: Number
+    - contextPath: DataminrCTTI.CVE.description
+      description: The CVE description.
+      type: String
+    - contextPath: DataminrCTTI.CVE.published
+      description: The publish date (e.g., 2020-01-01T00:11:22Z).
+      type: Date
+    - contextPath: DataminrCTTI.CVE.vulnerableproducts
+      description: The vulnerable products (CPEs).
+      type: Unknown
+    - contextPath: DataminrCTTI.CVE.publications
+      description: The reference links.
+      type: Unknown
+    - contextPath: CVE.ID
+      description: The CVE ID.
+      type: String
+    - contextPath: CVE.CVSS.Score
+      description: The CVSS score, when known.
+      type: Number
+    - contextPath: CVE.CVSS.Version
+      description: The CVSS version, when known.
+      type: Number
+    - contextPath: CVE.CVSS.Vector
+      description: The CVSS vector, when known.
+      type: String
+    - contextPath: CVE.CVSS.Table
+      description: The CVSS base score and vector metrics, when known.
+      type: Unknown
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  - arguments:
+    - description: The comma-separated CTTI malware ids, a lowercase slug of the name (for example "blackcat" for BlackCat).
+      isArray: true
+      name: malware
+      required: true
+    description: Enrich one or more malware families from Dataminr CTTI. The DBot score only applies to a Malware indicator that already exists in TIM, so the indicators are created only when Create TIM Indicators is on.
+    name: dataminrctti-malware-enrich
+    outputs:
+    - contextPath: DataminrCTTI.Malware.value
+      description: The malware name.
+      type: String
+    - contextPath: DataminrCTTI.Malware.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: DataminrCTTI.Malware.description
+      description: The CTTI description of the malware family, when known.
+      type: String
+    - contextPath: DataminrCTTI.Malware.aliases
+      description: The known aliases for the malware family, when known.
+      type: Unknown
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was checked.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  - arguments:
+    - description: The comma-separated CTTI threat actor ids, a lowercase slug of the name (for example "apt28" for APT28).
+      isArray: true
+      name: threat_actor
+      required: true
+    description: Enrich one or more threat actors from Dataminr CTTI. The DBot score only applies to a Threat Actor indicator that already exists in TIM, so the indicators are created only when Create TIM Indicators is on.
+    name: dataminrctti-threat-actor-enrich
+    outputs:
+    - contextPath: DataminrCTTI.ThreatActor.value
+      description: The threat actor name.
+      type: String
+    - contextPath: DataminrCTTI.ThreatActor.found
+      description: The flag showing whether CTTI has a record for this value.
+      type: Boolean
+    - contextPath: DataminrCTTI.ThreatActor.description
+      description: The CTTI description of the threat actor, when known.
+      type: String
+    - contextPath: DataminrCTTI.ThreatActor.aliases
+      description: The known aliases for the threat actor, when known.
+      type: Unknown
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was checked.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source providing the intelligence data.
+      type: String
+  dockerimage: demisto/python3:3.12.16.15110613
+  isfetchevents: true
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- agentix
+- xsiam
+fromversion: 6.10.0
+tests:
+- DataminrCTTIEventCollector-Test
+- DataminrCTTIEntityLookup-Test

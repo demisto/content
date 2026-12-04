@@ -1,0 +1,7 @@
+{
+    "detail": "API key is expired or invalid.",
+    "instance": "/public/v1/alerts/stream",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank"
+}

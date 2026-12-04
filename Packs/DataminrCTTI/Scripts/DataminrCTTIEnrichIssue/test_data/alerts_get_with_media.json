@@ -1,0 +1,22 @@
+{
+  "_source": "Item shape {href, type} confirmed by a live CTTI alert search (2026-11-12); the audio item is from that sample. The photo and video items (type values, placeholder hrefs) are still from the API spec (AlertSource.media) and the APP-5477 canvas, not seen live.",
+  "EntryContext": {
+    "DataminrCTTI.Alerts(val.alertId && val.alertId == obj.alertId)": [
+      {
+        "alertId": "a1",
+        "coreAlert": {
+          "headline": "Example headline",
+          "source": {
+            "name": "X",
+            "href": "https://r.example/abc",
+            "media": [
+              {"type": "photo", "href": "https://media.example/1.jpg"},
+              {"type": "video", "href": "https://media.example/2.mp4"},
+              {"href": "https://audio.dataminr.com/prod/2026/11/12/1794512801.8714905ch0segment0.wav", "type": "audio"}
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

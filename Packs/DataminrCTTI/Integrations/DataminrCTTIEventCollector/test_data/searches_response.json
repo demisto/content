@@ -1,0 +1,29 @@
+{
+    "searches": [
+        {
+            "createdAt": "2026-06-01T00:00:00Z",
+            "description": null,
+            "id": "3f2a1b4c-5d6e-4f70-8192-a3b4c5d6e7f8",
+            "isStarred": true,
+            "name": "Corp Infrastructure",
+            "query": [],
+            "tableConfig": null,
+            "type": "saved",
+            "updatedAt": "2026-06-01T00:00:00Z",
+            "userId": "User:48"
+        },
+        {
+            "createdAt": "2026-06-02T00:00:00Z",
+            "description": null,
+            "id": "9e8d7c6b-5a4f-4321-b0a9-8f7e6d5c4b3a",
+            "isStarred": false,
+            "name": "Ransomware Watch",
+            "query": [],
+            "tableConfig": null,
+            "type": "saved",
+            "updatedAt": "2026-06-02T00:00:00Z",
+            "userId": "User:48"
+        }
+    ],
+    "total": 2
+}

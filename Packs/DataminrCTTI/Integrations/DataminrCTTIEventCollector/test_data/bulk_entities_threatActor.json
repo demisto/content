@@ -1,0 +1,13 @@
+[
+  {
+    "entity": "qilinransomwaregroup",
+    "payload": {
+      "aliases": [
+        "Agenda"
+      ],
+      "dataSourceReferences": [],
+      "name": "Qilin ransomware group",
+      "ttps": []
+    }
+  }
+]

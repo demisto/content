@@ -1,0 +1,1151 @@
+{
+  "close": {
+    "sections": [
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Basic Information",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": "",
+        "fields": [
+          {
+            "fieldId": "incident_closenotes",
+            "isVisible": true
+          }
+        ]
+      },
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Custom Fields",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": ""
+      }
+    ]
+  },
+  "detailsV2": {
+    "tabs": [
+      {
+        "id": "dataminrcttiinfo",
+        "name": "Incident Info",
+        "type": "custom",
+        "sections": [
+          {
+            "displayType": "ROW",
+            "h": 3,
+            "i": "dataminrctti-case-details",
+            "isVisible": true,
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Case Details",
+            "static": false,
+            "w": 1,
+            "wrapLabels": true,
+            "x": 0,
+            "y": 0,
+            "items": [
+              {
+                "endCol": 2,
+                "fieldId": "name",
+                "height": 22,
+                "id": "dataminrctti-details-name",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "type",
+                "height": 22,
+                "id": "dataminrctti-details-type",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "severity",
+                "height": 22,
+                "id": "dataminrctti-details-severity",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "externallink",
+                "height": 22,
+                "id": "dataminrctti-details-externallink",
+                "index": 3,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "owner",
+                "height": 22,
+                "id": "dataminrctti-details-owner",
+                "index": 4,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "alertid",
+                "height": 22,
+                "id": "dataminrctti-details-alertid",
+                "index": 5,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "alertname",
+                "height": 22,
+                "id": "dataminrctti-details-alertname",
+                "index": 6,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "sourcebrand",
+                "height": 22,
+                "id": "dataminrctti-details-sourcebrand",
+                "index": 7,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "sourceinstance",
+                "height": 22,
+                "id": "dataminrctti-details-sourceinstance",
+                "index": 8,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "playbookid",
+                "height": 22,
+                "id": "dataminrctti-details-playbookid",
+                "index": 9,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ]
+          },
+          {
+            "h": 3,
+            "i": "dataminrctti-notes",
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Notes",
+            "static": false,
+            "type": "notes",
+            "w": 1,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "displayType": "ROW",
+            "h": 3,
+            "i": "dataminrctti-workplan",
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Work Plan",
+            "static": false,
+            "type": "workplan",
+            "w": 1,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "displayType": "ROW",
+            "h": 4,
+            "i": "dataminrctti-indicators",
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Indicators",
+            "query": "",
+            "queryType": "input",
+            "static": false,
+            "type": "indicators",
+            "w": 3,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "i": "dataminrctti-timeline",
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Timeline Information",
+            "static": false,
+            "w": 1,
+            "x": 0,
+            "y": 3,
+            "items": [
+              {
+                "endCol": 1,
+                "fieldId": "occurred",
+                "height": 22,
+                "id": "dataminrctti-timeline-occurred",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 1,
+                "fieldId": "dbotmodified",
+                "height": 22,
+                "id": "dataminrctti-timeline-dbotmodified",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dbotduedate",
+                "height": 22,
+                "id": "dataminrctti-timeline-dbotduedate",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dbotcreated",
+                "height": 22,
+                "id": "dataminrctti-timeline-dbotcreated",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 1
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dbotclosed",
+                "height": 22,
+                "id": "dataminrctti-timeline-dbotclosed",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 1
+              }
+            ]
+          },
+          {
+            "displayType": "ROW",
+            "h": 3,
+            "i": "dataminrctti-closing",
+            "isVisible": true,
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Closing Information",
+            "static": false,
+            "w": 1,
+            "x": 2,
+            "y": 3,
+            "items": [
+              {
+                "endCol": 2,
+                "fieldId": "dbotclosed",
+                "height": 22,
+                "id": "dataminrctti-closing-dbotclosed",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "closereason",
+                "height": 22,
+                "id": "dataminrctti-closing-closereason",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "closenotes",
+                "height": 22,
+                "id": "dataminrctti-closing-closenotes",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ]
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "i": "dataminrctti-investigation",
+            "isVisible": true,
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Investigation Data",
+            "static": false,
+            "w": 1,
+            "x": 1,
+            "y": 3,
+            "items": [
+              {
+                "endCol": 2,
+                "fieldId": "details",
+                "height": 22,
+                "id": "dataminrctti-investigation-details",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ]
+          },
+          {
+            "h": 4,
+            "hideName": false,
+            "i": "dataminrctti-related-issues",
+            "items": [],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Related Issues",
+            "query": "DataminrCTTIRelatedIssues",
+            "queryType": "script",
+            "static": false,
+            "type": "dynamic",
+            "w": 3,
+            "x": 0,
+            "y": 10
+          }
+        ]
+      },
+      {
+        "hidden": false,
+        "id": "dataminrcttialertdata",
+        "name": "Alert Data",
+        "type": "custom",
+        "sections": [
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-362aebf6-9733-4a7d-b3b8-6847a7d4ec8e",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttilivebrief",
+                "height": 106,
+                "id": "1ed0961d-af14-42b6-a4ca-c1c546c6aaf9",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Live Brief",
+            "static": false,
+            "w": 1,
+            "x": 0,
+            "y": 0,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-be7cce95-7bd1-47d6-b558-f5cb46ff460e",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttiintelagentssummary",
+                "height": 106,
+                "id": "e3e18349-2cc8-4a15-a044-aff05e59f27d",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Intel Agents",
+            "static": false,
+            "w": 2,
+            "x": 1,
+            "y": 0,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-44b56708-0e3b-4cac-8308-a97483179e10",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttipredictiveintelligence",
+                "height": 106,
+                "id": "53248baf-0f1d-4c37-919d-57919296097f",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Predictive Intelligence",
+            "static": false,
+            "w": 2,
+            "x": 1,
+            "y": 3,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "ROW",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-e3fd9027-eb2c-41b6-ac68-50e4746042c9",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 2,
+                "fieldId": "alertname",
+                "height": 22,
+                "id": "206ec36f-4345-49ed-b37a-f052668a1f14",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttialertid",
+                "height": 22,
+                "id": "9c9ee14b-9c0f-453a-b440-dcc779dbf9e9",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttialertseverity",
+                "height": 22,
+                "id": "273c2840-f19e-423a-9ce0-becd896e504e",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttialerttimestamp",
+                "height": 22,
+                "id": "841279a8-79ec-43e0-ae1b-c11a223cbab9",
+                "index": 3,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttiintelagentstimestamp",
+                "height": 22,
+                "id": "5f988815-f6eb-43db-9a14-c6748865b356",
+                "index": 4,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "externallink",
+                "height": 22,
+                "id": "cd3f87ce-9a34-4442-aed9-754352e9dd7f",
+                "index": 5,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Alert Info",
+            "static": false,
+            "w": 1,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "displayType": "ROW",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-196cb808-1b25-4678-b7c0-0d626b3ced6a",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttisourcename",
+                "height": 22,
+                "id": "d4d3be87-52b2-4f19-9ae9-cf5936fa3e5b",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttisourceurl",
+                "height": 22,
+                "id": "7aad6ea0-2132-423a-a305-0c3a85e3d16a",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttisourcechannels",
+                "height": 22,
+                "id": "c2daba96-a59b-4055-ac7d-49eedae238b1",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 2,
+                "fieldId": "dataminrcttisourcetext",
+                "height": 44,
+                "id": "563fe0f1-786b-4a6f-9ec1-8d33e23c7d35",
+                "index": 3,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Source Info",
+            "static": false,
+            "w": 1,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "displayType": "ROW",
+            "h": 2,
+            "hideName": false,
+            "i": "dataminrcttialertdata-e18820a8-4400-430f-af90-40fae7ae1530",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 4,
+                "fieldId": "dataminrcttieventlocationname",
+                "height": 26,
+                "id": "5036c871-5c5d-4860-8bd2-12792640468c",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 4,
+                "fieldId": "dataminrcttieventlocationcoordinates",
+                "height": 26,
+                "id": "02c8ccd2-4f90-4214-ab69-1f20871b0b38",
+                "index": 1,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 4,
+                "fieldId": "dataminrcttieventlocationradius",
+                "height": 26,
+                "id": "ea524304-48af-4400-8b37-c847683ea0ca",
+                "index": 2,
+                "sectionItemType": "field",
+                "startCol": 0
+              },
+              {
+                "endCol": 4,
+                "fieldId": "dataminrcttieventlocationplaces",
+                "height": 26,
+                "id": "a9c01e7c-2d43-4667-8d5a-10bc1e4cff1c",
+                "index": 3,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Location Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 12
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-e09cb421-c5e9-439f-9d8c-3062149c25e4",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttialerttopics",
+                "height": 106,
+                "id": "f036ba7b-d8d9-48d4-a97c-5e57bdeb8b07",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Alert Topics Info",
+            "static": false,
+            "w": 1,
+            "x": 1,
+            "y": 9,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-2d3b1f65-a02c-4cc5-b3ea-d9649567c323",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimatchedsavedsearches",
+                "height": 106,
+                "id": "1f260499-a2ff-4200-b245-74a07f699a01",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Matched Saved Searches",
+            "static": false,
+            "w": 1,
+            "x": 0,
+            "y": 9,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-aedc3e6f-fb48-4538-84d9-a7374ef0fe31",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimatchreasons",
+                "height": 106,
+                "id": "974e1199-3912-4703-8b19-49b374cf9a53",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Match Reasons",
+            "static": false,
+            "w": 1,
+            "x": 2,
+            "y": 9,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-b44aed3b-47ba-4115-aed3-173d6dbe052d",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimedia",
+                "height": 106,
+                "id": "51d06fc4-d4eb-40e2-bb72-954325ac1db1",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Media Content",
+            "static": false,
+            "w": 1,
+            "x": 2,
+            "y": 6,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttialertdata-3a037660-039e-46ed-8adc-cd524373937e",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimitigations",
+                "height": 106,
+                "id": "1d6bc90d-95f5-4158-aaa4-2f56e6d2b84c",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Mitigations",
+            "static": false,
+            "w": 1,
+            "x": 1,
+            "y": 6,
+            "hideItemTitleOnlyOne": true
+          }
+        ]
+      },
+      {
+        "hidden": false,
+        "id": "dataminrcttiyber",
+        "name": "Cyber Context",
+        "type": "custom",
+        "sections": [
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-9a5f7cdf-0fe3-4605-b568-12c504c87c68",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttithreatactor",
+                "height": 106,
+                "id": "6aa24990-eec8-4ae2-87a4-3570cf71925b",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Threat Actor Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 3,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-566fc6cf-6583-4176-ab85-27d6cfaca353",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimalware",
+                "height": 106,
+                "id": "8b0120ea-c945-4a5b-b495-ea053ee22f6a",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Malware Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 6,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 4,
+            "hideName": false,
+            "i": "dataminrcttiyber-528af8a0-41ad-498e-84f6-55e75af2f4bf",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttivulnerability",
+                "height": 106,
+                "id": "0bce26b9-7d27-49d4-8976-3bfe9204eecd",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Vulnerability Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 12,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-37c44e11-78ca-41a5-9fce-bffda361ea8c",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttiipaddress",
+                "height": 106,
+                "id": "27f1d8f5-5f1f-4e96-9888-93db28c9236d",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "IP Address and Port Info",
+            "static": false,
+            "w": 2,
+            "x": 0,
+            "y": 16,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-520ebb25-fe67-4773-bfc1-0895910542b8",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttiasn",
+                "height": 106,
+                "id": "f3f53cba-9364-4518-9d5e-b12e5783d7e8",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "ASN Info",
+            "static": false,
+            "w": 1,
+            "x": 2,
+            "y": 16,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-70d8c46f-0aeb-4001-b411-84ff0b2f5bc7",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttiurl",
+                "height": 106,
+                "id": "667f734f-3a3f-4d4b-bc33-a2e2ab071cde",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "URL Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 19,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-1c8a75d4-cc9a-436c-a57e-6d084dface2f",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttihash",
+                "height": 106,
+                "id": "41633c86-3c5f-45ca-a5fd-36603a534e03",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Hash Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 22,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-2b496d32-1c39-4d02-8aa0-4457a8e7e3e5",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimatchedcompanies",
+                "height": 106,
+                "id": "715a26d8-744e-48a5-b677-a7a2d7b579a9",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "Company Info",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 25,
+            "hideItemTitleOnlyOne": true
+          },
+          {
+            "displayType": "CARD",
+            "h": 3,
+            "hideName": false,
+            "i": "dataminrcttiyber-80526213-7cbe-4e25-b63c-2ac8263a528d",
+            "isVisible": true,
+            "items": [
+              {
+                "endCol": 6,
+                "fieldId": "dataminrcttimalwareyararules",
+                "height": 106,
+                "id": "700d77e4-376c-4d36-b8d3-5ba1a9b70f34",
+                "index": 0,
+                "sectionItemType": "field",
+                "startCol": 0
+              }
+            ],
+            "maxW": 3,
+            "minH": 1,
+            "moved": false,
+            "name": "YARA Rules",
+            "static": false,
+            "w": 3,
+            "x": 0,
+            "y": 9,
+            "hideItemTitleOnlyOne": true
+          }
+        ],
+        "showEmptyFields": false
+      },
+      {
+        "id": "warRoom",
+        "name": "War Room",
+        "type": "warRoom"
+      },
+      {
+        "id": "workPlan",
+        "name": "Work Plan",
+        "type": "workPlan"
+      }
+    ]
+  },
+  "edit": {
+    "sections": [
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Basic Information",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": "",
+        "fields": [
+          {
+            "fieldId": "incident_name",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_occurred",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_owner",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_type",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_severity",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_playbookid",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_labels",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_details",
+            "isVisible": true
+          }
+        ]
+      },
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Custom Fields",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": ""
+      }
+    ]
+  },
+  "group": "incident",
+  "id": "Dataminr CTTI Issue Layout",
+  "name": "Dataminr CTTI Issue Layout",
+  "quickView": {
+    "sections": [
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Basic Information",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": "",
+        "fields": [
+          {
+            "fieldId": "incident_type",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_severity",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_owner",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_dbotstatus",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_sourcebrand",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_playbookid",
+            "isVisible": true
+          }
+        ]
+      },
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Timeline Information",
+        "query": null,
+        "queryType": "",
+        "readOnly": false,
+        "type": "",
+        "fields": [
+          {
+            "fieldId": "incident_occurred",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_dbotcreated",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_dbotduedate",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_dbotmodified",
+            "isVisible": true
+          },
+          {
+            "fieldId": "incident_dbottotaltime",
+            "isVisible": true
+          }
+        ]
+      },
+      {
+        "description": "",
+        "isVisible": true,
+        "name": "Labels",
+        "query": null,
+        "queryType": "",
+        "readOnly": true,
+        "type": "labels",
+        "fields": [
+          {
+            "fieldId": "incident_labels",
+            "isVisible": true
+          }
+        ]
+      }
+    ]
+  },
+  "system": false,
+  "version": -1,
+  "fromVersion": "6.10.0",
+  "description": "Layout for issues raised by Dataminr CTTI correlation rules: Incident Info, Alert Data (live brief, intel agents, predictive intelligence, alert/source/location cards), and Cyber Context (one table per entity type).",
+  "marketplaces": [
+    "marketplacev2",
+    "platform"
+  ]
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "_unverified": "Shape built from the APP-5477 UAT canvas entity JSON and the API contract (countryOfOrigin is a scalar string), not captured live. Still unverified: the 2026-11-12 live alert sample had no countryOfOrigin.",
+    "entity": "apt28",
+    "payload": {
+      "name": "APT28",
+      "aliases": [
+        "Fancy Bear"
+      ],
+      "countryOfOrigin": "Russia",
+      "dataSourceReferences": [
+        {
+          "reference": "https://report.example/apt28"
+        },
+        "https://report.example/apt28-2"
+      ],
+      "description": "Example threat actor.",
+      "ttps": []
+    }
+  }
+]

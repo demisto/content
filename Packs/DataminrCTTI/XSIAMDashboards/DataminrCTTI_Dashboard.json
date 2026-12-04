@@ -1,0 +1,408 @@
+{
+    "dashboards_data": [
+        {
+            "id": "d4a1c7e0b2f94c6a9e3b5f7a8c1d2e30",
+            "name": "Dataminr CTTI",
+            "description": "Dataminr CTTI coverage: ingested alerts, severity mix, issues by severity, the correlation match rate, top topics and the latest High and Critical alerts.",
+            "status": "ENABLED",
+            "layout": [
+                {
+                    "id": "row-1",
+                    "data": [
+                        {
+                            "key": "xql_1791900000001",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| bin _time span = 1d\n| comp count() as Alerts by _time, source_log_type\n| sort asc _time\n| view graph type = column subtype = stacked xaxis = _time yaxis = Alerts series = source_log_type",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "column",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "stacked"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "_time"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "Alerts"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "series",
+                                                "value": "source_log_type"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1791900000002",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| dedup alert_id by desc updated_at\n| comp count() as Alerts by severity_name\n| alter Severity = severity_name\n| fields Severity, Alerts\n| view graph type = pie subtype = full xaxis = Severity yaxis = Alerts",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "pie",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "full"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "Severity"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "Alerts"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-2",
+                    "data": [
+                        {
+                            "key": "xql_1791900000003",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = alerts\n| filter array_any(original_tags, \"@element\" = \"DS:dataminr/ctti\")\n| comp count() as Issues by severity\n| view graph type = column subtype = grouped xaxis = severity yaxis = Issues",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "column",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "grouped"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "severity"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "Issues"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1791900000004",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| filter severity_level >= 3\n| comp count_distinct(alert_id) as High_or_Critical_alerts\n| join type = left (dataset = alerts | filter array_any(original_tags, \"@element\" = \"DS:dataminr/ctti\") | comp count() as Issues) as i true\n| fields High_or_Critical_alerts, Issues",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "table",
+                                    "commands": []
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-3",
+                    "data": [
+                        {
+                            "key": "xql_1791900000005",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 100,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| dedup alert_id by desc updated_at\n| alter topic = json_extract_scalar_array(topics, \"$\")\n| arrayexpand topic\n| comp count() as Alerts by topic\n| sort desc Alerts\n| limit 10",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "table",
+                                    "commands": []
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-4",
+                    "data": [
+                        {
+                            "key": "xql_1791900000006",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 100,
+                                "height": 324,
+                                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| filter severity_level >= 3 and source_log_type = \"dataminr_ctti_alert\"\n| alter Companies = arraystring(json_extract_scalar_array(matched_companies, \"$\"), \", \"), Severity = severity_name, Headline = headline, CTTI_link = alert_url\n| comp max(_time) as Time by Severity, Headline, Companies, CTTI_link\n| fields Time, Severity, Headline, Companies, CTTI_link\n| sort desc Time\n| limit 25",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "table",
+                                    "commands": []
+                                }
+                            }
+                        }
+                    ]
+                }
+            ],
+            "default_dashboard_id": 1,
+            "global_id": "d4a1c7e0b2f94c6a9e3b5f7a8c1d2e30"
+        }
+    ],
+    "widgets_data": [
+        {
+            "widget_key": "xql_1791900000001",
+            "title": "CTTI alerts per day",
+            "creation_time": 1791900000001,
+            "description": "New alerts and alert updates ingested into dataminr_ctti_raw per day.",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| bin _time span = 1d\n| comp count() as Alerts by _time, source_log_type\n| sort asc _time\n| view graph type = column subtype = stacked xaxis = _time yaxis = Alerts series = source_log_type",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "column",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "stacked"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "_time"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "Alerts"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "series",
+                                "value": "source_log_type"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1791900000002",
+            "title": "CTTI alerts by severity",
+            "creation_time": 1791900000002,
+            "description": "Ingested CTTI alerts by XDM severity.",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| dedup alert_id by desc updated_at\n| comp count() as Alerts by severity_name\n| alter Severity = severity_name\n| fields Severity, Alerts\n| view graph type = pie subtype = full xaxis = Severity yaxis = Alerts",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "pie",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "full"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "Severity"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "Alerts"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1791900000003",
+            "title": "CTTI issues by severity",
+            "creation_time": 1791900000003,
+            "description": "Issues raised by the Dataminr CTTI correlation rules.",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = alerts\n| filter array_any(original_tags, \"@element\" = \"DS:dataminr/ctti\")\n| comp count() as Issues by severity\n| view graph type = column subtype = grouped xaxis = severity yaxis = Issues",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "column",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "grouped"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "severity"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "Issues"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1791900000004",
+            "title": "High and Critical alerts vs issues",
+            "creation_time": 1791900000004,
+            "description": "How many High or Critical CTTI alerts became issues (correlation match rate).",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| filter severity_level >= 3\n| comp count_distinct(alert_id) as High_or_Critical_alerts\n| join type = left (dataset = alerts | filter array_any(original_tags, \"@element\" = \"DS:dataminr/ctti\") | comp count() as Issues) as i true\n| fields High_or_Critical_alerts, Issues",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "table",
+                    "commands": []
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1791900000005",
+            "title": "Top CTTI topics",
+            "creation_time": 1791900000005,
+            "description": "Most common CTTI topics in ingested alerts.",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| dedup alert_id by desc updated_at\n| alter topic = json_extract_scalar_array(topics, \"$\")\n| arrayexpand topic\n| comp count() as Alerts by topic\n| sort desc Alerts\n| limit 10",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "table",
+                    "commands": []
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1791900000006",
+            "title": "Latest High and Critical CTTI alerts",
+            "creation_time": 1791900000006,
+            "description": "The 25 newest High or Critical CTTI alerts, with a link to each alert in CTTI.",
+            "data": {
+                "phrase": "config timeframe = 7d\n| dataset = dataminr_ctti_raw\n| filter severity_level >= 3 and source_log_type = \"dataminr_ctti_alert\"\n| alter Companies = arraystring(json_extract_scalar_array(matched_companies, \"$\"), \", \"), Severity = severity_name, Headline = headline, CTTI_link = alert_url\n| comp max(_time) as Time by Severity, Headline, Companies, CTTI_link\n| fields Time, Severity, Headline, Companies, CTTI_link\n| sort desc Time\n| limit 25",
+                "time_frame": {
+                    "relativeTime": 604800000
+                },
+                "viewOptions": {
+                    "type": "table",
+                    "commands": []
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [],
+                "query_uses_library": false
+            }
+        }
+    ],
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "xsiam"
+    ]
+}

@@ -1,0 +1,23 @@
+{
+    "trigger_id": "b962d4d2abc941448e8ac3d3f9d697ac",
+    "trigger_name": "Enrich Issue - Dataminr CTTI",
+    "playbook_id": "Enrich Issue - Dataminr CTTI",
+    "description": "Runs the Enrich Issue - Dataminr CTTI playbook on issues built from the dataminr_ctti_raw dataset (tag DS:dataminr/ctti). Ships disabled; enable it before you enable your Dataminr CTTI correlation rules.",
+    "suggestion_reason": "Recommended for issues raised by the Dataminr CTTI correlation rules.",
+    "alerts_filter": {
+        "filter": {
+            "AND": [
+                {
+                    "SEARCH_FIELD": "tags",
+                    "SEARCH_TYPE": "EQ",
+                    "SEARCH_VALUE": "DS:dataminr/ctti"
+                }
+            ]
+        }
+    },
+    "is_auto_enabled": false,
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "xsiam"
+    ]
+}

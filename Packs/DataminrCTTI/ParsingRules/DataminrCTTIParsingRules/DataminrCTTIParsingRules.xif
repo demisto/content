@@ -1,0 +1,5 @@
+[INGEST:vendor="dataminr", product="ctti", target_dataset="dataminr_ctti_raw", no_hit = keep]
+// Sets _time from alert_timestamp (the CTTI alertTimestamp). The collector stamps the same
+// value in Python, so this keeps _time correct even if that stamp is missing.
+filter alert_timestamp != null
+| alter _time = coalesce(alert_timestamp, _time);
