@@ -331,7 +331,7 @@
 				"sections": [
 					{
 						"displayType": "CARD",
-						"h": 3,
+						"h": 5,
 						"hideName": false,
 						"i": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
 						"items": [
@@ -388,6 +388,17 @@
 							},
 							{
 								"dropEffect": "move",
+								"endCol": 2,
+								"fieldId": "vegadetectionmode",
+								"height": 53,
+								"id": "vega-alert-detection-mode-field",
+								"index": 2,
+								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
+								"sectionItemType": "field",
+								"startCol": 1
+							},
+							{
+								"dropEffect": "move",
 								"endCol": 3,
 								"fieldId": "vegadetectionsource",
 								"height": 53,
@@ -404,6 +415,17 @@
 								"height": 106,
 								"id": "107dc38c-7a6d-40ef-bff7-df78019620fb",
 								"index": 1,
+								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
+								"sectionItemType": "field",
+								"startCol": 2
+							},
+							{
+								"dropEffect": "move",
+								"endCol": 3,
+								"fieldId": "vegadetectionversionid",
+								"height": 53,
+								"id": "vega-alert-detection-version-id-field",
+								"index": 2,
 								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
 								"sectionItemType": "field",
 								"startCol": 2
@@ -451,6 +473,28 @@
 								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
 								"sectionItemType": "field",
 								"startCol": 4
+							},
+							{
+								"dropEffect": "move",
+								"endCol": 3,
+								"fieldId": "vegaactors",
+								"height": 106,
+								"id": "vega-alert-actors-field",
+								"index": 0,
+								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
+								"sectionItemType": "field",
+								"startCol": 0
+							},
+							{
+								"dropEffect": "move",
+								"endCol": 6,
+								"fieldId": "vegatargets",
+								"height": 106,
+								"id": "vega-alert-targets-field",
+								"index": 0,
+								"listId": "kmppymlq3f-0aa82e68-9bb3-4b07-89a7-cdc083bf6679",
+								"sectionItemType": "field",
+								"startCol": 3
 							}
 						],
 						"maxW": 3,

@@ -200,8 +200,10 @@ configuration:
 - display: Incident Investigation Statuses to fetch
   additionalinfo: >-
     The Vega investigation statuses by which to filter incidents. If empty, all investigation statuses are fetched.
-    NEW is shown as Pending in Vega. Any custom values entered outside the available options are ignored
-    and will not affect the fetch cycle.
+    NEW is shown as Pending in Vega. Fetch uses the incident creation-time window, so an incident skipped while
+    NEW or INVESTIGATING is not fetched later when it becomes COMPLETED or FAILED after that window has moved on.
+    Include NEW and/or INVESTIGATING if you need those incidents ingested before investigation finishes.
+    Any custom values entered outside the available options are ignored and will not affect the fetch cycle.
   name: incident_investigation_statuses
   type: 16
   section: Collect
