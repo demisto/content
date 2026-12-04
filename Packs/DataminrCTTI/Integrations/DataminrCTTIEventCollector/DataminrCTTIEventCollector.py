@@ -1142,7 +1142,7 @@ def map_url(value: str) -> str:
     Every observed CTTI `url` entity is a bare hostname with no scheme and no path
     (``eva.csaebo.sk``, ``_domainkey.fitbilt.com``), and the payload carries
     domainRegistration / certificate blocks -- DNS and TLS artifacts, not web
-    resources. XSOAR's URL type is stricter than ThreatConnect's, so defaulting to
+    resources. XSOAR's URL type is strict, so defaulting to
     Domain avoids a large class of invalid indicators.
     """
     if "://" in value or "/" in value:

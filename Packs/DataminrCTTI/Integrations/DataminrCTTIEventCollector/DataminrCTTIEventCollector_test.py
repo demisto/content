@@ -836,7 +836,7 @@ def test_page_limits_clamped_per_endpoint(client, requests_mock, mocker):
 
 The live API permits roughly one request per second and advertises it via
 x-ratelimit-* headers plus Retry-After on a 429 -- despite documenting no rate limit
-at all. These tests lock in the behaviour verified against the sandbox tenant.
+at all. These tests lock in the behaviour verified against the live API.
 """
 
 

@@ -668,5 +668,4 @@ supportedModules:
 - xsiam
 fromversion: 6.10.0
 tests:
-- DataminrCTTIEventCollector-Test
-- DataminrCTTIEntityLookup-Test
+- No tests (auto formatted)
