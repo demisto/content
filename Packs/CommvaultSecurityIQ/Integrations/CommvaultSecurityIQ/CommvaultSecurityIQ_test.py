@@ -273,8 +273,6 @@ def test_fetch_incidents():
     assert str(resp[0]["affected_files_count"]) == "145"  # type: ignore
 
 
-
-
 def test_get_backup_anomaly():
     """Unit test function"""
     resp0 = get_backup_anomaly(0)
