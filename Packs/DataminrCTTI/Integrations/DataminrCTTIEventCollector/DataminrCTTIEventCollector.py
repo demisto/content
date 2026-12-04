@@ -136,8 +136,7 @@ ERRORS = {
         "an absolute timestamp such as '2026-09-20T00:00:00Z'."
     ),
     "BAD_CURSOR": (
-        "The cursor is not valid. Pass the cursor exactly as the previous call returned it, "
-        "or leave it empty to start over."
+        "The cursor is not valid. Pass the cursor exactly as the previous call returned it, or leave it empty to start over."
     ),
     "THROTTLED": (
         "Dataminr CTTI throttled this instance and did not recover after {} retries. "
@@ -286,7 +285,7 @@ class DataminrCTTIClient(BaseClient):
         sleep_for = MIN_REQUEST_INTERVAL - (time.time() - self._last_call)
         if sleep_for > 0:
             demisto.debug(f"CTTI rate limit reached, sleeping {sleep_for:.2f}s")
-            time.sleep(sleep_for)
+            time.sleep(sleep_for)  # pylint: disable=E9003
         self._last_call = time.time()
 
     # -- transport ---------------------------------------------------------
@@ -327,7 +326,7 @@ class DataminrCTTIClient(BaseClient):
                     f"CTTI returned {response.status_code} on {url_suffix} "
                     f"(attempt {attempt + 1}/{MAX_THROTTLE_RETRIES}); sleeping {wait:.1f}s"
                 )
-                time.sleep(wait)
+                time.sleep(wait)  # pylint: disable=E9003
                 continue
 
             if response.status_code == 401:
@@ -444,7 +443,7 @@ class DataminrCTTIClient(BaseClient):
 """ HELPERS """
 
 
-def _retry_after_seconds(response, attempt: int) -> float:
+def _retry_after_seconds(response: requests.Response, attempt: int) -> float:  # noqa: F405
     """How long to wait after a 429.
 
     Prefers the server's own guidance (``Retry-After``, then ``x-ratelimit-reset``) and
@@ -464,7 +463,7 @@ def _retry_after_seconds(response, attempt: int) -> float:
     return min(jittered, MAX_THROTTLE_BACKOFF)
 
 
-def _problem_detail(response) -> str:
+def _problem_detail(response: requests.Response) -> str:  # noqa: F405
     """Render an RFC 7807 ``application/problem+json`` body for humans."""
     try:
         body = response.json()
@@ -1558,7 +1557,7 @@ def cursor_result(prefix: str, next_run: dict) -> CommandResults:
         outputs_prefix=prefix,
         outputs={"cursor": cursor, "backfill_done": done},
         replace_existing=True,
-        readable_output=f"Pass `cursor=\"{cursor}\"` to get the next page"
+        readable_output=f'Pass `cursor="{cursor}"` to get the next page'
         + (" (backfill done: later pages hold new alerts only)." if done else "."),
     )
 
@@ -1815,9 +1814,7 @@ def get_real_time_intelligence_command(client: DataminrCTTIClient, args: dict) -
     )
 
 
-def tim_indicators_from_alerts(
-    client: DataminrCTTIClient, alerts: list, params: dict
-) -> tuple[list[dict], list[str]]:
+def tim_indicators_from_alerts(client: DataminrCTTIClient, alerts: list, params: dict) -> tuple[list[dict], list[str]]:
     """Turn the entities on a fetch cycle's alerts into TIM indicator dicts.
 
     Returns ``(indicators, failed_enrichment_types)``. Works from the raw alerts, so
@@ -1853,9 +1850,7 @@ def fetch_indicators(
     return indicators, failed_types, next_run
 
 
-def create_tim_indicators(
-    client: DataminrCTTIClient, alerts: list, params: dict
-) -> tuple[int, str | None]:
+def create_tim_indicators(client: DataminrCTTIClient, alerts: list, params: dict) -> tuple[int, str | None]:
     """TIM step of a fetch cycle. Never raises: events are already sent and the cursor
     must still advance. Returns ``(indicators created, error or None)``; the caller saves
     the cursor and then fails the command on an error, so the instance shows it."""
@@ -1934,9 +1929,7 @@ def get_indicators_command(client: DataminrCTTIClient, args: dict, params: dict)
         raise ValueError(ERRORS["BAD_LIMIT_ARG"].format(args.get("limit")))
 
     # A preview, one fetch cycle per call like dataminrctti-get-events: nothing is saved.
-    indicators, _, next_run = fetch_indicators(
-        client, {**params, "max_fetch": limit}, last_run=decode_cursor(args.get("cursor"))
-    )
+    indicators, _, next_run = fetch_indicators(client, {**params, "max_fetch": limit}, last_run=decode_cursor(args.get("cursor")))
     return [
         CommandResults(
             readable_output=tableToMarkdown(

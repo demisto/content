@@ -3,7 +3,6 @@ This integration was integrated and tested with v1 of the Dataminr CTTI Public A
 
 ## Configure Dataminr CTTI Event Collector in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The CTTI API URL for your tenant, ending in /api (for example https://demo.ctti.us.dataminr.com/api). | True |
@@ -42,11 +41,11 @@ Retrieve Dataminr CTTI alerts for manual inspection, optionally pushing them to 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| should_push_events | Whether to send the retrieved events to XSIAM. If false, they are only displayed. Default is false. Possible values are: true, false. | Optional | 
-| limit | The maximum number of alerts to read per source (backfill and stream) in this call, so a call can return up to twice this many events. Default is 50. | Optional | 
-| since | The start time for this call only, overriding the instance's "First fetch time", for example "2 hours" or "2026-09-20T00:00:00Z". Leave empty to use the configured value. | Optional | 
-| end_time | The end of the time range, for example "1 hour" or "2026-09-20T00:00:00Z". Events whose alert time is after it are left out. Leave empty to return events up to now. | Optional | 
-| cursor | The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning. | Optional | 
+| should_push_events | Whether to send the retrieved events to XSIAM. If false, they are only displayed. Default is false. Possible values are: true, false. | Optional |
+| limit | The maximum number of alerts to read per source (backfill and stream) in this call, so a call can return up to twice this many events. Default is 50. | Optional |
+| since | The start time for this call only, overriding the instance's "First fetch time", for example "2 hours" or "2026-09-20T00:00:00Z". Leave empty to use the configured value. | Optional |
+| end_time | The end of the time range, for example "1 hour" or "2026-09-20T00:00:00Z". Events whose alert time is after it are left out. Leave empty to return events up to now. | Optional |
+| cursor | The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning. | Optional |
 
 #### Context Output
 
@@ -68,6 +67,7 @@ Retrieve Dataminr CTTI alerts for manual inspection, optionally pushing them to 
 #### Human Readable Output
 
 >### Events
+>
 >|Alert ID|Alert Name|Alert Time|Severity|Event Type|
 >|---|---|---|---|---|
 >| [5354666098432117837880-1792603883586-1](https://demo.ctti.us.dataminr.com/alert/5354666098432117837880-1792603883586-1) | SafePay ransomware group compromises at least 600 critical inf... |
@@ -90,7 +90,7 @@ There are no input arguments for this command.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.SavedSearches.id | String | The saved search UUID. | 
+| DataminrCTTI.SavedSearches.id | String | The saved search UUID. |
 | DataminrCTTI.SavedSearches.name | String | The saved search display name. |
 
 #### Command Example
@@ -136,6 +136,7 @@ There are no input arguments for this command.
 #### Human Readable Output
 
 >### Saved Searches
+>
 >|Saved Search ID|Saved Search Name|
 >|---|---|
 >| c639bd82-b01c-4d6b-aaaf-07cb2aaae8a0 | Attack Technique: Exploit Public-Facing Application |
@@ -155,19 +156,19 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| since | The start of the window, for example "24 hours" or an ISO timestamp. Default is 24 hours. | Optional | 
-| until | The optional end of the window. | Optional | 
-| saved_search | The optional saved search name or UUID to restrict the search to. | Optional | 
-| alert_id | The optional alert ID to look up. Finds the alert at any age; since and until are ignored, and it cannot be combined with saved_search. | Optional | 
-| limit | The maximum number of alerts to return (1-1000). Default is 50. | Optional | 
+| since | The start of the window, for example "24 hours" or an ISO timestamp. Default is 24 hours. | Optional |
+| until | The optional end of the window. | Optional |
+| saved_search | The optional saved search name or UUID to restrict the search to. | Optional |
+| alert_id | The optional alert ID to look up. Finds the alert at any age; since and until are ignored, and it cannot be combined with saved_search. | Optional |
+| limit | The maximum number of alerts to return (1-1000). Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.Alerts.alertId | String | The alert ID. | 
-| DataminrCTTI.Alerts.alertTimestamp | Date | The alert time (e.g., 2020-01-01T00:11:22Z). | 
-| DataminrCTTI.Alerts.eventId | String | The event ID. | 
+| DataminrCTTI.Alerts.alertId | String | The alert ID. |
+| DataminrCTTI.Alerts.alertTimestamp | Date | The alert time (e.g., 2020-01-01T00:11:22Z). |
+| DataminrCTTI.Alerts.eventId | String | The event ID. |
 | DataminrCTTI.Alerts.coreAlert.headline | String | The alert headline. |
 
 #### Command Example
@@ -247,6 +248,7 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 #### Human Readable Output
 
 >### Alerts
+>
 >|Alert ID|Alert Name|Alert Time|Severity|
 >|---|---|---|---|
 >| [1129746130-1792612222000-3](https://demo.ctti.us.dataminr.com/alert/1129746130-1792612222000-3) | Millions of websites at risk due to critical PHP vulnerabilities CVE-2026-109618 and C... |
@@ -266,16 +268,16 @@ answer is empty, because CTTI only explains the filters it is given.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| alert_id | The alert ID. In an issue's War Room it defaults to the issue's Dataminr CTTI Alert ID. | Optional | 
-| saved_search | The comma-separated saved search names or UUIDs to explain the match for. In an issue's War Room it defaults to the issue's Matched Saved Searches. | Optional | 
+| alert_id | The alert ID. In an issue's War Room it defaults to the issue's Dataminr CTTI Alert ID. | Optional |
+| saved_search | The comma-separated saved search names or UUIDs to explain the match for. In an issue's War Room it defaults to the issue's Matched Saved Searches. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.MatchReasons.alertId | String | The alert ID. | 
-| DataminrCTTI.MatchReasons.savedSearchMatches | Unknown | The match reasons per saved search (id, name, queryMatches, objectMatches). | 
-| DataminrCTTI.MatchReasons.queryMatches | Unknown | The query fields that matched. | 
+| DataminrCTTI.MatchReasons.alertId | String | The alert ID. |
+| DataminrCTTI.MatchReasons.savedSearchMatches | Unknown | The match reasons per saved search (id, name, queryMatches, objectMatches). |
+| DataminrCTTI.MatchReasons.queryMatches | Unknown | The query fields that matched. |
 | DataminrCTTI.MatchReasons.objectMatches | Unknown | The data objects that matched. |
 
 #### Command Example
@@ -307,6 +309,7 @@ answer is empty, because CTTI only explains the filters it is given.
 #### Human Readable Output
 
 >### Match Reasons for 5354666098432117837880-1792603883586-1
+>
 >|Saved Search|Field|Operator|Matches|
 >|---|---|---|---|
 >| Attack Technique: Exploit Public-Facing Application | Topic | equals | Ransomware |
@@ -326,16 +329,16 @@ GET /real-time-intelligence/{eventId}; more use the bulk endpoint (up to 100). U
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| event_id | The comma-separated event IDs (up to 100). Use eventId, not alertId. In an issue's War Room it defaults to the issue's event ID. | Optional | 
+| event_id | The comma-separated event IDs (up to 100). Use eventId, not alertId. In an issue's War Room it defaults to the issue's event ID. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.RealTimeIntelligence.eventId | String | The event ID. | 
-| DataminrCTTI.RealTimeIntelligence.updatedAt | Date | The time the intelligence was last updated (e.g., 2020-01-01T00:11:22Z). | 
-| DataminrCTTI.RealTimeIntelligence.tailoredLiveBrief | Unknown | The tailored live brief. | 
-| DataminrCTTI.RealTimeIntelligence.agenticContext | Unknown | The agentic context. | 
+| DataminrCTTI.RealTimeIntelligence.eventId | String | The event ID. |
+| DataminrCTTI.RealTimeIntelligence.updatedAt | Date | The time the intelligence was last updated (e.g., 2020-01-01T00:11:22Z). |
+| DataminrCTTI.RealTimeIntelligence.tailoredLiveBrief | Unknown | The tailored live brief. |
+| DataminrCTTI.RealTimeIntelligence.agenticContext | Unknown | The agentic context. |
 | DataminrCTTI.RealTimeIntelligence.tacticalPredictiveIntelligence | Unknown | The tactical predictive intelligence. |
 
 #### Command Example
@@ -381,6 +384,7 @@ GET /real-time-intelligence/{eventId}; more use the bulk endpoint (up to 100). U
 #### Human Readable Output
 
 >### Real-Time Intelligence
+>
 >|Event ID|Updated At|Intel Agents|Predictive Intelligence|
 >|---|---|---|---|
 >| 2151993965915760714783-1792496333000-1 | 2026-10-21T19:50:44.333Z | true | true |
@@ -398,8 +402,8 @@ Preview the TIM indicators that Create TIM Indicators would build from recent al
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | The maximum number of alerts to read per source (backfill and stream) in this call. The indicators are built from the entities on those alerts. Default is 10. | Optional | 
-| cursor | The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning. | Optional | 
+| limit | The maximum number of alerts to read per source (backfill and stream) in this call. The indicators are built from the entities on those alerts. Default is 10. | Optional |
+| cursor | The cursor returned by the previous call, to get the next page. Leave empty to start from the beginning. | Optional |
 
 #### Context Output
 
@@ -415,6 +419,7 @@ Preview the TIM indicators that Create TIM Indicators would build from recent al
 #### Human Readable Output
 
 >### Indicators
+>
 >|Value|Type|
 >|---|---|
 >| CVE-2020-3259 | CVE |
@@ -433,24 +438,24 @@ Check whether one or more IPs are known to Dataminr CTTI. Batch-aware -- always 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| ip | The IPs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required | 
+| ip | The IPs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.IP.value | String | The IP address. | 
-| DataminrCTTI.IP.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| DataminrCTTI.IP.asn | String | The ASN. | 
-| DataminrCTTI.IP.asowner | String | The ASN organization. | 
-| DataminrCTTI.IP.geocountry | String | The country. | 
-| DataminrCTTI.IP.region | String | The region. | 
-| DataminrCTTI.IP.port | Unknown | The open ports. | 
-| IP.Address | String | The IP address. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.IP.value | String | The IP address. |
+| DataminrCTTI.IP.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| DataminrCTTI.IP.asn | String | The ASN. |
+| DataminrCTTI.IP.asowner | String | The ASN organization. |
+| DataminrCTTI.IP.geocountry | String | The country. |
+| DataminrCTTI.IP.region | String | The region. |
+| DataminrCTTI.IP.port | Unknown | The open ports. |
+| IP.Address | String | The IP address. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -485,6 +490,7 @@ Check whether one or more IPs are known to Dataminr CTTI. Batch-aware -- always 
 #### Human Readable Output
 
 >### IP Address
+>
 >|Value|Found|
 >|---|---|
 >| 101.53.225.128 | true |
@@ -502,24 +508,24 @@ Check whether one or more URLs/domains are known to Dataminr CTTI. Batch-aware -
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | The URLs or domains to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required | 
+| url | The URLs or domains to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.URL.value | String | The URL or domain. | 
-| DataminrCTTI.URL.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| DataminrCTTI.URL.creationdate | Date | The domain creation date (e.g., 2020-01-01T00:11:22Z). | 
-| DataminrCTTI.URL.expirationdate | Date | The domain expiration date (e.g., 2020-01-01T00:11:22Z). | 
-| DataminrCTTI.URL.registrarname | String | The domain registrar. | 
-| DataminrCTTI.URL.nameservers | Unknown | The name servers. | 
-| DataminrCTTI.URL.sslcertificateissuedto | String | The TLS certificate common name. | 
-| URL.Data | String | The URL or domain. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.URL.value | String | The URL or domain. |
+| DataminrCTTI.URL.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| DataminrCTTI.URL.creationdate | Date | The domain creation date (e.g., 2020-01-01T00:11:22Z). |
+| DataminrCTTI.URL.expirationdate | Date | The domain expiration date (e.g., 2020-01-01T00:11:22Z). |
+| DataminrCTTI.URL.registrarname | String | The domain registrar. |
+| DataminrCTTI.URL.nameservers | Unknown | The name servers. |
+| DataminrCTTI.URL.sslcertificateissuedto | String | The TLS certificate common name. |
+| URL.Data | String | The URL or domain. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -558,6 +564,7 @@ Check whether one or more URLs/domains are known to Dataminr CTTI. Batch-aware -
 #### Human Readable Output
 
 >### URL
+>
 >|Value|Found|nameservers|sslcertificateissuedto|
 >|---|---|---|---|
 >| support.sieens.de | true | ns1.dovendi.nl,<br>ns2.dovendi.eu,<br>ns3.dovendi.eu | sieens.de |
@@ -575,21 +582,21 @@ Check whether one or more file hashes are known to Dataminr CTTI. Batch-aware --
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| file | The file hashes to check, comma-separated (MD5/SHA1/SHA256). Looked up via a single batched /entity/bulk call regardless of how many are given. | Required | 
+| file | The file hashes to check, comma-separated (MD5/SHA1/SHA256). Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.File.value | String | The file hash. | 
-| DataminrCTTI.File.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| File.MD5 | String | The MD5 hash, if the value is one. | 
-| File.SHA1 | String | The SHA1 hash, if the value is one. | 
-| File.SHA256 | String | The SHA256 hash, if the value is one. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.File.value | String | The file hash. |
+| DataminrCTTI.File.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| File.MD5 | String | The MD5 hash, if the value is one. |
+| File.SHA1 | String | The SHA1 hash, if the value is one. |
+| File.SHA256 | String | The SHA256 hash, if the value is one. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -630,6 +637,7 @@ Check whether one or more file hashes are known to Dataminr CTTI. Batch-aware --
 #### Human Readable Output
 
 >### File
+>
 >|Value|Found|
 >|---|---|
 >| a8f92ff90a5b21165b0a1c8d574600aed1c97284 | true |
@@ -647,30 +655,30 @@ Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware -- always
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cve | The CVE IDs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required | 
+| cve | The CVE IDs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.CVE.value | String | The CVE ID. | 
-| DataminrCTTI.CVE.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| DataminrCTTI.CVE.cvss | Number | The CVSS score. | 
-| DataminrCTTI.CVE.cvssvector | String | The CVSS vector. | 
-| DataminrCTTI.CVE.cvssversion | Number | The CVSS version. | 
-| DataminrCTTI.CVE.description | String | The CVE description. | 
-| DataminrCTTI.CVE.published | Date | The publish date (e.g., 2020-01-01T00:11:22Z). | 
-| DataminrCTTI.CVE.vulnerableproducts | Unknown | The vulnerable products (CPEs). | 
-| DataminrCTTI.CVE.publications | Unknown | The reference links. | 
-| CVE.ID | String | The CVE ID. | 
-| CVE.CVSS.Score | Number | The CVSS score, when known. | 
-| CVE.CVSS.Version | Number | The CVSS version, when known. | 
-| CVE.CVSS.Vector | String | The CVSS vector, when known. | 
-| CVE.CVSS.Table | Unknown | The CVSS base score and vector metrics, when known. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.CVE.value | String | The CVE ID. |
+| DataminrCTTI.CVE.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| DataminrCTTI.CVE.cvss | Number | The CVSS score. |
+| DataminrCTTI.CVE.cvssvector | String | The CVSS vector. |
+| DataminrCTTI.CVE.cvssversion | Number | The CVSS version. |
+| DataminrCTTI.CVE.description | String | The CVE description. |
+| DataminrCTTI.CVE.published | Date | The publish date (e.g., 2020-01-01T00:11:22Z). |
+| DataminrCTTI.CVE.vulnerableproducts | Unknown | The vulnerable products (CPEs). |
+| DataminrCTTI.CVE.publications | Unknown | The reference links. |
+| CVE.ID | String | The CVE ID. |
+| CVE.CVSS.Score | Number | The CVSS score, when known. |
+| CVE.CVSS.Version | Number | The CVSS version, when known. |
+| CVE.CVSS.Vector | String | The CVSS vector, when known. |
+| CVE.CVSS.Table | Unknown | The CVSS base score and vector metrics, when known. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -734,6 +742,7 @@ Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware -- always
 #### Human Readable Output
 
 >### Vulnerability
+>
 >|Value|Found|cvss|cvssscore|cvssvector|cvssversion|description|published|
 >|---|---|---|---|---|---|---|---|
 >| CVE-2015-2051 | true | 8.8 | 8.8 | CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H | 3.1 | CVE-2015-2051 is a critical command injection vulnerability that affects D-Link DIR-645 routers through t... |
@@ -751,20 +760,20 @@ Enrich one or more malware families from Dataminr CTTI. The DBot score only appl
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| malware | The comma-separated CTTI malware ids, a lowercase slug of the name (for example "blackcat" for BlackCat). | Required | 
+| malware | The comma-separated CTTI malware ids, a lowercase slug of the name (for example "blackcat" for BlackCat). | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.Malware.value | String | The malware name. | 
-| DataminrCTTI.Malware.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| DataminrCTTI.Malware.description | String | The CTTI description of the malware family, when known. | 
-| DataminrCTTI.Malware.aliases | Unknown | The known aliases for the malware family, when known. | 
-| DBotScore.Indicator | String | The indicator that was checked. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.Malware.value | String | The malware name. |
+| DataminrCTTI.Malware.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| DataminrCTTI.Malware.description | String | The CTTI description of the malware family, when known. |
+| DataminrCTTI.Malware.aliases | Unknown | The known aliases for the malware family, when known. |
+| DBotScore.Indicator | String | The indicator that was checked. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -802,6 +811,7 @@ Enrich one or more malware families from Dataminr CTTI. The DBot score only appl
 #### Human Readable Output
 
 >### Malware
+>
 >|Value|Found|description|
 >|---|---|---|
 >| BlackCat | true | ALPHV, also known as BlackCat or Noberus, is a ransomware family that is deployed as part of Ransomware as a Service (RaaS) operations. ALPHV is written in the Rust programmin... |
@@ -819,20 +829,20 @@ Enrich one or more threat actors from Dataminr CTTI. The DBot score only applies
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| threat_actor | The comma-separated CTTI threat actor ids, a lowercase slug of the name (for example "apt28" for APT28). | Required | 
+| threat_actor | The comma-separated CTTI threat actor ids, a lowercase slug of the name (for example "apt28" for APT28). | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.ThreatActor.value | String | The threat actor name. | 
-| DataminrCTTI.ThreatActor.found | Boolean | The flag showing whether CTTI has a record for this value. | 
-| DataminrCTTI.ThreatActor.description | String | The CTTI description of the threat actor, when known. | 
-| DataminrCTTI.ThreatActor.aliases | Unknown | The known aliases for the threat actor, when known. | 
-| DBotScore.Indicator | String | The indicator that was checked. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | The vendor used to calculate the score. | 
-| DBotScore.Score | Number | The actual score. | 
+| DataminrCTTI.ThreatActor.value | String | The threat actor name. |
+| DataminrCTTI.ThreatActor.found | Boolean | The flag showing whether CTTI has a record for this value. |
+| DataminrCTTI.ThreatActor.description | String | The CTTI description of the threat actor, when known. |
+| DataminrCTTI.ThreatActor.aliases | Unknown | The known aliases for the threat actor, when known. |
+| DBotScore.Indicator | String | The indicator that was checked. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | The reliability of the source providing the intelligence data. |
 
 #### Command Example
@@ -876,6 +886,7 @@ Enrich one or more threat actors from Dataminr CTTI. The DBot score only applies
 #### Human Readable Output
 
 >### Threat Actor
+>
 >|Value|Found|description|aliases|
 >|---|---|---|---|
 >| APT28 | true | APT28, also known as Fancy Bear, Sofacy, Sednit, or Pawn Storm, is a cyber threat actor group with strong links to Russia’s military intelligence service (GRU), notably Units 261... |
@@ -893,15 +904,15 @@ Get one CTTI entity with one POST /entity/bulk call.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entity_type | The CTTI entity type. Possible values are: ipAddress, url, vulnerability, malware, threatActor, asOrg, hashValue. | Required | 
-| entity_id | The entity ID or value, for example an IP or a CVE ID. | Required | 
+| entity_type | The CTTI entity type. Possible values are: ipAddress, url, vulnerability, malware, threatActor, asOrg, hashValue. | Required |
+| entity_id | The entity ID or value, for example an IP or a CVE ID. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.Entity.type | String | The CTTI entity type. | 
-| DataminrCTTI.Entity.entity | String | The entity value as returned by CTTI (lowercased). | 
+| DataminrCTTI.Entity.type | String | The CTTI entity type. |
+| DataminrCTTI.Entity.entity | String | The entity value as returned by CTTI (lowercased). |
 | DataminrCTTI.Entity.payload | Unknown | The entity detail from CTTI. |
 
 #### Command Example
@@ -929,6 +940,7 @@ Get one CTTI entity with one POST /entity/bulk call.
 #### Human Readable Output
 
 >### Entity: 4f0d4fabd16f0f924b62e931809946769de31e19
+>
 >|asOrg|asn|id|
 >|---|---|---|
 >| Cyber Internet Services (Pvt) Ltd. | AS9541 | 4f0d4fabd16f0f924b62e931809946769de31e19 |
@@ -946,15 +958,15 @@ Get up to 100 CTTI entities of one type with one POST /entity/bulk call. Unknown
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entity_type | The CTTI entity type. One type per call. Possible values are: ipAddress, url, vulnerability, malware, threatActor, asOrg, hashValue. | Required | 
-| entity_ids | The comma-separated entity IDs, up to 100. | Required | 
+| entity_type | The CTTI entity type. One type per call. Possible values are: ipAddress, url, vulnerability, malware, threatActor, asOrg, hashValue. | Required |
+| entity_ids | The comma-separated entity IDs, up to 100. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| DataminrCTTI.Entity.type | String | The CTTI entity type. | 
-| DataminrCTTI.Entity.entity | String | The entity value as returned by CTTI (lowercased). | 
+| DataminrCTTI.Entity.type | String | The CTTI entity type. |
+| DataminrCTTI.Entity.entity | String | The entity value as returned by CTTI (lowercased). |
 | DataminrCTTI.Entity.payload | Unknown | The entity detail from CTTI. |
 
 #### Command Example
@@ -987,6 +999,7 @@ Get up to 100 CTTI entities of one type with one POST /entity/bulk call. Unknown
 #### Human Readable Output
 
 >### Entities (1 of 1 found)
+>
 >|Entity|Type|
 >|---|---|
 >| 101.53.225.128 | ipAddress |

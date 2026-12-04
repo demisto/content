@@ -7,6 +7,7 @@ turned off, so the pack ships the rules as files instead. The script creates not
 
 import json
 import traceback
+from typing import Any
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F403
@@ -97,7 +98,7 @@ def query(*stages: str, keys: str) -> str:
     return "\n".join([*head, *stages, QUERY_TAIL.format(keys=keys)])
 
 
-RULES = [
+RULES: list[dict[str, Any]] = [
     {
         "title": "Monitored Organisation Named in Critical or High Alert",
         "raises": "A High or Critical CTTI alert names an organization in your own list.",
