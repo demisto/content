@@ -343,11 +343,27 @@ class Client(BaseClient):
     # ---- Denylist ----
 
     def get_denylist(self) -> dict:
-        """Retrieve malicious URLs from the ATP policy."""
+        """Retrieve the malicious URLs on the Advanced Threat Protection denylist.
+
+        Returns:
+            A dict containing the denylist in the ``maliciousUrls`` field.
+        """
         return self.api_request("GET", "/cyberThreatProtection/maliciousUrls")
 
     def update_denylist(self, urls: list[str], ips: list[str], action: str) -> None:
-        """Add or remove malicious URLs from the ATP policy."""
+        """Update the malicious URLs on the Advanced Threat Protection denylist.
+
+        The API uses PUT with an action query parameter and a ``maliciousUrls``
+        array. This integration supports adding or removing entries, not OVERWRITE.
+
+        Args:
+            urls: URL strings to add or remove.
+            ips: IP address strings to add or remove (deprecated input).
+            action: Either "ADD_TO_LIST" or "REMOVE_FROM_LIST".
+
+        Raises:
+            DemistoException: If the action is not supported.
+        """
         if action not in {"ADD_TO_LIST", "REMOVE_FROM_LIST"}:
             raise DemistoException("Invalid denylist action. Use ADD_TO_LIST or REMOVE_FROM_LIST.")
         self.api_request(
@@ -839,9 +855,9 @@ def test_module_command(client: Client) -> str:
 def _extract_denylist_items(response: dict) -> list[str]:
     """Return denylist entries as plain strings, including legacy response shapes.
 
-    ZIA now returns the denylist under 'blacklistUrlsDetailsList' as a list of
-    {"type": ..., "url": ...} objects. Older responses return 'blacklistUrls' as a list of strings.
-    The new key is preferred when present; otherwise the old key is used.
+    The malicious URLs API returns a list of strings under 'maliciousUrls'.
+    For legacy responses, accept 'blacklistUrlsDetailsList' objects or a
+    'blacklistUrls' list of strings, in that order of preference.
 
     Args:
         response: The malicious URLs API response.
