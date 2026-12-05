@@ -343,38 +343,17 @@ class Client(BaseClient):
     # ---- Denylist ----
 
     def get_denylist(self) -> dict:
-        """Retrieves the current ZIA advanced security policy including the denylist.
-
-        Returns:
-            A dict with the full security/advanced policy, including 'blacklistUrls'.
-        """
-        return self.api_request("GET", "/security/advanced")
+        """Retrieve malicious URLs from the ATP policy."""
+        return self.api_request("GET", "/cyberThreatProtection/maliciousUrls")
 
     def update_denylist(self, urls: list[str], ips: list[str], action: str) -> None:
-        """Updates the ZIA denylist with the given URLs and IPs.
-
-        For OVERWRITE, fetches the current policy and replaces blacklistUrls entirely
-        via PUT. For ADD_TO_LIST and REMOVE_FROM_LIST, uses the POST action endpoint.
-
-        Args:
-            urls: List of URL strings to add/remove/overwrite.
-            ips: List of IP address strings to add/remove/overwrite.
-            action: One of "ADD_TO_LIST", "REMOVE_FROM_LIST", or "OVERWRITE".
-        """
-        items = urls + ips
-        if action == "OVERWRITE":
-            # OVERWRITE uses PUT on /security/advanced with blacklistUrls field
-            current = self.get_denylist()
-            current["blacklistUrls"] = items
-            self.api_request("PUT", "/security/advanced", data=current, resp_type="response")
-        else:
-            payload = {"blacklistUrls": items}
-            self.api_request(
-                "POST",
-                f"/security/advanced/blacklistUrls?action={action}",
-                data=payload,
-                resp_type="response",
-            )
+        """Add or remove malicious URLs from the ATP policy."""
+        if action not in {"ADD_TO_LIST", "REMOVE_FROM_LIST"}:
+            raise DemistoException("Invalid denylist action. Use ADD_TO_LIST or REMOVE_FROM_LIST.")
+        self.api_request(
+            "PUT", "/cyberThreatProtection/maliciousUrls", params={"action": action},
+            data={"maliciousUrls": urls + ips}, resp_type="response",
+        )
 
     # ---- Allowlist ----
 
@@ -855,18 +834,21 @@ def test_module_command(client: Client) -> str:
 
 
 def _extract_denylist_items(response: dict) -> list[str]:
-    """Returns the denylist entries as plain strings, supporting both ZIA response shapes.
+    """Return denylist entries as plain strings, including legacy response shapes.
 
     ZIA now returns the denylist under 'blacklistUrlsDetailsList' as a list of
     {"type": ..., "url": ...} objects. Older responses return 'blacklistUrls' as a list of strings.
     The new key is preferred when present; otherwise the old key is used.
 
     Args:
-        response: The GET /security/advanced response.
+        response: The malicious URLs API response.
 
     Returns:
         A list of URL/IP strings.
     """
+    if "maliciousUrls" in response:
+        items = response.get("maliciousUrls") or []
+        return [item for item in items if isinstance(item, str) and item]
     details = response.get("blacklistUrlsDetailsList")
     if isinstance(details, list):
         items = [item.get("url") if isinstance(item, dict) else item for item in details]
@@ -910,14 +892,14 @@ def zia_denylist_list_command(client: Client, args: dict) -> CommandResults:
 
 
 def zia_denylist_update_command(client: Client, args: dict) -> CommandResults:
-    """Updates the ZIA denylist by adding, removing, or overwriting entries.
+    """Updates the ZIA denylist by adding or removing entries.
 
     Args:
         client: The authenticated ZIA Client instance.
         args: Command arguments dict with keys:
             - url: Comma-separated list of URLs to update.
             - ip: Comma-separated list of IPs to update.
-            - action: One of "ADD_TO_LIST", "REMOVE_FROM_LIST", "OVERWRITE" (required).
+            - action: One of "ADD_TO_LIST" or "REMOVE_FROM_LIST" (required).
 
     Returns:
         A CommandResults object with a success message.
