@@ -351,8 +351,11 @@ class Client(BaseClient):
         if action not in {"ADD_TO_LIST", "REMOVE_FROM_LIST"}:
             raise DemistoException("Invalid denylist action. Use ADD_TO_LIST or REMOVE_FROM_LIST.")
         self.api_request(
-            "PUT", "/cyberThreatProtection/maliciousUrls", params={"action": action},
-            data={"maliciousUrls": urls + ips}, resp_type="response",
+            "PUT",
+            "/cyberThreatProtection/maliciousUrls",
+            params={"action": action},
+            data={"maliciousUrls": urls + ips},
+            resp_type="response",
         )
 
     # ---- Allowlist ----
