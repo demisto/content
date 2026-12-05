@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import datetime, timedelta, timezone, UTC
 from typing import Any
 from unittest.mock import patch
 
@@ -19,6 +20,7 @@ from WorkdaySignOnEventCollector import (
     VENDOR,
     PRODUCT,
     get_api_version,
+    parse_event_time,
     process_and_filter_events,
 )
 
@@ -179,11 +181,11 @@ def test_process_and_filter_events() -> None:
             "Signon_DateTime": "2023-09-04T07:47:57.460-07:00",
         },
     ]
-    from_time: str = "2021-09-01T12:00:00Z"
+    checkpoint_time = parse_event_time("2023-09-04T07:47:57.460-07:00")
     previous_run_pseudo_ids: set[Any] = set()  # Assume no previous checksums for simplicity
 
     # When: Calling the function to test
-    non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(events, from_time, previous_run_pseudo_ids)
+    non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(events, previous_run_pseudo_ids, checkpoint_time)
 
     # Then: Validate the function's output
     assert non_duplicates == events  # Check if the list of non-duplicates is as expected
@@ -725,3 +727,115 @@ def test_get_api_version(params, default, expected):
 
     # Then
     assert result == expected
+
+
+""" XSUP-81269: page size, unsorted results, checkpoint, dedup and timezone """
+
+WORKDAY_TZ = timezone(timedelta(hours=-8))
+CLIENT_PARAMS = {
+    "tenant_name": "TestTenant",
+    "base_url": "https://testurl.com",
+    "credentials": {"identifier": "mock_user", "password": "mock_pass"},
+}
+
+
+def make_events(start: datetime, count: int, step_seconds: float) -> list:
+    """Sign-ons with Signon_DateTime in the Workday tenant timezone (-08:00), like production."""
+    return [
+        {
+            "Signon_DateTime": (start + timedelta(seconds=index * step_seconds))
+            .astimezone(WORKDAY_TZ)
+            .isoformat(timespec="milliseconds"),
+            "User_Name": f"user{index}",
+            "Short_Session_ID": str(index),
+        }
+        for index in range(count)
+    ]
+
+
+class FakeWorkday:
+    """Filters by From/To (inclusive), returns results unsorted, pages by page number, and rejects Count >= 1000."""
+
+    def __init__(self, events: list):
+        self.events = events[1::2][::-1] + events[0::2]  # unsorted
+        self.counts: list = []
+
+    def retrieve_events(self, page: int, count: int, to_time: str, from_time: str) -> tuple:
+        self.counts.append(count)
+        if count >= 1000:
+            raise DemistoException(f"WWS Count, {count}, must be less than 1000")
+        start, end = parse_event_time(from_time), parse_event_time(to_time)
+        matching = [event for event in self.events if start <= parse_event_time(event["Signon_DateTime"]) <= end]
+        page_events = [dict(event) for event in matching[(page - 1) * count : page * count]]
+        return {"Workday_Account_Signon": page_events}, max(1, -(-len(matching) // count))
+
+
+def test_parse_event_time_keeps_the_real_offset() -> None:
+    """
+    Given: A Workday timestamp with a -08:00 offset.
+    When: Parsing it.
+    Then: The offset is kept (the old code replaced it with UTC, shifting the time by 8 hours).
+    """
+    assert parse_event_time("2026-11-17T21:07:26.366-08:00") == datetime(2026, 11, 18, 5, 7, 26, 366000, tzinfo=UTC)
+    assert parse_event_time("2026-11-18T05:07:26Z") == datetime(2026, 11, 18, 5, 7, 26, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("limit", [500, 999, 1500, 2500, 10000])
+def test_fetch_sign_on_logs_uses_the_same_page_size_below_1000(limit: int) -> None:
+    """
+    Given: A window holding 3000 sign-ons, and limits below and above 999 (including the default 10000).
+    When: Calling fetch_sign_on_logs.
+    Then: Every page uses the same Count (below 1000), and no event is returned twice.
+    """
+    fake_workday = FakeWorkday(make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 1))
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events = fetch_sign_on_logs(Client(CLIENT_PARAMS), limit, "2026-11-18T10:00:00Z", "2026-11-18T11:00:00Z")
+
+    assert len(set(fake_workday.counts)) == 1
+    assert max(fake_workday.counts) < 1000
+    assert len(events) == len({event["Short_Session_ID"] for event in events}) == min(limit, 3000)
+
+
+@pytest.mark.parametrize("max_fetch", [999, 2500, 10000])
+@freeze_time("2026-11-18T10:30:00Z")
+def test_fetch_sends_every_event_once_when_results_are_unsorted(max_fetch: int) -> None:
+    """
+    Given: A 30-minute backlog of 3000 sign-ons that Workday returns unsorted, and different max_fetch values.
+    When: Running fetch until it catches up.
+    Then: Every event is sent exactly once, each run sends at most max_fetch events, and the last checkpoint is the
+          newest event.
+    """
+    all_events = make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 0.6)
+    fake_workday = FakeWorkday(all_events)
+    last_run: dict = {"last_fetch_time": "2026-11-18T10:00:00Z"}
+    sent: list = []
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        for _ in range(10):
+            events, last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), max_fetch, last_run)
+            assert len(events) <= max_fetch
+            sent.extend(event["Short_Session_ID"] for event in events)
+
+    assert sorted(sent, key=int) == [event["Short_Session_ID"] for event in all_events]
+    assert last_run["last_fetch_time"] == all_events[-1]["Signon_DateTime"]
+    assert max(fake_workday.counts) < 1000
+
+
+@freeze_time("2026-11-18T10:10:00Z")
+def test_fetch_does_not_resend_events_saved_by_the_previous_version() -> None:
+    """
+    Given: A last run saved by the previous version (checkpoint in -08:00 and the pseudo ID of the event at it).
+    When: Running fetch.
+    Then: The event at the checkpoint is not sent again, and the newer event is.
+    """
+    old_event, new_event = make_events(datetime(2026, 11, 18, 10, 0, 0, 500000, tzinfo=UTC), 2, 300)
+    previous_pseudo_id = generate_pseudo_id({**old_event, "_time": old_event["Signon_DateTime"]})
+    last_run = {"last_fetch_time": old_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
+    fake_workday = FakeWorkday([old_event, new_event])
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 999, last_run)
+
+    assert [event["Short_Session_ID"] for event in events] == [new_event["Short_Session_ID"]]
+    assert next_last_run["last_fetch_time"] == new_event["Signon_DateTime"]
