@@ -1714,7 +1714,7 @@ class TestDenylistResponseShapes:
 def test_malicious_urls_api(mock_client, mocker):
     api = mocker.patch.object(mock_client, "api_request", return_value={"maliciousUrls": ["evil.com"]})
     result = zia_denylist_list_command(mock_client, {})
-    assert "evil.com" in result.readable_output
+    assert _listed(result.readable_output) == ["evil.com"]
     api.assert_called_once_with("GET", "/cyberThreatProtection/maliciousUrls")
 
 
