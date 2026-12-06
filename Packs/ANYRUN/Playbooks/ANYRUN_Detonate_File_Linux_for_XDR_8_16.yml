@@ -1244,7 +1244,6 @@ quiet: true
 adopted: true
 marketplaces:
 - platform
-- marketplacev2
 supportedModules:
 - edr
 - xsiam

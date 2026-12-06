@@ -1915,6 +1915,5 @@ inputs: []
 outputs: []
 dirtyInputs: true
 marketplaces:
-- marketplacev2
 - platform
 fromversion: 8.16.0

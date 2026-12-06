@@ -1942,7 +1942,8 @@ outputSections:
 outputs: []
 tests:
 - No tests (auto formatted)
-marketplaces: ["marketplacev2", "platform"]
+marketplaces:
+- platform
 fromversion: 8.16.0
 supportedModules:
 - cloud

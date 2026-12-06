@@ -918,7 +918,6 @@ tests:
 - No tests (auto formatted)
 fromversion: 8.16.0
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - cloud_runtime_security

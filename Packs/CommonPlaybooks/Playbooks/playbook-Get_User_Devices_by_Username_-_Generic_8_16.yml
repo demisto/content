@@ -2720,7 +2720,6 @@ supportedModules:
 - agentix
 - cloud
 marketplaces:
-- marketplacev2
 - platform
 contentitemexportablefields:
   contentitemfields: {}

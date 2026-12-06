@@ -2,7 +2,6 @@ id: 'Get prevalence for IOCs'
 version: -1
 name: 'Get prevalence for IOCs'
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - cloud

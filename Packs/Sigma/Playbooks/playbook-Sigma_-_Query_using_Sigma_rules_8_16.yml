@@ -1305,7 +1305,6 @@ outputs: []
 tests:
 - No tests (auto formatted)
 marketplaces:
-- marketplacev2
 - platform
 fromversion: 8.16.0
 contentitemexportablefields:

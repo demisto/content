@@ -1986,7 +1986,6 @@ tests:
 - Endpoint Enrichment - Generic v2.1.6.8 - Test
 fromversion: 8.16.0
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - cloud_runtime_security

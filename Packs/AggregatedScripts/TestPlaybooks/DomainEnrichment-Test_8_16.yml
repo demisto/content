@@ -2546,6 +2546,5 @@ sourceplaybookid: 110f76de-5574-4854-853e-8675a01d8eb0
 dirtyInputs: true
 adopted: true
 marketplaces:
-- marketplacev2
 - platform
 fromversion: 8.16.0

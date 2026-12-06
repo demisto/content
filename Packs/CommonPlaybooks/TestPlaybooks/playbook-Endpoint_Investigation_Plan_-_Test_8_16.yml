@@ -1078,4 +1078,3 @@ description: Test Playbook for Endpoint Investigation Plan.
 fromversion: 8.16.0
 marketplaces:
 - platform
-- marketplacev2
