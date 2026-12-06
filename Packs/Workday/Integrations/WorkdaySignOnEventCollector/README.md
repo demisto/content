@@ -5,7 +5,7 @@ This integration was integrated and tested with version v37.0 of Workday Sign On
 
 | **Parameter**                                      | **Description** | **Required** |
 |----------------------------------------------------| --- |--------------|
-| Server URL (e.g., <https://services1.myworkday.com>) | The Workday host only, without any path, for example, `https://wd5-services1.myworkday.com`. Can be obtained from the Workday Web Services Endpoint in the View API Clients report (`https://<host>/ccx/service/<tenant>`). | True         |
+| Server URL (e.g., https://services1.myworkday.com) | The Workday host only, without any path, for example, `https://wd5-services1.myworkday.com`. Can be obtained from the Workday Web Services Endpoint in the View API Clients report (`https://<host>/ccx/service/<tenant>`). | True         |
 | Tenant Name                                        | The name of the Workday Tenant, for example, `acme`. Can be obtained from View API Clients report in Workday application. | True         |
 | API Version                                        | Some tenants may be using different API versions. Check in your Workday tenant to determine the version to use. Default is v40.0. | False        |
 | Username                                           | The integration system user name in the `Username@TenantName` format. | True         |
@@ -45,7 +45,7 @@ Returns sign on events extracted from Workday. This command is used for developi
 
 There is no context output for this command.
 
-## Limitations
+## Known Limitations
 
 - Workday rejects any sign-on request whose start and end times are 24 hours or more apart (error `The range for Signon request criteria must be 0-24 hours`). Older events can still be requested, as long as each request covers less than 24 hours.
   - **Fetch events:** each fetch requests the range from the last fetched sign-on to the current time. If the last fetched sign-on is 23 hours and 55 minutes or more in the past (for example, after the instance was disabled or could not connect for a day), the next fetch starts 23 hours and 55 minutes before the current time. Sign-on events before that time are not fetched, and an info-level log message shows the range that was skipped.

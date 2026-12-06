@@ -22,6 +22,8 @@ from WorkdaySignOnEventCollector import (
     PRODUCT,
     get_api_version,
     get_command_time_range,
+    get_fetch_window,
+    MAX_WINDOW_ATTEMPTS,
     parse_event_time,
     process_and_filter_events,
 )
@@ -807,8 +809,8 @@ def test_fetch_sends_every_event_once_when_results_are_unsorted(max_fetch: int) 
     """
     Given: A 30-minute backlog of 3000 sign-ons that Workday returns unsorted, and different max_fetch values.
     When: Running fetch until it catches up.
-    Then: Every event is sent exactly once, each run sends at most max_fetch events, and the last checkpoint is the
-          newest event.
+    Then: Every event is sent exactly once, each run sends at most max_fetch events, and once caught up (no new events)
+          the checkpoint moves to the window end, the current time.
     """
     all_events = make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 0.6)
     fake_workday = FakeWorkday(all_events)
@@ -822,7 +824,7 @@ def test_fetch_sends_every_event_once_when_results_are_unsorted(max_fetch: int) 
             sent.extend(event["Short_Session_ID"] for event in events)
 
     assert sorted(sent, key=int) == [event["Short_Session_ID"] for event in all_events]
-    assert last_run["last_fetch_time"] == all_events[-1]["Signon_DateTime"]
+    assert last_run["last_fetch_time"] == "2026-11-18T10:30:00Z"
     assert max(fake_workday.counts) < 1000
 
 
@@ -946,3 +948,55 @@ def test_get_command_time_range_rejects_invalid_ranges(args: dict, error: str) -
     """
     with pytest.raises(DemistoException, match=error):
         get_command_time_range(args)
+
+
+""" PR review: relative 24-hour range, checkpoint in quiet periods, bounded window loop """
+
+
+@freeze_time("2026-11-25T13:52:00.750000Z")
+def test_get_command_time_range_rejects_a_relative_24_hour_range() -> None:
+    """
+    Given: relative_from_date="24 hours" while the current time has microseconds.
+    When: Building the request range.
+    Then: The range is rejected. Microseconds are dropped from both ends, so the check sees the exact 24 hours that
+          would be sent to Workday (instead of 23:59:59.x, which passed before and was then rejected by Workday).
+    """
+    with pytest.raises(DemistoException, match="24 hours or more"):
+        get_command_time_range({"relative_from_date": "24 hours"})
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_moves_the_checkpoint_when_only_the_previous_event_comes_back() -> None:
+    """
+    Given: A quiet period: Workday returns only the event at the checkpoint (the window start is inclusive), which the
+           previous run already sent.
+    When: Running fetch.
+    Then: Nothing is sent, and the checkpoint moves to the window end instead of staying on the already-sent event.
+    """
+    (previous_event,) = make_events(datetime(2026, 11, 25, 13, 40, 0, 500000, tzinfo=UTC), 1, 0)
+    previous_pseudo_id = generate_pseudo_id({**previous_event, "_time": previous_event["Signon_DateTime"]})
+    last_run = {"last_fetch_time": previous_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
+    fake_workday = FakeWorkday([previous_event])
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert events == []
+    assert next_last_run["last_fetch_time"] == "2026-11-25T13:52:00Z"
+
+
+def test_get_fetch_window_stops_after_max_attempts() -> None:
+    """
+    Given: A Workday mock that always reports more pages than max_fetch allows.
+    When: Getting the fetch window.
+    Then: The window is shrunk at most MAX_WINDOW_ATTEMPTS times (one request each), and the last window is returned.
+    """
+    client = Client(CLIENT_PARAMS)
+    from_time = datetime(2026, 11, 25, 0, 0, tzinfo=UTC)
+    with patch.object(Client, "retrieve_events", return_value=({"Workday_Account_Signon": []}, 10**9)) as mock_retrieve:
+        to_time, _ = get_fetch_window(
+            client, 1000, from_time.strftime("%Y-%m-%dT%H:%M:%SZ"), from_time, from_time + timedelta(hours=20)
+        )
+
+    assert mock_retrieve.call_count <= MAX_WINDOW_ATTEMPTS
+    assert from_time < to_time < from_time + timedelta(hours=20)

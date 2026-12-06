@@ -17,6 +17,9 @@ PAGE_SIZE = 999
 # Workday rejects Sign On requests whose start and end are 24 hours or more apart ("The range for Signon request criteria
 # must be 0-24 hours"). Older events can still be requested, as long as each request covers less than 24 hours.
 MAX_REQUEST_RANGE = timedelta(hours=23, minutes=55)
+# Upper bound on window-shrinking attempts per fetch (each attempt is one request). The window shrinks every attempt,
+# so this is only a safety net.
+MAX_WINDOW_ATTEMPTS = 20
 DEFAULT_COMMAND_RANGE = timedelta(hours=1)
 VERSION_PATTERN = re.compile(r"^v\d+\.\d+$")
 
@@ -85,8 +88,9 @@ def get_command_time_range(args: dict) -> tuple[str, str]:
     now = datetime.now(tz=timezone.utc).replace(microsecond=0)
     from_arg = args.get("relative_from_date") or args.get("from_date")
     to_arg = None if args.get("relative_from_date") else args.get("to_date")
+    from_arg_name = "relative_from_date" if args.get("relative_from_date") else "from_date"
     to_time = parse_command_time(to_arg, "to_date") or now
-    from_time = parse_command_time(from_arg, "from_date") or to_time - DEFAULT_COMMAND_RANGE
+    from_time = parse_command_time(from_arg, from_arg_name) or to_time - DEFAULT_COMMAND_RANGE
     if from_time >= to_time:
         raise DemistoException(f"from_date ({from_time}) must be earlier than to_date ({to_time}).")
     if to_time - from_time >= timedelta(hours=24):
@@ -98,12 +102,16 @@ def get_command_time_range(args: dict) -> tuple[str, str]:
 
 
 def parse_command_time(value: Optional[str], arg_name: str) -> Optional[datetime]:
-    """Parse a command date argument (absolute or relative) to a UTC datetime. Naive times are treated as UTC."""
+    """
+    Parse a command date argument (absolute or relative) to a UTC datetime. Naive times are treated as UTC.
+    Microseconds are dropped, since requests are sent with second precision and the 24-hour check must see the same range.
+    """
     if not value:
         return None
     parsed = arg_to_datetime(value, arg_name=arg_name, required=True)
     assert parsed is not None  # required=True raises instead of returning None
-    return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    parsed = parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed.replace(microsecond=0)
 
 
 def fletcher16(data: bytes) -> int:
@@ -459,12 +467,12 @@ def get_fetch_window(client: Client, max_fetch: int, from_date: str, from_time: 
         The window end and the response of page 1 for that window.
     """
     max_pages = max(1, max_fetch // PAGE_SIZE)
-    while True:
+    for attempt in range(1, MAX_WINDOW_ATTEMPTS + 1):
         to_date = to_time.strftime(REQUEST_DATE_FORMAT)
         first_page = client.retrieve_events(from_time=from_date, to_time=to_date, page=1, count=PAGE_SIZE)
         total_pages = first_page[1]
         window_seconds = int((to_time - from_time).total_seconds())
-        if total_pages <= max_pages or window_seconds <= 1:
+        if total_pages <= max_pages or window_seconds <= 1 or attempt == MAX_WINDOW_ATTEMPTS:
             return to_time, first_page
         new_window_seconds = max(1, int(window_seconds * max_pages / total_pages * 0.9))
         demisto.debug(
@@ -472,19 +480,24 @@ def get_fetch_window(client: Client, max_fetch: int, from_date: str, from_time: 
             f"Shrinking the window from {window_seconds}s to {new_window_seconds}s."
         )
         to_time = from_time + timedelta(seconds=new_window_seconds)
+    raise DemistoException("Unreachable: the window loop always returns on its last attempt.")  # pragma: no cover
 
 
-def get_next_checkpoint(events: list, from_time: datetime, to_time: datetime, default: str) -> str:
+def get_next_checkpoint(events: list, from_time: datetime, to_time: datetime, default: str, previous_run_pseudo_ids: set) -> str:
     """
-    The checkpoint is the newest event inside the window, whatever order Workday returned the events in.
+    The checkpoint is the newest new event inside the window, whatever order Workday returned the events in.
+    Events already sent by the previous run are ignored: the window start is inclusive, so the event at the previous
+    checkpoint comes back on every run, and counting it would keep the checkpoint from moving in quiet periods.
 
     Returns:
-        The Signon_DateTime of the newest event in [from_time - 1s, to_time], or default if there is none.
+        The Signon_DateTime of the newest new event in [from_time, to_time], or default if there is none.
     """
     events_in_window = [
         event
         for event in events
-        if from_time - timedelta(seconds=TIMEDELTA) <= parse_event_time(event["Signon_DateTime"]) <= to_time
+        if from_time <= parse_event_time(event["Signon_DateTime"]) <= to_time
+        # pseudo IDs are computed with '_time' set, like process_and_filter_events and the saved IDs
+        and generate_pseudo_id({**event, "_time": event["Signon_DateTime"]}) not in previous_run_pseudo_ids
     ]
     if not events_in_window:
         return default
@@ -565,7 +578,7 @@ def fetch_sign_on_events_command(client: Client, max_fetch: int, last_run: dict)
     sign_on_events = fetch_sign_on_logs(client, first_page[1] * PAGE_SIZE, from_date, to_date, first_page=first_page)
     log_events_order(sign_on_events, from_time, to_time)
 
-    checkpoint = get_next_checkpoint(sign_on_events, from_time, to_time, default=to_date)
+    checkpoint = get_next_checkpoint(sign_on_events, from_time, to_time, to_date, previous_run_pseudo_ids)
     non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(
         events=sign_on_events, previous_run_pseudo_ids=previous_run_pseudo_ids, checkpoint_time=parse_event_time(checkpoint)
     )
