@@ -7,7 +7,7 @@ XSIAM collector for Microsoft Defender for Cloud alerts.
 | Microsoft Azure Management URL |  | False |
 | Client ID | Microsoft Defender for Cloud client ID | True |
 | Tenant ID | Microsoft Defender for Cloud Tenant ID | True |
-| Client Secret | Microsoft Defender for Cloud Client Secret | True |
+| Client Secret | Microsoft Defender for Cloud Client Secret. Required unless you authenticate with a Certificate Thumbprint and Private Key. | False |
 | Certificate Thumbprint | Used for certificate authentication. As appears in the "Certificates &amp;amp; secrets" page of the app. | False |
 | Private Key | Used for certificate authentication. The private key of the registered certificate. | False |
 | Subscription ID to use |  | True |
