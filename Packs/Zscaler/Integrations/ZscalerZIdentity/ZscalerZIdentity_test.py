@@ -1791,12 +1791,21 @@ def test_reject_invalid_url_forms(mock_client, mocker, value):
     update.assert_not_called()
 
 
-def test_category_accepts_documented_uri_with_comma(mock_client, mocker):
+def test_category_accepts_url_with_comma(mock_client, mocker):
     update = mocker.patch.object(mock_client, "update_url_category")
     zia_category_update_command(
-        mock_client, {"category_id": "CUSTOM_01", "url": ["https://example.com/foo,bar"], "action": "ADD_TO_LIST"}
+        mock_client, {"category_id": "CUSTOM_01", "url": ["example.com/foo,bar"], "action": "ADD_TO_LIST"}
     )
-    assert update.call_args.kwargs["urls"] == ["https://example.com/foo,bar"]
+    assert update.call_args.kwargs["urls"] == ["example.com/foo,bar"]
+
+
+def test_category_rejects_protocol(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_category_update_command(
+            mock_client, {"category_id": "CUSTOM_01", "url": ["https://example.com/foo,bar"], "action": "ADD_TO_LIST"}
+        )
+    update.assert_not_called()
 
 
 def test_denylist_rejects_protocol(mock_client, mocker):

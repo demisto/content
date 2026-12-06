@@ -54,14 +54,13 @@ def _validate_zia_urls(urls: list[str], *, category: bool = False) -> None:
         url = value if category else value.split("//", 1)[0]
         if not url.isascii():
             raise DemistoException("Invalid URL: use ASCII characters only.")
-        if not category and value.lower().startswith(("http://", "https://")):
+        if value.lower().startswith(("http://", "https://")):
             raise DemistoException("Invalid URL: omit the protocol.")
-        url_without_scheme = re.sub(r"^https?://", "", url) if category else url
-        if url_without_scheme.removeprefix(".").startswith("*"):
+        if url.removeprefix(".").startswith("*"):
             raise DemistoException("Invalid URL: omit the leading asterisk.")
         if category and len(url) > 1024:
             raise DemistoException("Invalid URL: category entries must not exceed 1024 characters.")
-        host = url_without_scheme.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].removeprefix(".")
+        host = url.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].removeprefix(".")
         labels = host.split(".")
         if len(labels) < 2 or any(not label or label == "_" for label in labels):
             raise DemistoException("Invalid URL: use a host and domain; '_' alone is not a subdomain.")
