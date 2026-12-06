@@ -1,6 +1,17 @@
 {
-    "associatedToAll": true,
-    "associatedTypes": [],
+    "associatedToAll": false,
+    "associatedTypes": [
+        "IP",
+        "IPv6",
+        "CIDR",
+        "IPv6CIDR",
+        "URL",
+        "Domain",
+        "DomainGlob",
+        "Email",
+        "File",
+        "Cryptocurrency Address"
+    ],
     "caseInsensitive": true,
     "cliName": "threatmonstatus",
     "closeForm": false,

@@ -155,8 +155,8 @@ def test_classify_observable(path, prop, value, expected_type, expected_value, e
     "value, expected_type, expected_value, extra",
     [
         # Real values that ThreatMon publishes as domain-name observables.
-        ("1.180.161.186:5000", FeedIndicatorType.IP, "1.180.161.186", {"port": "5000"}),
-        ("1.180.161.186", FeedIndicatorType.IP, "1.180.161.186", {}),
+        ("192.0.2.186:5000", FeedIndicatorType.IP, "192.0.2.186", {"port": "5000"}),
+        ("192.0.2.186", FeedIndicatorType.IP, "192.0.2.186", {}),
         ("[2001:db8::1]:443", FeedIndicatorType.IPv6, "2001:db8::1", {}),
         ("2001:db8::1", FeedIndicatorType.IPv6, "2001:db8::1", {}),
         ("wss://cdnlivechatinc.com/ws", FeedIndicatorType.URL, "wss://cdnlivechatinc.com/ws", {}),
@@ -222,14 +222,14 @@ def test_parse_stix_indicator_multiple_comparisons_and_escaped_quote():
 @pytest.mark.parametrize(
     "pattern, port, expected",
     [
-        ("ipv4-addr:value = '45.147.99.158'", 8080, "8080"),
-        ("ipv4-addr:value = '45.147.99.158'", "443", "443"),
-        ("ipv4-addr:value = '45.147.99.158'", 0, None),
-        ("ipv4-addr:value = '45.147.99.158'", 70000, None),
-        ("ipv4-addr:value = '45.147.99.158'", "abc", None),
-        ("ipv4-addr:value = '45.147.99.158'", True, None),
-        ("ipv4-addr:value = '45.147.99.158:9090'", 8080, "9090"),
-        ("domain-name:value = '45.147.99.158:9090'", None, "9090"),
+        ("ipv4-addr:value = '203.0.113.158'", 8080, "8080"),
+        ("ipv4-addr:value = '203.0.113.158'", "443", "443"),
+        ("ipv4-addr:value = '203.0.113.158'", 0, None),
+        ("ipv4-addr:value = '203.0.113.158'", 70000, None),
+        ("ipv4-addr:value = '203.0.113.158'", "abc", None),
+        ("ipv4-addr:value = '203.0.113.158'", True, None),
+        ("ipv4-addr:value = '203.0.113.158:9090'", 8080, "9090"),
+        ("domain-name:value = '203.0.113.158:9090'", None, "9090"),
     ],
 )
 def test_parse_stix_indicator_reads_threatmon_port(pattern, port, expected):
@@ -238,7 +238,7 @@ def test_parse_stix_indicator_reads_threatmon_port(pattern, port, expected):
         obj["x_threatmon_port"] = port
     indicator = feed.parse_stix_indicator(obj, "IP Address Indicators with Ports", ["ThreatMon"], None, 3)[0][0]
     assert indicator["type"] == FeedIndicatorType.IP
-    assert indicator["value"] == "45.147.99.158"
+    assert indicator["value"] == "203.0.113.158"
     assert indicator["fields"].get("port") == expected
 
 
@@ -269,7 +269,7 @@ THREATMON_DETAILS = {
     "x_threatmon_geo_location": "JP",
     "x_threatmon_isp": "Eons Data Communications Limited",
     "x_threatmon_last_seen": "2026-11-16T05:12:08.715618+00:00",
-    "x_threatmon_resolved_ips": ["104.18.21.135", "2606:4700::6812:1487"],
+    "x_threatmon_resolved_ips": ["198.51.100.135", "2001:db8::1487"],
     "x_threatmon_score": 100,
     "x_threatmon_severity": "critical",
     "x_threatmon_source": ["ThreatMon ThreatActor", "ThreatFox"],
@@ -283,7 +283,7 @@ def test_parse_stix_indicator_maps_threatmon_details_to_fields():
     When: Parsing it.
     Then: The details are set in the ThreatMon and the standard indicator fields, and in the description.
     """
-    obj = {**stix("ipv4-addr:value = '23.128.228.6'", NOW), **THREATMON_DETAILS}
+    obj = {**stix("ipv4-addr:value = '203.0.113.6'", NOW), **THREATMON_DETAILS}
     fields = feed.parse_stix_indicator(obj, "IP Address Indicators", ["ThreatMon"], None, 3)[0][0]["fields"]
 
     assert fields["threatmonscore"] == 100
@@ -305,7 +305,7 @@ def test_parse_stix_indicator_maps_threatmon_details_to_fields():
         "Categories: Botnet/Malware",
         "ISP: Eons Data Communications Limited",
         "Country: JP",
-        "Resolved IPs: 104.18.21.135, 2606:4700::6812:1487",
+        "Resolved IPs: 198.51.100.135, 2001:db8::1487",
         "Last Seen: 2026-11-16T05:12:08.715618Z",
         f"Created: {obj['created']}",
     ):
@@ -733,7 +733,7 @@ def test_get_indicators_command(context):
 
 def test_get_indicators_command_shows_threatmon_details(context):
     server = FakeTaxiiServer(page_size=10)
-    server.add(IPS, {**stix("ipv4-addr:value = '23.128.228.6'", NOW), **THREATMON_DETAILS})
+    server.add(IPS, {**stix("ipv4-addr:value = '203.0.113.6'", NOW), **THREATMON_DETAILS})
 
     params = {"severity_reputation": "true", "feedReputation": "Suspicious"}
     result = feed.get_indicators_command(server, params, {"collection": "IP Address Indicators"})
@@ -741,7 +741,7 @@ def test_get_indicators_command_shows_threatmon_details(context):
     header = result.readable_output.splitlines()[1]
     for column in ("ThreatMon Score", "Severity", "Confidence", "Status", "Reported By", "Category", "Last Seen By Source"):
         assert column in header
-    assert "| 23.128.228.6 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor, ThreatFox |" in (
+    assert "| 203.0.113.6 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor, ThreatFox |" in (
         result.readable_output
     )
 

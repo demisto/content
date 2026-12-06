@@ -99,9 +99,9 @@ There is no context output for this command.
 >
 >|Value|Type|Score|ThreatMon Score|Severity|Confidence|Status|Reported By|Category|Tags|First Seen By Source|Last Seen By Source|
 >|---|---|---|---|---|---|---|---|---|---|---|---|
->| 164.132.115.9 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.126653Z |
->| 85.8.181.218 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.267197Z |
->| 193.142.58.127 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.292154Z |
+>| 192.0.2.10 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.126653Z |
+>| 198.51.100.20 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.267197Z |
+>| 203.0.113.30 | IP | 3 | 100 | Critical | Validated | Active | ThreatMon ThreatActor | Botnet/Malware | Turla, Malware, Wraith, Waterbug, Group 88, Snake, Venomous Bear, ThreatMon | 2026-11-16T08:11:31.841115Z | 2026-11-16T07:00:08.292154Z |
 
 ### threatmon-get-fetch-state
 
