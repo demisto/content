@@ -1,0 +1,21 @@
+{
+    "name": "Fastly Log Explorer",
+    "description": "Use this pack to collect sampled Fastly Log Explorer request logs into Cortex XSIAM for security monitoring, investigation, analytics, and detection.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "created": "2026-12-02T09:43:32Z",
+    "categories": [
+        "Analytics & SIEM"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "Fastly"
+    ],
+    "marketplaces": [
+        "marketplacev2",
+        "platform"
+    ]
+}
