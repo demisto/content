@@ -23003,7 +23003,9 @@ def test_cspm_remediation_allowed_permissions_are_used_by_commands():
     [
         ("aws-s3-bucket-versioning-put", True),
         ("aws-s3-public-access-block-quick-action", True),
-        ("aws-iam-account-password-policy-update", False),
+        ("aws-iam-account-password-policy-update", True),
+        ("aws-iam-account-password-policy-get", True),
+        ("aws-iam-login-profile-delete", False),
         ("aws-s3-bucket-delete", False),
         ("aws-ec2-instances-run", False),
     ],

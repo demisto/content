@@ -11984,6 +11984,7 @@ CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "kms:EnableKeyRotation",
         "cloudtrail:StartLogging",
         "iam:UpdateAccountPasswordPolicy",
+        "iam:GetAccountPasswordPolicy",
         "s3:PutBucketAcl",
         "s3:PutBucketLogging",
         "ec2:RevokeSecurityGroupIngress",
