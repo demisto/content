@@ -10,7 +10,12 @@ import traceback
 import hashlib
 
 from mcp.client.auth.exceptions import OAuthFlowError
-from mcp.client.auth.utils import validate_authorization_response_iss, validate_metadata_issuer
+from mcp.client.auth.utils import (
+    extract_resource_metadata_from_www_auth,
+    issuers_match,
+    validate_authorization_response_iss,
+    validate_metadata_issuer,
+)
 
 # Aliased: this module defines its own `Client`, which orchestrates authentication on top of
 # the SDK's MCP client.
@@ -372,7 +377,6 @@ def get_client_metadata(redirect_uri: str) -> dict[str, Any]:
         "client_uri": demisto.demistoUrls().get("server", ""),
         "software_id": SOFTWARE_ID,
         "software_version": SOFTWARE_VERSION,
-        "scope": "",
         "logo_uri": LOGO_URI,
     }
 
@@ -418,34 +422,85 @@ class OAuthHandler:
             demisto.debug(f"Closing OAuth session for {self.command_prefix}")
             await self.session.aclose()
 
+    async def _fetch_json(self, url: str) -> dict[str, Any] | None:
+        """Returns the JSON object of a successful discovery GET, or None on any failure or non-object body."""
+        try:
+            response = await self.session.get(url, headers=OAUTH_DISCOVERY_HEADERS)
+            if not response.is_success:
+                demisto.debug(f"OAuth discovery request to {url} was unsuccessful")
+                return None
+            data = response.json()
+            if isinstance(data, dict):
+                return data
+            demisto.debug(f"OAuth discovery response from {url} is not a JSON object")
+        except Exception as error:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"OAuth discovery request to {url} failed: {error}")
+        return None
+
+    async def _discover_resource_metadata_url_from_challenge(self) -> str | None:
+        """
+        Sends an unauthenticated request to the MCP server and returns the `resource_metadata` URL from
+        the `WWW-Authenticate` header of its 401 response (RFC 9728 section 5.1), if any.
+        """
+        try:
+            response = await self.session.post(
+                self.base_url,
+                json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                headers={**APPLICATION_JSON_HEADERS, "Accept": "application/json, text/event-stream"},
+            )
+        except Exception as error:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Unauthenticated request to {self.base_url} failed: {error}")
+            return None
+
+        resource_metadata_url = extract_resource_metadata_from_www_auth(response)
+        if resource_metadata_url and urlparse(resource_metadata_url).scheme in ("http", "https"):
+            return resource_metadata_url
+        return None
+
     async def _discover_oauth_protected_resource_metadata(self) -> str:
         """
-        Enhanced metadata discovery for OAuth protected resources.
+        Metadata discovery for OAuth protected resources (RFC 9728).
+        Tries, in order, the URL from the server's `WWW-Authenticate` challenge, the path-aware
+        well-known URL and the origin-level well-known URL.
         Returns the authorization server URL.
         """
         origin_base_url = url_origin_join(self.base_url)
-        authorization_servers = origin_base_url
-        error_message = (
-            f"Error discovering OAuth protected resource metadata for {origin_base_url}, falling back to default base URL"
-        )
-        try:
-            response = await self.session.get(
-                f"{origin_base_url}/.well-known/oauth-protected-resource", headers=OAUTH_DISCOVERY_HEADERS
-            )
-            if response.is_success:
-                metadata = response.json()
-                authorization_servers = (
-                    metadata.get("authorization_servers")[0] if metadata.get("authorization_servers") else origin_base_url
-                )
-            else:
-                demisto.debug(error_message)
-        except Exception:
-            demisto.debug(error_message)
+        resource_path = urlparse(self.base_url).path.rstrip("/")
+        well_known = f"{origin_base_url}/.well-known/oauth-protected-resource"
+        urls = [f"{well_known}{resource_path}", well_known] if resource_path else [well_known]
+        if challenge_url := await self._discover_resource_metadata_url_from_challenge():
+            urls.insert(0, challenge_url)
+        urls = list(dict.fromkeys(urls))
 
-        return authorization_servers
+        for url in urls:
+            metadata = await self._fetch_json(url)
+            authorization_servers = metadata.get("authorization_servers") if metadata else None
+            if isinstance(authorization_servers, list) and authorization_servers and isinstance(authorization_servers[0], str):
+                return authorization_servers[0]
+
+        demisto.debug(
+            f"Error discovering OAuth protected resource metadata for {self.base_url}, falling back to default base URL"
+        )
+        return origin_base_url
+
+    @staticmethod
+    def _authorization_server_metadata_urls(base_url: str) -> list[str]:
+        """Builds the RFC 8414 / OpenID Connect discovery URLs for an issuer, with and without an issuer path."""
+        origin = url_origin_join(base_url)
+        issuer_path = urlparse(base_url).path.rstrip("/")
+        urls = [
+            f"{origin}/.well-known/oauth-authorization-server{issuer_path}",
+            f"{origin}/.well-known/openid-configuration{issuer_path}",
+        ]
+        if issuer_path:
+            urls.append(f"{origin}{issuer_path}/.well-known/oauth-authorization-server")
+            urls.append(f"{origin}{issuer_path}/.well-known/openid-configuration")
+        return urls
 
     async def _discover_oauth_metadata(self, base_url: str) -> dict[str, Any]:
-        """Discovers OAuth metadata from a given base URL."""
+        """Discovers OAuth metadata from a given authorization server URL (issuer)."""
         metadata = {
             "registration_endpoint": url_origin_join(base_url, "register"),
             "token_endpoint": url_origin_join(base_url, "token"),
@@ -454,22 +509,15 @@ class OAuthHandler:
             "grant_types_supported": ["authorization_code", "refresh_token"],
             "authorization_endpoint": url_origin_join(base_url, "oauth2/authorize"),
         }
-        error_message = f"Error discovering OAuth metadata for {base_url}, using default metadata."
-        # RFC 8414 section 3.1: insert the well-known segment before the issuer path, then fall back to the legacy form.
-        issuer_path = urlparse(base_url).path.rstrip("/")
-        candidates = [url_origin_join(base_url, f".well-known/oauth-authorization-server{issuer_path}")]
-        legacy = f"{base_url.rstrip('/')}/.well-known/oauth-authorization-server"
-        if legacy not in candidates:
-            candidates.append(legacy)
-        for discovery_url in candidates:
-            try:
-                response = await self.session.get(discovery_url, headers=OAUTH_DISCOVERY_HEADERS)
-                if response.is_success:
-                    metadata.update(response.json())
-                    break
-                demisto.debug(f"{error_message} ({discovery_url} returned {response.status_code})")
-            except Exception:
-                demisto.debug(f"{error_message} ({discovery_url})")
+        for url in self._authorization_server_metadata_urls(base_url):
+            discovered = await self._fetch_json(url)
+            if discovered and discovered.get("issuer"):
+                metadata.update(discovered)
+                break
+            if discovered:
+                demisto.debug(f"OAuth discovery response from {url} has no issuer, so it is not authorization server metadata")
+        else:
+            demisto.debug(f"Error discovering OAuth metadata for {base_url}, using default metadata.")
 
         # Anchor the issuer to the URL it was discovered from (RFC 8414 section 3.3 / SEP-2468).
         # Without this, the later `iss` check would compare a server's self-declaration against
@@ -480,8 +528,10 @@ class OAuthHandler:
         # `iss` check then relies on whether the server advertised support, rather than on an
         # issuer value we invented.
         if parsed_metadata := build_oauth_metadata(metadata):
+            # The SDK compares the issuer as a plain string; only a root issuer is allowed to differ by its trailing slash.
+            expected_issuer = str(parsed_metadata.issuer) if issuers_match(str(parsed_metadata.issuer), base_url) else base_url
             try:
-                validate_metadata_issuer(parsed_metadata, base_url.rstrip("/"))
+                validate_metadata_issuer(parsed_metadata, expected_issuer)
             except OAuthFlowError as error:
                 raise DemistoException(
                     f"OAuth authorization server metadata is inconsistent: {error}. RFC 8414 requires the "
