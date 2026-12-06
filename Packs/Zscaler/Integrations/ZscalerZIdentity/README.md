@@ -70,8 +70,8 @@ Updates the list of URLs in the denylist.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | url | A comma-separated list of URLs to update the denylist. For example, snapchat.com,facebook.com. | Optional |
-| ip | Deprecated. The Zscaler blacklistUrls field only supports URLs. Use the url argument instead. | Optional |
-| action | The action applied to the denylist. Possible values are: ADD_TO_LIST, REMOVE_FROM_LIST, OVERWRITE. | Required |
+| ip | Deprecated. The Zscaler maliciousUrls field only supports URLs. Use the url argument instead. | Optional |
+| action | The action applied to the denylist. Possible values are: ADD_TO_LIST, REMOVE_FROM_LIST. | Required |
 
 #### Context Output
 

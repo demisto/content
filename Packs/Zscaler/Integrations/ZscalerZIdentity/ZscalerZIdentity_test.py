@@ -1709,3 +1709,30 @@ class TestDenylistResponseShapes:
         _patch_api(mocker, mock_client, {"blacklistUrlsDetailsList": "abc", "blacklistUrls": ["fallback.com"]})
         out = zia_denylist_list_command(mock_client, {}).readable_output
         assert _listed(out) == ["fallback.com"]
+
+
+def test_malicious_urls_api(mock_client, mocker):
+    api = mocker.patch.object(mock_client, "api_request", return_value={"maliciousUrls": ["evil.com"]})
+    result = zia_denylist_list_command(mock_client, {})
+    assert _listed(result.readable_output) == ["evil.com"]
+    api.assert_called_once_with("GET", "/cyberThreatProtection/maliciousUrls")
+
+
+@pytest.mark.parametrize("action", ["ADD_TO_LIST", "REMOVE_FROM_LIST"])
+def test_malicious_urls_update_api(mock_client, mocker, action):
+    api = mocker.patch.object(mock_client, "api_request")
+    zia_denylist_update_command(mock_client, {"url": "evil.com", "action": action})
+    api.assert_called_once_with(
+        "PUT",
+        "/cyberThreatProtection/maliciousUrls",
+        params={"action": action},
+        data={"maliciousUrls": ["evil.com"]},
+        resp_type="response",
+    )
+
+
+def test_denylist_overwrite_rejected(mock_client, mocker):
+    api = mocker.patch.object(mock_client, "api_request")
+    with pytest.raises(DemistoException, match="action"):
+        zia_denylist_update_command(mock_client, {"url": "evil.com", "action": "OVERWRITE"})
+    api.assert_not_called()
