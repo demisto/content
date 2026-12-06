@@ -30,10 +30,14 @@ Endpoints:
     DFI             https://tip.kaspersky.com/Help/api/apis/tip-investigation-api
 """
 
+import demistomock as demisto  # noqa: F401
+from CommonServerPython import *  # noqa: F401
+
 import json
 import time
 import traceback
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
+
 import dateparser
 
 # --- Threat Lookup configuration -------------------------------------------
@@ -46,6 +50,14 @@ HASH_SECTIONS = "Zone,FileGeneralInfo,DetectionsInfo,FileNames,FilePaths,Exploit
 IP_SECTIONS = "Zone,IpGeneralInfo,IpWhoIs,IpDnsResolutions,HostedUrls,IpSpamInfo,IpPhishingInfo,DataFeeds"
 DOMAIN_SECTIONS = "Zone,DomainGeneralInfo,DomainWhoIsInfo,DomainDnsResolutions,Subdomains,UrlReferrals,DataFeeds"
 URL_SECTIONS = "Zone,UrlGeneralInfo,UrlDomainWhoIs,UrlReferrals,UrlPhishingInfo,UrlSpamInfo,DataFeeds"
+
+FILE_CONTEXT_KEY = (
+    "KasperskyTIP.File(val.SHA256 && val.SHA256 == obj.SHA256 || val.MD5 && val.MD5 == obj.MD5"
+    " || val.SHA1 && val.SHA1 == obj.SHA1)"
+)
+
+# HTTP codes the Threat Lookup API returns that are handled explicitly in Client.lookup.
+LOOKUP_OK_CODES = (200, 402, 404, 451)
 
 # Kaspersky Zone colour -> DBotScore. Grey = "not trusted"/suspicious.
 ZONE_DBOT_MAP = {
@@ -66,6 +78,7 @@ VERDICT = {
 # --- DFI configuration -----------------------------------------------------
 
 DEFAULT_FIRST_FETCH_DAYS = 7
+DEFAULT_MAX_FETCH = 200
 THREATS_ENDPOINT = "/dfi/threats/get_list"
 
 # camelCase (API) -> human-readable category names.
@@ -102,15 +115,14 @@ SEVERITY_MAP = {
 # CLIENT
 # === === === === === === === === === === === === === === ===
 
+
 class Client(BaseClient):
-    def __init__(self, base_url: str, api_token: str, verify: bool = True,
-                 proxy: bool = False, timeout: int = 60):
+    def __init__(self, base_url: str, api_token: str, verify: bool = True, proxy: bool = False, timeout: int = 60):
         headers = {
             "Authorization": f"Bearer {api_token}",
             "Accept": "application/json",
         }
-        super().__init__(base_url=base_url, verify=verify, proxy=proxy,
-                         headers=headers, timeout=timeout)
+        super().__init__(base_url=base_url, verify=verify, proxy=proxy, headers=headers, timeout=timeout)
 
     # -- Threat Lookup ------------------------------------------------------
 
@@ -120,30 +132,27 @@ class Client(BaseClient):
         A 404 (Kaspersky has no data for the object) is a normal "unknown"
         result, not an error. Every other non-2xx is raised.
         """
-        params: Dict[str, Any] = {"count": count}
+        params: dict[str, Any] = {"count": count}
         if sections:
             params["sections"] = sections
-        resp = self._http_request("GET", endpoint, params=params, resp_type="response")
+        # Without ok_codes, BaseClient raises on any non-2xx before the checks below run.
+        resp = self._http_request("GET", endpoint, params=params, resp_type="response", ok_codes=LOOKUP_OK_CODES)
         if resp.status_code == 404:
             return {}
         if resp.status_code == 451:
             raise DemistoException(
-                "Kaspersky TIP: Terms and Conditions not accepted. Accept them at "
-                "https://tip.kaspersky.com before using the API."
+                "Kaspersky TIP: Terms and Conditions not accepted. Accept them at https://tip.kaspersky.com before using the API."
             )
         if resp.status_code == 402:
             raise DemistoException("Kaspersky TIP: license expired (Payment Required).")
-        if resp.status_code >= 500:
-            raise DemistoException(f"Kaspersky TIP: server error ({resp.status_code}).")
         try:
             return resp.json()
-        except ValueError:
-            raise DemistoException(f"Kaspersky TIP: non-JSON response: {resp.text[:500]}")
+        except ValueError as e:
+            raise DemistoException(f"Kaspersky TIP: non-JSON response: {resp.text[:500]}") from e
 
     # -- DFI ----------------------------------------------------------------
 
-    def get_threats(self, date_start: Optional[int] = None,
-                    date_end: Optional[int] = None) -> List[Dict[str, Any]]:
+    def get_threats(self, date_start: int | None = None, date_end: int | None = None) -> list[dict[str, Any]]:
         """Fetch DFI threat notifications, optionally date-bounded.
 
         Returns a list of notification dicts. Handles the bare-array response
@@ -156,7 +165,7 @@ class Client(BaseClient):
         as a safety net so an over-broad API response never leaks out-of-window
         threats.
         """
-        body: Dict[str, Any] = {}
+        body: dict[str, Any] = {}
         if date_start is not None:
             body["date_start"] = int(date_start)
         if date_end is not None:
@@ -180,6 +189,7 @@ class Client(BaseClient):
                     return pubs
         return []
 
+
 def _build_client() -> Client:
     params = demisto.params()
     base_url = params.get("base_url", "").rstrip("/") + "/api"
@@ -197,7 +207,8 @@ def _build_client() -> Client:
 # SCORING HELPERS (Threat Lookup)
 # === === === === === === === === === === === === === === ===
 
-def zone_to_dbot_score(zone: Optional[str], threat_score: Optional[int] = None) -> Tuple[int, str]:
+
+def zone_to_dbot_score(zone: str | None, threat_score: int | None = None) -> tuple[int, str]:
     """Kaspersky Zone colour -> (dbot_score, verdict). ThreatScore is a fallback."""
     key = (zone or "").capitalize()
     if key in ZONE_DBOT_MAP:
@@ -211,8 +222,7 @@ def zone_to_dbot_score(zone: Optional[str], threat_score: Optional[int] = None) 
     return Common.DBotScore.NONE, "Unknown"
 
 
-def _dbot(entity: str, entity_type: str, score: int, verdict: str,
-          reliability: Optional[str]) -> Common.DBotScore:
+def _dbot(entity: str, entity_type: str, score: int, verdict: str, reliability: str | None) -> Common.DBotScore:
     return Common.DBotScore(
         indicator=entity,
         indicator_type=entity_type,
@@ -227,7 +237,8 @@ def _dbot(entity: str, entity_type: str, score: int, verdict: str,
 # ENRICHMENT
 # === === === === === === === === === === === === === === ===
 
-def enrich_file(client: Client, hash_value: str, reliability: Optional[str]) -> Tuple[dict, dict, Common.Indicator]:
+
+def enrich_file(client: Client, hash_value: str, reliability: str | None) -> tuple[dict, dict, Common.Indicator]:
     data = client.lookup(f"/hash/{hash_value}", HASH_SECTIONS)
     zone = data.get("Zone")
     gen = data.get("FileGeneralInfo") or {}
@@ -239,11 +250,13 @@ def enrich_file(client: Client, hash_value: str, reliability: Optional[str]) -> 
         name = d.get("DetectionName")
         if name and name not in seen:
             seen.add(name)
-            detections.append({
-                "DetectionName": name,
-                "Zone": d.get("Zone"),
-                "LastDetectDate": d.get("LastDetectDate"),
-            })
+            detections.append(
+                {
+                    "DetectionName": name,
+                    "Zone": d.get("Zone"),
+                    "LastDetectDate": d.get("LastDetectDate"),
+                }
+            )
     detection_name = detections[0]["DetectionName"] if detections else None
 
     md5 = gen.get("Md5")
@@ -251,7 +264,7 @@ def enrich_file(client: Client, hash_value: str, reliability: Optional[str]) -> 
     sha256 = gen.get("Sha256")
     dbot = _dbot(hash_value, DBotScoreType.FILE, score, verdict, reliability)
 
-    kwargs: Dict[str, Any] = {}
+    kwargs: dict[str, Any] = {}
     if md5:
         kwargs["md5"] = md5
     if sha1:
@@ -263,7 +276,7 @@ def enrich_file(client: Client, hash_value: str, reliability: Optional[str]) -> 
     file_obj = Common.File(dbot_score=dbot, **kwargs)
 
     outputs = {
-        "KasperskyTIP.File(val.SHA256 && val.SHA256 == obj.SHA256 || val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1)": {
+        FILE_CONTEXT_KEY: {
             "SHA256": sha256 or hash_value,
             "MD5": md5,
             "SHA1": sha1,
@@ -284,7 +297,7 @@ def enrich_file(client: Client, hash_value: str, reliability: Optional[str]) -> 
     return data, outputs, file_obj
 
 
-def enrich_ip(client: Client, ip_value: str, reliability: Optional[str]) -> Tuple[dict, dict, Common.Indicator]:
+def enrich_ip(client: Client, ip_value: str, reliability: str | None) -> tuple[dict, dict, Common.Indicator]:
     data = client.lookup(f"/ip/{ip_value}", IP_SECTIONS)
     zone = data.get("Zone")
     gen = data.get("IpGeneralInfo") or {}
@@ -312,7 +325,7 @@ def enrich_ip(client: Client, ip_value: str, reliability: Optional[str]) -> Tupl
     return data, outputs, ip_obj
 
 
-def enrich_domain(client: Client, domain_value: str, reliability: Optional[str]) -> Tuple[dict, dict, Common.Indicator]:
+def enrich_domain(client: Client, domain_value: str, reliability: str | None) -> tuple[dict, dict, Common.Indicator]:
     data = client.lookup(f"/domain/{domain_value}", DOMAIN_SECTIONS)
     zone = data.get("Zone")
     gen = data.get("DomainGeneralInfo") or {}
@@ -337,7 +350,7 @@ def enrich_domain(client: Client, domain_value: str, reliability: Optional[str])
     return data, outputs, domain_obj
 
 
-def enrich_url(client: Client, url_value: str, reliability: Optional[str]) -> Tuple[dict, dict, Common.Indicator]:
+def enrich_url(client: Client, url_value: str, reliability: str | None) -> tuple[dict, dict, Common.Indicator]:
     data = client.lookup(f"/url/{url_value}", URL_SECTIONS)
     zone = data.get("Zone")
     gen = data.get("UrlGeneralInfo") or {}
@@ -365,67 +378,80 @@ def enrich_url(client: Client, url_value: str, reliability: Optional[str]) -> Tu
 # COMMANDS (Threat Lookup)
 # === === === === === === === === === === === === === === ===
 
-def file_reputation_command(client: Client, args: Dict[str, Any],
-                            reliability: Optional[str]) -> CommandResults:
-    value = args["file"]
-    _, outputs, indicator = enrich_file(client, value, reliability)
-    f = outputs["KasperskyTIP.File(val.SHA256 && val.SHA256 == obj.SHA256 || val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1)"]
-    return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - File: {value}",
-                                        {"Zone": f.get("Zone"), "Verdict": f.get("Verdict"),
-                                         "SHA256": f.get("SHA256"), "MD5": f.get("MD5"),
-                                         "SHA1": f.get("SHA1"), "DetectionName": f.get("DetectionName")}),
-        outputs=outputs,
-        indicator=indicator,
-    )
+
+def file_reputation_command(client: Client, args: dict[str, Any], reliability: str | None) -> list[CommandResults]:
+    results = []
+    for value in argToList(args.get("file")):
+        _, outputs, indicator = enrich_file(client, value, reliability)
+        file_context = outputs[FILE_CONTEXT_KEY]
+        readable = {key: file_context.get(key) for key in ("Zone", "Verdict", "SHA256", "MD5", "SHA1", "DetectionName")}
+        results.append(
+            CommandResults(
+                readable_output=tableToMarkdown(f"Kaspersky TIP - File: {value}", readable),
+                outputs=outputs,
+                indicator=indicator,
+            )
+        )
+    return results
 
 
-def ip_reputation_command(client: Client, args: Dict[str, Any],
-                          reliability: Optional[str]) -> CommandResults:
-    value = args["ip"]
-    _, outputs, indicator = enrich_ip(client, value, reliability)
-    i = outputs["KasperskyTIP.IP(val.IP == obj.IP)"]
-    return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - IP: {value}",
-                                        {"Zone": i.get("Zone"), "Verdict": i.get("Verdict"),
-                                         "ThreatScore": i.get("ThreatScore"), "Country": i.get("CountryCode")}),
-        outputs=outputs,
-        indicator=indicator,
-    )
+def ip_reputation_command(client: Client, args: dict[str, Any], reliability: str | None) -> list[CommandResults]:
+    results = []
+    for value in argToList(args.get("ip")):
+        _, outputs, indicator = enrich_ip(client, value, reliability)
+        ip_context = outputs["KasperskyTIP.IP(val.IP == obj.IP)"]
+        readable = {
+            "Zone": ip_context.get("Zone"),
+            "Verdict": ip_context.get("Verdict"),
+            "ThreatScore": ip_context.get("ThreatScore"),
+            "Country": ip_context.get("CountryCode"),
+        }
+        results.append(
+            CommandResults(
+                readable_output=tableToMarkdown(f"Kaspersky TIP - IP: {value}", readable),
+                outputs=outputs,
+                indicator=indicator,
+            )
+        )
+    return results
 
 
-def domain_reputation_command(client: Client, args: Dict[str, Any],
-                              reliability: Optional[str]) -> CommandResults:
-    value = args["domain"]
-    _, outputs, indicator = enrich_domain(client, value, reliability)
-    d = outputs["KasperskyTIP.Domain(val.Domain == obj.Domain)"]
-    return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - Domain: {value}",
-                                        {"Zone": d.get("Zone"), "Verdict": d.get("Verdict"),
-                                         "IPv4Count": d.get("IPv4Count")}),
-        outputs=outputs,
-        indicator=indicator,
-    )
+def domain_reputation_command(client: Client, args: dict[str, Any], reliability: str | None) -> list[CommandResults]:
+    results = []
+    for value in argToList(args.get("domain")):
+        _, outputs, indicator = enrich_domain(client, value, reliability)
+        domain_context = outputs["KasperskyTIP.Domain(val.Domain == obj.Domain)"]
+        readable = {key: domain_context.get(key) for key in ("Zone", "Verdict", "IPv4Count")}
+        results.append(
+            CommandResults(
+                readable_output=tableToMarkdown(f"Kaspersky TIP - Domain: {value}", readable),
+                outputs=outputs,
+                indicator=indicator,
+            )
+        )
+    return results
 
 
-def url_reputation_command(client: Client, args: Dict[str, Any],
-                           reliability: Optional[str]) -> CommandResults:
-    value = args["url"]
-    _, outputs, indicator = enrich_url(client, value, reliability)
-    u = outputs["KasperskyTIP.URL(val.URL == obj.URL)"]
-    return CommandResults(
-        readable_output=tableToMarkdown(f"Kaspersky TIP - URL: {value}",
-                                        {"Zone": u.get("Zone"), "Verdict": u.get("Verdict")}),
-        outputs=outputs,
-        indicator=indicator,
-    )
+def url_reputation_command(client: Client, args: dict[str, Any], reliability: str | None) -> list[CommandResults]:
+    results = []
+    for value in argToList(args.get("url")):
+        _, outputs, indicator = enrich_url(client, value, reliability)
+        url_context = outputs["KasperskyTIP.URL(val.URL == obj.URL)"]
+        readable = {key: url_context.get(key) for key in ("Zone", "Verdict")}
+        results.append(
+            CommandResults(
+                readable_output=tableToMarkdown(f"Kaspersky TIP - URL: {value}", readable),
+                outputs=outputs,
+                indicator=indicator,
+            )
+        )
+    return results
 
 
-def verbose_lookup_command(client: Client, args: Dict[str, Any],
-                           indicator_type: str) -> CommandResults:
+def verbose_lookup_command(client: Client, args: dict[str, Any], indicator_type: str) -> CommandResults:
     """kaspersky-tip-<type>: return the full API response for deep-dive investigations."""
     value = args[indicator_type]
-    count = int(args.get("count") or 10)
+    count = arg_to_number(args.get("count")) or 10
     sections_map = {"file": HASH_SECTIONS, "ip": IP_SECTIONS, "domain": DOMAIN_SECTIONS, "url": URL_SECTIONS}
     path_map = {"file": "hash", "ip": "ip", "domain": "domain", "url": "url"}
 
@@ -443,6 +469,11 @@ def verbose_lookup_command(client: Client, args: Dict[str, Any],
 # DFI helpers
 # === === === === === === === === === === === === === === ===
 
+
+def _epoch_to_iso(epoch: int) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
 def _title_case_camel(text: str) -> str:
     """Convert a camelCase token to Title Case (``compromisedAccount`` ->
     ``Compromised account``), falling back to a known map first."""
@@ -458,7 +489,7 @@ def _title_case_camel(text: str) -> str:
     return "".join(out).strip()
 
 
-def _to_incident(notification: Dict[str, Any]) -> Dict[str, Any]:
+def _to_incident(notification: dict[str, Any]) -> dict[str, Any]:
     """Map a DFI notification to a XSOAR incident.
 
     Every incident is tagged with its category and risk as XSOAR labels so
@@ -499,10 +530,10 @@ def _to_incident(notification: Dict[str, Any]) -> Dict[str, Any]:
 
 def fetch_incidents(
     client: Client,
-    last_run: Dict[str, Any],
+    last_run: dict[str, Any],
     first_fetch_days: int,
     max_incidents: int,
-) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fetch DFI notifications and return (incidents, next_run).
 
     ``first_fetch_days`` is the fetch-history window: on the first run (or after
@@ -521,33 +552,20 @@ def fetch_incidents(
     date_end = int(time.time())
 
     demisto.debug(
-        "DFI fetch window: date_start=%s (%s) date_end=%s (%s) first_fetch_days=%s "
-        "max_incidents=%s last_run=%s",
-        date_start,
-        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(date_start)),
-        date_end,
-        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(date_end)),
-        first_fetch_days,
-        max_incidents,
-        last_run,
+        f"DFI fetch window: date_start={date_start} ({_epoch_to_iso(date_start)}) "
+        f"date_end={date_end} ({_epoch_to_iso(date_end)}) first_fetch_days={first_fetch_days} "
+        f"max_incidents={max_incidents} last_fetched={last_fetched}"
     )
 
     raw_notifications = client.get_threats(date_start=date_start, date_end=date_end)
 
     # Client-side date guard: the API is not reliable about honoring the
     # date_start/date_end filter, so drop anything outside [date_start, date_end].
-    notifications = [
-        n for n in raw_notifications
-        if date_start <= int(n.get("date", 0) or 0) <= date_end
-    ]
+    notifications = [n for n in raw_notifications if date_start <= int(n.get("date", 0) or 0) <= date_end]
 
     demisto.debug(
-        "DFI get_list returned %d notifications, %d within the fetch window, "
-        "window kept %s..%s",
-        len(raw_notifications),
-        len(notifications),
-        date_start,
-        date_end,
+        f"DFI get_list returned {len(raw_notifications)} notifications, "
+        f"{len(notifications)} within the fetch window {date_start}..{date_end}"
     )
 
     # Sort oldest-first so dedup and incident ordering are stable.
@@ -555,7 +573,7 @@ def fetch_incidents(
 
     seen_ids: set = set(last_run.get("seen_ids", []) or [])
 
-    incidents: List[Dict[str, Any]] = []
+    incidents: list[dict[str, Any]] = []
     new_last_fetched = date_start - 1
 
     for n in notifications:
@@ -563,11 +581,11 @@ def fetch_incidents(
         n_date = n.get("date", 0)
 
         if n_id and n_id in seen_ids:
-            demisto.debug("DFI skipping already-seen threat %s", n_id)
+            demisto.debug(f"DFI skipping already-seen threat {n_id}")
             continue
 
         if max_incidents and len(incidents) >= max_incidents:
-            demisto.debug("DFI hit max_incidents (%s), stopping", max_incidents)
+            demisto.debug(f"DFI hit max_incidents ({max_incidents}), stopping")
             break
 
         incidents.append(_to_incident(n))
@@ -585,26 +603,22 @@ def fetch_incidents(
         "seen_ids": seen_list,
     }
 
+    last_fetched_iso = _epoch_to_iso(new_last_fetched) if new_last_fetched > 0 else "unset"
     demisto.debug(
-        "DFI fetch produced %d new incidents, new last_fetched=%s (%s), "
-        "total seen_ids=%d",
-        len(incidents),
-        new_last_fetched,
-        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(new_last_fetched))
-        if new_last_fetched > 0 else "unset",
-        len(seen_list),
+        f"DFI fetch produced {len(incidents)} new incidents, new last_fetched={new_last_fetched} "
+        f"({last_fetched_iso}), total seen_ids={len(seen_list)}"
     )
     demisto.debug("== Kaspersky TIP DFI fetch-incidents finished ===")
     return incidents, next_run
 
 
-def get_threats_command(client: Client, args: Dict[str, Any]) -> CommandResults:
+def get_threats_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Manual ``kaspersky-dfi-get-threats`` command."""
     date_from = args.get("date_from")
     date_to = args.get("date_to")
-    limit = int(args.get("limit", 50))
+    limit = arg_to_number(args.get("limit")) or 50
 
-    def _parse(dt: str) -> Optional[int]:
+    def _parse(dt: str) -> int | None:
         try:
             parsed = dateparser.parse(dt)
             return int(parsed.timestamp()) if parsed else None
@@ -632,32 +646,26 @@ def get_threats_command(client: Client, args: Dict[str, Any]) -> CommandResults:
     for n in notifications:
         date = n.get("date", 0)
         cat = _title_case_camel(n.get("category", "") or "")
-        rows.append({
-            "ThreatID": n.get("id", ""),
-            "Name": n.get("name", ""),
-            "Risk": n.get("risk", ""),
-            "Category": cat,
-            "Date": (
-                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(date)))
-                if date else ""
-            ),
-            "Objects": (
-                ", ".join(n.get("objects", []) or [])
-                if isinstance(n.get("objects"), list)
-                else str(n.get("objects", ""))
-            ),
-            "Tags": (
-                ", ".join(n.get("tags", []) or [])
-                if isinstance(n.get("tags"), list)
-                else str(n.get("tags", ""))
-            ),
-            "State": n.get("state", ""),
-            "Description": (n.get("desc") or "")[:200],
-            "Recommendation": (n.get("recommendation") or "")[:200],
-        })
+        rows.append(
+            {
+                "ThreatID": n.get("id", ""),
+                "Name": n.get("name", ""),
+                "Risk": n.get("risk", ""),
+                "Category": cat,
+                "Date": (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(date))) if date else ""),
+                "Objects": (
+                    ", ".join(n.get("objects", []) or []) if isinstance(n.get("objects"), list) else str(n.get("objects", ""))
+                ),
+                "Tags": (", ".join(n.get("tags", []) or []) if isinstance(n.get("tags"), list) else str(n.get("tags", ""))),
+                "State": n.get("state", ""),
+                "Description": (n.get("desc") or "")[:200],
+                "Recommendation": (n.get("recommendation") or "")[:200],
+            }
+        )
 
     md = tableToMarkdown(
-        "Kaspersky TIP DFI Threats", rows,
+        "Kaspersky TIP DFI Threats",
+        rows,
         headers=["ThreatID", "Name", "Risk", "Category", "Date", "State"],
     )
 
@@ -710,28 +718,26 @@ def main():  # pragma: no cover
             return_results(test_module(client))
 
         elif command == "fetch-incidents":
-            first_fetch_days = arg_to_number(
-                params.get("first_fetch_days"), DEFAULT_FIRST_FETCH_DAYS
-            ) or DEFAULT_FIRST_FETCH_DAYS
-            max_incidents = arg_to_number(params.get("max_fetch"), 200) or 200
+            first_fetch_days = arg_to_number(params.get("first_fetch_days")) or DEFAULT_FIRST_FETCH_DAYS
+            max_incidents = arg_to_number(params.get("max_fetch")) or DEFAULT_MAX_FETCH
             last_run = demisto.getLastRun() or {}
-            incidents, next_run = fetch_incidents(
-                client, last_run, first_fetch_days, max_incidents
-            )
+            incidents, next_run = fetch_incidents(client, last_run, first_fetch_days, max_incidents)
             demisto.setLastRun(next_run)
             demisto.incidents(incidents)
 
         elif command in ("file", "ip", "domain", "url"):
             result = (
-                file_reputation_command(client, args, reliability) if command == "file"
-                else ip_reputation_command(client, args, reliability) if command == "ip"
-                else domain_reputation_command(client, args, reliability) if command == "domain"
+                file_reputation_command(client, args, reliability)
+                if command == "file"
+                else ip_reputation_command(client, args, reliability)
+                if command == "ip"
+                else domain_reputation_command(client, args, reliability)
+                if command == "domain"
                 else url_reputation_command(client, args, reliability)
             )
             return_results(result)
 
-        elif command in ("kaspersky-tip-file", "kaspersky-tip-ip",
-                         "kaspersky-tip-domain", "kaspersky-tip-url"):
+        elif command in ("kaspersky-tip-file", "kaspersky-tip-ip", "kaspersky-tip-domain", "kaspersky-tip-url"):
             indicator_type = command.replace("kaspersky-tip-", "")
             return_results(verbose_lookup_command(client, args, indicator_type))
 

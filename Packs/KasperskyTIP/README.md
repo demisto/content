@@ -1,38 +1,12 @@
 # Kaspersky Threat Intelligence Portal (TIP)
 
-Unified integration for the [Kaspersky Threat Intelligence Portal](https://tip.kaspersky.com). A single instance and API token provide:
-
-* **Threat Lookup** enrichment (file hashes, IPs, domains, URLs).
-* **Digital Footprint Intelligence (DFI)** threat-notification incident fetching.
-
-| Parameter | Description |
-| --- | --- |
-| Server URL | `https://tip.kaspersky.com` |
-| API Token | TIP API bearer token |
-| Source Reliability | DBotScore reliability |
-| First fetch (days) | DFI look-back window (default 7) |
-| Maximum incidents per fetch | default 200 |
-| Fetch incidents | Enable DFI fetching |
-
-
-## Commands
-
-| Command | Description |
-| --- | --- |
-| `file` | File hash reputation. |
-| `ip` | IP reputation. |
-| `domain` | Domain reputation. |
-| `url` | URL reputation. |
-| `kaspersky-tip-file` | Verbose file lookup (full API response). |
-| `kaspersky-tip-ip` | Verbose IP lookup. |
-| `kaspersky-tip-domain` | Verbose domain lookup. |
-| `kaspersky-tip-url` | Verbose URL lookup. |
-| `kaspersky-dfi-get-threats` | Manually fetch DFI threat notifications. |
-
+Unified integration for the [Kaspersky Threat Intelligence Portal](https://tip.kaspersky.com). A single instance and API token cover both indicator enrichment and threat-notification fetching.
 
 ## What does this pack do?
 
-Enrich indicators against Kaspersky's Threat Lookup data and automatically
-ingest Kaspersky Digital Footprint Intelligence (DFI) threat notifications
-into Cortex XSOAR incidents for triage — a single integration covering both the
-indicator-enrichment and threat-notification use cases.
+- Enriches file hashes (MD5, SHA1, SHA256), IP addresses, domains and URLs with Kaspersky Threat Lookup data, and sets a DBot score from the Kaspersky zone (Red, Yellow, Grey, Green).
+- Returns the full Threat Lookup response for deep-dive investigations (`kaspersky-tip-file`, `kaspersky-tip-ip`, `kaspersky-tip-domain`, `kaspersky-tip-url`).
+- Fetches Kaspersky Digital Footprint Intelligence (DFI) threat notifications as Cortex XSOAR incidents, labeled with their category, risk and threat ID.
+- Lists DFI threat notifications on demand with `kaspersky-dfi-get-threats`.
+
+For configuration and command details, see the integration README.

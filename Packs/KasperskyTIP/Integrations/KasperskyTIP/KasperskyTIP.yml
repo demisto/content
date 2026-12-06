@@ -65,8 +65,8 @@ script:
   commands:
   - arguments:
     - default: true
-      description: The file hash (MD5, SHA1 or SHA256) to look up.
-      isArray: false
+      description: A comma-separated list of file hashes (MD5, SHA1 or SHA256) to look up.
+      isArray: true
       name: file
       required: true
       secret: false
@@ -75,6 +75,39 @@ script:
     execution: false
     name: file
     outputs:
+    - contextPath: File.MD5
+      description: The MD5 hash of the file.
+      type: String
+    - contextPath: File.SHA1
+      description: The SHA1 hash of the file.
+      type: String
+    - contextPath: File.SHA256
+      description: The SHA256 hash of the file.
+      type: String
+    - contextPath: File.Size
+      description: The size of the file in bytes.
+      type: Number
+    - contextPath: File.Malicious.Vendor
+      description: The vendor that reported the file as malicious.
+      type: String
+    - contextPath: File.Malicious.Description
+      description: A description explaining why the file was determined to be malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
     - contextPath: KasperskyTIP.File.Zone
       description: Kaspersky verdict zone for the file.
       type: string
@@ -122,8 +155,8 @@ script:
       type: Unknown
   - arguments:
     - default: true
-      description: The IP address to look up.
-      isArray: false
+      description: A comma-separated list of IP addresses to look up.
+      isArray: true
       name: ip
       required: true
       secret: false
@@ -132,6 +165,33 @@ script:
     execution: false
     name: ip
     outputs:
+    - contextPath: IP.Address
+      description: The IP address.
+      type: String
+    - contextPath: IP.Geo.Country
+      description: The country in which the IP address is located.
+      type: String
+    - contextPath: IP.Malicious.Vendor
+      description: The vendor that reported the IP address as malicious.
+      type: String
+    - contextPath: IP.Malicious.Description
+      description: A description explaining why the IP address was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
     - contextPath: KasperskyTIP.IP.Zone
       description: Kaspersky verdict zone for the IP.
       type: string
@@ -167,8 +227,8 @@ script:
       type: Unknown
   - arguments:
     - default: true
-      description: The domain name to look up.
-      isArray: false
+      description: A comma-separated list of domain names to look up.
+      isArray: true
       name: domain
       required: true
       secret: false
@@ -177,6 +237,30 @@ script:
     execution: false
     name: domain
     outputs:
+    - contextPath: Domain.Name
+      description: The domain name.
+      type: String
+    - contextPath: Domain.Malicious.Vendor
+      description: The vendor that reported the domain as malicious.
+      type: String
+    - contextPath: Domain.Malicious.Description
+      description: A description explaining why the domain was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
     - contextPath: KasperskyTIP.Domain.Zone
       description: Kaspersky verdict zone for the domain.
       type: string
@@ -206,8 +290,8 @@ script:
       type: Unknown
   - arguments:
     - default: true
-      description: The URL to look up.
-      isArray: false
+      description: A comma-separated list of URLs to look up.
+      isArray: true
       name: url
       required: true
       secret: false
@@ -216,6 +300,30 @@ script:
     execution: false
     name: url
     outputs:
+    - contextPath: URL.Data
+      description: The URL.
+      type: String
+    - contextPath: URL.Malicious.Vendor
+      description: The vendor that reported the URL as malicious.
+      type: String
+    - contextPath: URL.Malicious.Description
+      description: A description explaining why the URL was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
     - contextPath: KasperskyTIP.URL.Zone
       description: Kaspersky verdict zone for the URL.
       type: string
