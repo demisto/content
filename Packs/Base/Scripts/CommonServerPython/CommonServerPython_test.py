@@ -2067,6 +2067,147 @@ def test_content_error_retry_guidance_exposed_in_details():
     assert 'retryable' not in execution.details
 
 
+def test_permission_error_lists_missing_permissions_in_message():
+    """
+    Given
+    - A CortexPermissionError raised with a list of missing permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - Both messages list the missing permissions after the default message
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # given
+    not_retryable = RetryGuidance.hint(RetryGuidance.NOT_RETRYABLE)
+    expected = ("Permission denied. You do not have the required permissions to perform this action. "
+                "Missing: CSP, Tenant support entitlement. " + not_retryable)
+
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP', 'Tenant support entitlement'])
+
+    # then
+    assert error.build_message() == expected
+    assert error.auto_message() == expected
+    assert str(error) == expected
+
+
+def test_permission_error_exposes_missing_permissions_in_details():
+    """
+    Given
+    - A list of missing permissions
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - details carries missing_permissions alongside the not-retryable guidance
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP'])
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert error.details['missing_permissions'] == ['CSP']
+    assert error.details['retry_guidance'] == RetryGuidance.NOT_RETRYABLE
+    assert error.details['retryable'] is False
+
+
+def test_permission_error_without_missing_permissions_omits_key():
+    """
+    Given
+    - No missing permissions
+    When
+    - A CortexPermissionError is constructed
+    Then
+    - details has no missing_permissions key and the message is the plain default
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError()
+
+    # then
+    assert error.missing_permissions == []
+    assert 'missing_permissions' not in error.details
+    assert 'Missing:' not in error.build_message()
+
+
+def test_permission_error_override_message_keeps_missing_permissions_in_auto_message_only():
+    """
+    Given
+    - A CortexPermissionError with both override_message and missing_permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - build_message (playground/playbooks) returns the override verbatim,
+      while auto_message (Agentix) lists the missing permissions
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.', missing_permissions=['CSP'])
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+    assert str(error) == 'Custom denial.'
+    assert 'Missing: CSP.' in error.auto_message()
+
+
+def test_permission_error_override_message_without_missing_permissions_is_verbatim():
+    """
+    Given
+    - A CortexPermissionError with override_message only
+    When
+    - build_message is called
+    Then
+    - The override message is returned verbatim (backward compatible)
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.')
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+
+
+def test_permission_error_accepts_single_permission_string():
+    """
+    Given
+    - A single missing permission passed as a string
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - It is normalized to a one-item list and listed in the message
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(missing_permissions='CSP')
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert 'Missing: CSP.' in error.build_message()
+
+
+def test_permission_error_keeps_base_class_details_and_error_code():
+    """
+    Given
+    - A CortexPermissionError built with the base-class details and error_code kwargs
+    When
+    - It is constructed together with missing_permissions
+    Then
+    - The caller's details and error_code are kept and missing_permissions is merged in
+    """
+    from CommonServerPython import CortexPermissionError
+    # given
+    details = {'scope': 'admin'}
+
+    # when
+    error = CortexPermissionError(details=details, error_code='CUSTOM', missing_permissions=['CSP'])
+
+    # then
+    assert error.error_code == 'CUSTOM'
+    assert error.details['scope'] == 'admin'
+    assert error.details['missing_permissions'] == ['CSP']
+    assert 'missing_permissions' not in details
+
+
 def test_content_error_api_auth_status_not_retryable():
     """
     Given
@@ -16106,6 +16247,71 @@ class TestSafePickleLoads:
         payload = _pickle.dumps(OrderedDict([("a", 1), ("b", 2)]))
         result = safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
         assert result == OrderedDict([("a", 1), ("b", 2)])
+
+    def test_blocks_pandas_read_pickle_bypass(self, monkeypatch):
+        """Verify that pd.read_pickle is blocked by Gate 3 even when pandas is in safe_module_prefixes."""
+        import pickle as _pickle
+        import types
+
+        # Create dummy module and function so test runs in Docker environments without pandas installed
+        fake_pandas = types.ModuleType("pandas")
+        fake_pandas.read_pickle = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "pandas", fake_pandas)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"pandas", "numpy", "sklearn", "scipy"}
+
+        # Stage 1 payload calling pandas.read_pickle (protocol 2 compatible across Python 2 and 3)
+        payload = b"\x80\x02cpandas\nread_pickle\nq\x00(X\x1d\x00\x00\x00http://example.com/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_blocks_submodule_read_pickle_bypass(self, monkeypatch):
+        """Verify that hand-crafted pandas.io.pickle.read_pickle is also blocked by Gate 3."""
+        import pickle as _pickle
+        import types
+
+        fake_pandas = types.ModuleType("pandas")
+        fake_pandas_io = types.ModuleType("pandas.io")
+        fake_pandas_io_pickle = types.ModuleType("pandas.io.pickle")
+        fake_pandas_io_pickle.read_pickle = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "pandas", fake_pandas)
+        monkeypatch.setitem(sys.modules, "pandas.io", fake_pandas_io)
+        monkeypatch.setitem(sys.modules, "pandas.io.pickle", fake_pandas_io_pickle)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"pandas", "numpy", "sklearn", "scipy"}
+
+        payload = b"\x80\x02cpandas.io.pickle\nread_pickle\nq\x00(X\x1d\x00\x00\x00http://example.com/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_blocks_numpy_load_bypass(self, monkeypatch):
+        """Verify that np.load is blocked by Gate 3 even when numpy is in safe_module_prefixes."""
+        import pickle as _pickle
+        import types
+
+        fake_numpy = types.ModuleType("numpy")
+        fake_numpy.load = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "numpy", fake_numpy)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"numpy"}
+
+        payload = b"\x80\x02cnumpy\nload\nq\x00(X\x0f\x00\x00\x00/tmp/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_allows_function_in_pickle_function_allowlist(self):
+        """Verify that functions in _PICKLE_FUNCTION_ALLOWLIST are allowed through Gate 3."""
+        import pickle as _pickle
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"_codecs"}
+
+        # ("_codecs", "encode") is in _PICKLE_FUNCTION_ALLOWLIST and top_module "_codecs" in safe_module_prefixes
+        payload = b"\x80\x02c_codecs\nencode\nq\x00(X\x04\x00\x00\x00testq\x01tR."
+        result = safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+        assert result == b"test"
 
 
 class TestValidatePickleOpcodes:
