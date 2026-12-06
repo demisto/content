@@ -15787,3 +15787,432 @@ class TestSpotlightFetchTuning:
         assert enrichment_task.done(), "an enrichment task outlived the cycle that owns it"
         assert finished, "the enrichment upload was abandoned rather than drained"
         assert send_finished, "the send task spawned during the drain was left running"
+
+
+# region Flight Control (member_cid) support
+
+CHILD_CID = "0123456789abcdef0123456789abcdef"
+OTHER_CHILD_CID = "fedcba9876543210fedcba9876543210"
+
+
+@pytest.fixture
+def integration_context(mocker) -> dict:
+    """Backs demisto.getIntegrationContext / setIntegrationContext with a real dict, the way the server does."""
+    store: dict = {}
+
+    def get_context() -> dict:
+        return json.loads(json.dumps(store))
+
+    def set_context(new_context: dict) -> None:
+        store.clear()
+        store.update(json.loads(json.dumps(new_context)))
+
+    mocker.patch.object(demisto, "getIntegrationContext", side_effect=get_context)
+    mocker.patch.object(demisto, "setIntegrationContext", side_effect=set_context)
+    return store
+
+
+def get_token_request_bodies(requests_mock) -> list[dict]:
+    """Returns the parsed form bodies of every request sent to /oauth2/token."""
+    from urllib.parse import parse_qs
+
+    return [
+        {key: values[0] for key, values in parse_qs(request.text).items()}
+        for request in requests_mock.request_history
+        if request.path == "/oauth2/token"
+    ]
+
+
+@pytest.mark.parametrize(
+    "explicit_member_cid, args_member_cid, params_member_cid, expected_member_cid",
+    [
+        pytest.param(None, None, None, None, id="no member_cid anywhere"),
+        pytest.param(None, None, CHILD_CID, CHILD_CID, id="instance parameter"),
+        pytest.param(None, CHILD_CID, OTHER_CHILD_CID, CHILD_CID, id="command argument overrides instance parameter"),
+        pytest.param(CHILD_CID, OTHER_CHILD_CID, OTHER_CHILD_CID, CHILD_CID, id="explicit argument overrides all"),
+        pytest.param(None, f"  {CHILD_CID}\t", None, CHILD_CID, id="whitespace is stripped"),
+        pytest.param(None, "   ", CHILD_CID, CHILD_CID, id="blank command argument falls back to instance parameter"),
+    ],
+)
+def test_get_token_request_member_cid(
+    mocker, requests_mock, explicit_member_cid, args_member_cid, params_member_cid, expected_member_cid
+):
+    """
+    Given:
+        - member_cid set (or not) as an explicit argument, a command argument and an instance parameter.
+    When:
+        - Requesting a token with get_token_request().
+    Then:
+        - The /oauth2/token body carries the member_cid with the highest precedence, stripped.
+        - No member_cid is sent when none is set, so the token stays scoped to the parent CID.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={"member_cid": args_member_cid} if args_member_cid else {})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": params_member_cid})
+
+    token = CrowdStrikeFalcon.get_token_request(member_cid=explicit_member_cid)
+
+    assert token == "token"
+    (body,) = get_token_request_bodies(requests_mock)
+    assert body.get("member_cid") == expected_member_cid
+    assert "client_id" in body or CrowdStrikeFalcon.CLIENT_ID is None
+
+
+def test_get_token_caches_tokens_per_cid(mocker, requests_mock, integration_context):
+    """
+    Given:
+        - An empty integration context.
+    When:
+        - Requesting tokens for the parent CID and two child CIDs, then requesting each of them again.
+    Then:
+        - Each CID gets its own token, cached under integration_context["tokens"][<cid or "parent">].
+        - Cached tokens are reused, so only three tokens are requested from the API.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    requests_mock.post(
+        f"{SERVER_URL}/oauth2/token",
+        [
+            {"json": {"access_token": "parent_token"}},
+            {"json": {"access_token": "child_token"}},
+            {"json": {"access_token": "other"}},
+        ],
+    )
+
+    assert CrowdStrikeFalcon.get_token() == "parent_token"
+    assert CrowdStrikeFalcon.get_token(member_cid=CHILD_CID) == "child_token"
+    assert CrowdStrikeFalcon.get_token(member_cid=OTHER_CHILD_CID) == "other"
+    # Served from the cache
+    assert CrowdStrikeFalcon.get_token() == "parent_token"
+    assert CrowdStrikeFalcon.get_token(member_cid=CHILD_CID) == "child_token"
+
+    assert len(get_token_request_bodies(requests_mock)) == 3
+    assert set(integration_context["tokens"]) == {"parent", CHILD_CID, OTHER_CHILD_CID}
+    assert integration_context["tokens"][CHILD_CID]["auth_token"] == "child_token"
+    assert "auth_token" not in integration_context
+    assert [body.get("member_cid") for body in get_token_request_bodies(requests_mock)] == [None, CHILD_CID, OTHER_CHILD_CID]
+
+
+def test_get_token_uses_command_argument_member_cid(mocker, requests_mock, integration_context):
+    """
+    Given:
+        - A command run with the member_cid argument.
+    When:
+        - http_request() asks get_token() for a token without passing member_cid.
+    Then:
+        - The token is requested for, and cached under, the child CID from the command argument.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={"member_cid": CHILD_CID})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    requests_mock.get(f"{SERVER_URL}/devices/queries/devices/v1", json={"resources": []})
+
+    CrowdStrikeFalcon.http_request("GET", "/devices/queries/devices/v1")
+
+    assert get_token_request_bodies(requests_mock)[0]["member_cid"] == CHILD_CID
+    assert list(integration_context["tokens"]) == [CHILD_CID]
+    assert requests_mock.last_request.headers["Authorization"] == "Bearer token"
+
+
+def test_get_token_preserves_other_integration_context_keys(mocker, integration_context):
+    """
+    Given:
+        - An integration context holding Spotlight state and other keys.
+    When:
+        - New tokens are requested and cached for the parent CID and a child CID.
+    Then:
+        - spotlight_assets and every other existing key are kept untouched.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    spotlight_assets = {"metadata": {"snapshot_id": "snap-1"}, "cursors": {"HIGH": "after-token"}}
+    integration_context.update({"spotlight_assets": spotlight_assets, "oauth2_token": {"access_token": "spotlight"}})
+
+    CrowdStrikeFalcon.get_token(new_token=True)
+    CrowdStrikeFalcon.get_token(new_token=True, member_cid=CHILD_CID)
+
+    assert integration_context["spotlight_assets"] == spotlight_assets
+    assert integration_context["oauth2_token"] == {"access_token": "spotlight"}
+    assert set(integration_context["tokens"]) == {"parent", CHILD_CID}
+
+
+def test_get_token_keeps_keys_written_while_token_was_requested(mocker, integration_context):
+    """
+    Given:
+        - Spotlight state that is written to the integration context while a token request is in flight.
+    When:
+        - get_token() caches the new token.
+    Then:
+        - The token is saved on top of the latest context, so the Spotlight state is not lost.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+
+    def request_token(member_cid=None):
+        integration_context["spotlight_assets"] = {"metadata": {"snapshot_id": "snap-2"}}
+        return "fresh_token"
+
+    mocker.patch.object(CrowdStrikeFalcon, "get_token_request", side_effect=request_token)
+
+    assert CrowdStrikeFalcon.get_token() == "fresh_token"
+    assert integration_context["spotlight_assets"] == {"metadata": {"snapshot_id": "snap-2"}}
+    assert integration_context["tokens"]["parent"]["auth_token"] == "fresh_token"
+
+
+def test_get_token_legacy_flat_token_used_for_parent(mocker, requests_mock, integration_context):
+    """
+    Given:
+        - An instance upgraded from a version that cached a valid parent token in flat auth_token/time keys.
+    When:
+        - Requesting a parent CID token, then a child CID token.
+    Then:
+        - The legacy token is reused for the parent CID without calling the API.
+        - It is never used for a child CID, which gets its own token.
+    """
+    import CrowdStrikeFalcon
+    from CommonServerPython import date_to_timestamp
+    from datetime import datetime
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    integration_context.update(
+        {"auth_token": "legacy_token", "time": date_to_timestamp(datetime.now()) / 1000, "spotlight_assets": {"a": 1}}
+    )
+
+    assert CrowdStrikeFalcon.get_token() == "legacy_token"
+    assert get_token_request_bodies(requests_mock) == []
+
+    assert CrowdStrikeFalcon.get_token(member_cid=CHILD_CID) == "token"
+    assert get_token_request_bodies(requests_mock)[0]["member_cid"] == CHILD_CID
+    assert integration_context["auth_token"] == "legacy_token", "a child token must not replace the parent's legacy token"
+    assert integration_context["spotlight_assets"] == {"a": 1}
+
+
+def test_get_token_legacy_flat_token_expired(mocker, requests_mock, integration_context):
+    """
+    Given:
+        - An expired legacy flat parent token and a malformed "tokens" key.
+    When:
+        - Requesting a parent CID token.
+    Then:
+        - A new token is requested, saved under tokens["parent"], and the legacy flat keys are removed
+          while other keys are kept.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    integration_context.update({"auth_token": "legacy_token", "time": 1000, "tokens": "not-a-dict", "spotlight_assets": {}})
+
+    assert CrowdStrikeFalcon.get_token() == "token"
+    assert len(get_token_request_bodies(requests_mock)) == 1
+    assert "auth_token" not in integration_context
+    assert "time" not in integration_context
+    assert integration_context["tokens"]["parent"]["auth_token"] == "token"
+    assert integration_context["spotlight_assets"] == {}
+
+
+def test_get_token_refreshes_expired_child_token(mocker, requests_mock, integration_context):
+    """
+    Given:
+        - An expired cached token for a child CID and a valid one for the parent.
+    When:
+        - Requesting a token for the child CID.
+    Then:
+        - Only the child token is refreshed; the parent token is kept.
+    """
+    import CrowdStrikeFalcon
+    from CommonServerPython import date_to_timestamp
+    from datetime import datetime
+
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": None})
+    now = date_to_timestamp(datetime.now()) / 1000
+    integration_context["tokens"] = {
+        "parent": {"auth_token": "parent_token", "time": now},
+        CHILD_CID: {"auth_token": "old_child_token", "time": 1000},
+    }
+
+    assert CrowdStrikeFalcon.get_token(member_cid=CHILD_CID) == "token"
+    assert CrowdStrikeFalcon.get_token() == "parent_token"
+    assert integration_context["tokens"][CHILD_CID]["auth_token"] == "token"
+    assert integration_context["tokens"]["parent"]["auth_token"] == "parent_token"
+
+
+def test_http_request_does_not_mutate_headers(mocker, requests_mock):
+    """
+    Given:
+        - The module-level HEADERS and a caller-provided headers dict.
+    When:
+        - Sending requests with http_request(), using the default headers and the caller's headers.
+    Then:
+        - Neither dict is changed, so a Bearer token for one CID never leaks into a later request.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(CrowdStrikeFalcon, "get_token", return_value="child_token")
+    requests_mock.get(f"{SERVER_URL}/devices/queries/devices/v1", json={"resources": []})
+    headers_before = dict(CrowdStrikeFalcon.HEADERS)
+    caller_headers = {"Accept": "application/json"}
+
+    CrowdStrikeFalcon.http_request("GET", "/devices/queries/devices/v1")
+    CrowdStrikeFalcon.http_request("GET", "/devices/queries/devices/v1", headers=caller_headers)
+
+    assert headers_before == CrowdStrikeFalcon.HEADERS
+    assert caller_headers == {"Accept": "application/json"}
+    assert requests_mock.last_request.headers["Authorization"] == "Bearer child_token"
+    assert requests_mock.last_request.headers["User-Agent"] == "PANW-XSOAR"
+
+
+def test_ods_create_scan_keeps_member_cid_for_polling(mocker):
+    """
+    Given:
+        - cs-falcon-ods-create-scan run with member_cid and polling.
+    When:
+        - The command hands over to cs-falcon-ods-query-scan.
+    Then:
+        - member_cid is passed on, so the scheduled query-scan runs authenticate against the same child CID.
+    """
+    from CrowdStrikeFalcon import cs_falcon_ods_create_scan_command
+
+    mocker.patch("CrowdStrikeFalcon.ods_create_scan", return_value={"id": "scan_id"})
+    query_scans_command = mocker.patch("CrowdStrikeFalcon.cs_falcon_ODS_query_scans_command")
+
+    cs_falcon_ods_create_scan_command({"interval_in_seconds": 1, "timeout_in_seconds": 1, "member_cid": CHILD_CID})
+
+    assert query_scans_command.call_args[0][0]["member_cid"] == CHILD_CID
+
+
+def test_ods_query_scan_keeps_member_cid_in_next_run(mocker):
+    """
+    Given:
+        - cs-falcon-ods-query-scan run with member_cid on a scan that is still running.
+    When:
+        - The polling function schedules the next run.
+    Then:
+        - member_cid is kept in the scheduled command's arguments.
+    """
+    from CrowdStrikeFalcon import cs_falcon_ODS_query_scans_command
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    mocker.patch(
+        "CrowdStrikeFalcon.ODS_get_scans_by_id_request", return_value={"resources": [{"id": "scan_id", "status": "running"}]}
+    )
+
+    result = cs_falcon_ODS_query_scans_command({"ids": "scan_id", "wait_for_result": True, "member_cid": CHILD_CID})
+
+    assert result.scheduled_command._args["member_cid"] == CHILD_CID
+
+
+def test_search_ngsiem_events_keeps_member_cid_in_next_run(mocker):
+    """
+    Given:
+        - cs-falcon-search-ngsiem-events run with member_cid on a search that is still running.
+    When:
+        - The polling function schedules the next run.
+    Then:
+        - member_cid and the job_id are kept in the scheduled command's arguments.
+    """
+    from CrowdStrikeFalcon import cs_falcon_search_ngsiem_events_command
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    mocker.patch("CrowdStrikeFalcon.build_ngsiem_search_body", return_value={"queryString": "test"})
+    mocker.patch("CrowdStrikeFalcon.initiate_ngsiem_search_request", return_value={"id": "job123"})
+    mocker.patch("CrowdStrikeFalcon.get_ngsiem_search_results_request", return_value={"done": False})
+
+    result = cs_falcon_search_ngsiem_events_command({"query": "test", "wait_for_result": True, "member_cid": CHILD_CID})
+
+    assert result.scheduled_command._args["member_cid"] == CHILD_CID
+    assert result.scheduled_command._args["job_id"] == "job123"
+
+
+def test_rtr_retrieve_file_keeps_member_cid(mocker):
+    """
+    Given:
+        - cs-falcon-rtr-retrieve-file run with member_cid.
+    When:
+        - The file is not ready yet (a next run is scheduled), and later when it is ready.
+    Then:
+        - member_cid is kept in the scheduled command's arguments.
+        - member_cid is passed to cs-falcon-get-extracted-file when the file is ready.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    hosts_and_requests_ids = [{"HostID": "host1", "RequestID": "request1"}]
+    mocker.patch.object(CrowdStrikeFalcon, "run_get_command", return_value=hosts_and_requests_ids)
+
+    def not_ready(args, is_polling):
+        args["SHA256"] = ""
+        return {"host1": {"SHA256": ""}}, args
+
+    mocker.patch.object(CrowdStrikeFalcon, "status_get_command", side_effect=not_ready)
+    result = CrowdStrikeFalcon.rtr_polling_retrieve_file_command({"filename": "a.txt", "member_cid": CHILD_CID})
+    next_run_args = result.scheduled_command._args
+    assert next_run_args["member_cid"] == CHILD_CID
+
+    def ready(args, is_polling):
+        args["SHA256"] = "sha"
+        return {"host1": {"SHA256": "sha"}}, args
+
+    mocker.patch.object(CrowdStrikeFalcon, "status_get_command", side_effect=ready)
+    get_extracted_file = mocker.patch.object(CrowdStrikeFalcon, "get_extracted_file_command", return_value={"File": "a.zip"})
+    CrowdStrikeFalcon.rtr_polling_retrieve_file_command(next_run_args)
+    assert get_extracted_file.call_args[0][0]["member_cid"] == CHILD_CID
+
+
+@pytest.mark.parametrize(
+    "params_member_cid, expected_auth_params",
+    [
+        pytest.param(None, {}, id="no member_cid"),
+        pytest.param(f" {CHILD_CID} ", {"member_cid": CHILD_CID}, id="instance member_cid"),
+    ],
+)
+def test_create_spotlight_client_member_cid(mocker, params_member_cid, expected_auth_params):
+    """
+    Given:
+        - The instance-level member_cid parameter set or not.
+    When:
+        - Creating the Spotlight ContentClient.
+    Then:
+        - The OAuth2 handler sends member_cid in its token request body only when it is set.
+    """
+    import CrowdStrikeFalcon
+
+    mocker.patch.dict(CrowdStrikeFalcon.PARAMS, {"member_cid": params_member_cid})
+    mocker.patch.object(CrowdStrikeFalcon, "CLIENT_ID", "client_id")
+    mocker.patch.object(CrowdStrikeFalcon, "SECRET", "secret")
+    context_store = mocker.MagicMock()
+    context_store.read.return_value = {}
+
+    client = CrowdStrikeFalcon.create_spotlight_client(context_store)
+
+    assert client._auth_handler.auth_params == expected_auth_params
+
+
+def test_get_args_without_member_cid():
+    """
+    Given:
+        - Command arguments that include member_cid.
+    When:
+        - Preparing them for a command function that takes keyword arguments.
+    Then:
+        - member_cid is removed from the copy and the original arguments are unchanged.
+    """
+    from CrowdStrikeFalcon import get_args_without_member_cid
+
+    args = {"host_group_id": "id", "member_cid": CHILD_CID}
+
+    assert get_args_without_member_cid(args) == {"host_group_id": "id"}
+    assert args == {"host_group_id": "id", "member_cid": CHILD_CID}
+
+
+# endregion

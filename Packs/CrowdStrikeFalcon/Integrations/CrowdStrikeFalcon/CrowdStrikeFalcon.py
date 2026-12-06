@@ -627,6 +627,8 @@ def http_request(
     :return: Returns the http request response json
     :rtype: ``dict``
     """
+    # Work on a copy so the module-level HEADERS (the default) and the caller's dict are never mutated.
+    headers = (headers or {}).copy()
     if get_token_flag:
         token = get_token()
         headers["Authorization"] = f"Bearer {token}"
@@ -1795,48 +1797,117 @@ def list_files() -> dict:
     return response
 
 
-def get_token(new_token=False):
+PARENT_CID_TOKEN_CACHE_KEY = "parent"
+
+
+def resolve_member_cid(member_cid: str | None = None) -> str | None:
     """
-    Retrieves the token from the server if it's expired and updates the global HEADERS to include it
+    Resolves the CrowdStrike Flight Control child CID to authenticate against.
+
+    Precedence: explicit argument -> command argument -> instance parameter.
+
+    :param member_cid: An explicit child CID, overrides the command argument and the instance parameter.
+
+    :rtype: ``str | None``
+    :return: The stripped child CID, or None when the parent CID should be used.
+    """
+    for candidate in (member_cid, demisto.args().get("member_cid"), PARAMS.get("member_cid")):
+        if candidate and str(candidate).strip():
+            return str(candidate).strip()
+    return None
+
+
+def get_cached_token(ctx: dict, cache_key: str) -> dict:
+    """
+    Returns the cached token entry for the given cache key.
+
+    Instances that cached a token before per-CID caching was added stored it in flat top-level
+    "auth_token"/"time" keys. That token was always issued for the parent CID, so it is still used for it.
+
+    :param ctx: The integration context.
+    :param cache_key: The child CID, or PARENT_CID_TOKEN_CACHE_KEY for the parent CID.
+
+    :rtype: ``dict``
+    :return: A dict with "auth_token" and "time", or an empty dict when nothing is cached.
+    """
+    tokens = ctx.get("tokens")
+    cached = tokens.get(cache_key) if isinstance(tokens, dict) else None
+    if isinstance(cached, dict) and cached.get("auth_token"):
+        return cached
+    if cache_key == PARENT_CID_TOKEN_CACHE_KEY and ctx.get("auth_token"):
+        return {"auth_token": ctx.get("auth_token"), "time": ctx.get("time")}
+    return {}
+
+
+def save_token_to_context(cache_key: str, auth_token: str, now: datetime) -> None:
+    """
+    Stores a token for a CID under the "tokens" key, keeping every other integration context key.
+
+    The context is read again right before writing, so keys written while the token was being
+    requested (for example "spotlight_assets") are not lost.
+
+    :param cache_key: The child CID, or PARENT_CID_TOKEN_CACHE_KEY for the parent CID.
+    :param auth_token: The access token.
+    :param now: The time the token was requested.
+    """
+    ctx = demisto.getIntegrationContext() or {}
+    tokens = ctx.get("tokens")
+    if not isinstance(tokens, dict):
+        tokens = {}
+    tokens[cache_key] = {"auth_token": auth_token, "time": date_to_timestamp(now) / 1000}
+    ctx["tokens"] = tokens
+    if cache_key == PARENT_CID_TOKEN_CACHE_KEY:
+        # The legacy flat keys now duplicate tokens["parent"]; drop them so a stale token is never read.
+        ctx.pop("auth_token", None)
+        ctx.pop("time", None)
+    demisto.setIntegrationContext(ctx)
+
+
+def get_token(new_token: bool = False, member_cid: str | None = None) -> str:
+    """
+    Retrieves a token for the resolved CID, requesting a new one if it is missing or expired.
+    Tokens are cached per CID in the integration context.
 
     :param new_token: If set to True will generate a new token regardless of time passed
+    :param member_cid: CrowdStrike Flight Control child CID. Falls back to the command argument, then the instance parameter.
 
     :rtype: ``str``
     :return: Token
     """
+    resolved_member_cid = resolve_member_cid(member_cid)
+    cache_key = resolved_member_cid or PARENT_CID_TOKEN_CACHE_KEY
     now = datetime.now()
-    ctx = demisto.getIntegrationContext()
-    if ctx and not new_token:
-        passed_mins = get_passed_mins(now, ctx.get("time"))
-        demisto.debug(f"{passed_mins=}")
-        if passed_mins >= TOKEN_LIFE_TIME:
-            # token expired
-            demisto.debug("token expired")
-            auth_token = get_token_request()
-            demisto.setIntegrationContext({"auth_token": auth_token, "time": date_to_timestamp(now) / 1000})
-        else:
-            # token hasn't expired
+    cached = {} if new_token else get_cached_token(demisto.getIntegrationContext() or {}, cache_key)
+    if cached:
+        passed_mins = get_passed_mins(now, cached.get("time"))
+        demisto.debug(f"{cache_key=} {passed_mins=}")
+        if passed_mins < TOKEN_LIFE_TIME:
             demisto.debug("token hasn't expired")
-            auth_token = ctx.get("auth_token")
+            return cached["auth_token"]
+        demisto.debug("token expired")
     else:
-        # there is no token
-        demisto.debug("there is no token")
-        auth_token = get_token_request()
-        demisto.setIntegrationContext({"auth_token": auth_token, "time": date_to_timestamp(now) / 1000})
+        demisto.debug(f"there is no cached token for {cache_key=} or a new token was requested")
+    auth_token = get_token_request(member_cid=resolved_member_cid)
+    save_token_to_context(cache_key, auth_token, now)
     return auth_token
 
 
-def get_token_request():
+def get_token_request(member_cid: str | None = None) -> str:
     """
     Sends token request
+
+    :param member_cid: CrowdStrike Flight Control child CID. Falls back to the command argument, then the instance parameter.
 
     :rtype ``str``
     :return: Access token
     """
     body = {"client_id": CLIENT_ID, "client_secret": SECRET}
+    resolved_member_cid = resolve_member_cid(member_cid)
+    if resolved_member_cid:
+        body["member_cid"] = resolved_member_cid
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     token_res = http_request("POST", "/oauth2/token", data=body, headers=headers, get_token_flag=False)
-    demisto.debug(f"In get_token_request, token_res is not None {token_res is not None}")
+    demisto.debug(f"In get_token_request, token_res is not None {token_res is not None}, {resolved_member_cid=}")
     if not token_res:
         err_msg = (
             "Authorization Error: User has no authorization to create a token. Please make sure you entered the"
@@ -4871,6 +4942,17 @@ def create_task_send_batch_to_xsiam_and_save_context(
     return task
 
 
+def get_spotlight_auth_params() -> dict[str, str] | None:
+    """
+    Returns the extra OAuth2 token body parameters for the Spotlight client.
+
+    Returns:
+        {"member_cid": <child CID>} when the instance-level member_cid parameter is set, otherwise None.
+    """
+    member_cid = str(PARAMS.get("member_cid") or "").strip()
+    return {"member_cid": member_cid} if member_cid else None
+
+
 def create_spotlight_client(context_store: ContentClientContextStore) -> ContentClient:
     """
     Create and configure ContentClient for Spotlight API with OAuth2 authentication.
@@ -4887,7 +4969,12 @@ def create_spotlight_client(context_store: ContentClientContextStore) -> Content
         proxy=PROXY,
         # OAuth2 authentication with token persistence
         auth_handler=OAuth2ClientCredentialsHandler(
-            token_url=f"{SERVER}/oauth2/token", client_id=CLIENT_ID, client_secret=SECRET, context_store=context_store
+            token_url=f"{SERVER}/oauth2/token",
+            client_id=CLIENT_ID,
+            client_secret=SECRET,
+            # Spotlight runs from fetch/long-running flows, so only the instance-level child CID applies.
+            auth_params=get_spotlight_auth_params(),
+            context_store=context_store,
         ),
         # diagnostic_mode retains a history of every request/response (full parsed response bodies),
         # which on large tenants grows memory linearly with the number of vulnerabilities and leads
@@ -9231,7 +9318,7 @@ def rtr_polling_retrieve_file_command(args: dict):
         if args.get("SHA256"):
             # the status is ready, we can get the extracted files
             args.pop("SHA256")
-            return rtr_get_extracted_file(get_status_response, args.get("filename"))  # type:ignore
+            return rtr_get_extracted_file(get_status_response, args.get("filename"), args.get("member_cid"))  # type:ignore
 
         else:
             # we should call the polling on status, cause the status is not ready
@@ -9249,12 +9336,14 @@ def rtr_polling_retrieve_file_command(args: dict):
     return None
 
 
-def rtr_get_extracted_file(args_to_get_files: dict, file_name: str):
+def rtr_get_extracted_file(args_to_get_files: dict, file_name: str, member_cid: str | None = None):
     files = []
     outputs_data = []
 
     for host_id, values in args_to_get_files.items():
         arg = {"host_id": host_id, "sha256": values.get("SHA256"), "filename": file_name}
+        if member_cid:
+            arg["member_cid"] = member_cid
         file = get_extracted_file_command(arg)
         files.append(file)
         outputs_data.append({"HostID": arg.get("host_id"), "FileName": file.get("File")})
@@ -10322,6 +10411,9 @@ def cs_falcon_ods_create_scan_command(args: dict) -> CommandResults:
         "interval_in_seconds": args.get("interval_in_seconds"),
         "timeout_in_seconds": args.get("timeout_in_seconds"),
     }
+    if args.get("member_cid"):
+        # Keep the scan's child CID for the scheduled cs-falcon-ods-query-scan runs.
+        query_scan_args["member_cid"] = args.get("member_cid")
 
     return cs_falcon_ODS_query_scans_command(query_scan_args)
 
@@ -11179,6 +11271,19 @@ def workflow_execution_action_command(args: dict[str, Any]) -> CommandResults:
     )
 
 
+def get_args_without_member_cid(args: dict) -> dict:
+    """
+    Returns the command arguments without member_cid, for commands whose function takes the arguments as keyword
+    arguments. member_cid is only used to pick the token, which get_token() reads from demisto.args() directly.
+
+    :param args: The command arguments.
+
+    :rtype: ``dict``
+    :return: A copy of the arguments without member_cid.
+    """
+    return {key: value for key, value in args.items() if key != "member_cid"}
+
+
 def main():  # pragma: no cover
     command = demisto.command()
     args = demisto.args()
@@ -11263,29 +11368,29 @@ def main():  # pragma: no cover
         elif command == "cs-falcon-get-evidence-for-case":
             return_results(get_evidence_for_case_command(args))
         elif command == "cs-falcon-search-iocs":
-            return_results(search_iocs_command(**args))
+            return_results(search_iocs_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-get-ioc":
             return_results(get_ioc_command(ioc_type=args.get("type"), value=args.get("value")))
         elif command == "cs-falcon-upload-ioc":
-            return_results(upload_ioc_command(**args))
+            return_results(upload_ioc_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-update-ioc":
-            return_results(update_ioc_command(**args))
+            return_results(update_ioc_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-delete-ioc":
             return_results(delete_ioc_command(ioc_type=args.get("type"), value=args.get("value")))
         elif command == "cs-falcon-search-custom-iocs":
-            return_results(search_custom_iocs_command(**args))
+            return_results(search_custom_iocs_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-get-custom-ioc":
             return_results(get_custom_ioc_command(ioc_type=args.get("type"), value=args.get("value"), ioc_id=args.get("ioc_id")))
         elif command == "cs-falcon-upload-custom-ioc":
-            return_results(upload_custom_ioc_command(**args))
+            return_results(upload_custom_ioc_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-update-custom-ioc":
-            return_results(update_custom_ioc_command(**args))
+            return_results(update_custom_ioc_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-delete-custom-ioc":
             return_results(delete_custom_ioc_command(ioc_id=args.get("ioc_id")))
         elif command == "cs-falcon-device-count-ioc":
             return_results(get_ioc_device_count_command(ioc_type=args.get("type"), value=args.get("value")))
         elif command == "cs-falcon-process-details":
-            return_results(get_process_details_command(**args))
+            return_results(get_process_details_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-processes-ran-on":
             return_results(
                 get_proccesses_ran_on_command(ioc_type=args.get("type"), value=args.get("value"), device_id=args.get("device_id"))
@@ -11293,15 +11398,15 @@ def main():  # pragma: no cover
         elif command == "endpoint":
             return_results(get_endpoint_command())
         elif command == "cs-falcon-create-host-group":
-            return_results(create_host_group_command(**args))
+            return_results(create_host_group_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-update-host-group":
-            return_results(update_host_group_command(**args))
+            return_results(update_host_group_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-list-host-groups":
-            return_results(list_host_groups_command(**args))
+            return_results(list_host_groups_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-delete-host-groups":
             return_results(delete_host_groups_command(host_group_ids=argToList(args.get("host_group_id"))))
         elif command == "cs-falcon-list-host-group-members":
-            return_results(list_host_group_members_command(**args))
+            return_results(list_host_group_members_command(**get_args_without_member_cid(args)))
         elif command == "cs-falcon-add-host-group-members":
             return_results(
                 add_host_group_members_command(host_group_id=args.get("host_group_id"), host_ids=argToList(args.get("host_ids")))
@@ -11313,7 +11418,7 @@ def main():  # pragma: no cover
                 )
             )
         elif command == "cs-falcon-batch-upload-custom-ioc":
-            return_results(upload_batch_custom_ioc_command(**args))
+            return_results(upload_batch_custom_ioc_command(**get_args_without_member_cid(args)))
 
         elif command == "cs-falcon-rtr-kill-process":
             return_results(rtr_kill_process_command(args))

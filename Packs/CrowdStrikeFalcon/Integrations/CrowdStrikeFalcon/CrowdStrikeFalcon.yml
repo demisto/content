@@ -446,6 +446,13 @@ configuration:
   section: Connect
   advanced: true
   required: false
+- additionalinfo: For CrowdStrike Flight Control (multi-CID) environments. When the API client belongs to a parent CID, enter the child CID (32-character CID without the checksum) to authenticate against it. Leave empty to use the CID the API client belongs to. Can be overridden per command with the member_cid argument.
+  display: Member CID (Flight Control child CID)
+  name: member_cid
+  type: 0
+  section: Connect
+  advanced: true
+  required: false
 - additionalinfo: |-
     The number of days to look back for Spotlight vulnerabilities. Only vulnerabilities updated within this window are fetched.
     Default and maximum are 100 days; a higher value is capped at 100.
@@ -506,6 +513,9 @@ script:
       name: site_name
     - description: The property to sort by (e.g., status.desc or hostname.asc).
       name: sort
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Searches for a device that matches the query.
     name: cs-falcon-search-device
     outputs:
@@ -626,6 +636,9 @@ script:
       predefined:
       - Yes
       - No
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Search for details of specific detections, either using a filter query, or by providing the IDs of the detections.
     name: cs-falcon-search-detection
     outputs:
@@ -706,6 +719,9 @@ script:
       name: username
     - description: The tag to add to the detection, supported only for API V3.
       name: tag
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Resolves and updates a detection using the provided arguments. At least one optional argument must be passed, otherwise no change will take place. Note that IDP detections are not supported.
     name: cs-falcon-resolve-detection
   - arguments:
@@ -713,6 +729,9 @@ script:
       isArray: true
       name: ids
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Contains containment for a specified host. When contained, a host can only communicate with the CrowdStrike cloud and any IPs specified in your containment policy.
     name: cs-falcon-contain-host
     compliantpolicies:
@@ -729,6 +748,9 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Lifts containment on the host, which returns its network communications to normal. When lift_filesystem_containment_all is set to true, lifts filesystem containment instead.
     name: cs-falcon-lift-host-containment
     compliantpolicies:
@@ -767,6 +789,9 @@ script:
       - single
     - description: A batch ID to execute the command on.
       name: batch_id
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Sends commands to hosts.
     name: cs-falcon-run-command
     outputs:
@@ -815,12 +840,18 @@ script:
     - description: The content of the PowerShell script.
       name: content
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Uploads a script to Falcon CrowdStrike.
     name: cs-falcon-upload-script
   - arguments:
     - description: The file entry ID to upload.
       name: entry_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Uploads a file to the CrowdStrike cloud. (Can be used for the RTR 'put' command).
     name: cs-falcon-upload-file
   - arguments:
@@ -828,12 +859,18 @@ script:
       name: file_id
     - description: The name of the file to delete. Either this argument or file_id is required. When both are specified, file_id takes precedence.
       name: file_name
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Deletes a file based on the provided ID or name. Can delete only one file at a time.
     name: cs-falcon-delete-file
   - arguments:
     - description: A comma-separated list of file IDs to get. The list of file IDs can be retrieved by running the 'cs-falcon-list-files' command.
       name: file_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns files based on the provided IDs. These files are used for the RTR 'put' command.
     name: cs-falcon-get-file
     outputs:
@@ -879,7 +916,10 @@ script:
     - contextPath: File.Size
       description: The size of the file in bytes.
       type: Number
-  - arguments: []
+  - arguments:
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns a list of put-file IDs that are available for the user in the 'put' command. Due to an API limitation, the maximum number of files returned is 100.
     name: cs-falcon-list-files
     outputs:
@@ -929,6 +969,9 @@ script:
     - description: A comma-separated list of script IDs to return. The script IDs can be retrieved by running the 'cs-falcon-list-scripts' command.
       name: script_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns custom scripts based on the provided ID. Used for the RTR 'runscript' command.
     name: cs-falcon-get-script
     outputs:
@@ -975,9 +1018,15 @@ script:
     - description: The script ID to delete. The script IDs can be retrieved by running the 'cs-falcon-list-scripts' command.
       name: script_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Deletes a custom-script based on the provided ID. Can delete only one script at a time.
     name: cs-falcon-delete-script
-  - arguments: []
+  - arguments:
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns a list of custom script IDs that are available for the user in the 'runscript' command.
     name: cs-falcon-list-scripts
     outputs:
@@ -1036,6 +1085,9 @@ script:
     - description: Whether the command will run against an offline-queued session and be queued for execution when the host comes online.
       name: queue_offline
       defaultValue: false
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Runs a script on the agent host.
     name: cs-falcon-run-script
     outputs:
@@ -1072,6 +1124,9 @@ script:
       name: timeout
     - description: 'The amount of time to wait for the request before it times out. In duration syntax. For example, 10s. Valid units are: ns, us, ms, s, m, h. Maximum value is 10 minutes.'
       name: timeout_duration
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Batch executes 'get' command across hosts to retrieve files.
     name: cs-falcon-run-get-command
     outputs:
@@ -1108,6 +1163,9 @@ script:
       name: timeout
     - description: 'The amount of time to wait for the request before it times out. In duration syntax. For example, 10s. Valid units are: ns, us, ms, s, m, h. Maximum value is 10 minutes.'
       name: timeout_duration
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieves the status of the specified batch 'get' command.
     name: cs-falcon-status-get-command
     outputs:
@@ -1158,6 +1216,9 @@ script:
       - read
       - write
       - admin
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets the status of a command executed on a host.
     name: cs-falcon-status-command
     outputs:
@@ -1191,6 +1252,9 @@ script:
       required: true
     - description: The filename to use for the archive name and the file within the archive.
       name: filename
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets the RTR extracted file contents for the specified session and SHA256 hash.
     name: cs-falcon-get-extracted-file
   - arguments:
@@ -1199,6 +1263,9 @@ script:
       required: true
     - description: The ID of the existing session with the agent.
       name: session_id
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets a list of files for the specified RTR session on a host.
     name: cs-falcon-list-host-files
     outputs:
@@ -1245,6 +1312,9 @@ script:
     - description: The ID of the host to extend the session for.
       name: host_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Refresh a session timeout on a single host.
     name: cs-falcon-refresh-session
   - arguments:
@@ -1584,6 +1654,9 @@ script:
       name: offset
     - description: A pagination token used with the limit parameter to manage pagination of results. Matching the 'after' parameter in the API. Use instead of offset.
       name: next_page_token
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns a list of your uploaded IOCs that match the search criteria.
     name: cs-falcon-search-custom-iocs
     outputs:
@@ -1643,6 +1716,9 @@ script:
       name: value
     - description: The ID of the IOC to get. The ID of the IOC can be retrieved by running the 'cs-falcon-search-custom-iocs' command. Either ioc_id or ioc_type and value must be provided.
       name: ioc_id
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets the full definition of one or more indicators that you are watching.
     name: cs-falcon-get-custom-ioc
     outputs:
@@ -1766,6 +1842,9 @@ script:
       - allow
       - detect
       - prevent
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Uploads an indicator for CrowdStrike to monitor.
     name: cs-falcon-upload-custom-ioc
     outputs:
@@ -1871,6 +1950,9 @@ script:
       - allow
       - detect
       - prevent
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Updates an indicator for CrowdStrike to monitor.
     name: cs-falcon-update-custom-ioc
     outputs:
@@ -1921,6 +2003,9 @@ script:
     - description: The ID of the IOC to delete. The ID of the IOC can be retrieved by running the 'cs-falcon-search-custom-iocs' command.
       name: ioc_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Deletes a monitored indicator.
     name: cs-falcon-delete-custom-ioc
   - arguments:
@@ -1939,6 +2024,9 @@ script:
       name: value
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: The number of hosts that observed the provided IOC.
     name: cs-falcon-device-count-ioc
     outputs:
@@ -1975,6 +2063,9 @@ script:
     - description: The device ID to check against.
       name: device_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get processes associated with a given IOC.
     name: cs-falcon-processes-ran-on
     outputs:
@@ -1999,6 +2090,9 @@ script:
       isArray: true
       name: ids
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieves the details of a process, according to the process ID that is running or that previously ran.
     name: cs-falcon-process-details
     outputs:
@@ -2076,6 +2170,9 @@ script:
       name: value
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns a list of device IDs an indicator ran on.
     name: cs-falcon-device-ran-on
     outputs:
@@ -2091,6 +2188,9 @@ script:
     - description: A comma-separated list of detection IDs. For example, ldt:1234:1234,ldt:5678:5678. If you use this argument, the fetch_query argument will be ignored.
       isArray: true
       name: ids
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Lists detection summaries.
     name: cs-falcon-list-detection-summaries
     outputs:
@@ -2317,6 +2417,9 @@ script:
     - description: A comma-separated list of case IDs.
       isArray: true
       name: ids
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Lists case summaries.
     name: cs-falcon-list-case-summaries
     outputs:
@@ -2351,6 +2454,9 @@ script:
     - description: The ID of the case to retrieve evidence for.
       name: id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get evidence for a specific case.
     name: cs-falcon-get-evidence-for-case
     outputs:
@@ -2371,6 +2477,9 @@ script:
     - description: The ID of the case the tags will be added to.
       name: id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Adds tags to the specified case.
     name: cs-falcon-add-case-tag
   - arguments:
@@ -2380,6 +2489,9 @@ script:
     - description: The tag to delete.
       name: tag
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Deletes a tag from the specified case.
     name: cs-falcon-delete-case-tag
   - arguments:
@@ -2411,6 +2523,9 @@ script:
       name: template_id
     - description: The new name for the case.
       name: name
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Resolves or updates a case.
     name: cs-falcon-resolve-case
   - arguments:
@@ -2421,6 +2536,9 @@ script:
       name: ip
     - description: The endpoint hostname.
       name: hostname
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns information about an endpoint. Does not support regex.
     name: endpoint
     outputs:
@@ -2466,6 +2584,9 @@ script:
       name: description
     - description: The assignment rule.
       name: assignment_rule
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Create a host group.
     name: cs-falcon-create-host-group
     outputs:
@@ -2503,6 +2624,9 @@ script:
       description: Maximum number of results on a page.
       name: limit
       type: string
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: List the available host groups.
     name: cs-falcon-list-host-groups
     outputs:
@@ -2535,6 +2659,9 @@ script:
       isArray: true
       name: host_group_id
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Deletes the requested host groups.
     name: cs-falcon-delete-host-groups
   - arguments:
@@ -2547,6 +2674,9 @@ script:
       name: description
     - description: The assignment rule.
       name: assignment_rule
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Updates a host group.
     name: cs-falcon-update-host-group
     outputs:
@@ -2587,6 +2717,9 @@ script:
       name: limit
     - description: The property to sort by (e.g., status.desc or hostname.asc).
       name: sort
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets the list of host group members.
     name: cs-falcon-list-host-group-members
     outputs:
@@ -2625,6 +2758,9 @@ script:
       isArray: true
       name: host_ids
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Add host group members.
     name: cs-falcon-add-host-group-members
     outputs:
@@ -2660,6 +2796,9 @@ script:
       isArray: true
       name: host_ids
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Remove host group members.
     name: cs-falcon-remove-host-group-members
     outputs:
@@ -2696,6 +2835,9 @@ script:
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
       defaultValue: "180"
       type: unknown
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Uploads a batch of indicators.
     name: cs-falcon-batch-upload-custom-ioc
     outputs:
@@ -2757,6 +2899,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Execute an active responder kill command on a single host.
     name: cs-falcon-rtr-kill-process
     outputs:
@@ -2790,6 +2935,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Batch executes an RTR active-responder remove file across the hosts mapped to the given batch ID.
     name: cs-falcon-rtr-remove-file
     outputs:
@@ -2808,6 +2956,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Executes an RTR active-responder ps command to get a list of active processes across the given host.
     name: cs-falcon-rtr-list-processes
     outputs:
@@ -2823,6 +2974,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Executes an RTR active-responder netstat command to get a list of network status and protocol statistics across the given host.
     name: cs-falcon-rtr-list-network-stats
     outputs:
@@ -2843,6 +2997,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Executes an RTR active-responder read registry keys command across the given hosts. This command is valid only for Windows hosts.
     name: cs-falcon-rtr-read-registry
   - arguments:
@@ -2855,6 +3012,9 @@ script:
       defaultValue: false
     - name: timeout
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Executes an RTR active-responder netstat command to get a list of scheduled tasks across the given host. This command is valid only for Windows hosts.
     name: cs-falcon-rtr-list-scheduled-tasks
   - arguments:
@@ -2882,6 +3042,9 @@ script:
       description: The amount of time (in seconds) that a request will wait for a client to establish a connection to a remote machine before a timeout occurs.
     - name: polling_timeout
       description: Timeout for polling. Default is 600 seconds.
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets the RTR extracted file contents for the specified file path.
     name: cs-falcon-rtr-retrieve-file
     outputs:
@@ -3007,6 +3170,9 @@ script:
       name: limit
     - description: "Pagination cursor from a previous run's `CrowdStrike.VulnerabilityNextToken` output. Provide this value to fetch the next page of vulnerabilities. Expires in 120 seconds."
       name: next_token
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve vulnerability details according to the selected filter. Each request requires at least one filter parameter. Supported with the CrowdStrike Spotlight license.
     name: cs-falcon-spotlight-search-vulnerability
     outputs:
@@ -3163,6 +3329,9 @@ script:
       name: cve
       isArray: true
       default: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve vulnerability details according to the selected filter. Each request requires at least one filter parameter. Supported with the CrowdStrike Spotlight license.
     name: cve
     outputs:
@@ -3186,6 +3355,9 @@ script:
       name: cve_ids
       isArray: true
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve vulnerability details for a specific ID and host. Supported with the CrowdStrike Spotlight license.
     name: cs-falcon-spotlight-list-host-by-vulnerability
     outputs:
@@ -3277,6 +3449,9 @@ script:
     - description: A comma-separated list of group ID(s) impacted by the exclusion OR all if empty.
       name: groups
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Create an ML exclusion.
     name: cs-falcon-create-ml-exclusion
     outputs:
@@ -3348,6 +3523,9 @@ script:
     - description: A comma-separated list of group ID(s) impacted by the exclusion.
       name: groups
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Updates an ML exclusion. At least one argument is required in addition to the id argument.
     name: cs-falcon-update-ml-exclusion
     outputs:
@@ -3413,6 +3591,9 @@ script:
       name: ids
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Delete the ML exclusions by ID.
     name: cs-falcon-delete-ml-exclusion
   - arguments:
@@ -3443,6 +3624,9 @@ script:
       - modified_by.desc
       - value.asc
       - value.desc
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get a list of ML exclusions by specifying their IDs, value, or a specific filter.
     name: cs-falcon-search-ml-exclusion
     outputs:
@@ -3528,6 +3712,9 @@ script:
       name: groups
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Create an IOA exclusion.
     name: cs-falcon-create-ioa-exclusion
     outputs:
@@ -3620,6 +3807,9 @@ script:
     - description: A comma-separated list of group ID(s) impacted by the exclusion.
       name: groups
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Updates an IOA exclusion. At least one argument is required in addition to the id argument.
     name: cs-falcon-update-ioa-exclusion
     outputs:
@@ -3694,6 +3884,9 @@ script:
       name: ids
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Delete the IOA exclusions by ID.
     name: cs-falcon-delete-ioa-exclusion
   - arguments:
@@ -3708,6 +3901,9 @@ script:
       name: limit
     - description: The offset of how many exclusions to skip. Default is 0. Applies only if the ids argument is not supplied.
       name: offset
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get a list of IOA exclusions by specifying their IDs or a filter.
     name: cs-falcon-search-ioa-exclusion
     outputs:
@@ -3801,6 +3997,9 @@ script:
       name: limit
     - description: Starting index of the overall result set from which to return IDs. Default 0.
       name: offset
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get quarantine file metadata by specified IDs or filter.
     name: cs-falcon-list-quarantined-file
     outputs:
@@ -3874,6 +4073,9 @@ script:
     - description: A comma-separated list of quarantined file usernames to update.
       name: username
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Apply action to quarantined files by file IDs or filter.
     name: cs-falcon-apply-quarantine-file-action
   - arguments:
@@ -3919,6 +4121,9 @@ script:
       hidden: true
       description: Whether to hide the polling message and only print the final status at the end (automatically filled by polling. Can be used for testing purposes).
       defaultValue: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve ODS scan details.
     name: cs-falcon-ods-query-scan
     polling: true
@@ -4058,6 +4263,9 @@ script:
       name: offset
     - description: Maximum number of resources to return.
       name: limit
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve ODS scheduled scan details.
     name: cs-falcon-ods-query-scheduled-scan
     outputs:
@@ -4162,6 +4370,9 @@ script:
       name: offset
     - description: Maximum number of resources to return.
       name: limit
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve ODS scan host details.
     name: cs-falcon-ods-query-scan-host
     outputs:
@@ -4235,6 +4446,9 @@ script:
       name: offset
     - description: Maximum number of resources to return.
       name: limit
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Retrieve ODS malicious file details.
     name: cs-falcon-ods-query-malicious-files
     outputs:
@@ -4353,6 +4567,9 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Create an ODS scan and wait for the results.
     name: cs-falcon-ods-create-scan
     polling: true
@@ -4552,6 +4769,9 @@ script:
       - '2'
       - '3'
       - '4'
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Create an ODS scheduled scan.
     name: cs-falcon-ods-create-scheduled-scan
     outputs:
@@ -4648,6 +4868,9 @@ script:
       name: ids
     - description: Valid CS-Falcon-FQL filter to delete scans by.
       name: filter
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Delete ODS scheduled scans.
     name: cs-falcon-ods-delete-scheduled-scan
     outputs: []
@@ -4715,6 +4938,9 @@ script:
       name: page
     - description: The maximum number of identity entities to list.
       name: limit
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: List identity entities.
     name: cs-falcon-list-identity-entities
     outputs:
@@ -4753,6 +4979,9 @@ script:
       name: policy_ids
       isArray: true
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Given a CSV list of policy IDs, returns detailed policy information.
     name: cs-falcon-cspm-list-policy-details
     outputs:
@@ -4871,6 +5100,9 @@ script:
     - description: The maximum number of entities to list.
       name: limit
       defaultValue: 50
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Returns information about current policy settings.
     name: cs-falcon-cspm-list-service-policy-settings
     outputs:
@@ -5003,6 +5235,9 @@ script:
       - 'false'
       - 'true'
       auto: PREDEFINED
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Updates a policy setting. Can be used to override policy severity or to disable a policy entirely.
     name: cs-falcon-cspm-update-policy_settings
   - arguments:
@@ -5042,6 +5277,9 @@ script:
       - 'false'
       - 'true'
       auto: PREDEFINED
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Perform actions on identity detection alerts.
     name: cs-falcon-resolve-identity-detection
   - arguments:
@@ -5081,6 +5319,9 @@ script:
       - 'false'
       - 'true'
       auto: PREDEFINED
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Perform actions on mobile detection alerts.
     name: cs-falcon-resolve-mobile-detection
   - arguments:
@@ -5095,6 +5336,9 @@ script:
     - description: The maximum number of records to return.
       name: limit
       defaultValue: 50
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: List users.
     name: cs-falcon-list-users
     outputs:
@@ -5124,6 +5368,9 @@ script:
       name: rule_ids
       isArray: true
       required: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Get IOA Rules.
     name: cs-falcon-get-ioarules
     outputs:
@@ -5199,6 +5446,9 @@ script:
   - arguments:
     - description: The filter to use for the query.
       name: filter
+      required: false
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
       required: false
     description: Returns a list of CNAPP alerts. Used for debugging fetch-assets.
     name: cs-falcon-list-cnapp-alerts
@@ -5300,6 +5550,9 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: 'Search NGSIEM historical events. Requires NGSIEM scope with read and write permissions.'
     name: cs-falcon-search-ngsiem-events
     polling: true
@@ -5332,6 +5585,9 @@ script:
       defaultValue: '50'
     - description: 'A comma-separated list of properties to sort by in the format property.direction (for example  name.desc, time.asc, created_at.desc).'
       name: sort
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Lists workflow definitions from CrowdStrike Falcon.
     name: cs-falcon-list-workflow-definitions
     outputs: []
@@ -5350,6 +5606,9 @@ script:
       name: source_event_url
     - description: The JSON body to pass to the workflow execution. Can be an empty object {}.
       name: body
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: 'Executes an on-demand workflow. Use cs-falcon-list-workflow-definitions to find workflows to run. Note: This command executes on-demand workflows only.'
     name: cs-falcon-workflow-execute
     outputs: []
@@ -5370,6 +5629,9 @@ script:
       defaultValue: '50'
     - description: 'A comma-separated list of properties to sort by in the format property.direction (for example  name.desc, time.asc, created_at.desc).'
       name: sort
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: 'Lists workflow executions from CrowdStrike Falcon. Use cs-falcon-workflow-execute to find executions IDs.'
     name: cs-falcon-list-workflow-executions
     outputs: []
@@ -5378,6 +5640,9 @@ script:
       name: ids
       required: true
       isArray: true
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Gets detailed results for specific workflow executions. Use cs-falcon-list-workflow-executions to find execution IDs.
     name: cs-falcon-list-workflow-execution-results
     outputs: []
@@ -5393,6 +5658,9 @@ script:
       predefined:
       - cancel
       - resume
+    - description: The CrowdStrike Flight Control child CID (32-character CID without the checksum) to run the command against. Overrides the instance-level Member CID parameter.
+      name: member_cid
+      required: false
     description: Performs an action (cancel or resume) on one or more workflow executions. Use cs-falcon-list-workflow-execution-results to find execution activity status.
     name: cs-falcon-workflow-execution-action
     outputs: []
