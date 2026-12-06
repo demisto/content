@@ -81,7 +81,7 @@ With OTLP export, the gateway and every sandbox supervisor send their OCSF event
 
 1. Set up the receiver. Run it where the gateway and every sandbox can reach it: on each OpenShell host, or on Kubernetes as a Deployment with a Service in the same cluster.
 
-    For example, a [Fluent Bit](https://docs.fluentbit.io/manual/data-pipeline/inputs/opentelemetry) configuration. Replace `<API URL host>` and `<token>` with the values from the Cortex XSIAM steps above:
+    For example, a [Fluent Bit](https://docs.fluentbit.io/manual/data-pipeline/inputs/opentelemetry) configuration. Replace `<API URL host>` and `<token>` with the values from the Cortex XSIAM steps above, and `<listen address>` with the address the receiver listens on (all interfaces, so the gateway and sandboxes can reach it):
 
     ```ini
     [SERVICE]
@@ -91,7 +91,7 @@ With OTLP export, the gateway and every sandbox supervisor send their OCSF event
     [INPUT]
         Name          opentelemetry
         Tag           openshell
-        Listen        0.0.0.0
+        Listen        <listen address>
         Port          4318
         storage.type  filesystem
 
