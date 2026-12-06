@@ -101,6 +101,7 @@ To revoke or fetch a user role, you need an Immutable Google Apps ID.
     | proxy | Whether to use system proxy settings. | False |
     | incidentType | The incident type to map incoming events to. | False |
     | fetch_time | The first fetch timestamp, in days. | False |
+    | skip_unparsable_emails | Skip unparsable emails during fetch incidents. When selected, an email that cannot be retrieved or parsed is skipped, and a warning with its message ID appears in the fetch history, instead of failing the whole fetch on every run. Only errors caused by the email itself (for example, a decompression or parsing error) are skipped. Network, authentication, quota and server errors still fail the fetch. Default is false. | False |
 
 4. Click **Test** to validate the URLs, token, and connection.
 
