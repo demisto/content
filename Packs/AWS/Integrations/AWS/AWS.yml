@@ -160,7 +160,7 @@ script:
     description: "TEMPORARY, for testing only. Runs the test-module health check flow with a mocked scenario and returns exactly what test-module returns."
     arguments:
     - name: scenario
-      description: "The scenario to mock. real runs the real health check. cts-* and no-accounts mock the platform. check-* replace the whole health check. cloud-* mock only the STS response used by the CSPM health check (use with capabilities=cspm_only)."
+      description: "The scenario to mock. real runs the real health check. cts-* and no-accounts mock the platform. check-* replace the whole health check."
       auto: PREDEFINED
       defaultValue: real
       predefined:
@@ -173,7 +173,6 @@ script:
       - check-multiple-warnings
       - check-connectivity-error
       - check-crash
-      - cloud-invalid-credentials
     - name: capabilities
       description: "The connector capabilities to use. connector uses the capabilities the platform sent. none removes the capability metadata."
       auto: PREDEFINED
