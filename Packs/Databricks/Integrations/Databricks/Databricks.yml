@@ -97,7 +97,7 @@ name: Databricks
 script:
   type: python
   subtype: python3
-  dockerimage: demisto/fastapi:0.125.0.12689358
+  dockerimage: demisto/fastapi:0.163.1.14846051
   isfetch: true
   script: ''
   runonce: false
