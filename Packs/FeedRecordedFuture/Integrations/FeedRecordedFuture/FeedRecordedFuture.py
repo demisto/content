@@ -497,6 +497,7 @@ def create_indicators_with_retry(indicators: list[dict]) -> None:
         except Exception as e:
             if attempt == CREATE_INDICATORS_MAX_ATTEMPTS:
                 raise
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"RF: createIndicators failed on attempt {attempt}, retrying. Error: {str(e)[-300:]}")
 
 
