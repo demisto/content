@@ -675,3 +675,249 @@ def test_fetch_incidents_set_last_run_called_correctly(mocker):
     assert "lookback_msg" in last_args, "lookback_msg key is missing in the arguments sent to setLastRun"
     assert len(last_args["lookback_msg"]) == 3, "lookback_msg does not contain exactly three messages in the secund fetch"
     assert [id for id, _ in last_args["lookback_msg"]] == ["1", "2", "3"], "lookback_msg do"
+
+
+def _mock_fetch_with_failing_email(mocker, error: Exception, skip_unparsable_emails: bool, fail_in: str = "get", last_run=None):
+    """
+    Sets up fetch_incidents with emails '1', '2' and '3', where email '2' fails with `error`.
+    fail_in="get" raises while retrieving the email, fail_in="parse" raises while parsing it.
+    Returns the setLastRun mock, the updateModuleHealth mock and the list of retrieved email IDs.
+    """
+    import GmailSingleUser
+
+    mocker.patch.object(GmailSingleUser.Client, "get_service", new=mocker.Mock())
+    emails = {item["id"]: item for item in util_load_json("test_data/lookback_emails.json")}
+    retrieved_ids: list = []
+
+    def execute_gmail_action_side_effect(service, action, args):
+        if action == "list":
+            return {"messages": [{"id": "1"}, {"id": "2"}, {"id": "3"}]}
+        if action == "get":
+            retrieved_ids.append(args.get("id"))
+            if args.get("id") == "2" and fail_in == "get":
+                raise error
+            return emails[args.get("id")]
+        return {}
+
+    if fail_in == "parse":
+        original_mail_to_incident = GmailSingleUser.Client.mail_to_incident
+
+        def mail_to_incident_side_effect(self, msg, service, user_key):
+            if msg.get("id") == "2":
+                raise error
+            return original_mail_to_incident(self, msg, service, user_key)
+
+        mocker.patch.object(GmailSingleUser.Client, "mail_to_incident", new=mail_to_incident_side_effect)
+
+    mocker.patch("GmailSingleUser.execute_gmail_action", side_effect=execute_gmail_action_side_effect)
+    mocker.patch("GmailSingleUser.demisto.getLastRun", return_value=last_run or {"gmt_time": INITIAL_GMT_TIME})
+    mocker.patch.dict(GmailSingleUser.params, {"skip_unparsable_emails": skip_unparsable_emails})
+    mocker.patch("GmailSingleUser.demisto.error")  # demistomock prints to stdout, which the conftest fails on
+    return (
+        mocker.patch("GmailSingleUser.demisto.setLastRun"),
+        mocker.patch("GmailSingleUser.demisto.updateModuleHealth"),
+        retrieved_ids,
+    )
+
+
+INITIAL_GMT_TIME = "2025-02-24T15:17:05Z"
+
+
+def _http_error(status_code: int):
+    from googleapiclient.errors import HttpError
+    import httplib2
+
+    return HttpError(httplib2.Response({"status": status_code}), b"error")
+
+
+def _decode_ratio_error():
+    from httplib2.decode import DecodeRatioError
+
+    return DecodeRatioError("Amplification ratio 107.1 (14035850/131072) exceeds limit 100")
+
+
+@pytest.mark.parametrize(
+    "error_factory, fail_in",
+    [
+        (_decode_ratio_error, "get"),
+        (lambda: _http_error(400), "get"),
+        (lambda: _http_error(404), "get"),
+        (lambda: ValueError("Malformed MIME structure"), "parse"),
+    ],
+    ids=["decode_ratio_error", "http_400", "http_404", "parsing_error"],
+)
+def test_fetch_incidents_skips_email_specific_error(mocker, error_factory, fail_in):
+    """
+    Given:
+        - skip_unparsable_emails is enabled.
+        - Email '2' fails with an error caused by the email itself (decompression error, HTTP 400/404, parsing error).
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The other emails are still returned as incidents.
+        - Email '2' is added to ignore_ids and the fetch time moves forward.
+        - A warning (is_error=False) naming the skipped message ID is sent to the fetch history.
+    """
+    from GmailSingleUser import fetch_incidents
+
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, error_factory(), skip_unparsable_emails=True, fail_in=fail_in
+    )
+
+    incidents = fetch_incidents(Client())
+
+    assert len(incidents) == 2
+    last_run = mock_set_last_run.call_args[0][0]
+    assert last_run["ignore_ids"] == ["2"]
+    assert last_run["ignore_list_used"] is True
+    assert last_run["gmt_time"] != INITIAL_GMT_TIME
+    assert "2" not in [msg_id for msg_id, _ in last_run["lookback_msg"]]
+    mock_module_health.assert_called_once()
+    assert "message ID 2" in mock_module_health.call_args[0][0]
+    assert mock_module_health.call_args[1] == {"is_error": False}
+
+
+def test_fetch_incidents_second_run_does_not_retry_skipped_email(mocker):
+    """
+    Given:
+        - skip_unparsable_emails is enabled and email '2' always fails with a decompression error.
+    When:
+        - Running fetch_incidents twice, feeding the saved last run into the second run.
+    Then:
+        - The second run does not retrieve email '2' again and does not fail.
+        - Email '2' stays in ignore_ids.
+    """
+    from GmailSingleUser import fetch_incidents
+
+    mock_set_last_run, _, _ = _mock_fetch_with_failing_email(mocker, _decode_ratio_error(), skip_unparsable_emails=True)
+    fetch_incidents(Client())
+    first_last_run = mock_set_last_run.call_args[0][0]
+
+    mock_set_last_run, mock_module_health, retrieved_ids = _mock_fetch_with_failing_email(
+        mocker, _decode_ratio_error(), skip_unparsable_emails=True, last_run=first_last_run
+    )
+    fetch_incidents(Client())
+
+    assert "2" not in retrieved_ids
+    assert "2" in mock_set_last_run.call_args[0][0]["ignore_ids"]
+    mock_module_health.assert_not_called()
+
+
+def test_fetch_incidents_unparsable_email_fails_by_default(mocker):
+    """
+    Given:
+        - skip_unparsable_emails is disabled (default).
+        - Email '2' fails with a decompression error.
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The error is raised (the fetch fails as before) and the last run is not updated.
+    """
+    from httplib2.decode import DecodeRatioError
+    from GmailSingleUser import fetch_incidents
+
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, _decode_ratio_error(), skip_unparsable_emails=False
+    )
+
+    with pytest.raises(DecodeRatioError):
+        fetch_incidents(Client())
+
+    mock_set_last_run.assert_not_called()
+    mock_module_health.assert_not_called()
+
+
+def _refresh_errors():
+    from oauth2client.client import HttpAccessTokenRefreshError
+
+    errors = [HttpAccessTokenRefreshError("invalid_grant")]
+    try:
+        from google.auth.exceptions import RefreshError
+
+        errors.append(RefreshError("token refresh failed"))
+    except ImportError:
+        pass
+    return errors
+
+
+@pytest.mark.parametrize(
+    "error_factory, fail_in",
+    [
+        *[(lambda code=code: _http_error(code), "get") for code in (401, 403, 429, 500, 503)],
+        (lambda: TimeoutError("timed out"), "get"),
+        (lambda: ConnectionResetError("connection reset"), "get"),
+        (lambda: __import__("httplib2").ServerNotFoundError("Unable to find the server"), "get"),
+        (lambda: _refresh_errors()[0], "get"),
+        (lambda: _refresh_errors()[-1], "get"),
+        (lambda: Exception("unknown error while retrieving"), "get"),
+        (lambda: TimeoutError("timed out while downloading an attachment"), "parse"),
+    ],
+    ids=[
+        "http_401",
+        "http_403",
+        "http_429",
+        "http_500",
+        "http_503",
+        "timeout",
+        "connection_reset",
+        "server_not_found",
+        "oauth2client_refresh",
+        "google_auth_refresh",
+        "unknown_get_error",
+        "timeout_during_parsing",
+    ],
+)
+def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, fail_in):
+    """
+    Given:
+        - skip_unparsable_emails is enabled.
+        - Email '2' fails with an error that is not caused by the email (network, auth, quota, server or unknown
+          retrieval error).
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The error is raised instead of skipping the email, so the email is not lost and is fetched again next run.
+    """
+    from GmailSingleUser import fetch_incidents
+
+    error = error_factory()
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, error, skip_unparsable_emails=True, fail_in=fail_in
+    )
+
+    with pytest.raises(type(error)):
+        fetch_incidents(Client())
+
+    mock_set_last_run.assert_not_called()
+    mock_module_health.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error_factory, during_parsing, expected",
+    [
+        (_decode_ratio_error, False, True),
+        (lambda: __import__("httplib2.decode", fromlist=["DecodeLimitError"]).DecodeLimitError("too big"), False, True),
+        (lambda: __import__("httplib2").FailedToDecompressContent("failed", {}, b""), False, True),
+        (lambda: _http_error(400), False, True),
+        (lambda: _http_error(404), False, True),
+        (lambda: _http_error(429), False, False),
+        (lambda: _http_error(500), False, False),
+        (lambda: TimeoutError(), True, False),
+        (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
+        (lambda: _refresh_errors()[0], True, False),
+        (lambda: ValueError("bad email"), True, True),
+        (lambda: ValueError("unknown"), False, False),
+    ],
+)
+def test_is_email_specific_error(error_factory, during_parsing, expected):
+    """
+    Given:
+        - An error raised while retrieving or parsing an email.
+    When:
+        - Calling is_email_specific_error.
+    Then:
+        - Only errors caused by the email itself are email-specific.
+    """
+    from GmailSingleUser import is_email_specific_error
+
+    assert is_email_specific_error(error_factory(), during_parsing=during_parsing) is expected

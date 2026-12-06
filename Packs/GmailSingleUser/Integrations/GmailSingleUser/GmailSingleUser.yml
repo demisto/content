@@ -117,6 +117,14 @@ configuration:
   additionalinfo: A maximum of 200 emails per fetch (even if a higher number is configured). Default is 50.
   section: Collect
   required: false
+- display: Skip unparsable emails during fetch incidents
+  name: skip_unparsable_emails
+  type: 8
+  defaultvalue: 'false'
+  additionalinfo: When selected, an email that cannot be retrieved or parsed is skipped, and a warning with its message ID appears in the fetch history, instead of failing the whole fetch on every run. Only errors caused by the email itself (for example, a decompression or parsing error) are skipped. Network, authentication, quota and server errors still fail the fetch.
+  section: Collect
+  advanced: true
+  required: false
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
