@@ -1,6 +1,6 @@
 {
     "name": "Glean MCP",
-    "description": "Connect Cortex to a Glean instance through its built-in Model Context Protocol (MCP) server to search Glean content and read documents.",
+    "description": "Connect Cortex to a Glean instance through its built-in MCP server to search Glean content and read documents.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "serverMinVersion": "8.13.0",
