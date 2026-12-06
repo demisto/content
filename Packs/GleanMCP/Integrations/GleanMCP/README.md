@@ -11,10 +11,12 @@ Use this integration to connect Cortex to a Glean instance through its built-in 
 | API Token | Required for Bearer. A user-scoped Glean API token with MCP access. | False |
 | Trust any certificate (not secure) | Select to trust any certificate. Not recommended for production. | False |
 
-## Known limitations
+## Tools
 
-- The `chat` tool may fail. The MCP module waits 5 seconds for a response, and Glean's chat takes longer. The `search` and `read_document` tools respond in 2 to 7 seconds.
-- `employee_search` returns no results on the Glean partner sandbox, which has no people data.
+Tool availability depends on the permissions granted to the user and server configuration.
+The list below reflects the tools available at the time this pack was created and may change.
+
+`Atlassian_MCP_addCommentToJiraIssue` `Atlassian_MCP_addWorklogToJiraIssue` `Atlassian_MCP_atlassianUserInfo` `Atlassian_MCP_createConfluenceFooterComment` `Atlassian_MCP_createConfluenceInlineComment` `Atlassian_MCP_createConfluencePage` `Atlassian_MCP_createIssueLink` `Atlassian_MCP_createJiraIssue` `Atlassian_MCP_editJiraIssue` `Atlassian_MCP_fetch` `Atlassian_MCP_getAccessibleAtlassianResources` `Atlassian_MCP_getConfluenceCommentChildren` `Atlassian_MCP_getConfluencePage` `Atlassian_MCP_getConfluencePageDescendants` `Atlassian_MCP_getConfluencePageFooterComments` `Atlassian_MCP_getConfluencePageInlineComments` `Atlassian_MCP_getConfluenceSpaces` `Atlassian_MCP_getContentFormatGuide` `Atlassian_MCP_getIssueLinkTypes` `Atlassian_MCP_getJiraIssue` `Atlassian_MCP_getJiraIssueRemoteIssueLinks` `Atlassian_MCP_getJiraIssueTypeMetaWithFields` `Atlassian_MCP_getJiraProjectIssueTypesMetadata` `Atlassian_MCP_getPagesInConfluenceSpace` `Atlassian_MCP_getTransitionsForJiraIssue` `Atlassian_MCP_getVisibleJiraProjects` `Atlassian_MCP_lookupJiraAccountId` `Atlassian_MCP_searchConfluenceUsingCql` `Atlassian_MCP_searchJiraIssuesUsingJql` `Atlassian_MCP_transitionJiraIssue` `Atlassian_MCP_updateConfluencePage` `chat` `create_artifact_comment` `create_image` `delete_artifact_comment` `edit_image` `employee_search` `get_artifact_version` `list_artifact_versions` `memory` `memory_schema` `read_artifact_comments` `read_document` `reply_to_artifact_comment` `search` `set_artifact_comment_reaction` `set_artifact_comment_status` `share_artifact` `update_artifact` `upload_artifact` `user_activity`
 
 ## Commands
 
