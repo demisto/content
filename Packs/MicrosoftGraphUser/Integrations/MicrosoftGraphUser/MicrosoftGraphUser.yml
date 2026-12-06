@@ -31,8 +31,8 @@ configuration:
   additionalinfo: Use this option when required to customize the URL to the Microsoft Graph User endpoint. More information can be found here - https://xsoar.pan.dev/docs/reference/articles/microsoft-integrations---authentication#using-national-cloud
 - name: creds_auth_id
   type: 9
-  displaypassword: ID / client ID
-  hiddenusername: true
+  display: ID / client ID
+  hiddenpassword: true
   section: Connect
   required: false
 - name: creds_tenant_id
@@ -1355,7 +1355,7 @@ script:
     - contextPath: MSGraphUser.MFAAccessToken.AccessToken
       description: The access token value.
       type: String
-  dockerimage: demisto/crypto:1.0.0.11658507
+  dockerimage: demisto/crypto:1.0.0.14788468
   runonce: false
   script: '-'
   subtype: python3
