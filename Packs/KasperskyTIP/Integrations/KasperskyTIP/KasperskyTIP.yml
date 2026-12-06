@@ -1,0 +1,472 @@
+category: Data Enrichment & Threat Intelligence
+commonfields:
+  id: Kaspersky TIP
+  version: -1
+configuration:
+- defaultvalue: https://tip.kaspersky.com
+  display: Server URL
+  name: base_url
+  required: true
+  type: 0
+- display: API Token
+  name: api_token
+  required: true
+  type: 4
+- defaultvalue: "60"
+  display: Request Timeout (seconds)
+  name: timeout
+  required: false
+  type: 0
+- display: Source Reliability
+  name: integrationReliability
+  options:
+  - A - Completely reliable
+  - B - Usually reliable
+  - C - Fairly reliable
+  - D - Not usually reliable
+  - E - Unreliable
+  - F - Reliability cannot be judged
+  additionalinfo: Reliability of the source providing the intelligence data.
+  required: false
+  type: 15
+- additionalinfo: 'How many days backwards to fetch DFI threat notifications on the first run (or after a fetch reset). Set this to the desired look-back window before enabling "Fetch incidents".'
+  defaultvalue: "7"
+  display: First fetch (days)
+  name: first_fetch_days
+  required: false
+  type: 0
+- additionalinfo: The maximum number of alerts to fetch per fetch run. The value must be greater than 0 and will be ignored if "Fetch incidents" is disabled.
+  defaultvalue: "200"
+  display: Maximum incidents per fetch
+  name: max_fetch
+  required: false
+  type: 0
+- display: Fetch incidents
+  name: isFetch
+  required: false
+  type: 8
+- defaultvalue: 'Malicious'
+  display: 'Incident type'
+  name: incidentType
+  required: false
+  type: 13
+- display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  type: 8
+- display: Use system proxy settings
+  name: proxy
+  required: false
+  type: 8
+description: Kaspersky Threat Intelligence Portal (TIP) integration. Provides Threat Lookup enrichment (file hashes, IPs, domains and URLs) and Digital Footprint Intelligence (DFI) threat-notification incident fetching through a single instance and API token.
+display: Kaspersky Threat Intelligence Portal
+name: Kaspersky TIP
+script:
+  commands:
+  - arguments:
+    - default: true
+      description: A comma-separated list of file hashes (MD5, SHA1 or SHA256) to look up.
+      isArray: true
+      name: file
+      required: true
+      secret: false
+    deprecated: false
+    description: Checks the file reputation of the given hash using the Kaspersky Threat Lookup API.
+    execution: false
+    name: file
+    outputs:
+    - contextPath: File.MD5
+      description: The MD5 hash of the file.
+      type: String
+    - contextPath: File.SHA1
+      description: The SHA1 hash of the file.
+      type: String
+    - contextPath: File.SHA256
+      description: The SHA256 hash of the file.
+      type: String
+    - contextPath: File.Size
+      description: The size of the file in bytes.
+      type: Number
+    - contextPath: File.Malicious.Vendor
+      description: The vendor that reported the file as malicious.
+      type: String
+    - contextPath: File.Malicious.Description
+      description: A description explaining why the file was determined to be malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
+    - contextPath: KasperskyTIP.File.Zone
+      description: Kaspersky verdict zone for the file.
+      type: string
+    - contextPath: KasperskyTIP.File.Verdict
+      description: Human-readable verdict.
+      type: string
+    - contextPath: KasperskyTIP.File.SHA256
+      description: SHA-256 hash of the file.
+      type: string
+    - contextPath: KasperskyTIP.File.MD5
+      description: MD5 hash of the file.
+      type: string
+    - contextPath: KasperskyTIP.File.SHA1
+      description: SHA-1 hash of the file.
+      type: string
+    - contextPath: KasperskyTIP.File.Size
+      description: File size in bytes.
+      type: number
+    - contextPath: KasperskyTIP.File.Type
+      description: File type.
+      type: string
+    - contextPath: KasperskyTIP.File.Packer
+      description: Packer used, if any.
+      type: string
+    - contextPath: KasperskyTIP.File.Signer
+      description: Code signer, if any.
+      type: string
+    - contextPath: KasperskyTIP.File.DetectionName
+      description: Primary detection name.
+      type: string
+    - contextPath: KasperskyTIP.File.FirstSeen
+      description: First seen timestamp.
+      type: string
+    - contextPath: KasperskyTIP.File.LastSeen
+      description: Last seen timestamp.
+      type: string
+    - contextPath: KasperskyTIP.File.Detections
+      description: List of detection records.
+      type: Unknown
+    - contextPath: KasperskyTIP.File.ExploitedVulnerabilities
+      description: Exploited vulnerabilities associated with the file.
+      type: Unknown
+    - contextPath: KasperskyTIP.File.DataFeeds
+      description: Data feed information.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: A comma-separated list of IP addresses to look up.
+      isArray: true
+      name: ip
+      required: true
+      secret: false
+    deprecated: false
+    description: Checks the reputation of an IP address using the Kaspersky Threat Lookup API.
+    execution: false
+    name: ip
+    outputs:
+    - contextPath: IP.Address
+      description: The IP address.
+      type: String
+    - contextPath: IP.Geo.Country
+      description: The country in which the IP address is located.
+      type: String
+    - contextPath: IP.Malicious.Vendor
+      description: The vendor that reported the IP address as malicious.
+      type: String
+    - contextPath: IP.Malicious.Description
+      description: A description explaining why the IP address was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
+    - contextPath: KasperskyTIP.IP.Zone
+      description: Kaspersky verdict zone for the IP.
+      type: string
+    - contextPath: KasperskyTIP.IP.Verdict
+      description: Human-readable verdict.
+      type: string
+    - contextPath: KasperskyTIP.IP.ThreatScore
+      description: Numeric threat score.
+      type: number
+    - contextPath: KasperskyTIP.IP.CountryCode
+      description: Country code.
+      type: string
+    - contextPath: KasperskyTIP.IP.FirstSeen
+      description: First seen timestamp.
+      type: string
+    - contextPath: KasperskyTIP.IP.DnsResolutions
+      description: DNS resolution records.
+      type: Unknown
+    - contextPath: KasperskyTIP.IP.WhoIs
+      description: WHOIS information.
+      type: Unknown
+    - contextPath: KasperskyTIP.IP.HostedUrls
+      description: URLs hosted on this IP.
+      type: Unknown
+    - contextPath: KasperskyTIP.IP.SpamInfo
+      description: Spam information.
+      type: Unknown
+    - contextPath: KasperskyTIP.IP.PhishingInfo
+      description: Phishing information.
+      type: Unknown
+    - contextPath: KasperskyTIP.IP.DataFeeds
+      description: Data feed information.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: A comma-separated list of domain names to look up.
+      isArray: true
+      name: domain
+      required: true
+      secret: false
+    deprecated: false
+    description: Checks the reputation of a domain using the Kaspersky Threat Lookup API.
+    execution: false
+    name: domain
+    outputs:
+    - contextPath: Domain.Name
+      description: The domain name.
+      type: String
+    - contextPath: Domain.Malicious.Vendor
+      description: The vendor that reported the domain as malicious.
+      type: String
+    - contextPath: Domain.Malicious.Description
+      description: A description explaining why the domain was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
+    - contextPath: KasperskyTIP.Domain.Zone
+      description: Kaspersky verdict zone for the domain.
+      type: string
+    - contextPath: KasperskyTIP.Domain.Verdict
+      description: Human-readable verdict.
+      type: string
+    - contextPath: KasperskyTIP.Domain.IPv4Count
+      description: Number of IPv4 addresses.
+      type: number
+    - contextPath: KasperskyTIP.Domain.FilesCount
+      description: Number of associated files.
+      type: number
+    - contextPath: KasperskyTIP.Domain.UrlsCount
+      description: Number of associated URLs.
+      type: number
+    - contextPath: KasperskyTIP.Domain.WhoIs
+      description: WHOIS information.
+      type: Unknown
+    - contextPath: KasperskyTIP.Domain.DnsResolutions
+      description: DNS resolution records.
+      type: Unknown
+    - contextPath: KasperskyTIP.Domain.Subdomains
+      description: Subdomains.
+      type: Unknown
+    - contextPath: KasperskyTIP.Domain.DataFeeds
+      description: Data feed information.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: A comma-separated list of URLs to look up.
+      isArray: true
+      name: url
+      required: true
+      secret: false
+    deprecated: false
+    description: Checks the reputation of a URL using the Kaspersky Threat Lookup API.
+    execution: false
+    name: url
+    outputs:
+    - contextPath: URL.Data
+      description: The URL.
+      type: String
+    - contextPath: URL.Malicious.Vendor
+      description: The vendor that reported the URL as malicious.
+      type: String
+    - contextPath: URL.Malicious.Description
+      description: A description explaining why the URL was reported as malicious.
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
+    - contextPath: KasperskyTIP.URL.Zone
+      description: Kaspersky verdict zone for the URL.
+      type: string
+    - contextPath: KasperskyTIP.URL.Verdict
+      description: Human-readable verdict.
+      type: string
+    - contextPath: KasperskyTIP.URL.Host
+      description: URL host.
+      type: string
+    - contextPath: KasperskyTIP.URL.WhoIs
+      description: WHOIS information for the domain.
+      type: Unknown
+    - contextPath: KasperskyTIP.URL.Referrals
+      description: Referral information.
+      type: Unknown
+    - contextPath: KasperskyTIP.URL.PhishingInfo
+      description: Phishing information.
+      type: Unknown
+    - contextPath: KasperskyTIP.URL.SpamInfo
+      description: Spam information.
+      type: Unknown
+    - contextPath: KasperskyTIP.URL.DataFeeds
+      description: Data feed information.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: The file hash to look up.
+      name: file
+      required: true
+      secret: false
+    - defaultValue: '10'
+      description: Maximum number of results to return.
+      name: count
+      required: false
+      secret: false
+    deprecated: false
+    description: Returns the full Kaspersky Threat Lookup response for a file hash (verbose deep-dive).
+    execution: false
+    name: kaspersky-tip-file
+    outputs:
+    - contextPath: KasperskyTIP.Lookup
+      description: Full Kaspersky Threat Lookup response.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: The IP address to look up.
+      name: ip
+      required: true
+      secret: false
+    - defaultValue: '10'
+      description: Maximum number of results to return.
+      name: count
+      required: false
+      secret: false
+    deprecated: false
+    description: Returns the full Kaspersky Threat Lookup response for an IP address (verbose deep-dive).
+    execution: false
+    name: kaspersky-tip-ip
+    outputs:
+    - contextPath: KasperskyTIP.Lookup
+      description: Full Kaspersky Threat Lookup response.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: The domain to look up.
+      name: domain
+      required: true
+      secret: false
+    - defaultValue: '10'
+      description: Maximum number of results to return.
+      name: count
+      required: false
+      secret: false
+    deprecated: false
+    description: Returns the full Kaspersky Threat Lookup response for a domain (verbose deep-dive).
+    execution: false
+    name: kaspersky-tip-domain
+    outputs:
+    - contextPath: KasperskyTIP.Lookup
+      description: Full Kaspersky Threat Lookup response.
+      type: Unknown
+  - arguments:
+    - default: true
+      description: The URL to look up.
+      name: url
+      required: true
+      secret: false
+    - defaultValue: '10'
+      description: Maximum number of results to return.
+      name: count
+      required: false
+      secret: false
+    deprecated: false
+    description: Returns the full Kaspersky Threat Lookup response for a URL (verbose deep-dive).
+    execution: false
+    name: kaspersky-tip-url
+    outputs:
+    - contextPath: KasperskyTIP.Lookup
+      description: Full Kaspersky Threat Lookup response.
+      type: Unknown
+  - arguments:
+    - description: Start date to fetch threats from (e.g. 2026-11-20T00:00:00). If empty, defaults to the First fetch (days) window.
+      name: date_from
+      required: false
+      secret: false
+    - description: End date to fetch threats up to (e.g. 2026-11-28T23:59:59). If empty, defaults to now.
+      name: date_to
+      required: false
+      secret: false
+    - defaultValue: '50'
+      description: Maximum number of threats to return.
+      name: limit
+      required: false
+      secret: false
+    deprecated: false
+    description: Fetches Digital Footprint Intelligence (DFI) threat notifications, optionally bounded by date.
+    execution: false
+    name: kaspersky-dfi-get-threats
+    outputs:
+    - contextPath: KasperskyTIP.DFI.Threat.ThreatID
+      description: The ID of the DFI threat notification.
+      type: string
+    - contextPath: KasperskyTIP.DFI.Threat.Name
+      description: Threat name.
+      type: string
+    - contextPath: KasperskyTIP.DFI.Threat.Risk
+      description: Risk level (Critical/High/Medium/Low/Info/NA).
+      type: string
+    - contextPath: KasperskyTIP.DFI.Threat.Category
+      description: Threat category.
+      type: string
+    - contextPath: KasperskyTIP.DFI.Threat.Date
+      description: Threat notification date.
+      type: string
+    - contextPath: KasperskyTIP.DFI.Threat.State
+      description: Threat state.
+      type: string
+  dockerimage: demisto/python3:3.12.8.1983910
+  isfetch: true
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)
