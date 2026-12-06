@@ -207,7 +207,7 @@ class TestFetchIncidents:
         return {"_embedded": {"alarms": alarms}, "page": {"totalElements": len(alarms)}}
 
     @classmethod
-    def alarms_url(cls, lookback_minutes=None):
+    def alarms_url(cls, lookback_minutes=None, size=None):
         """The alarms request the integration is expected to send.
 
         The request starts at the shared watermark minus the lookback window, so the caller
@@ -217,11 +217,10 @@ class TestFetchIncidents:
 
         if lookback_minutes is None:
             lookback_minutes = cls.LOOKBACK_MINUTES
+        if size is None:
+            size = cls.FETCH_LIMIT
         start = date_to_timestamp(cls.WATERMARK_TIME - timedelta(minutes=lookback_minutes))
-        return (
-            f"{cls.SERVER_URL}api/2.0/alarms?page=0&size={cls.FETCH_LIMIT}"
-            f"&sort=timestamp_occured%2Casc&timestamp_occured_gte={start}"
-        )
+        return f"{cls.SERVER_URL}api/2.0/alarms?page=0&size={size}" f"&sort=timestamp_occured%2Casc&timestamp_occured_gte={start}"
 
     @classmethod
     def params(cls):
@@ -264,15 +263,16 @@ class TestFetchIncidents:
         mocker.patch.object(demisto, "incidents")
         from AlienVault_USM_Anywhere import fetch_incidents
 
-        requests_mock.get(
-            self.alarms_url(),
-            json=self.alarms_response(
-                [
-                    self.alarm("duplicate-alarm-1", older_occurred_time),
-                    self.alarm("duplicate-alarm-2", newest_occurred_time),
-                ]
-            ),
+        duplicate_alarms = self.alarms_response(
+            [
+                self.alarm("duplicate-alarm-1", older_occurred_time),
+                self.alarm("duplicate-alarm-2", newest_occurred_time),
+            ]
         )
+        # The page is full of fetched alarms, so the fetch retries with a doubled page size.
+        # The retry returns the same alarms in a page that is no longer full.
+        requests_mock.get(self.alarms_url(), json=duplicate_alarms)
+        requests_mock.get(self.alarms_url(size=self.FETCH_LIMIT * 2), json=duplicate_alarms)
 
         fetch_incidents()
 
@@ -377,26 +377,22 @@ class TestFetchIncidents:
         assert last_run["timestamp"] == date_to_timestamp(valid_time)
         assert set(last_run["fetched_ids"]) == {"valid-alarm"}
 
-    def test_evicts_stale_ids(self, mocker, requests_mock):
-        """UUIDs older than the retention window are dropped from the persisted cache.
+    def test_evicts_ids_outside_query_window(self, mocker, requests_mock):
+        """UUIDs of alarms the next fetch can no longer return are dropped from the persisted cache.
 
-        Given: A dedup cache holding one entry well outside the retention window
-               (lookback + 60 minutes) and one recent entry.
+        Given: A dedup cache holding one alarm older than the query window (watermark - lookback)
+               and one alarm inside it.
 
         When: Running fetch_incidents.
 
-        Then: The stale UUID is evicted from fetched_ids and the recent one is kept.
+        Then: The old UUID is evicted from fetched_ids and the one inside the window is kept.
 
         """
         from CommonServerPython import date_to_timestamp
 
-        retention_minutes = self.LOOKBACK_MINUTES + 60
         last_fetch = date_to_timestamp(self.WATERMARK_TIME)
-
-        now = datetime.now()
-        recent_ms = date_to_timestamp(now)
-        # Comfortably beyond retention so the entry is unambiguously expired.
-        stale_ms = date_to_timestamp(now - timedelta(minutes=retention_minutes + 30))
+        outside_window_ms = date_to_timestamp(self.WATERMARK_TIME - timedelta(minutes=self.LOOKBACK_MINUTES + 30))
+        inside_window_ms = date_to_timestamp(self.WATERMARK_TIME - timedelta(minutes=10))
 
         mocker.patch.object(demisto, "params", return_value=self.params())
         mocker.patch.object(
@@ -404,7 +400,7 @@ class TestFetchIncidents:
             "getLastRun",
             return_value={
                 "timestamp": last_fetch,
-                "fetched_ids": {"stale-uuid": stale_ms, "recent-uuid": recent_ms},
+                "fetched_ids": {"stale-uuid": outside_window_ms, "recent-uuid": inside_window_ms},
             },
         )
         mocker.patch.object(demisto, "setLastRun")
@@ -419,6 +415,153 @@ class TestFetchIncidents:
         persisted_ids = demisto.setLastRun.call_args[0][0]["fetched_ids"]
         assert "stale-uuid" not in persisted_ids
         assert "recent-uuid" in persisted_ids
+
+    def test_alarms_at_cursor_stay_cached(self, mocker, requests_mock):
+        """Regression guard: alarms at the cursor timestamp are not re-created an hour later.
+
+        Given: Lookback 0 and a cached alarm that occurred exactly at the cursor, which the
+               timestamp_occured_gte query returns on every fetch. The cache entry was written
+               more than an hour ago.
+
+        When: Running fetch_incidents.
+
+        Then: The alarm is skipped as a duplicate and stays cached, whatever the time passed since
+              it was first fetched.
+
+        """
+        from CommonServerPython import date_to_timestamp
+
+        last_fetch = date_to_timestamp(self.WATERMARK_TIME)
+
+        mocker.patch.object(
+            demisto, "params", return_value={"fetch_limit": str(self.FETCH_LIMIT), "url": self.SERVER_URL, "lookback": "0"}
+        )
+        mocker.patch.object(
+            demisto, "getLastRun", return_value={"timestamp": last_fetch, "fetched_ids": {"cursor-alarm": last_fetch}}
+        )
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(demisto, "incidents")
+        from AlienVault_USM_Anywhere import fetch_incidents
+
+        requests_mock.get(
+            self.alarms_url(lookback_minutes=0), json=self.alarms_response([self.alarm("cursor-alarm", self.WATERMARK_TIME)])
+        )
+
+        fetch_incidents()
+
+        assert demisto.incidents.call_args[0][0] == []
+        assert demisto.setLastRun.call_args[0][0]["fetched_ids"] == {"cursor-alarm": last_fetch}
+
+    def test_grows_page_when_full_of_duplicates(self, mocker, requests_mock):
+        """Regression guard: a full page of fetched alarms at the cursor does not freeze the fetch.
+
+        Given: Lookback 0, a page size of 2 and two alarms at the cursor timestamp that were already
+               fetched, with a newer alarm right behind them.
+
+        When: Running fetch_incidents.
+
+        Then: The page size is doubled, the newer alarm becomes an incident and the cursor moves past
+              the stuck timestamp.
+
+        """
+        from CommonServerPython import date_to_timestamp
+
+        last_fetch = date_to_timestamp(self.WATERMARK_TIME)
+        newer_time = self.WATERMARK_TIME + timedelta(minutes=5)
+
+        mocker.patch.object(
+            demisto, "params", return_value={"fetch_limit": str(self.FETCH_LIMIT), "url": self.SERVER_URL, "lookback": "0"}
+        )
+        mocker.patch.object(
+            demisto,
+            "getLastRun",
+            return_value={"timestamp": last_fetch, "fetched_ids": {"stuck-1": last_fetch, "stuck-2": last_fetch}},
+        )
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(demisto, "incidents")
+        from AlienVault_USM_Anywhere import fetch_incidents
+
+        stuck = [self.alarm("stuck-1", self.WATERMARK_TIME), self.alarm("stuck-2", self.WATERMARK_TIME)]
+        requests_mock.get(self.alarms_url(lookback_minutes=0, size=2), json=self.alarms_response(stuck))
+        requests_mock.get(
+            self.alarms_url(lookback_minutes=0, size=4),
+            json=self.alarms_response([*stuck, self.alarm("newer", newer_time)]),
+        )
+
+        fetch_incidents()
+
+        assert [incident["name"] for incident in demisto.incidents.call_args[0][0]] == ["Alarm: newer"]
+        last_run = demisto.setLastRun.call_args[0][0]
+        assert last_run["timestamp"] == date_to_timestamp(newer_time)
+        # The alarms at the old cursor are outside the next query window, so only the newer one is kept.
+        assert last_run["fetched_ids"] == {"newer": date_to_timestamp(newer_time)}
+
+    def test_does_not_grow_page_with_new_alarm(self, mocker, requests_mock):
+        """A full page that contains a new alarm is used as is.
+
+        Given: A full page holding one fetched alarm and one new alarm.
+
+        When: Running fetch_incidents.
+
+        Then: Only the single request with the configured size is sent.
+
+        """
+        from CommonServerPython import date_to_timestamp
+
+        last_fetch = date_to_timestamp(self.WATERMARK_TIME)
+
+        mocker.patch.object(demisto, "params", return_value=self.params())
+        mocker.patch.object(demisto, "getLastRun", return_value={"timestamp": last_fetch, "fetched_ids": {"seen": last_fetch}})
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(demisto, "incidents")
+        from AlienVault_USM_Anywhere import fetch_incidents
+
+        requests_mock.get(
+            self.alarms_url(),
+            json=self.alarms_response(
+                [self.alarm("seen", self.WATERMARK_TIME), self.alarm("fresh", self.WATERMARK_TIME + timedelta(minutes=1))]
+            ),
+        )
+
+        fetch_incidents()
+
+        assert requests_mock.call_count == 1
+        assert [incident["name"] for incident in demisto.incidents.call_args[0][0]] == ["Alarm: fresh"]
+
+    def test_page_growth_stops_at_maximum(self, mocker, requests_mock):
+        """The page size never exceeds MAX_FETCH_PAGE_SIZE, and the problem is reported.
+
+        Given: Every page, whatever its size, is full of already fetched alarms and the
+               maximum page size is 4.
+
+        When: Running fetch_incidents.
+
+        Then: Requests are sent with sizes 2 and 4 only, an error asks to raise the Fetch Limit,
+              and no incident is created.
+
+        """
+        from CommonServerPython import date_to_timestamp
+
+        last_fetch = date_to_timestamp(self.WATERMARK_TIME)
+        cached = {f"seen-{index}": last_fetch for index in range(4)}
+
+        mocker.patch.object(demisto, "params", return_value={**self.params(), "lookback": "0"})
+        mocker.patch.object(demisto, "getLastRun", return_value={"timestamp": last_fetch, "fetched_ids": cached})
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(demisto, "incidents")
+        mocker.patch.object(demisto, "error")
+        mocker.patch("AlienVault_USM_Anywhere.MAX_FETCH_PAGE_SIZE", 4)
+        from AlienVault_USM_Anywhere import fetch_incidents
+
+        alarms = [self.alarm(uuid, self.WATERMARK_TIME) for uuid in cached]
+        requests_mock.get(self.alarms_url(lookback_minutes=0, size=2), json=self.alarms_response(alarms[:2]))
+        requests_mock.get(self.alarms_url(lookback_minutes=0, size=4), json=self.alarms_response(alarms))
+
+        fetch_incidents()
+
+        assert [request.qs["size"] for request in requests_mock.request_history] == [["2"], ["4"]]
+        assert demisto.error.call_count == 1
+        assert demisto.incidents.call_args[0][0] == []
 
     def test_caps_fetched_ids(self, mocker, requests_mock):
         """The persisted dedup cache is capped, keeping the newest entries.
