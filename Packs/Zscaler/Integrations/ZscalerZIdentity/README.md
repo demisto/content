@@ -61,6 +61,8 @@ Gets a list of URLs and IPs that are in the denylist.
 ***
 Updates the list of URLs in the denylist.
 
+Enter lowercase URLs without a protocol. For example, use `example.com:8443/path`. Encode spaces as `%20`. The command checks each new entry before sending the batch. It preserves literal paths such as `example.com//test`. Text after `//` is part of the URL in this command. To remove an existing entry, supply its stored value. [URL format guidelines](https://help.zscaler.com/zia/url-format-guidelines) and [Advanced Threat Protection policy](https://help.zscaler.com/zia/configuring-advanced-threat-protection-policy#Malicious).
+
 #### Base Command
 
 `zia-denylist-update`
@@ -219,6 +221,8 @@ Gets information about all or custom URL categories. By default, the response in
 ***
 Updates the URL category for the specified ID.
 
+Enter lowercase URLs without a protocol. Use a leading period to include subdomains. Encode spaces as `%20`. These checks apply to both new category URLs and new URLs that retain their parent category. The limits are 1,024 characters per URL, 255 per host, and 63 per label. To remove an existing entry, supply its stored value. [Zscaler URL format guidelines](https://help.zscaler.com/zia/url-format-guidelines).
+
 #### Base Command
 
 `zia-category-update`
@@ -228,7 +232,7 @@ Updates the URL category for the specified ID.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | category_id | The URL category for the specified ID. For more information about category ID values, see [the Zscaler documentation](https://automate.zscaler.com/docs/api-reference-and-guides/api-reference/zia/url-categories/get-url-categories). | Required |
-| url | A comma-separated list of URLs to update in the specified category. For example, pandora.com,spotify.com. Important: If any URL contains a comma (,), you must pass the url argument as a JSON list wrapped in backticks (\`). Example: url=\`["https://example.com/foo,bar"]\`. | Optional |
+| url | A comma-separated list of URLs to update in the specified category. For example, pandora.com,spotify.com. Important: If any URL contains a comma (,), you must pass the url argument as a JSON list wrapped in backticks (\`). Example: url=\`["example.com/foo,bar"]\`. | Optional |
 | ip | A comma-separated list of custom IP address ranges to update in the specified category. Values must be in CIDR notation. For example, 1.2.3.4/32,8.8.8.8/32. Up to 2000 custom IP address ranges and retaining parent custom IP address ranges can be added, per organization, across all categories. Note: This field is available only if the option to configure custom IP ranges is enabled for your organization. To enable this option, contact Zscaler Support. | Optional |
 | action | The action applied to the URL category. Possible values are: ADD_TO_LIST, REMOVE_FROM_LIST, OVERWRITE. | Required |
 | keywords | Custom keywords associated with a URL category. Up to 2048 custom keywords can be added per organization across all categories. | Optional |

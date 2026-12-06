@@ -2,6 +2,7 @@ import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
 import html
+import ipaddress
 import re
 import traceback
 
@@ -42,6 +43,48 @@ AUTO_ACTIVATE_CHANGES_COMMANDS = (
 
 """ HANDLE PROXY """
 handle_proxy()
+
+
+def _validate_zia_host(host: str) -> None:
+    """Check the domain after removing the optional leading wildcard period."""
+    labels = host.split(".")
+    if len(host) > 255 or any(len(label) > 63 for label in labels):
+        raise DemistoException("Invalid URL: the host exceeds 255 characters or a label exceeds 63 characters.")
+    if len(labels) < 2 or any(not re.fullmatch(r"[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?", label) or label == "_" for label in labels):
+        raise DemistoException("Invalid URL: use a host and domain with valid labels.")
+    if "_" in labels[-1] or (len(labels) > 2 and "_" in labels[-2]):
+        raise DemistoException("Invalid URL: underscores are not permitted in this domain position.")
+    if all(label.isdecimal() for label in labels):
+        try:
+            ipaddress.IPv4Address(host)
+        except ValueError as exc:
+            raise DemistoException("Invalid URL: use a valid IPv4 address.") from exc
+
+
+def _validate_zia_urls(urls: list[str], *, allow_ipv6: bool = False) -> None:
+    """Check new entries without altering case, escapes, or empty path segments."""
+    for url in urls:
+        if not isinstance(url, str) or not url.isascii():
+            raise DemistoException("Invalid URL: enter a string with ASCII characters only.")
+        if len(url) > 1024:
+            raise DemistoException("Invalid URL: entries must not exceed 1024 characters.")
+        if allow_ipv6 and re.fullmatch(r"[a-fA-F0-9:.]+", url) and is_ipv6_valid(url):
+            continue
+        if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+            raise DemistoException("Invalid URL: omit the protocol.")
+        # Hexadecimal digits in a percent escape can have either case.
+        literal = re.sub(r"%[a-fA-F0-9]{2}", "~", url)
+        if literal != literal.lower():
+            raise DemistoException("Invalid URL: use lowercase letters.")
+        if not re.fullmatch(r"[a-z0-9._~!$&'()*+,;=:@/?#-]+", literal) or url.count("#") > 1:
+            raise DemistoException("Invalid URL: check for spaces, invalid characters, or incomplete percent escapes.")
+        authority = re.split(r"[/#?]", url, maxsplit=1)[0]
+        host, separator, port = authority.partition(":")
+        if separator and (not port.isdecimal() or not 1 <= int(port) <= 65535):
+            raise DemistoException("Invalid URL: enter a port from 1 to 65535.")
+        if host.removeprefix(".").startswith("*"):
+            raise DemistoException("Invalid URL: use a leading period for a wildcard.")
+        _validate_zia_host(host.removeprefix("."))
 
 
 def _sanitize_url_entry(value: Any) -> Any:
@@ -522,6 +565,8 @@ class Client(BaseClient):
                 "Zscaler rejected the URL category update with 'URLs must not contain HTML content'. "
                 "Retrying once with HTML entities decoded in the URL lists."
             )
+            if action != "REMOVE_FROM_LIST":
+                _validate_zia_urls(_sanitize_url_list(urls + (db_categorized_urls or [])))
             payload["urls"] = _sanitize_url_list(payload["urls"])
             if "dbCategorizedUrls" in payload:
                 payload["dbCategorizedUrls"] = _sanitize_url_list(payload["dbCategorizedUrls"])
@@ -934,6 +979,13 @@ def zia_denylist_update_command(client: Client, args: dict) -> CommandResults:
     if not action:
         raise DemistoException("The 'action' argument is required.")
 
+    if action not in {"ADD_TO_LIST", "REMOVE_FROM_LIST", "OVERWRITE"}:
+        raise DemistoException("Invalid denylist action. Use ADD_TO_LIST, REMOVE_FROM_LIST, or OVERWRITE.")
+    if action != "REMOVE_FROM_LIST":
+        # The deprecated ip argument is sent in the same list. Preserve IPv6 address inputs.
+        _validate_zia_urls(urls)
+        _validate_zia_urls(ips, allow_ipv6=True)
+
     client.update_denylist(urls, ips, action)
     return CommandResults(readable_output="The deny list has been successfully updated.")
 
@@ -1130,6 +1182,9 @@ def zia_category_update_command(client: Client, args: dict) -> CommandResults:
         raise DemistoException(
             f"Invalid action '{action}'. The 'action' argument must be one of: {', '.join(sorted(valid_actions))}."
         )
+
+    if action in {"ADD_TO_LIST", "OVERWRITE"}:
+        _validate_zia_urls(urls + (db_categorized_urls or []))
 
     client.update_url_category(
         category_id=category_id,
