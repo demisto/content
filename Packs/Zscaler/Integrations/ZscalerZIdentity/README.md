@@ -61,7 +61,7 @@ Gets a list of URLs and IPs that are in the denylist.
 ***
 Updates the list of URLs in the denylist.
 
-See [Zscaler URL Format Guidelines](https://help.zscaler.com/zia/url-format-guidelines) for URL formats and [Advanced Threat Protection](https://help.zscaler.com/zia/configuring-advanced-threat-protection-policy#Malicious) for denylist guidance. The integration checks some URL formats before an add or overwrite; Zscaler validates the complete entry. Existing entries can still be removed.
+Enter lowercase URLs without a protocol. For example, use `example.com:8443/path`. Encode spaces as `%20`. The command checks each new entry before sending the batch. It preserves literal paths such as `example.com//test`. Text after `//` is part of the URL in this command. To remove an existing entry, supply its stored value. [URL format guidelines](https://help.zscaler.com/zia/url-format-guidelines) and [Advanced Threat Protection policy](https://help.zscaler.com/zia/configuring-advanced-threat-protection-policy#Malicious).
 
 #### Base Command
 
@@ -221,7 +221,7 @@ Gets information about all or custom URL categories. By default, the response in
 ***
 Updates the URL category for the specified ID.
 
-See [Zscaler URL Format Guidelines](https://help.zscaler.com/zia/url-format-guidelines) for accepted URL formats. The integration checks some URL formats before an add or overwrite; Zscaler validates the complete entry. Existing entries can still be removed.
+Enter lowercase URLs without a protocol. Use a leading period to include subdomains. Encode spaces as `%20`. These checks apply to both new category URLs and new URLs that retain their parent category. The limits are 1,024 characters per URL, 255 per host, and 63 per label. To remove an existing entry, supply its stored value. [Zscaler URL format guidelines](https://help.zscaler.com/zia/url-format-guidelines).
 
 #### Base Command
 
