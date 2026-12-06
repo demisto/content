@@ -8,7 +8,7 @@ subtype: python3
 tags:
 - infra
 - server
-comment: Common OpenAI code shared by the OpenAI GPT integration and the OpenAI Standard Connector integrations.
+comment: Provides common OpenAI code shared by the OpenAI GPT integration and the OpenAI Standard Connector integrations.
 system: true
 scripttarget: 0
 dependson: {}

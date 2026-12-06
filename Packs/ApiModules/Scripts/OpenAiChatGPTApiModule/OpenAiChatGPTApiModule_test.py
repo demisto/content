@@ -2121,6 +2121,21 @@ def test_validate_model_rejects_an_unavailable_model(mocker):
     assert module.Config.MODELS_DOCS_URL in str(exc_info.value)
 
 
+def test_validate_model_skips_check_without_api_key(mocker):
+    """
+    Given: No OpenAI API Key is configured.
+    When: Validating the model before a GPT command.
+    Then: The models endpoint is not called, so the command raises its own API Key error
+          instead of one that names gpt-list-models.
+    """
+    client = _make_client(api_key="", model="gpt-5.5")
+    list_models = mocker.patch.object(client, "list_models")
+
+    module.validate_model(client, {})
+
+    list_models.assert_not_called()
+
+
 def test_validate_model_requires_a_model(mocker):
     """
     Given: No instance Model and no model argument.

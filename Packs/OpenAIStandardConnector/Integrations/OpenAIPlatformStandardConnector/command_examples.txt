@@ -1,0 +1,11 @@
+!gpt-send-message message="What is Cross-Site Request Forgery?" max_tokens=100
+!gpt-check-email-header entry_id=15 additional_instructions="Check for 'Spoofing' within the attached email header."
+!gpt-analyze-email-header entry_id=15 additional_instructions="Check for 'Spoofing' within the attached email header."
+!gpt-analyze-email-body entry_id=22 additional_instructions="Check if the body contains any embedded scripts."
+!gpt-check-email-body entry_id=22 additional_instructions="Check if the body contains any embedded scripts and answer with Yes/No merely."
+!openai-get-events event_type="OpenAI Audit logs" limit=10 should_push_events=false
+!gpt-create-soc-email-template additional_instructions="Gather the discussed details from our conversation into the email."
+!gpt-draft-soc-email additional_instructions="Gather the discussed details from our conversation into the email."
+!gpt-create-response message="What is Cross-Site Request Forgery?" max_tokens=100
+!gpt-list-models
+!gpt-create-moderation text="I want to hurt someone"

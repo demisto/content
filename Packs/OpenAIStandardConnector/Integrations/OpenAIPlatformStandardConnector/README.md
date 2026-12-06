@@ -1,8 +1,6 @@
 Use OpenAI GPT models for security investigations and collect OpenAI Audit logs. This integration is configured automatically as part of the OpenAI Standard Connector. Do not configure it directly - set it up from the connector page instead.
-This integration was integrated and tested with version xx of OpenAIPlatformStandardConnector.
 
 ## Configure OpenAI API Platform (Standard Connector) in Cortex
-
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
@@ -13,8 +11,8 @@ This integration was integrated and tested with version xx of OpenAIPlatformStan
 | Max tokens | The maximum number of tokens that can be generated for the response. \(Allows controlling tokens' consumption\). | False |
 | Temperature | Sets the randomness in responses. Lower values \(closer to 0\) produce more deterministic and consistent outputs, while higher values \(up to 2\) increase randomness and variety. It is generally recommended altering this or top_p but not both. | False |
 | Top P | Enables nucleus sampling where only the top 'p' percent \(0 to 1\) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | False |
-| Trust any certificate (not secure) |  | False |
-| Use system proxy settings |  | False |
+| Trust any certificate (not secure) | Bypass TLS certificate validation. Not recommended for production use. | False |
+| Use system proxy settings | Route requests through the system HTTPS proxy configured on the server. | False |
 | Maximum number of OpenAI Audit events per fetch | The maximum number of Audit events to return per fetch. | False |
 
 ## Commands
@@ -35,17 +33,17 @@ Send a plain message to the selected GPT model and receive the generated respons
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| message | The message that the GPT model will respond to. | Required | 
-| reset_conversation_history | Whether to keep previously sent messages in a conversation context or start a new conversation. Possible values are: yes, no. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional | 
-| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional | 
-| top_p | (0-1) Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional | 
+| message | The message that the GPT model will respond to. | Required |
+| reset_conversation_history | Whether to keep previously sent messages in a conversation context or start a new conversation. Possible values are: yes, no. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
+| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional |
+| top_p | (0-1) Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. | 
+| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. |
 
 ### gpt-check-email-header
 
@@ -60,17 +58,17 @@ Checking email header for possible security issues. It is possible to keep askin
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | Entry ID of an uploaded '.eml' file. | Required | 
-| additional_instructions | Additional instructions or security issue to focus on. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional | 
-| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional | 
-| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional | 
+| entry_id | Entry ID of an uploaded '.eml' file. | Required |
+| additional_instructions | Additional instructions or security issue to focus on. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
+| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional |
+| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. | 
+| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. |
 
 ### gpt-analyze-email-header
 
@@ -85,21 +83,21 @@ Analyzes email headers for potential security issues using the OpenAI Responses 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | The entry ID of an uploaded .eml file. | Required | 
-| additional_instructions | The additional instructions or security issue to focus on. Substituted into the prompt template. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional | 
-| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional | 
-| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional | 
-| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional | 
+| entry_id | The entry ID of an uploaded .eml file. | Required |
+| additional_instructions | The additional instructions or security issue to focus on. Substituted into the prompt template. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional |
+| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional |
+| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional |
+| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. | 
-| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. | 
-| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. | 
-| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. | 
+| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. |
+| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. |
+| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. |
+| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. |
 
 ### gpt-analyze-email-body
 
@@ -114,21 +112,21 @@ Analyzes email body for potential security risks using the OpenAI Responses API.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | The entry ID of an uploaded .eml file. | Required | 
-| additional_instructions | The additional instructions or security issue to focus on. Substituted into the prompt template. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional | 
-| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional | 
-| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional | 
-| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional | 
+| entry_id | The entry ID of an uploaded .eml file. | Required |
+| additional_instructions | The additional instructions or security issue to focus on. Substituted into the prompt template. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional |
+| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional |
+| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional |
+| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. | 
-| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. | 
-| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. | 
-| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. | 
+| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. |
+| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. |
+| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. |
+| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. |
 
 ### gpt-check-email-body
 
@@ -143,17 +141,17 @@ Checks the email body for possible security issues. Enables you to ask subsequen
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | Entry ID of an uploaded '.eml' file. | Required | 
-| additional_instructions | Additional instructions or security issue to focus on. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional | 
-| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional | 
-| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional | 
+| entry_id | Entry ID of an uploaded '.eml' file. | Required |
+| additional_instructions | Additional instructions or security issue to focus on. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
+| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional |
+| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. | 
+| OpenAiChatGPTV3.Conversation | Dictionary | Entire conversation \(if not reset\) between the user and the GPT model. |
 
 ### openai-get-events
 
@@ -168,19 +166,19 @@ Manually retrieves OpenAI Audit log events from OpenAI. Use this command for dev
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| event_type | A comma-separated list of event types to retrieve. If not specified, uses OpenAI Audit logs. Possible values are: OpenAI Audit logs. | Optional | 
-| limit | The maximum number of events to return per stream. Default is 50. | Optional | 
-| start_time | The lookback start time for the fetch. Supports ISO 8601 or relative time (for example, "3 days ago", "2099-01-01T00:00:00Z"). | Optional | 
-| should_push_events | Whether retrieved events are also ingested by Cortex. Possible values are: true, false. Default is false. | Optional | 
+| event_type | A comma-separated list of event types to retrieve. If not specified, uses OpenAI Audit logs. Possible values are: OpenAI Audit logs. | Optional |
+| limit | The maximum number of events to return per stream. Default is 50. | Optional |
+| start_time | The lookback start time for the fetch. Supports ISO 8601 or relative time (for example, "3 days ago", "2099-01-01T00:00:00Z"). | Optional |
+| should_push_events | Whether retrieved events are also ingested by Cortex. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAI.Event.id | String | The unique identifier of the event. | 
-| OpenAI.Event._event_type | String | The upstream event_type for Compliance events. Left empty for Audit events. | 
-| OpenAI.Event.source_log_type | String | The source log type used by downstream parsing rules. | 
-| OpenAI.Event._time | Date | The event timestamp in ISO 8601 format. | 
+| OpenAI.Event.id | String | The unique identifier of the event. |
+| OpenAI.Event._event_type | String | The upstream event_type for Compliance events. Left empty for Audit events. |
+| OpenAI.Event.source_log_type | String | The source log type used by downstream parsing rules. |
+| OpenAI.Event._time | Date | The event timestamp in ISO 8601 format. |
 
 ### gpt-create-soc-email-template
 
@@ -195,16 +193,16 @@ Create an email template out of the conversation context to be sent from the SOC
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| additional_instructions | Additional instructions or security issue to focus on. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional | 
-| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional | 
-| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional | 
+| additional_instructions | Additional instructions or security issue to focus on. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
+| temperature | Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 2) increase randomness and variety. It is generally recommended altering this or top_p but not both. | Optional |
+| top_p | Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. It is generally recommended altering this or temperature but not both. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Conversation | Dictionary | The entire conversation \(if not reset\) between the user and the GPT model. | 
+| OpenAiChatGPTV3.Conversation | Dictionary | The entire conversation \(if not reset\) between the user and the GPT model. |
 
 ### gpt-draft-soc-email
 
@@ -219,20 +217,20 @@ Drafts a SOC email template using the OpenAI Responses API. This command uses th
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| additional_instructions | The specific issue or focus area to weave into the template. Substituted into the prompt template. | Optional | 
-| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional | 
-| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional | 
-| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional | 
-| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional | 
+| additional_instructions | The specific issue or focus area to weave into the template. Substituted into the prompt template. | Optional |
+| max_tokens | The maximum number of tokens that can be generated for the response. Maps internally to the API body field max_output_tokens. | Optional |
+| temperature | The randomness level in responses. Lower values (closer to 0) produce more deterministic outputs, while higher values (up to 2) increase variety. It is generally recommended to alter this or top_p but not both. | Optional |
+| top_p | The nucleus sampling threshold where only the top p percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Range 0-1. It is generally recommended to alter this or temperature but not both. | Optional |
+| reasoning_effort | The reasoning effort level for reasoning models (o1, o3, o4, gpt-5). Controls how much thinking the model does before responding. Possible values are: low, medium, high. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. | 
-| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. | 
-| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. | 
-| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. | 
+| OpenAiChatGPTV3.Response | Unknown | The conversation state including the response_id. |
+| OpenAiChatGPTV3.Response.user | String | The prompt sent to the model. |
+| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. |
+| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID. |
 
 ### gpt-create-response
 
@@ -247,24 +245,24 @@ Sends a message to the OpenAI Responses API and receives the generated response.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| message | The user message to send. | Required | 
-| reset_conversation_history | Whether to discard the existing conversation context and start fresh. Possible values are: yes, no. Default is no. | Optional | 
-| max_tokens | The maximum number of output tokens. Falls back to instance config. Maps internally to the API body field max_output_tokens. | Optional | 
-| temperature | The randomness level in responses. Falls back to instance config. Range 0-2. Lower values produce more deterministic outputs, while higher values increase variety. | Optional | 
-| top_p | The nucleus sampling threshold. Falls back to instance config. Range 0-1. Lower values result in more focused outputs, while higher values increase diversity. | Optional | 
-| reasoning_effort | The reasoning effort level. This parameter is applicable only to reasoning families (o1, o3, o4, gpt-5) and is ignored for other models. Can be "low", "medium", or "high". Default is "medium". Possible values are: none, minimal, low, medium, high, xhigh. | Optional | 
-| background | Whether to run the model response in the background. When true, the command uses polling to wait for the response to complete. Possible values are: true, false. | Optional | 
-| compact_threshold | The token threshold at which compaction should be triggered for this entry. Minimum 1000. | Optional | 
-| model | The model to use. Use the gpt-list-models command to see available models. Falls back to instance config. | Optional | 
+| message | The user message to send. | Required |
+| reset_conversation_history | Whether to discard the existing conversation context and start fresh. Possible values are: yes, no. Default is no. | Optional |
+| max_tokens | The maximum number of output tokens. Falls back to instance config. Maps internally to the API body field max_output_tokens. | Optional |
+| temperature | The randomness level in responses. Falls back to instance config. Range 0-2. Lower values produce more deterministic outputs, while higher values increase variety. | Optional |
+| top_p | The nucleus sampling threshold. Falls back to instance config. Range 0-1. Lower values result in more focused outputs, while higher values increase diversity. | Optional |
+| reasoning_effort | The reasoning effort level. This parameter is applicable only to reasoning families (o1, o3, o4, gpt-5) and is ignored for other models. Can be "low", "medium", or "high". Default is "medium". Possible values are: none, minimal, low, medium, high, xhigh. | Optional |
+| background | Whether to run the model response in the background. When true, the command uses polling to wait for the response to complete. Possible values are: true, false. | Optional |
+| compact_threshold | The token threshold at which compaction should be triggered for this entry. Minimum 1000. | Optional |
+| model | The model to use. Use the gpt-list-models command to see available models. Falls back to instance config. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Response | Unknown | The conversation state, which includes the response_id for multi-turn continuity. | 
-| OpenAiChatGPTV3.Response.user | String | The user message sent. | 
-| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. | 
-| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID used for multi-turn conversation continuity. | 
+| OpenAiChatGPTV3.Response | Unknown | The conversation state, which includes the response_id for multi-turn continuity. |
+| OpenAiChatGPTV3.Response.user | String | The user message sent. |
+| OpenAiChatGPTV3.Response.assistant | String | The assistant response text. |
+| OpenAiChatGPTV3.Response.response_id | String | The OpenAI response ID used for multi-turn conversation continuity. |
 
 ### gpt-list-models
 
@@ -284,9 +282,9 @@ Lists all models available to the configured API key. Lets users discover models
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Model.Id | String | The model identifier \(e.g., gpt-4, gpt-3.5-turbo\). | 
-| OpenAiChatGPTV3.Model.Created | Number | The Unix timestamp when the model was created. | 
-| OpenAiChatGPTV3.Model.OwnedBy | String | The organization or entity that owns the model. | 
+| OpenAiChatGPTV3.Model.Id | String | The model identifier \(e.g., gpt-4, gpt-3.5-turbo\). |
+| OpenAiChatGPTV3.Model.Created | Number | The Unix timestamp when the model was created. |
+| OpenAiChatGPTV3.Model.OwnedBy | String | The organization or entity that owns the model. |
 
 ### gpt-create-moderation
 
@@ -301,17 +299,17 @@ Runs text or an image through the OpenAI Moderations API and returns per-categor
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| text | A comma-separated list of text strings to moderate. Exactly one of text, entry_id, or image_url must be provided. | Optional | 
-| entry_id | The War Room entry ID of an uploaded image file. The file is base64-encoded internally and posted as a data URL. Exactly one of text, entry_id, or image_url must be provided. | Optional | 
-| image_url | The publicly reachable HTTP(S) URL of an image (limited to 20 MB). Exactly one of text, entry_id, or image_url must be provided. | Optional | 
-| model | The moderation model to use. Possible values are: omni-moderation-latest, omni-moderation-2024-09-26. Default is omni-moderation-latest. | Optional | 
+| text | A comma-separated list of text strings to moderate. Exactly one of text, entry_id, or image_url must be provided. | Optional |
+| entry_id | The War Room entry ID of an uploaded image file. The file is base64-encoded internally and posted as a data URL. Exactly one of text, entry_id, or image_url must be provided. | Optional |
+| image_url | The publicly reachable HTTP(S) URL of an image (limited to 20 MB). Exactly one of text, entry_id, or image_url must be provided. | Optional |
+| model | The moderation model to use. Possible values are: omni-moderation-latest, omni-moderation-2024-09-26. Default is omni-moderation-latest. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| OpenAiChatGPTV3.Moderation.Input.input_type | String | The type of input that was moderated \(text, image, or image_url\). | 
-| OpenAiChatGPTV3.Moderation.Input.input_value | String | The value of the input that was moderated. | 
-| OpenAiChatGPTV3.Moderation.Flagged | Boolean | Whether the content was flagged by the moderation model. | 
-| OpenAiChatGPTV3.Moderation.Categories | Unknown | The object of boolean values indicating which categories were flagged. | 
-| OpenAiChatGPTV3.Moderation.CategoryScores | Unknown | The object of float values indicating the confidence score for each category. | 
+| OpenAiChatGPTV3.Moderation.Input.input_type | String | The type of input that was moderated \(text, image, or image_url\). |
+| OpenAiChatGPTV3.Moderation.Input.input_value | String | The value of the input that was moderated. |
+| OpenAiChatGPTV3.Moderation.Flagged | Boolean | Whether the content was flagged by the moderation model. |
+| OpenAiChatGPTV3.Moderation.Categories | Unknown | The object of boolean values indicating which categories were flagged. |
+| OpenAiChatGPTV3.Moderation.CategoryScores | Unknown | The object of float values indicating the confidence score for each category. |

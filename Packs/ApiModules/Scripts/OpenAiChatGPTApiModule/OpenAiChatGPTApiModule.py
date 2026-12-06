@@ -793,8 +793,11 @@ def validate_model(client: OpenAiClient, args: dict[str, Any]) -> None:
 
     The model is the command's `model` argument, else the instance Model. A missing model, or
     one GET /v1/models does not return (retired, misspelled, or not enabled for the project),
-    raises a clear error before any model request is sent.
+    raises a clear error before any model request is sent. Without an API Key the check is
+    skipped, so the command raises its own API Key error.
     """
+    if not client.has_credential(CredentialScope.CHAT):
+        return
     model = _resolve_model(args, client)
     available = {m.get("id") for m in client.list_models().get("data") or [] if isinstance(m, dict)}
     if model not in available:

@@ -2,6 +2,7 @@ name: OpenAIPlatformStandardConnector
 display: OpenAI API Platform (Standard Connector)
 category: Messaging and Conferencing
 provider: OpenAI
+supportlevelheader: xsoar
 sectionorder:
 - Connect
 - Collect
@@ -91,11 +92,13 @@ configuration:
   type: 8
   required: false
   section: Connect
+  additionalinfo: Bypass TLS certificate validation. Not recommended for production use.
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
   section: Connect
+  additionalinfo: Route requests through the system HTTPS proxy configured on the server.
 - display: Maximum number of OpenAI Audit events per fetch
   name: audit_max_fetch
   type: 0
