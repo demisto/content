@@ -21,7 +21,7 @@
 	"content": false,
 	"defaultRows": null,
 	"definitionId": "",
-	"description": "",
+	"description": "A markdown report of a given workplan's analysis.",
 	"editForm": true,
 	"fieldCalcScript": "",
 	"fromServerVersion": "",

@@ -272,7 +272,7 @@ def _find_large_payloads(
         if not payload:
             continue
         try:
-            size_bytes = len(json.dumps(payload).encode("utf-8"))
+            size_bytes = len(json.dumps(payload, default=str).encode("utf-8"))
         except Exception as e:
             demisto.debug(f"Could not check {label} size for task {task_id} ({task_name}): {e}")
             continue
