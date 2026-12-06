@@ -1557,51 +1557,28 @@ def test_ecs_update_cluster_settings_command_failure(mocker):
         ECS.update_cluster_settings_command(mock_client, args)
 
 
-def test_register_proxydome_header(mocker):
+def test_get_service_client_platform_path_does_not_use_proxy(mocker):
     """
-    Given: A mocked boto3 client and ProxyDome token.
-    When: register_proxydome_header is called to configure ProxyDome authentication.
-    Then: It should register an event handler to inject the ProxyDome header.
+    Given: Platform CTS credentials.
+    When: get_service_client builds a boto3 client.
+    Then: No proxy is configured and SSL verification is enabled.
     """
-    from AWS import register_proxydome_header
+    from AWS import get_service_client
 
-    mock_client = mocker.Mock()
-    mock_event_system = mocker.Mock()
-    mock_client.meta.events = mock_event_system
+    mock_session = mocker.Mock()
+    mocker.patch("AWS.get_connector_id", return_value="connector-id")
 
-    mocker.patch("AWS.get_proxydome_token", return_value="test-token")
+    get_service_client(
+        credentials={"key": "key", "access_token": "secret", "session_token": "token"},
+        params={},
+        args={},
+        command="aws-s3-bucket-policy-get",
+        session=mock_session,
+    )
 
-    register_proxydome_header(mock_client)
-
-    mock_event_system.register_last.assert_called_once()
-    assert mock_event_system.register_last.call_args[0][0] == "before-send.*.*"
-
-
-def test_register_proxydome_header_adds_correct_header(mocker):
-    """
-    Given: A mocked boto3 client and the ProxyDome header injection function.
-    When: register_proxydome_header sets up the header injection and a request is made.
-    Then: It should add the correct x-caller-id header to the request.
-    """
-    from AWS import register_proxydome_header
-
-    mock_client = mocker.Mock()
-    mock_event_system = mocker.Mock()
-    mock_client.meta.events = mock_event_system
-
-    mocker.patch("AWS.get_proxydome_token", return_value="test-token-123")
-
-    register_proxydome_header(mock_client)
-
-    # Get the registered function
-    header_function = mock_event_system.register_last.call_args[0][1]
-
-    # Test the header injection
-    mock_request = mocker.Mock()
-    mock_request.headers = {}
-    header_function(mock_request)
-
-    assert mock_request.headers["x-caller-id"] == "test-token-123"
+    call_kwargs = mock_session.client.call_args.kwargs
+    assert call_kwargs["verify"] is True
+    assert not call_kwargs["config"].proxies
 
 
 def test_aws_error_handler_handle_response_error_with_request_id(mocker):
@@ -22584,9 +22561,10 @@ def _is_included_command(command_name: str) -> bool:
         command_name: The command name as declared in the YML / COMMANDS_MAPPING.
 
     Returns:
-        True if the command is neither ``test-module`` nor a quick action, False otherwise.
+        True if the command is neither ``test-module``, ``aws-cli`` (dispatched in main() outside
+        COMMANDS_MAPPING), nor a quick action, False otherwise.
     """
-    return command_name != "test-module" and not command_name.endswith(QUICK_ACTION_SUFFIX)
+    return command_name not in ("test-module", "aws-cli") and not command_name.endswith(QUICK_ACTION_SUFFIX)
 
 
 def _load_yml_spec() -> dict:
@@ -22984,3 +22962,57 @@ def test_yml_output_prefixes_match_py_handler(yml_spec: dict[str, dict[str, list
         "The following YML output contextPaths are NOT covered by any output "
         "prefix declared in their command's handler in AWS.py:\n" + "\n".join(uncovered)
     )
+
+
+# ---------------------------------------------------------------------------
+# aws-cli
+# ---------------------------------------------------------------------------
+
+CLI_PLATFORM_CREDENTIALS = {"key": "ASIAKEY", "access_token": "SECRET", "session_token": "SESSION"}
+
+
+def test_main_dispatches_aws_cli_on_platform(mocker):
+    """
+    Given: The aws-cli command on a Cortex Platform tenant.
+    When: main is called.
+    Then: CTS credentials are fetched for the given account and execute_cli_command runs with them.
+    """
+    from AWS import main
+
+    args = {"cli_command": "aws s3api list-buckets", "account_id": "123456789012", "region": "us-east-1"}
+    mocker.patch.object(demisto, "command", return_value="aws-cli")
+    mocker.patch.object(demisto, "args", return_value=args)
+    mocker.patch.object(demisto, "params", return_value={})
+    mocker.patch("AWS.get_connector_id", return_value="connector-1")
+    mock_get_creds = mocker.patch("AWS.get_cloud_credentials", return_value=CLI_PLATFORM_CREDENTIALS)
+    mock_result = CommandResults(readable_output="ok")
+    mock_execute = mocker.patch("AWS.execute_cli_command", return_value=mock_result)
+    mock_return_results = mocker.patch("AWS.return_results")
+
+    main()
+
+    mock_get_creds.assert_called_once_with("AWS", "123456789012")
+    mock_execute.assert_called_once_with(CLI_PLATFORM_CREDENTIALS, args)
+    mock_return_results.assert_called_once_with(mock_result)
+
+
+def test_main_rejects_aws_cli_outside_platform(mocker):
+    """
+    Given: The aws-cli command on a non-Platform tenant (no connector ID).
+    When: main is called.
+    Then: An error is returned stating the command is supported only on Cortex Platform tenants,
+          and the CLI is not executed.
+    """
+    from AWS import main
+
+    mocker.patch.object(demisto, "command", return_value="aws-cli")
+    mocker.patch.object(demisto, "args", return_value={"cli_command": "aws s3api list-buckets"})
+    mocker.patch.object(demisto, "params", return_value={})
+    mocker.patch("AWS.get_connector_id", return_value=None)
+    mock_execute = mocker.patch("AWS.execute_cli_command")
+    mock_return_error = mocker.patch("AWS.return_error")
+
+    main()
+
+    mock_execute.assert_not_called()
+    assert "supported only on Cortex Platform tenants" in mock_return_error.call_args[0][0]
