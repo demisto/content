@@ -1,232 +1,290 @@
 {
     "claroty_ctd_raw": {
+        "dataset_description": "Claroty Continuous Threat Detection alerts and events for industrial networks.",
         "cat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category the product assigned to the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The site name value."
         },
         "cs10": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source asset."
         },
         "cs10label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs10."
         },
         "cs11": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device category of the source asset."
         },
         "cs11label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs11."
         },
         "cs12": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the source asset."
         },
         "cs12label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs12."
         },
         "cs13": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the source asset."
         },
         "cs13label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs13."
         },
         "cs14": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the source asset."
         },
         "cs14label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs14."
         },
         "cs15": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the source asset."
         },
         "cs15label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs15."
         },
         "cs16": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the destination asset."
         },
         "cs16label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs16."
         },
         "cs17": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device category of the destination asset."
         },
         "cs17label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs17."
         },
         "cs18": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the destination asset."
         },
         "cs18label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs18."
         },
         "cs19": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the destination asset."
         },
         "cs19label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs19."
         },
         "cs1label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the site name value held in cs1."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network name value."
         },
         "cs20": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the destination asset."
         },
         "cs20label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs20."
         },
         "cs21": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the destination asset."
         },
         "cs21label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs21."
         },
         "cs22": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that links related events of the same context."
         },
         "cs22label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs22."
         },
         "cs2label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the network name value held in cs2."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The interface name value."
         },
         "cs3label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the interface name value held in cs3."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4label."
         },
         "cs4label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs4."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source zone value."
         },
         "cs5label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the source zone value held in cs5."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs6label."
         },
         "cs6label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs6."
         },
         "cs7": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subcategory of the alert."
         },
         "cs7label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs7."
         },
         "cs8": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs8label."
         },
         "cs8label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs8."
         },
         "cs9": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the alert."
         },
         "cs9label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs9."
         },
         "dhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination host name of the activity."
         },
         "dmac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination MAC address of the activity."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the activity."
         },
         "externalid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the alert in Claroty."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "shost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source host name of the activity."
         },
         "smac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source MAC address of the activity."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the activity."
         }
     }
 }

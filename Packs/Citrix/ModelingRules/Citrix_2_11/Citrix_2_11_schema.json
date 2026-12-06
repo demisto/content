@@ -1,94 +1,118 @@
 {
-    "citrix_cloud_raw": {
-      "eventType": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetId": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetUserId": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetEmail": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetDisplayName": {
-        "type": "string",
-        "is_array": false
-      },
-      "beforeChanges": {
-        "type": "string",
-        "is_array": false
-      },
-      "afterChanges": {
-        "type": "string",
-        "is_array": false
-      },
-      "actorId": {
-        "type": "string",
-        "is_array": false
-      },
-      "actorDisplayName": {
-        "type": "string",
-        "is_array": false
-      },
-      "message": {
-        "type": "string",
-        "is_array": false
-      },
-      "customerId": {
-        "type": "string",
-        "is_array": false
-      },
-      "actorType": {
-        "type": "string",
-        "is_array": false
-      }
+  "citrix_cloud_raw": {
+    "dataset_description": "Citrix Cloud system audit records of administrator and configuration activity.",
+    "eventType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the audited event."
     },
-    "citrix_daas_raw": {
-        "Id": {
-        "type": "string",
-        "is_array": false
-      },
-      "Text": {
-        "type": "string",
-        "is_array": false
-      },
-      "OperationType": {
-        "type": "string",
-        "is_array": false
-      },
-      "IsSuccessful": {
-        "type": "string",
-        "is_array": false
-      },
-      "AdminMachineIP": {
-        "type": "string",
-        "is_array": false
-      },
-      "Source": {
-        "type": "string",
-        "is_array": false
-      },
-      "User": {
-        "type": "string",
-        "is_array": false
-      },
-      "UserIdentity": {
-        "type": "string",
-        "is_array": false
-      },
-      "TargetTypes": {
-        "type": "string",
-        "is_array": false
-      },
-      "Parameters": {
-        "type": "string",
-        "is_array": false
-      }
+    "targetId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the target resource of the audited event."
+    },
+    "targetUserId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the user targeted by the audited event."
+    },
+    "targetEmail": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the user targeted by the audited event."
+    },
+    "targetDisplayName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the target of the audited event."
+    },
+    "beforeChanges": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The state of the target before the change."
+    },
+    "afterChanges": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The state of the target after the change."
+    },
+    "actorId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the actor who performed the action."
+    },
+    "actorDisplayName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the actor who performed the action."
+    },
+    "message": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message describing the audited event."
+    },
+    "customerId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the Citrix Cloud customer."
+    },
+    "actorType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the actor who performed the action."
+    }
+  },
+  "citrix_daas_raw": {
+    "dataset_description": "Citrix DaaS configuration log records of administrator operations.",
+    "Id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the configuration log entry."
+    },
+    "Text": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The text describing the logged operation."
+    },
+    "OperationType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the logged operation."
+    },
+    "IsSuccessful": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the logged operation succeeded."
+    },
+    "AdminMachineIP": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the machine the administrator used."
+    },
+    "Source": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The console or tool the operation was performed from."
+    },
+    "User": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The administrator who performed the operation."
+    },
+    "UserIdentity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The identity of the administrator who performed the operation."
+    },
+    "TargetTypes": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The types of the objects affected by the operation."
+    },
+    "Parameters": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The parameters of the logged operation."
     }
   }
+}

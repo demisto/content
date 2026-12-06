@@ -1,8 +1,10 @@
 {
-    "trellix_epo_raw": {
-      "parsed_fields": {
-        "type": "string",
-        "is_array": false
-      }
+  "trellix_epo_raw": {
+    "dataset_description": "Trellix ePolicy Orchestrator threat and management events in XML format.",
+    "parsed_fields": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The key-value pairs parsed from the ePO XML event."
     }
   }
+}

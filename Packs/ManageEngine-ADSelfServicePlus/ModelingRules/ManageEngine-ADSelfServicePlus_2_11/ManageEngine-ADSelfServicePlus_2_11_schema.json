@@ -1,20 +1,25 @@
 {
     "manageengine_adssp_raw": {
+        "dataset_description": "Self-service events from ManageEngine ADSelfService Plus recording password resets, account unlocks, and MFA activity.",
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the device that produced the event."
         },
         "dvc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device that produced the event."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The importance of the event as rated by the product."
         }
     }
 }

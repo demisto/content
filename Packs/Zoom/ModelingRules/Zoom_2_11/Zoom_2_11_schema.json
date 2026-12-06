@@ -1,48 +1,60 @@
 {
     "zoom_zoom_raw": {
+        "dataset_description": "Zoom account activity logs for sign-ins and operation logs for admin changes.",
         "time": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the Zoom activity or operation occurred."
         },
         "operator": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user who performed the operation."
         },
         "category_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the admin operation."
         },
         "operation_detail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the admin operation that was performed."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of admin operation that was performed."
         },
         "email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user who signed in or out."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of sign-in activity."
         },
         "ip_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the user signed in or out from."
         },
         "client_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Zoom client used for the activity."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the Zoom client used for the activity."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Zoom record."
         }
     }
 }

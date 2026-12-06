@@ -1,16 +1,20 @@
 {
-    "msft_azure_raw": {
-      "category": {
-        "type": "string",
-        "is_array": false
-      },
-      "properties": {
-        "type": "string",
-        "is_array": false
-      },
-      "operationname": {
-        "type": "string",
-        "is_array": false
-      }
+  "msft_azure_raw": {
+    "dataset_description": "General raw logs ingested from Microsoft Azure.",
+    "category": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The 'category' field identifies the type or classification of the device associated with the event, as determined by the Next-Generation Firewall (NGFW). This is often used for asset management and policy enforcement, allowing analysts to distinguish between different types of devices on the network such as workstations, servers, or mobile devices."
+    },
+    "properties": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The service-specific properties of the Azure event."
+    },
+    "operationname": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the operation the Azure event records."
     }
   }
+}

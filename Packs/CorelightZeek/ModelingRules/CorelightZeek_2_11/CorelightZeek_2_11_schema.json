@@ -1,208 +1,260 @@
 {
     "corelight_zeek_raw": {
+        "dataset_description": "Corelight Zeek network security monitoring logs of connections and protocol activity.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The connection endpoints of the originator and responder."
         },
         "_path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Corelight record."
         },
         "uid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the connection the log entry belongs to."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the connection."
         },
         "rtt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The round trip time of the DNS query and response."
         },
         "rejected": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the DNS query was rejected by the server."
         },
         "query": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain name requested in the DNS query."
         },
         "qtype_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the DNS query type."
         },
         "rcode": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS response code."
         },
         "rcode_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the DNS response code."
         },
         "answers": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The set of resource records in the DNS query response."
         },
         "trans_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS transaction ID of the query."
         },
         "referrer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP referrer of the request."
         },
         "uri": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI requested in the HTTP request."
         },
         "tags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tags attached to the log entry."
         },
         "user_agent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent header of the HTTP request."
         },
         "method": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
         },
         "status_code": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code returned by the server."
         },
         "origin": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The origin header of the HTTP request."
         },
         "request_body_len": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the uncompressed HTTP request body in bytes."
         },
         "host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host header of the HTTP request."
         },
         "response_body_len": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the uncompressed HTTP response body in bytes."
         },
         "username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name provided by the NTLM client."
         },
         "hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name provided by the NTLM client."
         },
         "domainname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain name provided by the NTLM server."
         },
         "server_dns_computer_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS computer name of the NTLM server."
         },
         "server_tree_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS tree name of the NTLM server."
         },
         "success": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the authentication attempt succeeded."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message text of the log entry."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the notice or alert."
         },
         "facility": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The syslog facility of the message."
         },
         "conn_state": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The state of the connection when the log entry was written."
         },
         "service": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application protocol detected on the connection."
         },
         "duration": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The duration of the connection in seconds."
         },
         "orig_bytes": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of payload bytes sent by the originator."
         },
         "orig_pkts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of packets sent by the originator."
         },
         "resp_bytes": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of payload bytes sent by the responder."
         },
         "resp_pkts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of packets sent by the responder."
         },
         "request_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kerberos request type."
         },
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kerberos client principal of the request."
         },
         "_system_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the sensor that generated the log entry."
         },
         "named_pipe": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DCE/RPC named pipe used by the connection."
         },
         "endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DCE/RPC endpoint name of the call."
         },
         "operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DCE/RPC operation called."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The protocol version negotiated on the connection."
         },
         "cipher": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The encryption cipher used for the Kerberos ticket."
         },
         "id_orig_h": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the connection originator."
         },
         "id_resp_h": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the connection responder."
         },
         "id_orig_p": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The port of the connection originator."
         },
         "id_resp_p": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The port of the connection responder."
         },
         "ts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time of the first packet of the connection or event."
         }
     }
 }

@@ -1,12 +1,15 @@
 {
     "cisco_asa_raw": {
+        "dataset_description": "Raw logs from Cisco ASA (Adaptive Security Appliance) firewalls.",
         "_raw_log": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "_json": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The parsed json that is derived from the _raw_log or the raw log if it is in a json format."
         }
     }
-  }
+}

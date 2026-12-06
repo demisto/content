@@ -1,80 +1,100 @@
 {
-   "aruba_central_raw":{
+   "aruba_central_raw": {
+      "dataset_description": "HPE Aruba Central network events and audit records for managed network infrastructure.",
       "gid": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The ID of the device group."
       },
       "classification": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The classification of the audit event."
       },
       "description": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The description of the event."
       },
       "id": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique ID of the audit record."
       },
       "ip_addr": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP address the action came from."
       },
       "target": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The serial number of the target device."
       },
       "user": {
-         "type":"string",
-         "is_array":false
-      },      
+         "type": "string",
+         "is_array": false,
+         "field_description": "The user who performed the action."
+      },
       "event_type": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The event type of the Aruba Central record."
       },
       "event_uuid": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique ID of the network event."
       },
       "level": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The severity level of the event."
       },
       "client_mac": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the wireless client."
       },
       "group_name": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the device group."
       },
       "hostname": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The host name of the device."
       },
       "bssid": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The BSSID of the access point radio."
       },
       "device_mac": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the device."
       },
       "device_serial": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The serial number of the device."
       },
       "device_type": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The category of the device."
       },
       "ts": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The time of the audit record in epoch seconds."
       },
       "timestamp": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The time of the event in epoch milliseconds."
       }
    }
 }

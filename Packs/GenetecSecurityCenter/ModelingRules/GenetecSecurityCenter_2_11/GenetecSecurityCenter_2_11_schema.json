@@ -1,64 +1,80 @@
 {
-    "genetec_security_center_raw": {
-      "AuditTrailModificationType": {
-        "type": "int",
-        "is_array": false
-      },
-      "Description": {
-        "type": "string",
-        "is_array": false
-      },
-      "Guid": {
-        "type": "string",
-        "is_array": false
-      },
-      "Id": {
-        "type": "int",
-        "is_array": false
-      },
-      "Machine": {
-        "type": "string",
-        "is_array": false
-      },
-      "ModifiedBy": {
-        "type": "string",
-        "is_array": false
-      },
-      "ModifiedByAsString": {
-        "type": "string",
-        "is_array": false
-      },
-      "Name": {
-        "type": "string",
-        "is_array": false
-      },
-      "NewValue": {
-        "type": "string",
-        "is_array": false
-      },
-      "OldValue": {
-        "type": "string",
-        "is_array": false
-      },
-      "SourceApplicationAsString": {
-        "type": "string",
-        "is_array": false
-      },
-      "SourceApplicationGuid": {
-        "type": "string",
-        "is_array": false
-      },
-      "SourceApplicationType": {
-        "type": "int",
-        "is_array": false
-      },
-      "Type": {
-        "type": "int",
-        "is_array": false
-      },
-      "Value": {
-        "type": "string",
-        "is_array": false
+  "genetec_security_center_raw": {
+    "dataset_description": "Genetec Security Center audit trail records of configuration changes.",
+    "AuditTrailModificationType": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The type of modification recorded in the audit trail."
+    },
+    "Description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The description of the audit trail entry."
+    },
+    "Guid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The GUID of the entity that was modified."
+    },
+    "Id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The unique ID of the audit trail entry."
+    },
+    "Machine": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The machine the modification was made from."
+    },
+    "ModifiedBy": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The GUID of the user who made the modification."
+    },
+    "ModifiedByAsString": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user who made the modification."
+    },
+    "Name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the entity that was modified."
+    },
+    "NewValue": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The value after the modification."
+    },
+    "OldValue": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The value before the modification."
+    },
+    "SourceApplicationAsString": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the application used to make the modification."
+    },
+    "SourceApplicationGuid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The GUID of the application used to make the modification."
+    },
+    "SourceApplicationType": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The type of the application used to make the modification."
+    },
+    "Type": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The type of the entity that was modified."
+    },
+    "Value": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The value recorded in the audit trail entry."
     }
   }
 }

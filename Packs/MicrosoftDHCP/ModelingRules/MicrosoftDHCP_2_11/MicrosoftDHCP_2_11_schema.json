@@ -1,40 +1,50 @@
 {
   "microsoft_dhcp_raw": {
+    "dataset_description": "DHCP server audit records from Microsoft DHCP recording IP address leases, renewals, and configuration changes.",
     "description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The text describing the DHCP event."
     },
     "ipAddress": {
       "type": "string",
-      "is_array": false
-    },      
+      "is_array": false,
+      "field_description": "The IP address leased to the client."
+    },
     "fb_host": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DHCP server host that sent the log."
     },
     "hostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the DHCP client."
     },
     "macAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the DHCP client."
     },
     "userName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name tied to the DHCP event."
     },
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DHCP event ID code."
     },
     "transactionID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DHCP transaction ID of the exchange."
     },
     "qResult": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The quarantine result of the DHCP request."
     }
   }
 }

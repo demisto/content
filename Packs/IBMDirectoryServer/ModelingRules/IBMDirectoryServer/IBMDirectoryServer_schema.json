@@ -1,20 +1,25 @@
 {
     "ibm_ldap_raw": {
+        "dataset_description": "IBM Security Directory Server LDAP access and audit records.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The address of the LDAP client."
         },
         "level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the IBM Directory Server record."
         },
         "hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the directory server."
         }
     }
 }

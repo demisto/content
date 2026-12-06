@@ -1,36 +1,45 @@
 {
-    "atlassian_jira_raw": {
-      "summary": {
-        "type": "string",
-        "is_array": false
-      },
-      "remoteAddress": {
-        "type": "string",
-        "is_array": false
-      },
-      "authorKey": {
-        "type": "string",
-        "is_array": false
-      },
-      "authorAccountId": {
-        "type": "string",
-        "is_array": false
-      },
-      "created": {
-        "type": "datetime",
-        "is_array": false
-      },
-      "category": {
-        "type": "string",
-        "is_array": false
-      },
-      "objectItem": {
-        "type": "string",
-        "is_array": false
-      },
-      "changedValues": {
-        "type": "string",
-        "is_array": false
-      }
+  "atlassian_jira_raw": {
+    "dataset_description": "Audit records from Atlassian Jira recording user, project, and permission changes made in the Jira site.",
+    "summary": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A short summary of the audited change."
+    },
+    "remoteAddress": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the change was made from."
+    },
+    "authorKey": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user key of the person who made the change."
+    },
+    "authorAccountId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Atlassian account ID of the person who made the change."
+    },
+    "created": {
+      "type": "datetime",
+      "is_array": false,
+      "field_description": "The time the audit record was created."
+    },
+    "category": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category of the audited change."
+    },
+    "objectItem": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The object the audited change was made to."
+    },
+    "changedValues": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The list of changed fields with their old and new values."
     }
   }
+}

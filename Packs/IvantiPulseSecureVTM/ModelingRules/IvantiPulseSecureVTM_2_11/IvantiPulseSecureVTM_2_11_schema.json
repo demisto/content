@@ -1,9 +1,10 @@
-
 {
-    "ivanti_vtm_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "ivanti_vtm_raw": {
+    "dataset_description": "Traffic and system events from Ivanti Pulse Secure Virtual Traffic Manager load balancers.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

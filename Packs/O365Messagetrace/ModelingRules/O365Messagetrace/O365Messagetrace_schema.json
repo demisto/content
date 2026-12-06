@@ -1,36 +1,45 @@
 {
     "o365_messagetrace_raw": {
+        "dataset_description": "Message trace records from Microsoft Office 365 Exchange Online recording email senders, recipients, and delivery status.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the message trace record."
         },
         "messageId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message ID from the email header."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The delivery status of the email."
         },
         "recipientAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the recipient."
         },
         "senderAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the sender."
         },
         "subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email."
         },
         "size": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the email in bytes."
         },
         "fromIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the email was sent from."
         }
     }
 }

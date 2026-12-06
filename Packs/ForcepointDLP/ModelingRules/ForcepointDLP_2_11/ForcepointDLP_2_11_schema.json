@@ -1,128 +1,160 @@
 {
     "forcepoint_forcepoint_dlp_raw": {
+        "dataset_description": "Forcepoint DLP security incidents about sensitive data leaving the organization.",
         "_collector_source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The origin system the incident record came from."
         },
         "eventid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original event type code of the incident."
         },
         "source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or host that caused the incident."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken on the incident."
         },
         "analyzedBy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Forcepoint component that analyzed the incident."
         },
         "cat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the incident."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user who caused the incident."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The recipient or destination of the incident."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message describing the incident."
         },
         "fname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file in the incident."
         },
         "sourceIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the machine that caused the incident."
         },
         "sourceServiceName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The channel or service the data was sent through."
         },
         "severityType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity classification of the incident."
         },
         "sourceHost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the machine that caused the incident."
         },
         "productVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the Forcepoint DLP product."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the policy took on the incident."
         },
         "analyzed_by": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Forcepoint component that analyzed the incident."
         },
         "channel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The channel the data was sent through."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the incident."
         },
         "detected_by": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Forcepoint component that detected the incident."
         },
         "endpoint_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device category of the endpoint."
         },
         "event_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "file_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file in the incident."
         },
         "destination": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination the data was sent to."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the incident."
         },
         "policies": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DLP policies that matched the incident."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the incident."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current status of the incident."
         },
         "tag": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tag attached to the incident."
         },
         "transaction_size": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the transaction in bytes."
         },
         "timeStamp": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the incident occurred."
         }
     }
 }

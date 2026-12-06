@@ -1,72 +1,90 @@
 {
-  "zeronetworks_segment_raw": {
-      "callerIpAddress": {
-          "type": "int",
-          "is_array": false
-      },
-      "userRole": {
-          "type": "int",
-          "is_array": false
-      },
-      "auditType": {
-          "type": "int",
-          "is_array": false
-      },
-      "enforcementSource": {
-          "type": "int",
-          "is_array": false
-      },
-      "performedBy": {
-          "type": "string",
-          "is_array": false
-      },
-      "parentObjectId": {
-          "type": "string",
-          "is_array": false
-      },
-      "details": {
-          "type": "string",
-          "is_array": false
-      },
-      "reportedObjectId": {
-          "type": "string",
-          "is_array": false
-      },
-      "destinationEntitiesList": {
-          "type": "string",
-          "is_array": false
-      },
-      "protocol": {
-          "type": "int",
-          "is_array": false
-      },
-      "src": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst": {
-          "type": "string",
-          "is_array": false
-      },
-      "state": {
-          "type": "int",
-          "is_array": false
-      },
-      "reason": {
-          "type": "int",
-          "is_array": false
-      },
-      "inboundRuleMatches": {
-          "type": "string",
-          "is_array": false
-      },
-      "outboundRuleMatches": {
-          "type": "string",
-          "is_array": false
-      },
-      "source_log_type": {
-          "type": "string",
-          "is_array": false
-      }
-  }
+    "zeronetworks_segment_raw": {
+        "dataset_description": "Zero Networks Segment audit events and network activity records.",
+        "callerIpAddress": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The IP address the audited request came from."
+        },
+        "userRole": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The role of the user who performed the audited action."
+        },
+        "auditType": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric code of the audit event kind."
+        },
+        "enforcementSource": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The source that triggered the enforcement action."
+        },
+        "performedBy": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The user or system that performed the audited action."
+        },
+        "parentObjectId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the parent of the audited object."
+        },
+        "details": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The details of the audited action."
+        },
+        "reportedObjectId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the object the audit event is about."
+        },
+        "destinationEntitiesList": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The list of destination entities the action affected."
+        },
+        "protocol": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The protocol number of the network traffic."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source asset of the network activity."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination asset of the network activity."
+        },
+        "state": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric code of the action applied to the connection."
+        },
+        "reason": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric code of the reason for the outcome."
+        },
+        "inboundRuleMatches": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The inbound rules that matched the network activity."
+        },
+        "outboundRuleMatches": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The outbound rules that matched the network activity."
+        },
+        "source_log_type": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Zero Networks Segment record."
+        }
+    }
 }

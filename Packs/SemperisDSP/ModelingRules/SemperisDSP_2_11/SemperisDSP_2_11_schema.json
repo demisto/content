@@ -1,8 +1,10 @@
 {
-    "semperis_dsp_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "semperis_dsp_raw": {
+    "dataset_description": "Active Directory change and security events from Semperis Directory Services Protector.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

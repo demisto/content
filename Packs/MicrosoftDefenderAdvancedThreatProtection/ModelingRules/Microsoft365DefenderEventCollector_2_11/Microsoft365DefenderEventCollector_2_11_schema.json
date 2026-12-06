@@ -1,64 +1,80 @@
 {
     "microsoft_365_defender_raw": {
+        "dataset_description": "Alerts from Microsoft Defender for Endpoint recording threat detections, affected devices, and evidence.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the alert."
         },
         "incidentId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the incident the alert belongs to."
         },
         "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the alert."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the alert."
         },
         "detectionSource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detection technology that raised the alert."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the alert."
         },
         "threatFamilyName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The malware family of the detected threat."
         },
         "threatName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the detected threat."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text describing the alert."
         },
         "alertCreationTime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the alert was created."
         },
         "machineId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the device the alert is on."
         },
         "computerDnsName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The fully qualified domain name of the device."
         },
         "mitreTechniques": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MITRE ATT&CK techniques tied to the alert."
         },
         "evidence": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The evidence items for the alert with files and hashes."
         },
         "lastEventTime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time of the last event tied to the alert."
         }
     }
 }

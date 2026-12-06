@@ -1,92 +1,115 @@
 {
   "F5_ASM_raw": {
+    "dataset_description": "F5 Application Security Manager web application firewall violation records.",
     "cefName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the F5 ASM record."
     },
     "cn1": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined number whose meaning is named by cn1Label."
     },
     "cs4": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs4Label."
     },
     "cs3": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
     },
     "cs1": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
     },
     "c6a2": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined IPv6 address whose meaning is named by c6a2Label."
     },
     "c6a3": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined IPv6 address whose meaning is named by c6a3Label."
     },
     "src": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source IP address of the request."
     },
     "dst": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination IP address of the request."
     },
     "spt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the request."
     },
     "dpt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination port of the request."
     },
     "app": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application protocol of the request."
     },
     "deviceExternalId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the device that produced the event."
     },
     "dvchost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the device that produced the event."
     },
     "requestMethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
     },
     "dvc": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the device that produced the event."
     },
     "act": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the firewall took on the request."
     },
     "suid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source session ID of the request."
     },
     "externalID": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The support ID of the violation."
     },
     "cefseverity": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity of the violation."
     },
     "cs5": {
       "type": "string",
-      "is_array": false
-    },        
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs5Label."
+    },
     "request": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL the request was made to."
     }
   }
 }

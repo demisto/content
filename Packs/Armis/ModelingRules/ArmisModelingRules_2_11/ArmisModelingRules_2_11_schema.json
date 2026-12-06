@@ -1,176 +1,221 @@
 {
     "armis_security_raw": {
+        "dataset_description": "Armis is an agentless asset intelligence and security platform that discovers, classifies and protects every connected device.",
         "activityUUIDs": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the activities related to the alert."
         },
         "alertId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Armis alert."
         },
         "classification": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the Armis alert."
         },
         "connectionIds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the network connections related to the alert."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the alert."
         },
         "deviceIds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the devices related to the alert."
         },
         "policyId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the policy that triggered the alert."
         },
         "policyLabels": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The labels of the policy that triggered the alert."
         },
         "policyTitle": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the policy that triggered the alert."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the alert."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the alert."
         },
         "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the alert."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Armis record."
         },
         "time": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the alert was raised."
         }
     },
     "armis_security_activities_raw": {
+        "dataset_description": "Armis is an agentless asset intelligence and security platform that discovers, classifies and protects every connected device.",
         "activityUUID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Armis activity."
         },
         "connectionIds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the network connections related to the activity."
         },
         "content": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the Armis activity."
         },
         "deviceIds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the devices involved in the activity."
         },
         "protocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network protocol of the activity."
         },
         "sensor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Armis sensor that observed the activity."
         },
         "site": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Armis site where the activity occurred."
         },
         "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the Armis activity."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the Armis activity."
         }
     },
     "armis_security_devices_raw": {
+        "dataset_description": "Armis is an agentless asset intelligence and security platform that discovers, classifies and protects every connected device.",
         "accessSwitch": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network switch the device is connected to."
         },
         "boundaries": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network boundaries the device belongs to."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the device."
         },
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the device in Armis."
         },
         "ipAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IPv4 address of the device."
         },
         "ipv6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IPv6 address of the device."
         },
         "macAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the device."
         },
         "manufacturer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The manufacturer of the device."
         },
         "model": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The model of the device."
         },
         "name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the device."
         },
         "names": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The names associated with the device."
         },
         "operatingSystem": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the device."
         },
         "operatingSystemVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system version of the device."
         },
         "riskLevel": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk level Armis assigned to the device."
         },
         "sensor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Armis sensor that observed the device."
         },
         "site": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Armis site the device belongs to."
         },
         "tags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tags assigned to the device."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the device."
         },
         "userIds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the users associated with the device."
         }
     }
 }

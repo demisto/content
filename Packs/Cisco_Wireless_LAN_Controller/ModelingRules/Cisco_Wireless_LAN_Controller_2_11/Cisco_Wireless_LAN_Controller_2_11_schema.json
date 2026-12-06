@@ -1,8 +1,10 @@
 {
   "cisco_wlc_raw": {
+    "dataset_description": "Cisco Wireless LAN Controller system and wireless client event records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

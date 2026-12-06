@@ -1,112 +1,140 @@
 {
     "trend_micro_email_security_raw": {
+        "dataset_description": "Trend Micro Email Security message tracking and policy events.",
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken on the email message."
         },
         "mailID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The internal ID of the email message."
         },
         "sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the message sender."
         },
         "genTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the log record was generated."
         },
         "logType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Trend Micro Email Security log record."
         },
         "subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email message."
         },
         "tlsInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS version used to deliver the message."
         },
         "senderIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the sending mail server."
         },
         "direction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The direction of the message, inbound or outbound."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of threat or policy event in the record."
         },
         "messageID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Internet message ID of the email."
         },
         "recipient": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the message recipient."
         },
         "domainName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain of the mailbox the message belongs to."
         },
         "headerFrom": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sender address in the message From header."
         },
         "policyName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the policy that matched the message."
         },
         "eventSubtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subtype of the threat or policy event."
         },
         "policyAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the matched policy took on the message."
         },
         "deliveredTo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The server the message was delivered to."
         },
         "attachments": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the message attachments."
         },
         "recipients": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email addresses of all message recipients."
         },
         "headerTo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The recipient addresses in the message To header."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Extra details of the event."
         },
         "timestamp": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the email event occurred."
         },
         "size": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the message in bytes."
         },
         "deliveryTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the message was delivered."
         },
         "embeddedUrls": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URLs found in the message body."
         },
         "reason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason the message was handled as it was."
         }
     }
 }

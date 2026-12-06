@@ -1,8 +1,10 @@
 {
   "msft_nps_raw": {
+    "dataset_description": "Authentication and accounting records from Microsoft Network Policy Server recording RADIUS access requests.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

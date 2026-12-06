@@ -1,16 +1,20 @@
 {
   "cisco_catalyst_raw": {
+    "dataset_description": "Cisco Catalyst switch system and interface event records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
     "parsed_fields": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Key-value fields parsed from the switch log message."
     },
     "_final_reporting_device_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Text data."
     }
   }
 }

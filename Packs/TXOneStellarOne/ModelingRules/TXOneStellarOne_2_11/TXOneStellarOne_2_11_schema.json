@@ -1,196 +1,245 @@
 {
     "txone_stellarone_raw": {
+        "dataset_description": "TXOne StellarOne threat detection and login events for OT endpoints.",
         "accessimagepath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file the blocked process tried to access."
         },
         "accessuser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account that tried the access."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of action StellarOne reported."
         },
         "actionresult": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the action taken on the threat."
         },
         "activeuser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account logged on to the endpoint."
         },
         "agentendpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the endpoint running the agent."
         },
         "agentgrpguid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the agent group the endpoint belongs to."
         },
         "agentgrpname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the agent group the endpoint belongs to."
         },
         "agentip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the endpoint running the agent."
         },
         "agentos": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the endpoint running the agent."
         },
         "blockedprocess": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the process the agent blocked."
         },
         "cefdeviceeventclassid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The StellarOne event class ID."
         },
         "cefdeviceversion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of StellarOne that produced the event."
         },
         "cefname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the TXOne StellarOne record."
         },
         "cefseverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity StellarOne assigned to the event."
         },
         "clientip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that logged in."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1label."
         },
         "cs1label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The label that names the meaning of cs1."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value holding operating system details."
         },
         "desc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the event."
         },
         "detailmsg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed message of the event."
         },
         "deviceexternalid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the device that reported the event."
         },
         "devicetype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of device that reported the event."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the destination host."
         },
         "dvc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device that reported the event."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the device that reported the event."
         },
         "eventid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the StellarOne event."
         },
         "eventtime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred on the endpoint."
         },
         "filename": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file linked to the event."
         },
         "filepath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file linked to the event."
         },
         "logguid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the log entry."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message that describes the event."
         },
         "path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file the event relates to."
         },
         "pid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The process ID of the process linked to the event."
         },
         "processid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the process that triggered the detection."
         },
         "result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the action taken on the detection."
         },
         "rt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time StellarOne received the event."
         },
         "serverip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the StellarOne server."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source host."
         },
         "start": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the activity started."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the login or action."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the source account."
         },
         "threatattackid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the detected threat or attack."
         },
         "threatimagepath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file linked to the threat."
         },
         "threatname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the detected threat."
         },
         "threatuser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account linked to the threat."
         },
         "username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account that logged in."
         },
         "userrole": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The role of the account that logged in."
         }
     }
 }

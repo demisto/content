@@ -1,8 +1,10 @@
 {
-    "Cisco_SMA_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "Cisco_SMA_raw": {
+    "dataset_description": "Cisco Security Management Appliance records for email and web security appliances.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

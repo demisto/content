@@ -1,28 +1,35 @@
 {
-   "saviynt_eic_raw":{
+   "saviynt_eic_raw": {
+      "dataset_description": "Audit logs from Saviynt Enterprise Identity Cloud recording identity governance and access activity.",
       "event_hash": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique hash that identifies the audit record."
       },
       "IP_Address": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP address the action came from."
       },
       "Accessed_By": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The user who performed the action."
       },
       "Object_Type": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The kind of object the action affected."
       },
       "Action_Taken": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The action that was performed."
       },
       "Message": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The message text of the audit record."
       }
    }
 }

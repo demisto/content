@@ -1,108 +1,135 @@
 {
   "microsoft_defender_for_cloud_raw": {
+    "dataset_description": "Microsoft Defender for Cloud security alerts raised on cloud and hybrid workloads.",
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Azure resource ID of the alert."
     },
     "name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique name of the alert resource."
     },
     "properties": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The JSON properties object with the alert details."
     },
     "type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Azure resource type of the alert."
     },
     "_collector_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Text data."
     },
     "Entities": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The list of entities related to the alert."
     },
     "ResourceIdentifiers": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The identifiers of the Azure resources the alert relates to."
     },
     "ExtendedProperties": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Additional alert-specific properties as key-value pairs."
     },
     "AgentId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the agent that reported the alert."
     },
     "AlertDisplayName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The human-readable title shown for the alert."
     },
     "AlertType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique identifier of the alert type."
     },
     "CorrelationKey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The key that correlates related alerts together."
     },
     "Description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The detailed description of the alert."
     },
     "Severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level of the alert."
     },
     "SystemAlertId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique alert ID assigned by Defender for Cloud."
     },
     "ProductName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the product that raised the alert."
     },
     "ProductComponentName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Defender plan or component that raised the alert."
     },
     "AlertSeverity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity rating assigned to the alert."
     },
     "Tactics": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MITRE ATT&CK tactics associated with the alert."
     },
     "Techniques": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MITRE ATT&CK techniques associated with the alert."
     },
     "DestinationDeviceAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the destination device in the alert."
     },
     "ProviderName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the provider that generated the alert."
     },
     "AlertName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The internal name of the alert."
     },
     "SourceDeviceAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the source device in the alert."
     },
     "VendorOriginalId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The original alert ID assigned by the vendor."
     },
     "TimeGenerated": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the alert was generated."
     }
   }
 }

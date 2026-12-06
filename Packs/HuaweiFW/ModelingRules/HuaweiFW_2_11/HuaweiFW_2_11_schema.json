@@ -1,16 +1,20 @@
 {
-    "huawei_fw_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields_headers": {
-        "type": "string",
-        "is_array": false
-      },
-     "parsed_fields_description": {
-        "type": "string",
-        "is_array": false
-      }
+  "huawei_fw_raw": {
+    "dataset_description": "Huawei HiSecEngine USG firewall traffic, threat, and system event records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
+    "parsed_fields_headers": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Key-value fields parsed from the log message header."
+    },
+    "parsed_fields_description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Key-value fields parsed from the log message body."
     }
+  }
 }

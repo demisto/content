@@ -1,776 +1,972 @@
 {
     "msft_o365_general_raw": {
+        "dataset_description": "Audit records from Microsoft Office 365 services covering Teams, Forms, Viva, Defender alerts, and other workloads.",
         "ActionId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the investigation action."
         },
         "Actions": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of actions taken by the policy or investigation."
         },
         "ActorUserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email of the user who performed the operation."
         },
         "ActorYammerUserId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Viva Engage ID of the user who performed the operation."
         },
         "AlertEntityId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identifier of the alert entity."
         },
         "AlertId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the alert."
         },
         "AppAccessContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application context of the user or service principal."
         },
         "Application": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application that performed the activity."
         },
         "Category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the alert or activity."
         },
         "ClientIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device used for the activity."
         },
         "Data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed data blob of the alert or alert entity."
         },
         "DataExportType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of data included in the export."
         },
         "DeeplinkURL": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The deep link URL to the investigation in the Microsoft portal."
         },
         "Detail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text describing the event or activity."
         },
         "Details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra details of the event."
         },
         "DetectionType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of threat detection."
         },
         "DeviceName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device on which the DLP rule matched."
         },
         "EnforcementMode": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The enforcement mode of the matched DLP rule."
         },
         "EntityId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the entity."
         },
         "EntityName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the entity in the organization."
         },
         "EntityType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the alert or alert entity."
         },
         "EventDeepLink": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The deep link to the email event in Threat Explorer."
         },
         "ExtraProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of extra key-value properties of the event."
         },
         "Fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name-value pairs of the changed item fields."
         },
         "FileData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The data about the file that triggered the event."
         },
         "FileExtension": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file extension of the document involved."
         },
         "FileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the document involved in the activity."
         },
         "FileSize": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the document in bytes."
         },
         "FileType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the document involved."
         },
         "FormName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the current form."
         },
         "Id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the audit record."
         },
         "InternetMessageId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The internet message ID of the email."
         },
         "InvestigationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the automated investigation."
         },
         "InvestigationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the automated investigation."
         },
         "InvestigationType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the automated investigation."
         },
         "ItemId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the imported item."
         },
         "ItemName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email message."
         },
         "ItemType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of object that was accessed or modified."
         },
         "Members": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of team members and their roles."
         },
         "Message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message text of the event."
         },
         "MessageId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message ID of the email involved."
         },
         "Messages": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of messages tied to the event."
         },
         "ModifiedProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The properties changed by the operation with old and new values."
         },
         "Name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the rule or policy involved."
         },
         "NetworkMessageId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Exchange Online network message ID of the email."
         },
         "ObjectId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path or ID of the object involved."
         },
         "Operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation that was performed."
         },
         "OrganizationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Office 365 tenant."
         },
         "P1Sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SMTP MAIL FROM address of the email."
         },
         "P2Sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The From header address of the email."
         },
         "Platform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device platform the activity came from."
         },
         "PolicyAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action configured in the matched threat policy."
         },
         "PolicyMatchInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the policy match."
         },
         "Reason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason given for the event outcome."
         },
         "Recipients": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of email recipients."
         },
         "RecordType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of operation the record shows."
         },
         "ReleaseTo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The recipient the quarantined message was released to."
         },
         "ResultStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action succeeded."
         },
         "Scope": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the event came from a cloud or on-premises service."
         },
         "SenderIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address that submitted the email."
         },
         "Severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the matched rule or alert."
         },
         "Sha256": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA-256 hash of the file."
         },
         "Source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source that produced the event."
         },
         "SourceApp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action came from the Forms website or another app."
         },
         "SourceWorkload": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The workload or service where the file was found."
         },
         "Status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current status of the alert or investigation."
         },
         "Subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email."
         },
         "TargetUserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email of the user targeted by the operation."
         },
         "TargetYammerUserId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Viva Engage ID of the user targeted by the operation."
         },
         "ThreatsAndDetectionTech": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threats found and the detection technologies used."
         },
         "Url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL involved in the event."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client or browser details of the user."
         },
         "UserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN of the user who performed the action."
         },
         "UserIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the user who clicked the URL."
         },
         "UserKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "An alternative ID for the user who performed the action."
         },
         "UserName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user who triggered the event."
         },
         "UserRole": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The role of the user who triggered the event."
         },
         "UserType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of user who performed the action."
         },
         "Verdict": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The verdict given to the email message."
         },
         "Workload": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Office 365 service where the activity occurred."
         }
     },
     "msft_o365_exchange_online_raw": {
+        "dataset_description": "Microsoft Office 365 exchange online logs.",
         "AffectedItems": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of each mail item affected by the operation."
         },
         "AppAccessContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application context of the user or service principal."
         },
         "AttachmentSizeInBytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the email attachment in bytes."
         },
         "ClientApplication": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application that ran the cmdlet."
         },
         "ClientIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device used for the activity."
         },
         "ClientIPAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device used for the mailbox operation."
         },
         "ClientMachineName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The machine that hosts the Outlook client."
         },
         "ClientProcessName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email client used to access the mailbox."
         },
         "ExchangeMetaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata of the email message involved."
         },
         "formid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the target form."
         },
         "Id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the audit record."
         },
         "InternalLogonType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A logon type value reserved for internal use."
         },
         "Item": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The mail item the operation was performed on."
         },
         "LogonType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of user who accessed the mailbox."
         },
         "LogonUserDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The friendly name of the user who performed the operation."
         },
         "LogonUserSid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SID of the user who performed the operation."
         },
         "MailboxGuid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Exchange GUID of the accessed mailbox."
         },
         "MailboxOwnerSid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SID of the owner of the accessed mailbox."
         },
         "MailboxOwnerUPN": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the owner of the accessed mailbox."
         },
         "ModifiedObjectResolvedName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The friendly name of the object changed by the cmdlet."
         },
         "ModifiedProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The properties changed by the operation with old and new values."
         },
         "ObjectId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path or ID of the object involved."
         },
         "Operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation that was performed."
         },
         "OperationProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name-value pairs that describe the operation."
         },
         "OrganizationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Office 365 tenant."
         },
         "OrganizationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the tenant."
         },
         "OriginatingServer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The server the cmdlet ran from."
         },
         "PolicyDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the policies that matched."
         },
         "receivers": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "All email addresses in the To, CC, and BCC fields."
         },
         "RecordType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of operation the record shows."
         },
         "ResultStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action succeeded."
         },
         "Scope": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the event came from a cloud or on-premises service."
         },
         "Sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address in the From field of the message."
         },
         "UserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN of the user who performed the action."
         },
         "UserKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "An alternative ID for the user who performed the action."
         },
         "UserType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of user who performed the action."
         },
         "Workload": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Office 365 service where the activity occurred."
         }
     },
     "msft_o365_sharepoint_online_raw": {
+        "dataset_description": "Audit records from Microsoft SharePoint Online and OneDrive recording file, list, sharing, and site activity.",
         "AppAccessContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application context of the user or service principal."
         },
         "ApplicationDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the application performing the operation."
         },
         "AuthenticationType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication method used for the activity."
         },
         "BrowserName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The browser used for the activity."
         },
         "ClientIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device used for the activity."
         },
         "DestinationFileExtension": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extension of the copied or moved file."
         },
         "DestinationFileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the copied or moved file."
         },
         "EventSource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the event came from SharePoint or ObjectModel."
         },
         "ExceptionInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reasons a policy no longer applies to the content."
         },
         "Id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the audit record."
         },
         "ItemType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of object that was accessed or modified."
         },
         "ModifiedProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The properties changed by the operation with old and new values."
         },
         "ObjectId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path of the file or folder accessed."
         },
         "Operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation that was performed."
         },
         "OrganizationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Office 365 tenant."
         },
         "Platform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device platform the activity came from."
         },
         "PolicyDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the policies that matched."
         },
         "RecordType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of operation the record shows."
         },
         "ResultStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action succeeded."
         },
         "Scope": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the event came from a cloud or on-premises service."
         },
         "Severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the matched rule."
         },
         "SharePointMetaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata of the document with sensitive content."
         },
         "Site": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the site where the accessed item is located."
         },
         "SiteUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address of the site where the accessed item is located."
         },
         "Source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source that produced the event."
         },
         "SourceFileExtension": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extension of the accessed file."
         },
         "SourceFileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the accessed file or folder."
         },
         "TargetUserOrGroupName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN or name of the user or group the item was shared with."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client or browser details of the user."
         },
         "UserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN of the user who performed the action."
         },
         "UserKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "An alternative ID for the user who performed the action."
         },
         "UserType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of user who performed the action."
         },
         "Workload": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Office 365 service where the activity occurred."
         },
         "SourceRelativeUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL of the folder that holds the accessed file."
         },
         "ListTitle": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the SharePoint list."
         }
     },
     "msft_o365_dlp_raw": {
+        "dataset_description": "Data loss prevention events from Microsoft Office 365 recording sensitive content matches and policy actions.",
         "AppAccessContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application context of the user or service principal."
         },
         "EndpointMetaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata of the endpoint document with sensitive content."
         },
         "evaluationsource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The component that evaluated the DLP policy."
         },
         "ExceptionInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reasons a policy no longer applies to the content."
         },
         "ExchangeMetaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata of the email with sensitive content."
         },
         "Id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the audit record."
         },
         "ObjectId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path or ID of the object involved."
         },
         "Operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation that was performed."
         },
         "OrganizationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Office 365 tenant."
         },
         "PolicyDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the DLP policies that matched."
         },
         "RecordType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of operation the record shows."
         },
         "ResultStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action succeeded."
         },
         "Scope": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the event came from a cloud or on-premises service."
         },
         "SharePointMetaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata of the SharePoint or OneDrive document with sensitive content."
         },
         "UserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN of the user who performed the action."
         },
         "UserKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "An alternative ID for the user who performed the action."
         },
         "UserType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of user who performed the action."
         },
         "Workload": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Office 365 service where the activity occurred."
         }
     },
     "msft_o365_emails_raw": {
-          "isRead": {
+        "dataset_description": "Email message records from Microsoft Office 365 mailboxes with senders, recipients, and message properties.",
+        "isRead": {
             "type": "boolean",
-            "is_array": false
-          },
-          "isDraft": {
+            "is_array": false,
+            "field_description": "Whether the message has been opened."
+        },
+        "isDraft": {
             "type": "boolean",
-            "is_array": false
-          },
-          "sentDateTime": {
+            "is_array": false,
+            "field_description": "Whether the message has not been sent yet."
+        },
+        "sentDateTime": {
             "type": "datetime",
-            "is_array": false
-          },
-          "hasAttachments": {
+            "is_array": false,
+            "field_description": "The time the message was sent."
+        },
+        "hasAttachments": {
             "type": "boolean",
-            "is_array": false
-          },
-          "receivedDateTime": {
+            "is_array": false,
+            "field_description": "Whether the message includes attached files."
+        },
+        "receivedDateTime": {
             "type": "datetime",
-            "is_array": false
-          },
-          "isReadReceiptRequested": {
+            "is_array": false,
+            "field_description": "The time the message arrived."
+        },
+        "isReadReceiptRequested": {
             "type": "boolean",
-            "is_array": false
-          },
-          "isDeliveryReceiptRequested": {
+            "is_array": false,
+            "field_description": "Whether the sender asked to be told when the message is opened."
+        },
+        "isDeliveryReceiptRequested": {
             "type": "boolean",
-            "is_array": false
-          },
-          "id": {
+            "is_array": false,
+            "field_description": "Whether the sender asked to be told when the message arrives."
+        },
+        "id": {
             "type": "string",
-            "is_array": false
-          },
-          "from": {
+            "is_array": false,
+            "field_description": "The unique ID of the message."
+        },
+        "from": {
             "type": "string",
-            "is_array": false
-          },
-          "sender": {
+            "is_array": false,
+            "field_description": "The mailbox owner on whose behalf the message was sent."
+        },
+        "sender": {
             "type": "string",
-            "is_array": false
-          },
-          "replyTo": {
+            "is_array": false,
+            "field_description": "The account that actually sent the message."
+        },
+        "replyTo": {
             "type": "string",
-            "is_array": false
-          },
-          "webLink": {
+            "is_array": false,
+            "field_description": "The addresses replies are sent to."
+        },
+        "webLink": {
             "type": "string",
-            "is_array": false
-          },
-          "importance": {
+            "is_array": false,
+            "field_description": "The URL that opens the message in Outlook on the web."
+        },
+        "importance": {
             "type": "string",
-            "is_array": false
-          },
-          "attachments": {
+            "is_array": false,
+            "field_description": "The importance level of the message."
+        },
+        "attachments": {
             "type": "string",
-            "is_array": false
-          },
-          "ccRecipients": {
+            "is_array": false,
+            "field_description": "The list of files attached to the message."
+        },
+        "ccRecipients": {
             "type": "string",
-            "is_array": false
-          },
-          "mailboxOwner": {
+            "is_array": false,
+            "field_description": "The CC recipients of the message."
+        },
+        "mailboxOwner": {
             "type": "string",
-            "is_array": false
-          },
-          "toRecipients": {
+            "is_array": false,
+            "field_description": "The owner of the mailbox holding the message."
+        },
+        "toRecipients": {
             "type": "string",
-            "is_array": false
-          },
-          "bccRecipients": {
+            "is_array": false,
+            "field_description": "The To recipients of the message."
+        },
+        "bccRecipients": {
             "type": "string",
-            "is_array": false
-          },
-          "internetMessageId": {
+            "is_array": false,
+            "field_description": "The BCC recipients of the message."
+        },
+        "internetMessageId": {
             "type": "string",
-            "is_array": false
-          },
-          "internetMessageHeaders": {
+            "is_array": false,
+            "field_description": "The message ID from the email header."
+        },
+        "internetMessageHeaders": {
             "type": "string",
-            "is_array": false
-          },
-          "subject": {
+            "is_array": false,
+            "field_description": "The internet headers attached to the message."
+        },
+        "subject": {
             "type": "string",
-            "is_array": false
-          }
+            "is_array": false,
+            "field_description": "The subject line of the message."
+        }
     }
 }

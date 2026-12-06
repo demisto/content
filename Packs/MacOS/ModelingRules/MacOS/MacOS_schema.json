@@ -1,8 +1,10 @@
 {
-    "apple_macos_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "apple_macos_raw": {
+    "dataset_description": "Operating system events from Apple macOS computers.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

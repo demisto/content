@@ -1,88 +1,110 @@
 {
     "msft_graph_security_alerts_raw": {
+        "dataset_description": "Raw logs ingested from msft graph security alerts.",
         "_reporting_device_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Text data."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the alert."
         },
         "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the alert."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current status of the alert."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the alert."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The potential impact level of the alert on assets."
         },
         "tenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Microsoft Entra tenant in which the alert was created."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text describing the alert."
         },
         "detectorId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the detector that raised the alert."
         },
         "incidentId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the incident the alert belongs to."
         },
         "alertWebUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL of the alert page in the Microsoft portal."
         },
         "providerAlertId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The alert ID assigned by the detecting product."
         },
         "incidentWebUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL of the incident page in the Microsoft 365 Defender portal."
         },
         "determination": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The determination of the alert outcome."
         },
         "serviceSource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Microsoft service that produced the alert."
         },
         "productName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the product that raised the alert."
         },
         "detectionSource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detection technology that raised the alert."
         },
         "mitreTechniques": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MITRE ATT&CK techniques tied to the alert."
         },
         "evidence": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The evidence items supporting the alert."
         },
         "classification": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The analyst classification of the alert."
         },
         "createdDateTime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the alert was first created."
         }
     }
 }

@@ -1,40 +1,50 @@
 {
     "lookout_mobile_endpoint_security_raw": {
+        "dataset_description": "Mobile threat and audit events from Lookout Mobile Endpoint Security recording device, threat, and admin activity.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Lookout event."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Lookout Mobile Endpoint Security record."
         },
         "change_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of change the event reports."
         },
         "enterprise_guid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Lookout enterprise tenant."
         },
         "threat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat details object for the event."
         },
         "audit": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The audit details object for admin actions."
         },
         "device": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details object of the affected mobile device."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or system that performed the action."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device or object the event affects."
         }
     }
 }

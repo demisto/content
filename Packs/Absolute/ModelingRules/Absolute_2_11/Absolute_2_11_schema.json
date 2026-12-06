@@ -1,64 +1,80 @@
 {
     "absolute_secure_endpoint_raw": {
+        "dataset_description": "Absolute Secure Endpoint is an endpoint security platform that provides device visibility, data security and asset management for endpoints.",
         "parsed_fields_NewValue": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The new value of the changed property."
         },
         "parsed_fields_OldValue": {
             "type": "string",
-            "is_array": false
-        },        
+            "is_array": false,
+            "field_description": "The previous value of the changed property."
+        },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Absolute audit event."
         },
         "verb": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action performed in the Absolute audit event."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Absolute record."
         },
         "actorDisplayId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display ID of the actor that performed the action."
         },
         "actorObjectType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object type of the actor that performed the action."
         },
         "objectDisplayId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display ID of the object the action was performed on."
         },
         "actorDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the actor that performed the action."
         },
         "objectObjectType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the object the action was performed on."
         },
         "objectDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the object the action was performed on."
         },
         "secondaryObjectType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the secondary object involved in the action."
         },
         "secondaryObjectDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the secondary object involved in the action."
         },
         "secondaryObjectDisplayId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display ID of the secondary object involved in the action."
         },
         "objectProperties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The properties of the object the action was performed on."
         }
     }
-}            
+}

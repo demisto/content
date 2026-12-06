@@ -1,44 +1,55 @@
 {
     "shodan_banner_raw": {
+        "dataset_description": "Shodan network alerts that watch IP ranges for exposed services and banners.",
         "name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Shodan network alert."
         },
         "expiration": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the Shodan alert expires, if one is set."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Shodan network alert."
         },
         "size": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of IP addresses the alert monitors."
         },
         "created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the Shodan network alert was created."
         },
         "expires": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of seconds until the alert expires, or 0 for never."
         },
         "filters": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP addresses and ranges the alert watches."
         },
         "triggers": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The trigger rules enabled on the alert."
         },
         "notifiers": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The notification services attached to the alert."
         },
         "has_triggers": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the alert has any trigger rules enabled."
         }
     }
 }

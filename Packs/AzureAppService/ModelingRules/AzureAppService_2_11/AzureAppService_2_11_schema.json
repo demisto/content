@@ -1,192 +1,240 @@
 {
     "msft_azure_app_service_raw": {
+        "dataset_description": "Azure App Service is a managed platform for hosting web applications, REST APIs and mobile back ends.",
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Azure resource that emitted the log."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log category of the App Service log."
         },
         "properties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The App Service properties of the log entry."
         },
         "location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure region of the resource."
         },
         "Level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the log entry."
         },
         "Host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the App Service instance."
         },
         "operationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation the log entry records."
         },
         "resultDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the operation result."
         },
         "containerId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the container that runs the application."
         },
         "resultType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the logged event."
         },
         "_ResourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Azure resource the log belongs to."
         },
         "CIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client."
         },
         "CsHost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name the client requested."
         },
         "CsMethod": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
         },
         "ScStatus": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code of the response."
         },
         "Result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the request."
         },
         "TimeTaken": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time taken to process the request, in milliseconds."
         },
         "ComputerName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the computer that handled the request."
         },
         "Referer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP referrer of the request."
         },
         "userAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the client."
         },
         "CsUsername": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the authenticated user that made the request."
         },
         "CsBytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes the client sent."
         },
         "ScBytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes the server sent."
         },
         "SPort": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The server port the request was sent to."
         },
         "Details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the antivirus scan result."
         },
         "ListOfInfectedFiles": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The files the antivirus scan found infected."
         },
         "ScanStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the antivirus scan."
         },
         "Path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file involved in the event."
         },
         "Process": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the process involved in the event."
         },
         "AppName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the App Service application."
         },
         "EventName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the App Service event."
         },
         "Message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message of the log entry."
         },
         "ProcessId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the process involved in the event."
         },
         "HostInstanceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the host instance that ran the application."
         },
         "Protocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The protocol of the request."
         },
         "User": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the operation."
         },
         "UserAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the user."
         },
         "UserDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the user who performed the operation."
         },
         "Code": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The response code of the request."
         },
         "ActionName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the action performed."
         },
         "Status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the operation."
         },
         "WorkflowId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the App Service workflow."
         },
         "WorkflowName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the App Service workflow."
         },
         "RunId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the workflow run."
         },
         "OriginRunId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the workflow run that started this run."
         },
         "StartTime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The start time of the workflow run."
         },
         "EndTime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The end time of the workflow run."
         }
     }
 }

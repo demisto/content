@@ -1,8 +1,10 @@
 {
     "avaya_communication_manager_raw": {
+        "dataset_description": "Avaya Aura Communication Manager is an IP telephony platform that provides voice, video and messaging for enterprises.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

@@ -1,348 +1,435 @@
 {
   "netskope_netskope_raw": {
+    "dataset_description": "Cloud security events from Netskope recording web, cloud app, network, and alert activity of users.",
     "action": {
       "type": "string",
-      "is_array": false    
+      "is_array": false,
+      "field_description": "The action Netskope took on the activity."
     },
     "device": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The device type of the client."
     },
     "dsthost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the destination."
     },
     "dstip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the destination."
     },
     "request_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the request."
     },
     "dstport": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The port of the destination."
     },
     "hostname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the client device."
     },
     "ip_protocol": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The transport layer protocol of the connection."
     },
     "os": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system of the client device."
     },
     "protocol": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application protocol of the request."
     },
     "session_duration": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The duration of the session in milliseconds."
     },
     "conn_duration": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The duration of the connection."
     },
     "srcip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source IP address of the connection."
     },
     "srcport": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the connection."
     },
     "timestamp": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event time in epoch seconds."
     },
     "total_packets": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The total number of packets sent in the connection."
     },
     "client_bytes": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes sent by the client."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who performed the activity."
     },
     "userkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user key of the account involved."
     },
     "severity_level": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric severity level of the event."
     },
     "audit_log_event": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The audit event that occurred in the Netskope tenant."
     },
     "activity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The activity identified by the proxy."
     },
     "type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Netskope record."
     },
     "alert": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the event raised an alert."
     },
     "incident_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the incident the event belongs to."
     },
     "src_location": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The city of the source location."
     },
     "src_country": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the source location."
     },
     "src_region": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The region of the source location."
     },
     "access_method": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The steering method used to reach Netskope."
     },
     "app": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the cloud app involved."
     },
     "file_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the file involved."
     },
     "managed_app": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the cloud app is managed by the organization."
     },
     "md5": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MD5 hash of the transferred file."
     },
     "useragent": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user agent string of the client."
     },
     "url": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The full URL of the request."
     },
     "sha256": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The SHA-256 hash of the transferred file."
     },
     "malware_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of malware detected."
     },
     "malware_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the malware detected."
     },
     "severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level of the detection."
     },
     "malware_severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level of the detected malware."
     },
     "risk_level": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk level of the cloud app."
     },
     "region_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud region of the activity."
     },
     "activity_status": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The outcome state of the user activity."
     },
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The extra details of the event."
     },
     "domain": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The domain the request was sent to."
     },
     "web_url": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The web URL of the request."
     },
     "supporting_data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The extra data supporting the alert."
     },
     "local_md5": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MD5 hash of the local file."
     },
     "local_sha256": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The SHA-256 hash of the local file."
     },
     "object": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the object transferred."
     },
     "ur_normalized": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The normalized user name of the account."
     },
     "user_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user involved."
     },
     "event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of event Netskope reported."
     },
     "activity_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of user activity recorded."
     },
     "account_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the cloud account involved."
     },
     "file_path": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The path of the file involved."
     },
     "title": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The title of the alert."
     },
     "filename": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the file involved."
     },
     "source_log_event": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Netskope event stream the record came from."
     },
     "page": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The web page requested."
     },
     "traffic_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of web traffic."
     },
     "category": {
       "type": "string",
-      "is_array": false 
-    }, 
+      "is_array": false,
+      "field_description": "The URL category of the request."
+    },
     "ccl": {
       "type": "string",
-      "is_array": false
-    },   
+      "is_array": false,
+      "field_description": "The Cloud Confidence Level of the cloud app."
+    },
     "browser": {
       "type": "string",
-      "is_array": false
-    },      
+      "is_array": false,
+      "field_description": "The browser of the client."
+    },
     "browser_session_id": {
       "type": "int",
-        "is_array": false
-    },      
+      "is_array": false,
+      "field_description": "The ID of the user web browsing session."
+    },
     "app_session_id": {
       "type": "string",
-      "is_array": false   
-    },      
+      "is_array": false,
+      "field_description": "The ID of the cloud app session."
+    },
     "os_version": {
       "type": "string",
-      "is_array": false
-    },      
+      "is_array": false,
+      "field_description": "The operating system version of the client."
+    },
     "userip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the user device."
     },
-      "src_latitude": {
-        "type": "string",
-        "is_array": false        
+    "src_latitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The latitude of the source location."
     },
-      "src_longitude": {
-        "type": "string",
-        "is_array": false
+    "src_longitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The longitude of the source location."
     },
-      "src_timezone": {
-        "type": "string",
-        "is_array": false
+    "src_timezone": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time zone of the source location."
     },
-      "organization_unit": {
-        "type": "string",
-        "is_array": false      
+    "organization_unit": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The organizational unit of the user."
     },
-      "dst_location": {
-        "type": "string",
-        "is_array": false
+    "dst_location": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The city of the destination."
     },
-      "dst_country": {
-        "type": "string",
-        "is_array": false
+    "dst_country": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The country of the destination."
     },
-      "dst_latitude": {
-        "type": "string",
-        "is_array": false
+    "dst_latitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The latitude of the destination."
     },
-      "dst_longitude": {
-          "type": "string",
-          "is_array": false
+    "dst_longitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The longitude of the destination."
     },
-        "dst_region": {
-          "type": "string",
-          "is_array": false
+    "dst_region": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The region of the destination."
     },
-        "dst_timezone": {
-          "type": "string",
-          "is_array": false
+    "dst_timezone": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time zone of the destination."
     },
-        "server_bytes": {
-          "type": "int",
-          "is_array": false
+    "server_bytes": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The number of bytes sent by the server."
     },
-        "dom": {
-          "type": "string",
-          "is_array": false
+    "dom": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain of the request."
     },
-        "alert_type": {
-          "type": "string",
-          "is_array": false
+    "alert_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of alert Netskope raised."
     },
-        "alert_name": {
-          "type": "string",
-          "is_array": false
+    "alert_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the raised alert."
     },
-        "referer": {
-          "type": "string",
-          "is_array": false
+    "referer": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The referer header of the HTTP request."
     },
-        "instance_id": {
-          "type": "string",
-          "is_array": false
+    "instance_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the cloud app instance."
     },
-        "object_type": {
-          "type": "string",
-          "is_array": false  
+    "object_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the object transferred."
     },
-        "site": {
-          "type": "string",
-          "is_array": false
+    "site": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination site computed from the FQDN."
     }
   }
 }

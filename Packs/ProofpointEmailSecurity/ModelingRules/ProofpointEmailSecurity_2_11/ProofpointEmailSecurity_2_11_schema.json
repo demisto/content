@@ -1,64 +1,80 @@
 {
-  "proofpoint_email_security_raw": {
-      "guid": {
-          "type": "string",
-          "is_array": false
-      },
-      "msg": {
-          "type": "string",
-          "is_array": false
-      },
-      "msgParts": {
-          "type": "string",
-          "is_array": false
-      },
-      "filter": {
-          "type": "string",
-          "is_array": false
-      },
-      "connection": {
-          "type": "string",
-          "is_array": false
-      },
-      "data": {
-          "type": "string",
-          "is_array": false
-      },
-      "id": {
-          "type": "string",
-          "is_array": false
-      },
-      "pps": {
-          "type": "string",
-          "is_array": false
-      },
-      "sm": {
-          "type": "string",
-          "is_array": false
-      },
-      "tls": {
-          "type": "string",
-          "is_array": false
-      },
-      "event_type": {
-          "type": "string",
-          "is_array": false
-      },
-      "audit": {
-          "type": "string",
-          "is_array": false
-      },
-      "metadata": {
-        "type": "string",
-        "is_array": false
-    },
-    "parsed_fields": {
-        "type": "string",
-        "is_array": false
-    },
-      "envelope": {
-          "type": "string",
-          "is_array": false
-      }
-  }
+    "proofpoint_email_security_raw": {
+        "dataset_description": "Email security events from Proofpoint Email Protection recording message filtering, delivery, and threat verdicts.",
+        "guid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the message log record."
+        },
+        "msg": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The message details with headers, subject, and size."
+        },
+        "msgParts": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The list of message parts with attachment details."
+        },
+        "filter": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The filtering module results for the message."
+        },
+        "connection": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The SMTP connection details with country and session ID."
+        },
+        "data": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log data of the record."
+        },
+        "id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log record."
+        },
+        "pps": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The details of the Proofpoint Protection Server agent."
+        },
+        "sm": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The sendmail delivery details of the message."
+        },
+        "tls": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The TLS details with cipher and protocol version."
+        },
+        "event_type": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Proofpoint Email Security record."
+        },
+        "audit": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The audit details of the record."
+        },
+        "metadata": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The extra metadata of the record."
+        },
+        "parsed_fields": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The fields parsed out of the log line."
+        },
+        "envelope": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The SMTP envelope details of the message."
+        }
+    }
 }

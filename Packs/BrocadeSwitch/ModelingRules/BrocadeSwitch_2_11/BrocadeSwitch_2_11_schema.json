@@ -1,8 +1,10 @@
 {
   "brocade_switch_raw": {
+    "dataset_description": "Brocade switch system and audit log records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

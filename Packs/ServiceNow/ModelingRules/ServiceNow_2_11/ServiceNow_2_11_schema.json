@@ -1,292 +1,365 @@
 {
   "servicenow_servicenow_raw": {
+    "dataset_description": "ServiceNow audit records, transaction logs, cases, and outbound HTTP request logs.",
     "documentkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The sys_id of the record that the audit entry changed."
     },
     "fieldname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the record field that was changed."
     },
     "oldvalue": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The value of the audited field before the change."
     },
     "newvalue": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The value of the audited field after the change."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason recorded for the audited change."
     },
     "sys_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ServiceNow sys_id of the record."
     },
     "tablename": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the ServiceNow table the audited record belongs to."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ServiceNow user who made the change or transaction."
     },
     "source_log_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of ServiceNow log the record came from."
     },
     "type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The original ServiceNow event type of the record."
     },
     "total_wait_time": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The total time the transaction waited before processing."
     },
     "transaction_processing_time": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time spent processing the transaction on the server."
     },
     "interaction_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the interaction the transaction belongs to."
     },
     "transaction_number": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The sequence number of the ServiceNow transaction."
     },
     "output_length": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the transaction response output in bytes."
     },
     "db_category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The database category of the transaction's queries."
     },
     "additional_info": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Extra details recorded for the transaction."
     },
     "additional_debug_info": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Extra debugging details recorded for the transaction."
     },
     "remote_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the client that sent the request."
     },
     "sys_created_by": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the account that created the record."
     },
     "system_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the ServiceNow node that handled the transaction."
     },
     "user_agent": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user agent string of the client that sent the request."
     },
     "url": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL of the request handled by ServiceNow."
     },
     "session": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user session the transaction ran in."
     },
     "protocol": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application protocol of the request."
     },
     "gzip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the response was compressed with gzip."
     },
     "origin_scope": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application scope the transaction originated from."
     },
     "db_pool": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The database connection pool that served the transaction."
     },
     "sql_time": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time spent running SQL queries for the transaction."
     },
     "table": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ServiceNow table the transaction accessed."
     },
     "app_scope": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application scope of the ServiceNow record."
     },
     "active": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the case is still active."
     },
     "impact": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The impact level assigned to the case."
     },
     "number": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The human-readable number of the ServiceNow case."
     },
     "urgency": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The urgency level assigned to the case."
     },
     "approval": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The approval state of the case."
     },
     "category": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category assigned to the case."
     },
     "made_sla": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the case was resolved within its SLA."
     },
     "priority": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The priority level assigned to the case."
     },
     "knowledge": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the case is flagged as a knowledge article candidate."
     },
     "opened_by": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who opened the case."
     },
     "escalation": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The escalation level of the case."
     },
     "sys_domain": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ServiceNow domain the record belongs to."
     },
     "case_report": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reference to the report linked to the case."
     },
     "subcategory": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The subcategory assigned to the case."
     },
     "time_worked": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The total time spent working on the case."
     },
     "upon_reject": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action to take when the case approval is rejected."
     },
     "contact_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The channel through which the case was reported."
     },
     "sys_mod_count": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of times the record has been updated."
     },
     "upon_approval": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action to take when the case approval is granted."
     },
     "follow_the_sun": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the case is passed between global support teams across time zones."
     },
     "sys_class_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ServiceNow table class of the record."
     },
     "sys_domain_path": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The path of the ServiceNow domain in the domain hierarchy."
     },
     "short_description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The one-line summary of the case."
     },
     "reassignment_count": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of times the case was reassigned."
     },
     "account": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The customer account the case belongs to."
     },
     "assigned_to": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user the case is assigned to."
     },
     "assignment_group": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The group the case is assigned to."
     },
     "description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The full description of the case."
     },
     "resolution_code": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The code that tells how the case was resolved."
     },
     "transaction_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the outbound HTTP transaction."
     },
     "response_status": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP status code of the outbound response."
     },
     "request_length": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the outbound request in bytes."
     },
     "response_length": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the outbound response in bytes."
     },
     "response_time": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the outbound request took to get a response."
     },
     "method": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP method of the outbound request."
     },
     "path": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL path of the outbound request."
     },
     "hostname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name the outbound request was sent to."
     },
     "transaction_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the transaction, usually the URL path."
     },
     "session_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user session that ran the transaction."
     },
     "sequence": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The order of the record within the transaction."
     },
     "log_level": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log level of the outbound HTTP record."
     }
   }
 }

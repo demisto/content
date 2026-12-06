@@ -1,72 +1,90 @@
 {
-    "symantec_endpoint_security_raw": {
-      "device_networks": {
-        "type": "string",
-        "is_array": false
-      },
-      "type": {
-        "type": "string",
-        "is_array": false
-      },
-      "feature_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "user": {
-        "type": "string",
-        "is_array": false
-      },
-      "user_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "device_domain": {
-        "type": "string",
-        "is_array": false
-      },
-      "device_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "device_uid": {
-        "type": "string",
-        "is_array": false
-      },
-      "actor": {
-        "type": "string",
-        "is_array": false
-      },
-      "device_os_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "type_id": {
-        "type": "string",
-        "is_array": false
-      },
-      "url": {
-        "type": "string",
-        "is_array": false
-      },
-      "threat": {
-        "type": "string",
-        "is_array": false
-      },
-      "message": {
-        "type": "string",
-        "is_array": false
-      },
-      "scan_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "count": {
-        "type": "string",
-        "is_array": false
-      },
-      "attacks": {
-        "type": "string",
-        "is_array": false
-      }
+  "symantec_endpoint_security_raw": {
+    "dataset_description": "Symantec Endpoint Security events from managed devices and cloud workloads.",
+    "device_networks": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The network interfaces and IP addresses of the device."
+    },
+    "type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the Symantec Endpoint Security record."
+    },
+    "feature_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Symantec feature that generated the event."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user account linked to the event."
+    },
+    "user_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user logged on to the device."
+    },
+    "device_domain": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain the device belongs to."
+    },
+    "device_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the device that reported the event."
+    },
+    "device_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the device that reported the event."
+    },
+    "actor": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The process that performed the action."
+    },
+    "device_os_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system of the device."
+    },
+    "type_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The numeric ID of the event type."
+    },
+    "url": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The link to the event in the Symantec console."
+    },
+    "threat": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the detected threat."
+    },
+    "message": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message that describes the event."
+    },
+    "scan_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the scan that found the threat."
+    },
+    "count": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The number of times the event occurred."
+    },
+    "attacks": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the attack techniques seen in the event."
     }
   }
+}

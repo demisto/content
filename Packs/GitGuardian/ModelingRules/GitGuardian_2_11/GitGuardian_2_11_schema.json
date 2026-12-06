@@ -1,84 +1,105 @@
 {
     "gitguardian_enterprise_raw": {
+        "dataset_description": "GitGuardian secret detection incidents and workspace audit log records.",
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the GitGuardian record."
         },
         "tags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tags attached to the incident."
         },
         "who": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The developers involved in the incident."
         },
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the incident or audit entry."
         },
         "display_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the detector that found the secret."
         },
         "severity": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the incident."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the detected secret."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current state of the incident."
         },
         "assignee": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user assigned to the incident."
         },
         "repo_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the repository where the secret was found."
         },
         "commit_sha": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA of the commit where the secret was found."
         },
         "file_path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the file where the secret was found."
         },
         "api_url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The API link to the incident."
         },
         "actor_email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user who performed the action."
         },
         "actor_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user who performed the action."
         },
         "actor_ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the user who performed the action."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the audited action."
         },
         "payload": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the audited action."
         },
         "target_user_email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user affected by the action."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The dashboard link to the incident."
         }
     }
 }

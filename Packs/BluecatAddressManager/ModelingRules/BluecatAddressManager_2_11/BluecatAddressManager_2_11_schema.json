@@ -1,8 +1,10 @@
 {
     "bluecat_address_manager_raw": {
-    "_raw_log": {
-        "type": "string",
-        "is_array": false
+        "dataset_description": "BlueCat Address Manager IP address management and DNS activity records.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
+        }
     }
-}
 }

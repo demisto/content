@@ -1,24 +1,30 @@
 {
     "cisco_ucm_raw": {
+        "dataset_description": "Cisco Unified Communications Manager call, login, and system event records.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "parsed_fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Key-value fields parsed from the log message."
         },
         "outcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The outcome of the logged activity."
         },
         "src_ipv4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IPv4 address of the activity."
         },
         "src_ipv6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IPv6 address of the activity."
         }
     }
-  }
+}

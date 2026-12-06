@@ -1,120 +1,150 @@
 {
-    "keeper_security_raw": {
-      "audit_event_type": {
-        "type": "string",
-        "is_array": false
-      },
-        "id": {
-        "type": "int",
-        "is_array": false
-      },
-        "ip_address": {
-        "type": "string",
-        "is_array": false
-      },
-        "username": {
-        "type": "string",
-        "is_array": false
-      },
-        "node_id": {
-        "type": "int",
-        "is_array": false
-      },
-        "from_username": {
-        "type": "string",
-        "is_array": false
-      },
-        "email": {
-        "type": "string",
-        "is_array": false
-      },
-        "to_username": {
-        "type": "string",
-        "is_array": false
-      },
-        "recipient": {
-        "type": "string",
-        "is_array": false
-      },
-        "keeper_version": {
-        "type": "string",
-        "is_array": false
-      },
-        "file_format": {
-        "type": "string",
-        "is_array": false
-      },
-        "folder_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "attachment_id": {
-        "type": "string",
-        "is_array": false
-      },
-        "device_name": {
-        "type": "string",
-        "is_array": false
-      },
-        "record_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "node": {
-        "type": "string",
-        "is_array": false
-      },
-        "role_id": {
-        "type": "string",
-        "is_array": false
-      },
-        "team_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "shared_folder_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "plan": {
-        "type": "string",
-        "is_array": false
-      },
-        "gateway_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "value": {
-        "type": "string",
-        "is_array": false
-      },
-        "enforcement": {
-        "type": "string",
-        "is_array": false
-      },
-        "email_domain": {
-        "type": "string",
-        "is_array": false
-      },
-        "secret_uid": {
-        "type": "string",
-        "is_array": false
-      },
-        "report_name": {
-        "type": "string",
-        "is_array": false
-      },
-        "name": {
-        "type": "string",
-        "is_array": false
-      },
-        "result_code": {
-        "type": "string",
-        "is_array": false
-      },
-        "protocol": {
-        "type": "string",
-        "is_array": false
-      }
+  "keeper_security_raw": {
+    "dataset_description": "Audit events from the Keeper Security admin console recording vault, user, sharing, and policy activity.",
+    "audit_event_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of audit event that occurred."
+    },
+    "id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The unique ID of the audit event."
+    },
+    "ip_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the user acted from."
+    },
+    "username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the account that performed the action."
+    },
+    "node_id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The ID of the organizational node the user belongs to."
+    },
+    "from_username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who shared or transferred the record."
+    },
+    "email": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the target user."
+    },
+    "to_username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who received the shared or transferred record."
+    },
+    "recipient": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who received the shared record."
+    },
+    "keeper_version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Keeper client app and version used."
+    },
+    "file_format": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The file format of the exported record data."
+    },
+    "folder_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the folder involved in the event."
+    },
+    "attachment_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the file attachment involved in the event."
+    },
+    "device_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the device the user acted from."
+    },
+    "record_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the vault record involved."
+    },
+    "node": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The organizational node involved in the event."
+    },
+    "role_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the role involved in the event."
+    },
+    "team_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the team involved in the event."
+    },
+    "shared_folder_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the shared folder involved."
+    },
+    "plan": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Keeper subscription plan involved in the event."
+    },
+    "gateway_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the Keeper gateway involved."
+    },
+    "value": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The setting value applied in the event."
+    },
+    "enforcement": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The role enforcement policy that was changed."
+    },
+    "email_domain": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email domain involved in the event."
+    },
+    "secret_uid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the secret involved in the event."
+    },
+    "report_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the report involved in the event."
+    },
+    "name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the item involved in the event."
+    },
+    "result_code": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The result code returned for the action."
+    },
+    "protocol": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The network protocol used for the session."
     }
   }
+}

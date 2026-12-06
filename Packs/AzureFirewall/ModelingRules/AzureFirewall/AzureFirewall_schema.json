@@ -1,16 +1,20 @@
 {
     "msft_azure_firewall_raw": {
+        "dataset_description": "Azure Firewall is a cloud-native, stateful network firewall service that protects workloads in Azure virtual networks.",
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Azure Firewall resource."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log category of the Azure Firewall entry."
         },
         "properties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The properties of the firewall log entry."
         }
     }
 }

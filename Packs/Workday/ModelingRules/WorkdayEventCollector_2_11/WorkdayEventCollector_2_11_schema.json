@@ -1,174 +1,218 @@
 {
     "workday_activity_raw": {
+        "dataset_description": "Workday user activity logs for tasks performed in the tenant.",
         "systemAccount": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The account that performed the activity."
         },
         "activityAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action performed in the activity."
         },
         "userAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the client that performed the activity."
         },
         "taskId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Workday task that was run."
         },
         "deviceType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of device the activity was performed from."
         },
         "ipAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the activity was performed from."
         },
         "sessionId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Workday session the activity ran in."
         },
         "taskDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the Workday task that was run."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object the activity was performed on."
         },
         "requestTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the activity request was made."
         }
     },
     "workday_signon_raw": {
+        "dataset_description": "Workday user sign-on and sign-off events.",
         "access_restriction_reference": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The access restriction that applied to the sign-on."
         },
         "Account_Disabled_or_Expired": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the account was disabled or expired at sign-on."
         },
         "api_client_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the API client used to sign on."
         },
         "authentication_channel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The channel used to sign on."
         },
         "authentication_failure_message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message that explains why the sign-on failed."
         },
         "authentication_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of authentication used to sign on."
         },
         "browser_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The browser used to sign on."
         },
         "Device_is_Trusted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the device used to sign on is trusted."
         },
         "device_type_reference": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of device used to sign on."
         },
         "Failed_Signon": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on attempt failed."
         },
         "Forgotten_Password_Reset_Request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on was a request to reset a forgotten password."
         },
         "Has_Grace_Period_for_MFA": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user was in an MFA enrollment grace period."
         },
         "Invalid_for_Authentication_Channel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on was not allowed on the channel used."
         },
         "Invalid_for_Authentication_Policy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on was not allowed by the authentication policy."
         },
         "Invalid_Credentials": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user entered wrong credentials at sign-on."
         },
         "location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The location the sign-on came from."
         },
         "MFA_Enrollment": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user enrolled in MFA during the sign-on."
         },
         "MFA_Authentication_Exempt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user is exempt from MFA at sign-on."
         },
         "multi_factor_authentication_type_reference": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MFA method used to sign on."
         },
         "operating_system": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the device used to sign on."
         },
         "Password_Changed": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user changed the password during the sign-on."
         },
         "Required_Password_Change": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user had to change the password at sign-on."
         },
         "Requires_MFA": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on needed multi-factor authentication."
         },
         "saml_identity_provider_reference": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SAML identity provider used to sign on."
         },
         "short_session_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The short ID of the Workday session."
         },
         "signon_datetime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the user signed on."
         },
         "signoff_datetime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the user signed off."
         },
         "signon_ip_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the user signed on from."
         },
         "Successful": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-on attempt succeeded."
         },
         "Tenant_Access_Read_Only": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user had read-only access to the tenant."
         },
         "tls_version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS version used for the sign-on connection."
         },
         "user_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user who signed on."
         }
     }
 }

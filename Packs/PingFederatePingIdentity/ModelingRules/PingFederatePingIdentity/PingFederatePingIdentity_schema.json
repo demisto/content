@@ -1,84 +1,105 @@
 {
     "ping_identity_pingfederate_raw": {
+        "dataset_description": "Audit events from PingFederate recording SSO, federation, and token activity.",
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the client."
         },
         "duid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination user ID of the account involved."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the PingFederate server."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cefVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the CEF format used."
         },
         "cefDeviceVendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
         },
         "cefDeviceProduct": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The target application URL value."
         },
         "cs1Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the target application URL value held in cs1."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The federation protocol value."
         },
         "cs3Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the protocol value held in cs3."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The server role value."
         },
         "cs4Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the role value held in cs4."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SP local user ID value."
         },
         "cs5Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the SP local user ID value held in cs5."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user attributes value."
         },
         "cs6Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the attributes value held in cs6."
         }
     }
 }

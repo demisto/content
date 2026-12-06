@@ -1,28 +1,35 @@
 {
   "box_box_raw": {
+    "dataset_description": "Box enterprise events of user and content activity.",
     "source": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object the event was performed on."
     },
     "additional_details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Additional details about the event."
     },
     "created_by": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who triggered the event."
     },
     "event_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the event."
     },
     "event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Box record."
     },
     "ip_address": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the user who triggered the event."
     }
   }
 }

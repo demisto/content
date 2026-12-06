@@ -1,81 +1,100 @@
 {
   "bitsight_bitsight_raw": {
+    "dataset_description": "BitSight security findings about the external attack surface of a company.",
     "assets": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The assets affected by the finding."
     },
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Additional details of the finding."
     },
     "pcap_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the packet capture tied to the finding."
     },
     "severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric severity of the finding."
     },
     "severity_category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity category of the finding."
     },
     "last_seen": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the finding was last observed."
     },
     "first_seen": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the finding was first observed."
     },
     "_alert_data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Alert data attached to the finding."
     },
     "risk_vector": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk vector the finding belongs to."
     },
     "evidence_key": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The key of the evidence that identifies the finding."
     },
     "temporary_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The temporary ID of the finding."
     },
     "risk_category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk category of the finding."
     },
     "affects_rating": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the finding affects the security rating."
     },
     "asset_overrides": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Overrides applied to the assets of the finding."
     },
     "risk_vector_label": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The display label of the risk vector."
     },
     "remediation_history": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The remediation history of the finding."
     },
     "attributed_companies": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The companies the finding is attributed to."
     },
     "rolledup_observation_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the rolled-up observation of the finding."
     },
     "impacts_risk_vector_details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Details of how the finding impacts the risk vector."
     }
   }
 }
-

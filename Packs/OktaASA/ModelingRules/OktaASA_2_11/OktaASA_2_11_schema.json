@@ -1,32 +1,40 @@
 {
     "okta_asa_raw": {
+        "dataset_description": "Audit events from Okta Advanced Server Access recording server enrollment, credential issuance, and access activity.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit event."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event details with the source address and project."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the action."
         },
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client device involved in the event."
         },
         "server": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The server involved in the event."
         },
         "project": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Advanced Server Access project involved in the event."
         },
         "group": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The group involved in the event."
         }
     }
-  }
+}

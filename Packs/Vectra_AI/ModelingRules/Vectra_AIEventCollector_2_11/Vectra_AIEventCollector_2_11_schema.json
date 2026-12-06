@@ -1,76 +1,95 @@
 {
-	"vectra_vectra_raw": {
-	  "threat": {
-		"type": "int",
-		"is_array": false
-	  },
-	  "summary": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "id": {
-		"type": "int",
-		"is_array": false
-	  },
-	  "src_ip": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "description": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "category": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "detection_type": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "tags": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "state": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "src_host": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "role": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "user": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "result": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "dvchost": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "version": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "headend_addr": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "source_ip": {
-		"type": "string",
-		"is_array": false
-	  },
-	  "message": {
-		"type": "string",
-		"is_array": false
-	  }
-	}
+  "vectra_vectra_raw": {
+    "dataset_description": "Vectra AI host scoring, detection, campaign, audit, and system health events.",
+    "threat": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The threat score of the host or detection."
+    },
+    "summary": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The summary details of the detection."
+    },
+    "id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The unique ID of the Vectra detection."
+    },
+    "src_ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the source host."
+    },
+    "description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The description of the event."
+    },
+    "category": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category of the Vectra message."
+    },
+    "detection_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of threat Vectra detected."
+    },
+    "tags": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The tags applied to the host."
+    },
+    "state": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The state of the detection or host."
+    },
+    "src_host": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the source host."
+    },
+    "role": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The role of the user who caused the audit event."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who caused the audit event."
+    },
+    "result": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The result of the user action."
+    },
+    "dvchost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the Vectra Brain."
+    },
+    "version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The version of the Vectra platform on the Brain."
+    },
+    "headend_addr": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the Vectra Brain."
+    },
+    "source_ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the machine that started the user action."
+    },
+    "message": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A message that explains the cause of the event."
+    }
   }
+}

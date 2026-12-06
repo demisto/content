@@ -1,204 +1,255 @@
 {
   "menlo_security_ip_raw": {
+    "dataset_description": "Web, email, and file isolation events from the Menlo Security Isolation Platform.",
     "source_log_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Menlo Security record."
     },
     "name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The original event type name."
     },
     "version": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the Menlo Security platform."
     },
     "x_client_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The client IP address from the X-Client-IP header."
     },
     "egress_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The egress IP address used by the isolation proxy."
     },
     "region": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud region that handled the request."
     },
     "origin_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the origin web server."
     },
     "origin_country": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the origin web server."
     },
     "dst": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination IP address of the request."
     },
     "url": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL that the user requested."
     },
     "domain": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The domain that the user requested."
     },
     "userid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID or email address of the user."
     },
     "user_agent": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user agent string of the client browser."
     },
     "request_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
     },
     "response_code": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP response code returned for the request."
     },
     "content_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MIME content type of the response."
     },
     "referer": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The referring page of the HTTP request."
     },
     "protocol": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application protocol of the request."
     },
     "categories": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL categories of the requested site."
     },
     "pe_action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the policy engine took on the request."
     },
     "pe_rulename": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the policy engine rule that matched."
     },
     "risk_score": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk score of the requested site."
     },
     "threats": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The names of the threats detected."
     },
     "threat_types": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The types of the threats detected."
     },
     "filename": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the file involved in the event."
     },
     "sha256": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The SHA-256 hash of the file."
     },
     "file_size": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the file in bytes."
     },
     "document_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the document involved."
     },
     "from": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The sender address of the email."
     },
     "to": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The recipient addresses of the email."
     },
     "subject": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The subject line of the email."
     },
     "message_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique message ID of the email."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason given for the event outcome."
     },
     "reply_to": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reply-to address of the email."
     },
     "bytes": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the transferred file in bytes."
     },
     "file_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the file involved in the event."
     },
     "src_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source IP address of the session."
     },
     "src_port": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the session."
     },
     "dst_ip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination IP address of the session."
     },
     "dst_from_port": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination port of the session."
     },
     "hostname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the intermediate proxy that handled the request."
     },
     "next_hop_reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason for the next hop routing decision."
     },
     "uid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name associated with the event."
     },
     "audit_actions": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The admin actions recorded in the audit event."
     },
     "sub_event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The subtype of the audit event."
     },
     "dst_url": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination URL of the request."
     },
     "rule_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the policy rule that matched."
     },
     "ccl_ids": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IDs of the content classification lists that matched."
     },
     "action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action taken on the request."
     },
     "delivered_to": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The address the email was delivered to."
     }
   }
 }

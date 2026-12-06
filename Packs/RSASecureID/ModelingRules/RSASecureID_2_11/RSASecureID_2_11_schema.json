@@ -1,8 +1,10 @@
 {
-    "rsa_securid_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "rsa_securid_raw": {
+    "dataset_description": "Authentication and admin events from RSA SecurID recording MFA activity.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

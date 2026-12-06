@@ -1,708 +1,885 @@
 {
   "fortinet_fortigate_raw": {
+    "dataset_description": "Fortinet FortiGate next-generation firewall traffic, UTM security, and system event records.",
     "_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique identifier of the log."
     },
     "_product": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
     },
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
     "_vendor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
     },
     "act": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the firewall took on the session."
     },
     "app": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application protocol of the traffic."
     },
     "c6a2": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined IPv6 address whose meaning is named by c6a2Label."
     },
     "c6a3": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined IPv6 address whose meaning is named by c6a3Label."
     },
     "cat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category the product assigned to the event."
     },
     "cefDeviceVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the product that produced the event."
     },
     "cefSeverity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity of the event as rated by the product."
     },
     "deviceExternalId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the device that produced the event."
     },
     "deviceInboundInterface": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The interface the traffic entered the firewall through."
     },
     "deviceOutboundInterface": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The interface the traffic left the firewall through."
     },
     "dhost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination host name of the session."
     },
     "dpt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination port of the session."
     },
     "dst": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination IP address of the session."
     },
     "duser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination user name of the session."
     },
     "dvchost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the device that produced the event."
     },
     "externalID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The session ID of the traffic in the firewall."
     },
     "externalId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the event in the product that produced it."
     },
     "fname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the file in the event."
     },
     "fsize": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The size of the file in the event."
     },
     "FTNTFGinitiator": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The administrator or user who started the action."
     },
     "FTNTFGTadgroup": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Active Directory group of the user."
     },
     "FTNTFGTap": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the wireless access point."
     },
     "FTNTFGTapp": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the application detected in the session."
     },
     "FTNTFGTappcat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the application detected in the session."
     },
     "FTNTFGTappid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the application detected in the session."
     },
     "FTNTFGTapplist": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The application control sensor applied to the session."
     },
     "FTNTFGTapprisk": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk level of the detected application."
     },
     "FTNTFGTapsn": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The serial number of the wireless access point."
     },
     "FTNTFGTassigned": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address assigned to the client."
     },
     "FTNTFGTassignip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address assigned to the VPN client."
     },
     "FTNTFGTattack": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the detected attack."
     },
     "FTNTFGTattackid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the detected attack signature."
     },
     "FTNTFGTauditreporttype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the security audit report."
     },
     "FTNTFGTbanned_src": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source address that was banned."
     },
     "FTNTFGTbssid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The BSSID of the wireless network."
     },
     "FTNTFGTcat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric web filter category of the request."
     },
     "FTNTFGTcatdesc": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The description of the web filter category."
     },
     "FTNTFGTccertissuer": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The issuer of the client certificate."
     },
     "FTNTFGTcfgattr": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The configuration attribute that was changed."
     },
     "FTNTFGTcfgobj": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The configuration object that was changed."
     },
     "FTNTFGTcfgpath": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The configuration path that was changed."
     },
     "FTNTFGTcipher": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The TLS cipher used on the connection."
     },
     "FTNTFGTcommand": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The CLI command that was run."
     },
     "FTNTFGTdstmac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the destination."
     },
     "FTNTFGTdstunauthuser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unauthenticated user name of the destination."
     },
     "FTNTFGTduration": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The duration of the session in seconds."
     },
     "FTNTFGTCRlevel": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The client reputation level of the event."
     },
     "FTNTFGTlogdesc": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The description of the log message type."
     },
     "FTNTFGTmethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The method used by the request."
     },
     "FTNTFGTosname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system name of the source device."
     },
     "FTNTFGTpdstport": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The original destination port before translation."
     },
     "FTNTFGTpolicyname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the firewall policy that matched."
     },
     "FTNTFGTpsrcport": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The original source port before translation."
     },
     "FTNTFGTrcvdpkt": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of packets received from the destination."
     },
     "FTNTFGTresult": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the action."
     },
     "FTNTFGTscertcname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The common name of the server certificate."
     },
     "FTNTFGTscertissuer": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The issuer of the server certificate."
     },
     "FTNTFGTsentpkt": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of packets sent by the source."
     },
     "FTNTFGTseverity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity of the security event."
     },
     "FTNTFGTsrcmac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the source."
     },
     "FTNTFGTsubtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The subtype of the log message."
     },
     "FTNTFGTunauthuser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unauthenticated user name of the source."
     },
     "FTNTFGTvd": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the virtual domain."
     },
     "FTNTFGTcveid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The CVE ID of the detected vulnerability."
     },
     "FTNTFGTdaddr": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination address of the event."
     },
     "FTNTFGTdevintfname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the device interface."
     },
     "FTNTFGTdevtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The device type of the endpoint."
     },
     "FTNTFGTdhcp_msg": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DHCP message type."
     },
     "FTNTFGTdst_host": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the destination."
     },
     "FTNTFGTdstauthserver": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The authentication server of the destination user."
     },
     "FTNTFGTdstcity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The city of the destination."
     },
     "FTNTFGTdstcountry": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the destination."
     },
     "FTNTFGTdstdevtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The device type of the destination."
     },
     "FTNTFGTdstfamily": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The device family of the destination."
     },
     "FTNTFGTdsthwvendor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hardware vendor of the destination device."
     },
     "FTNTFGTdsthwversion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hardware version of the destination device."
     },
     "FTNTFGTdstosname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system name of the destination device."
     },
     "FTNTFGTdstregion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The region of the destination."
     },
     "FTNTFGTdstuser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the destination."
     },
     "FTNTFGTerror_num": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The error number of the failed action."
     },
     "FTNTFGTerror": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The error message of the failed action."
     },
     "FTNTFGTeventtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the DNS or UTM event."
     },
     "FTNTFGTfctuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The FortiClient UID of the endpoint."
     },
     "FTNTFGTfilehash": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hash of the file in the event."
     },
     "FTNTFGTfiletype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the file in the event."
     },
     "FTNTFGTforwardedfor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The X-Forwarded-For header of the request."
     },
     "FTNTFGTgateway": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The gateway IP address of the connection."
     },
     "FTNTFGTgroup": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user group of the user."
     },
     "FTNTFGThttpcode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP response code of the request."
     },
     "FTNTFGThttpmethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
     },
     "FTNTFGTicmpcode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ICMP code of the packet."
     },
     "FTNTFGTicmptype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ICMP type of the packet."
     },
     "FTNTFGTincidentserialno": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The serial number of the security incident."
     },
     "FTNTFGTinitiator": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user or process that started the action."
     },
     "FTNTFGTinvalidmac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The invalid MAC address that was detected."
     },
     "FTNTFGTipaddr": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address returned in the DNS response."
     },
     "FTNTFGTlease": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DHCP lease time in seconds."
     },
     "FTNTFGTlevel": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log level of the event."
     },
     "FTNTFGTlocal": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The local IP address of the VPN tunnel."
     },
     "FTNTFGTlogid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the log message type."
     },
     "FTNTFGTlogin": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The login name of the user."
     },
     "FTNTFGTmanuf": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The manufacturer of the device."
     },
     "FTNTFGTmasterdstmac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The master MAC address of the destination."
     },
     "FTNTFGTmastersrcmac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The master MAC address of the source."
     },
     "FTNTFGTnat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT IP address of the session."
     },
     "FTNTFGTnew_status": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new status after the change."
     },
     "FTNTFGTnew_value": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new value after the change."
     },
     "FTNTFGTnewvalue": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new configuration value after the change."
     },
     "FTNTFGTold_status": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous status before the change."
     },
     "FTNTFGTold_value": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous value before the change."
     },
     "FTNTFGToldvalue": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous configuration value before the change."
     },
     "FTNTFGToldwprof": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous web filter profile before the change."
     },
     "FTNTFGTopercountry": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the network operator."
     },
     "FTNTFGTpolicy_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the policy that matched."
     },
     "FTNTFGTpolicyid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the firewall policy that matched."
     },
     "FTNTFGTpoolname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the IP address pool."
     },
     "FTNTFGTprofile": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The security profile applied to the session."
     },
     "FTNTFGTqclass": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The class of the DNS query."
     },
     "FTNTFGTqname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The domain name in the DNS query."
     },
     "FTNTFGTqtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the DNS query."
     },
     "FTNTFGTreferralurl": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The referrer URL of the request."
     },
     "FTNTFGTref": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reference URL with details of the threat."
     },
     "FTNTFGTremote": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The remote IP address of the VPN tunnel."
     },
     "FTNTFGTreporttype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the report."
     },
     "FTNTFGTsaddr": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source address of the event."
     },
     "FTNTFGTserialno": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The serial number of the device."
     },
     "FTNTFGTserver": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the server."
     },
     "FTNTFGTshapingpolicyid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the traffic shaping policy."
     },
     "FTNTFGTsn": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The serial number of the device."
     },
     "FTNTFGTsnclosest": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The serial number of the closest access point."
     },
     "FTNTFGTsrccity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The city of the source."
     },
     "FTNTFGTsrccountry": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the source."
     },
     "FTNTFGTsrcfamily": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The device family of the source."
     },
     "FTNTFGTsrchwvendor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hardware vendor of the source device."
     },
     "FTNTFGTsrchwversion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hardware version of the source device."
     },
     "FTNTFGTsrcregion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The region of the source."
     },
     "FTNTFGTsrcuuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the source address object."
     },
     "FTNTFGTsslaction": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action taken by SSL inspection."
     },
     "FTNTFGTstamac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the wireless station."
     },
     "FTNTFGTtamac": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the transmitting device."
     },
     "FTNTFGTthreattype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the detected threat."
     },
     "FTNTFGTtlsver": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The TLS version of the connection."
     },
     "FTNTFGTtrueclntip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The true client IP address of the request."
     },
     "FTNTFGTtunnelid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the VPN tunnel."
     },
     "FTNTFGTtunnelip": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the VPN tunnel."
     },
     "FTNTFGTutmaction": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action taken by the UTM security profile."
     },
     "FTNTFGTvirus": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the detected virus."
     },
     "FTNTFGTviruscat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the detected virus."
     },
     "FTNTFGTvirusid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the detected virus."
     },
     "FTNTFGTvoip_proto": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The VoIP protocol of the session."
     },
     "FTNTFGTvpntunnel": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the VPN tunnel."
     },
     "FTNTFGTvulncat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the detected vulnerability."
     },
     "FTNTFGTvulnid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the detected vulnerability."
     },
     "FTNTFGTvulnname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the detected vulnerability."
     },
     "FTNTFGTxauthgroup": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The XAuth group of the VPN user."
     },
     "FTNTFGTxauthuser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The XAuth user name of the VPN user."
     },
     "in": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes received by the source."
     },
     "msg": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The free-text message with details of the event."
     },
     "out": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes sent by the source."
     },
     "outcome": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the activity."
     },
     "proto": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The transport-layer protocol of the session."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason the event was generated."
     },
     "request": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL the request was made to."
     },
     "requestClientApplication": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The client application that made the request."
     },
     "requestContext": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The context the request was made from."
     },
     "shost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source host name of the session."
     },
     "sourceTranslatedAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated source IP address of the session."
     },
     "sourceTranslatedPort": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated source port of the session."
     },
     "sproc": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source process name of the session."
     },
     "spt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the session."
     },
     "src": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source IP address of the session."
     },
     "suser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source user name of the session."
     }
   }
 }

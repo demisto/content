@@ -1,72 +1,90 @@
 {
     "microsoft_sysmon_raw": {
+        "dataset_description": "System activity events from Microsoft Sysmon recording process, network, file, and registry activity on Windows hosts.",
         "event_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Sysmon event ID that identifies the activity type."
         },
         "record_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sequential record number of the event in the log."
         },
         "process_pid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Sysmon process that logged the event."
         },
         "process_thread_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the thread that logged the event."
         },
         "task": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The task category of the Sysmon event."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user account details tied to the event."
         },
         "opcode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation code of the Windows event."
         },
         "channel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Microsoft Sysmon record."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The rendered message text of the event."
         },
         "host_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the computer that logged the event."
         },
         "log_level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the Windows event."
         },
         "event_data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific data fields of the Sysmon event."
         },
         "event_action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action name of the Sysmon event."
         },
         "computer_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the computer that logged the event."
         },
         "provider_guid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Windows event provider."
         },
         "provider_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Windows event provider."
         },
         "time_created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event record was created."
         }
     }
 }

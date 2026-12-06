@@ -1,60 +1,75 @@
 {
   "onelogin_iam_raw": {
+    "dataset_description": "Identity events from OneLogin recording user logins, app access, MFA, and admin changes.",
     "policy_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the policy applied to the event."
     },
     "actor_user_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user who performed the action."
     },
     "id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the OneLogin event."
     },
     "notes": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The free-text notes describing the event."
     },
     "event_type_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric ID of the OneLogin event type."
     },
     "user_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user the event is about."
     },
     "ipaddr": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address the request came from."
     },
     "user_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user the event is about."
     },
     "risk_score": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk score computed for the event."
     },
     "risk_reasons": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reasons behind the computed risk score."
     },
     "app_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the app involved in the event."
     },
     "actor_user_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user who performed the action."
     },
     "otp_device_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the OTP device used."
     },
     "otp_device_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the OTP device used."
     }
   }
 }

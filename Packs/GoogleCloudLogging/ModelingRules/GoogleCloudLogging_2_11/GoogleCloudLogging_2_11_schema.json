@@ -1,78 +1,98 @@
 {
   "google_cloud_logging_raw": {
+    "dataset_description": "Raw logs ingested from Google Cloud Logging (Stackdriver).",
     "httpRequest": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP request details of the log entry."
     },
     "insertId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A unique identifier for the log entry."
     },
     "jsonPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log entry payload as a JSON object."
     },
     "logName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The resource name of the log the entry belongs to."
     },
     "operation": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Represents the specific LDAP (Lightweight Directory Access Protocol) operation performed. LDAP is a protocol for accessing and maintaining distributed directory information services over an IP network. Monitoring LDAP operations is crucial for security as attackers can use it for reconnaissance (e.g., 'Search'), lateral movement, and privilege escalation (e.g., 'Add', 'Modify'). The value is derived from the LDAP request or response protocol operation code."
     },
     "protoPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log entry payload as a protocol buffer object."
     },
     "resource": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The monitored resource that produced the log entry."
     },
     "severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity of the log entry."
     },
     "textPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log entry payload as a Unicode string."
     }
   },
   "google_dns_raw": {
+    "dataset_description": "Google Cloud DNS query and audit log entries for managed zones.",
     "httpRequest": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP request details of the log entry."
     },
     "insertId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A unique identifier for the log entry."
     },
     "jsonPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The DNS query details as a JSON object."
     },
     "logName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The resource name of the log the entry belongs to."
     },
     "operation": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Information about the operation the entry belongs to."
     },
     "protoPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The audit payload of the log entry."
     },
     "resource": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The monitored resource that produced the log entry."
     },
     "severity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity of the log entry."
     },
     "textPayload": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The log entry payload as a Unicode string."
     }
   }
 }

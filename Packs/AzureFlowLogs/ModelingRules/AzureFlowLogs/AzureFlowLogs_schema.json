@@ -1,76 +1,95 @@
 {
     "msft_azure_flowlogs_raw": {
+        "dataset_description": "Azure Network Watcher is a network monitoring service that provides flow logs and diagnostics for Azure virtual networks.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the flow log event."
         },
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource ID of the network security group."
         },
         "operationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the flow log operation."
         },
         "nsgRuleName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the network security group rule that matched the flow."
         },
         "sourceAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the flow."
         },
         "destinationAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the flow."
         },
         "mac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the NIC for the VM where the flow was recorded."
         },
         "transportProtocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport protocol of the flow."
         },
         "deviceAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the network security group applied to the flow."
         },
         "flowState": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The state of the network flow at the time of logging."
         },
         "packetsStoD": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of packets sent from source to destination."
         },
         "bytesStoD": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes sent from source to destination."
         },
         "packetsDtoS": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of packets sent from destination to source."
         },
         "bytesDtoS": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes sent from destination to source."
         },
         "sourcePort": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port of the flow."
         },
         "destinationPort": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the flow."
         },
         "deviceDirection": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The direction of the flow."
         }
     }
 }

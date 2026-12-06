@@ -1,48 +1,60 @@
 {
-    "manage_engine_raw": {
-      "hostName": {
-        "type": "string",
-        "is_array": false
-      },
-      "eventId": {
-        "type": "string",
-        "is_array": false
-      },
-      "module": {
-        "type": "string",
-        "is_array": false
-      },
-      "priority": {
-        "type": "string",
-        "is_array": false
-      },
-      "application": {
-        "type": "string",
-        "is_array": false
-      },
-      "computerName": {
-        "type": "string",
-        "is_array": false
-      },
-      "domainName": {
-        "type": "string",
-        "is_array": false
-      },
-      "viewerIP": {
-        "type": "string",
-        "is_array": false
-      },
-      "userIP": {
-        "type": "string",
-        "is_array": false
-      },
-      "userName": {
-        "type": "string",
-        "is_array": false
-      },
-      "remarks": {
-        "type": "string",
-        "is_array": false
-      }
+  "manage_engine_raw": {
+    "dataset_description": "Audit events from ManageEngine Endpoint Central recording admin actions on managed endpoints.",
+    "hostName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the endpoint involved."
+    },
+    "eventId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the audit event."
+    },
+    "module": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Endpoint Central module that logged the event."
+    },
+    "priority": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The priority level of the event."
+    },
+    "application": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ManageEngine product that produced the event."
+    },
+    "computerName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the managed computer involved."
+    },
+    "domainName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain of the managed computer."
+    },
+    "viewerIP": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the remote viewer."
+    },
+    "userIP": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the user who performed the action."
+    },
+    "userName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user who performed the action."
+    },
+    "remarks": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The free-text remarks describing the event."
     }
   }
+}

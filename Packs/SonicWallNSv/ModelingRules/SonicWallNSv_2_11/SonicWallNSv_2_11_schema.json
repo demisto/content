@@ -1,8 +1,10 @@
 {
-    "sonicwall_ns_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }           
+  "sonicwall_ns_raw": {
+    "dataset_description": "SonicWall NSv virtual firewall traffic and security events.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

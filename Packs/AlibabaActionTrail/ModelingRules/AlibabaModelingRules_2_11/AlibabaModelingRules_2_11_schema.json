@@ -1,64 +1,80 @@
 {
     "alibaba_action_trail_raw": {
+        "dataset_description": "Alibaba Cloud ActionTrail is an auditing service that records actions performed on resources in an Alibaba Cloud account.",
         "_vendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
         },
         "_product": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
         },
         "event_acsregion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Alibaba Cloud region where the event occurred."
         },
         "event_eventid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the ActionTrail event."
         },
         "event_eventname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation recorded by the event."
         },
         "event_eventtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Alibaba ActionTrail record."
         },
         "event_resourcename": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the resource the action was performed on."
         },
         "event_resourcetype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the resource the action was performed on."
         },
         "event_sourceipaddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IPv4 address of the request."
         },
         "event_useridentity_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity type of the requester."
         },
         "event_useridentity_principalid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The principal ID of the requester."
         },
         "event_errormessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error message returned for the request."
         },
         "event_useridentity_username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the requester."
         },
         "event_useridentity_accesskeyid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The access key ID the requester used."
         },
         "__time__": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred."
         }
     }
 }

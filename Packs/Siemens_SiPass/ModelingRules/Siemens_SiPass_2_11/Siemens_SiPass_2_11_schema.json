@@ -1,8 +1,10 @@
 {
-    "siemens_sipass_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "siemens_sipass_raw": {
+    "dataset_description": "Siemens SiPass access control events for doors, gates, barriers, and elevators.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

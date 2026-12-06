@@ -1,8 +1,10 @@
 {
-    "clearswift_dlp_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "clearswift_dlp_raw": {
+    "dataset_description": "Clearswift Endpoint Data Loss Prevention policy and activity records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

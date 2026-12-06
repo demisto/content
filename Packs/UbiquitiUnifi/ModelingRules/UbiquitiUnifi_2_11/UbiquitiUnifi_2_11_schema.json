@@ -1,88 +1,110 @@
 {
-    "ubiquiti_unifi_raw": {
-      "src": {
-        "type": "string",
-        "is_array": false
-      },
-      "dst": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIclientIp": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIcategory": {
-        "type": "string",
-        "is_array": false
-      },
-      "dpt": {
-        "type": "string",
-        "is_array": false
-      },
-      "spt": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIdeviceIp": {
-        "type": "string",
-        "is_array": false
-      },
-      "msg": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIhost": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIrisk": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIsubCategory": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIdeviceMac": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIipsSessionId": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIipsSignature": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIdeviceName": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIdeviceVersion": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFInetworkVlan": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIauthMethod": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefName": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIadmin": {
-        "type": "string",
-        "is_array": false
-      },
-      "UNIFIclientMac": {
-        "type": "string",
-        "is_array": false
-      }
+  "ubiquiti_unifi_raw": {
+    "dataset_description": "Ubiquiti UniFi network, threat, and admin events from gateways and access points.",
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the source host."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the destination host."
+    },
+    "UNIFIclientIp": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the UniFi client device."
+    },
+    "UNIFIcategory": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category of the UniFi event."
+    },
+    "dpt": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination port of the connection."
+    },
+    "spt": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source port of the connection."
+    },
+    "UNIFIdeviceIp": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the UniFi device that reported the event."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message that describes the event."
+    },
+    "UNIFIhost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the target host."
+    },
+    "UNIFIrisk": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The risk level UniFi assigned to the event."
+    },
+    "UNIFIsubCategory": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The subcategory of the UniFi event."
+    },
+    "UNIFIdeviceMac": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MAC address of the UniFi device that reported the event."
+    },
+    "UNIFIipsSessionId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The session ID of the traffic flagged by IPS."
+    },
+    "UNIFIipsSignature": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the IPS signature that matched."
+    },
+    "UNIFIdeviceName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the UniFi device that reported the event."
+    },
+    "UNIFIdeviceVersion": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The firmware version of the UniFi device."
+    },
+    "UNIFInetworkVlan": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The VLAN of the network the client is on."
+    },
+    "UNIFIauthMethod": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The authentication method the client used."
+    },
+    "cefName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The human-readable name of the event."
+    },
+    "UNIFIadmin": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the admin who performed the action."
+    },
+    "UNIFIclientMac": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MAC address of the UniFi client device."
     }
   }
+}

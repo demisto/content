@@ -1,76 +1,95 @@
 {
     "okta_auth0_raw": {
+        "dataset_description": "Tenant log events from Okta Auth0 recording logins, signups, MFA prompts, and admin actions.",
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Auth0 record."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text describing the log event."
         },
         "connection": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the identity connection used."
         },
         "connection_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the identity connection used."
         },
         "client_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Auth0 application involved."
         },
         "client_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Auth0 application involved."
         },
         "ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the request came from."
         },
         "hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the Auth0 tenant that handled the request."
         },
         "user_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the user involved."
         },
         "user_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user involved."
         },
         "audience": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The API audience the token was requested for."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra details of the log event."
         },
         "scope": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The permission scopes requested."
         },
         "strategy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity provider strategy of the connection."
         },
         "strategy_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of identity provider strategy."
         },
         "log_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
         },
         "isMobile": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the request came from a mobile device."
         },
         "user_agent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent string of the client."
         }
     }
 }
