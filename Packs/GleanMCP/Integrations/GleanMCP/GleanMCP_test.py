@@ -119,6 +119,22 @@ class TestMain:
         mock_results.assert_called_once_with({"status": "ok"})
 
     @pytest.mark.asyncio
+    async def test_bearer_without_token_reports_error(self, mocker: MockerFixture):
+        """
+        Given: An instance using Bearer authentication with no API token.
+        When: The test-module command is run.
+        Then: The error says the API token is required and no client is created.
+        """
+        client_cls = patch_client(mocker)
+        set_command(mocker, "test-module", {"instance_url": INSTANCE_URL, "auth_type": BEARER_AUTH_TYPE})
+        mock_error = mocker.patch("GleanMCP.return_error")
+
+        await main()
+
+        assert "API Token is required for Bearer authentication." in mock_error.call_args[0][0]
+        client_cls.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_list_tools_uses_server_name(self, mocker: MockerFixture):
         """
         Given: An instance using Dynamic Client Registration.

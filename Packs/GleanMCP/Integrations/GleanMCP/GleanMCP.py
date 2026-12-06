@@ -28,11 +28,14 @@ async def main() -> None:  # pragma: no cover
     client = None
     try:
         auth_type = params.get("auth_type") or DEFAULT_AUTH_TYPE
+        token = params.get("token", {}).get("password") or ""
+        if auth_type == AuthMethods.BEARER and not token:
+            raise DemistoException("API Token is required for Bearer authentication.")
         client = Client(
             base_url=build_glean_mcp_url(params.get("instance_url", ""), params.get("server_name", "")),
             command_prefix=COMMAND_PREFIX,
             auth_type=auth_type,
-            token=params.get("token", {}).get("password") or "",
+            token=token,
             auth_code=params.get("auth_code", {}).get("password") or "",
             redirect_uri=GLEAN_REDIRECT_URI,
             verify=not argToBoolean(params.get("insecure", False)),
