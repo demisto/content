@@ -1,0 +1,269 @@
+id: DataminrCTTIEntityLookup-Test
+version: -1
+name: DataminrCTTIEntityLookup-Test
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000000
+    type: start
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000000
+      version: -1
+      name: ""
+      type: start
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "1"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 50
+        }
+      }
+  "1":
+    id: "1"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000001
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000001
+      version: -1
+      name: Get CTTI indicators (preview only)
+      description: Retrieve a small batch of indicators for inspection without creating
+        them in Threat Intelligence Management, to prove test-module and the manual
+        command both work end to end.
+      script: '|||dataminrctti-indicators-get'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      limit:
+        simple: "1"
+    nexttasks:
+      '#none#':
+      - "2"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 195
+        }
+      }
+  "2":
+    id: "2"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000002
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000002
+      version: -1
+      name: IP reputation lookup
+      description: 'Uses an RFC 5737 TEST-NET-1 address that will never be a real host
+        -- "not found" is the expected, passing outcome. Proves the /entity/bulk round
+        trip and DBotScore/Common.IP wiring for real.'
+      script: '|||ip'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      ip:
+        simple: 192.0.2.1
+    nexttasks:
+      '#none#':
+      - "3"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 370
+        }
+      }
+  "3":
+    id: "3"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000003
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000003
+      version: -1
+      name: URL reputation lookup
+      description: 'Uses an RFC 2606 reserved example domain -- "not found" is the
+        expected, passing outcome. Proves the /entity/bulk round trip and
+        DBotScore/Common.URL wiring for real.'
+      script: '|||url'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      url:
+        simple: example.com
+    nexttasks:
+      '#none#':
+      - "4"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 545
+        }
+      }
+  "4":
+    id: "4"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000004
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000004
+      version: -1
+      name: File reputation lookup
+      description: 'The MD5 of an empty string -- a well-known, benign test value.
+        "not found" is the expected, passing outcome. Proves the /entity/bulk round
+        trip and DBotScore/Common.File wiring for real.'
+      script: '|||file'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      file:
+        simple: d41d8cd98f00b204e9800998ecf8427e
+    nexttasks:
+      '#none#':
+      - "5"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 720
+        }
+      }
+  "5":
+    id: "5"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000005
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000005
+      version: -1
+      name: CVE reputation lookup
+      description: Deliberately malformed-year CVE id that cannot be a real assigned
+        CVE. "not found" is the expected, passing outcome. Proves the /entity/bulk
+        round trip and DBotScore/Common.CVE wiring for real, including the
+        required "modified" argument regression.
+      script: '|||cve'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      cve:
+        simple: CVE-1970-0001
+    nexttasks:
+      '#none#':
+      - "6"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 895
+        }
+      }
+  "6":
+    id: "6"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000006
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000006
+      version: -1
+      name: Malware lookup
+      description: Deliberately nonexistent entity id. "not found" is the expected,
+        passing outcome -- there is no DBotScore for this command (no
+        Common.Malware/DBotScoreType.MALWARE on this platform), just a plain
+        found/not-found round trip via /entity/bulk.
+      script: '|||dataminrctti-malware-enrich'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      malware:
+        simple: zzz-test-value-not-a-real-entity
+    nexttasks:
+      '#none#':
+      - "7"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1070
+        }
+      }
+  "7":
+    id: "7"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000007
+    type: regular
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000007
+      version: -1
+      name: Threat actor lookup
+      description: Deliberately nonexistent entity id. "not found" is the expected,
+        passing outcome -- same rationale as the malware lookup task; no DBotScore
+        for this command either.
+      script: '|||dataminrctti-threat-actor-enrich'
+      type: regular
+      iscommand: true
+      brand: DataminrCTTIEventCollector
+    scriptarguments:
+      threat_actor:
+        simple: zzz-test-value-not-a-real-entity
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1245
+        }
+      }
+  "8":
+    id: "8"
+    taskid: 8a4b2f20-2c3d-4b6e-8f70-000000000008
+    type: title
+    task:
+      id: 8a4b2f20-2c3d-4b6e-8f70-000000000008
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1420
+        }
+      }
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 1520,
+        "width": 380,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+inputs: []
+outputs: []
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform

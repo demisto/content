@@ -1,0 +1,20 @@
+{
+    "id": "Dataminr_CTTI_layout_rule",
+    "name": "Dataminr CTTI Layout Rule",
+    "rule_id": "Dataminr_CTTI_layout_rule",
+    "layout_id": "Dataminr CTTI Issue Layout",
+    "rule_name": "Dataminr CTTI Layout Rule",
+    "description": "Applies the Dataminr CTTI Issue Layout to issues built from the dataminr_ctti_raw dataset (tag DS:dataminr/ctti), such as issues from your own correlation rules on that dataset.",
+    "alerts_filter": {
+        "filter": {
+            "AND": [
+                {
+                    "SEARCH_FIELD": "tags",
+                    "SEARCH_TYPE": "EQ",
+                    "SEARCH_VALUE": "DS:dataminr/ctti"
+                }
+            ]
+        }
+    },
+    "fromVersion": "6.10.0"
+}

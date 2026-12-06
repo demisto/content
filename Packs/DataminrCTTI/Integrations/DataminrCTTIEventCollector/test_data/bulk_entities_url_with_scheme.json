@@ -1,0 +1,10 @@
+[
+    {
+        "entity": "https://evil.example.com/payload",
+        "payload": {
+            "id": "https://evil.example.com/payload",
+            "rawUrl": "hxxps://evil.example[.]com/payload",
+            "url": "https://evil.example.com/payload"
+        }
+    }
+]

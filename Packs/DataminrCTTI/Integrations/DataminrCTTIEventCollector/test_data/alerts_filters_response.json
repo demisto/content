@@ -1,0 +1,24 @@
+{
+    "operatorFields": [
+        {
+            "key": "date",
+            "label": "Date",
+            "operators": [
+                "gte",
+                "lte"
+            ],
+            "presets": [
+                {
+                    "default": true,
+                    "label": "Last 24 hours",
+                    "value": "24h"
+                },
+                {
+                    "label": "Absolute",
+                    "value": "absolute"
+                }
+            ],
+            "type": "date"
+        }
+    ]
+}

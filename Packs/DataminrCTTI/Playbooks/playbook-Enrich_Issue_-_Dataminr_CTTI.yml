@@ -1,0 +1,136 @@
+id: Enrich Issue - Dataminr CTTI
+version: -1
+name: Enrich Issue - Dataminr CTTI
+description: 'Runs on issues raised by Dataminr CTTI correlation rules and fills the Dataminr CTTI issue fields: real-time intelligence (live brief, intel agents, predictive intelligence), match reasons, and one table per entity type (vulnerability, threat actor, malware, IP address, URL, ASN, hash). Needs the Dataminr CTTI Event Collector instance. Each step runs only when the issue has its input (event ID, alert ID and saved searches, entity IDs), which the correlation rule maps with alert_fields.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e00
+    type: start
+    task:
+      id: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e00
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+      type: start
+    separatecontext: false
+    continueonerrortype: ''
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 50\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '2'
+  '2':
+    id: '2'
+    taskid: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e02
+    type: regular
+    task:
+      id: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e02
+      version: -1
+      name: Enrich the issue from Dataminr CTTI
+      iscommand: false
+      brand: ''
+      description: Writes the live brief, intel agents, predictive intelligence, match reasons and the entity tables into the Dataminr CTTI issue fields. Each step is independent.
+      type: regular
+      scriptName: DataminrCTTIEnrichIssue
+    separatecontext: false
+    continueonerrortype: ''
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 200\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '3'
+    continueonerror: true
+    scriptarguments:
+      event_id:
+        complex:
+          root: alert
+          accessor: eventid
+      alert_id:
+        complex:
+          root: alert
+          accessor: dataminrcttialertid
+      alert_url:
+        complex:
+          root: alert
+          accessor: externallink
+      saved_search:
+        complex:
+          root: alert
+          accessor: dataminrcttimatchedsavedsearches
+      vulnerabilities:
+        complex:
+          root: alert
+          accessor: dataminrcttientityvulnerabilities
+      threat_actors:
+        complex:
+          root: alert
+          accessor: dataminrcttientitythreatactors
+      malware:
+        complex:
+          root: alert
+          accessor: dataminrcttientitymalware
+      ip_addresses:
+        complex:
+          root: alert
+          accessor: dataminrcttientityipaddresses
+      urls:
+        complex:
+          root: alert
+          accessor: dataminrcttientityurls
+      asns:
+        complex:
+          root: alert
+          accessor: dataminrcttientityasns
+      hashes:
+        complex:
+          root: alert
+          accessor: dataminrcttientityhashes
+  '3':
+    id: '3'
+    taskid: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e03
+    type: title
+    task:
+      id: 6c1b3f2e-1a4d-4e0b-9f5a-0d1c2b3a4e03
+      version: -1
+      name: Done
+      iscommand: false
+      brand: ''
+      description: ''
+      type: title
+    separatecontext: false
+    continueonerrortype: ''
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 400\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 400,\n      \"width\": 380,\n      \"x\": 450,\n      \"y\": 50\n    }\n  }\n}"
+inputs: []
+outputs: []
+tests:
+- No tests (auto formatted)
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam

@@ -1,0 +1,74 @@
+{
+    "name": "Dataminr CTTI",
+    "description": "Ingest Dataminr Client Tailored Threat Intelligence (CTTI) alerts into a dedicated Cortex XSIAM dataset, normalize them to XDM, and push CTTI entities into Threat Intelligence Management as indicators.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "created": "2026-09-08T18:16:35Z",
+    "author": "Dataminr",
+    "url": "https://www.dataminr.com/dataminr-support#support",
+    "categories": [
+        "Analytics & SIEM"
+    ],
+    "tags": [
+        "Alerts",
+        "Security",
+        "Malware",
+        "Threat Intelligence"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Vulnerability Management",
+        "Malware"
+    ],
+    "keywords": [
+        "Dataminr",
+        "CTTI",
+        "Client Tailored Threat Intelligence",
+        "Alerts",
+        "Vulnerability Detection",
+        "Threat Intel",
+        "IOC",
+        "Event Collector",
+        "XDM",
+        "Intelligence",
+        "Enrichment",
+        "Detection",
+        "Malware",
+        "Risk Detection"
+    ],
+    "marketplaces": [
+        "marketplacev2",
+        "platform"
+    ],
+    "githubUser": [
+        "bpurdy-tc"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ],
+    "dependencies": {
+        "CommonTypes": {
+            "mandatory": true,
+            "display_name": "Common Types"
+        },
+        "CommonScripts": {
+            "mandatory": true,
+            "display_name": "Common Scripts"
+        },
+        "CoreAlertFields": {
+            "mandatory": true,
+            "display_name": "Core Alert Fields"
+        },
+        "FiltersAndTransformers": {
+            "mandatory": true,
+            "display_name": "Filters And Transformers"
+        }
+    },
+    "displayedImages": [
+        "FiltersAndTransformers",
+        "CommonScripts",
+        "CommonTypes",
+        "CoreAlertFields"
+    ]
+}

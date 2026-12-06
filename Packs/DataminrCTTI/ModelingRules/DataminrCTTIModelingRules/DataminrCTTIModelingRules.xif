@@ -1,0 +1,61 @@
+[MODEL: dataset=dataminr_ctti_raw]
+// Generic lowercase xdm.* form with no model= clause. The capitalised XDM models
+// are Audit / Auth / Database / Email / Endpoint / Network -- there is no Alert or
+// Threat model, so a bare header is correct here.
+//
+// List fields are stored by the collector as JSON text, not arrays, so they are read
+// with json_extract_scalar_array(). A modeling rule may not end with a `fields` stage.
+//
+// CVE identifiers land in xdm.alert.risks. There is no xdm.vulnerability.* path
+// written by any shipping modeling rule, so full vulnerability detail stays
+// queryable as raw dataset fields via `dataset = dataminr_ctti_raw`.
+alter
+    ctti_ip_first = arrayindex(json_extract_scalar_array(entity_ipAddress, "$"), 0),
+    ctti_url_first = arrayindex(json_extract_scalar_array(entity_url, "$"), 0),
+    ctti_actor_first = arrayindex(json_extract_scalar_array(entity_threatActor, "$"), 0),
+    ctti_asn_first = arrayindex(json_extract_scalar_array(entity_asOrg, "$"), 0),
+    ctti_topic_first = arrayindex(json_extract_scalar_array(topics, "$"), 0),
+    ctti_hash_first = arrayindex(json_extract_scalar_array(entity_hashValue, "$"), 0)
+| alter
+    xdm.observer.vendor = "Dataminr",
+    xdm.observer.product = "CTTI",
+    xdm.observer.name = "Dataminr CTTI",
+
+    xdm.alert.original_alert_id = alert_id,
+    xdm.alert.name = headline,
+    xdm.alert.description = coalesce(sub_headline_title, headline),
+    // Severity is derived from the numeric level by the collector. The vendor
+    // label uses "Moderate", which is not XSIAM vocabulary.
+    xdm.alert.severity = severity_name,
+    xdm.alert.category = ctti_topic_first,
+    xdm.alert.subcategory = source_name,
+    xdm.alert.risks = json_extract_scalar_array(entity_vulnerability, "$"),
+    xdm.alert.original_threat_name = ctti_actor_first,
+
+    // An alert with no event has no grouping key (spec section 7), so no fallback to alert_id.
+    xdm.event.id = event_id,
+    xdm.event.type = source_log_type,
+    xdm.event.operation_sub_type = event_kind,
+    xdm.event.description = headline,
+
+    // IPv4 and IPv6 are split by shape so each lands in the correct field.
+    xdm.source.ipv4 = if(ctti_ip_first ~= "\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", ctti_ip_first),
+    xdm.source.ipv6 = if(ctti_ip_first ~= "[a-fA-F0-9]*:[a-fA-F0-9:]+", ctti_ip_first),
+    // entity_asOrg holds CTTI's opaque internal identifier for the AS organisation
+    // (e.g. "e83c8853b9e8c87403d85c01760b09d8bc8ed147"), NOT an AS number. Verified
+    // live: the real value ("AS10617") is only available via /entity/bulk, which the
+    // collector does not call. Mapping the raw id to xdm.source.asn.as_number would
+    // populate that field with a meaningless hash, so it is deliberately left unset.
+    // The identifier remains queryable as the raw `entity_asOrg` column.
+
+    // CTTI place levels are state / country / continent / region / county /
+    // borough / precinct. There is no "city" level, and CTTI's own "region" is
+    // supra-national ("Northern America") so it must not feed XDM region, which
+    // means state or province.
+    xdm.source.location.region = location_state,
+    xdm.source.location.country = location_country,
+
+    xdm.target.url = if(ctti_url_first ~= "://", ctti_url_first),
+    xdm.target.host.fqdn = if(ctti_url_first !~= "://", ctti_url_first),
+    xdm.target.file.md5 = if(ctti_hash_first ~= "^[a-fA-F0-9]{32}$", ctti_hash_first),
+    xdm.target.file.sha256 = if(ctti_hash_first ~= "^[a-fA-F0-9]{64}$", ctti_hash_first);

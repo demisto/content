@@ -1,0 +1,38 @@
+commonfields:
+  id: DataminrCTTICorrelationRules
+  version: -1
+name: DataminrCTTICorrelationRules
+script: '-'
+type: python
+subtype: python3
+dockerimage: demisto/python3:3.12.16.15110613
+comment: Lists the example Dataminr CTTI correlation rules with what each one needs. With a rule name, returns that rule as a file to import on the Correlation Rules page, plus its setup steps. Creates nothing on the tenant.
+enabled: true
+tags:
+- Utility
+args:
+- name: name
+  auto: PREDEFINED
+  predefined:
+  - Monitored Organisation Named in Critical or High Alert
+  - Vulnerability Matching Asset Inventory
+  - Indicator Observed In Telemetry
+  - all
+  description: The rule to get, or all for every rule. Leave empty to list the rules and how to set them up.
+outputs:
+- contextPath: File.Name
+  description: The rule file name.
+  type: String
+- contextPath: File.EntryID
+  description: The War Room entry ID of the rule file.
+  type: String
+scripttarget: 0
+runas: DBotWeakRole
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam
+tests:
+- No tests (auto formatted)

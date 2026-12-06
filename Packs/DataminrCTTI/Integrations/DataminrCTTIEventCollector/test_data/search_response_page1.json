@@ -1,0 +1,122 @@
+{
+    "afterCursor": "CURSOR_P1",
+    "beforeCursor": "CURSOR_P1B",
+    "hasMore": true,
+    "limit": 1,
+    "results": [
+        {
+            "alertId": "411414857406405944533-1783610902597-1",
+            "alertTimestamp": "2026-07-09 15:29:32.46+00",
+            "appLinks": {
+                "detail": "https://demo.ctti.us.dataminr.com/alert/411414857406405944533-1783610902597-1"
+            },
+            "classification": {
+                "topics": [
+                    {
+                        "id": "853086",
+                        "name": "Cybersecurity - Threats & Vulnerabilities"
+                    },
+                    {
+                        "id": "124022",
+                        "name": "Cybersecurity"
+                    },
+                    {
+                        "id": "963159",
+                        "name": "Exposure Management - Network Vulnerabilities"
+                    },
+                    {
+                        "id": "963101",
+                        "name": "Network Exposure"
+                    }
+                ]
+            },
+            "coreAlert": {
+                "headline": "Fontana, CA IP 54.37.177.104 has server configuration with CVE(s) including CVE-2024-3566, CVE-2024-25117, and CVE-2022-4900 CVE-2021-40438: Sensor via Shodan.",
+                "parentAlertId": "411414857406405944533-1783610902597-1",
+                "severity": {
+                    "label": "Low",
+                    "level": 1
+                },
+                "source": {
+                    "channels": [
+                        "sensor"
+                    ],
+                    "expandedHref": "https://www.shodan.io/host/908439912",
+                    "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+                    "name": "Shodan",
+                    "timestamp": "2026-07-09T15:28:22.597Z"
+                }
+            },
+            "cyberEntities": {
+                "ipAddress": [
+                    {
+                        "id": "54.37.177.104",
+                        "ip": "54.37.177.104"
+                    }
+                ],
+                "malware": [
+                    {
+                        "id": "blackcat"
+                    }
+                ],
+                "threatActor": [
+                    {
+                        "id": "qilinransomwaregroup"
+                    }
+                ],
+                "url": [
+                    {
+                        "id": "ip104.ip-54-37-177.eu",
+                        "url": "ip104.ip-54-37-177.eu"
+                    }
+                ],
+                "vulnerability": [
+                    {
+                        "cvssScore": 7.5,
+                        "id": "CVE-2006-20001"
+                    }
+                ]
+            },
+            "eventId": "411414857406405944533-1783610902597-1",
+            "links": {
+                "realTimeIntelligence": "/public/v1/real-time-intelligence/411414857406405944533-1783610902597-1"
+            },
+            "realTimeIntelligence": {
+                "agenticContext": [
+                    {
+                        "summary": [
+                            {
+                                "content": "This vulnerability affects widely deployed SSH implementations.",
+                                "title": "Vulnerability context",
+                                "type": "CYBER"
+                            }
+                        ],
+                        "timestamp": "2026-07-09T15:28:22.597Z",
+                        "version": "current"
+                    }
+                ],
+                "tacticalPredictiveIntelligence": {
+                    "report": [
+                        {
+                            "confidence": 45,
+                            "likelyNextAction": "Researchers may develop a working PoC.",
+                            "timeframe": "7-30 days",
+                            "title": "Exploit development",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "summary": [
+                        {
+                            "content": "Patch affected systems and monitor for exploitation attempts.",
+                            "type": "CYBER"
+                        }
+                    ],
+                    "timestamp": "2026-07-09T15:28:22.597Z",
+                    "version": "1.0"
+                },
+                "updatedAt": "2026-07-09T15:28:22.597Z"
+            },
+            "schemaVersion": "1.0"
+        }
+    ]
+}

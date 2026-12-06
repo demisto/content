@@ -1,0 +1,8 @@
+id: DataminrCTTI_ParsingRule
+name: Dataminr CTTI Parsing Rule
+fromversion: 6.10.0
+tags: []
+rules: ''
+samples: ''
+supportedModules:
+- xsiam
