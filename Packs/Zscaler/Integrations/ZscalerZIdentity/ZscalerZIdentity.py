@@ -59,8 +59,6 @@ def _validate_zia_urls(urls: list[str], *, category: bool = False) -> None:
         url_without_scheme = re.sub(r"^https?://", "", url) if category else url
         if url_without_scheme.removeprefix(".").startswith("*"):
             raise DemistoException("Invalid URL: omit the leading asterisk.")
-        if url != url.lower() or any(char.isspace() for char in url):
-            raise DemistoException("Invalid URL: use lowercase characters and omit whitespace.")
         if category and len(url) > 1024:
             raise DemistoException("Invalid URL: category entries must not exceed 1024 characters.")
         host = url_without_scheme.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].removeprefix(".")

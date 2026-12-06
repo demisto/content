@@ -1783,7 +1783,7 @@ def test_category_rejects_long_domain_components(mock_client, mocker, value):
     update.assert_not_called()
 
 
-@pytest.mark.parametrize("value", [".*.example.com", "www.Example.com", "white space.example.com"])
+@pytest.mark.parametrize("value", [".*.example.com"])
 def test_reject_invalid_url_forms(mock_client, mocker, value):
     update = mocker.patch.object(mock_client, "update_denylist")
     with pytest.raises(DemistoException, match="URL"):
@@ -1804,3 +1804,10 @@ def test_denylist_rejects_protocol(mock_client, mocker):
     with pytest.raises(DemistoException, match="URL"):
         zia_denylist_update_command(mock_client, {"url": "https://example.com", "action": "ADD_TO_LIST"})
     update.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["www.Example.com", "example.com/UPPER", "example.com/white space"])
+def test_denylist_accepts_live_verified_formats(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    zia_denylist_update_command(mock_client, {"url": value, "action": "ADD_TO_LIST"})
+    update.assert_called_once()
