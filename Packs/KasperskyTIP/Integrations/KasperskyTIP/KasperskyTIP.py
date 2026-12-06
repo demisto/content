@@ -521,7 +521,6 @@ def _to_incident(notification: dict[str, Any]) -> dict[str, Any]:
         "name": f"[{risk}] {name}",
         "severity": severity,
         "occurred": occurred,
-        "type": category or "Kaspersky DFI",
         "labels": labels,
         "rawJSON": json.dumps(notification),
         "Details": json.dumps(notification, indent=2),

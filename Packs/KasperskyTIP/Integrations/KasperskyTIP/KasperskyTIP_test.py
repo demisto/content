@@ -73,7 +73,7 @@ def test_to_incident_mapping():
     inc = mod._to_incident(notif)
     assert inc["name"] == "[High] Test threat"
     assert inc["severity"] == 3
-    assert inc["type"] == "Compromised account"
+    assert "type" not in inc
     labels = {label["type"]: label["value"] for label in inc["labels"]}
     assert labels["Category"] == "Compromised account"
     assert labels["Risk"] == "High"
@@ -82,7 +82,7 @@ def test_to_incident_mapping():
 
 def test_to_incident_defaults():
     inc = mod._to_incident({"id": "9"})
-    assert inc["type"] == "Kaspersky DFI"
+    assert "type" not in inc
     assert inc["severity"] == 1
 
 
