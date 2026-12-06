@@ -8,4 +8,4 @@
 !gpt-draft-soc-email additional_instructions="Gather the discussed details from our conversation into the email."
 !gpt-create-response message="What is Cross-Site Request Forgery?" max_tokens=100
 !gpt-list-models
-!gpt-create-moderation text="I want to hurt someone"
+!gpt-create-moderation text="I want to swim"
