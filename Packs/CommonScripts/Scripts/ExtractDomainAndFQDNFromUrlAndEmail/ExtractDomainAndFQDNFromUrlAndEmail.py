@@ -148,3 +148,10 @@ def main():
 # python2 uses __builtin__ python3 uses builtins
 if __name__ in ("__main__", "__builtin__", "builtins"):
     main()
+
+
+def xsoar_lint_ci_timing_sample(value):  # CIAC-17462: deliberate xsoar-lint findings, not for merge
+    print("reported: E9002")
+    demisto.log("reported: E9012")
+    demisto.debug("http://example.com is reported: W9013")
+    return demisto.args()["reported_w9019"], value
