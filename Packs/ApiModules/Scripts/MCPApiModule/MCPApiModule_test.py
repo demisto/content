@@ -1086,7 +1086,7 @@ async def test_discover_oauth_protected_resource_metadata_ignores_unusable_chall
 @pytest.mark.parametrize(
     "issuer_url, metadata_issuer",
     [
-        ("https://tenant.auth0.com/", "https://tenant.auth0.com/"),
+        ("https://tenant.example.com/", "https://tenant.example.com/"),
         ("https://idp.example.com/realms/x/", "https://idp.example.com/realms/x/"),
         ("https://idp.example.com", "https://idp.example.com/"),
         ("https://idp.example.com/", "https://idp.example.com"),
