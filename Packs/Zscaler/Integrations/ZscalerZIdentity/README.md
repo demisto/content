@@ -61,6 +61,8 @@ Gets a list of URLs and IPs that are in the denylist.
 ***
 Updates the list of URLs in the denylist.
 
+See [Zscaler URL Format Guidelines](https://help.zscaler.com/zia/url-format-guidelines) for URL formats and [Advanced Threat Protection](https://help.zscaler.com/zia/configuring-advanced-threat-protection-policy#Malicious) for denylist guidance. The integration checks some URL formats before an add or overwrite; Zscaler validates the complete entry. Existing entries can still be removed.
+
 #### Base Command
 
 `zia-denylist-update`
@@ -218,6 +220,8 @@ Gets information about all or custom URL categories. By default, the response in
 
 ***
 Updates the URL category for the specified ID.
+
+See [Zscaler URL Format Guidelines](https://help.zscaler.com/zia/url-format-guidelines) for accepted URL formats. The integration checks some URL formats before an add or overwrite; Zscaler validates the complete entry. Existing entries can still be removed.
 
 #### Base Command
 

@@ -44,6 +44,35 @@ AUTO_ACTIVATE_CHANGES_COMMANDS = (
 handle_proxy()
 
 
+def _validate_zia_urls(urls: list[str], *, category: bool = False) -> None:
+    """Apply basic URL checks without changing entries; Zscaler performs full validation.
+
+    Denylist entries can contain a comment after //, so only the preceding
+    portion is checked. Domain labels are checked without a public suffix list.
+    """
+    for value in urls:
+        url = value if category else value.split("//", 1)[0]
+        if not url.isascii():
+            raise DemistoException("Invalid URL: use ASCII characters only.")
+        if not category and value.lower().startswith(("http://", "https://")):
+            raise DemistoException("Invalid URL: omit the protocol.")
+        url_without_scheme = re.sub(r"^https?://", "", url) if category else url
+        if url_without_scheme.removeprefix(".").startswith("*"):
+            raise DemistoException("Invalid URL: omit the leading asterisk.")
+        if url != url.lower() or any(char.isspace() for char in url):
+            raise DemistoException("Invalid URL: use lowercase characters and omit whitespace.")
+        if category and len(url) > 1024:
+            raise DemistoException("Invalid URL: category entries must not exceed 1024 characters.")
+        host = url_without_scheme.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].removeprefix(".")
+        labels = host.split(".")
+        if len(labels) < 2 or any(not label or label == "_" for label in labels):
+            raise DemistoException("Invalid URL: use a host and domain; '_' alone is not a subdomain.")
+        if "_" in labels[-1] or (len(labels) > 2 and "_" in labels[-2]):
+            raise DemistoException("Invalid URL: underscores are not permitted in this domain position.")
+        if category and (len(host) > 255 or any(len(label) > 63 for label in labels)):
+            raise DemistoException("Invalid URL: the category domain or a domain label is too long.")
+
+
 def _sanitize_url_entry(value: Any) -> Any:
     """Decodes HTML entities in a URL entry for the Zscaler ZIA API.
 
@@ -934,6 +963,9 @@ def zia_denylist_update_command(client: Client, args: dict) -> CommandResults:
     if not action:
         raise DemistoException("The 'action' argument is required.")
 
+    if action in {"ADD_TO_LIST", "OVERWRITE"}:
+        _validate_zia_urls(urls)
+
     client.update_denylist(urls, ips, action)
     return CommandResults(readable_output="The deny list has been successfully updated.")
 
@@ -1130,6 +1162,9 @@ def zia_category_update_command(client: Client, args: dict) -> CommandResults:
         raise DemistoException(
             f"Invalid action '{action}'. The 'action' argument must be one of: {', '.join(sorted(valid_actions))}."
         )
+
+    if action in {"ADD_TO_LIST", "OVERWRITE"}:
+        _validate_zia_urls(urls + (db_categorized_urls or []), category=True)
 
     client.update_url_category(
         category_id=category_id,

@@ -1709,3 +1709,98 @@ class TestDenylistResponseShapes:
         _patch_api(mocker, mock_client, {"blacklistUrlsDetailsList": "abc", "blacklistUrls": ["fallback.com"]})
         out = zia_denylist_list_command(mock_client, {}).readable_output
         assert _listed(out) == ["fallback.com"]
+
+
+@pytest.mark.parametrize("value", [".gov", "*.example.com", "example.c_m", "_.example.com", "exämple.com"])
+@pytest.mark.parametrize("command", ["denylist", "category"])
+def test_reject_invalid_new_url(mock_client, mocker, value, command):
+    method = mocker.patch.object(mock_client, "update_denylist" if command == "denylist" else "update_url_category")
+    args = {"url": value, "action": "ADD_TO_LIST"}
+    if command == "category":
+        args["category_id"] = "CUSTOM_01"
+    with pytest.raises(DemistoException, match="URL"):
+        (zia_denylist_update_command if command == "denylist" else zia_category_update_command)(mock_client, args)
+    method.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["example.com", ".example.com", "ww_w.example.com/path_1", "example.com//comment"])
+def test_denylist_valid_urls(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    zia_denylist_update_command(mock_client, {"url": value, "action": "ADD_TO_LIST"})
+    update.assert_called_once()
+
+
+def test_removal_allows_legacy_url(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    zia_denylist_update_command(mock_client, {"url": "*.example.com", "action": "REMOVE_FROM_LIST"})
+    update.assert_called_once()
+
+
+def test_category_rejects_overlong_url(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_category_update_command(
+            mock_client, {"category_id": "CUSTOM_01", "url": "example.com/" + "a" * 1024, "action": "ADD_TO_LIST"}
+        )
+    update.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["www.safe_march.com", "www.example.c_m"])
+def test_category_rejects_domain_underscores(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_category_update_command(mock_client, {"category_id": "CUSTOM_01", "url": value, "action": "ADD_TO_LIST"})
+    update.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["safe_march.com", "ww_w.example.com/resources_1", ".example.com", "www_.example.com"])
+def test_category_accepts_valid_url_formats(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    zia_category_update_command(mock_client, {"category_id": "CUSTOM_01", "url": value, "action": "ADD_TO_LIST"})
+    update.assert_called_once()
+
+
+def test_category_validates_retained_urls(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_category_update_command(
+            mock_client, {"category_id": "CUSTOM_01", "db_categorized_urls": ".gov", "action": "ADD_TO_LIST"}
+        )
+    update.assert_not_called()
+
+
+def test_category_removal_allows_legacy_urls(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    zia_category_update_command(mock_client, {"category_id": "CUSTOM_01", "url": "*.example.com", "action": "REMOVE_FROM_LIST"})
+    update.assert_called_once()
+
+
+@pytest.mark.parametrize("value", ["a" * 64 + ".example.com", ".".join(["a" * 63] * 4) + ".com"])
+def test_category_rejects_long_domain_components(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_category_update_command(mock_client, {"category_id": "CUSTOM_01", "url": value, "action": "ADD_TO_LIST"})
+    update.assert_not_called()
+
+
+@pytest.mark.parametrize("value", [".*.example.com", "www.Example.com", "white space.example.com"])
+def test_reject_invalid_url_forms(mock_client, mocker, value):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_denylist_update_command(mock_client, {"url": value, "action": "ADD_TO_LIST"})
+    update.assert_not_called()
+
+
+def test_category_accepts_documented_uri_with_comma(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_url_category")
+    zia_category_update_command(
+        mock_client, {"category_id": "CUSTOM_01", "url": ["https://example.com/foo,bar"], "action": "ADD_TO_LIST"}
+    )
+    assert update.call_args.kwargs["urls"] == ["https://example.com/foo,bar"]
+
+
+def test_denylist_rejects_protocol(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    with pytest.raises(DemistoException, match="URL"):
+        zia_denylist_update_command(mock_client, {"url": "https://example.com", "action": "ADD_TO_LIST"})
+    update.assert_not_called()
