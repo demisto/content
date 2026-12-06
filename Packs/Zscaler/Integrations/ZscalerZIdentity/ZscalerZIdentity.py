@@ -47,11 +47,11 @@ handle_proxy()
 def _validate_zia_urls(urls: list[str], *, category: bool = False) -> None:
     """Apply basic URL checks without changing entries; Zscaler performs full validation.
 
-    Denylist entries can contain a comment after //, so only the preceding
-    portion is checked. Domain labels are checked without a public suffix list.
+    Check the full entry, including text after //, without interpreting it as
+    a comment. Domain labels are checked without a public suffix list.
     """
     for value in urls:
-        url = value if category else value.split("//", 1)[0]
+        url = value
         if not url.isascii():
             raise DemistoException("Invalid URL: use ASCII characters only.")
         if value.lower().startswith(("http://", "https://")):

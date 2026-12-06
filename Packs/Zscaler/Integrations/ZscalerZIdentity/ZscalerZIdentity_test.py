@@ -1820,3 +1820,10 @@ def test_denylist_accepts_live_verified_formats(mock_client, mocker, value):
     update = mocker.patch.object(mock_client, "update_denylist")
     zia_denylist_update_command(mock_client, {"url": value, "action": "ADD_TO_LIST"})
     update.assert_called_once()
+
+
+def test_denylist_validates_entire_url_after_double_slash(mock_client, mocker):
+    update = mocker.patch.object(mock_client, "update_denylist")
+    with pytest.raises(DemistoException, match="ASCII"):
+        zia_denylist_update_command(mock_client, {"url": "example.com//tést", "action": "ADD_TO_LIST"})
+    update.assert_not_called()
