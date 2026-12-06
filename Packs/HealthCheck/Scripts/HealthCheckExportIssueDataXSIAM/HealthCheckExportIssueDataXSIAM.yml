@@ -1,7 +1,8 @@
 args:
-- description: Enter XSIAM's tenant ID, found as "Cortex XSIAM Project ID" in the
+- description: The Cortex XSIAM tenant ID, found as "Cortex XSIAM Project ID" in the
+    About info.
     About info
-  name: tenantID
+  name: tenant_id
   required: true
   supportedFeatures: []
   supportedModules: []

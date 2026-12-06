@@ -149,7 +149,7 @@ def test_get_number_arg_invalid():
 def test_store_report_in_field(mocker):
     execute_mock = mocker.patch.object(demisto, "executeCommand", return_value=[{"Type": 1, "Contents": "done"}])
     analyzer.store_report_in_field("## Report")
-    execute_mock.assert_called_once_with("setIncident", {"workplanreport": "## Report"})
+    execute_mock.assert_called_once_with("setIncident", {analyzer.WORKPLAN_REPORT_FIELD: "## Report"})
 
 
 def test_store_report_in_field_error(mocker):

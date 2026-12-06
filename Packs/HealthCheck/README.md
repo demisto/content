@@ -17,7 +17,7 @@ Starting with **Version 3.5.0**, the pack introduces comprehensive support for *
   * **Agent and Asset Dashboard**: Evaluates endpoint policy distribution, default policy saturation, scan states, auto-upgrade configurations, and disabled EDR protections.
   * **Ingestion / Integration Dashboard**: Monitors identity ingestion (CIE), reporting freshness, playbook task failure rates, and authentication, network, and SaaS audit data feeds.
   * **Issues / Cases Dashboard**: Detects correlation engine imbalances, noisy detection categories, and unprevented security issues.
-* **Workplan Analyzing**: A script that takes a given incident \ issue and analyzes its' workplan for potential issues. Intended for large\ slow incidents and performance issues.
+* **Workplan Analysis**: A script that takes a given incident/issue and analyzes its workplan for potential issues. Intended for large, slow incidents and performance issues.
 
 ---
 
