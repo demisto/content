@@ -22,7 +22,7 @@ This script uses the following commands and scripts.
 
 | **Argument Name** | **Description** |
 | --- | --- |
-| workplan_id | The Workplan ID to analyze. Enter the Incident ID \(Cortex XSOAR\) or the Issue ID \(Cortex XSIAM\) whose workplan should be analyzed. If not provided, the current incident/issue is used. |
+| workplan_id | The Workplan ID to analyze. Enter the Incident ID (Cortex XSOAR) or the Issue ID (Cortex XSIAM) whose workplan should be analyzed. If not provided, the current incident/issue is used. |
 | large_io_threshold_kb | Task input/output size threshold in KB. Tasks with inputs or outputs larger than this value are reported. |
 | slow_task_threshold_seconds | Slow task threshold in seconds. Tasks that ran longer than this value are reported. |
 | top_n | Number of items to display in the "Top N" tables. |
