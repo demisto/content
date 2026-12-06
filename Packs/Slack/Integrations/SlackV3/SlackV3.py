@@ -647,12 +647,18 @@ def send_agent_response():
     )
 
 
+def is_unsupported_case_war_room_url(parsed_url) -> bool:
+    """Whether the server returned the non-resolvable `/case/war_room` URL (XSUP-82650)."""
+    return parsed_url.path.rstrip("/").endswith("/case/war_room")
+
+
 def get_war_room_url(url: str) -> str:
     """
     Constructs a war room URL based on the input URL and incident context.
     Workarounds for known bugs:
     - CRTX-107526 for XSIAM URLs
     - CRTX-183586 for platform URLs
+    - XSUP-82650 for `/case/war_room` URLs returned by the server
     """
     incident_id = demisto.callingContext.get("context", {}).get("Inv", {}).get("id")
     parsed_url = urlparse(url)
@@ -669,7 +675,7 @@ def get_war_room_url(url: str) -> str:
         return f"{base_url}/incidents/alerts_and_insights?caseId={incident_id}&action:openAlertDetails={incident_id}-warRoom"
 
     # a workaround until this bug is resolved: https://jira-dc.paloaltonetworks.com/browse/CRTX-183586
-    if is_platform():
+    if is_platform() or is_unsupported_case_war_room_url(parsed_url):
         if incident_id and incident_id.startswith("INCIDENT-"):
             # Executed from the cases War Room
             case_id = incident_id.split("-")[-1]
