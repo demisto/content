@@ -26,7 +26,7 @@ This script uses the following commands and scripts.
 | large_io_threshold_kb | Task input/output size threshold in KB. Tasks with inputs or outputs larger than this value are reported. |
 | slow_task_threshold_seconds | Slow task threshold in seconds. Tasks that ran longer than this value are reported. |
 | top_n | Number of items to display in the "Top N" tables. |
-| attach_report | Whether to attach the report to the War Room as a Markdown \(.md\) file. |
+| attach_report | Whether to attach the report to the War Room as a Markdown (.md) file. |
 
 ## Outputs
 
