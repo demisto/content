@@ -26,6 +26,11 @@
     },
     "fromVersion": "6.10.0",
     "marketplaces": [
-        "xsoar"
+        "xsoar",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
     ]
 }
