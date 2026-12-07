@@ -14,4 +14,4 @@ This pack fetches NodeZero weakness series into Cortex XSOAR as incidents for tr
 
 ## Upgrading From Version 1
 
-Version 2 creates incidents from weakness series instead of from each pentest's weaknesses. Incidents created by version 1 are left as they are; they are no longer updated. See the integration README for details.
+Version 2 creates incidents from weakness series instead of from each pentest's weaknesses. Incidents created by version 1 are left as they are: they aren't updated or closed. See the integration README for details.

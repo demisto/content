@@ -1,4 +1,4 @@
 {
     "breakingChanges": true,
-    "breakingChangesNotes": "Incidents now come from NodeZero weakness series: one incident per weakness on an asset, updated when later pentests find it again, instead of one incident per weakness in each pentest. Existing incidents from version 1 are left as they are and are no longer updated; new incidents are created for the weakness series. The nodezero-get-weaknesses command is deprecated; use nodezero-weakness-series-fetch."
+    "breakingChangesNotes": "Incidents now come from NodeZero weakness series: one incident per weakness on an asset, updated when later pentests find it again, instead of one incident per weakness in each pentest. Existing incidents from version 1 are left as they are: they aren't updated or closed. New incidents are created for the weakness series. The nodezero-get-weaknesses command is deprecated; use nodezero-weakness-series-fetch."
 }

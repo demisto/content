@@ -37,10 +37,10 @@ Set **Server URL** to the NodeZero API URL for the region of the Horizon3.ai Por
 
 Each fetch reads the weakness series that NodeZero found since the previous fetch, in the selected severities, whose status is OPEN or REGRESSED. A series that doesn't have an incident yet gets one. A series never gets a second incident, so later pentests that find the same weakness on the same asset update the existing incident instead (see **Incident Mirroring**).
 
-- A series whose severity rises into the selection, or that becomes selected because you widen the selection, gets an incident the next time NodeZero finds it.
+- A series whose severity rises into the selection, or that becomes selected because you widen the selection, gets an incident on the next fetch if NodeZero last found it no more than a day before the most recent weakness the fetch has read. Otherwise it gets one the next time NodeZero finds it.
 - A series whose severity drops below the selection keeps its incident.
 - Incidents are never closed automatically.
-- A fetch reads for at most two minutes and creates up to **Maximum number of incidents per fetch** incidents; the next fetch continues where it stopped.
+- A fetch starts no new page of weakness series after two minutes and creates up to **Maximum number of incidents per fetch** incidents; the next fetch continues where it stopped.
 - On Cortex XSIAM and the Cortex platform, incidents are created the same way but aren't updated or reopened, because incoming mirroring isn't available there.
 
 | **Weakness series field** | **Incident field** |
@@ -73,7 +73,7 @@ The proof, context score, remediation and portal link describe the most recent p
 
 ## Incident Mirroring
 
-You can enable incoming mirroring between Cortex XSOAR incidents and NodeZero weakness series (available from Cortex XSOAR version 6.0.0). Mirroring is on by default.
+You can enable incoming mirroring between Cortex XSOAR incidents and NodeZero weakness series (available from Cortex XSOAR version 6.1.0). Mirroring is on by default.
 
 When NodeZero finds the weakness again, the incident's fields are updated: last seen, pentest count, lifecycle status, severity, proof, impacts and remediation. When a series becomes REGRESSED (NodeZero found it again after it was mitigated), the incident is reopened, even if it was closed, and a note is added.
 
@@ -81,7 +81,7 @@ When NodeZero finds the weakness again, the incident's fields are updated: last 
 - If NodeZero can't return the latest weakness detail (proof, remediation, portal link, host name), the lookup is retried once. If it still fails, a fetched incident is created without it, an error is logged naming the weakness series, and mirroring fills it in later. A failed lookup never clears fields the incident already has.
 - A field you edit by hand in Cortex XSOAR is no longer updated by mirroring.
 - The integration checks NodeZero for found-again weaknesses at most every 15 minutes, so an incident updates within about 15 minutes plus the Cortex XSOAR mirroring interval.
-  Each check reads for at most two minutes and continues on the next mirroring cycle, so on a very large account a check can take several cycles to finish.
+  Each check starts no new page after two minutes and continues on the next mirroring cycle, so on a very large account a check can take several cycles to finish.
 - Weaknesses change only when NodeZero processes a pentest. Each check, and each fetch, first asks NodeZero which pentests it has processed, and reads the weakness series only when a pentest was processed since the last read, and at least once a day. If a processed pentest is ever missed, the daily read picks up its changes, up to a day late. If that question fails, for example because the API key can't read pentests, the weakness series are read anyway.
 - A REGRESSED series reopens its incident when NodeZero found it within a day before the incident's last update.
 - On Cortex XSOAR versions before 6.6, a re-detection that reaches the NodeZero API after the incident's last update can be missed until NodeZero finds the weakness again.
