@@ -84,8 +84,10 @@ script:
     arguments:
     - name: start_time
       description: The inclusive start time of the logs to retrieve. Supports relative time (e.g., "3 hours ago") or ISO 8601 format (e.g., "2026-01-01T00:00:00Z").
+      defaultValue: 1 minute ago
     - name: end_time
       description: The exclusive end time of the logs to retrieve. Supports relative time (e.g., "3 hours ago") or ISO 8601 format (e.g., "2026-01-01T00:00:00Z").
+      defaultValue: now
     - name: limit
       description: The maximum number of events to retrieve.
       defaultValue: '10'
@@ -96,7 +98,7 @@ script:
       - 'true'
       - 'false'
       defaultValue: 'false'
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/fastapi:0.163.1.14846051
   isfetchevents: true
   isfetchevents:xsoar: false
   runonce: false
