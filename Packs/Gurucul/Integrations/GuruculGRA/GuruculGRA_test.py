@@ -1292,7 +1292,7 @@ def test_gra_search_events_pages_until_limit(requests_mock):
     assert "page=2" in requests_mock.request_history[1].text
 
 
-def test_gra_search_events_caps_max_at_100(requests_mock):
+def test_gra_search_events_passes_max_through(requests_mock):
     from GuruculGRA import Client, search_events_command
 
     requests_mock.post(
@@ -1303,7 +1303,7 @@ def test_gra_search_events_caps_max_at_100(requests_mock):
 
     search_events_command(client, {"expression": 'gra.incidentid = "IN-1"', "max": "500"})
 
-    assert "max=100" in requests_mock.request_history[0].text
+    assert "max=500" in requests_mock.request_history[0].text
 
 
 def test_gra_search_events_requires_both_dates_or_neither():
