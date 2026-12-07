@@ -43,10 +43,10 @@ tasks:
       version: -1
       name: Auto file deletion
       description: Initiates a new endpoint script execution to delete the specified file.
-      script: '|||core-run-script-delete-file'
+      script: 'Builtin|||runScriptDeleteFile'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "19"
@@ -110,17 +110,17 @@ tasks:
       version: -1
       name: Get command result
       description: Retrieve the results of a script execution action.
-      script: '|||core-get-script-execution-results'
+      script: 'Builtin|||getScriptExecutionResults'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "5"
     scriptarguments:
-      action_id:
+      action_ids:
         complex:
-          root: Core.GetActionStatus
+          root: Core.ScriptRun
           accessor: action_id
     separatecontext: false
     continueonerrortype: ""
@@ -235,9 +235,7 @@ outputs: []
 tests:
 - No tests (auto formatted)
 fromversion: 6.6.0
-toversion: 8.15.0
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - cloud_runtime_security

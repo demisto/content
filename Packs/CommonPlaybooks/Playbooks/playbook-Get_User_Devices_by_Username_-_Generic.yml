@@ -2713,7 +2713,6 @@ outputs:
 tests:
 - No tests (auto formatted)
 fromversion: 6.8.0
-toversion: 8.15.0
 supportedModules:
 - cloud_runtime_security
 - xsiam
@@ -2722,7 +2721,5 @@ supportedModules:
 - cloud
 marketplaces:
 - xsoar
-- marketplacev2
-- platform
 contentitemexportablefields:
   contentitemfields: {}
