@@ -21,36 +21,37 @@ configuration:
   type: 4
   required: false
   hidden: true
-  additionalinfo: Api Key for Arcanna API
+  additionalinfo: Deprecated. Use the Authentication parameter instead.
 - display: SSL Certificate verification
   name: ssl_verification
   defaultvalue: "false"
   type: 8
   required: false
-- display: Trust any certificate (not secure)
+- display: Trust any certificate (not secure) (Deprecated)
   name: insecure
   defaultvalue: "false"
   type: 8
   required: false
   hidden: true
+  additionalinfo: Deprecated. Use the SSL Certificate verification parameter instead.
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
-- display: A closing reason to Arcanna labels (deprecated).
+- display: A closing reason to Arcanna labels (Deprecated)
   name: feature_mapping
   defaultvalue: '"False Positive"="drop_alert", "Resolved"="escalate_alert","Other"="escalate_alert","Duplicate"="escalate_alert"'
   type: 12
   required: false
   hidden: true
-- display: Alert closing reason
+  additionalinfo: Deprecated. No longer used. Feedback is sent with the arcanna-send-event-feedback command.
+- display: Alert closing reason (Deprecated)
   name: closing_reason_field
   defaultvalue: closeReason
   type: 0
   required: false
   hidden: true
-  additionalinfo: ( Deprecated )This field use to signal to Arcanna the status for
-    closing an alert or marking feedback for Arcanna
+  additionalinfo: Deprecated. No longer used. Feedback is sent with the arcanna-send-event-feedback command.
 - display: Default Arcanna Job Id (Deprecated)
   name: default_job_id
   defaultvalue: "1201"

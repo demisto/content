@@ -5,10 +5,13 @@ If you do not have a key, you can obtain one by going to your **Arcanna instance
 ## Create Arcanna integration and adding key
 Navigate to  your **Arcanna instance > Integrations > Add new Integration > Create a new integration with the API key created above** 
 
-## Default Job ID
-For the configuration, you can configure the Arcanna *default job Id* either as parameters or as command argument.
+## Job ID
+Set the Arcanna job ID in the *job_id* input of the **Arcanna-Playbook** playbook, or in the *job_id* argument when running a command. The job ID is shown in the URL bar of your Arcanna instance after you open an AI job.
 
-If the job Id was configured both as parameter and as command argument, the commands argument will be used.
+The *Default Arcanna Job Id* instance parameter is deprecated and no longer used.
+
+## Playbooks
+Use the **Arcanna-Playbook** playbook. The *Arcanna-Generic-Investigation* and *Arcanna-Generic-Investigation-V2-With-Feedback* playbooks are deprecated and do not work with version 1.2.9 and later.
 
 
 
