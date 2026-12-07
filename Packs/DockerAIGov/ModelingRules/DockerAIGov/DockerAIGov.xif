@@ -93,7 +93,7 @@ alter
         net_protocol = "tcp", XDM_CONST.IP_PROTOCOL_TCP,
         net_protocol = "udp", XDM_CONST.IP_PROTOCOL_UDP,
         null),
-    xdm.network.http.response_code = to_integer(net_exec_status),
+    xdm.network.http.response_code = to_string(net_exec_status),
     // Filesystem target. resource_id is the mount path on these records.
     xdm.target.file.path = if(activity_class = "filesystem", to_string(resource_id), null),
     xdm.target.resource.type = to_string(activity_class),
