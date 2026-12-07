@@ -533,6 +533,22 @@ def test_fetch_indicators_provisioning_timeout(mocker):
     assert "still building the feed file" in str(err.value)
 
 
+def test_fetch_indicators_provisioning_attempt_limit(mocker):
+    """
+    Short Retry-After values cannot keep the wait going: it stops after PROVISIONING_MAX_ATTEMPTS requests.
+    """
+    client = new_client()
+    attempts = GreyNoiseIndicator.PROVISIONING_MAX_ATTEMPTS
+    fake = serve_csv(VALID_CSV, [file_result("provisioning", retry_after=1) for _ in range(attempts + 1)])
+    mocker.patch.object(client, "gnql_file", side_effect=fake)
+    sleep = mocker.patch.object(GreyNoiseIndicator.time, "sleep")
+    with pytest.raises(Exception) as err:
+        GreyNoiseIndicator.fetch_indicators(client, {})
+    assert "still building the feed file" in str(err.value)
+    assert len(fake.calls) == attempts
+    assert sleep.call_count == attempts - 1
+
+
 def test_fetch_indicators_missing_columns(mocker):
     """
     A file whose profile lacks a required column raises and names the column.

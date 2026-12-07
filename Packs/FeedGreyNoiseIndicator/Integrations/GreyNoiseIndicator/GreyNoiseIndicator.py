@@ -2,6 +2,7 @@ import csv
 import os
 import tempfile
 import time
+import traceback
 from datetime import datetime
 
 from CommonServerPython import *
@@ -33,6 +34,7 @@ TAG_SEPARATOR = ";"
 # A query's first file request subscribes to it and answers 202 until the file is built.
 PROVISIONING_MAX_WAIT_SECONDS = 240
 PROVISIONING_DEFAULT_RETRY_SECONDS = 30
+PROVISIONING_MAX_ATTEMPTS = 8
 TEST_MODULE_ROW_LIMIT = 1
 GET_INDICATORS_LIMIT = 25
 
@@ -98,11 +100,15 @@ class Client(GreyNoise):
         """Download the pre-built GNQL feed file for ``query`` to the path ``output``.
 
         The first request for a query subscribes to it, and the server answers
-        ``provisioning`` until the file is built. This waits for the build, up to
-        PROVISIONING_MAX_WAIT_SECONDS, and raises if the file is still not ready.
+        ``provisioning`` until the file is built. This waits for the build, for at most
+        PROVISIONING_MAX_ATTEMPTS requests and PROVISIONING_MAX_WAIT_SECONDS, and raises
+        if the file is still not ready. fetch-indicators cannot use ScheduledCommand
+        polling, and without this wait the first import of a new query would be delayed
+        by a whole Feed Fetch Interval (one day by default).
         """
         deadline = time.monotonic() + PROVISIONING_MAX_WAIT_SECONDS
-        while True:
+        result = None
+        for attempt in range(1, PROVISIONING_MAX_ATTEMPTS + 1):
             result = self.request_feed_file(query, output, limit=limit)
 
             if result.status == FileResult.STATUS_OK:
@@ -113,12 +119,16 @@ class Client(GreyNoise):
                 return result
 
             wait = result.retry_after or PROVISIONING_DEFAULT_RETRY_SECONDS
-            if time.monotonic() + wait > deadline:
-                raise DemistoException(
-                    EXCEPTION_MESSAGES["FILE_PROVISIONING"].format(PROVISIONING_MAX_WAIT_SECONDS, result.feed_status)
-                )
-            demisto.debug(f"GreyNoise feed file is provisioning, retrying in {wait}s")
-            time.sleep(wait)  # pylint: disable=E9003  # intentional wait while GreyNoise builds the feed file
+            if attempt == PROVISIONING_MAX_ATTEMPTS or time.monotonic() + wait > deadline:
+                break
+            demisto.debug(f"GreyNoise feed file is provisioning, retrying in {wait}s (attempt {attempt})")
+            time.sleep(wait)  # pylint: disable=E9003  # bounded wait while GreyNoise builds the feed file
+
+        raise DemistoException(
+            EXCEPTION_MESSAGES["FILE_PROVISIONING"].format(
+                PROVISIONING_MAX_WAIT_SECONDS, result.feed_status if result else "unknown"
+            )
+        )
 
 
 def raise_api_error(err: Exception):
@@ -316,7 +326,7 @@ def build_feed_query(query: str) -> str:
     return query_string
 
 
-def parse_feed_scope(scope) -> list[str]:
+def parse_feed_scope(scope: list[str] | str | None) -> list[str]:
     """Normalize the feed scope parameter to a list of scopes in the order of FEED_SCOPE_ORDER.
 
     The parameter is a multi-select, so it is a list, but a comma separated string is accepted too.
@@ -327,8 +337,7 @@ def parse_feed_scope(scope) -> list[str]:
     """
     if not scope:
         return [DEFAULT_FEED_SCOPE]
-    if isinstance(scope, str):
-        scope = scope.split(",")
+    scope = argToList(scope)
 
     selected = {str(item).strip().lower() for item in scope if str(item).strip()}
     invalid = sorted(selected - set(FEED_SCOPE_ORDER))
@@ -337,7 +346,7 @@ def parse_feed_scope(scope) -> list[str]:
     return [item for item in FEED_SCOPE_ORDER if item in selected] or [DEFAULT_FEED_SCOPE]
 
 
-def apply_feed_scope(query: str, scope) -> str:
+def apply_feed_scope(query: str, scope: list[str] | str | None) -> str:
     """Restrict a feed query to the selected GreyNoise datasets.
 
     The default scope, greynoise alone, leaves the query unchanged. Any other selection ANDs a
@@ -475,6 +484,7 @@ def main():
     try:
         pack_version = get_pack_version()
     except Exception as e:
+        demisto.debug(traceback.format_exc())
         demisto.debug(f"Failed to retrieve pack version, using default: {str(e)}")
 
     api_key = params.get("credentials", {}).get("password") or params.get("apikey")
