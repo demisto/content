@@ -53,10 +53,10 @@ tasks:
       version: -1
       name: Add to XSIAM hash block list
       description: Block lists requested files which have not already been block listed or added to allow list.
-      script: '|||core-blocklist-files'
+      script: 'Builtin|||addFileToBlocklist'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "32"
@@ -200,8 +200,17 @@ tasks:
         simple: BlockedFilesHash
       value:
         complex:
-          root: Core.blocklist.added_hashes
-          accessor: fileHash
+          root: Core.Blocklist
+          filters:
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: Core.Blocklist.Status
+                iscontext: true
+              right:
+                value:
+                  simple: Added
+          accessor: FileHash
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -406,10 +415,10 @@ tasks:
       version: -1
       name: Add to XSIAM hash block list
       description: Block lists requested files which have not already been block listed or added to allow list.
-      script: '|||core-blocklist-files'
+      script: 'Builtin|||addFileToBlocklist'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "31"
@@ -643,8 +652,17 @@ tasks:
         simple: BlockedFilesHash
       value:
         complex:
-          root: Core.blocklist.added_hashes
-          accessor: fileHash
+          root: Core.Blocklist
+          filters:
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: Core.Blocklist.Status
+                iscontext: true
+              right:
+                value:
+                  simple: Added
+          accessor: FileHash
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -726,7 +744,18 @@ tasks:
       - - operator: isNotEmpty
           left:
             value:
-              simple: Core.blocklist.added_hashes.fileHash
+              complex:
+                root: Core.Blocklist
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: Core.Blocklist.Status
+                      iscontext: true
+                    right:
+                      value:
+                        simple: Added
+                accessor: FileHash
             iscontext: true
           right:
             value: {}
@@ -769,7 +798,18 @@ tasks:
       - - operator: isNotEmpty
           left:
             value:
-              simple: Core.blocklist.added_hashes.fileHash
+              complex:
+                root: Core.Blocklist
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: Core.Blocklist.Status
+                      iscontext: true
+                    right:
+                      value:
+                        simple: Added
+                accessor: FileHash
             iscontext: true
           right:
             value: {}
@@ -870,12 +910,13 @@ inputs:
   description: Whether to execute containment plan automatically.
   playbookInputQuery:
 outputs:
-- contextPath: Core.blocklist.added_hashes
-  description: The file Hash that was added to the blocklist.
+- contextPath: Core.Blocklist.FileHash
+  description: The file hash that was added to the blocklist.
+- contextPath: Core.Blocklist.Status
+  description: The blocklist status of the file hash (e.g., Added).
 tests:
 - No tests (auto formatted)
 fromversion: 6.6.0
-toversion: 8.15.0
 marketplaces:
 - marketplacev2
 - platform

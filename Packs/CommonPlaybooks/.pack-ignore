@@ -153,14 +153,8 @@ ignore=GR109
 [file:playbook-Get_prevalence_for_IOCs.yml]
 ignore=GR109
 
-[file:playbook-Endpoint_Enrichment_-_Generic_v2.1_8_16.yml]
-ignore=RM116
+[file:playbook-Endpoint_Enrichment_-_Generic_v2.1_builtins.yml]
+ignore=GR107,RM116
 
-[file:playbook-Endpoint_Enrichment_-_Generic_v2.1_8_16_legacy.yml]
-ignore=RM116
-
-[file:playbook-Get_prevalence_for_IOCs_8_16.yml]
-ignore=GR109
-
-[file:playbook-Get_prevalence_for_IOCs_8_16_legacy.yml]
+[file:playbook-Get_prevalence_for_IOCs_builtins.yml]
 ignore=GR109

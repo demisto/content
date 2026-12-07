@@ -1128,10 +1128,10 @@ tasks:
       version: -1
       name: Check if user is risky by XDR
       description: Retrieve the risk score of a specific user or list of users with the highest risk score in the environment along with the reason affecting each score.
-      script: '|||core-list-risky-users'
+      script: Builtin|||getRiskyUsers
       type: regular
       iscommand: true
-      brand: ""
+      brand: Builtin
     nexttasks:
       '#none#':
       - "15"
@@ -1942,9 +1942,10 @@ outputSections:
 outputs: []
 tests:
 - No tests (auto formatted)
-marketplaces: ["marketplacev2", "platform"]
+marketplaces:
+- marketplacev2
+- platform
 fromversion: 6.10.0
-toversion: 8.15.0
 supportedModules:
 - cloud
 - cloud_runtime_security

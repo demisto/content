@@ -11,7 +11,6 @@ This playbook does not use any sub-playbooks.
 ### Integrations
 
 * AnyRunSandbox
-* Cortex Core - IR
 
 ### Scripts
 
@@ -23,12 +22,11 @@ This playbook does not use any sub-playbooks.
 
 ### Commands
 
+* addIOCRule
 * anyrun-detonate-file-linux
 * anyrun-get-analysis-report
 * anyrun-get-analysis-verdict
-* core-add-indicator-rule
-* core-retrieve-file-details
-* core-retrieve-files
+* retrieveFiles
 
 ## Playbook Inputs
 

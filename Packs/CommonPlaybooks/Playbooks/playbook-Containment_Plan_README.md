@@ -29,7 +29,7 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* core-get-endpoints
+* getEndpoints
 
 ## Playbook Inputs
 

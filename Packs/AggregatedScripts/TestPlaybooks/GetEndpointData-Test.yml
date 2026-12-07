@@ -2477,4 +2477,5 @@ inputs: []
 outputs: []
 dirtyInputs: true
 fromversion: 8.0.0
-toversion: 8.15.0
+marketplaces:
+- xsoar

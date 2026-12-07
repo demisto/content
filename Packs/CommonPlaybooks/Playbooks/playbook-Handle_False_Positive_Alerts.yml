@@ -47,17 +47,15 @@ tasks:
       version: -1
       name: Add the source IP to Alert Exclusion list
       description: Add the source IP to Alert Exclusion list.
-      script: '|||core-add-exclusion'
+      script: 'Builtin|||addExclusion'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "7"
     scriptarguments:
-      comment:
-        simple: Added by Cortex XSIAM.
-      filterObject:
+      filter_object:
         simple: |2-
               {"filter": {
                   "AND": [
@@ -536,10 +534,10 @@ tasks:
       version: -1
       name: Add file hash to allowed list
       description: Adds requested files to allow list if they are not already on block list or allow list.
-      script: '|||core-allowlist-files'
+      script: 'Builtin|||addFileToAllowlist'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "7"
@@ -603,17 +601,15 @@ tasks:
       version: -1
       name: Add the host IP and username to Alert Exclusion list
       description: Add the host IP and username to Alert Exclusion list.
-      script: '|||core-add-exclusion'
+      script: 'Builtin|||addExclusion'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "7"
     scriptarguments:
-      comment:
-        simple: Added by Cortex XSIAM.
-      filterObject:
+      filter_object:
         simple: |-
           {"filter": {
                   "AND": [
@@ -693,17 +689,15 @@ tasks:
       version: -1
       name: Add the file SHA256 to Alert Exclusion list
       description: Add the file SHA256 to Alert Exclusion list.
-      script: '|||core-add-exclusion'
+      script: 'Builtin|||addExclusion'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "7"
     scriptarguments:
-      comment:
-        simple: Added by Cortex XSIAM.
-      filterObject:
+      filter_object:
         simple: |-
           {"filter": {
                   "AND": [
@@ -748,15 +742,15 @@ tasks:
       version: -1
       name: Disable IOC rule automatically
       description: Disables IOCs in the Cortex server.
-      script: '|||core-iocs-disable'
+      script: 'Builtin|||disableIOCs'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "7"
     scriptarguments:
-      indicator:
+      indicators:
         complex:
           root: inputs.IOC
           transformers:
@@ -919,7 +913,6 @@ outputs: []
 tests:
 - No tests (auto formatted)
 fromversion: 6.6.0
-toversion: 8.15.0
 contentitemexportablefields:
   contentitemfields: {}
 supportedModules:

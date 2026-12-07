@@ -32,10 +32,10 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* ip
 * closeInvestigation
-* core-get-cloud-original-alerts
-* core-get-IP-analytics-prevalence
+* getIPAnalyticsPrevalence
+* getRawAlerts
+* ip
 
 ## Playbook Inputs
 

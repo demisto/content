@@ -1,8 +1,5 @@
 [file:playbook-CVE-2023-23397_-_Microsoft_Outlook_EoP.yml]
 ignore=GR107
 
-[file:playbook-CVE-2023-23397_-_Microsoft_Outlook_EoP_8_16.yml]
-ignore=GR107
-
-[file:playbook-CVE-2023-23397_-_Microsoft_Outlook_EoP_8_16_legacy.yml]
+[file:playbook-CVE-2023-23397_-_Microsoft_Outlook_EoP_builtins.yml]
 ignore=GR107
