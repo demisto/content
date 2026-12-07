@@ -5412,6 +5412,22 @@ class TestGetWarRoomURL:
 
         assert get_war_room_url(url) == expected_war_room_url
 
+    def test_get_war_room_url_with_xsiam_platform_from_issue_war_room(self, mocker):
+        url = "https://example.com/incidents/war_room?caseId=128"
+        mocker.patch("SlackV3.is_xsiam", return_value=True)
+        mocker.patch("SlackV3.is_platform", return_value=True)
+        mocker.patch.dict(demisto.callingContext, {"context": {"Inv": {"id": "128"}}})
+
+        assert get_war_room_url(url) == "https://example.com/issue-view/128"
+
+    def test_get_war_room_url_with_xsiam_platform_from_cases_war_room(self, mocker):
+        url = "https://example.com/incidents/war_room?caseId=2"
+        mocker.patch("SlackV3.is_xsiam", return_value=True)
+        mocker.patch("SlackV3.is_platform", return_value=True)
+        mocker.patch.dict(demisto.callingContext, {"context": {"Inv": {"id": "INCIDENT-2"}}})
+
+        assert get_war_room_url(url) == "https://example.com/cases/war_room?caseId=2"
+
     def test_get_war_room_url_with_unsupported_case_url_from_cases_war_room(self, mocker):
         url = "https://example.com/case/war_room?caseId=2"
         mocker.patch("SlackV3.is_xsiam", return_value=False)

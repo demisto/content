@@ -664,6 +664,17 @@ def get_war_room_url(url: str) -> str:
     parsed_url = urlparse(url)
     base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
 
+    # a workaround until this bug is resolved: https://jira-dc.paloaltonetworks.com/browse/CRTX-183586
+    # checked before XSIAM since platform tenants with an XSIAM module also satisfy is_xsiam()
+    if is_platform() or is_unsupported_case_war_room_url(parsed_url):
+        if incident_id and incident_id.startswith("INCIDENT-"):
+            # Executed from the cases War Room
+            case_id = incident_id.split("-")[-1]
+            return f"{base_url}/cases/war_room?caseId={case_id}"
+
+        # Executed from the issue War Room
+        return f"{base_url}/issue-view/{incident_id}"
+
     # a workaround until this bug is resolved: https://jira-dc.paloaltonetworks.com/browse/CRTX-107526
     if is_xsiam():
         if incident_id and incident_id.startswith("INCIDENT-"):
@@ -673,16 +684,6 @@ def get_war_room_url(url: str) -> str:
 
         # Executed from the alert War Room
         return f"{base_url}/incidents/alerts_and_insights?caseId={incident_id}&action:openAlertDetails={incident_id}-warRoom"
-
-    # a workaround until this bug is resolved: https://jira-dc.paloaltonetworks.com/browse/CRTX-183586
-    if is_platform() or is_unsupported_case_war_room_url(parsed_url):
-        if incident_id and incident_id.startswith("INCIDENT-"):
-            # Executed from the cases War Room
-            case_id = incident_id.split("-")[-1]
-            return f"{base_url}/cases/war_room?caseId={case_id}"
-
-        # Executed from the issue War Room
-        return f"{base_url}/issue-view/{incident_id}"
 
     return url
 
