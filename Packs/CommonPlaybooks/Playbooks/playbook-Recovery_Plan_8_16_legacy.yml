@@ -275,7 +275,3 @@ tests:
 marketplaces:
 - xpanse
 fromversion: 8.16.0
-supportedModules:
-- cloud_runtime_security
-- xsiam
-- edr

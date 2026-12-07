@@ -462,7 +462,3 @@ fromversion: 8.16.0
 marketplaces:
 - xsoar
 - xpanse
-supportedModules:
-- cloud_runtime_security
-- xsiam
-- edr

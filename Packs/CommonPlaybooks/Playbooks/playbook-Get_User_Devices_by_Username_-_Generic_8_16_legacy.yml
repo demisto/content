@@ -2713,12 +2713,6 @@ outputs:
 tests:
 - No tests (auto formatted)
 fromversion: 8.16.0
-supportedModules:
-- cloud_runtime_security
-- xsiam
-- edr
-- agentix
-- cloud
 marketplaces:
 - xsoar
 contentitemexportablefields:

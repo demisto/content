@@ -580,5 +580,3 @@ marketplaces:
 - xsoar
 - xpanse
 fromversion: 8.16.0
-supportedModules:
-- agentix
