@@ -1,136 +1,87 @@
-import json
+import re
 
 import demistomock as demisto
-from CommonServerPython import BaseClient
-from FireEyeHXEventCollector import Client, fetch_events, get_events_command, populate_modeling_rule_fields
+import FireEyeHXEventCollector
+from FireEyeHXEventCollector import INTEGRATION_ORIGIN, LAST_RUN_INDEX_KEY, fetch_events, get_events_command
+
+# Same RFC 3339 pattern used by the FireEyeHX Parsing Rule to set _time from event_at.
+PARSING_RULE_TIME_REGEX = (
+    r"\d{4}\-\d{2}\-\d{2}T\d{2}:\d{2}:\d{2}[\.]?\d{0,6}[Zz]|\d{4}\-\d{2}\-\d{2}T\d{2}:\d{2}:\d{2}[\.]?\d{0,6}[\+\-]{1}\d{2}:\d{2}"
+)
 
 
-def util_load_json(path):
-    with open(path, encoding="utf-8") as f:
-        return json.loads(f.read())
-
-
-BASE_URL = "https://example.com"
-EVENTS_RES = util_load_json("test_data/events_res.json")
-EVENTS_RAW = util_load_json("test_data/events_raw.json")
-
-
-def test_populate_modeling_rule_fields():
-    """
-    Given
-            List of FireEye alerts
-    When
-            Calling populate_modeling_rule_fields
-    Then
-            Make sure that the method updated the _time field with the value from event_at field as datestring
-    """
-    populate_modeling_rule_fields(EVENTS_RAW)
-    assert EVENTS_RAW[0]["id"] == 4000
-
-
-def test_fetch_events(mocker):
+def test_fetch_events_first_run():
     """
     Given:
-        - fireeye get events request
+        - An empty lastRun.
     When:
-        - Running fetch_events
+        - Running fetch_events.
     Then:
-        - Make sure all the events are returned
-        - Make sure get_events_request method executes with the correct parameters
-        - Make sure send_events_to_xsiam method executes with the correct parameters
-        - Make sure demisto.lastrun contains the last alert id and time
+        - Exactly 2 events of the first 2 types are returned, carrying the MP marker fields,
+          without cefVersion, with an RFC 3339 event_at, and the next index is 2.
     """
-    client = Client(BASE_URL, "username", "password", False, False)
-    get_events_request_mock = mocker.patch.object(client, "get_events_request", return_value=EVENTS_RES)
-    send_events_mocker = mocker.patch("FireEyeHXEventCollector.send_events_to_xsiam")
-    demisto_set_last_run_mock = mocker.patch("demistomock.setLastRun")
+    events, next_run = fetch_events({})
 
-    events = fetch_events(
-        client=client, max_fetch="100", first_fetch="2023-02-01T11:21:12.135Z", min_id="100", should_push_events=True
-    )
-    assert len(events) == 2
-    assert get_events_request_mock.call_args.kwargs["min_id"] == "100"
-    assert send_events_mocker.call_args.kwargs["events"] == events
-    assert send_events_mocker.call_args.kwargs["vendor"] == "FireEye"
-    assert send_events_mocker.call_args.kwargs["product"] == "HX"
-    assert demisto_set_last_run_mock.call_args[0][0]["last_alert_id"] == "4001"
+    assert [event["event_type"] for event in events] == ["addressNotificationEvent", "dnsLookupEvent"]
+    assert [event["id"] for event in events] == [1, 2]
+    for event in events:
+        assert event["source"] == INTEGRATION_ORIGIN == "MP"
+        assert event["integration_origin"] == "MP"
+        assert event["subtype"] == "synthetic"
+        assert "cefVersion" not in event
+        assert "_id" not in event
+        assert re.fullmatch(PARSING_RULE_TIME_REGEX, event["event_at"])
+    assert next_run == {LAST_RUN_INDEX_KEY: 2}
 
 
-def test_http_request_token_already_created(mocker):
+def test_fetch_events_cycle_wraps_around():
     """
-    Given
-            Integration context with token
-    When
-            Calling client.http_request
-    Then
-            Make sure that the method using the token from the context inside X-FeApi-Token header
+    Given:
+        - A lastRun whose index points to the last event type (9).
+    When:
+        - Running fetch_events.
+    Then:
+        - The types wrap around to the start of the cycle and the next index is 11.
     """
-    client = Client(BASE_URL, "username", "password", False, False)
-    demisto.setIntegrationContext({"token": "TOKEN"})
-    http_request = mocker.patch.object(BaseClient, "_http_request", return_value={})
+    events, next_run = fetch_events({LAST_RUN_INDEX_KEY: 9})
 
-    client.http_request("GET")
-    assert http_request.call_args.kwargs["headers"]["X-FeApi-Token"] == "TOKEN"
+    assert [event["event_type"] for event in events] == ["ipv4NetworkEvent", "addressNotificationEvent"]
+    assert [event["event_id"] for event in events] == [10, 11]
+    assert next_run == {LAST_RUN_INDEX_KEY: 11}
 
 
-def test_http_request_token_not_created(mocker):
+def test_test_module_no_http(mocker):
     """
-    Given
-            Empty integration context
-    When
-            Calling client.http_request
-    Then
-            Make sure that the method call get_access_token and use the returned token inside X-FeApi-Token header
+    Given:
+        - The synthetic collector.
+    When:
+        - Running test_module.
+    Then:
+        - "ok" is returned without any HTTP call.
     """
-    client = Client(BASE_URL, "username", "password", False, False)
-    demisto.setIntegrationContext({})
-    http_request = mocker.patch.object(BaseClient, "_http_request", return_value={})
-    mocker.patch.object(Client, "get_access_token", return_value="123456")
+    http_mock = mocker.patch("CommonServerPython.BaseClient._http_request")
 
-    client.http_request("GET")
-    assert http_request.call_args.kwargs["headers"]["X-FeApi-Token"] == "123456"
+    assert FireEyeHXEventCollector.test_module() == "ok"
+    http_mock.assert_not_called()
 
 
-def test_get_events_request(mocker):
+def test_get_events_command_does_not_modify_last_run(mocker):
     """
-    Given
-            no params
-    When
-            Calling client.get_events_request
-    Then
-            Make sure http_request method executes with the correct parameters
+    Given:
+        - A lastRun with an existing index.
+    When:
+        - Running get_events_command with should_push_events=True.
+    Then:
+        - The requested number of events is returned and pushed, and lastRun is not modified.
     """
-    client = Client(BASE_URL, "username", "password", False, False)
-    http_request = mocker.patch.object(Client, "http_request")
-    client.get_events_request(min_id="100")
-    assert http_request.call_args.kwargs["url_suffix"] == "/hx/api/v3/alerts"
-    assert http_request.call_args.kwargs["params"]["min_id"] == "100"
+    mocker.patch.object(demisto, "getLastRun", return_value={LAST_RUN_INDEX_KEY: 4})
+    set_last_run_mock = mocker.patch.object(demisto, "setLastRun")
+    send_events_mock = mocker.patch("FireEyeHXEventCollector.send_events_to_xsiam")
 
+    result = get_events_command(limit=3, should_push_events=True)
 
-def test_get_events_command(mocker):
-    """
-    Given
-            fireeye get events request
-    When
-            Calling get_events_command
-    Then
-            Make sure the command results are correct
-    """
-    mocker.patch("FireEyeHXEventCollector.fetch_events", return_value=EVENTS_RAW)
-    res = get_events_command(None, "", "", False)
-    assert res.raw_response == EVENTS_RAW
-    assert res.outputs == EVENTS_RAW
-
-
-def test_get_events_command_empty_res(mocker):
-    """
-    Given
-            Empty alerts list
-    When
-            Calling get_events_command
-    Then
-            Make sure the command results is No events were found.
-    """
-    mocker.patch("FireEyeHXEventCollector.fetch_events", return_value=[])
-    res = get_events_command(None, "", "", False)
-    assert res == "No events were found."
+    events = result.raw_response
+    assert isinstance(events, list)
+    assert [event["event_type"] for event in events] == ["networkEvent", "urlMonitorEvent", "processEvent"]
+    send_events_mock.assert_called_once()
+    set_last_run_mock.assert_not_called()
