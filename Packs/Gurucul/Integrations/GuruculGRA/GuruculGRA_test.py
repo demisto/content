@@ -384,7 +384,7 @@ def test_fetch_user_anomalies(requests_mock):
     assert response.outputs_key_field == "anomaly_name"
 
 
-def test_module(mocker):
+def test_module(monkeypatch):
     """
     Given
     - Gurucul GRA test application
@@ -398,7 +398,7 @@ def test_module(mocker):
     from GuruculGRA import Client, test_module_command
 
     client = Client(base_url="https://test.com/api", verify=False, headers={"Authentication": "Bearer some_api_key"})
-    mocker.patch.object(client, "validate_api_key")
+    monkeypatch.setattr(client, "validate_api_key", lambda: None)
     result = test_module_command(client)
     assert result == "ok"
 

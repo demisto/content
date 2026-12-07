@@ -92,13 +92,15 @@ def _occurred_from_gra_date(raw_value: Any, gra_timezone: str = "UTC") -> str:
     now_ms = datetime.now().timestamp() * 1000
     if raw_value is None or raw_value == "":
         return timestamp_to_datestring(now_ms)
-    timezone = gra_timezone or "UTC"
+    timezone = (gra_timezone or "UTC").strip() or "UTC"
     try:
         parsed = dateparser.parse(
             str(raw_value),
-            settings={"TIMEZONE": timezone, "TO_TIMEZONE": "UTC"},
+            settings={"TIMEZONE": timezone, "RETURN_AS_TIMEZONE_AWARE": True},
         )
         if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=_gra_timezone_info(timezone))
             return timestamp_to_datestring(parsed.timestamp() * 1000)
     except Exception:
         pass
@@ -314,8 +316,8 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
         page_events = _extract_search_events(response)
         if not page_events:
             break
-        events.extend(page_events)
-        if len(page_events) < batch_size:
+        events.extend(page_events[: limit - len(events)])
+        if len(page_events) < batch_size or len(events) >= limit:
             break
         current_page += 1
 
