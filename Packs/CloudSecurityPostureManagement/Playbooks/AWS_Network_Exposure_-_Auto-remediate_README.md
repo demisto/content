@@ -13,7 +13,7 @@ This playbook uses the following sub-playbooks, integrations, and scripts.
 
 ### Integrations
 
-This playbook does not use any integrations.
+* Cortex Core - Platform
 
 ### Scripts
 
@@ -21,7 +21,7 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* getIssueRecommendations
+* core-get-issue-recommendations
 * setIssueStatus
 
 ## Playbook Inputs

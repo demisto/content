@@ -1,5 +1,8 @@
 [file:playbook-CVE-2022-30190_-_MSDT_RCE.yml]
 ignore=GR107
 
-[file:playbook-CVE-2022-30190_-_MSDT_RCE_builtins.yml]
+[file:playbook-CVE-2022-30190_-_MSDT_RCE_8_16.yml]
+ignore=GR107
+
+[file:playbook-CVE-2022-30190_-_MSDT_RCE_8_16_legacy.yml]
 ignore=GR107

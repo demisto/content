@@ -7,5 +7,8 @@ ignore=GR107
 [file:playbook-CVE-2021-44228_-_Log4j_RCE_6_5.yml]
 ignore=GR107
 
-[file:playbook-CVE-2021-44228_-_Log4j_RCE_builtins.yml]
+[file:playbook-CVE-2021-44228_-_Log4j_RCE_8_16.yml]
+ignore=GR107
+
+[file:playbook-CVE-2021-44228_-_Log4j_RCE_8_16_legacy.yml]
 ignore=GR107

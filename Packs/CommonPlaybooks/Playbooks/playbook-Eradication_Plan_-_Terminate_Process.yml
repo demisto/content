@@ -167,17 +167,17 @@ tasks:
       version: -1
       name: Get command result
       description: Retrieve the results of a script execution action.
-      script: 'Builtin|||getScriptExecutionResults'
+      script: '|||core-get-script-execution-results'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "10"
     scriptarguments:
-      action_ids:
+      action_id:
         complex:
-          root: Core.ScriptRun
+          root: Core.GetActionStatus
           accessor: action_id
     separatecontext: false
     continueonerrortype: ""
@@ -204,10 +204,10 @@ tasks:
       version: -1
       name: process termination
       description: Initiates a new endpoint script execution kill process.
-      script: 'Builtin|||runScriptKillProcess'
+      script: '|||core-run-script-kill-process'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "8"
@@ -271,7 +271,7 @@ tasks:
           left:
             value:
               complex:
-                root: Core.ScriptResult
+                root: Core.ScriptResult.results
                 accessor: standard_output
             iscontext: true
           right:
@@ -319,12 +319,12 @@ tasks:
           root: inputs.EndpointID
       value:
         complex:
-          root: Core.ScriptResult
+          root: Core.ScriptResult.results
           filters:
           - - operator: isEqualString
               left:
                 value:
-                  simple: Core.ScriptResult._return_value
+                  simple: Core.ScriptResult.results._return_value
                 iscontext: true
               right:
                 value:
@@ -407,10 +407,10 @@ tasks:
       version: -1
       name: process termination
       description: Initiate a new endpoint script execution of shell commands.
-      script: 'Builtin|||runScriptExecuteCommands'
+      script: '|||core-run-script-execute-commands'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "15"
@@ -445,15 +445,15 @@ tasks:
       version: -1
       name: Get command result
       description: Retrieve the results of a script execution action.
-      script: 'Builtin|||getScriptExecutionResults'
+      script: '|||core-get-script-execution-results'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "16"
     scriptarguments:
-      action_ids:
+      action_id:
         complex:
           root: Core.ScriptRun
           accessor: action_id
@@ -498,7 +498,7 @@ tasks:
           left:
             value:
               complex:
-                root: Core.ScriptResult
+                root: Core.ScriptResult.results
                 accessor: standard_output
             iscontext: true
           right:
@@ -546,12 +546,12 @@ tasks:
           root: inputs.EndpointID
       value:
         complex:
-          root: Core.ScriptResult
+          root: Core.ScriptResult.results
           filters:
           - - operator: isEqualString
               left:
                 value:
-                  simple: Core.ScriptResult._return_value
+                  simple: Core.ScriptResult.results._return_value
                 iscontext: true
               right:
                 value:
@@ -851,7 +851,9 @@ outputs:
 tests:
 - No tests (auto formatted)
 fromversion: 6.6.0
+toversion: 8.15.0
 marketplaces:
+- marketplacev2
 - platform
 supportedModules:
 - cloud_runtime_security

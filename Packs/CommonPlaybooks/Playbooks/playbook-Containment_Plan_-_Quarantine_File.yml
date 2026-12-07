@@ -5,7 +5,7 @@ description: |-
   ## Containment Plan - Quarantine File
 
   This playbook is a sub-playbook within the containment plan playbook.
-  The playbook quarantines files using Cortex built-in commands.
+  The playbook quarantines files using core commands.
 starttaskid: "0"
 tasks:
   "0":
@@ -75,10 +75,10 @@ tasks:
       version: -1
       name: Get file quarantine status
       description: Retrieves the quarantine status for a selected file.
-      script: 'Builtin|||getFileQuarantineStatus'
+      script: '|||core-get-quarantine-status'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "13"
@@ -136,15 +136,15 @@ tasks:
       version: -1
       name: File quarantine
       description: Quarantines a file on selected endpoints. You can select up to 1000 endpoints.
-      script: 'Builtin|||quarantineFile'
+      script: '|||core-quarantine-files'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "15"
     scriptarguments:
-      endpoint_ids:
+      endpoint_id_list:
         complex:
           root: inputs.EndpointID
       file_hash:
@@ -194,8 +194,6 @@ tasks:
         simple: "20"
       timeout_in_seconds:
         simple: "120"
-      verify_quarantine:
-        simple: "true"
     separatecontext: false
     continueonerror: true
     continueonerrortype: ""
@@ -234,13 +232,8 @@ tasks:
         simple: QuarantinedFilesFromEndpoints
       value:
         complex:
-          root: Core.QuarantineFiles.status
-          filters:
-          - - operator: isTrue
-              left:
-                value:
-                  simple: Core.QuarantineFiles.status.status
-                iscontext: true
+          root: Core.quarantineFiles
+          accessor: actionIds
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -302,7 +295,7 @@ tasks:
           left:
             value:
               complex:
-                root: Core.QuarantineFiles.status
+                root: Core.quarantineFiles.status
                 accessor: status
             iscontext: true
           right:
@@ -350,7 +343,7 @@ tasks:
             value:
               complex:
                 root: Core.GetActionStatus
-                accessor: Status
+                accessor: status
             iscontext: true
           right:
             value:
@@ -361,7 +354,7 @@ tasks:
             value:
               complex:
                 root: Core.GetActionStatus
-                accessor: Status
+                accessor: status
             iscontext: true
     continueonerrortype: ""
     view: |-
@@ -399,13 +392,8 @@ tasks:
         simple: QuarantinedFilesFromEndpoints
       value:
         complex:
-          root: Core.QuarantineFiles.status
-          filters:
-          - - operator: isTrue
-              left:
-                value:
-                  simple: Core.QuarantineFiles.status.status
-                iscontext: true
+          root: Core.quarantineFiles
+          accessor: actionIds
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -527,10 +515,10 @@ tasks:
       version: -1
       name: Get file quarantine status
       description: Retrieves the quarantine status for a selected file.
-      script: 'Builtin|||getFileQuarantineStatus'
+      script: '|||core-get-quarantine-status'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "19"
@@ -615,7 +603,7 @@ tasks:
           left:
             value:
               complex:
-                root: Core.QuarantineFiles.status
+                root: Core.quarantineFiles.status
                 accessor: status
             iscontext: true
           right:
@@ -646,15 +634,15 @@ tasks:
       version: -1
       name: File quarantine
       description: Quarantines a file on selected endpoints. You can select up to 1000 endpoints.
-      script: 'Builtin|||quarantineFile'
+      script: '|||core-quarantine-files'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "15"
     scriptarguments:
-      endpoint_ids:
+      endpoint_id_list:
         complex:
           root: inputs.EndpointID
       file_hash:
@@ -676,8 +664,6 @@ tasks:
         simple: "20"
       timeout_in_seconds:
         simple: "120"
-      verify_quarantine:
-        simple: "true"
     separatecontext: false
     continueonerror: true
     continueonerrortype: ""
@@ -942,7 +928,9 @@ outputs:
 tests:
 - No tests (auto formatted)
 fromversion: 6.6.0
+toversion: 8.15.0
 marketplaces:
+- marketplacev2
 - platform
 supportedModules:
 - cloud_runtime_security

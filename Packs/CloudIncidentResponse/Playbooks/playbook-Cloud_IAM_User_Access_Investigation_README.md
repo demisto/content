@@ -27,9 +27,9 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* closeInvestigation
-* getRawAlerts
 * setParentIncidentFields
+* core-get-cloud-original-alerts
+* closeInvestigation
 
 ## Playbook Inputs
 

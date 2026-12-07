@@ -27,8 +27,8 @@ This playbook does not use any scripts.
 
 ### Commands
 
-* addFileToBlocklist
 * setParentIncidentContext
+* core-blocklist-files
 
 ## Playbook Inputs
 

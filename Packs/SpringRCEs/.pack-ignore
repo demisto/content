@@ -1,5 +1,8 @@
 [file:playbook-Spring_Core_and_Cloud_Function_SpEL_RCEs.yml]
 ignore=GR107
 
-[file:playbook-Spring_Core_and_Cloud_Function_SpEL_RCEs_builtins.yml]
+[file:playbook-Spring_Core_and_Cloud_Function_SpEL_RCEs_8_16.yml]
+ignore=GR107
+
+[file:playbook-Spring_Core_and_Cloud_Function_SpEL_RCEs_8_16_legacy.yml]
 ignore=GR107

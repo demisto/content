@@ -1,7 +1,7 @@
 ## Containment Plan - Quarantine File
 
 This playbook is a sub-playbook within the containment plan playbook.
-The playbook quarantines files using Cortex built-in commands.
+The playbook quarantines files using core commands.
 
 ## Dependencies
 
@@ -21,8 +21,8 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* getFileQuarantineStatus
-* quarantineFile
+* core-get-quarantine-status
+* core-quarantine-files
 * setParentIncidentContext
 
 ## Playbook Inputs

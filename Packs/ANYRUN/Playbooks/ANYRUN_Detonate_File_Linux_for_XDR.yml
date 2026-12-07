@@ -1,6 +1,7 @@
 id: ANYRUN Detonate File Linux for XDR
 version: -1
 fromversion: 6.0.0
+toversion: 8.15.0
 name: ANYRUN Detonate File Linux for XDR
 description: Submits a file retrieved from a Cortex XDR endpoint to the ANY.RUN Cloud Sandbox for dynamic analysis in a Linux environment and automates malware detonation and behavior observation on Linux OS.
 starttaskid: "0"
@@ -507,7 +508,7 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "14"
+      - "38"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -549,16 +550,16 @@ tasks:
       id: cc61dc69-ce9f-4b80-8528-a418508ceba1
       version: -1
       name: '[XDR] Retrieve file from endpoint'
-      description: Starts a Cortex file retrieval action for the requested
-        Linux file path. The task uses built-in polling and returns the retrieved archive
-        to the War Room as a file entry, so separate action status and file details tasks are not required.
-      script: Builtin|||retrieveFiles
+      description: Starts a Cortex Core IR file retrieval action for the requested
+        Linux file path. The task uses built-in polling arguments, so a separate core-action-status-get
+        task is not required.
+      script: '|||core-retrieve-files'
       type: regular
       iscommand: true
-      brand: Builtin
+      brand: ""
     nexttasks:
       '#none#':
-      - "26"
+      - "15"
     scriptarguments:
       endpoint_ids:
         simple: ${inputs.endpoint_id}
@@ -575,6 +576,41 @@ tasks:
         "position": {
           "x": 275,
           "y": 1470
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 1
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "15":
+    id: "15"
+    taskid: 34529cc7-27a4-48be-89a4-ab07a8568ccd
+    type: regular
+    task:
+      id: 34529cc7-27a4-48be-89a4-ab07a8568ccd
+      version: -1
+      name: '[XDR] Get retrieved file details'
+      description: Creates a War Room file entry for the archive retrieved from Cortex XDR, using the action ID returned by core-retrieve-files.
+      script: '|||core-retrieve-file-details'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "26"
+    scriptarguments:
+      action_id:
+        simple: ${Core.RetrievedFiles.action_id}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 1655
         }
       }
     note: false
@@ -827,10 +863,10 @@ tasks:
       version: -1
       name: '[XDR] Add ANY.RUN IOCs to XDR IOC rules'
       description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined, disregard any other provided arguments, as the ioc_object takes precedence. Validates the indicator parameters when ioc_object is used. If `vendor_name`, `vendor_reputation`, and `vendor_reliability` are used, only a single vendor is supported. For multiple vendors, utilize an `ioc_object` in JSON format. Adding a rule with the same indicator, but with different parameters, will update the existing rule.
-      script: Builtin|||addIOCRule
+      script: Cortex Core - IR|||core-add-indicator-rule
       type: regular
       iscommand: true
-      brand: Builtin
+      brand: Cortex Core - IR
     nexttasks:
       '#none#':
       - "5"
@@ -864,7 +900,7 @@ tasks:
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
       description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling
-        addIOCRule.
+        core-add-indicator-rule.
       type: condition
       iscommand: false
       brand: ""
@@ -872,7 +908,7 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "22"
+      - "39"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -1023,6 +1059,80 @@ tasks:
         "position": {
           "x": 705,
           "y": 2580
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 1
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "38":
+    id: "38"
+    taskid: 289ed81a-2210-425e-8d6f-1158ffab281c
+    type: condition
+    task:
+      id: 289ed81a-2210-425e-8d6f-1158ffab281c
+      version: -1
+      name: Is Cortex Core - IR available?
+      description: Returns yes if Cortex Core - IR is available. Otherwise, returns no.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "5"
+      "yes":
+      - "14"
+    scriptarguments:
+      brandname:
+        simple: Cortex Core - IR
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 162.5,
+          "y": 1285
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 1
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "39":
+    id: "39"
+    taskid: d2097d35-ff7c-403b-8875-f073c8829a34
+    type: condition
+    task:
+      id: d2097d35-ff7c-403b-8875-f073c8829a34
+      version: -1
+      name: Is Cortex Core - IR available?
+      description: Returns yes if Cortex Core - IR is available. Otherwise, returns no.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "5"
+      "yes":
+      - "22"
+    scriptarguments:
+      brandname:
+        simple: Cortex Core - IR
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 827.5,
+          "y": 4060
         }
       }
     note: false
@@ -1244,6 +1354,7 @@ quiet: true
 adopted: true
 marketplaces:
 - platform
+- marketplacev2
 supportedModules:
 - edr
 - xsiam

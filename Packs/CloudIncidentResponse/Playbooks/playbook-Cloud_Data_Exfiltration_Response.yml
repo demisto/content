@@ -443,10 +443,10 @@ tasks:
       version: -1
       name: IP prevalence check
       description: Get the prevalence of an IP, identified by ip_address.
-      script: 'Builtin|||getIPAnalyticsPrevalence'
+      script: '|||core-get-IP-analytics-prevalence'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "78"
@@ -792,18 +792,20 @@ tasks:
       version: -1
       name: Get cloud extra data
       description: Returns information about each alert ID.
-      script: 'Builtin|||getRawAlerts'
+      script: '|||core-get-cloud-original-alerts'
       type: regular
       iscommand: true
-      brand: "Builtin"
+      brand: ""
     nexttasks:
       '#none#':
       - "28"
     scriptarguments:
-      issue_ids:
+      alert_ids:
         complex:
           root: alert
           accessor: id
+      filter_alert_fields:
+        simple: "false"
       ignore-outputs:
         simple: "false"
     separatecontext: false
@@ -1426,8 +1428,10 @@ inputs:
 outputs: []
 tests:
 - No tests (auto formatted)
-marketplaces:
+marketplaces: 
+- marketplacev2
 - platform
 fromversion: 6.8.0
+toversion: 8.15.0
 supportedModules:
 - xsiam

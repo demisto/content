@@ -1,5 +1,8 @@
 [file:playbook-CVE-2022-41040_&_CVE-2022-41082_-_ProxyNotShell.yml]
 ignore=GR107
 
-[file:playbook-CVE-2022-41040_&_CVE-2022-41082_-_ProxyNotShell_builtins.yml]
+[file:playbook-CVE-2022-41040_&_CVE-2022-41082_-_ProxyNotShell_8_16.yml]
+ignore=GR107
+
+[file:playbook-CVE-2022-41040_&_CVE-2022-41082_-_ProxyNotShell_8_16_legacy.yml]
 ignore=GR107

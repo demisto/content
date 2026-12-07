@@ -1,6 +1,7 @@
 id: ANYRUN Detonate URL Linux for XDR
 version: -1
 fromversion: 6.0.0
+toversion: 8.15.0
 name: ANYRUN Detonate URL Linux for XDR
 description: Submits a URL from a Cortex XDR issue to the ANY.RUN Cloud Sandbox for dynamic analysis in a Linux environment and automates malware detonation and behavior observation on Linux OS.
 starttaskid: "0"
@@ -538,10 +539,10 @@ tasks:
       version: -1
       name: '[XDR] Add ANY.RUN IOCs to XDR IOC rules'
       description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined, disregard any other provided arguments, as the ioc_object takes precedence. Validates the indicator parameters when ioc_object is used. If `vendor_name`, `vendor_reputation`, and `vendor_reliability` are used, only a single vendor is supported. For multiple vendors, utilize an `ioc_object` in JSON format. Adding a rule with the same indicator, but with different parameters, will update the existing rule.
-      script: Builtin|||addIOCRule
+      script: Cortex Core - IR|||core-add-indicator-rule
       type: regular
       iscommand: true
-      brand: Builtin
+      brand: Cortex Core - IR
     nexttasks:
       '#none#':
       - "5"
@@ -583,7 +584,7 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "13"
+      - "15"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -609,6 +610,43 @@ tasks:
         "position": {
           "x": 387.5,
           "y": 2025
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 1
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "15":
+    id: "15"
+    taskid: dae25d70-2c13-479c-8e12-06a2a2357ebf
+    type: condition
+    task:
+      id: dae25d70-2c13-479c-8e12-06a2a2357ebf
+      version: -1
+      name: Is Cortex Core - IR available?
+      description: Returns yes if Cortex Core - IR is available. Otherwise, returns no.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "5"
+      "yes":
+      - "13"
+    scriptarguments:
+      brandname:
+        simple: Cortex Core - IR
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 500,
+          "y": 2210
         }
       }
     note: false
@@ -780,6 +818,7 @@ quiet: true
 adopted: true
 marketplaces:
 - platform
+- marketplacev2
 supportedModules:
 - edr
 - xsiam
