@@ -242,7 +242,7 @@ script:
       type: Unknown
   - description: Test the instance configuration when using OAuth authorization.
     name: servicenow-cmdb-oauth-test
-  dockerimage: demisto/auth-utils:1.0.0.13804971
+  dockerimage: demisto/auth-utils:1.0.0.14665672
   runonce: false
   script: '-'
   subtype: python3

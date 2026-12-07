@@ -197,7 +197,7 @@ script:
       required: false
       isArray: false
       defaultValue: ''
-  dockerimage: demisto/auth-utils:1.0.0.13804971
+  dockerimage: demisto/auth-utils:1.0.0.14665672
   isfetchevents: true
   runonce: false
   script: '-'
