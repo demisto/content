@@ -7,7 +7,12 @@
 		"RF Data Leakage on Code Repo Playbook Alert",
 		"RF Facility Risk Playbook Alert",
 		"RF Third-Party Cyber Playbook Alert",
-		"RF Playbook Alert"
+		"RF Playbook Alert",
+		"RF Code Repository",
+		"RF Dark Web Brand",
+		"RF Identity Exposure",
+		"RF Malicious Sites",
+		"RF Social Media Impersonation"
 	],
 	"caseInsensitive": true,
 	"cliName": "rfmarkdown",
