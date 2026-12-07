@@ -28,7 +28,7 @@ To obtain a Fastly API token for the collector:
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL | The API base URL. This is a single global endpoint with no regional variants. Default is https://api.fastly.com. | True |
+| Server URL | The API base URL. This is a single global endpoint with no regional variants. Default is <https://api.fastly.com>. | True |
 | API Token | The Fastly API token, sent in the Fastly-Key header. | True |
 | Service ID | The Fastly service ID whose Log Explorer records are collected. | True |
 | Trust any certificate (not secure) | Whether to trust any certificate. This is not secure. | False |
