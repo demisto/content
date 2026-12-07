@@ -85,7 +85,7 @@ script:
   feed: false
   longRunning: false
   commands:
-  - description: 'Returns a list of audit records'
+  - description: 'Returns a list of audit records.'
     name: jira-get-events
     arguments:
     - description: The maximum number of incidents per fetch. Default is 1000.
@@ -102,7 +102,7 @@ script:
     - description: The authorization code received from the OAuth callback.
       name: code
       required: true
-  - description: 'Test the OAuth 2.0 authentication'
+  - description: 'Test the OAuth 2.0 authentication.'
     name: jira-oauth-test
 marketplaces:
 - marketplacev2
@@ -142,8 +142,8 @@ triggers:
   - name: callback_url
     action:
       required: true
-  - name: cloud_id  
-    action:  
-      required: true 
+  - name: cloud_id
+    action:
+      required: true
 tests:
 - No tests (auto formatted)

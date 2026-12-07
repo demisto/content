@@ -8,7 +8,7 @@ This integration was integrated and tested with version 3 of Jira Event Collecto
 | Authentication Method | Select the authentication method: Basic or OAuth 2.0. Default is Basic. | False |
 | User name | The user name for Basic Authentication (e.g., `admin@example.com`) | False |
 | API token | The API token for Basic Authentication | False |
-| Cloud ID | Required for Jira Cloud instances using OAuth 2.0. Find your Cloud ID at https://admin.atlassian.com. Leave empty for On-Prem instances. | False |
+| Cloud ID | Required for Jira Cloud instances using OAuth 2.0. Find your Cloud ID at <https://admin.atlassian.com>. Leave empty for On-Prem instances. | False |
 | Callback URL | The redirect URL for OAuth 2.0 (e.g., `https://localhost/myapp`) | False |
 | Client ID | OAuth 2.0 Client ID | False |
 | Client Secret | OAuth 2.0 Client Secret | False |
@@ -45,7 +45,7 @@ OAuth 2.0 provides more secure authentication with limited scopes, avoiding the 
 **Setup Steps**:
 
 1. **Create OAuth 2.0 App in Jira Cloud**:
-   - Go to https://developer.atlassian.com/console/myapps/
+   - Go to <https://developer.atlassian.com/console/myapps/>
    - Create a new OAuth 2.0 integration app
    - Configure the callback URL (e.g., `https://localhost/myapp`)
    - Add the required scopes
@@ -54,7 +54,7 @@ OAuth 2.0 provides more secure authentication with limited scopes, avoiding the 
 2. **Configure Integration**:
    - Set **Authentication Method** to `OAuth 2.0`
    - Set **Server URL** to `https://api.atlassian.com/ex/jira`
-   - Enter your **Cloud ID** (find at https://admin.atlassian.com)
+   - Enter your **Cloud ID** (find at <https://admin.atlassian.com>)
    - Enter the **Callback URL** (same as configured in OAuth app)
    - Enter **Client ID** and **Client Secret**
 
@@ -137,7 +137,7 @@ There is no context output for this command.
 >### Authorization Instructions
 >
 >1. Click on the following link to authorize:
->https://auth.atlassian.com/authorize?...
+><https://auth.atlassian.com/authorize>?...
 >
 >2. After authorizing, you will be redirected to the callback URL
 >3. Copy the authorization code from the 'code' parameter in the URL
