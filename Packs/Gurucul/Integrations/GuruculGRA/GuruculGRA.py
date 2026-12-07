@@ -18,7 +18,6 @@ urllib3.disable_warnings()
 
 MAX_INCIDENTS_TO_FETCH = 25
 API_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
-SEARCH_EVENTS_API_MAX = 100
 SEARCH_EVENTS_DEFAULT_MAX = 25
 SEARCH_EVENTS_DEFAULT_LIMIT = 500
 SEARCH_EVENTS_URL = "/v1/searchBigDataEvents"
@@ -284,15 +283,6 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
     page_size = arg_to_int(args.get("max"), "max") or SEARCH_EVENTS_DEFAULT_MAX
     limit = arg_to_int(args.get("limit"), "limit") or SEARCH_EVENTS_DEFAULT_LIMIT
     include_raw = argToBoolean(args.get("include_raw", False))
-
-    if page < 1:
-        raise ValueError('"page" must be >= 1')
-    if page_size < 1:
-        raise ValueError('"max" must be >= 1')
-    if page_size > SEARCH_EVENTS_API_MAX:
-        page_size = SEARCH_EVENTS_API_MAX
-    if limit < 1:
-        raise ValueError('"limit" must be >= 1')
 
     events: list[dict[str, Any]] = []
     current_page = page
