@@ -45,11 +45,11 @@ run it on the incident.
    that the playbook could make first.
 
    Steps 3 and 4 write only over `detected`, compared in any letter case. An issue whose **GIB ASM
-   Status** is under review, solved, ignored or a false positive is already being worked or decided
-   in ASM: it skips both, whatever its asset and severity, and goes on to step 5 with its ASM status
-   unchanged. That covers an instance whose **Close the incident when the issue is** selection
-   leaves those statuses out, so that their issues open incidents, and an analyst who runs the
-   playbook on an incident whose issue has moved on in ASM, once a fetch has brought that status
+   Status** is under review, solved, ignored or a false positive is already being worked on or
+   decided in ASM: it skips both, whatever its asset and severity, and goes on to step 5 with its
+   ASM status unchanged. That covers an instance whose **Close the incident when the issue is**
+   selection leaves those statuses out, so that their issues open incidents, and an analyst who runs
+   the playbook on an incident whose issue has moved on in ASM, once a fetch has brought that status
    into the incident.
 5. Writes the incident ID back to ASM as the comment `Tracked in Cortex incident #ID`
    (`Tracked in Cortex alert #ID` on Cortex XSIAM and Cortex Platform), for two-way

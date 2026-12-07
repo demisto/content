@@ -1,5 +1,5 @@
 Renders the Group-IB ASM security score (0 to 10, the lower the worse), its trend and when ASM
-gave it as a Markdown text widget: one company as a large figure, several companies as a table
+gave it, as a Markdown text widget: one company as a large figure, several companies as a table
 with the worst score first.
 
 The score comes from the ASM dashboard-scores endpoint (`gibasm-get-dashboard-scores`), so it

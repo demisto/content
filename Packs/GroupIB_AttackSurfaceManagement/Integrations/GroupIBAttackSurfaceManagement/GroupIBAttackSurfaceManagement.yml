@@ -578,7 +578,7 @@ script:
       - deleted
     - name: client_id
       description: The ASM client whose companies are listed.
-    description: List ASM companies visible to the current API key. The context holds the full API record.
+    description: Lists ASM companies visible to the current API key. The context holds the full API record.
     outputs:
     - contextPath: GIBASM.Company.id
       description: The company ID.
@@ -618,7 +618,7 @@ script:
     - name: company_id
       required: true
       description: The Group-IB ASM company ID.
-    description: Get a single ASM company by its ID.
+    description: Gets a single ASM company by its ID.
     outputs:
     - contextPath: GIBASM.Company.id
       description: The company ID.
@@ -664,7 +664,7 @@ script:
     - name: date_to
       required: true
       description: The end date (YYYY-MM-DD). An ISO 8601 timestamp counts as its UTC day.
-    description: Return the action log of one ASM company in the given window.
+    description: Returns the action log of one ASM company in the given window.
     outputs:
     - contextPath: GIBASM.CompanyLog.companyId
       description: The company the entry belongs to.
@@ -686,7 +686,7 @@ script:
       type: unknown
   - name: gibasm-list-partners
     arguments: []
-    description: List all ASM partners visible to the current API key.
+    description: Lists all ASM partners visible to the current API key.
     outputs:
     - contextPath: GIBASM.Partner.id
       description: The partner ID.
@@ -711,7 +711,7 @@ script:
       type: string
   - name: gibasm-list-clients
     arguments: []
-    description: List ASM clients visible to the current API key. A client is the purchasing entity a company belongs to; a partner account sees its clients.
+    description: Lists ASM clients visible to the current API key. A client is the purchasing entity a company belongs to; a partner account sees its clients.
     outputs:
     - contextPath: GIBASM.Client.id
       description: The client ID.
@@ -736,7 +736,7 @@ script:
     - name: client_id
       required: true
       description: The ASM client ID.
-    description: Get a single ASM client by ID.
+    description: Gets a single ASM client by ID.
     outputs:
     - contextPath: GIBASM.Client.id
       description: The client ID.
@@ -780,7 +780,7 @@ script:
       - "false"
       description: |-
         Whether the license impact is acknowledged. Creating a client affects license quota on the Group-IB ASM account. Set this to `true` explicitly to confirm the operation.
-    description: Create a new ASM client under a partner. **Affects license quota.** Requires `acknowledge_license_impact=true`. An account without a partner cannot create clients.
+    description: Creates a new ASM client under a partner. **Affects license quota.** Requires `acknowledge_license_impact=true`. An account without a partner cannot create clients.
     outputs:
     - contextPath: GIBASM.Client.id
       description: The ID of the created client, taken from `clientId` of the API's `result`; empty when the answer has none.
@@ -836,7 +836,7 @@ script:
       - "false"
       description: |-
         Whether the license impact is acknowledged. Creating a company affects license quota. Set this to `true` explicitly to confirm.
-    description: Create a new ASM company under a client. **Affects license quota.** Requires `acknowledge_license_impact=true`.
+    description: Creates a new ASM company under a client. **Affects license quota.** Requires `acknowledge_license_impact=true`.
     outputs:
     - contextPath: GIBASM.Company.id
       description: The ID of the created company.
@@ -869,7 +869,7 @@ script:
       - "true"
       - "false"
       description: Whether the license impact is acknowledged. Creating companies affects license quota. Set this to `true` explicitly to confirm.
-    description: Create several ASM companies in one request. **Affects license quota.** Requires `acknowledge_license_impact=true`. Companies the API refused are listed separately; the others are created.
+    description: Creates several ASM companies in one request. **Affects license quota.** Requires `acknowledge_license_impact=true`. Companies the API refused are listed separately; the others are created.
     outputs:
     - contextPath: GIBASM.CompanyBulkCreate.status
       description: The API acknowledgment status.
@@ -937,7 +937,7 @@ script:
       - "true"
       - "false"
       description: Whether the license impact is acknowledged. Updating a company can change what the license counts. Set this to `true` explicitly to confirm.
-    description: Update an existing ASM company. **Affects license quota.** Requires `acknowledge_license_impact=true`. At least one field besides the ID is required.
+    description: Updates an existing ASM company. **Affects license quota.** Requires `acknowledge_license_impact=true`. At least one field besides the ID is required.
     outputs:
     - contextPath: GIBASM.Company.id
       description: The updated company ID.
@@ -952,7 +952,7 @@ script:
       description: The start date (YYYY-MM-DD). An ISO 8601 timestamp counts as its UTC day.
     - name: date_to
       description: The end date (YYYY-MM-DD). An ISO 8601 timestamp counts as its UTC day. Without it, ASM ends the window today.
-    description: Return the portal sessions and actions of the API user in the given window. Sign-ins, sign-outs and portal actions such as creating a report are logged; API calls are not.
+    description: Returns the portal sessions and actions of the API user in the given window. Sign-ins, sign-outs and portal actions such as creating a report are logged; API calls are not.
     outputs:
     - contextPath: GIBASM.UserLog.timestamp
       description: The log entry timestamp.
@@ -1001,7 +1001,7 @@ script:
       - "true"
       - "false"
       description: Whether the license impact is acknowledged. Creating a user affects license quota. Set to `true` to confirm.
-    description: Create a new ASM user. **Affects license quota.** Requires `acknowledge_license_impact=true`.
+    description: Creates a new ASM user. **Affects license quota.** Requires `acknowledge_license_impact=true`.
     compliantpolicies:
     - User Soft Remediation
     outputs:
@@ -1075,7 +1075,7 @@ script:
       description: A comma-separated list of asset discovery sources (`auto, enrich, manual, cloud, integration`).
     - name: asset_status
       description: A comma-separated list of asset statuses (`new, false, confirmed`).
-    description: List ASM issues for one or more companies. All filters map 1:1 to the `/api/v1/issues/updated` request body and run server-side.
+    description: Lists ASM issues for one or more companies. All filters map 1:1 to the `/api/v1/issues/updated` request body and run server-side.
     outputs:
     - contextPath: GIBASM.Issue.id
       description: The issue ID.
@@ -1213,10 +1213,10 @@ script:
       description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Issue.leak_logins
-      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leak_domains
-      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Issue.portal_link
       description: The direct link to the issue in the ASM portal.
@@ -1322,7 +1322,7 @@ script:
     - name: max_pages
       description: The number of pages to read per company before giving up, 1 or greater.
       defaultValue: "5"
-    description: Look up a single ASM issue. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window, page by page from the newest record backward. Same context shape as `gibasm-list-issues`. When the issue is not found, the command writes no context and reports the miss in the War Room; the raw response holds where the search stopped.
+    description: Looks up a single ASM issue. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window, page by page from the newest record backward. Same context shape as `gibasm-list-issues`. When the issue is not found, the command writes no context and reports the miss in the War Room; the raw response holds where the search stopped.
     outputs:
     - contextPath: GIBASM.Issue.id
       description: The issue ID.
@@ -1460,10 +1460,10 @@ script:
       description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Issue.leak_logins
-      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Issue.leak_domains
-      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Issue.portal_link
       description: The direct link to the issue in the ASM portal.
@@ -1542,7 +1542,7 @@ script:
     - name: limit
       description: The maximum number of evidence rows to return, 1 or greater. A single row can be several megabytes.
       defaultValue: "100"
-    description: Fetch the supporting evidence rows for one ASM issue. The row shape depends on the issue type. The rows of a leaked-credential issue are its credentials and follow the instance's `Leaked credential rows` setting, and the WHOIS data of a DNS & Domains issue follows `Mask registrant data`.
+    description: Fetches the supporting evidence rows for one ASM issue. The row shape depends on the issue type. The rows of a leaked-credential issue are its credentials and follow the instance's `Leaked credential rows` setting, and the WHOIS data of a DNS & Domains issue follows `Mask registrant data`.
     outputs:
     - contextPath: GIBASM.IssueEvidence.issue_id
       description: The ASM issue ID.
@@ -1573,7 +1573,7 @@ script:
     - name: limit
       description: The maximum number of evidence rows to return per issue, 1 or greater.
       defaultValue: "100"
-    description: Fetch the supporting evidence rows for several ASM issues in one request. The bulk endpoint serves a fixed set of issue types; an issue it does not serve comes back with `supported` false and ASM's `reason`; fetch its rows with `gibasm-get-issue-evidence`. The rows of a Malware Security issue come without their first-seen and last-seen dates on this route; `gibasm-get-issue-evidence` returns them. Credential rows follow the instance's `Leaked credential rows` setting, and the War Room says how many rows of each issue it withheld; WHOIS data follows `Mask registrant data`.
+    description: Fetches the supporting evidence rows for several ASM issues in one request. The bulk endpoint serves a fixed set of issue types; an issue it does not serve comes back with `supported` false and ASM's `reason`; fetch its rows with `gibasm-get-issue-evidence`. The rows of a Malware Security issue come without their first-seen and last-seen dates on this route; `gibasm-get-issue-evidence` returns them. Credential rows follow the instance's `Leaked credential rows` setting, and the War Room says how many rows of each issue it withheld; WHOIS data follows `Mask registrant data`.
     outputs:
     - contextPath: GIBASM.IssueEvidence.issue_id
       description: The ASM issue ID.
@@ -1615,7 +1615,7 @@ script:
       - ignored
       - false positive
       description: The new status, in the lowercase form the filters use; the case does not matter. As the ASM user manual documents it, `ignored` also cancels later checks relating to that asset, not only the check behind this issue.
-    description: Change the status of one or more ASM issues. Each issue goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no issue took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The feed does not re-emit a changed issue; the next full re-walk picks the change up.
+    description: Changes the status of one or more ASM issues. Each issue goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no issue took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The feed does not re-emit a changed issue; the next full re-walk picks the change up.
     outputs:
     - contextPath: GIBASM.IssueStatusChange.id
       description: The ID of the issue the row is for.
@@ -1641,7 +1641,7 @@ script:
     - name: body
       required: true
       description: The comment body.
-    description: Add a free-text comment to an ASM issue. Use it to write the Cortex incident ID back to ASM for two-way traceability. The comment is visible in the portal only; the API cannot read, edit or delete it.
+    description: Adds a free-text comment to an ASM issue. Use it to write the Cortex incident ID back to ASM for two-way traceability. The comment is visible in the portal only; the API cannot read, edit or delete it.
     outputs:
     - contextPath: GIBASM.IssueComment.issue_id
       description: The ASM issue ID the comment was posted to.
@@ -1672,7 +1672,7 @@ script:
     - name: max_pages
       description: The number of pages to read per company before giving up, 1 or greater.
       defaultValue: "5"
-    description: Return the IPs, domains and certificates named on an ASM issue's attribution path, for a playbook to look up in the SOC's asset inventory. No reputation is asserted - these are the organization's own assets. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window. When the path names no identifier, the War Room shows `Issue ISSUE_ID names no identifiers on its attribution path.` and the context holds `found` true with empty lists; an issue the search did not find has `found` false and empty lists.
+    description: Returns the IPs, domains and certificates named on an ASM issue's attribution path, for a playbook to look up in the SOC's asset inventory. No reputation is asserted - these are the organization's own assets. The API has no endpoint that reads one issue by its ID, so the issue is searched for inside the requested window. When the path names no identifier, the War Room shows `Issue ISSUE_ID names no identifiers on its attribution path.` and the context holds `found` true with empty lists; an issue the search did not find has `found` false and empty lists.
     outputs:
     - contextPath: GIBASM.IssueIOC.issue_id
       description: The ASM issue ID.
@@ -1711,7 +1711,7 @@ script:
       description: A comma-separated list of discovery sources (`auto, enrich, manual, cloud, integration`).
     - name: has_issues
       description: A comma-separated list of asset health values (`crit, high, medium, low, clean`); `clean` selects assets without findings.
-    description: List ASM assets for one or more companies with optional type, status, discovery and health filters.
+    description: Lists ASM assets for one or more companies with optional type, status, discovery and health filters.
     outputs:
     - contextPath: GIBASM.Asset.id
       description: The asset ID.
@@ -1943,7 +1943,7 @@ script:
     - name: company_id
       required: true
       description: The Group-IB ASM company ID.
-    description: Return the configured attack-surface scope of a company - the confirmed and excluded domains and IPs.
+    description: Returns the configured attack-surface scope of a company - the confirmed and excluded domains and IPs.
     outputs:
     - contextPath: GIBASM.CompanyScope.company_id
       description: The company ID.
@@ -1998,7 +1998,7 @@ script:
       description: The asset's value, a domain or an IP address, as `GIBASM.Asset.asset` gives it. Needed with `use_company_lists`.
     - name: asset_type
       description: The asset's type, as `GIBASM.Asset.type` gives it. Needed with `use_company_lists`; only `domain` and `ip` can go through the lists.
-    description: Change the status of one or more ASM assets. Each asset goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no asset took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The ASM license counts a domain or an IP address in status `new` or `confirmed`, and a company whose `use_only_confirmed_assets` is on counts only its confirmed assets, as Group-IB documents it. Setting `confirmed` therefore brings an excluded asset into the count in any company, and a `new` one in such a company; setting `new` brings an excluded asset into the count in a company that counts new assets. The command cannot read the asset's status or the company's setting first. A refusal that reads "You don't have an access to this asset" names the company's lists as the other way to the status; `use_company_lists` takes it for one domain or IP address asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to set `new` or `confirmed`; `false`, which excludes the asset, needs none.
+    description: Changes the status of one or more ASM assets. Each asset goes to ASM in a request of its own, spaced by **Delay between API requests (seconds)**, and has a row of its own in the result, written, refused or failed; when no asset took the status, the rows come back as a warning entry, so the command does not fail and a playbook reads each `outcome`. The ASM license counts a domain or an IP address in status `new` or `confirmed`, and a company whose `use_only_confirmed_assets` is on counts only its confirmed assets, as Group-IB documents it. Setting `confirmed` therefore brings an excluded asset into the count in any company, and a `new` one in such a company; setting `new` brings an excluded asset into the count in a company that counts new assets. The command cannot read the asset's status or the company's setting first. A refusal that reads "You don't have an access to this asset" names the company's lists as the other way to the status; `use_company_lists` takes it for one domain or IP address asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to set `new` or `confirmed`; `false`, which excludes the asset, needs none.
     outputs:
     - contextPath: GIBASM.AssetStatusChange.id
       description: The ID of the asset the row is for.
@@ -2033,7 +2033,7 @@ script:
       - "false"
       description: |-
         Whether the license impact is acknowledged. Set to `true` when `confirmed_domain` or `confirmed_ip` names an entry: a confirmed domain or IP becomes a permanent ASM asset that counts toward the license. Not needed to add excluded entries only.
-    description: Add domains and IPs to a Group-IB ASM company's confirmed or excluded list. A domain or IP that has no domain or IP address asset in ASM becomes a permanent one with the discovery source `manual`; one that has such an asset keeps it, and the list sets that asset's status, as Group-IB documents it. `gibasm-remove-assets` takes an entry off the list but deletes no asset. A confirmed domain or IP counts toward the ASM license, as a new one does unless the company counts only its confirmed assets; an excluded one does not. **Affects license quota.** Requires `acknowledge_license_impact=true` to confirm a domain or IP. Never add a look-alike domain to either list; ASM holds it as a look-alike domain, not as a domain asset, so the list creates a second, permanent asset of someone else's domain and leaves the look-alike domain as it is.
+    description: Adds domains and IPs to a Group-IB ASM company's confirmed or excluded list. A domain or IP that has no domain or IP address asset in ASM becomes a permanent one with the discovery source `manual`; one that has such an asset keeps it, and the list sets that asset's status, as Group-IB documents it. `gibasm-remove-assets` takes an entry off the list but deletes no asset. A confirmed domain or IP counts toward the ASM license, as a new one does unless the company counts only its confirmed assets; an excluded one does not. **Affects license quota.** Requires `acknowledge_license_impact=true` to confirm a domain or IP. Never add a look-alike domain to either list; ASM holds it as a look-alike domain, not as a domain asset, so the list creates a second, permanent asset of someone else's domain and leaves the look-alike domain as it is.
     outputs:
     - contextPath: GIBASM.AssetMutation.company_id
       description: The company ID the mutation applied to.
@@ -2065,7 +2065,7 @@ script:
       - "false"
       description: |-
         Whether the license impact is acknowledged. Set to `true` when `excluded_domain` or `excluded_ip` names an entry: an excluded domain or IP taken off its list goes from status `false` back to `new`, which counts toward the license unless the company counts only its confirmed assets. Not needed to remove confirmed entries only, which adds nothing the license counts.
-    description: Remove domains and IPs from a Group-IB ASM company's confirmed or excluded list. The asset stays in ASM in status `new`, which the license counts unless the company counts only its confirmed assets; ASM has no endpoint that deletes an asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to take a domain or IP off the excluded list.
+    description: Removes domains and IPs from a Group-IB ASM company's confirmed or excluded list. The asset stays in ASM in status `new`, which the license counts unless the company counts only its confirmed assets; ASM has no endpoint that deletes an asset. **Affects license quota.** Requires `acknowledge_license_impact=true` to take a domain or IP off the excluded list.
     outputs:
     - contextPath: GIBASM.AssetMutation.company_id
       description: The company ID the mutation applied to.
@@ -2100,7 +2100,7 @@ script:
       - signature
       - redacted
       - omit
-    description: List the leaked-credential issues of one or more companies with their credential rows. The feed serves the same records `gibasm-list-issues` returns for the Leaked Credentials category, with a narrower filter set.
+    description: Lists the leaked-credential issues of one or more companies with their credential rows. The feed serves the same records `gibasm-list-issues` returns for the Leaked Credentials category, with a narrower filter set.
     outputs:
     - contextPath: GIBASM.Leak.id
       description: The leak ID, the ID of the leaked-credential issue.
@@ -2151,10 +2151,10 @@ script:
       description: The date the credential row was observed.
       type: string
     - contextPath: GIBASM.Leak.leak_logins
-      description: The accounts named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
+      description: The accounts named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `redacted` and `omit` disclosure modes.
       type: string
     - contextPath: GIBASM.Leak.leak_domains
-      description: The services named by any credential row, also the rows the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
+      description: The services named by any credential row, including the rows that the instance's `Maximum credential rows per record` setting leaves out of `leaks`. Empty under the `omit` disclosure mode.
       type: string
     - contextPath: GIBASM.Leak.category
       description: The leak category.
@@ -2290,7 +2290,7 @@ script:
       defaultValue: "false"
     - name: timeout
       description: The time this call waits for ASM to answer, in seconds, 1 to 1800. Defaults to the instance's **Dashboard and report timeout (seconds)**. Cortex stops a command at its own timeout, so run the command with an `execution-timeout` above this value.
-    description: Return the ASM security score, its trend, issue counters and per-category scores for a company over a window. Counts are for the window, not the whole attack surface. Scores run from 0 to 10, the lower the worse. Feeds the **GIB ASM Security Score** widget of the pack dashboard.
+    description: Returns the ASM security score, its trend, issue counters and per-category scores for a company over a window. Counts are for the window, not the whole attack surface. Scores run from 0 to 10, the lower the worse. Feeds the **GIB ASM Security Score** widget of the pack dashboard.
     outputs:
     - contextPath: GIBASM.DashboardScore.company_id
       description: The company ID.
@@ -2382,7 +2382,7 @@ script:
     - name: time_budget
       defaultValue: "240"
       description: The number of seconds this run may spend, 60 to 86400. The companies never asked go first, then those whose last request was answered or is still running, then those whose last request failed, each oldest request first, so a company ASM failed for comes after the others in the next run. Once the budget leaves a request less than 30 seconds, each company still to ask is deferred, and the next run asks for that company before the companies this run asked, or, if its last request failed, before those that failed in this run. Cortex stops a command at its own timeout, so run the command with an `execution-timeout` at least a minute above the budget; the refresh playbook passes its ExecutionTimeout input.
-    description: Ask Group-IB ASM for the dashboard scores of several companies within a time budget, asking last for the companies ASM failed for, and keep them for `gibasm-get-dashboard-scores` and the GIB ASM Security Score widget. On Cortex XSOAR, a recurring job that runs the Group-IB ASM - Refresh Security Scores playbook calls it, so the widget shows scores obtained outside the dashboard. Each request, the company list included, is paced by **Delay between API requests (seconds)**.
+    description: Asks Group-IB ASM for the dashboard scores of several companies within a time budget, asking last for the companies ASM failed for, and keeps them for `gibasm-get-dashboard-scores` and the GIB ASM Security Score widget. On Cortex XSOAR, a recurring job that runs the Group-IB ASM - Refresh Security Scores playbook calls it, so the widget shows scores obtained outside the dashboard. Each request, the company list included, is paced by **Delay between API requests (seconds)**.
     outputs:
     - contextPath: GIBASM.DashboardScoreRefresh.company_id
       description: The company ID.
@@ -2406,7 +2406,7 @@ script:
       description: The Group-IB ASM company ID.
     - name: timeout
       description: The time this call waits for ASM to answer, in seconds, 1 to 1800. Defaults to the instance's **Dashboard and report timeout (seconds)**. Cortex stops a command at its own timeout, so run the command with an `execution-timeout` above this value.
-    description: Return the most recent ASM scan report for a company. The context holds the full API record; the declared outputs are a subset.
+    description: Returns the most recent ASM scan report for a company. The context holds the full API record; the declared outputs are a subset.
     outputs:
     - contextPath: GIBASM.Report.score
       description: The overall report score.
@@ -2523,7 +2523,7 @@ script:
       description: The Group-IB ASM company ID.
     - name: timeout
       description: The time this call waits for ASM to answer, in seconds, 1 to 1800. Defaults to the instance's **Dashboard and report timeout (seconds)**. Cortex stops a command at its own timeout, so run the command with an `execution-timeout` above this value.
-    description: Return the list of available ASM reports for a company.
+    description: Returns the list of available ASM reports for a company.
     outputs:
     - contextPath: GIBASM.Report.id
       description: The report ID, to be passed to `gibasm-get-report-by-id`.
@@ -2548,7 +2548,7 @@ script:
       defaultValue: "false"
     - name: timeout
       description: The time this call waits for ASM to answer, in seconds, 1 to 1800. Defaults to the instance's **Dashboard and report timeout (seconds)**. Cortex stops a command at its own timeout, so run the command with an `execution-timeout` above this value.
-    description: Return the full content of an ASM report by ID. The context holds the full API record; the declared outputs are a subset. The War Room shows the summary `gibasm-get-last-report` shows - the report ID, the score, the scan date, the root indicators and the checks by category - not the findings.
+    description: Returns the full content of an ASM report by ID. The context holds the full API record; the declared outputs are a subset. The War Room shows the summary `gibasm-get-last-report` shows - the report ID, the score, the scan date, the root indicators and the checks by category - not the findings.
     outputs:
     - contextPath: GIBASM.Report.score
       description: The overall report score.
@@ -2672,7 +2672,7 @@ script:
     - name: company_id
       description: A comma-separated list of Group-IB ASM company IDs to show. Without it, every company of the last fetch is shown.
       isArray: true
-    description: Show where the instance's fetch stands for each company and collection - the newest feed instant read, the walk in progress with ASM's count, when the company's collection was last read, the incidents that read gave and why it failed - with what the fetch's last look at the pre-processing rule found and, when the last fetch failed as a whole, when and why. The state is the copy the last fetch left, so only an instance that fetches has one. The command adds the company names from ASM and shows the IDs alone when ASM does not list them.
+    description: Shows where the instance's fetch stands for each company and collection - the newest feed instant read, the walk in progress with ASM's count, when the company's collection was last read, the incidents that read gave and why it failed - with what the fetch's last look at the pre-processing rule found and, when the last fetch failed as a whole, when and why. The state is the copy the last fetch left, so only an instance that fetches has one. The command adds the company names from ASM and shows the IDs alone when ASM does not list them.
     outputs:
     - contextPath: GIBASM.FetchState.company_id
       description: The Group-IB ASM company ID.
@@ -2715,7 +2715,7 @@ script:
       type: string
   - name: gibasm-check-preprocessing-rule
     arguments: []
-    description: Check the pack's pre-processing rule `GIB ASM Rule All Types` as the connection test does, as the user who runs the command, and keep the check for the fetch. Under `Pre-processing rule script` `Fill in` it selects `GIBASMIncidentUpdate` in a rule that has no script; under `Report` it fails while the rule has none. Under either it fails while the script runs as Limited User, which does not read incidents that carry roles. A fetch that cannot read the pre-processing rules goes on only after this command has checked the rule under the installed version of the pack. Run it in the War Room on the instance, as a user who may read the Pre-Process Rules settings. On an instance whose rule is not checked (`Off`, one alert per record, or Cortex XSIAM and Cortex Platform) it says so and checks nothing.
+    description: Checks the pack's pre-processing rule `GIB ASM Rule All Types` as the connection test does, as the user who runs the command, and keeps the check for the fetch. Under `Pre-processing rule script` `Fill in` it selects `GIBASMIncidentUpdate` in a rule that has no script; under `Report` it fails while the rule has none. Under either it fails while the script runs as Limited User, which does not read incidents that carry roles. A fetch that cannot read the pre-processing rules goes on only after this command has checked the rule under the installed version of the pack. Run it in the War Room on the instance, as a user who may read the Pre-Process Rules settings. On an instance whose rule is not checked (`Off`, one alert per record, or Cortex XSIAM and Cortex Platform) it says so and checks nothing.
 tests:
 - No tests (auto formatted)
 fromversion: 6.10.0

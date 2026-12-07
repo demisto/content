@@ -393,7 +393,7 @@ tasks:
       id: 4f0f2f11-0008-4a10-9d01-000000000000
       version: -1
       name: Move the ASM issue to under review
-      description: Tells Group-IB ASM the finding is being worked, so a parallel ASM-side reviewer does not duplicate the effort.
+      description: Tells Group-IB ASM the finding is being worked on, so a parallel ASM-side reviewer does not duplicate the effort.
       script: '|||gibasm-change-issue-status'
       type: regular
       iscommand: true
