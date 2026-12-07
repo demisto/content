@@ -9683,7 +9683,9 @@ script:
       description: The type of the resource, which is always compute#operation for Operation resources.
       type: string
   - name: gcp-compute-instance-metadata-set
-    description: "Sets metadata for the specified Compute Engine VM instance. Returns a zone Operation resource describing the asynchronous update. Required permission: compute.instances.setMetadata."
+    description: "Deprecated. Sets metadata for the specified Compute Engine VM instance. Returns a zone Operation resource describing the asynchronous update. Required permission: compute.instances.setMetadata."
+    deprecated: true
+    hidden: true
     arguments:
     - name: project_id
       description: The GCP project ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
@@ -12999,7 +13001,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/googleapi-python3:1.0.0.13053055
+  dockerimage: demisto/googleapi-python3:1.0.0.14846051
 source: 'cooc'
 fromversion: 8.11.0
 supportsquickactions: true
