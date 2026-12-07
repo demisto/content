@@ -115,7 +115,7 @@ script:
     - contextPath: GoogleCloudFunctions.Execution.error
       description: Either a system or user-function generated error. Set if the execution was not successful.
       type: String
-  dockerimage: demisto/google-api-py3:1.0.0.14304551
+  dockerimage: demisto/google-api-py3:1.0.0.14846051
   runonce: false
   script: '-'
   type: python

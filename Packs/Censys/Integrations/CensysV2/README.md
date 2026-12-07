@@ -6,17 +6,20 @@ This integration was integrated and tested with version 2.0 of Censys.
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The URL of the Censys API server. | True |
-| API Token | Personal Access Token from Censys Platform | True |
+| Authentication Type | The authentication type to use. "API Token" uses a Personal Access Token and "OAuth 2.0" uses the Client ID and Client Secret of a Censys service account. | False |
+| Client ID (Required for OAuth 2.0) | The Client ID and Client Secret of the Censys service account. Required when the Authentication Type is "OAuth 2.0". | False |
+| Client Secret (Required for OAuth 2.0) |  | False |
+| API Token | Personal access token from the Censys platform. Required when the Authentication Type is "API Token". | False |
 | Organization ID | The unique identifier for your Censys organization. | True |
 | Trust any certificate (not secure) |  | False |
 | Use system proxy settings |  | False |
-| Determine IP score using Censys Host Reputation data (for Censys Core customers) | Leverages the host.reputation.label data from Censys to score IPs as Malicious, Suspicious or Good. | False |
+| Determine IP score using Censys Host Reputation data (for Censys Core customers) | Leverages the host.reputation.label data from Censys to score IPs as Malicious, Suspicious or Benign. | False |
 | Use Censys Host Enrichment API for ip command | Leverages the Censys Host Enrichment API by default for all IP lookups. | False |
 | Determine IP score using Censys Labels | Leverages the host.labels.value and host.services.labels.value labels provided to all Censys users to score IPs based on customer defined thresholds. | False |
-| IP Malicious labels | Used only when Determine IP score using Censys Labels is set.<br/>Labels to classify IP as Malicious.<br/>Input can be an array or comma-separated values.<br/>Labels that are not listed can be typed in manually. | False |
-| IP Suspicious labels | Used only when Determine IP score using Censys Labels is set.<br/>Labels to classify IP as Suspicious.<br/>Input can be an array or comma-separated values.<br/>Labels that are not listed can be typed in manually. | False |
-| Malicious labels threshold | Determines the minimum number of distinct labels across the host and its services that are classified as malicious for IP. | False |
-| Suspicious labels threshold | Determines the minimum number of distinct labels across the host and its services that are classified as suspicious for IP. | False |
+| IP Malicious labels | Used only when Determine IP score using Censys Labels is set.<br/>Labels to define an IP as malicious.<br/>Labels can be grouped in an array or comma-separated.<br/>Labels that are not listed can be typed in manually. | False |
+| IP Suspicious labels | Used only when Determine IP score using Censys Labels is set.<br/>Labels to define an IP as suspicious.<br/>Labels can be grouped in an array or comma-separated.<br/>Labels that are not listed can be typed in manually. | False |
+| Malicious labels threshold | The minimum number of distinct labels across the host and its services that define an IP as malicious. | False |
+| Suspicious labels threshold | The minimum number of distinct labels across the host and its services that define an IP as suspicious. | False |
 | Source Reliability | Reliability of the source providing the intelligence data. |  |
 
 ## Commands

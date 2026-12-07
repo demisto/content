@@ -11982,6 +11982,23 @@ class CortexPermissionError(CortexError):
     | DO NOT use for: failed authentication/credentials (CortexAuthError). |
     +======================================================================+
 
+    Usage::
+
+        CortexPermissionError(missing_permissions=['CSP', 'Tenant support entitlement'])
+        # "Permission denied. You do not have the required permissions to perform
+        #  this action. Missing: CSP, Tenant support entitlement."
+
+    :type override_message: ``str``
+    :param override_message: Optional custom message that overrides the
+        auto-built one (for backward compatibility). Auto-generated if omitted.
+
+    :type missing_permissions: ``str`` or ``list``
+    :param missing_permissions: Name of the missing permission, or a list of
+        names. When provided, they are listed in the auto-built message
+        (``... Missing: A, B.``) and exposed in ``details``. Like
+        every CortexError, an ``override_message`` is still shown verbatim to
+        non-Agentix callers, while Agentix always gets the auto-built message.
+
     :return: None
     :rtype: ``None``
     """
@@ -11989,6 +12006,21 @@ class CortexPermissionError(CortexError):
     error_code = CortexErrorCode.PERMISSION_ERROR
     retry_guidance = RetryGuidance.NOT_RETRYABLE
     _default_message = "Permission denied. You do not have the required permissions to perform this action."
+
+    def __init__(self, override_message=None, missing_permissions=None, details=None, **kwargs):
+        if isinstance(missing_permissions, (list, tuple, set)):
+            self.missing_permissions = [str(p) for p in missing_permissions]
+        else:
+            self.missing_permissions = [str(missing_permissions)] if missing_permissions else []
+        details = dict(details or {})  # type: dict
+        if self.missing_permissions:
+            details["missing_permissions"] = self.missing_permissions
+        super(CortexPermissionError, self).__init__(override_message, details=details, **kwargs)
+
+    def _base_message(self):
+        if self.missing_permissions:
+            return "{} Missing: {}.".format(self._default_message, ', '.join(self.missing_permissions))
+        return self._default_message
 
 
 class CortexExecutionError(CortexError):
@@ -15857,6 +15889,24 @@ BASE_PICKLE_ALLOWED_CLASSES = {
 }
 
 
+# Functions that are NOT types but are needed for legitimate ML model deserialization.
+_PICKLE_FUNCTION_ALLOWLIST = frozenset({
+    # numpy reconstruction (both old and new module paths)
+    ("numpy._core.multiarray", "_reconstruct"),  # numpy 2.x
+    ("numpy.core.multiarray", "_reconstruct"),  # numpy 1.x
+    ("numpy._core.multiarray", "scalar"),  # numpy 2.x
+    ("numpy.core.multiarray", "scalar"),  # numpy 1.x
+    # pandas internals
+    ("pandas._libs.internals", "_unpickle_block"),
+    ("pandas._libs.arrays", "__pyx_unpickle_NDArrayBacked"),
+    ("pandas.core.indexes.base", "_new_Index"),
+    ("pandas.core.internals.blocks", "new_block"),
+    # codecs and copyreg
+    ("_codecs", "encode"),
+    ("copyreg", "_reconstructor"),
+})
+
+
 class UnsafePickleError(Exception):
     """Raised when a pickle payload contains unsafe opcodes or classes.
 
@@ -15920,13 +15970,31 @@ def _make_restricted_unpickler(allowed_classes, safe_module_prefixes):
 
         def find_class(self, module, name):
             # type: (str, str) -> type
+            # Normalize __builtin__ to builtins (Python 2 protocol 2 compatibility)
+            if module == '__builtin__':
+                module = 'builtins'
+
+            # Gate 1: explicit (module, name) pair in allowlist (unchanged)
             if (module, name) in allowed_classes:
                 return _pickle.Unpickler.find_class(self, module, name)
+
+            # Gate 2: module prefix check
             top_module = module.split(".")[0]
-            if top_module in safe_module_prefixes:
-                return _pickle.Unpickler.find_class(self, module, name)
+            if top_module not in safe_module_prefixes:
+                raise _pickle.UnpicklingError(
+                    "Blocked unauthorized class: '{}.{}'".format(module, name)
+                )
+
+            # Gate 3 (NEW): within allowed modules, allow types and allowlisted functions only
+            obj = _pickle.Unpickler.find_class(self, module, name)
+            if isinstance(obj, type):
+                return obj
+            if (module, name) in _PICKLE_FUNCTION_ALLOWLIST:
+                return obj
             raise _pickle.UnpicklingError(
-                "Blocked unauthorized class: '{}.{}'".format(module, name)
+                "Blocked non-allowlisted callable: '{}.{}' ({})".format(
+                    module, name, type(obj).__name__
+                )
             )
 
     return RestrictedUnpickler
