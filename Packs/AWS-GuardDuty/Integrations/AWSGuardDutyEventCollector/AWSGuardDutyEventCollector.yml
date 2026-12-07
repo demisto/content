@@ -10,7 +10,7 @@ commonfields:
   version: -1
 configuration:
 - display: AWS Default Region
-  additionalinfo: The AWS region for this instance of the integration. For example, us-west-2. When (Fetch from all regions) is selected, this is the region in which the account's enabled regions are discovered.
+  additionalinfo: The AWS region for this instance of the integration. For example, us-west-2. When 'Fetch from all regions' is selected, this is the region in which the account's enabled regions are discovered.
   name: defaultRegion
   required: true
   type: 0
@@ -65,7 +65,7 @@ configuration:
   advanced: true
 - display: PrivateLink service URL.
   name: endpoint_url
-  additionalinfo: Not supported with (Fetch from all regions). To collect from all regions, leave empty and use private DNS for your VPC endpoints, or create one instance per region.
+  additionalinfo: Not supported with 'Fetch from all regions'. To collect from all regions, leave empty and use private DNS for your VPC endpoints, or create one instance per region.
   type: 0
   section: Connect
   advanced: true
@@ -93,7 +93,7 @@ configuration:
   section: Collect
 - display: Number of events to fetch per fetch.
   name: limit
-  additionalinfo: When (Fetch from all regions) is selected, the limit applies per region.
+  additionalinfo: When 'Fetch from all regions' is selected, the limit applies per region.
   type: 0
   defaultvalue: 1000
   required: false
@@ -173,7 +173,7 @@ script:
       name: limit
     description: Manual command used to fetch events and display them.
     name: aws-gd-get-events
-  - description: Re-discovers the regions enabled for the account now, instead of waiting for the daily refresh. Relevant when (Fetch from all regions) is selected.
+  - description: Re-discovers the regions enabled for the account now, instead of waiting for the daily refresh. Relevant when 'Fetch from all regions' is selected.
     name: aws-gd-sync-regions
     arguments: []
   dockerimage: demisto/boto3py3:1.0.0.14606498
