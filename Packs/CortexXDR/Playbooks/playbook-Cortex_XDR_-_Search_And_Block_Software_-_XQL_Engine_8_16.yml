@@ -237,6 +237,7 @@ tasks:
         complex:
           root: inputs.TimeFrame
     separatecontext: false
+    continueonerror: true
     continueonerrortype: ""
     view: |-
       {

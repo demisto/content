@@ -182,6 +182,7 @@ tasks:
                   simple: 'ERROR:'
           accessor: name
     separatecontext: false
+    continueonerror: true
     continueonerrortype: ""
     view: |-
       {

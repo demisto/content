@@ -1181,6 +1181,7 @@ tasks:
         complex:
           root: inputs.XQLTimeRange
     separatecontext: false
+    continueonerror: true
     continueonerrortype: ""
     view: |-
       {
@@ -1221,6 +1222,7 @@ tasks:
         complex:
           root: inputs.XQLTimeRange
     separatecontext: false
+    continueonerror: true
     continueonerrortype: ""
     view: |-
       {

@@ -452,6 +452,7 @@ tasks:
         complex:
           root: inputs.HuntingTimeFrame
     separatecontext: false
+    continueonerror: true
     continueonerrortype: ""
     view: |-
       {
