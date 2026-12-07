@@ -1,0 +1,17 @@
+{
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "My Profile",
+    "description": "Example",
+    "type": "sensitive",
+    "values": [
+        "*.example.com",
+        "*.example.org"
+    ],
+    "values_count": 2,
+    "label_ids": [],
+    "status": "applied",
+    "create_by": "admin@example.com",
+    "create_time": "2026-12-01T10:00:00Z",
+    "modify_by": "admin@example.com",
+    "modify_time": "2026-12-02T10:00:00Z"
+}

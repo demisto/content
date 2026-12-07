@@ -1274,6 +1274,375 @@ script:
     - contextPath: Netskope.URLList.pending
       description: Netskope URL list pending.
       type: Number
+  - arguments:
+    - description: The destination profile ID (UUID). When supplied, returns that single profile and the list arguments are ignored.
+      name: profile_id
+    - auto: PREDEFINED
+      defaultValue: "true"
+      description: Whether to return the profile values in the response body. Used only when profile_id is supplied.
+      name: details
+      predefined:
+      - "true"
+      - "false"
+    - description: Filter expression. Used only when profile_id is not supplied.
+      name: filter
+    - description: Comma-separated field names to return. Used only when profile_id is not supplied.
+      name: fields
+    - auto: PREDEFINED
+      defaultValue: name
+      description: The field to sort by. Used only when profile_id is not supplied.
+      name: sortby
+      predefined:
+      - name
+      - create_time
+      - modify_time
+    - auto: PREDEFINED
+      defaultValue: asc
+      description: The sort direction. Used only when profile_id is not supplied.
+      name: sortorder
+      predefined:
+      - asc
+      - desc
+    - defaultValue: "50"
+      description: 'The maximum number of profiles to return (page size). Maximum value: 100. Used only when profile_id is not supplied.'
+      name: limit
+    - defaultValue: "0"
+      description: The zero-based offset of the first profile to return. Used only when profile_id is not supplied.
+      name: offset
+    description: Get a destination profile by ID, or list destination profiles. Destination profiles are the successor to URL lists.
+    name: netskope-destination-profile-list
+    outputs:
+    - contextPath: Netskope.DestinationProfile.id
+      description: The destination profile ID (UUID).
+      type: String
+    - contextPath: Netskope.DestinationProfile.name
+      description: The destination profile name.
+      type: String
+    - contextPath: Netskope.DestinationProfile.description
+      description: The destination profile description.
+      type: String
+    - contextPath: Netskope.DestinationProfile.type
+      description: The matching type for the profile values (regex, sensitive, or insensitive).
+      type: String
+    - contextPath: Netskope.DestinationProfile.values
+      description: The destination URLs and domains in the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.values_count
+      description: The number of values in the profile.
+      type: Number
+    - contextPath: Netskope.DestinationProfile.label_ids
+      description: The label IDs associated with the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.status
+      description: The deployment status of the profile (pending-create, pending-update, pending-delete, or applied).
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_by
+      description: The user or token that created the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_time
+      description: The profile creation time.
+      type: Date
+    - contextPath: Netskope.DestinationProfile.modify_by
+      description: The user or token that last modified the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.modify_time
+      description: The profile last modification time.
+      type: Date
+  - arguments:
+    - description: 'The profile name. Maximum length: 100 characters.'
+      name: name
+      required: true
+    - auto: PREDEFINED
+      description: The matching type for the profile values.
+      name: type
+      predefined:
+      - regex
+      - sensitive
+      - insensitive
+      required: true
+    - description: 'The profile description. Maximum length: 200 characters.'
+      name: description
+    - description: A comma-separated list of destination URLs or domains (for example, *.example.com).
+      isArray: true
+      name: values
+    - description: A comma-separated list of label IDs to associate with the profile.
+      isArray: true
+      name: label_ids
+    - auto: PREDEFINED
+      defaultValue: "false"
+      description: Whether to create the profile in a pending state.
+      name: interactive
+      predefined:
+      - "true"
+      - "false"
+    - auto: PREDEFINED
+      defaultValue: "true"
+      description: Whether to return the profile values in the response body.
+      name: details
+      predefined:
+      - "true"
+      - "false"
+    description: Create a destination profile.
+    name: netskope-destination-profile-create
+    outputs:
+    - contextPath: Netskope.DestinationProfile.id
+      description: The destination profile ID (UUID).
+      type: String
+    - contextPath: Netskope.DestinationProfile.name
+      description: The destination profile name.
+      type: String
+    - contextPath: Netskope.DestinationProfile.description
+      description: The destination profile description.
+      type: String
+    - contextPath: Netskope.DestinationProfile.type
+      description: The matching type for the profile values (regex, sensitive, or insensitive).
+      type: String
+    - contextPath: Netskope.DestinationProfile.values
+      description: The destination URLs and domains in the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.values_count
+      description: The number of values in the profile.
+      type: Number
+    - contextPath: Netskope.DestinationProfile.label_ids
+      description: The label IDs associated with the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.status
+      description: The deployment status of the profile (pending-create, pending-update, pending-delete, or applied).
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_by
+      description: The user or token that created the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_time
+      description: The profile creation time.
+      type: Date
+    - contextPath: Netskope.DestinationProfile.modify_by
+      description: The user or token that last modified the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.modify_time
+      description: The profile last modification time.
+      type: Date
+  - arguments:
+    - description: The destination profile ID (UUID). Use the netskope-destination-profile-list command to get profile IDs.
+      name: profile_id
+      required: true
+    - description: 'The updated profile name. Maximum length: 100 characters.'
+      name: name
+    - description: 'The updated profile description. Maximum length: 200 characters.'
+      name: description
+    - auto: PREDEFINED
+      description: The matching type for the profile values. Required when values is supplied.
+      name: type
+      predefined:
+      - regex
+      - sensitive
+      - insensitive
+    - description: A comma-separated list of destination URLs or domains. Replaces the existing values.
+      isArray: true
+      name: values
+    - description: A comma-separated list of label IDs to associate with the profile.
+      isArray: true
+      name: label_ids
+    - auto: PREDEFINED
+      defaultValue: "false"
+      description: Whether to leave the change pending instead of applying it immediately.
+      name: interactive
+      predefined:
+      - "true"
+      - "false"
+    - auto: PREDEFINED
+      defaultValue: "true"
+      description: Whether to return the profile values in the response body.
+      name: details
+      predefined:
+      - "true"
+      - "false"
+    description: Update a destination profile. Only the supplied arguments are sent.
+    name: netskope-destination-profile-update
+    outputs:
+    - contextPath: Netskope.DestinationProfile.id
+      description: The destination profile ID (UUID).
+      type: String
+    - contextPath: Netskope.DestinationProfile.name
+      description: The destination profile name.
+      type: String
+    - contextPath: Netskope.DestinationProfile.description
+      description: The destination profile description.
+      type: String
+    - contextPath: Netskope.DestinationProfile.type
+      description: The matching type for the profile values (regex, sensitive, or insensitive).
+      type: String
+    - contextPath: Netskope.DestinationProfile.values
+      description: The destination URLs and domains in the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.values_count
+      description: The number of values in the profile.
+      type: Number
+    - contextPath: Netskope.DestinationProfile.label_ids
+      description: The label IDs associated with the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.status
+      description: The deployment status of the profile (pending-create, pending-update, pending-delete, or applied).
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_by
+      description: The user or token that created the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.create_time
+      description: The profile creation time.
+      type: Date
+    - contextPath: Netskope.DestinationProfile.modify_by
+      description: The user or token that last modified the profile.
+      type: String
+    - contextPath: Netskope.DestinationProfile.modify_time
+      description: The profile last modification time.
+      type: Date
+  - arguments:
+    - description: The destination profile ID (UUID). Use the netskope-destination-profile-list command to get profile IDs.
+      name: profile_id
+      required: true
+    description: Delete a destination profile.
+    name: netskope-destination-profile-delete
+  - arguments:
+    - description: The custom category ID (UUID). When supplied, returns that single category and the list arguments are ignored.
+      name: category_id
+    - auto: PREDEFINED
+      defaultValue: "true"
+      description: Whether to return the category details in the response body. Used only when category_id is supplied.
+      name: details
+      predefined:
+      - "true"
+      - "false"
+    - description: Filter expression. Used only when category_id is not supplied.
+      name: filter
+    - description: The field to sort by. Used only when category_id is not supplied.
+      name: sortby
+    - description: The sort direction. Used only when category_id is not supplied.
+      name: sortorder
+    - description: The zero-based offset of the first category to return. Used only when category_id is not supplied.
+      name: offset
+    - defaultValue: "50"
+      description: The maximum number of categories to return (page size). Used only when category_id is not supplied.
+      name: limit
+    description: Get a custom category by ID, or list custom categories.
+    name: netskope-custom-category-list
+    outputs:
+    - contextPath: Netskope.CustomCategory.id
+      description: The custom category ID (UUID).
+      type: String
+    - contextPath: Netskope.CustomCategory.name
+      description: The custom category name.
+      type: String
+    - contextPath: Netskope.CustomCategory.description
+      description: The custom category description.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_predefined_categories
+      description: The IDs of the predefined categories included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_url_lists
+      description: The IDs of the URL lists included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.excluded_url_lists
+      description: The IDs of the URL lists excluded from the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_destination_profiles
+      description: The IDs of the destination profiles included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.excluded_destination_profiles
+      description: The IDs of the destination profiles excluded from the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.status
+      description: The deployment status of the custom category (pending-create, pending-update, pending-delete, or applied).
+      type: String
+    - contextPath: Netskope.CustomCategory.create_by
+      description: The user or token that created the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.create_time
+      description: The custom category creation time.
+      type: Date
+    - contextPath: Netskope.CustomCategory.modify_by
+      description: The user or token that last modified the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.modify_time
+      description: The custom category last modification time.
+      type: Date
+  - arguments:
+    - description: The custom category ID (UUID). Use the netskope-custom-category-list command to get category IDs.
+      name: category_id
+      required: true
+    - description: 'The updated category name. Must be unique per tenant. Maximum length: 100 characters.'
+      name: name
+    - description: 'The updated category description. Maximum length: 200 characters.'
+      name: description
+    - description: A comma-separated list of predefined category IDs (numeric strings) to include.
+      isArray: true
+      name: included_predefined_categories
+    - description: A comma-separated list of URL list IDs (numeric strings) to include.
+      isArray: true
+      name: included_url_lists
+    - description: A comma-separated list of URL list IDs (numeric strings) to exclude.
+      isArray: true
+      name: excluded_url_lists
+    - description: A comma-separated list of destination profile IDs (UUIDs) to include.
+      isArray: true
+      name: included_destination_profiles
+    - description: A comma-separated list of destination profile IDs (UUIDs) to exclude.
+      isArray: true
+      name: excluded_destination_profiles
+    - auto: PREDEFINED
+      defaultValue: "false"
+      description: Whether to leave the change pending instead of applying it immediately.
+      name: interactive
+      predefined:
+      - "true"
+      - "false"
+    - auto: PREDEFINED
+      defaultValue: "true"
+      description: Whether to return the category details in the response body.
+      name: details
+      predefined:
+      - "true"
+      - "false"
+    description: Update a custom category. Only the supplied arguments are sent. Use this command to re-point a category from URL lists to destination profiles.
+    name: netskope-custom-category-update
+    outputs:
+    - contextPath: Netskope.CustomCategory.id
+      description: The custom category ID (UUID).
+      type: String
+    - contextPath: Netskope.CustomCategory.name
+      description: The custom category name.
+      type: String
+    - contextPath: Netskope.CustomCategory.description
+      description: The custom category description.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_predefined_categories
+      description: The IDs of the predefined categories included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_url_lists
+      description: The IDs of the URL lists included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.excluded_url_lists
+      description: The IDs of the URL lists excluded from the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.included_destination_profiles
+      description: The IDs of the destination profiles included in the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.excluded_destination_profiles
+      description: The IDs of the destination profiles excluded from the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.status
+      description: The deployment status of the custom category (pending-create, pending-update, pending-delete, or applied).
+      type: String
+    - contextPath: Netskope.CustomCategory.create_by
+      description: The user or token that created the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.create_time
+      description: The custom category creation time.
+      type: Date
+    - contextPath: Netskope.CustomCategory.modify_by
+      description: The user or token that last modified the custom category.
+      type: String
+    - contextPath: Netskope.CustomCategory.modify_time
+      description: The custom category last modification time.
+      type: Date
   - arguments: []
     description: Returns the list of fields for an incident type.
     name: get-mapping-fields
