@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, NamedTuple
+from urllib.parse import quote, urlparse
 
 import demistomock as demisto
 import requests
@@ -822,14 +823,35 @@ def fetch_filters(since: str, severities: list[str]) -> list[dict[str, Any]]:
 """ RECORDS """
 
 
+def markdown_link(name: str, url: str) -> str | None:
+    """A Markdown link to an http or https URL, else None, also for a URL that can't be parsed. The name is put on one
+    line with its backslashes, brackets and angle brackets escaped, and parentheses and whitespace in the URL are
+    percent-encoded, so neither can end the link early."""
+    try:
+        scheme = urlparse(url).scheme  # lowercased by urlparse
+    except ValueError:  # for example "http://[", an unclosed IPv6 host
+        return None
+    if scheme not in ("http", "https"):
+        return None
+    label = re.sub(r"([\\\[\]<>])", r"\\\1", " ".join(name.split()))
+    target = re.sub(r"[()\s]", lambda match: quote(match.group()), url)
+    return f"[{label}]({target})"
+
+
 def remediation_markdown(vuln: dict[str, Any]) -> str | None:
-    """The vulnerability's mitigations and references as Markdown, or None when it has neither."""
+    """The vulnerability's mitigations and references as Markdown, or None when it has neither. References are linked
+    only when their URL is http or https (markdown_link); others are left out."""
     mitigations = [as_text(item.get("description")) for item in dict_items(vuln.get("mitigations"))]
-    references = [item for item in dict_items(vuln.get("references")) if as_text(item.get("url"))]
+    links = [
+        markdown_link(as_text(item.get("name")) or url, url)
+        for item in dict_items(vuln.get("references"))
+        if (url := as_text(item.get("url")))
+    ]
+    references = [link for link in links if link]
     lines = [f"- {text}" for text in mitigations if text]
     if references:
         lines += ["", "**References**"] if lines else ["**References**"]
-        lines += [f"- [{as_text(item.get('name')) or item['url']}]({item['url']})" for item in references]
+        lines += [f"- {link}" for link in references]
     return "\n".join(lines) or None
 
 
@@ -1579,8 +1601,7 @@ def cached_series_row(key: str, now: datetime) -> dict[str, Any] | None:
 
 
 def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> GetModifiedRemoteDataResponse:
-    """The mirror IDs (finding_series_uuid) of the series that are new or changed since the last mirroring scan
-    (decision M3-21).
+    """The mirror IDs (finding_series_uuid) of the series that are new or changed since the last mirroring scan.
 
     A series row reaches the API minutes to hours after its last_seen_at, and the API filters series by date only, so
     comparing last_seen_at with lastUpdate would miss late rows. Instead each scan reads the series last seen since

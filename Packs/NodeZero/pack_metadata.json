@@ -14,7 +14,9 @@
         "Attack",
         "Breach Simulation"
     ],
-    "useCases": [],
+    "useCases": [
+        "Vulnerability Management"
+    ],
     "keywords": [
         "NodeZero",
         "Horizon3",

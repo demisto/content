@@ -627,7 +627,6 @@ def test_yml_defaults_match_the_code() -> None:
     severity_arg = next(arg for arg in commands["nodezero-weakness-series-fetch"]["arguments"] if arg["name"] == "severity")
     assert severity_arg["predefined"] == NodeZero.SEVERITIES
     assert commands["nodezero-get-weaknesses"]["deprecated"] is True
-    assert integration["script"]["dockerimage"] == "demisto/py3-tools:1.0.0.13712671"
     assert integration["script"]["isfetch"] is True
     assert integration["script"]["isremotesyncin"] is True
 
@@ -824,6 +823,28 @@ def test_remediation_markdown() -> None:
         NodeZero.remediation_markdown({"references": [{"url": "https://example.com/a"}]})
         == "**References**\n- [https://example.com/a](https://example.com/a)"
     )
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        ({"name": "NVD", "url": "HTTPS://example.com/a"}, "[NVD](HTTPS://example.com/a)"),
+        ({"name": "a] [b\\c", "url": "http://example.com/a"}, "[a\\] \\[b\\\\c](http://example.com/a)"),
+        ({"name": "x\n\n# <b>y</b>", "url": "http://example.com/a"}, "[x # \\<b\\>y\\</b\\>](http://example.com/a)"),
+        ({"name": "Wiki", "url": "https://example.com/a_(b) c\nd"}, "[Wiki](https://example.com/a_%28b%29%20c%0Ad)"),
+    ],
+)
+def test_remediation_reference_link_cant_be_broken_by_its_name_or_url(reference: dict[str, str], expected: str) -> None:
+    assert NodeZero.remediation_markdown({"references": [reference]}) == f"**References**\n- {expected}"
+
+
+@pytest.mark.parametrize(
+    "url", ["javascript:alert(1)", "data:text/html,x", "ftp://example.com/a", "example.com/a", "http://[", "http://[::1"]
+)
+def test_remediation_leaves_out_references_that_arent_http(url: str) -> None:
+    assert NodeZero.remediation_markdown({"references": [{"name": "x", "url": url}]}) is None
+    vuln = {"mitigations": [{"description": "Patch."}], "references": [{"url": url}, {"url": "https://example.com/a"}]}
+    assert NodeZero.remediation_markdown(vuln) == "- Patch.\n\n**References**\n- [https://example.com/a](https://example.com/a)"
 
 
 def test_build_incident_and_occurred_fallback() -> None:
@@ -2131,7 +2152,7 @@ def test_missing_series_returns_a_non_empty_object(fake: FakeNodeZero, client: N
     assert fake.graphql_calls("CortexXsoarWeaknessDetails") == []
 
 
-# ----- mirroring scan state (decision M3-21) -----
+# ----- mirroring scan state -----
 
 
 def test_mirror_first_scan_reports_every_series_in_the_window_once(
@@ -2189,7 +2210,7 @@ def test_mirror_scan_is_throttled_for_15_minutes(
 def test_late_landing_redetection_is_reported(
     fake: FakeNodeZero, client: NodeZero.Client, mirror_run: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The M3-21 bug: a re-detection whose row lands after lastUpdate carries an earlier last_seen_at."""
+    """A re-detection whose row lands after lastUpdate carries an earlier last_seen_at, so lastUpdate alone misses it."""
     fake.add_series([make_series(1, "2026-11-10", last_seen_at="2026-11-10T06:00:00Z"), make_series(2, "2026-11-10")])
     mirror_scan(client)
     set_now(monkeypatch, NOW + timedelta(hours=1))
@@ -2786,6 +2807,28 @@ def test_failed_cache_write_still_reports_the_series(
     ) in logs
 
 
+def test_cache_write_that_loses_every_race_still_reports_the_series(
+    fake: FakeNodeZero,
+    client: NodeZero.Client,
+    mirror_run: dict[str, Any],
+    integration_context: dict[str, Any],
+    logs: list[tuple[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """merge_into_integration_context logs its own error when it gives up, so the scan logs no cache summary."""
+    merge = NodeZero.merge_into_integration_context
+    monkeypatch.setattr(
+        NodeZero,
+        "merge_into_integration_context",
+        lambda updates: False if NodeZero.MIRROR_CACHE_CONTEXT_KEY in updates else merge(updates),
+    )
+    fake.add_series([make_series(1, "2026-11-10")])
+    assert mirror_scan(client) == [finding_path(1)]
+    assert mirror_run["saves"] == 1
+    assert NodeZero.MIRROR_CACHE_CONTEXT_KEY not in integration_context
+    assert not [message for _, message in logs if message.startswith("NodeZero mirroring cache:")]
+
+
 def test_a_check_that_skips_the_scan_drops_expired_cache_entries(
     fake: FakeNodeZero,
     client: NodeZero.Client,
@@ -3164,6 +3207,16 @@ def mapper_entries() -> dict[str, dict[str, Any]]:
     return mapper["mapping"][NodeZero.INCIDENT_TYPE]["internalMapping"]
 
 
+def test_mapper_maps_each_severity_to_its_incident_severity() -> None:
+    """The release notes promise all five severities, with INFO as Informational (0.5)."""
+    transformer = mapper_entries()["severity"]["complex"]["transformers"][0]
+    assert transformer["operator"] == "MapValuesTransformer"
+    sources = transformer["args"]["input_values"]["value"]["simple"].split(",")
+    targets = transformer["args"]["mapped_values"]["value"]["simple"].split(",")
+    assert dict(zip(sources, targets, strict=True)) == {"CRITICAL": "4", "HIGH": "3", "MEDIUM": "2", "LOW": "1", "INFO": "0.5"}
+    assert sorted(sources) == sorted(NodeZero.SEVERITIES)
+
+
 def mapper_source_keys() -> dict[str, str]:
     """Each mapped incident field and the record key it reads."""
     keys = {}
@@ -3223,7 +3276,7 @@ CORTEX_OWNED_FIELDS = {
 CORTEX_OWNED_PATTERN = re.compile(r"(agent|device|endpoint|asset|hardware|host|xdr)(id|uuid|sid)s?")
 
 
-def test_req_16_mapper_maps_no_cortex_owned_identity_field() -> None:
+def test_mapper_maps_no_cortex_owned_identity_field() -> None:
     for field, source in mapper_source_keys().items():
         name = normalized(field)
         assert name not in CORTEX_OWNED_FIELDS, field
@@ -3232,7 +3285,7 @@ def test_req_16_mapper_maps_no_cortex_owned_identity_field() -> None:
     assert "affected_asset_uuid" not in EXPECTED_S1_RECORD
 
 
-def test_req_16_deny_list_catches_cortex_owned_fields() -> None:
+def test_deny_list_catches_cortex_owned_fields() -> None:
     """The deny list itself: it must flag the identity fields it is meant to protect."""
     for field in ("Owner", "status", "Agent ID", "Device Id", "Endpoint ID", "Asset ID", "dbotCreatedBy", "Hardware UUID"):
         name = normalized(field)

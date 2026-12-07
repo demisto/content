@@ -103,7 +103,7 @@ script:
     description: Returns NodeZero weakness series (the account-wide view of each weakness on an asset across pentests, shown in Remediation Hub) that NodeZero found since a given date. Creates no incidents. Unlike fetch, which takes only OPEN and REGRESSED series, it returns every lifecycle status unless the status argument is given.
     arguments:
     - name: since
-      description: 'Return series that NodeZero found on or after this time, for example "7 days" or 2026-01-01. Defaults to 7 days ago.'
+      description: 'Return series that NodeZero found on or after this date (UTC), for example "7 days" or 2026-01-01. Only the date is used, so a time returns the whole day. Defaults to 7 days ago.'
       required: false
     - name: severity
       description: The severities to return. Defaults to the severities selected in the instance settings.

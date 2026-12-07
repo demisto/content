@@ -62,7 +62,7 @@ Each fetch reads the weakness series that NodeZero found since the previous fetc
 | Whether exploitation was proven, and the proof types | NodeZero Weakness Proven, NodeZero Proof Types |
 | Attack paths, downstream impacts | NodeZero Attack Paths Count, NodeZero Impacts Count, NodeZero Critical Impacts Count, NodeZero Downstream Impacts |
 | Context score and its description | NodeZero Context Score, NodeZero Context Score Description |
-| Mitigations and references | NodeZero Remediation |
+| Mitigations and references (only http and https references are linked; others are left out) | NodeZero Remediation |
 | Link to the weakness in NodeZero | NodeZero Portal URL |
 | Affected asset and its type | NodeZero Affected Asset, NodeZero Affected Asset Type |
 | CISA KEV | NodeZero CISA Known Exploited, NodeZero CISA KEV |
@@ -103,6 +103,9 @@ Version 1 created one incident per weakness in each pentest. Version 2 creates o
 - The first version 2 fetch reads the weakness series found in the **First fetch time** window, so weaknesses that already have a version 1 incident get a new series incident.
 - **nodezero-get-weaknesses** is deprecated. Use **nodezero-weakness-series-fetch**, which writes to *NodeZero.WeaknessSeries* instead of *NodeZero.Weakness*.
 - **NodeZero CISA KEV** is replaced by **NodeZero CISA Known Exploited**. Both are filled for now.
+- **Maximum number of incidents per fetch** (version 1: **Maximum number of weaknesses to fetch**) now accepts 1-1000. A larger value saved by version 1 fails the test and the fetch until you change it.
+- The default **Incidents Fetch Interval** is now 30 minutes. If an instance configured with version 1 still shows 10080 minutes (7 days), set it to 30 so new weakness series are fetched promptly.
+- In incidents created by version 2, **NodeZero Operation ID** is the pentest that most recently found the weakness (version 1: the pentest that found that weakness), **Occurred** is when NodeZero first found it (version 1: when the pentest found that weakness), and **Details** holds the vulnerability description (version 1: empty).
 
 ## Commands
 
@@ -122,7 +125,7 @@ Returns NodeZero weakness series (the account-wide view of each weakness on an a
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| since | Return series that NodeZero found on or after this time, for example "7 days" or 2026-01-01. Defaults to 7 days ago. | Optional |
+| since | Return series that NodeZero found on or after this date (UTC), for example "7 days" or 2026-01-01. Only the date is used, so a time returns the whole day. Defaults to 7 days ago. | Optional |
 | severity | The severities to return. Defaults to the severities selected in the instance settings. Possible values are: CRITICAL, HIGH, MEDIUM, LOW, INFO. | Optional |
 | status | The lifecycle statuses to return. Defaults to all. Unlike fetch, which takes only OPEN and REGRESSED series, the command returns every status unless this is given. Possible values are: OPEN, REGRESSED, MITIGATED, NO_LONGER_FOUND. | Optional |
 | limit | The maximum number of series to return (1-1000). Default is 50. | Optional |
