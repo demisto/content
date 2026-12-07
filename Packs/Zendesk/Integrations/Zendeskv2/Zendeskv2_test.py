@@ -1227,6 +1227,24 @@ class TestCommandArgumentHandling:
             accepted as a keyword arg."""
             zendesk_client.zendesk_ticket_attachment_add(filename="custom.txt", **self.REQUIRED_ARGS)
 
+        def test_oauth_authorization_header_is_preserved_during_upload(self, requests_mock, mocker, tmp_path):
+            file_on_disk = tmp_path / "uploaded.txt"
+            file_on_disk.write_bytes(b"payload")
+            mocker.patch.object(
+                demisto,
+                "getFilePath",
+                return_value={"path": str(file_on_disk), "name": "uploaded.txt"},
+            )
+            requests_mock.post(full_url("uploads"), json={"upload": {"token": "tok"}})
+            requests_mock.put(full_url("tickets/10"), json={"ticket": {}})
+            oauth_client = ZendeskClient(BASE_URL, password="oauth-token")
+
+            oauth_client.zendesk_ticket_attachment_add(**self.REQUIRED_ARGS)
+
+            upload_request = requests_mock.request_history[0]
+            assert upload_request.headers["Authorization"] == "Bearer oauth-token"
+            assert upload_request.headers["Content-Type"] == "application/binary"
+
         def test_with_redundant_args(self, zendesk_client, stub_attachment_add):
             zendesk_client.zendesk_ticket_attachment_add(**self.REQUIRED_ARGS, **TestCommandArgumentHandling.EXTRA_REDUNDANT_ARGS)
 
