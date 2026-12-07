@@ -94,7 +94,7 @@ configuration:
   type: 0
   required: false
   section: Collect
-description: Malware information sharing platform and threat sharing.
+description: Malware information and threat sharing platform.
 display: MISP v3
 name: MISP V3
 script:
