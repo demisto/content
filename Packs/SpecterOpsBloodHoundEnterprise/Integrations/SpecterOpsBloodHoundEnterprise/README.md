@@ -151,16 +151,46 @@ Returns BloodHound Enterprise risk details, including the domain grid, or the ra
 | SpecterOpsBloodHoundEnterprise.Impact.ObjectID | String | BloodHound object ID of the principal. |
 | SpecterOpsBloodHoundEnterprise.Impact.PrincipalType | String | BloodHound type used for the lookup. |
 | SpecterOpsBloodHoundEnterprise.Impact.View | String | Requested view, risk or radius. |
-| SpecterOpsBloodHoundEnterprise.Impact.Partial | Boolean | True when paging stopped after retries. |
+| SpecterOpsBloodHoundEnterprise.Impact.Partial | Boolean | True when paging stopped before every row was collected. |
 | SpecterOpsBloodHoundEnterprise.Impact.LastUpdated | String | Entity last seen time. Returned for the risk view. |
 | SpecterOpsBloodHoundEnterprise.Impact.AttackPathCount | Number | Number of direct relationship findings. |
 | SpecterOpsBloodHoundEnterprise.Impact.TierZero | String | Yes or No. |
 | SpecterOpsBloodHoundEnterprise.Impact.Rows | Unknown | Per-domain count grid. Returned for the risk view. |
 | SpecterOpsBloodHoundEnterprise.Impact.Categories | Unknown | Radius target blocks. Returned for the radius view. |
 
-#### Command Example
+#### Command example
 
 ```!bloodhound-principal-impact-get name="alice@example.com" indicator_type="User" view="risk"```
+
+```!bloodhound-principal-impact-get name="alice@example.com" indicator_type="User" view="radius"```
+
+#### Context Example
+
+```json
+{
+    "SpecterOpsBloodHoundEnterprise.Impact": {
+        "Name": "alice@example.com",
+        "ObjectID": "S-1-5-21-1111111111-2222222222-3333333333-1105",
+        "PrincipalType": "User",
+        "View": "risk",
+        "Partial": false,
+        "AttackPathCount": 2,
+        "TierZero": "No"
+    }
+}
+```
+
+#### Human Readable Output
+
+### BloodHound principal impact
+
+| **Name** | **Object ID** | **Principal Type** | **View** | **Partial** | **Attack Path Count** | **Tier Zero** |
+| --- | --- | --- | --- | --- | --- | --- |
+| alice@example.com | S-1-5-21-1111111111-2222222222-3333333333-1105 | User | risk | false | 2 | No |
+
+## Indicator layout
+
+On User, Computer, and Group indicators, use the **Update BHE Risk** and **Pull BHE Radius** actions on the BloodHound Enterprise layout tab to load risk details and outbound control targets. Those actions are not part of instance setup.
 
 <~PLATFORM>
 

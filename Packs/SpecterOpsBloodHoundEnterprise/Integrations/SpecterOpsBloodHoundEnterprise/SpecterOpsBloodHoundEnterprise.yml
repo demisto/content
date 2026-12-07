@@ -175,7 +175,7 @@ script:
       description: Requested view, risk or radius.
       type: String
     - contextPath: SpecterOpsBloodHoundEnterprise.Impact.Partial
-      description: True when paging stopped after retries and the result is incomplete.
+      description: True when paging stopped before every row was collected.
       type: Boolean
     - contextPath: SpecterOpsBloodHoundEnterprise.Impact.LastUpdated
       description: Entity lastseen, or lastlogontimestamp when lastseen is empty. Returned for the risk view.

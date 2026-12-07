@@ -15,6 +15,7 @@ from urllib.parse import (  # type: ignore[assignment]
 )
 import re
 import time
+import traceback
 
 
 # BHE Endpoints
@@ -56,6 +57,7 @@ INDICATOR_TYPES_BY_KIND = {
     "group": "Group",
 }
 INDICATOR_CREATE_BATCH = 2000
+INDICATOR_SEARCH_CHUNK = 40
 SOURCE_INSTANCE_FIELD = "sourceinstance"
 PRINCIPAL_FAMILIES = {"User": "users", "Computer": "computers", "Group": "groups"}
 COUNT_COLUMNS = ["OOC", "AR", "RDP", "DCOM", "PS", "SQL", "CD", "Sess"]
@@ -99,6 +101,7 @@ RELATION_PATHS = {
     },
 }
 PAGE_LIMIT = 100
+MAX_PAGES = 1000
 TIER_ZERO_ZONE = "Tier Zero"
 
 # Errors code:
@@ -1315,13 +1318,13 @@ def create_incidents(
         return []
 
 
-def _param_enabled(name: str) -> bool:
+def _param_enabled(params: dict, name: str) -> bool:
     """Return True when a checkbox integration param is explicitly enabled.
 
     Missing, blank, or false-like values are off. create_indicators uses
     _create_indicators_enabled() instead (missing or blank default to on).
     """
-    value = demisto.params().get(name, False)
+    value = (params or {}).get(name, False)
     if value in (None, False, ""):
         return False
     try:
@@ -1330,15 +1333,15 @@ def _param_enabled(name: str) -> bool:
         return False
 
 
-def _create_indicators_enabled() -> bool:
+def _create_indicators_enabled(params: dict) -> bool:
     """YAML defaultvalue for create_indicators is true; some tenants omit the key on fetch."""
-    params = demisto.params() or {}
+    params = params or {}
     if "create_indicators" not in params:
         return True
     value = params.get("create_indicators")
     if value in (None, ""):
         return True
-    return _param_enabled("create_indicators")
+    return _param_enabled(params, "create_indicators")
 
 
 def _indicators_from_incidents(incidents: list[dict]) -> list[dict]:
@@ -1389,22 +1392,43 @@ def _indicator_tim_search_query(value: str, indicator_type: str) -> str:
     return f'value:"{escaped}" and type:{indicator_type}'
 
 
-def _source_instance_stored_on_indicator(value: str, indicator_type: str) -> str:
-    if not value or not indicator_type:
-        return ""
-    try:
-        data = demisto.searchIndicators(
-            query=_indicator_tim_search_query(value, indicator_type),
-            size=1,
+def _stored_source_instances(indicators: list[dict]) -> dict[tuple[str, str], str]:
+    """Look up existing Source Instance values in chunks, not once per indicator."""
+    pairs: list[tuple[str, str]] = []
+    seen = set()
+    for indicator in indicators:
+        value = str(indicator.get("value") or "").strip()
+        indicator_type = str(indicator.get("type") or "").strip()
+        if not value or not indicator_type:
+            continue
+        key = (indicator_type, value.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        pairs.append((value, indicator_type))
+
+    stored: dict[tuple[str, str], str] = {}
+    for chunk in batch(pairs, batch_size=INDICATOR_SEARCH_CHUNK):
+        query = " or ".join(
+            f"({_indicator_tim_search_query(value, indicator_type)})" for value, indicator_type in chunk
         )
-    except Exception:
-        return ""
-    if not isinstance(data, dict):
-        return ""
-    iocs = data.get("iocs") or data.get("iocObjects") or []
-    if not iocs or not isinstance(iocs[0], dict):
-        return ""
-    return _source_instance_from_tim_record(iocs[0])
+        try:
+            data = demisto.searchIndicators(query=query, size=len(chunk))
+        except Exception as exc:
+            demisto.debug(f"BloodHound Enterprise indicator lookup failed for a fetch chunk: {exc}")
+            continue
+        if not isinstance(data, dict):
+            continue
+        for record in data.get("iocs") or data.get("iocObjects") or []:
+            if not isinstance(record, dict):
+                continue
+            value = str(record.get("value") or "").strip()
+            indicator_type = str(record.get("indicator_type") or record.get("type") or "").strip()
+            owner = _source_instance_from_tim_record(record)
+            if not value or not indicator_type or not owner:
+                continue
+            stored[(indicator_type, value.casefold())] = owner
+    return stored
 
 
 def _stamp_indicator_source_instance(indicators: list[dict]) -> None:
@@ -1412,10 +1436,11 @@ def _stamp_indicator_source_instance(indicators: list[dict]) -> None:
     instance = demisto.integrationInstance()
     if not instance:
         return
+    stored_by_indicator = _stored_source_instances(indicators)
     for indicator in indicators:
         value = str(indicator.get("value") or "").strip()
         indicator_type = str(indicator.get("type") or "").strip()
-        stored = _source_instance_stored_on_indicator(value, indicator_type) if value and indicator_type else ""
+        stored = stored_by_indicator.get((indicator_type, value.casefold()), "") if value and indicator_type else ""
         owner = stored if stored else instance
         if stored and stored != instance:
             demisto.info(
@@ -1426,11 +1451,11 @@ def _stamp_indicator_source_instance(indicators: list[dict]) -> None:
         fields[SOURCE_INSTANCE_FIELD] = owner
 
 
-def _create_principal_indicators(incidents: list[dict]) -> bool:
+def _create_principal_indicators(incidents: list[dict], params: dict) -> bool:
     """Create indicators for this fetch batch. Returns False if create was required and failed."""
-    params = demisto.params() or {}
+    params = params or {}
     create_param = params.get("create_indicators", "<missing>")
-    if not _create_indicators_enabled():
+    if not _create_indicators_enabled(params):
         demisto.info(
             f"BloodHound Enterprise indicator create skipped (create_indicators={create_param!r}, effective=off)."
         )
@@ -1449,24 +1474,24 @@ def _create_principal_indicators(incidents: list[dict]) -> bool:
             # noUpdate=False: incident fetch is not a feed 304 run; new principals must be created on CRTX/XSOAR.
             demisto.createIndicators(chunk, noUpdate=False)
         demisto.info(f"BloodHound Enterprise submitted {len(indicators)} principal indicators to Threat Intel.")
-        demisto.debug(
-            f"Submitted {len(indicators)} BloodHound Enterprise indicators. Payload uses value and type only."
-        )
+        demisto.debug(f"Submitted {len(indicators)} BloodHound Enterprise indicators.")
         return True
     except Exception as exc:
         demisto.error(
             "BloodHound Enterprise indicators were not created. This fetch will not advance lastRun or ingest "
-            f"incidents so the next run can retry. {exc}"
+            f"incidents so the next run can retry. {exc}\n{traceback.format_exc()}"
         )
         return False
 
 
-def fetch_incidents(bhe_client: Client):
+def fetch_incidents(bhe_client: Client, params: dict | None = None):
     if not acquire_lock():
         demisto.info("[FETCH] Lock not acquired, sending empty incident list.")
         demisto.incidents([])
         return None
 
+    if params is None:
+        params = demisto.params() or {}
     fetch_start_time = datetime.utcnow()
     try:
         demisto.info("Executing fetch_incidents function")
@@ -1493,7 +1518,7 @@ def fetch_incidents(bhe_client: Client):
 
         # Create Incident
         incidents = create_incidents(bhe_client, attack_path_details, domains, attack_paths_info)
-        if not _create_principal_indicators(incidents):
+        if not _create_principal_indicators(incidents, params):
             demisto.incidents([])
             return None
 
@@ -2080,11 +2105,11 @@ def _findings_query(principal_id: str, skip: int, limit: int) -> str:
 
 
 def _page_results(client: Client, endpoint_key: str, **url_values: Any) -> tuple[list, bool]:
-    """Page a BloodHound list. A retry exhaustion returns the rows already collected."""
+    """Page a BloodHound list. Stops at MAX_PAGES or after retries, and marks that result partial."""
     skip = 0
     collected: list = []
     query_builder = url_values.pop("query_builder", None)
-    while True:
+    for _ in range(MAX_PAGES):
         request_values = dict(url_values)
         request_values["skip"] = skip
         request_values["limit"] = PAGE_LIMIT
@@ -2103,6 +2128,7 @@ def _page_results(client: Client, endpoint_key: str, **url_values: Any) -> tuple
         skip += len(page) if page else PAGE_LIMIT
         if not page or skip >= count:
             return collected, False
+    return collected, True
 
 
 def _findings_for_principal(client: Client, name: str, object_id: str) -> tuple[list, bool]:
@@ -2157,6 +2183,8 @@ def _graphview_url(base_url: str, environment_id: str, finding_type: str) -> str
     if not base_url or not environment_id or not finding_type:
         return ""
     base = str(base_url).rstrip("/")
+    if not base.startswith(("https://", "http://")):
+        return ""
     return (
         f"{base}/ui/graphview?"
         f"environmentId={quote(environment_id, safe='')}&findingType={quote(finding_type, safe='')}"
@@ -2381,19 +2409,18 @@ def principal_impact_get(client: Client, args: dict) -> dict:
     return result
 
 
-def bhe_principal_impact_get_command(client: Client, args: dict):
+def bhe_principal_impact_get_command(client: Client, args: dict) -> CommandResults:
     result = principal_impact_get(client, args)
-    return_results(
-        CommandResults(
-            outputs_prefix="SpecterOpsBloodHoundEnterprise.Impact",
-            outputs=result,
-            readable_output=tableToMarkdown(
-                "BloodHound principal impact",
-                result,
-                removeNull=True,
-            ),
-            raw_response=result,
-        )
+    return CommandResults(
+        outputs_prefix="SpecterOpsBloodHoundEnterprise.Impact",
+        outputs_key_field=["ObjectID", "View"],
+        outputs=result,
+        readable_output=tableToMarkdown(
+            "BloodHound principal impact",
+            result,
+            removeNull=True,
+        ),
+        raw_response=result,
     )
 
 
@@ -2473,10 +2500,10 @@ def main():
             bhe_path_exist_command(bhe_client, args)
 
         elif command == "bloodhound-principal-impact-get":
-            bhe_principal_impact_get_command(bhe_client, args)
+            return_results(bhe_principal_impact_get_command(bhe_client, args))
 
         elif command == "fetch-incidents":
-            result = fetch_incidents(bhe_client)
+            fetch_incidents(bhe_client, params)
 
         else:
             raise NotImplementedError(f'Command "{command}" is not implemented.')

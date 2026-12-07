@@ -1,6 +1,8 @@
 import json
+import traceback
 from datetime import datetime, timezone
 from html import escape
+from typing import Any
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
@@ -181,7 +183,7 @@ def _impact(value: str, indicator_type: str, using: str) -> dict:
     raise DemistoException("BloodHound Enterprise returned no principal impact.")
 
 
-def _display_time(value) -> str:
+def _display_time(value: Any) -> str:
     text = str(value or "").strip()
     if "T" not in text:
         return text
@@ -193,7 +195,7 @@ def _section_refreshed() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
-def _colors(column: str, value) -> tuple[str, str]:
+def _colors(column: str, value: Any) -> tuple[str, str]:
     if column == "T0":
         return PURPLE if value == "Y" else GRAY
     count = int(value or 0)
@@ -208,7 +210,7 @@ def _colors(column: str, value) -> tuple[str, str]:
     return RED
 
 
-def _badge(column: str, value, text=None) -> str:
+def _badge(column: str, value: Any, text: str | None = None) -> str:
     background, ink = _colors(column, value)
     shown = value if value not in (None, "") else 0
     text = escape(str(shown if text is None else text))
@@ -255,7 +257,7 @@ def _risk_html(value: str, impact: dict) -> str:
             domain_cell = escape(str(path.get("Domain") or ""))
             attack_label = str(path.get("AttackPath") or "")
             graph_url = str(path.get("GraphViewUrl") or "").strip()
-            if graph_url:
+            if graph_url.startswith(("https://", "http://")):
                 attack_cell = (
                     f'<a href="{escape(graph_url)}" target="_blank" rel="noopener noreferrer" '
                     f'style="{LINK}"><u>{escape(attack_label)}</u></a>'
@@ -304,7 +306,8 @@ def main():
             raise DemistoException(get_error(saved[0]) if saved else "The indicator was not updated.")
         return_results(html)
     except Exception as exc:
-        return_error(f"Update BHE Risk failed. The indicator fields were not changed.\n{exc}")
+        demisto.debug(traceback.format_exc())
+        return_error(f"Update BHE Risk failed. The indicator fields were not changed.\n{exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

@@ -1,4 +1,5 @@
 import json
+import traceback
 from datetime import datetime, timezone
 from html import escape
 
@@ -251,7 +252,8 @@ def main():
             raise DemistoException(get_error(saved[0]) if saved else "The indicator was not updated.")
         return_results(html)
     except Exception as exc:
-        return_error(f"Pull BHE Radius failed. The indicator fields were not changed.\n{exc}")
+        demisto.debug(traceback.format_exc())
+        return_error(f"Pull BHE Radius failed. The indicator fields were not changed.\n{exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

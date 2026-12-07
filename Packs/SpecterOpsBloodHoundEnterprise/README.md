@@ -110,7 +110,7 @@ This pack includes the following components:
   - Provides access to remediation guidance
   - Tracks investigation and remediation progress
 
-- **SpecterOpsBloodHoundEnterprise Indicator**: Layout for User, Computer, and Group indicators with **Update BHE Risk** and **Pull BHE Radius**
+- **SpecterOpsBloodHoundEnterprise Indicator**: Layout for User, Computer, and Group indicators with **Update BHE Risk** and **Pull BHE Radius** actions
 
 ### Indicators
 
@@ -168,7 +168,7 @@ Once configured with "Fetch incidents" enabled, the integration will:
 2. Retrieve new attack path findings
 3. Create incidents in Cortex XSOAR with all relevant details
 4. Include remediation guidance and affected principal information
-5. When **Create indicators** is enabled (default), save each new User, Computer, and Group principal as an indicator
+5. Save each new User, Computer, and Group principal as an indicator when **Create indicators** is enabled (default)
 
 ### Manual Investigation Commands
 

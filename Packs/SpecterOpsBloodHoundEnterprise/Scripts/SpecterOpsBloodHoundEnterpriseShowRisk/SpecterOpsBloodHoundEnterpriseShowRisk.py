@@ -1,4 +1,5 @@
 import json
+import traceback
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
@@ -71,7 +72,8 @@ def main():
             }
         )
     except Exception as exc:
-        return_error(f"Failed to display the BloodHound Enterprise risk section.\n{exc}")
+        demisto.debug(traceback.format_exc())
+        return_error(f"Failed to display the BloodHound Enterprise risk section.\n{exc}", error=exc)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

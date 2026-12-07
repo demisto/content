@@ -3,7 +3,7 @@ commonfields:
   version: -1
 name: SpecterOpsBloodHoundEnterpriseShowRisk
 comment: Displays the stored BloodHound Enterprise risk section on the indicator layout.
-script: ''
+script: '-'
 type: python
 tags:
 - dynamic-indicator-section

@@ -68,6 +68,10 @@ from SpecterOpsBloodHoundEnterprise import (
     _stamp_indicator_source_instance,
     SOURCE_INSTANCE_FIELD,
     _param_enabled,
+    _page_results,
+    bhe_principal_impact_get_command,
+    MAX_PAGES,
+    PAGE_LIMIT,
 )
 
 
@@ -1734,36 +1738,24 @@ def _incident(name, kind, impacted_name="", impacted_kind=""):
 
 class TestCreatePrincipalIndicators:
     def test_param_enabled_missing_create_indicators_is_false(self):
-        with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {}
-            assert _param_enabled("create_indicators") is False
+        assert _param_enabled({}, "create_indicators") is False
 
     def test_false_and_blank_settings_are_off(self):
-        with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {"create_indicators": False}
-            assert _param_enabled("create_indicators") is False
-            mock_demisto.params.return_value = {"create_indicators": ""}
-            assert _param_enabled("create_indicators") is False
-            mock_demisto.params.return_value = {"create_indicators": "false"}
-            assert _param_enabled("create_indicators") is False
+        assert _param_enabled({"create_indicators": False}, "create_indicators") is False
+        assert _param_enabled({"create_indicators": ""}, "create_indicators") is False
+        assert _param_enabled({"create_indicators": "false"}, "create_indicators") is False
 
     def test_checked_setting_is_on(self):
-        with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {"create_indicators": True}
-            assert _param_enabled("create_indicators") is True
-            mock_demisto.params.return_value = {"create_indicators": "true"}
-            assert _param_enabled("create_indicators") is True
+        assert _param_enabled({"create_indicators": True}, "create_indicators") is True
+        assert _param_enabled({"create_indicators": "true"}, "create_indicators") is True
 
     def test_create_indicators_missing_param_defaults_on(self):
-        with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {}
-            assert _create_indicators_enabled() is True
+        assert _create_indicators_enabled({}) is True
 
     def test_create_indicators_blank_param_defaults_on(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {"create_indicators": ""}
-            assert _create_indicators_enabled() is True
-            _create_principal_indicators([_incident("alice@phantom.corp", "User")])
+            assert _create_indicators_enabled({"create_indicators": ""}) is True
+            _create_principal_indicators([_incident("alice@phantom.corp", "User")], {"create_indicators": ""})
             mock_demisto.createIndicators.assert_called_once()
 
     def test_maps_user_computer_and_group_and_skips_other_kinds(self):
@@ -1790,14 +1782,12 @@ class TestCreatePrincipalIndicators:
 
     def test_disabled_fetch_does_not_create_indicators(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {"create_indicators": False}
-            _create_principal_indicators([_incident("alice@phantom.corp", "User")])
+            _create_principal_indicators([_incident("alice@phantom.corp", "User")], {"create_indicators": False})
             mock_demisto.createIndicators.assert_not_called()
 
     def test_missing_create_indicators_param_still_creates(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {}
-            _create_principal_indicators([_incident("alice@phantom.corp", "User")])
+            _create_principal_indicators([_incident("alice@phantom.corp", "User")], {})
             mock_demisto.createIndicators.assert_called_once()
 
     def test_stamp_indicator_source_instance(self):
@@ -1812,7 +1802,13 @@ class TestCreatePrincipalIndicators:
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
             mock_demisto.integrationInstance.return_value = "SpecterOpsBloodHoundEnterprise_instance_demo"
             mock_demisto.searchIndicators.return_value = {
-                "iocs": [{"CustomFields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_maple"}}]
+                "iocs": [
+                    {
+                        "value": "alice@phantom.corp",
+                        "indicator_type": "User",
+                        "CustomFields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_maple"},
+                    }
+                ]
             }
             indicators = [{"value": "alice@phantom.corp", "type": "User"}]
             _stamp_indicator_source_instance(indicators)
@@ -1820,10 +1816,33 @@ class TestCreatePrincipalIndicators:
                 indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_maple"
             )
 
+    def test_stamp_looks_up_existing_indicators_in_one_query(self):
+        with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
+            mock_demisto.integrationInstance.return_value = "SpecterOpsBloodHoundEnterprise_instance_demo"
+            mock_demisto.searchIndicators.return_value = {
+                "iocs": [
+                    {
+                        "value": "alice@phantom.corp",
+                        "indicator_type": "User",
+                        "CustomFields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_maple"},
+                    }
+                ]
+            }
+            indicators = [
+                {"value": "alice@phantom.corp", "type": "User"},
+                {"value": "DC01.phantom.corp", "type": "Computer"},
+            ]
+            _stamp_indicator_source_instance(indicators)
+            mock_demisto.searchIndicators.assert_called_once()
+            query = mock_demisto.searchIndicators.call_args.kwargs["query"]
+            assert "alice@phantom.corp" in query
+            assert "DC01.phantom.corp" in query
+            assert indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_maple"
+            assert indicators[1]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_demo"
+
     def test_create_uses_one_batch(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
             mock_demisto.integrationInstance.return_value = "SpecterOpsBloodHoundEnterprise_instance_3"
-            mock_demisto.params.return_value = {"create_indicators": True}
             incidents = [
                 _incident(
                     "alice@phantom.corp",
@@ -1832,7 +1851,7 @@ class TestCreatePrincipalIndicators:
                     "Computer",
                 )
             ]
-            _create_principal_indicators(incidents)
+            _create_principal_indicators(incidents, {"create_indicators": True})
             mock_demisto.createIndicators.assert_called_once_with(
                 [
                     {
@@ -1851,8 +1870,31 @@ class TestCreatePrincipalIndicators:
 
     def test_create_failure_is_logged_and_does_not_raise(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            mock_demisto.params.return_value = {"create_indicators": True}
             mock_demisto.createIndicators.side_effect = RuntimeError("indicator service unavailable")
-            ok = _create_principal_indicators([_incident("alice@phantom.corp", "User")])
+            ok = _create_principal_indicators([_incident("alice@phantom.corp", "User")], {"create_indicators": True})
             mock_demisto.error.assert_called_once()
+            assert "Traceback" in mock_demisto.error.call_args.args[0]
             assert ok is False
+
+    def test_page_results_stops_at_max_pages(self, mock_client):
+        with patch.object(
+            mock_client, "_api_request", return_value={"data": [{}] * PAGE_LIMIT, "count": 10**9}
+        ) as mocked:
+            collected, partial = _page_results(
+                mock_client, "relationship_list", family="users", object_id="1", relation="x"
+            )
+        assert partial is True
+        assert mocked.call_count == MAX_PAGES
+        assert len(collected) == MAX_PAGES * PAGE_LIMIT
+
+    def test_principal_impact_command_returns_results(self):
+        with patch(
+            "SpecterOpsBloodHoundEnterprise.principal_impact_get",
+            return_value={"ObjectID": "S-1-5-21-1", "View": "risk", "Name": "alice"},
+        ):
+            with patch("SpecterOpsBloodHoundEnterprise.return_results") as mock_return:
+                result = bhe_principal_impact_get_command(Mock(), {"name": "alice", "view": "risk"})
+        mock_return.assert_not_called()
+        assert result.outputs_prefix == "SpecterOpsBloodHoundEnterprise.Impact"
+        assert result.outputs_key_field == ["ObjectID", "View"]
+        assert result.outputs["Name"] == "alice"
