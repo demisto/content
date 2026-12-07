@@ -31,15 +31,8 @@ FONT_WRAP = (
 TITLE = "margin:0 0 4px;font-size:15px;font-weight:600"
 MUTED = "margin:0 0 8px;font-size:12px;opacity:0.8"
 TABLE = "width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed"
-FRAME_BORDER = (
-    "box-sizing:border-box;width:100%;border:1px solid rgba(128,128,128,0.35);"
-    "border-radius:4px;overflow:hidden"
-)
-GRID_COLGROUP = (
-    '<colgroup><col style="width:28%">'
-    + "".join('<col style="width:7.2%">' for _ in COLUMNS)
-    + "</colgroup>"
-)
+FRAME_BORDER = "box-sizing:border-box;width:100%;border:1px solid rgba(128,128,128,0.35);" "border-radius:4px;overflow:hidden"
+GRID_COLGROUP = '<colgroup><col style="width:28%">' + "".join('<col style="width:7.2%">' for _ in COLUMNS) + "</colgroup>"
 TH = (
     "position:sticky;top:0;z-index:1;box-sizing:border-box;padding:8px 6px;text-align:center;"
     "font-size:12px;font-weight:600;line-height:16px;color:#f8fafc;background-color:#374151;"
@@ -52,10 +45,7 @@ TD_DOMAIN = (
     "border-top:1px solid rgba(128,128,128,0.22)"
 )
 # Explicit link styling: indicator HTML inherits table text color; inherit on <a> hides hyperlinks.
-LINK = (
-    "color:#4dabf7;text-decoration:underline;text-underline-offset:2px;"
-    "font-weight:500;cursor:pointer"
-)
+LINK = "color:#4dabf7;text-decoration:underline;text-underline-offset:2px;" "font-weight:500;cursor:pointer"
 
 
 def _indicator(args: dict) -> tuple[str, str, dict]:
@@ -223,7 +213,7 @@ def _badge(column: str, value: Any, text: str | None = None) -> str:
 
 def _grid(rows: list) -> str:
     if not rows:
-        return f'<p style="margin:8px 0">No domains with outbound rights or direct attack paths.</p>'
+        return '<p style="margin:8px 0">No domains with outbound rights or direct attack paths.</p>'
     head = f'<th style="{TH};text-align:left">Domain</th>' + "".join(
         f'<th style="{TH}">{escape(column)}</th>' for column in COLUMNS
     )
@@ -271,17 +261,15 @@ def _risk_html(value: str, impact: dict) -> str:
                 f'<td style="{TD}">{count_cell}</td></tr>'
             )
         path_rows = "".join(path_rows_list)
-        parts.append(f'<div style="margin:0 0 6px;font-weight:600">Direct attack paths</div>')
+        parts.append('<div style="margin:0 0 6px;font-weight:600">Direct attack paths</div>')
         path_head = (
             f'<th style="{TH};text-align:left">Domain</th>'
             f'<th style="{TH};text-align:left">Attack path</th>'
             f'<th style="{TH}">Findings</th>'
         )
         parts.append(_risk_table(path_rows, path_head))
-        parts.append(f'<div style="height:12px"></div>')
-    parts.append(
-        f'<div style="margin:0 0 2px"><strong>AP:</strong> {_badge("AP", attack_count)} direct attack paths</div>'
-    )
+        parts.append('<div style="height:12px"></div>')
+    parts.append(f'<div style="margin:0 0 2px"><strong>AP:</strong> {_badge("AP", attack_count)} direct attack paths</div>')
     parts.append(
         f'<div style="margin:0 0 12px"><strong>T0:</strong> {_badge("T0", "Y" if tier == "Yes" else "N", tier)}'
         f"{domain_suffix}</div>"
@@ -289,7 +277,9 @@ def _risk_html(value: str, impact: dict) -> str:
     parts.append(_grid(impact.get("Rows") or []))
     if impact.get("Partial"):
         parts.append(
-            f'<div style="{MUTED}">The result is partial. Paging stopped before every finding or relationship was collected.</div>'
+            f'<div style="{MUTED}">'
+            "The result is partial. Paging stopped before every finding or relationship was collected."
+            "</div>"
         )
     return f'<div style="{FONT_WRAP}">{"".join(parts)}</div>'
 

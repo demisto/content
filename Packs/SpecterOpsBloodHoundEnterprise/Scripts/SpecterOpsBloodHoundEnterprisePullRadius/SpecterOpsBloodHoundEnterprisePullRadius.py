@@ -68,6 +68,8 @@ TD = (
     "box-sizing:border-box;padding:6px 8px;text-align:left;vertical-align:top;font-size:12px;"
     "line-height:16px;color:inherit;word-break:break-word;border-top:1px solid rgba(128,128,128,0.22)"
 )
+
+
 def _indicator(args: dict) -> tuple[str, str, dict]:
     indicator = args.get("indicator")
     if isinstance(indicator, str):
@@ -221,7 +223,7 @@ def _radius_html(value: str, impact: dict) -> str:
     ]
     categories = impact.get("Categories") or []
     if not categories:
-        parts.append(f'<div style="margin-top:8px">No outbound control targets were returned.</div>')
+        parts.append('<div style="margin-top:8px">No outbound control targets were returned.</div>')
     for category in categories:
         returned = int(category.get("Returned") or 0)
         targets = (category.get("Targets") or [])[:ROWS_SHOWN]

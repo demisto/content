@@ -61,7 +61,9 @@ def main():
             html = (
                 f'<div style="{EMPTY_BOX}">'
                 f'<div style="{EMPTY_TITLE}">Risk details are not loaded</div>'
-                f'<div style="{EMPTY_BODY}">Click the Update BHE Risk button above to load the domain grid and direct attack paths.</div>'
+                f'<div style="{EMPTY_BODY}">'
+                "Click the Update BHE Risk button above to load the domain grid and direct attack paths."
+                "</div>"
                 f"</div>"
             )
         return_results(

@@ -1457,9 +1457,7 @@ class TestPrincipalImpact:
             return _page([])
 
         mock_client._api_request = Mock(side_effect=side_effect)
-        result = principal_impact_get(
-            mock_client, {"name": "alice@example.com", "indicator_type": "User", "view": "risk"}
-        )
+        result = principal_impact_get(mock_client, {"name": "alice@example.com", "indicator_type": "User", "view": "risk"})
         assert result["AttackPathCount"] == 0
         assert result["TierZero"] == "No"
         assert result["DirectAttackPaths"] == []
@@ -1553,10 +1551,7 @@ class TestPrincipalImpact:
         paths = {row["AttackPath"]: row for row in result["DirectAttackPaths"]}
         assert paths["T0Admins"]["Count"] == 2
         assert paths["LargeDefaultGroupsAdmins"]["Count"] == 1
-        expected_url = (
-            "https://test.bhe.example.com/ui/graphview?"
-            f"environmentId={domain_sid}&findingType=T0Admins"
-        )
+        expected_url = "https://test.bhe.example.com/ui/graphview?" f"environmentId={domain_sid}&findingType=T0Admins"
         assert paths["T0Admins"]["GraphViewUrl"] == expected_url
 
     def test_name_filter_empty_uses_object_id(self, mock_client):
@@ -1624,9 +1619,7 @@ class TestPrincipalImpact:
             return _page([{"name": "user@a.example"}])
 
         mock_client._api_request = Mock(side_effect=side_effect)
-        result = principal_impact_get(
-            mock_client, {"name": "HOST.a.example", "indicator_type": "Computer", "view": "risk"}
-        )
+        result = principal_impact_get(mock_client, {"name": "HOST.a.example", "indicator_type": "Computer", "view": "risk"})
         assert "sql-admin-rights" not in relations
         assert result["Rows"][0]["SQL"] == 0
         assert result["Rows"][0]["AR"] == 1
@@ -1714,9 +1707,7 @@ class TestPrincipalImpact:
             return _page([{"name": "user@a.example", "label": "User"}])
 
         mock_client._api_request = Mock(side_effect=side_effect)
-        result = principal_impact_get(
-            mock_client, {"name": "HOST.a.example", "indicator_type": "Computer", "view": "radius"}
-        )
+        result = principal_impact_get(mock_client, {"name": "HOST.a.example", "indicator_type": "Computer", "view": "radius"})
         names = [item["ControlCategory"] for item in result["Categories"]]
         assert "sql-admin-rights" not in relations
         assert "SQL Admin" not in names
@@ -1812,9 +1803,7 @@ class TestCreatePrincipalIndicators:
             }
             indicators = [{"value": "alice@phantom.corp", "type": "User"}]
             _stamp_indicator_source_instance(indicators)
-            assert (
-                indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_maple"
-            )
+            assert indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_maple"
 
     def test_stamp_looks_up_existing_indicators_in_one_query(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
@@ -1877,23 +1866,19 @@ class TestCreatePrincipalIndicators:
             assert ok is False
 
     def test_page_results_stops_at_max_pages(self, mock_client):
-        with patch.object(
-            mock_client, "_api_request", return_value={"data": [{}] * PAGE_LIMIT, "count": 10**9}
-        ) as mocked:
-            collected, partial = _page_results(
-                mock_client, "relationship_list", family="users", object_id="1", relation="x"
-            )
+        with patch.object(mock_client, "_api_request", return_value={"data": [{}] * PAGE_LIMIT, "count": 10**9}) as mocked:
+            collected, partial = _page_results(mock_client, "relationship_list", family="users", object_id="1", relation="x")
         assert partial is True
         assert mocked.call_count == MAX_PAGES
         assert len(collected) == MAX_PAGES * PAGE_LIMIT
 
     def test_principal_impact_command_returns_results(self):
-        with patch(
-            "SpecterOpsBloodHoundEnterprise.principal_impact_get",
-            return_value={"ObjectID": "S-1-5-21-1", "View": "risk", "Name": "alice"},
+        impact = {"ObjectID": "S-1-5-21-1", "View": "risk", "Name": "alice"}
+        with (
+            patch("SpecterOpsBloodHoundEnterprise.principal_impact_get", return_value=impact),
+            patch("SpecterOpsBloodHoundEnterprise.return_results") as mock_return,
         ):
-            with patch("SpecterOpsBloodHoundEnterprise.return_results") as mock_return:
-                result = bhe_principal_impact_get_command(Mock(), {"name": "alice", "view": "risk"})
+            result = bhe_principal_impact_get_command(Mock(), {"name": "alice", "view": "risk"})
         mock_return.assert_not_called()
         assert result.outputs_prefix == "SpecterOpsBloodHoundEnterprise.Impact"
         assert result.outputs_key_field == ["ObjectID", "View"]

@@ -1409,9 +1409,7 @@ def _stored_source_instances(indicators: list[dict]) -> dict[tuple[str, str], st
 
     stored: dict[tuple[str, str], str] = {}
     for chunk in batch(pairs, batch_size=INDICATOR_SEARCH_CHUNK):
-        query = " or ".join(
-            f"({_indicator_tim_search_query(value, indicator_type)})" for value, indicator_type in chunk
-        )
+        query = " or ".join(f"({_indicator_tim_search_query(value, indicator_type)})" for value, indicator_type in chunk)
         try:
             data = demisto.searchIndicators(query=query, size=len(chunk))
         except Exception as exc:
@@ -1456,9 +1454,7 @@ def _create_principal_indicators(incidents: list[dict], params: dict) -> bool:
     params = params or {}
     create_param = params.get("create_indicators", "<missing>")
     if not _create_indicators_enabled(params):
-        demisto.info(
-            f"BloodHound Enterprise indicator create skipped (create_indicators={create_param!r}, effective=off)."
-        )
+        demisto.info(f"BloodHound Enterprise indicator create skipped (create_indicators={create_param!r}, effective=off).")
         return True
     indicators = _indicators_from_incidents(incidents)
     demisto.info(
@@ -2020,11 +2016,7 @@ def _object_domain(item: dict, directory: dict[str, str]) -> str:
             return directory[domain_sid]
 
     lowered = name.casefold()
-    matches = [
-        domain_name
-        for key, domain_name in known.items()
-        if lowered.endswith("@" + key) or lowered.endswith("." + key)
-    ]
+    matches = [domain_name for key, domain_name in known.items() if lowered.endswith(("@" + key, "." + key))]
     return max(matches, key=len) if matches else ""
 
 
@@ -2185,10 +2177,7 @@ def _graphview_url(base_url: str, environment_id: str, finding_type: str) -> str
     base = str(base_url).rstrip("/")
     if not base.startswith(("https://", "http://")):
         return ""
-    return (
-        f"{base}/ui/graphview?"
-        f"environmentId={quote(environment_id, safe='')}&findingType={quote(finding_type, safe='')}"
-    )
+    return f"{base}/ui/graphview?" f"environmentId={quote(environment_id, safe='')}&findingType={quote(finding_type, safe='')}"
 
 
 def _is_tier_zero(finding: dict) -> bool:
@@ -2270,9 +2259,7 @@ def _target_from_list_item(item: dict, directory: dict[str, str], domain: str) -
     return {"Name": name, "Type": label, "Domain": domain}
 
 
-def _relationship_targets(
-    client: Client, principal: dict, relation: str, directory: dict[str, str]
-) -> tuple[list, int, bool]:
+def _relationship_targets(client: Client, principal: dict, relation: str, directory: dict[str, str]) -> tuple[list, int, bool]:
     """First page of one relationship. Returned is the list count. At most 100 names are kept."""
     try:
         response = client._api_request(
