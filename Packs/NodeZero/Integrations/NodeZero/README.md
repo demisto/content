@@ -82,6 +82,7 @@ When NodeZero finds the weakness again, the incident's fields are updated: last 
 - A field you edit by hand in Cortex XSOAR is no longer updated by mirroring.
 - The integration checks NodeZero for found-again weaknesses at most every 15 minutes, so an incident updates within about 15 minutes plus the Cortex XSOAR mirroring interval.
   Each check starts no new page after two minutes and continues on the next mirroring cycle, so on a very large account a check can take several cycles to finish.
+- Each check keeps the weakness series it reports in the instance's integration context for 15 minutes, up to 1 MiB, so updating an incident reads only its latest weakness detail from NodeZero. A series that isn't kept is read from NodeZero.
 - Weaknesses change only when NodeZero processes a pentest. Each check, and each fetch, first asks NodeZero which pentests it has processed, and reads the weakness series only when a pentest was processed since the last read, and at least once a day. If a processed pentest is ever missed, the daily read picks up its changes, up to a day late. If that question fails, for example because the API key can't read pentests, the weakness series are read anyway.
 - A REGRESSED series reopens its incident when NodeZero found it within a day before the incident's last update.
 - On Cortex XSOAR versions before 6.6, a re-detection that reaches the NodeZero API after the incident's last update can be missed until NodeZero finds the weakness again.

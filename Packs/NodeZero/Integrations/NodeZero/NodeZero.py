@@ -51,6 +51,10 @@ MIRROR_SCAN_BUDGET_SECONDS = 120  # a scan call starts no new page after this lo
 MIRROR_LAG = timedelta(days=1)  # a series row can reach the API this long after its last_seen_at (p99 ~5 hours)
 LOOKBACK = timedelta(days=1)  # each fetch re-reads this far behind its cursor, for series that land late
 FULL_READ_INTERVAL = timedelta(days=1)  # fetch and the mirroring scan read the series at least this often, pentest or not
+MIRROR_CACHE_CONTEXT_KEY = "mirror_cache"  # the integration context key of the series rows recent scans reported
+MIRROR_CACHE_VERSION = 1
+MIRROR_CACHE_TTL = MIRROR_SCAN_INTERVAL  # never longer than MIRROR_SCAN_INTERVAL; see update_mirror_cache
+MIRROR_CACHE_MAX_BYTES = 1024 * 1024  # every command run reads the whole integration context, so the cache stays small
 DATE_FORMAT = "%Y-%m-%d"
 LAST_RUN_VERSION = 2
 SERIES_ID_LENGTH = 32  # hex characters of the Weakness Series ID: sha256(finding_series_uuid), as ServiceNow VR builds it
@@ -159,24 +163,24 @@ SERIES_FIELDS = """
     protocol
 """
 
-SERIES_PAGE_QUERY = f"""
-query CortexXsoarWeaknessSeriesPage($page_input: PageInput!) {{
+
+def series_page_query(operation: str) -> str:
+    """A weakness_series_page query for the record fields, named `operation`."""
+    return f"""
+query {operation}($page_input: PageInput!) {{
   weakness_series_page(page_input: $page_input) {{
     weakness_series {{{SERIES_FIELDS}    }}
   }}
 }}
 """
 
-SERIES_KEYS_QUERY = """
-query CortexXsoarWeaknessSeriesKeys($page_input: PageInput!) {
-  weakness_series_page(page_input: $page_input) {
-    weakness_series {
-      finding_series_uuid
-      last_seen_at
-    }
-  }
-}
-"""
+
+SERIES_PAGE_QUERY = series_page_query("CortexXsoarWeaknessSeriesPage")
+# The mirroring scan selects whole rows, not just the keys it compares: on a dense account each page builds the account's
+# whole series view, so a page costs about the same whatever it selects, and get-remote-data then serves the rows the
+# scan reported from the mirroring cache instead of reading each series again (see update_mirror_cache). Its own
+# operation name is deliberate: it tells NodeZero's request logs the scan apart from fetch and get-remote-data lookups.
+SERIES_SCAN_QUERY = series_page_query("CortexXsoarWeaknessSeriesScan")
 
 WEAKNESS_DETAIL_FIELDS = """
     uuid
@@ -600,14 +604,34 @@ def load_cached_token(now: float, owner: str) -> str | None:
     return token
 
 
+def merge_into_integration_context(updates: dict[str, Any]) -> bool:
+    """Write `updates` into the integration context and keep its other keys, so the token and the mirroring cache never
+    overwrite each other. A write that another command's write beat (the versioned context raises ValueError) is
+    retried at once on the newer context, up to CONTEXT_UPDATE_RETRY_TIMES attempts. Returns whether the write was
+    saved; when it wasn't, an error is logged."""
+    for _ in range(CONTEXT_UPDATE_RETRY_TIMES):
+        context, version = get_integration_context_with_version()
+        try:
+            set_integration_context({**(context or {}), **updates}, version=version)
+            return True
+        except ValueError as error:
+            demisto.debug(f"Another command updated the integration context first; merging again. {error}")
+    demisto.error(
+        f"Couldn't update the integration context keys {', '.join(updates)} in {CONTEXT_UPDATE_RETRY_TIMES} attempts,"
+        " because other commands kept updating it first."
+    )
+    return False
+
+
 """ CLIENT """
 
 
 class Client(BaseClient):
     """NodeZero API client: API-key exchange, token cache, and GraphQL requests.
 
-    Only the token lives in the integration context. Fetch state lives in lastRun, which only fetch-incidents writes,
-    so a mirroring command that refreshes the token can never overwrite it.
+    The integration context holds the token and the mirroring cache (see update_mirror_cache), and every write merges
+    into it (merge_into_integration_context), so a token refresh keeps the cache and a cache update keeps the token.
+    Fetch state lives in lastRun, which only fetch-incidents writes, so a mirroring command can never overwrite it.
     """
 
     def __init__(self, base_url: str, api_key: str, verify: bool, proxy: bool) -> None:
@@ -647,7 +671,7 @@ class Client(BaseClient):
         token = parse_token(self._post(AUTH_SUFFIX, {"key": self._api_key}))
         add_sensitive_log_strs(token)
         self._token, self._token_expires_at = token, read_token_expiry(token, now)
-        set_integration_context(
+        merge_into_integration_context(
             {TOKEN_CONTEXT_KEY: token, TOKEN_EXPIRY_CONTEXT_KEY: self._token_expires_at, TOKEN_OWNER_CONTEXT_KEY: self._owner}
         )
         demisto.debug("Received a new NodeZero API token.")
@@ -685,8 +709,8 @@ class Client(BaseClient):
         data = self.graphql(SERIES_PAGE_QUERY, {"page_input": page_input})
         return page_rows(data, "weakness_series_page", "weakness_series")
 
-    def get_series_keys_page(self, page_input: dict[str, Any]) -> list[dict[str, Any]]:
-        data = self.graphql(SERIES_KEYS_QUERY, {"page_input": page_input})
+    def get_series_scan_page(self, page_input: dict[str, Any]) -> list[dict[str, Any]]:
+        data = self.graphql(SERIES_SCAN_QUERY, {"page_input": page_input})
         return page_rows(data, "weakness_series_page", "weakness_series")
 
     def get_processing_marker(self) -> dict[str, Any] | None:
@@ -1354,8 +1378,8 @@ def prune_seen(seen: dict[str, str | None], window_start_day: date) -> dict[str,
     return kept
 
 
-class KeysRead(NamedTuple):
-    """What one call read of the series keys window."""
+class ScanRead(NamedTuple):
+    """What one call read of the scan window."""
 
     rows: list[dict[str, Any]]  # every row read, in page order
     pages: int  # pages read
@@ -1363,8 +1387,8 @@ class KeysRead(NamedTuple):
     next_page: int | None  # the first page not read when the read stopped early, else None
 
 
-def read_keys_pages(client: Client, since: str, start_page: int, min_pages: int) -> KeysRead:
-    """Read the keys of the series last seen since `since`, from start_page, until a short page.
+def read_scan_pages(client: Client, since: str, start_page: int, min_pages: int) -> ScanRead:
+    """Read the series last seen since `since`, from start_page, until a short page.
 
     Shared by the mirroring scan and the pre-6.6 fallback. It stops before a page once it has read MAX_MODIFIED_PAGES
     pages, or once MIRROR_SCAN_BUDGET_SECONDS have passed and at least min_pages pages are read (a resumed scan reads
@@ -1383,17 +1407,17 @@ def read_keys_pages(client: Client, since: str, start_page: int, min_pages: int)
                 f"get-modified-remote-data stopped at {limit} after reading {pages} pages in {elapsed:.1f} seconds of"
                 f" series last seen since {since}; page {page_num} was not read."
             )
-            return KeysRead(rows, pages, elapsed, page_num)
+            return ScanRead(rows, pages, elapsed, page_num)
         page_input = series_page_input(page_num, [{"field_name": "last_seen_date", "greater_than_or_equal": since}])
-        page = client.get_series_keys_page(page_input)
+        page = client.get_series_scan_page(page_input)
         rows.extend(page)
         pages += 1
         if len(page) < PAGE_SIZE:
-            return KeysRead(rows, pages, time.monotonic() - started, None)
+            return ScanRead(rows, pages, time.monotonic() - started, None)
         page_num += 1
 
 
-def log_scan(since: str, read: KeysRead, resumed: bool, reported: int, state: dict[str, Any]) -> None:
+def log_scan(since: str, read: ScanRead, resumed: bool, reported: int, state: dict[str, Any]) -> None:
     """One info line per scan call, and an error when the saved state is over LAST_RUN_ERROR_BYTES."""
     size = len(json.dumps(state))
     outcome = "complete" if read.next_page is None else f"stopped before page {read.next_page}"
@@ -1406,38 +1430,41 @@ def log_scan(since: str, read: KeysRead, resumed: bool, reported: int, state: di
     )
 
 
-def scan_modified_series(client: Client, state: dict[str, Any], now: datetime) -> tuple[list[str], dict[str, Any]]:
-    """Read the series last seen since yesterday (UTC), in every severity and status, and report the finding_series_uuid
-    (the mirror ID) of each one that is new or whose last_seen_at changed since the last scan. Returns the mirror IDs
-    and the next state, whose seen entries are keyed by created_key of the Weakness Series ID.
+def scan_modified_series(
+    client: Client, state: dict[str, Any], now: datetime
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """Read the series last seen since yesterday (UTC), in every severity and status, and report each one that is new or
+    whose last_seen_at changed since the last scan. Returns the reported rows by finding_series_uuid (the mirror ID), in
+    the order each series was first reported, with the row of its last reported read (the order get-modified-remote-data
+    returns the IDs in, and update_mirror_cache relies on), and the next state, whose seen entries are keyed by
+    created_key of the Weakness Series ID.
 
-    When read_keys_pages stops early, the state keeps the scan pending: the next call resumes one page before the first
+    When read_scan_pages stops early, the state keeps the scan pending: the next call resumes one page before the first
     page not read (rows can move back a page in between, as in fetch), with the same window. Both ways the next state
     keeps state["gate"], which gate_mirror_scan set to the marker read when the scan started.
     """
     pending = state["pending"]
     since = pending["since"] if pending else to_api_date(now.date() - MIRROR_SCAN_LOOKBACK)
     start_page = max(pending["page"] - 1, 1) if pending else 1
-    read = read_keys_pages(client, since, start_page, min_pages=2 if pending else 1)
+    read = read_scan_pages(client, since, start_page, min_pages=2 if pending else 1)
     previous: dict[str, str | None] = state["seen"]
     seen_now: dict[str, str | None] = {}
-    keys: list[str] = []
+    reported: dict[str, dict[str, Any]] = {}
     for row in read.rows:
         finding_series_uuid = as_text(row.get("finding_series_uuid"))
         if finding_series_uuid is None:
             continue
         key, seen_at = created_key(weakness_series_id(finding_series_uuid)), to_iso_utc(row.get("last_seen_at"))
         if key not in previous or previous[key] != seen_at:
-            keys.append(finding_series_uuid)
+            reported[finding_series_uuid] = row
         seen_now[key] = seen_at
     if read.next_page is not None:
         next_state = {**state, "pending": {"page": read.next_page, "since": since}, "seen": {**previous, **seen_now}}
     else:
         seen = prune_seen({**previous, **seen_now}, parse_date(since) or now.date()) if pending else seen_now
         next_state = {**empty_mirror_state(), "scanned_at": to_iso_utc(now.isoformat()), "seen": seen, "gate": state["gate"]}
-    keys = unique(keys)
-    log_scan(since, read, pending is not None, len(keys), next_state)
-    return keys, next_state
+    log_scan(since, read, pending is not None, len(reported), next_state)
+    return reported, next_state
 
 
 def modified_since_last_update(client: Client, last_update: datetime) -> list[str]:
@@ -1449,13 +1476,106 @@ def modified_since_last_update(client: Client, last_update: datetime) -> list[st
         " seen after lastUpdate. A series that reaches the API after lastUpdate with an earlier last-seen time is missed."
     )
     after = as_naive_utc(last_update)
-    read = read_keys_pages(client, to_api_date(after.date() - timedelta(days=1)), 1, min_pages=1)
+    read = read_scan_pages(client, to_api_date(after.date() - timedelta(days=1)), 1, min_pages=1)
     keys: list[str] = []
     for row in read.rows:
         key, seen = as_text(row.get("finding_series_uuid")), parse_api_time(row.get("last_seen_at"))
         if key and (seen is None or seen > after):
             keys.append(key)
     return unique(keys)
+
+
+def stored_mirror_cache(raw: Any) -> dict[str, Any]:
+    """The entries of a stored mirroring cache, {finding_series_uuid: {"cached_at": ..., "row": <series row>}}, oldest
+    first; {} for anything unreadable or another version."""
+    series = raw.get("series") if isinstance(raw, dict) and raw.get("version") == MIRROR_CACHE_VERSION else None
+    return series if isinstance(series, dict) else {}
+
+
+def is_live_entry(entry: Any, now: datetime) -> bool:
+    """Whether a cache entry is readable and was cached less than MIRROR_CACHE_TTL ago."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("row"), dict):
+        return False
+    cached_at = parse_api_time(entry.get("cached_at"))
+    return cached_at is not None and cached_at > now - MIRROR_CACHE_TTL
+
+
+def load_mirror_cache(raw: Any, now: datetime) -> dict[str, dict[str, Any]]:
+    """The live entries of a stored mirroring cache (see is_live_entry), oldest first. Anything else is left out, which
+    only makes get-remote-data read those series from NodeZero."""
+    return {key: entry for key, entry in stored_mirror_cache(raw).items() if is_live_entry(entry, now)}
+
+
+def fit_mirror_cache(kept: dict[str, dict[str, Any]], added: dict[str, dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], int]:
+    """The entries that fit in MIRROR_CACHE_MAX_BYTES, kept ones first, and how many were dropped.
+
+    Older entries (kept, oldest first) go first: their IDs were reported to an earlier call, so Cortex XSOAR has likely
+    asked for them already. Then this call's entries go from the end, keeping the IDs get-modified-remote-data returns
+    first.
+    """
+    entries = [*kept.items(), *added.items()]
+    sizes = [len(json.dumps({key: entry})) for key, entry in entries]
+    total = sum(sizes)
+    start, end = 0, len(entries)
+    while start < end and total > MIRROR_CACHE_MAX_BYTES:
+        if start < len(kept):
+            total -= sizes[start]
+            start += 1
+        else:
+            end -= 1
+            total -= sizes[end]
+    return dict(entries[start:end]), len(entries) - (end - start)
+
+
+def without_nulls(row: dict[str, Any]) -> dict[str, Any]:
+    """The row without its null fields, which every record builder reads as None anyway."""
+    return {field: value for field, value in row.items() if value is not None}
+
+
+def next_mirror_cache(raw: Any, reported: dict[str, dict[str, Any]], now: datetime) -> tuple[dict[str, dict[str, Any]], int]:
+    """The mirroring cache entries after a scan call that reported these rows, and how many entries the size cap
+    dropped. A reported row replaces the series' older entry and counts as new; expired entries leave."""
+    kept = {key: entry for key, entry in load_mirror_cache(raw, now).items() if key not in reported}
+    cached_at = to_iso_utc(now.isoformat())
+    added = {key: {"cached_at": cached_at, "row": without_nulls(row)} for key, row in reported.items()}
+    return fit_mirror_cache(kept, added)
+
+
+def update_mirror_cache(reported: dict[str, dict[str, Any]], now: datetime) -> None:
+    """Keep the rows a scan call reported in the integration context, for get-remote-data to serve (remote_series_row)
+    instead of reading each series again, which on a dense account builds the account's whole series view per series.
+
+    See next_mirror_cache for what stays; get-remote-data reads a series that isn't cached from NodeZero. With nothing
+    reported this only drops expired entries, and writes nothing when none expired. The scan is the only writer of the
+    cache, so building it from a read made before the merge loses nothing.
+
+    MIRROR_CACHE_TTL is no longer than MIRROR_SCAN_INTERVAL, and a new scan starts at least MIRROR_SCAN_INTERVAL after
+    the last scan or check (scan_is_recent), so the previous scan's rows have expired when a new scan starts, and a
+    failed write here can't leave get-remote-data serving them (only a lost mirror state starts a scan sooner). A
+    failure is logged and doesn't stop the scan from reporting its series.
+    """
+    try:
+        raw = (get_integration_context() or {}).get(MIRROR_CACHE_CONTEXT_KEY)
+        entries, dropped = next_mirror_cache(raw, reported, now)
+        if not reported and entries == stored_mirror_cache(raw):
+            return
+        cache = {"version": MIRROR_CACHE_VERSION, "series": entries} if entries else None
+        saved = merge_into_integration_context({MIRROR_CACHE_CONTEXT_KEY: cache})
+    except Exception as error:  # the cache only saves lookups, so it never fails a scan
+        demisto.error(f"Couldn't update the NodeZero mirroring cache ({type(error).__name__}): {error}")
+        return
+    if not saved:
+        return
+    message = f"NodeZero mirroring cache: {len(entries)} series in {len(json.dumps(entries))} bytes for get-remote-data."
+    if dropped:
+        message += f" {dropped} series were dropped to stay under {MIRROR_CACHE_MAX_BYTES} bytes; get-remote-data reads them."
+    demisto.info(message)
+
+
+def cached_series_row(key: str, now: datetime) -> dict[str, Any] | None:
+    """The series row the mirroring scan cached for this mirror ID (see update_mirror_cache), or None."""
+    entry = stored_mirror_cache((get_integration_context() or {}).get(MIRROR_CACHE_CONTEXT_KEY)).get(key, {})
+    return entry["row"] if is_live_entry(entry, now) else None
 
 
 def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> GetModifiedRemoteDataResponse:
@@ -1467,7 +1587,8 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
     yesterday and compares each one's last_seen_at with the previous scan, kept in the mirror run state. Checks run at
     most every MIRROR_SCAN_INTERVAL; the calls in between report nothing and make no API call. A check scans only when
     NodeZero processed a pentest since the last scan, or FULL_READ_INTERVAL has passed (gate_mirror_scan): last_seen_at
-    changes only when a pentest is processed.
+    changes only when a pentest is processed. Each scan call caches the rows it reports for get-remote-data
+    (update_mirror_cache), and a check that skips the scan drops expired cache entries.
 
     Before Cortex XSOAR 6.6 there is no mirror run state, and this reports the series last seen after lastUpdate.
     A move to MITIGATED or NO_LONGER_FOUND doesn't change last_seen_at, so such a change reaches the incident only
@@ -1491,10 +1612,13 @@ def get_modified_remote_data_command(client: Client, args: dict[str, Any]) -> Ge
         scan_due, state = gate_mirror_scan(client, state, now)
         if not scan_due:
             set_last_mirror_run(state)
+            update_mirror_cache({}, now)  # no scan replaces the cache, so drop its expired entries
             demisto.debug(f"NodeZero processed no pentest since the mirroring scan at {state['scanned_at']}; not scanning.")
             return GetModifiedRemoteDataResponse([])
-        keys, next_state = scan_modified_series(client, state, now)
+        reported, next_state = scan_modified_series(client, state, now)
+        update_mirror_cache(reported, now)
         set_last_mirror_run(next_state)
+        keys = list(reported)
     demisto.info(f"get-modified-remote-data reports {len(keys)} weakness series.")
     return GetModifiedRemoteDataResponse(keys)
 
@@ -1544,16 +1668,28 @@ def get_remote_data_command(client: Client, args: dict[str, Any], mirror_directi
         raise DemistoException(f"get-remote-data failed for weakness series {key}: {error}") from error
 
 
-def remote_series_data(client: Client, key: str, last_update_arg: Any, mirror_direction: str | None) -> GetRemoteDataResponse:
-    """The body of get-remote-data for the series whose finding_series_uuid (the incident's mirror ID) is `key`."""
+def remote_series_row(client: Client, key: str) -> dict[str, Any] | None:
+    """The series row of this mirror ID: the one the mirroring scan cached when it reported the series, else one read
+    from NodeZero, which on a dense account builds the account's whole series view. None when NodeZero has no such
+    series."""
+    cached = cached_series_row(key, as_naive_utc(datetime.now(UTC)))
+    if cached is not None:
+        demisto.debug(f"Weakness series {key} came from the mirroring cache.")
+        return cached
+    demisto.info(f"Weakness series {key} isn't in the mirroring cache; reading it from NodeZero.")
     page_input = series_page_input(1, [{"field_name": "finding_series_uuid", "values": [key]}])
     rows = client.get_series_page({**page_input, "page_size": 1})
+    return rows[0] if rows else None
+
+
+def remote_series_data(client: Client, key: str, last_update_arg: Any, mirror_direction: str | None) -> GetRemoteDataResponse:
+    """The body of get-remote-data for the series whose finding_series_uuid (the incident's mirror ID) is `key`."""
+    series = remote_series_row(client, key)
     extras = incident_extras(mirror_direction)
-    if not rows:
+    if series is None:
         # A non-empty object, because CommonServerPython drops the whole response for an empty one.
         demisto.debug(f"Weakness series {key} was not found; the incident keeps its fields.")
         return GetRemoteDataResponse(mirrored_object={"finding_series_uuid": key, **extras}, entries=[])
-    series = rows[0]
     weakness_uuid = weakness_uuid_of(series)
     weakness = client.get_weaknesses({weakness_uuid: [weakness_series_id(key)]}).get(weakness_uuid) if weakness_uuid else None
     record = build_series_record(series, weakness)

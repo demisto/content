@@ -362,7 +362,7 @@ class FakeNodeZero:
         return self._answer(context, 200, {"data": self._data(operation, body["query"], body["variables"])})
 
     def _data(self, operation: str, query: str, variables: dict[str, Any]) -> dict[str, Any]:
-        if operation in ("CortexXsoarWeaknessSeriesPage", "CortexXsoarWeaknessSeriesKeys", "CortexXsoarConnectivity"):
+        if operation in ("CortexXsoarWeaknessSeriesPage", "CortexXsoarWeaknessSeriesScan", "CortexXsoarConnectivity"):
             # Only the selected fields come back, as from GraphQL, so a query that selects a field the API doesn't
             # have, or misses one the integration reads, fails here.
             fields = selected_fields(query)
@@ -922,11 +922,13 @@ def test_series_records_carry_the_three_series_ids() -> None:
 
 
 def test_series_queries_select_finding_series_uuid() -> None:
-    """The fixture rows have exactly the fields the page query selects; the keys query selects the path and the time."""
+    """The fixture rows have exactly the fields the page query selects. The scan query selects the same fields, because
+    get-remote-data builds its record from the rows the scan cached."""
     assert sorted(selected_fields(NodeZero.SERIES_PAGE_QUERY)) == sorted(SERIES_SCHEMA)
     assert selected_fields(NodeZero.SERIES_PAGE_QUERY)[0] == "finding_series_uuid"
-    assert selected_fields(NodeZero.SERIES_KEYS_QUERY) == ["finding_series_uuid", "last_seen_at"]
-    for query in (NodeZero.SERIES_PAGE_QUERY, NodeZero.SERIES_KEYS_QUERY, NodeZero.CONNECTIVITY_QUERY):
+    assert selected_fields(NodeZero.SERIES_SCAN_QUERY) == selected_fields(NodeZero.SERIES_PAGE_QUERY)
+    assert operation_name(NodeZero.SERIES_SCAN_QUERY) == "CortexXsoarWeaknessSeriesScan"
+    for query in (NodeZero.SERIES_PAGE_QUERY, NodeZero.SERIES_SCAN_QUERY, NodeZero.CONNECTIVITY_QUERY):
         assert "durable" not in query
 
 
@@ -1898,7 +1900,7 @@ def test_fallback_get_modified_remote_data_reports_only_series_seen_after_last_u
     response = NodeZero.get_modified_remote_data_command(client, {"lastUpdate": last_update})
     assert isinstance(response, GetModifiedRemoteDataResponse)
     assert response.modified_incident_ids == [finding_path(2), finding_path(5), finding_path(8)]
-    assert fake.page_inputs("CortexXsoarWeaknessSeriesKeys") == [
+    assert fake.page_inputs("CortexXsoarWeaknessSeriesScan") == [
         {
             "page_num": 1,
             "page_size": 100,
@@ -1910,7 +1912,7 @@ def test_fallback_get_modified_remote_data_reports_only_series_seen_after_last_u
 
 def test_fallback_get_modified_remote_data_date_filter_uses_the_utc_date(fake: FakeNodeZero, client: NodeZero.Client) -> None:
     NodeZero.get_modified_remote_data_command(client, {"lastUpdate": "2026-11-10T01:00:00+03:00"})  # 2026-11-09 22:00 UTC
-    assert fake.page_inputs("CortexXsoarWeaknessSeriesKeys")[0]["filter_by_inputs"][0]["greater_than_or_equal"] == "2026-11-08"
+    assert fake.page_inputs("CortexXsoarWeaknessSeriesScan")[0]["filter_by_inputs"][0]["greater_than_or_equal"] == "2026-11-08"
 
 
 @pytest.mark.parametrize("last_update", [None, ""])
@@ -1925,7 +1927,7 @@ def test_fallback_get_modified_remote_data_pages(
     fake.add_series([make_series(index, "2026-11-09") for index in range(250)], with_weaknesses=False)
     response = NodeZero.get_modified_remote_data_command(client, {"lastUpdate": "2026-11-09T00:00:00Z"})
     assert response.modified_incident_ids == [finding_path(index) for index in range(250)]
-    assert [page["page_num"] for page in fake.page_inputs("CortexXsoarWeaknessSeriesKeys")] == [1, 2, 3]
+    assert [page["page_num"] for page in fake.page_inputs("CortexXsoarWeaknessSeriesScan")] == [1, 2, 3]
     assert [level for level, _ in logs].count("error") == 0
 
 
@@ -1937,7 +1939,7 @@ def test_fallback_get_modified_remote_data_page_cap_is_logged(
     capped too."""
     fake.add_series([make_series(index, "2026-11-09") for index in range(count)], with_weaknesses=False)
     response = NodeZero.get_modified_remote_data_command(client, {"lastUpdate": "2026-11-09T00:00:00Z"})
-    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesKeys")) == 50
+    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesScan")) == 50
     assert response.modified_incident_ids == [finding_path(index) for index in range(min(count, 5000))]
     message = (
         "get-modified-remote-data stopped at its 50-page limit after reading 50 pages in 0.0 seconds of series last seen"
@@ -1953,7 +1955,7 @@ def test_fallback_get_modified_remote_data_deduplicates(fake: FakeNodeZero, clie
         {"finding_series_uuid": ""},
         {"last_seen_at": "2026-11-10T00:00:00Z"},
     ]
-    fake.queue("CortexXsoarWeaknessSeriesKeys", 200, {"data": {"weakness_series_page": {"weakness_series": rows}}})
+    fake.queue("CortexXsoarWeaknessSeriesScan", 200, {"data": {"weakness_series_page": {"weakness_series": rows}}})
     response = NodeZero.get_modified_remote_data_command(client, {"lastUpdate": "2026-11-09T00:00:00Z"})
     assert response.modified_incident_ids == [S2_PATH]  # the path itself: the mirror ID
 
@@ -2146,7 +2148,7 @@ def test_mirror_first_scan_reports_every_series_in_the_window_once(
         with_weaknesses=False,
     )
     assert mirror_scan(client) == [finding_path(2), finding_path(3), finding_path(5)]
-    assert fake.page_inputs("CortexXsoarWeaknessSeriesKeys") == [
+    assert fake.page_inputs("CortexXsoarWeaknessSeriesScan") == [
         {
             "page_num": 1,
             "page_size": 100,
@@ -2220,7 +2222,7 @@ def test_mirror_scan_cap_resumes_without_losing_the_tail(
 ) -> None:
     fake.add_series([make_series(index, "2026-11-10") for index in range(50 * 100 + 1)], with_weaknesses=False)
     assert mirror_scan(client) == [finding_path(index) for index in range(5000)]
-    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesKeys")) == 50
+    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesScan")) == 50
     state = mirror_run["state"]
     assert state["pending"] == {"page": 51, "since": "2026-11-09"}
     assert (state["scanned_at"], len(state["seen"])) == (None, 5000)
@@ -2233,7 +2235,7 @@ def test_mirror_scan_cap_resumes_without_losing_the_tail(
         fake.series[0].update(last_seen_date="2026-11-10", last_seen_at="2026-11-10T12:30:00Z", uuid="ffffffff")
     expected = [finding_path(5000), finding_path(0)] if shift else [finding_path(5000)]
     assert mirror_scan(client) == expected  # resumed at once: a pending resume isn't throttled
-    assert [page["page_num"] for page in fake.page_inputs("CortexXsoarWeaknessSeriesKeys")[50:]] == [50, 51]
+    assert [page["page_num"] for page in fake.page_inputs("CortexXsoarWeaknessSeriesScan")[50:]] == [50, 51]
     state = mirror_run["state"]
     assert (state["pending"], state["scanned_at"]) == (None, "2026-11-10T12:00:00.000Z")
     assert len(state["seen"]) == 5001
@@ -2251,16 +2253,16 @@ def test_mirror_scan_reports_each_series_once(fake: FakeNodeZero, client: NodeZe
         {"finding_series_uuid": S2_PATH, "last_seen_at": "2026-11-10T10:00:00Z"},
         {"finding_series_uuid": S2_PATH, "last_seen_at": "2026-11-10T11:00:00Z"},
     ]
-    fake.queue("CortexXsoarWeaknessSeriesKeys", 200, {"data": {"weakness_series_page": {"weakness_series": rows}}})
+    fake.queue("CortexXsoarWeaknessSeriesScan", 200, {"data": {"weakness_series_page": {"weakness_series": rows}}})
     assert mirror_scan(client) == [S2_PATH]
     assert mirror_run["state"]["seen"] == {"9113c1e30d2f9e06": "2026-11-10T11:00:00.000Z"}
 
 
-def test_keys_read_returns_each_row_once_in_page_order(fake: FakeNodeZero, client: NodeZero.Client) -> None:
-    """KeysRead.rows is every row read, once, in page order. A page counted twice would show only here: the scan's
+def test_scan_read_returns_each_row_once_in_page_order(fake: FakeNodeZero, client: NodeZero.Client) -> None:
+    """ScanRead.rows is every row read, once, in page order. A page counted twice would show only here: the scan's
     report and its seen map both deduplicate."""
     fake.add_series([make_series(index, "2026-11-10") for index in range(250)], with_weaknesses=False)
-    read = NodeZero.read_keys_pages(client, "2026-11-09", 1, min_pages=1)
+    read = NodeZero.read_scan_pages(client, "2026-11-09", 1, min_pages=1)
     assert [row["finding_series_uuid"] for row in read.rows] == [finding_path(index) for index in range(250)]
     assert (read.pages, read.next_page) == (3, None)
 
@@ -2319,7 +2321,7 @@ def test_resumed_scan_keeps_its_window_across_midnight(
     mirror_scan(client)
     assert [
         (page["page_num"], page["filter_by_inputs"][0]["greater_than_or_equal"])
-        for page in fake.page_inputs("CortexXsoarWeaknessSeriesKeys")
+        for page in fake.page_inputs("CortexXsoarWeaknessSeriesScan")
     ] == [(2, "2026-11-09")]
 
 
@@ -2441,7 +2443,7 @@ def test_mirror_scan_time_budget_resumes_and_loses_nothing(
     fake.add_series([make_series(index, "2026-11-10") for index in range(1000)], with_weaknesses=False)
     fake.seconds_per_request = seconds_per_request
     reported = mirror_scan(client)
-    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesKeys")) == pages_per_call
+    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesScan")) == pages_per_call
     assert mirror_run["state"]["pending"] == {"page": pages_per_call + 1, "since": "2026-11-09"}
     elapsed = seconds_per_request * pages_per_call
     assert (
@@ -2561,6 +2563,252 @@ def test_fallback_below_6_6_uses_last_update_and_says_so(
         "NodeZero mirroring has no saved state on this Cortex XSOAR version (before 6.6), so it reports the series last"
         " seen after lastUpdate. A series that reaches the API after lastUpdate with an earlier last-seen time is missed."
     ]
+
+
+# ----- mirroring cache -----
+
+CACHE_TIME = datetime(2026, 11, 10, 12, 0)  # naive UTC, as get-modified-remote-data passes it
+
+
+def cached(integration_context: dict[str, Any]) -> dict[str, Any]:
+    """The mirroring cache entries in the integration context."""
+    return (integration_context.get(NodeZero.MIRROR_CACHE_CONTEXT_KEY) or {}).get("series", {})
+
+
+def remote(client: Any, key: str) -> GetRemoteDataResponse:
+    return NodeZero.get_remote_data_command(client, {"id": key, "lastUpdate": "2026-11-01T00:00:00Z"}, "In")
+
+
+def cache_row(index: int, last_seen_at: str = "2026-11-10T12:00:00.000Z") -> dict[str, Any]:
+    return {"finding_series_uuid": finding_path(index), "last_seen_at": last_seen_at, "ip": None}
+
+
+def test_get_remote_data_serves_a_scanned_series_from_the_cache(
+    fake: FakeNodeZero, client: NodeZero.Client, mirror_run: dict[str, Any], integration_context: dict[str, Any]
+) -> None:
+    """The scan caches the rows it reports, so get-remote-data reads only the weakness detail, and mirrors exactly what
+    a series lookup would give, reopen included."""
+    fake.add_series([make_series(1, "2026-11-10", status="REGRESSED"), make_series(2, "2026-11-10")])
+    assert mirror_scan(client) == [finding_path(1), finding_path(2)]
+    assert list(cached(integration_context)) == [finding_path(1), finding_path(2)]
+    from_cache = remote(client, finding_path(1))
+    assert fake.graphql_calls("CortexXsoarWeaknessSeriesPage") == []
+    assert fake.graphql_calls("CortexXsoarWeaknessDetails")[-1]["variables"] == {"u0": weakness_id(1)}
+    del integration_context[NodeZero.MIRROR_CACHE_CONTEXT_KEY]
+    looked_up = remote(client, finding_path(1))
+    assert len(fake.graphql_calls("CortexXsoarWeaknessSeriesPage")) == 1
+    assert from_cache.mirrored_object == looked_up.mirrored_object
+    assert from_cache.entries == looked_up.entries != []
+
+
+def test_get_remote_data_reads_a_series_the_cache_lacks(
+    fake: FakeNodeZero, client: NodeZero.Client, mirror_run: dict[str, Any], logs: list[tuple[str, str]]
+) -> None:
+    fake.add_series([make_series(1, "2026-11-10"), make_series(2, "2026-11-08")])  # series 2 is outside the scan window
+    assert mirror_scan(client) == [finding_path(1)]
+    assert remote(client, finding_path(2)).mirrored_object["finding_series_uuid"] == finding_path(2)
+    [call] = fake.graphql_calls("CortexXsoarWeaknessSeriesPage")
+    assert call["variables"]["page_input"]["filter_by_inputs"] == [
+        {"field_name": "finding_series_uuid", "values": [finding_path(2)]}
+    ]
+    assert ("info", f"Weakness series {finding_path(2)} isn't in the mirroring cache; reading it from NodeZero.") in logs
+
+
+def test_cache_entries_expire_after_the_scan_interval(
+    fake: FakeNodeZero, client: NodeZero.Client, mirror_run: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new scan starts at least MIRROR_SCAN_INTERVAL after the last one, so a TTL no longer than that means no row
+    from an earlier scan is ever served."""
+    assert NodeZero.MIRROR_CACHE_TTL <= NodeZero.MIRROR_SCAN_INTERVAL
+    fake.add_series([make_series(1, "2026-11-10")])
+    mirror_scan(client)
+    set_now(monkeypatch, NOW + NodeZero.MIRROR_CACHE_TTL - timedelta(microseconds=1))
+    remote(client, finding_path(1))
+    assert fake.graphql_calls("CortexXsoarWeaknessSeriesPage") == []
+    set_now(monkeypatch, NOW + NodeZero.MIRROR_CACHE_TTL)
+    remote(client, finding_path(1))
+    assert len(fake.graphql_calls("CortexXsoarWeaknessSeriesPage")) == 1
+
+
+def test_update_mirror_cache_replaces_keeps_and_expires_entries(integration_context: dict[str, Any]) -> None:
+    NodeZero.update_mirror_cache({finding_path(1): cache_row(1), finding_path(2): cache_row(2)}, CACHE_TIME)
+    later = CACHE_TIME + timedelta(minutes=10)
+    NodeZero.update_mirror_cache({finding_path(1): cache_row(1, "B"), finding_path(3): cache_row(3)}, later)
+    entries = cached(integration_context)
+    assert list(entries) == [finding_path(2), finding_path(1), finding_path(3)]  # oldest first, so the cap drops the oldest
+    assert entries[finding_path(1)] == {  # replaced by the newer row, without its null fields
+        "cached_at": "2026-11-10T12:10:00.000Z",
+        "row": {"finding_series_uuid": finding_path(1), "last_seen_at": "B"},
+    }
+    NodeZero.update_mirror_cache({}, CACHE_TIME + NodeZero.MIRROR_CACHE_TTL)
+    assert list(cached(integration_context)) == [finding_path(1), finding_path(3)]
+    NodeZero.update_mirror_cache({}, later + NodeZero.MIRROR_CACHE_TTL)
+    assert integration_context[NodeZero.MIRROR_CACHE_CONTEXT_KEY] is None
+
+
+def test_update_mirror_cache_writes_nothing_when_nothing_changes(
+    integration_context: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge = NodeZero.merge_into_integration_context
+    writes: list[dict[str, Any]] = []
+    monkeypatch.setattr(NodeZero, "merge_into_integration_context", lambda updates: writes.append(updates) or merge(updates))
+    NodeZero.update_mirror_cache({}, CACHE_TIME)  # no cache yet
+    NodeZero.update_mirror_cache({finding_path(1): cache_row(1)}, CACHE_TIME)
+    NodeZero.update_mirror_cache({}, CACHE_TIME + timedelta(minutes=5))  # nothing expired
+    assert len(writes) == 1
+
+
+def entry_bytes(index: int) -> int:
+    """The JSON size of cache_row(index)'s entry, as fit_mirror_cache counts it."""
+    row = {"finding_series_uuid": finding_path(index), "last_seen_at": "2026-11-10T12:00:00.000Z"}  # without nulls
+    return len(json.dumps({finding_path(index): {"cached_at": "2026-11-10T12:00:00.000Z", "row": row}}))
+
+
+def test_mirror_cache_over_its_size_cap_keeps_the_ids_returned_first(
+    integration_context: dict[str, Any], logs: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cortex XSOAR likely asks for the IDs in the order get-modified-remote-data returns them, so the cap drops this
+    call's entries from the end."""
+    monkeypatch.setattr(NodeZero, "MIRROR_CACHE_MAX_BYTES", 3 * entry_bytes(1))
+    NodeZero.update_mirror_cache({finding_path(index): cache_row(index) for index in range(1, 6)}, CACHE_TIME)
+    assert list(cached(integration_context)) == [finding_path(1), finding_path(2), finding_path(3)]
+    [info] = [message for level, message in logs if level == "info" and "mirroring cache" in message]
+    assert info.endswith(
+        f"2 series were dropped to stay under {NodeZero.MIRROR_CACHE_MAX_BYTES} bytes; get-remote-data reads them."
+    )
+
+
+def test_mirror_cache_over_its_size_cap_drops_earlier_calls_entries_first(
+    integration_context: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Entries from an earlier call were reported before, so Cortex XSOAR has likely asked for them already."""
+    monkeypatch.setattr(NodeZero, "MIRROR_CACHE_MAX_BYTES", 3 * entry_bytes(1))
+    NodeZero.update_mirror_cache({finding_path(1): cache_row(1), finding_path(2): cache_row(2)}, CACHE_TIME)
+    later = CACHE_TIME + timedelta(minutes=1)
+    NodeZero.update_mirror_cache({finding_path(3): cache_row(3), finding_path(4): cache_row(4)}, later)
+    assert list(cached(integration_context)) == [finding_path(2), finding_path(3), finding_path(4)]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None,
+        "cache",
+        {"version": 2, "series": {"k": {"cached_at": "2026-11-10T12:00:00.000Z", "row": {}}}},
+        {"version": 1, "series": ["k"]},
+        {
+            "version": 1,
+            "series": {"a": "row", "b": {"cached_at": "soon", "row": {}}, "c": {"cached_at": "2026-11-10T12:00:00.000Z"}},
+        },
+    ],
+)
+def test_unreadable_mirror_cache_entries_are_left_out(raw: Any) -> None:
+    assert NodeZero.load_mirror_cache(raw, CACHE_TIME) == {}
+
+
+def test_token_refresh_and_cache_update_keep_each_other(
+    fake: FakeNodeZero, client: NodeZero.Client, integration_context: dict[str, Any]
+) -> None:
+    NodeZero.update_mirror_cache({finding_path(1): cache_row(1)}, CACHE_TIME)
+    cache = copy.deepcopy(integration_context[NodeZero.MIRROR_CACHE_CONTEXT_KEY])
+    client.authenticate()
+    assert integration_context[NodeZero.MIRROR_CACHE_CONTEXT_KEY] == cache
+    assert integration_context["auth_token"] == fake.issued_tokens[0]
+    NodeZero.update_mirror_cache({finding_path(2): cache_row(2)}, CACHE_TIME)
+    assert integration_context["auth_token"] == fake.issued_tokens[0]
+    assert list(cached(integration_context)) == [finding_path(1), finding_path(2)]
+
+
+def versioned_context(monkeypatch: pytest.MonkeyPatch, races: int) -> dict[str, Any]:
+    """A versioned integration context, as on Cortex XSOAR 6.0 and later, where another command saves first `races`
+    times: each of our writes then carries an old version and is rejected with a ValueError, as the server does."""
+    store: dict[str, Any] = {"context": {"auth_token": "old"}, "version": 4, "writes": 0}
+
+    def get_with_version(sync: bool = True) -> tuple[dict[str, Any], int]:
+        return copy.deepcopy(store["context"]), store["version"]
+
+    def set_context(context: dict[str, Any], sync: bool = True, version: int = -1) -> None:
+        store["writes"] += 1
+        if store["writes"] <= races:
+            store["context"] = {**store["context"], f"other_{store['writes']}": True}
+            store["version"] += 1
+        if version != store["version"]:
+            raise ValueError(f"Version {version} is older than {store['version']}")
+        store["context"], store["version"] = copy.deepcopy(context), version + 1
+
+    monkeypatch.setattr(NodeZero, "get_integration_context_with_version", get_with_version)
+    monkeypatch.setattr(NodeZero, "set_integration_context", set_context)
+    return store
+
+
+def test_merge_into_integration_context_retries_a_write_another_command_beat(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = versioned_context(monkeypatch, races=2)
+    assert NodeZero.merge_into_integration_context({"auth_token": "new"}) is True
+    assert store["context"] == {"auth_token": "new", "other_1": True, "other_2": True}
+    assert store["writes"] == 3
+
+
+def test_merge_into_integration_context_gives_up_after_three_attempts(
+    monkeypatch: pytest.MonkeyPatch, logs: list[tuple[str, str]]
+) -> None:
+    store = versioned_context(monkeypatch, races=3)
+    assert NodeZero.merge_into_integration_context({"mirror_cache": None}) is False
+    assert store["writes"] == 3
+    assert "mirror_cache" not in store["context"]
+    assert (
+        "error",
+        "Couldn't update the integration context keys mirror_cache in 3 attempts, because other commands kept"
+        " updating it first.",
+    ) in logs
+
+
+def test_failed_cache_write_still_reports_the_series(
+    fake: FakeNodeZero,
+    client: NodeZero.Client,
+    mirror_run: dict[str, Any],
+    logs: list[tuple[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    merge = NodeZero.merge_into_integration_context
+
+    def failing_cache_write(updates: dict[str, Any]) -> bool:
+        if NodeZero.MIRROR_CACHE_CONTEXT_KEY in updates:
+            raise RuntimeError("context store unavailable")
+        return merge(updates)
+
+    monkeypatch.setattr(NodeZero, "merge_into_integration_context", failing_cache_write)
+    fake.add_series([make_series(1, "2026-11-10")])
+    assert mirror_scan(client) == [finding_path(1)]
+    assert mirror_run["saves"] == 1
+    assert (
+        "error",
+        "Couldn't update the NodeZero mirroring cache (RuntimeError): context store unavailable",
+    ) in logs
+
+
+def test_a_check_that_skips_the_scan_drops_expired_cache_entries(
+    fake: FakeNodeZero,
+    client: NodeZero.Client,
+    mirror_run: dict[str, Any],
+    integration_context: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake.processing = processing_data()
+    fake.add_series([make_series(1, "2026-11-10")])
+    mirror_scan(client)
+    assert list(cached(integration_context)) == [finding_path(1)]
+    set_now(monkeypatch, NOW + timedelta(minutes=15))
+    assert mirror_scan(client) == []  # no pentest processed: the check skips the scan
+    assert integration_context[NodeZero.MIRROR_CACHE_CONTEXT_KEY] is None
+
+
+def test_fallback_below_6_6_writes_no_cache(
+    fake: FakeNodeZero, client: NodeZero.Client, integration_context: dict[str, Any]
+) -> None:
+    """Without mirror state there is no scan throttle, which the cache's expiry relies on, so nothing is cached."""
+    fake.add_series([make_series(1, "2026-11-10")])
+    assert mirror_scan(client) == [finding_path(1)]
+    assert NodeZero.MIRROR_CACHE_CONTEXT_KEY not in integration_context
 
 
 # ----- parameters and test-module -----
@@ -3280,7 +3528,7 @@ def test_mirror_scan_skips_until_a_pentest_is_processed(
     fake.series[0]["last_seen_at"] = "2026-11-10T12:05:00Z"  # in the API, but the marker says no pentest was processed
     set_now(monkeypatch, NOW + timedelta(minutes=15))
     assert mirror_scan(client) == []
-    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesKeys")) == 1
+    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesScan")) == 1
     assert (mirror_run["state"]["scanned_at"], mirror_run["state"]["gate"]) == (
         "2026-11-10T12:00:00.000Z",
         {"marker": SETTLED_MARKER, "checked_at": "2026-11-10T12:15:00.000Z"},
@@ -3308,7 +3556,7 @@ def test_mirror_scan_runs_a_day_after_the_last_one_without_a_processed_pentest(
     assert mirror_scan(client) == []  # checked, not due
     set_now(monkeypatch, NOW + timedelta(days=1))
     mirror_scan(client)
-    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesKeys")) == 2
+    assert len(fake.page_inputs("CortexXsoarWeaknessSeriesScan")) == 2
 
 
 def test_resumed_mirror_scan_continues_without_a_check(
