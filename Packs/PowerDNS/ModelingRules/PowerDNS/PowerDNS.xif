@@ -1,0 +1,40 @@
+[MODEL: dataset="powerdns_powerdns_raw"]
+alter
+    get_qtype = to_integer(question -> qtype),
+    get_rr = arrayindex(response -> rrs[], 0),
+    get_rcode = to_integer(response -> rcode),
+    get_qname = question -> qname,
+    get_ede_reason = coalesce(if(ede_text = "", null, ede_text), if(ede = 0, null, concat("Extended DNS Error code ", to_string(ede))))
+| alter
+    get_rr_type = to_integer(json_extract_scalar(get_rr, "$.type")),
+    get_rr_value = json_extract_scalar(get_rr, "$.rdata")
+| alter
+    // event
+    xdm.event.id = message_id,
+    xdm.event.original_event_type = to_string(type),
+    xdm.event.type = if(type = 1, "DNS Query", type = 2, "DNS Response", type = 3, "DNS Outgoing Query", type = 4, "DNS Incoming Response", to_string(type)),
+    xdm.event.outcome_reason = get_ede_reason,
+    // dns
+    xdm.network.dns.is_response = if(type in (2, 4), true, type in (1, 3), false),
+    xdm.network.dns.dns_question.name = get_qname,
+    xdm.network.dns.dns_question.class = to_integer(question -> qclass),
+    xdm.network.dns.dns_question.type = if(get_qtype = 1, XDM_CONST.DNS_RECORD_TYPE_A, get_qtype = 2, XDM_CONST.DNS_RECORD_TYPE_NS, get_qtype = 5, XDM_CONST.DNS_RECORD_TYPE_CNAME, get_qtype = 6, XDM_CONST.DNS_RECORD_TYPE_SOA, get_qtype = 12, XDM_CONST.DNS_RECORD_TYPE_PTR, get_qtype = 15, XDM_CONST.DNS_RECORD_TYPE_MX, get_qtype = 16, XDM_CONST.DNS_RECORD_TYPE_TXT, get_qtype = 28, XDM_CONST.DNS_RECORD_TYPE_AAAA, get_qtype = 33, XDM_CONST.DNS_RECORD_TYPE_SRV, get_qtype = 43, XDM_CONST.DNS_RECORD_TYPE_DS, get_qtype = 46, XDM_CONST.DNS_RECORD_TYPE_RRSIG, get_qtype = 47, XDM_CONST.DNS_RECORD_TYPE_NSEC, get_qtype = 48, XDM_CONST.DNS_RECORD_TYPE_DNSKEY, get_qtype = 50, XDM_CONST.DNS_RECORD_TYPE_NSEC3, get_qtype = 52, XDM_CONST.DNS_RECORD_TYPE_TLSA, get_qtype = 64, XDM_CONST.DNS_RECORD_TYPE_SVCB, get_qtype = 65, XDM_CONST.DNS_RECORD_TYPE_HTTPS, get_qtype = 257, XDM_CONST.DNS_RECORD_TYPE_CAA),
+    xdm.network.dns.response_code = if(get_rcode = 0, XDM_CONST.DNS_RESPONSE_CODE_NO_ERROR, get_rcode = 1, XDM_CONST.DNS_RESPONSE_CODE_FORMAT_ERROR, get_rcode = 2, XDM_CONST.DNS_RESPONSE_CODE_SERVER_FAILURE, get_rcode = 3, XDM_CONST.DNS_RESPONSE_CODE_NON_EXISTENT_DOMAIN, get_rcode = 4, XDM_CONST.DNS_RESPONSE_CODE_NOT_IMPLEMENTED, get_rcode = 5, XDM_CONST.DNS_RESPONSE_CODE_QUERY_REFUSED),
+    xdm.network.dns.dns_resource_record.value = get_rr_value,
+    xdm.network.dns.dns_resource_record.type = if(get_rr_type = 1, XDM_CONST.DNS_RECORD_TYPE_A, get_rr_type = 2, XDM_CONST.DNS_RECORD_TYPE_NS, get_rr_type = 5, XDM_CONST.DNS_RECORD_TYPE_CNAME, get_rr_type = 6, XDM_CONST.DNS_RECORD_TYPE_SOA, get_rr_type = 12, XDM_CONST.DNS_RECORD_TYPE_PTR, get_rr_type = 15, XDM_CONST.DNS_RECORD_TYPE_MX, get_rr_type = 16, XDM_CONST.DNS_RECORD_TYPE_TXT, get_rr_type = 28, XDM_CONST.DNS_RECORD_TYPE_AAAA, get_rr_type = 33, XDM_CONST.DNS_RECORD_TYPE_SRV, get_rr_type = 43, XDM_CONST.DNS_RECORD_TYPE_DS, get_rr_type = 46, XDM_CONST.DNS_RECORD_TYPE_RRSIG, get_rr_type = 47, XDM_CONST.DNS_RECORD_TYPE_NSEC, get_rr_type = 48, XDM_CONST.DNS_RECORD_TYPE_DNSKEY, get_rr_type = 50, XDM_CONST.DNS_RECORD_TYPE_NSEC3, get_rr_type = 52, XDM_CONST.DNS_RECORD_TYPE_TLSA, get_rr_type = 64, XDM_CONST.DNS_RECORD_TYPE_SVCB, get_rr_type = 65, XDM_CONST.DNS_RECORD_TYPE_HTTPS, get_rr_type = 257, XDM_CONST.DNS_RECORD_TYPE_CAA),
+    // source
+    xdm.source.ipv4 = if(is_ipv4(`from`), `from`, null),
+    xdm.source.ipv6 = if(is_ipv6(`from`), `from`, null),
+    xdm.source.port = to_integer(from_port),
+    xdm.source.sent_bytes = to_integer(in_bytes),
+    // target
+    xdm.target.ipv4 = if(is_ipv4(`to`), `to`, null),
+    xdm.target.ipv6 = if(is_ipv6(`to`), `to`, null),
+    xdm.target.port = to_integer(to_port),
+    xdm.target.domain = rtrim(get_qname, "."),
+    xdm.target.host.hostname = arrayindex(json_extract_scalar_array(meta, "$.nsName.string_val"), 0),
+    // observer
+    xdm.observer.name = server_identity,
+    // correlation
+    xdm.network.session_id = to_string(id),
+    xdm.session_context_id = initial_request_id;
