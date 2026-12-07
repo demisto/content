@@ -7,6 +7,8 @@ alter
     net_exec_error = json_extract_scalar(network_egress_execution, "$.error_class"),
     net_exec_status = json_extract_scalar(network_egress_execution, "$.status_code"),
     fs_mount_mode = json_extract_scalar(filesystem_mount, "$.mount_mode"),
+    fs_exec_success = json_extract_scalar(filesystem_mount_execution, "$.success"),
+    fs_exec_duration = json_extract_scalar(filesystem_mount_execution, "$.duration_ms"),
     session_lifecycle = json_extract_scalar(session, "$.lifecycle"),
     activity_class = if(
         action_type in ("tool_invocation", "tool_execution"), "tool",
@@ -46,6 +48,8 @@ alter
         decision = "AUDIT_DECISION_APPROVAL_REQUIRED", XDM_CONST.OUTCOME_PARTIAL,
         net_exec_success = "true", XDM_CONST.OUTCOME_SUCCESS,
         net_exec_success = "false", XDM_CONST.OUTCOME_FAILED,
+        fs_exec_success = "true", XDM_CONST.OUTCOME_SUCCESS,
+        fs_exec_success = "false", XDM_CONST.OUTCOME_FAILED,
         null),
     // deny_reason arrives as a JSON-encoded string, e.g. '["no applicable
     // policies"]', not an array -- json_extract_scalar reads the first element
@@ -61,7 +65,7 @@ alter
             if(session_lifecycle = "SESSION_LIFECYCLE_DELETE", XDM_CONST.OPERATION_TYPE_DELETE, XDM_CONST.OPERATION_TYPE_CREATE),
         action_type in ("policy_action", "policy_mutation", "policy_sync"), XDM_CONST.OPERATION_TYPE_UPDATE,
         null),
-    xdm.event.duration = to_integer(net_exec_duration),
+    xdm.event.duration = to_integer(coalesce(net_exec_duration, fs_exec_duration)),
     xdm.alert.severity = if(
         decision = "AUDIT_DECISION_APPROVAL_DENY", "HIGH",
         decision = "AUDIT_DECISION_DENY", "MEDIUM",
