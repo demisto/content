@@ -26,7 +26,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### glean-mcp-auth-test
 
 ***
-Test the authentication configuration with the Glean MCP server.
+Tests the authentication configuration with the Glean MCP server.
 
 #### Base Command
 
@@ -43,7 +43,7 @@ There is no context output for this command.
 ### glean-mcp-generate-login-url
 
 ***
-Generate an authentication login URL.
+Generates an authentication login URL.
 
 #### Base Command
 
@@ -88,7 +88,7 @@ Calls a specific tool on the Glean MCP server with optional input parameters. Th
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | name | The name of the tool to call. | Required |
-| arguments | Parameters for the tool execution, as a JSON object. | Optional |
+| arguments | The parameters for the tool execution, as a JSON object. | Optional |
 
 #### Context Output
 

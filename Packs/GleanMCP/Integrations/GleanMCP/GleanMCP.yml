@@ -1,3 +1,5 @@
+name: Glean MCP
+display: Glean MCP
 category: Utilities
 commonfields:
   id: Glean MCP
@@ -26,7 +28,7 @@ configuration:
     options:
       - OAuth 2.0 Dynamic Client Registration
       - Bearer
-    additionalinfo: OAuth 2.0 Dynamic Client Registration is recommended. Use Bearer only if your Glean administrator disables dynamic client registration.
+    additionalinfo: The authentication type to use. OAuth 2.0 Dynamic Client Registration is recommended. Use Bearer only if your Glean administrator disables dynamic client registration.
   - name: auth_code
     type: 9
     displaypassword: Redirect URL or Authorization Code
@@ -43,7 +45,7 @@ configuration:
     hiddenusername: true
     required: false
     section: Connect
-    additionalinfo: Required only for Bearer authentication. Use a user-scoped Glean API token with MCP access.
+    additionalinfo: The user-scoped Glean API token with MCP access. Required only for Bearer authentication.
   - name: insecure
     type: 8
     display: Trust any certificate (not secure)
@@ -51,8 +53,6 @@ configuration:
     required: false
     advanced: true
 description: Use this integration to connect Cortex to a Glean instance through its built-in Model Context Protocol (MCP) server and use Glean search and document tools.
-display: Glean MCP
-name: Glean MCP
 provider: Glean
 sectionorder:
   - Connect
@@ -66,15 +66,16 @@ script:
   - arguments:
     - name: name
       description: The name of the tool to call.
+      required: true
     - name: arguments
-      description: Parameters for the tool execution.
+      description: The parameters for the tool execution.
     description: Calls a specific tool on the Glean MCP server with optional input parameters.
     name: call-tool
     hidden: true
     outputs: []
-  - description: Test the authentication configuration with the Glean MCP server.
+  - description: Tests the authentication configuration with the Glean MCP server.
     name: glean-mcp-auth-test
-  - description: Generate an authentication login URL.
+  - description: Generates an authentication login URL.
     name: glean-mcp-generate-login-url
   script: '-'
   type: python

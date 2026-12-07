@@ -61,16 +61,15 @@ async def main() -> None:  # pragma: no cover
             return_results(await client.test_connection(auth_test=True))
 
         elif command == f"{COMMAND_PREFIX}-generate-login-url":
-            return_results(
-                await generate_login_url(client._oauth_handler, auth_type=auth_type, redirect_uri=GLEAN_REDIRECT_URI)
-            )
+            return_results(await generate_login_url(client._oauth_handler, auth_type=auth_type, redirect_uri=GLEAN_REDIRECT_URI))
 
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 
-    except BaseException as eg:
-        root_msg = extract_root_error_message(eg)
-        return_error(f"Failed to execute {command} command.\nError:\n{root_msg}")
+    except Exception as e:
+        demisto.debug(traceback.format_exc())
+        root_msg = extract_root_error_message(e)
+        return_error(f"Failed to execute {command} command.\nError:\n{root_msg}", error=e)
 
     finally:
         if client:
