@@ -28,10 +28,6 @@ Detection and monitoring content:
 
 Supported clients: Docker Sandbox (*`sbx`*) and MCP Enterprise Gateway (*`mcp`*).
 
-### Supported timestamp formats
-
-iso_8601 (*`2026-08-21T10:18:50.625005951+00:00`*)
-
 ***
 
 ## Data Collection
