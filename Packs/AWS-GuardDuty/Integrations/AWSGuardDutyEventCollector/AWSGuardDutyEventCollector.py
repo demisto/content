@@ -520,7 +520,7 @@ def get_events_all_regions(
             result = future.result()
         except Exception as e:
             region_errors[region] = str(e)
-            demisto.debug(f"AWSGuardDutyEventCollector - Region {region} failed:\n{''.join(traceback.format_exception(e))}")
+            demisto.debug(f"AWSGuardDutyEventCollector - Region {region} failed:\n{traceback.format_exc()}")  
             continue
         if result is None:
             skipped_regions.append(region)
