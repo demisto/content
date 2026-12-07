@@ -1,4 +1,4 @@
-Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the last hour. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
+Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
 
 ## Dependencies
 

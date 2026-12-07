@@ -1,7 +1,7 @@
 id: DERSec Sentry - Triage
 version: -1
 name: DERSec Sentry - Triage
-description: Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the last hour. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
+description: Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
 starttaskid: "0"
 tasks:
   "0":
@@ -103,7 +103,7 @@ tasks:
       id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e04
       version: -1
       name: Check the source address for activity against several devices
-      description: Counts the DERSec Sentry issues from the same source address in the last hour and the DER devices they target. With five or more Medium or higher detections against two or more devices, raises the issue to High.
+      description: Counts the DERSec Sentry issues from the same source address in the hour before the issue and the DER devices they target. With five or more Medium or higher detections against two or more devices, raises the issue to High.
       scriptName: DERSecSentrySourceActivity
       type: regular
       iscommand: false

@@ -2,7 +2,7 @@ commonfields:
   id: DERSecSentrySourceActivity
   version: -1
 name: DERSecSentrySourceActivity
-comment: Counts the DERSec Sentry issues from the source address of the current issue in a recent time window, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host, and the script raises the current issue to High.
+comment: Counts the DERSec Sentry issues from the source address of the current issue created in the time window before it, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host, and the script raises the current issue to High.
 type: python
 subtype: python3
 script: '-'
@@ -13,7 +13,7 @@ args:
 - name: source_ip
   description: The source address to check. Default is the source address of the current issue.
 - name: window_minutes
-  description: How many minutes back to search.
+  description: How many minutes before the current issue's creation time to search.
   defaultValue: "60"
 - name: min_detections
   description: The number of detections from the source, including the current issue, that meets the threshold.
@@ -43,7 +43,7 @@ outputs:
   description: The source address that was checked.
   type: String
 - contextPath: DERSecSentry.SourceActivity.WindowMinutes
-  description: How many minutes back the search read.
+  description: How many minutes before the current issue's creation time the search read.
   type: Number
 - contextPath: DERSecSentry.SourceActivity.Detections
   description: The number of DERSec Sentry issues from the source at or above the minimum severity, including the current issue.

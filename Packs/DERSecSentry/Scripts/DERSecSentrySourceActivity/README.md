@@ -1,6 +1,6 @@
-Counts the DERSec Sentry issues from the source address of the current issue in a recent time window, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host rather than a single misbehaving device, and the script raises the current issue to High.
+Counts the DERSec Sentry issues from the source address of the current issue created in the time window before it, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host rather than a single misbehaving device, and the script raises the current issue to High.
 
-The script searches issues of type **DERSec Sentry Alert** whose **DERSec Sentry Source IP** field holds the address. The current issue is always counted. A target device is identified by the **DERSec Sentry Device ID**, then the device name, then the destination address. The defaults (five Medium or higher detections against two or more devices in 60 minutes) match the **DERSec Sentry - Triage** playbook.
+The script searches issues of type **DERSec Sentry Alert** whose **DERSec Sentry Source IP** field holds the address. The current issue is always counted. A target device is identified by the **DERSec Sentry Device ID**, then the device name, then the destination address. The defaults (five Medium or higher detections against two or more devices in 60 minutes) match the **DERSec Sentry - Triage** playbook. The window ends at the current issue's creation time, so running the script again on an older issue counts the same detections as the run when the issue arrived. A window of several days searches many issues and can take minutes on a busy tenant.
 
 ## Script Data
 
@@ -26,7 +26,7 @@ This script is used in the following playbooks and scripts.
 | **Argument Name** | **Description** |
 | --- | --- |
 | source_ip | The source address to check. Default is the source address of the current issue. |
-| window_minutes | How many minutes back to search. |
+| window_minutes | How many minutes before the current issue's creation time to search. |
 | min_detections | The number of detections from the source, including the current issue, that meets the threshold. |
 | min_devices | The number of distinct target devices that meets the threshold. |
 | min_severity | The lowest issue severity that counts as a detection. |
@@ -39,7 +39,7 @@ This script is used in the following playbooks and scripts.
 | **Path** | **Description** | **Type** |
 | --- | --- | --- |
 | DERSecSentry.SourceActivity.SourceIP | The source address that was checked. | String |
-| DERSecSentry.SourceActivity.WindowMinutes | How many minutes back the search read. | Number |
+| DERSecSentry.SourceActivity.WindowMinutes | How many minutes before the current issue's creation time the search read. | Number |
 | DERSecSentry.SourceActivity.Detections | The number of DERSec Sentry issues from the source at or above the minimum severity, including the current issue. | Number |
 | DERSecSentry.SourceActivity.Devices | The distinct target devices of those issues. | String |
 | DERSecSentry.SourceActivity.Sites | The sites of those issues. | String |

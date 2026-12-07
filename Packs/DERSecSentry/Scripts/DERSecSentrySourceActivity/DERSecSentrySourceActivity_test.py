@@ -88,6 +88,7 @@ def test_source_activity_raises_issue_when_thresholds_are_met(mocker):
     assert result.outputs["Detections"] == 6
     search_args = execute.call_args_list[0].args[1]
     assert search_args["fromdate"] == "2026-12-06T11:00:00Z"
+    assert search_args["todate"] == "2026-12-06T12:00:00Z"
     assert 'dersecsentrysourceip:"192.0.2.10"' in search_args["query"]
     assert execute.call_args_list[1].args == ("setIncident", {"severity": 3})
     assert "raised from Medium to High" in result.readable_output
@@ -164,3 +165,26 @@ def test_source_activity_keeps_going_when_the_severity_update_fails(mocker):
     result = source_activity({}, current, now=NOW)
     assert result.outputs["ThresholdMet"] is True
     assert result.outputs["SeverityRaised"] is False
+
+
+def test_source_activity_ends_the_window_at_the_issue_creation_time(mocker):
+    """A re-run on an older issue searches the window before that issue, not the window before now."""
+    current = issue("10", "inv-1") | {"created": "2026-12-06T08:30:00.152Z"}
+    execute = mock_platform(mocker, [])
+
+    result = source_activity({"raise_severity": "false"}, current, now=NOW)
+
+    search_args = execute.call_args_list[0].args[1]
+    assert search_args["fromdate"] == "2026-12-06T07:30:00Z"
+    assert search_args["todate"] == "2026-12-06T08:30:00Z"
+    assert "in the 60 minutes before this issue" in result.readable_output
+
+
+@pytest.mark.parametrize("created", ["0001-01-01T00:00:00Z", "not a time", "2026-12-07T12:00:00Z"])
+def test_source_activity_ends_the_window_now_for_a_missing_or_future_creation_time(mocker, created):
+    current = issue("10", "inv-1") | {"created": created}
+    execute = mock_platform(mocker, [])
+
+    source_activity({"raise_severity": "false"}, current, now=NOW)
+
+    assert execute.call_args_list[0].args[1]["todate"] == "2026-12-06T12:00:00Z"

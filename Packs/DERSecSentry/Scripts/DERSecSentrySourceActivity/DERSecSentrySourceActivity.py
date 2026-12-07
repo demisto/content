@@ -6,8 +6,10 @@ from CommonServerPython import *  # noqa: F401
 # Check whether the source address of the current DERSec Sentry issue has sent unsafe commands to
 # several DER devices recently.
 #
-# The script searches DERSec Sentry Alert issues from the same source address in a time window,
-# counts the ones at or above a minimum severity, and counts the distinct target devices. When both
+# The script searches DERSec Sentry Alert issues from the same source address created in the window
+# before the current issue, counts the ones at or above a minimum severity, and counts the distinct
+# target devices. The window ends at the current issue's creation time, so running the script again
+# on an older issue counts the same detections as the run when the issue arrived. When both
 # counts reach their thresholds, the source is likely a compromised engineering workstation or a
 # scanning host rather than a single misbehaving device, and the script can raise the current issue
 # to High.
@@ -24,6 +26,8 @@ DEVICE_FIELDS = ("dersecsentrydeviceid", "dersecsentrydevicename", "dersecsentry
 SEVERITY_BY_NAME = {"informational": 0.5, "low": 1, "medium": 2, "high": 3, "critical": 4}
 SEVERITY_NAMES = {0: "Unknown", 0.5: "Informational", 1: "Low", 2: "Medium", 3: "High", 4: "Critical"}
 HIGH = 3
+
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 # The largest number of issues read in one search.
 SEARCH_SIZE = 500
@@ -70,13 +74,28 @@ def build_query(source_ip: str) -> str:
     return f'type:"{ISSUE_TYPE}" and dersecsentrysourceip:"{escaped}"'
 
 
-def search_issues(query: str, from_date: str) -> list[dict]:
-    """Return the issues that match a query and were created at or after a time."""
-    response = demisto.executeCommand("getIncidents", {"query": query, "fromdate": from_date, "size": SEARCH_SIZE})
+def search_issues(query: str, from_date: str, to_date: str) -> list[dict]:
+    """Return the issues that match a query and were created between two times."""
+    response = demisto.executeCommand(
+        "getIncidents", {"query": query, "fromdate": from_date, "todate": to_date, "size": SEARCH_SIZE}
+    )
     if is_error(response):
         raise DemistoException(f"The issue search failed: {get_error(response)}")
     contents = (response[0].get("Contents") or {}) if response else {}
     return contents.get("data") or []
+
+
+def window_end(current: dict, now: datetime) -> datetime:
+    """Return the creation time of the current issue, or now when the issue has no valid creation time."""
+    try:
+        created = arg_to_datetime(current.get("created")) if current.get("created") else None
+    except ValueError:
+        created = None
+    if created is None or created.year < 2000:
+        return now
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return min(created, now)
 
 
 def summarize(issues: list[dict], current: dict, min_severity: float) -> dict:
@@ -114,9 +133,9 @@ def source_activity(args: dict, current: dict, now: datetime | None = None) -> C
     min_severity = severity_number(args.get("min_severity") or "Medium")
     raise_severity = argToBoolean(args.get("raise_severity", "true"))
 
-    now = now or datetime.now(UTC)
-    from_date = (now - timedelta(minutes=window)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    issues = search_issues(build_query(source_ip), from_date)
+    end = window_end(current, now or datetime.now(UTC))
+    start = end - timedelta(minutes=window)
+    issues = search_issues(build_query(source_ip), start.strftime(TIME_FORMAT), end.strftime(TIME_FORMAT))
     summary = summarize(issues, current, min_severity)
     threshold_met = summary["Detections"] >= min_detections and len(summary["Devices"]) >= min_devices
 
@@ -139,14 +158,14 @@ def source_activity(args: dict, current: dict, now: datetime | None = None) -> C
     if threshold_met:
         headline = (
             f"Source {source_ip} has {summary['Detections']} DERSec Sentry detections against "
-            f"{len(summary['Devices'])} devices in the last {window} minutes."
+            f"{len(summary['Devices'])} devices in the {window} minutes before this issue."
         )
         if raised:
             headline += f" The issue severity was raised from {SEVERITY_NAMES.get(current_severity, current_severity)} to High."
     else:
         headline = (
             f"Source {source_ip} has {summary['Detections']} DERSec Sentry detections against "
-            f"{len(summary['Devices'])} devices in the last {window} minutes, below the thresholds of "
+            f"{len(summary['Devices'])} devices in the {window} minutes before this issue, below the thresholds of "
             f"{min_detections} detections and {min_devices} devices."
         )
     table = tableToMarkdown(
