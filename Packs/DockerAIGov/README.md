@@ -10,7 +10,7 @@ This pack brings that audit stream into Cortex XSIAM. It models the Docker SBX P
 
 Data normalization capabilities:
 
-* Rules for parsing and modeling Docker AI Governance audit records that are ingested via the HTTP Event Collector into Cortex XSIAM.
+* Rules for parsing and modeling Docker AI Governance audit records that are ingested via the HTTP Log Collector into Cortex XSIAM.
   * The ingested logs can be queried in XQL Search using the *`docker_ai_gov_raw`* dataset.
 
 Detection and monitoring content:
