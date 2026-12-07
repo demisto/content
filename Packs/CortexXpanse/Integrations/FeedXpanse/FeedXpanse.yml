@@ -166,4 +166,4 @@ fromversion: 6.10.0
 tests:
 - No tests (auto formatted)
 marketplaces:
-- xsoar
+  - xsoar
