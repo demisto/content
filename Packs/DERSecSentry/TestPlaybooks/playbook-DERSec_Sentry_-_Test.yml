@@ -1,0 +1,410 @@
+id: DERSec Sentry - Test
+version: -1
+name: DERSec Sentry - Test
+description: Tests the DERSec Sentry integration's read commands against a Sentry that has sites, devices, alerts and findings.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: a0777e7b-5745-59e9-b822-b3e1c8c5bcf8
+    type: start
+    task:
+      id: a0777e7b-5745-59e9-b822-b3e1c8c5bcf8
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 50\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '1':
+    id: '1'
+    taskid: 60013380-35be-5c63-9d79-47975cd24568
+    type: regular
+    task:
+      id: 60013380-35be-5c63-9d79-47975cd24568
+      version: -1
+      name: DeleteContext
+      description: Delete all context entries before the test.
+      type: regular
+      brand: ''
+      scriptName: DeleteContext
+      iscommand: false
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      all:
+        simple: 'yes'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 220\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '2':
+    id: '2'
+    taskid: a1fbd62b-87af-53dd-a036-d11976a5ec5e
+    type: regular
+    task:
+      id: a1fbd62b-87af-53dd-a036-d11976a5ec5e
+      version: -1
+      name: dersec-sentry-site-list
+      description: List the sites of each configured deployment.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-site-list'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments: {}
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 390\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '3':
+    id: '3'
+    taskid: 726f3232-8a64-5976-a411-2366edbdad64
+    type: condition
+    task:
+      id: 726f3232-8a64-5976-a411-2366edbdad64
+      version: -1
+      name: Verify the sites
+      description: Fail the test unless the outputs are in context.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Site.site_id
+            iscontext: true
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Site.sentry_id
+            iscontext: true
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 560\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '4':
+    id: '4'
+    taskid: 2cbe24b3-3341-528c-a204-5b124076faa3
+    type: regular
+    task:
+      id: 2cbe24b3-3341-528c-a204-5b124076faa3
+      version: -1
+      name: dersec-sentry-device-list
+      description: List up to five devices.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-device-list'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '5'
+    scriptarguments:
+      page_size:
+        simple: '5'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 730\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '5':
+    id: '5'
+    taskid: 3b24fc98-446e-5333-bc4d-ddc3a79ba087
+    type: condition
+    task:
+      id: 3b24fc98-446e-5333-bc4d-ddc3a79ba087
+      version: -1
+      name: Verify the devices
+      description: Fail the test unless the outputs are in context.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '6'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Device.id
+            iscontext: true
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Device.site_id
+            iscontext: true
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 900\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '6':
+    id: '6'
+    taskid: 04337322-f8f4-5ab0-9c68-052f92ff99e8
+    type: regular
+    task:
+      id: 04337322-f8f4-5ab0-9c68-052f92ff99e8
+      version: -1
+      name: dersec-sentry-device-get
+      description: Get the first listed device.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-device-get'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '7'
+    scriptarguments:
+      sentry_id:
+        complex:
+          root: DERSecSentry.Device
+          accessor: sentry_id
+          transformers:
+          - operator: FirstArrayElement
+      site_id:
+        complex:
+          root: DERSecSentry.Device
+          accessor: site_id
+          transformers:
+          - operator: FirstArrayElement
+      device_id:
+        complex:
+          root: DERSecSentry.Device
+          accessor: id
+          transformers:
+          - operator: FirstArrayElement
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1070\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '7':
+    id: '7'
+    taskid: 084e4505-91cb-552e-8af7-0c8809d796d3
+    type: condition
+    task:
+      id: 084e4505-91cb-552e-8af7-0c8809d796d3
+      version: -1
+      name: Verify the device
+      description: Fail the test unless the outputs are in context.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '8'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Device.name
+            iscontext: true
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1240\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '8':
+    id: '8'
+    taskid: 5ba0f070-2d40-52d2-80ac-ce0629eadfc9
+    type: regular
+    task:
+      id: 5ba0f070-2d40-52d2-80ac-ce0629eadfc9
+      version: -1
+      name: dersec-sentry-alert-list
+      description: List up to five alerts from the last 30 days.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-alert-list'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '9'
+    scriptarguments:
+      limit:
+        simple: '5'
+      hours:
+        simple: '720'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1410\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '9':
+    id: '9'
+    taskid: de7c1164-5483-54bd-a74f-aaa5d6e9c6e4
+    type: condition
+    task:
+      id: de7c1164-5483-54bd-a74f-aaa5d6e9c6e4
+      version: -1
+      name: Verify the alerts
+      description: Fail the test unless the outputs are in context.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '10'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Alert.id
+            iscontext: true
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1580\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '10':
+    id: '10'
+    taskid: d5744d11-05d6-5ded-b088-ebfc43dc89db
+    type: regular
+    task:
+      id: d5744d11-05d6-5ded-b088-ebfc43dc89db
+      version: -1
+      name: dersec-sentry-finding-list
+      description: List up to five findings from the last 30 days.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-finding-list'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '11'
+    scriptarguments:
+      limit:
+        simple: '5'
+      hours:
+        simple: '720'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1750\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '11':
+    id: '11'
+    taskid: 39545a6a-a9a1-5f35-8260-330d974b29ca
+    type: condition
+    task:
+      id: 39545a6a-a9a1-5f35-8260-330d974b29ca
+      version: -1
+      name: Verify the findings
+      description: Fail the test unless the outputs are in context.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '12'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: DERSecSentry.Finding.time
+            iscontext: true
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1920\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '12':
+    id: '12'
+    taskid: ca22a48e-d59d-5a70-b90c-fee157ce940d
+    type: regular
+    task:
+      id: ca22a48e-d59d-5a70-b90c-fee157ce940d
+      version: -1
+      name: dersec-sentry-cve-finding-list
+      description: List up to five CVE findings. The list may be empty.
+      type: regular
+      brand: ''
+      script: '|||dersec-sentry-cve-finding-list'
+      iscommand: true
+    nexttasks:
+      '#none#':
+      - '13'
+    scriptarguments:
+      limit:
+        simple: '5'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2090\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '13':
+    id: '13'
+    taskid: 3d7557bd-b7a3-57e3-82a7-7ffc6b618886
+    type: title
+    task:
+      id: 3d7557bd-b7a3-57e3-82a7-7ffc6b618886
+      version: -1
+      name: Test Done
+      type: title
+      iscommand: false
+      brand: ''
+      description: ''
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2260\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 2430,\n      \"width\": 380,\n      \"x\": 450,\n      \"y\": 50\n    }\n  }\n}"
+inputs: []
+outputs: []
+fromversion: 6.10.0

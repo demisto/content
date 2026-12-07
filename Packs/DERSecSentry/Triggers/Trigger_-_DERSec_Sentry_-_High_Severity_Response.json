@@ -1,0 +1,23 @@
+{
+    "trigger_id": "32ec331437a44bd980087253736a89c6",
+    "trigger_name": "DERSec Sentry - High Severity Response",
+    "playbook_id": "DERSec Sentry - High Severity Response",
+    "description": "Runs DERSec Sentry - High Severity Response on issues the DERSec Sentry integration fetches, whose names start with \"DERSec Sentry - \". The playbook acts only on High and Critical issues.",
+    "suggestion_reason": "Recommended for issues fetched by the DERSec Sentry integration.",
+    "is_auto_enabled": false,
+    "alerts_filter": {
+        "filter": {
+            "AND": [
+                {
+                    "SEARCH_FIELD": "alert_name",
+                    "SEARCH_TYPE": "CONTAINS",
+                    "SEARCH_VALUE": "DERSec Sentry - "
+                }
+            ]
+        }
+    },
+    "fromVersion": "8.4.0",
+    "supportedModules": [
+        "xsiam"
+    ]
+}

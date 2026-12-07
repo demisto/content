@@ -1,0 +1,24 @@
+{
+    "id": "DERSec Sentry - Classifier",
+    "name": "DERSec Sentry - Classifier",
+    "type": "classification",
+    "description": "Classifies DERSec Sentry alerts as the DERSec Sentry Alert type.",
+    "defaultIncidentType": "DERSec Sentry Alert",
+    "keyTypeMap": {
+        "DERSec Sentry": "DERSec Sentry Alert",
+        "DERSec Sentry Alert": "DERSec Sentry Alert"
+    },
+    "transformer": {
+        "complex": {
+            "root": "metadata.product.name",
+            "filters": [],
+            "transformers": []
+        }
+    },
+    "version": -1,
+    "feed": false,
+    "propagationLabels": [
+        "all"
+    ],
+    "fromVersion": "6.10.0"
+}

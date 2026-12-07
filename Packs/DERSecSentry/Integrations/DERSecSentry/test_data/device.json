@@ -1,0 +1,33 @@
+{
+    "id": "inv-12",
+    "name": "Inverter 12",
+    "type": "pv_inverter",
+    "device_type_display": "PV Inverter",
+    "protocols": [
+        "SunSpec Modbus"
+    ],
+    "device_class": "inverter",
+    "purdue_level": 1,
+    "criticality": 0.8,
+    "os_family": null,
+    "os_version": null,
+    "hostname": null,
+    "first_seen": "2026-10-01T00:00:00Z",
+    "last_seen": "2026-11-20T18:42:07Z",
+    "classification_source": "library",
+    "zone_id": null,
+    "zone_name": null,
+    "source": "passive",
+    "forwarder_id": "edge-01",
+    "replay_job_id": null,
+    "vendor": "Example Vendor",
+    "mac_address": "00:00:5e:00:53:12",
+    "product": "Example 10K",
+    "version": null,
+    "serial_number": null,
+    "firmware_version": "1.2.3",
+    "primary_ip": "192.0.2.20",
+    "deleted_at": null,
+    "deleted_by": null,
+    "updated_fields": {}
+}

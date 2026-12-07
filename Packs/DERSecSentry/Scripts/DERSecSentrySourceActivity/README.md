@@ -1,0 +1,49 @@
+Counts the DERSec Sentry issues from the source address of the current issue in a recent time window, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host rather than a single misbehaving device, and the script raises the current issue to High.
+
+The script searches issues of type **DERSec Sentry Alert** whose **DERSec Sentry Source IP** field holds the address. The current issue is always counted. A target device is identified by the **DERSec Sentry Device ID**, then the device name, then the destination address. The defaults (five Medium or higher detections against two or more devices in 60 minutes) match the **DERSec Sentry - Triage** playbook.
+
+## Script Data
+
+---
+
+| **Name** | **Description** |
+| --- | --- |
+| Script Type | python3 |
+| Tags | DERSec Sentry |
+| Cortex XSOAR Version | 6.10.0 |
+
+## Used In
+
+---
+This script is used in the following playbooks and scripts.
+
+* DERSec Sentry - Triage
+
+## Inputs
+
+---
+
+| **Argument Name** | **Description** |
+| --- | --- |
+| source_ip | The source address to check. Default is the source address of the current issue. |
+| window_minutes | How many minutes back to search. |
+| min_detections | The number of detections from the source, including the current issue, that meets the threshold. |
+| min_devices | The number of distinct target devices that meets the threshold. |
+| min_severity | The lowest issue severity that counts as a detection. |
+| raise_severity | Whether to raise the current issue to High when the thresholds are met. |
+
+## Outputs
+
+---
+
+| **Path** | **Description** | **Type** |
+| --- | --- | --- |
+| DERSecSentry.SourceActivity.SourceIP | The source address that was checked. | String |
+| DERSecSentry.SourceActivity.WindowMinutes | How many minutes back the search read. | Number |
+| DERSecSentry.SourceActivity.Detections | The number of DERSec Sentry issues from the source at or above the minimum severity, including the current issue. | Number |
+| DERSecSentry.SourceActivity.Devices | The distinct target devices of those issues. | String |
+| DERSecSentry.SourceActivity.Sites | The sites of those issues. | String |
+| DERSecSentry.SourceActivity.Protocols | The protocols of those issues. | String |
+| DERSecSentry.SourceActivity.IssueIDs | The IDs of those issues. | String |
+| DERSecSentry.SourceActivity.ThresholdMet | Whether the detection and device counts both reached their thresholds. | Boolean |
+| DERSecSentry.SourceActivity.SeverityRaised | Whether the script raised the current issue to High. | Boolean |

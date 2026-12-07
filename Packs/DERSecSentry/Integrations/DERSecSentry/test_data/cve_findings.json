@@ -1,0 +1,24 @@
+{
+    "findings": [
+        {
+            "site_id": "site-solar",
+            "device_id": "inv-12",
+            "cve_id": "CVE-2025-0001",
+            "ip": "192.0.2.20",
+            "cvss_score": 9.8,
+            "summary": "Example vulnerability.",
+            "is_kev": false,
+            "epss_score": 0.02,
+            "cwe_id": "CWE-287",
+            "cwe_name": "Improper Authentication",
+            "cpes": [
+                "cpe:2.3:o:example:firmware:1.2.3:*:*:*:*:*:*:*"
+            ],
+            "provenance": "device_matcher",
+            "tier": "confirmed",
+            "first_seen_utc": "2026-11-01T00:00:00Z",
+            "last_seen_utc": "2026-11-20T00:00:00Z"
+        }
+    ],
+    "total": 1
+}

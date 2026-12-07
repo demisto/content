@@ -1,0 +1,137 @@
+{
+    "findings": [
+        {
+            "category_uid": 2,
+            "class_uid": 2004,
+            "activity_id": 1,
+            "activity_name": "Create",
+            "time": 1795200190000,
+            "severity_id": 4,
+            "severity": "High",
+            "status_id": 1,
+            "status": "New",
+            "is_alert": true,
+            "finding_info": {
+                "uid": "alert-4712",
+                "title": "DNP3 direct operate from an unexpected master",
+                "desc": "DNP3 direct operate from an address that is not a configured master.",
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "analytic": {
+                    "uid": "sid:3700105",
+                    "name": "DNP3 direct operate from an unexpected master",
+                    "type": "Rule",
+                    "type_id": 1
+                },
+                "attacks": [
+                    "T0855 - Unauthorized Command Message"
+                ]
+            },
+            "metadata": {
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "version": "1.9.0",
+                "profiles": [
+                    "incident"
+                ]
+            },
+            "evidences": [
+                {
+                    "src_endpoint": {
+                        "ip": "2001:db8::10",
+                        "port": 40001
+                    },
+                    "dst_endpoint": {
+                        "ip": "2001:db8::20",
+                        "port": 20000
+                    },
+                    "connection_info": {
+                        "protocol_name": "dnp3"
+                    }
+                }
+            ],
+            "resources": [
+                {
+                    "uid": "bess-1",
+                    "name": "Battery 1",
+                    "type": "Battery Inverter"
+                }
+            ],
+            "unmapped": {
+                "site_name": "Example Storage Site",
+                "sentry_id": "edge-02",
+                "category": "Unauthorized command"
+            }
+        },
+        {
+            "category_uid": 2,
+            "class_uid": 2004,
+            "activity_id": 1,
+            "activity_name": "Create",
+            "time": 1795200250000,
+            "severity_id": 2,
+            "severity": "Low",
+            "status_id": 1,
+            "status": "New",
+            "is_alert": true,
+            "finding_info": {
+                "uid": "alert-4713",
+                "title": "NoOutputWhileRunning",
+                "desc": "",
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "analytic": {
+                    "uid": "measurement_violation",
+                    "name": "NoOutputWhileRunning",
+                    "type": "Rule",
+                    "type_id": 1
+                },
+                "attacks": [
+                    "T1565.002"
+                ]
+            },
+            "metadata": {
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "version": "1.9.0",
+                "profiles": [
+                    "incident"
+                ]
+            },
+            "evidences": [
+                {
+                    "dst_endpoint": {
+                        "ip": "192.0.2.46"
+                    }
+                }
+            ],
+            "resources": [
+                {
+                    "uid": "evse-3",
+                    "name": "EV Charger 3",
+                    "type": "unknown"
+                }
+            ],
+            "unmapped": {
+                "site_name": "Example Solar Site",
+                "action": "Log and alert SOC"
+            }
+        }
+    ],
+    "returned": 2,
+    "skipped": 1,
+    "next_cursor": "YTE6NDcxNQ",
+    "has_more": false
+}
