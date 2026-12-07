@@ -1,6 +1,7 @@
 name: EndOfLifeAI
 display: endoflife.ai
 category: Data Enrichment & Threat Intelligence
+provider: endoflife.ai
 sectionorder:
 - Connect
 commonfields:
