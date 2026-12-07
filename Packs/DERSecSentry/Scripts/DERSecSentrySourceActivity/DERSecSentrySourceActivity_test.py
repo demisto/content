@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import demistomock as demisto
 import pytest
@@ -11,7 +11,7 @@ from DERSecSentrySourceActivity import (
     summarize,
 )
 
-NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 
 
 def issue(issue_id, device, severity=2, site="Plant 7", protocol="DNP3", source="192.0.2.10"):

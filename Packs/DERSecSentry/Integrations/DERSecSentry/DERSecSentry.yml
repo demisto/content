@@ -525,7 +525,7 @@ script:
       - 'true'
       - 'false'
       defaultValue: 'false'
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15577199
   isfetch: true
   isfetchevents: true
   isfetchevents:xsoar: false
