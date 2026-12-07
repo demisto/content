@@ -457,6 +457,8 @@ class TestFetchEvents:
             "search_detection_window_fetched_count": 0,
             "audit_start_time": "2023-01-01T14:08:20Z",
             "found_audit_logs": ["77b363584231085e7909d48e0e103a07b6c10127e00da6e4739f07248eee7682"],
+            # OAT has more pages and the search detections window was capped -> fetch again right away
+            "nextTrigger": "0",
         }
 
         assert send_events_to_xsiam_mocker.call_count == 4  # one push per log type
@@ -1459,3 +1461,116 @@ def test_dedup_fetched_logs_logs_one_summary_line(mocker):
     assert {"uuid": "3"} not in un_fetched_logs
     assert debug_mocker.call_count == 1
     assert "998 new logs of 1000, skipped 2 already fetched logs: ['3', '7']" in debug_mocker.call_args.args[0]
+
+
+class TestNextTrigger:
+    """
+    fetch_events sets nextTrigger=0 when OAT or Search Detections have more events waiting, so fetches run back to
+    back while there is a backlog instead of waiting for the configured interval.
+    """
+
+    FETCH_START_TIME = "2026-12-07T12:00:00Z"
+    SEARCH_DETECTION_NEXT_LINK = f"{BASE_URL}/v3.0/search/detections?skipToken=next"
+    OAT_NEXT_LINK = f"{BASE_URL}/v3.0/oat/detections?nextBatchToken=next"
+
+    @pytest.mark.parametrize(
+        "updated_oat_last_run, updated_search_detection_last_run, expected_reasons",
+        [
+            pytest.param({}, {}, [], id="no type fetched"),
+            pytest.param(
+                {"oat_detection_next_link": ""},
+                {"search_detection_next_link": "", "search_detection_start_time": "2026-12-07T12:00:05Z"},
+                [],
+                id="caught up: no next links and the checkpoint is after the fetch start",
+            ),
+            pytest.param(
+                {"oat_detection_next_link": OAT_NEXT_LINK},
+                {},
+                ["observed_attack_technique has more pages"],
+                id="oat has more pages",
+            ),
+            pytest.param(
+                {},
+                {"search_detection_next_link": SEARCH_DETECTION_NEXT_LINK, "search_detection_start_time": "2026-12-01T05:00:00Z"},
+                ["search_detection has more pages"],
+                id="search detections has more pages",
+            ),
+            pytest.param(
+                {},
+                {"search_detection_next_link": "", "search_detection_start_time": "2026-12-01T06:00:00Z"},
+                ["search_detection checkpoint 2026-12-01T06:00:00Z is behind the fetch start 2026-12-07T12:00:00Z"],
+                id="search detections window was capped",
+            ),
+        ],
+    )
+    def test_get_backlog_reasons(self, updated_oat_last_run, updated_search_detection_last_run, expected_reasons):
+        """
+        Given: the OAT and Search Detections state committed by a fetch.
+        When: checking whether more events are waiting.
+        Then: only pending pages or a capped search detections window count as a backlog.
+        """
+        from TrendMicroVisionOneEventCollector import get_backlog_reasons
+
+        last_run = updated_oat_last_run | updated_search_detection_last_run
+
+        assert (
+            get_backlog_reasons(last_run, updated_oat_last_run, updated_search_detection_last_run, self.FETCH_START_TIME)
+            == expected_reasons
+        )
+
+    def test_get_backlog_reasons_ignores_uncommitted_state(self):
+        """
+        Given: a fetch that produced a new state with more pages, but did not commit it (sending the events failed).
+        When: checking whether more events are waiting.
+        Then: no backlog is reported, so a failing type never causes back-to-back fetches.
+        """
+        from TrendMicroVisionOneEventCollector import get_backlog_reasons
+
+        updated_search_detection_last_run = {
+            "search_detection_next_link": self.SEARCH_DETECTION_NEXT_LINK,
+            "search_detection_start_time": "2026-12-01T05:00:00Z",
+        }
+        committed_last_run = {"search_detection_next_link": "", "search_detection_start_time": "2026-12-01T04:00:00Z"}
+
+        assert get_backlog_reasons(committed_last_run, {}, updated_search_detection_last_run, self.FETCH_START_TIME) == []
+
+    def test_fetch_events_drops_stale_next_trigger_when_caught_up(self, mocker, client: Client):
+        """
+        Given: a last run with nextTrigger=30 left by a previous timed out fetch, and no new search detections.
+        When: running fetch_events and the fetch finishes in time.
+        Then: nextTrigger is not carried over, so the next fetch runs at the configured interval.
+        """
+        from TrendMicroVisionOneEventCollector import fetch_events
+
+        start_freeze_time("2026-12-07T12:00:00Z")
+        mocker.patch.object(
+            demisto,
+            "getLastRun",
+            return_value={"search_detection_start_time": "2026-12-07T11:59:00Z", "nextTrigger": "30"},
+        )
+        set_last_run_mocker = mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(BaseClient, "_http_request", return_value={"items": []})
+
+        _, last_run = fetch_events(client=client, first_fetch="3 days", limit=1000, log_types=["search_detection"])
+
+        assert "nextTrigger" not in last_run
+        assert "nextTrigger" not in set_last_run_mocker.call_args.args[0]
+        assert last_run["search_detection_start_time"] == "2026-12-07T12:00:00Z"
+
+    def test_fetch_events_sets_next_trigger_when_search_window_is_capped(self, mocker, client: Client):
+        """
+        Given: a search detections checkpoint 6 days behind, and a 60 minute window.
+        When: running fetch_events and the window is fetched completely.
+        Then: the checkpoint moves to the end of the capped window and nextTrigger=0 is set.
+        """
+        from TrendMicroVisionOneEventCollector import fetch_events
+
+        start_freeze_time("2026-12-07T12:00:00Z")
+        mocker.patch.object(demisto, "getLastRun", return_value={"search_detection_start_time": "2026-12-01T05:00:00Z"})
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(BaseClient, "_http_request", return_value={"items": []})
+
+        _, last_run = fetch_events(client=client, first_fetch="3 days", limit=1000, log_types=["search_detection"])
+
+        assert last_run["search_detection_start_time"] == "2026-12-01T06:00:00Z"
+        assert last_run["nextTrigger"] == "0"

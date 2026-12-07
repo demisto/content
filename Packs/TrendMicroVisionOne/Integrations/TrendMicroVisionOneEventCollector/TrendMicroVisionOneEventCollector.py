@@ -1301,6 +1301,55 @@ def _commit_log_type(logs: list[dict], updated_last_run: dict, last_run: dict, l
     demisto.setLastRun(last_run)
 
 
+def get_backlog_reasons(
+    last_run: dict,
+    updated_observed_attack_technique_last_run: dict,
+    updated_search_detection_last_run: dict,
+    fetch_start_time: str,
+) -> list[str]:
+    """
+    Get the reasons there are more events waiting to be fetched right away. Only OAT and Search Detections are
+    checked, and only when this fetch committed their new state (their events were sent and their checkpoint saved),
+    so a failing type never causes back-to-back fetches. Workbench and Audit are not checked: their checkpoint is the
+    time of the latest log, so a quiet period would look like a backlog.
+
+    Args:
+        last_run (dict): the last run after this fetch, holding only committed state.
+        updated_observed_attack_technique_last_run (dict): the OAT last run produced in this fetch.
+        updated_search_detection_last_run (dict): the Search Detections last run produced in this fetch.
+        fetch_start_time (str): the time this fetch started (DATE_FORMAT).
+
+    Returns:
+        list[str]: the reasons for triggering the next fetch immediately, empty if there is no backlog.
+    """
+
+    def is_committed(updated_last_run: dict) -> bool:
+        return bool(updated_last_run) and all(last_run.get(key) == value for key, value in updated_last_run.items())
+
+    reasons = []
+    oat_committed = is_committed(updated_observed_attack_technique_last_run)
+    search_detection_committed = is_committed(updated_search_detection_last_run)
+    demisto.debug(f"Backlog check: {oat_committed=}, {search_detection_committed=}, {fetch_start_time=}")
+
+    if oat_committed and updated_observed_attack_technique_last_run.get(LastRunLogsNextLink.OBSERVED_ATTACK_TECHNIQUES.value):
+        reasons.append(f"{LogTypes.OBSERVED_ATTACK_TECHNIQUES.value} has more pages")
+
+    if not search_detection_committed:
+        return reasons
+    if updated_search_detection_last_run.get(LastRunLogsNextLink.SEARCH_DETECTIONS.value):
+        reasons.append(f"{LogTypes.SEARCH_DETECTIONS.value} has more pages")
+    elif (
+        search_detection_checkpoint := updated_search_detection_last_run.get(LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value)
+    ) and search_detection_checkpoint < fetch_start_time:
+        # when caught up, a window ends at the query time, which is after the fetch started. A checkpoint before the
+        # fetch start means the window was capped and more data is waiting.
+        reasons.append(
+            f"{LogTypes.SEARCH_DETECTIONS.value} checkpoint {search_detection_checkpoint} is behind the fetch start "
+            f"{fetch_start_time}"
+        )
+    return reasons
+
+
 def fetch_events(
     client: Client,
     first_fetch: str,
@@ -1324,6 +1373,11 @@ def fetch_events(
     """
     last_run = demisto.getLastRun()
     demisto.info(f"Last run in the start of the fetch: {last_run}")
+
+    fetch_start_time = get_current_time().strftime(DATE_FORMAT)
+    # nextTrigger is decided again at the end of every fetch, never carried over from a previous one
+    if (previous_next_trigger := last_run.pop("nextTrigger", None)) is not None:
+        demisto.debug(f"Dropping nextTrigger={previous_next_trigger!r} from the previous fetch")
 
     had_degraded_fetch_limit = "max_fetch" in last_run
     fetch_limit = last_run.pop("max_fetch", limit)
@@ -1421,6 +1475,13 @@ def fetch_events(
             f"Completed fetching up to {fetch_limit} events within timeout. "
             f"fetch_limit will reset to configured value on the next round."
         )
+        if backlog_reasons := get_backlog_reasons(
+            last_run, updated_observed_attack_technique_last_run, updated_search_detection_last_run, fetch_start_time
+        ):
+            demisto.info(f"Setting nextTrigger=0 to fetch again right away: {'; '.join(backlog_reasons)}")
+            last_run["nextTrigger"] = "0"
+        else:
+            demisto.debug("No backlog, the next fetch will run at the configured interval")
         demisto.setLastRun(last_run)  # ensure final state persisted (each type already committed)
 
     else:
