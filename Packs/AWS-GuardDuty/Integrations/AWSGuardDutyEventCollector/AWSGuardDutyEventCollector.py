@@ -29,9 +29,7 @@ PRODUCT = "guardduty"
 VENDOR = "aws"
 
 # Multi-region ("all") support.
-ALL_REGIONS = "all"
 EC2_SERVICE = "ec2"
-DEFAULT_DISCOVERY_REGION = "us-east-1"
 ENABLED_REGION_OPT_IN_STATUSES = ("opt-in-not-required", "opted-in")
 REGIONS_CACHE_TTL = timedelta(hours=24)
 # Stop starting new regions once a fetch cycle has run this long, so the cycle ends (and saves its
@@ -40,7 +38,7 @@ ALL_REGIONS_FETCH_TIME_BUDGET = timedelta(minutes=3)
 # Regions are fetched concurrently. GuardDuty rate limits are per region, so regions don't compete.
 ALL_REGIONS_MAX_WORKERS = 10
 PRIVATELINK_WITH_ALL_REGIONS_ERROR = (
-    "PrivateLink service URL can't be used with region 'all'. "
+    "PrivateLink service URL can't be used with Fetch from all regions. "
     "Use a single region per instance, or rely on private DNS for your VPC endpoints."
 )
 
@@ -402,14 +400,9 @@ def get_events(
     return events, new_last_ids, new_collect_from
 
 
-def is_all_regions(region: Optional[str]) -> bool:
-    """Return True when the region parameter asks for every enabled region (case-insensitive)."""
-    return str(region or "").strip().lower() == ALL_REGIONS
-
-
-def validate_all_regions_params(region: Optional[str], endpoint_url: Optional[str]) -> None:
-    """Reject a PrivateLink service URL together with region 'all' (one endpoint can't serve every region)."""
-    if is_all_regions(region) and endpoint_url:
+def validate_all_regions_params(fetch_all_regions: bool, endpoint_url: Optional[str]) -> None:
+    """Reject a PrivateLink service URL together with Fetch from all regions (one endpoint can't serve every region)."""
+    if fetch_all_regions and endpoint_url:
         raise DemistoException(PRIVATELINK_WITH_ALL_REGIONS_ERROR)
 
 
@@ -423,7 +416,7 @@ def discover_enabled_regions(ec2_client: Any, discovery_region: str) -> list[str
         response = ec2_client.describe_regions()
     except Exception as e:
         raise DemistoException(
-            f"Failed to discover the account's enabled regions with ec2:DescribeRegions in Region For Region Discovery "
+            f"Failed to discover the account's enabled regions with ec2:DescribeRegions in the AWS Default Region "
             f"'{discovery_region}'. Make sure the IAM identity has the ec2:DescribeRegions permission. Error: {e}"
         ) from e
     return sorted(
@@ -473,7 +466,7 @@ def get_events_all_regions(
     """Run get_events in every region concurrently. The limit applies per region (per detector, as in get_events).
 
     Fetch progress stays keyed by detector id, so each region progresses independently and a detector's
-    progress carries over between single-region and 'all'. A region that fails is skipped and logged;
+    progress carries over when Fetch from all regions is turned on or off. A region that fails is skipped and logged;
     the cycle fails only when every attempted region fails.
 
     Args:
@@ -592,7 +585,7 @@ def run_all_regions_command(
     limit: int,
     exclude_archived: bool,
 ) -> None:
-    """Dispatch test-module / aws-gd-get-events / fetch-events when AWS Default Region is 'all'."""
+    """Dispatch test-module / aws-gd-get-events / fetch-events when Fetch from all regions is selected."""
     if command == "test-module":
         regions = get_enabled_regions(aws_client, discovery_region, force_refresh=True)
         return_results(all_regions_test_module(aws_client, regions, first_fetch, severity))
@@ -658,16 +651,16 @@ def main():  # pragma: no cover
     sts_endpoint_url = params.get("sts_endpoint_url") or None
     endpoint_url = params.get("endpoint_url") or None
     exclude_archived = argToBoolean(params.get("exclude_archived", False))
-    discovery_region = params.get("discovery_region") or DEFAULT_DISCOVERY_REGION
-    all_regions = is_all_regions(aws_default_region)
+    # With Fetch from all regions, the AWS Default Region is where the enabled regions are discovered.
+    all_regions = argToBoolean(params.get("fetch_all_regions", False))
 
     try:
         validate_params(aws_default_region, aws_role_arn, aws_role_session_name, aws_access_key_id, aws_secret_access_key)
-        validate_all_regions_params(aws_default_region, endpoint_url)
+        validate_all_regions_params(all_regions, endpoint_url)
 
         # proxy is being handled in AWSClient.
         aws_client = AWSClient(
-            discovery_region if all_regions else aws_default_region,
+            aws_default_region,
             aws_role_arn,
             aws_role_session_name,
             aws_role_session_duration,
@@ -679,20 +672,20 @@ def main():  # pragma: no cover
             retries,
             sts_endpoint_url=sts_endpoint_url,
             endpoint_url=endpoint_url,
-            # With 'all', sign every STS call for the discovery region. Otherwise a GovCloud discovery region
+            # With Fetch from all regions, sign every STS call for the default region. Otherwise a GovCloud default region
             # pins the STS endpoint while each region's call is signed for that region, and assume-role fails.
-            sts_region=discovery_region if all_regions else None,
+            sts_region=aws_default_region if all_regions else None,
         )
 
         command = demisto.command()
         if command == "aws-gd-sync-regions":
-            return_results(sync_regions_command(aws_client, discovery_region))
+            return_results(sync_regions_command(aws_client, aws_default_region))
             return
         if all_regions:
             # Regions are fetched in threads, and demisto.* calls share one channel to the server.
             support_multithreading()
             run_all_regions_command(
-                command, aws_client, discovery_region, first_fetch, aws_gd_severity, limit or MAX_RESULTS, exclude_archived
+                command, aws_client, aws_default_region, first_fetch, aws_gd_severity, limit or MAX_RESULTS, exclude_archived
             )
             return
 

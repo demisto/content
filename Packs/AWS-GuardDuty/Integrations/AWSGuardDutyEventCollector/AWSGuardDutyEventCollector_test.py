@@ -18,7 +18,6 @@ from AWSGuardDutyEventCollector import (
     get_enabled_regions,
     get_events,
     get_events_all_regions,
-    is_all_regions,
     sync_regions_command,
     validate_all_regions_params,
 )
@@ -2311,22 +2310,17 @@ def make_finding(finding_id, updated_at="2022-08-16T07:22:39.893Z"):
     return update_finding_id(copy.deepcopy(FINDING), finding_id, updated_at)
 
 
-@pytest.mark.parametrize("region, expected", [("all", True), ("ALL", True), (" All ", True), ("us-east-1", False), (None, False)])
-def test_is_all_regions(region, expected):
-    assert is_all_regions(region) is expected
-
-
 def test_validate_all_regions_params_rejects_privatelink_with_all():
     """
-    Given: AWS Default Region = all and a PrivateLink service URL.
+    Given: Fetch from all regions selected and a PrivateLink service URL.
     When:  validating the parameters.
     Then:  the documented error is raised; other combinations pass.
     """
-    with pytest.raises(DemistoException, match="PrivateLink service URL can't be used with region 'all'"):
-        validate_all_regions_params("all", "https://vpce.example.com")
+    with pytest.raises(DemistoException, match="PrivateLink service URL can't be used with Fetch from all regions"):
+        validate_all_regions_params(True, "https://vpce.example.com")
     assert "rely on private DNS" in PRIVATELINK_WITH_ALL_REGIONS_ERROR
-    validate_all_regions_params("all", None)
-    validate_all_regions_params("us-east-1", "https://vpce.example.com")
+    validate_all_regions_params(True, None)
+    validate_all_regions_params(False, "https://vpce.example.com")
 
 
 def test_discover_enabled_regions_filters_by_opt_in_status():
@@ -2342,7 +2336,7 @@ def test_discover_enabled_regions_filters_by_opt_in_status():
 
 def test_discover_enabled_regions_failure_names_permission():
     ec2 = FakeEC2Client(error=Exception("AccessDenied"))
-    with pytest.raises(DemistoException, match="ec2:DescribeRegions.*Region For Region Discovery"):
+    with pytest.raises(DemistoException, match="ec2:DescribeRegions in the AWS Default Region"):
         discover_enabled_regions(ec2, "us-east-1")
 
 
@@ -2375,7 +2369,7 @@ def test_get_events_all_regions_collects_every_region_and_keeps_state_per_detect
     """
     Given: two regions with a detector each, one region without a detector, and prior progress for
            us-east-1's detector (carried over from a single-region instance).
-    When:  fetching with region 'all'.
+    When:  fetching with Fetch from all regions selected.
     Then:  events from both detectors are returned, each detector has its own cursor, the prior
            progress was used, and the region without a detector is skipped silently.
     """
@@ -2410,7 +2404,7 @@ def test_get_events_all_regions_collects_every_region_and_keeps_state_per_detect
 def test_get_events_all_regions_skips_failed_region(mocker):
     """
     Given: one region that fails and one healthy region.
-    When:  fetching with region 'all'.
+    When:  fetching with Fetch from all regions selected.
     Then:  the healthy region's events are returned and the failure is logged with the region name.
     """
     error_log = mocker.patch.object(demisto, "error")
@@ -2462,7 +2456,7 @@ def test_get_events_all_regions_succeeds_with_zero_events(mocker, region_clients
 def test_get_events_all_regions_time_budget_resumes_from_pending_region():
     """
     Given: a zero time budget and a previous cycle that stopped before eu-north-1.
-    When:  fetching with region 'all'.
+    When:  fetching with Fetch from all regions selected.
     Then:  the cycle starts at eu-north-1, processes only it, and reports the next pending region.
     """
     client = FakeAWSClient(
@@ -2489,7 +2483,7 @@ def test_get_events_all_regions_time_budget_resumes_from_pending_region():
 def test_get_events_all_regions_fetches_regions_concurrently():
     """
     Given: two regions whose list_detectors calls both wait on a 2-party barrier.
-    When:  fetching with region 'all'.
+    When:  fetching with Fetch from all regions selected.
     Then:  both regions finish, which is only possible if they ran at the same time
            (run one after another, the barrier would time out and both regions would fail).
     """
@@ -2561,7 +2555,7 @@ def test_all_regions_test_module_fails_when_no_regions():
 def test_run_all_regions_fetch_events_persists_state_and_resume_point(mocker):
     """
     Given: a last run with progress for one detector and a resume point (next_region).
-    When:  running fetch-events with region 'all'.
+    When:  running fetch-events with Fetch from all regions selected.
     Then:  the events from every region are sent, and the last run keeps each detector's progress
            and the region to resume from.
     """
