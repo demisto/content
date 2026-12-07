@@ -1570,7 +1570,6 @@ script:
     - name: token
       description: "The share token of the source agentic session.\n\nNote: Use the 'gti-agentic-session-token-get' command to retrieve the share token."
       required: true
-      secret: true
     outputs:
     - contextPath: GoogleThreatIntelligenceAgentic.Session.id
       description: The unique identifier of the agentic session.

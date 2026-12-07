@@ -1083,7 +1083,7 @@ Retrieves the descriptors, which contain the type and the ID only, of the object
             "data": [
                 {
                     "type": "flow_execution",
-                    "id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e"
+                    "id": "66666666-6666-6666-6666-000000000001"
                 }
             ]
         },
@@ -1103,7 +1103,7 @@ Retrieves the descriptors, which contain the type and the ID only, of the object
 >
 >|Object ID|Type|
 >|---|---|
->| [8975c8a7-d574-42c0-8a85-3b3f2e07b53e](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=8975c8a7-d574-42c0-8a85-3b3f2e07b53e) | flow_execution |
+>| [66666666-6666-6666-6666-000000000001](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=66666666-6666-6666-6666-000000000001) | flow_execution |
 >
 >Run the command with the 'cursor' argument set to `eyJvZmZzZXQiOjF9` to retrieve the next page of results.
 
@@ -1169,17 +1169,17 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
     "GoogleThreatIntelligenceAgentic": {
         "FlowExecution": [
             {
-                "id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                "id": "66666666-6666-6666-6666-000000000001",
                 "type": "flow_execution",
                 "links": {
-                    "self": "https://www.virustotal.com/api/v3/flow_executions/8975c8a7-d574-42c0-8a85-3b3f2e07b53e"
+                    "self": "https://www.virustotal.com/api/v3/flow_executions/66666666-6666-6666-6666-000000000001"
                 },
                 "status": "EXECUTION_STATUS_COMPLETED",
                 "flow_id": "11111111-1111-1111-1111-111111111111",
                 "steps": [
                     {
                         "step_id": "8975c8a7-0000-4000-8000-000000000001",
-                        "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                        "execution_id": "66666666-6666-6666-6666-000000000001",
                         "node_id": "n1",
                         "node_type": "NODE_TYPE_SCHEDULE_TIME",
                         "status": "STEP_STATUS_SUCCESS",
@@ -1187,25 +1187,25 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
                     },
                     {
                         "step_id": "8975c8a7-0000-4000-8000-000000000002",
-                        "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                        "execution_id": "66666666-6666-6666-6666-000000000001",
                         "node_id": "n2",
                         "node_type": "NODE_TYPE_RUN_PROMPT",
                         "status": "STEP_STATUS_SUCCESS",
                         "input_json": "{\"prompt\":\"Brief about GTI\"}",
-                        "output_json": "{\"session_id\":\"63bb000d-67e5-4937-844b-7c04656e7a34\",\"gti_agentic_response\":\"### Overview of Google Threat Intelligence\\n\\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google.\"}",
+                        "output_json": "{\"session_id\":\"77777777-7777-7777-7777-000000000001\",\"gti_agentic_response\":\"### Overview of Google Threat Intelligence\\n\\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google.\"}",
                         "started_at": "2026-09-28T09:00:00.414575744Z",
                         "ended_at": "2026-09-28T09:00:33.261625963Z",
                         "enqueued_at": "2026-09-28T09:00:00.336720448Z",
                         "duration_seconds": "33",
                         "run_prompt_output": {
-                            "session_id": "63bb000d-67e5-4937-844b-7c04656e7a34",
+                            "session_id": "77777777-7777-7777-7777-000000000001",
                             "gti_agentic_response": "### Overview of Google Threat Intelligence\n\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google."
                         },
                         "expires_at": "2026-09-28T09:15:00.414575744Z"
                     },
                     {
                         "step_id": "8975c8a7-0000-4000-8000-000000000003",
-                        "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                        "execution_id": "66666666-6666-6666-6666-000000000001",
                         "node_id": "n3",
                         "node_type": "NODE_TYPE_SEND_EMAIL",
                         "status": "STEP_STATUS_SUCCESS",
@@ -1225,25 +1225,25 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
                 "duration_seconds": 35
             },
             {
-                "id": "6d529515-914a-489e-a613-c42818f7840a",
+                "id": "66666666-6666-6666-6666-000000000002",
                 "type": "flow_execution",
                 "links": {
-                    "self": "https://www.virustotal.com/api/v3/flow_executions/6d529515-914a-489e-a613-c42818f7840a"
+                    "self": "https://www.virustotal.com/api/v3/flow_executions/66666666-6666-6666-6666-000000000002"
                 },
                 "status": "EXECUTION_STATUS_FAILED",
                 "flow_id": "11111111-1111-1111-1111-111111111111",
                 "steps": [
                     {
-                        "step_id": "b8c3b215-215b-40c7-97c2-1e9347d146e4",
-                        "execution_id": "6d529515-914a-489e-a613-c42818f7840a",
+                        "step_id": "88888888-8888-8888-8888-000000000001",
+                        "execution_id": "66666666-6666-6666-6666-000000000002",
                         "node_id": "n1",
                         "node_type": "NODE_TYPE_SCHEDULE_TIME",
                         "status": "STEP_STATUS_SUCCESS",
                         "ended_at": "2026-09-27T09:00:00.072371316Z"
                     },
                     {
-                        "step_id": "6147434e-2c9a-495b-85c9-f467fa92d48b",
-                        "execution_id": "6d529515-914a-489e-a613-c42818f7840a",
+                        "step_id": "88888888-8888-8888-8888-000000000002",
+                        "execution_id": "66666666-6666-6666-6666-000000000002",
                         "node_id": "n2",
                         "node_type": "NODE_TYPE_RUN_PROMPT",
                         "status": "STEP_STATUS_FAILED",
@@ -1276,8 +1276,8 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
 >
 >|Execution ID|Flow ID|Status|Duration (Seconds)|Steps|Creation Date|Last Modification Date|
 >|---|---|---|---|---|---|---|
->| [8975c8a7-d574-42c0-8a85-3b3f2e07b53e](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=8975c8a7-d574-42c0-8a85-3b3f2e07b53e) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_COMPLETED | 35 | 3 | 2026-09-28T09:00:00Z | 2026-09-28T09:00:35Z |
->| [6d529515-914a-489e-a613-c42818f7840a](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=6d529515-914a-489e-a613-c42818f7840a) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_FAILED | 12 | 2 | 2026-09-27T09:00:00Z | 2026-09-27T09:00:12Z |
+>| [66666666-6666-6666-6666-000000000001](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=66666666-6666-6666-6666-000000000001) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_COMPLETED | 35 | 3 | 2026-09-28T09:00:00Z | 2026-09-28T09:00:35Z |
+>| [66666666-6666-6666-6666-000000000002](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=66666666-6666-6666-6666-000000000002) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_FAILED | 12 | 2 | 2026-09-27T09:00:00Z | 2026-09-27T09:00:12Z |
 >
 >Run the command with the 'cursor' argument set to `eyJvZmZzZXQiOjJ9` to retrieve the next page of results.
 
@@ -1326,7 +1326,7 @@ Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
 
 #### Command example
 
-```!gti-agentic-flow-execution-get execution_id=8975c8a7-d574-42c0-8a85-3b3f2e07b53e```
+```!gti-agentic-flow-execution-get execution_id=66666666-6666-6666-6666-000000000001```
 
 #### Context Example
 
@@ -1334,17 +1334,17 @@ Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
 {
     "GoogleThreatIntelligenceAgentic": {
         "FlowExecution": {
-            "id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+            "id": "66666666-6666-6666-6666-000000000001",
             "type": "flow_execution",
             "links": {
-                "self": "https://www.virustotal.com/api/v3/flow_executions/8975c8a7-d574-42c0-8a85-3b3f2e07b53e"
+                "self": "https://www.virustotal.com/api/v3/flow_executions/66666666-6666-6666-6666-000000000001"
             },
             "status": "EXECUTION_STATUS_COMPLETED",
             "flow_id": "11111111-1111-1111-1111-111111111111",
             "steps": [
                 {
                     "step_id": "8975c8a7-0000-4000-8000-000000000001",
-                    "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                    "execution_id": "66666666-6666-6666-6666-000000000001",
                     "node_id": "n1",
                     "node_type": "NODE_TYPE_SCHEDULE_TIME",
                     "status": "STEP_STATUS_SUCCESS",
@@ -1352,25 +1352,25 @@ Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
                 },
                 {
                     "step_id": "8975c8a7-0000-4000-8000-000000000002",
-                    "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                    "execution_id": "66666666-6666-6666-6666-000000000001",
                     "node_id": "n2",
                     "node_type": "NODE_TYPE_RUN_PROMPT",
                     "status": "STEP_STATUS_SUCCESS",
                     "input_json": "{\"prompt\":\"Brief about GTI\"}",
-                    "output_json": "{\"session_id\":\"63bb000d-67e5-4937-844b-7c04656e7a34\",\"gti_agentic_response\":\"### Overview of Google Threat Intelligence\\n\\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google.\"}",
+                    "output_json": "{\"session_id\":\"77777777-7777-7777-7777-000000000001\",\"gti_agentic_response\":\"### Overview of Google Threat Intelligence\\n\\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google.\"}",
                     "started_at": "2026-09-28T09:00:00.414575744Z",
                     "ended_at": "2026-09-28T09:00:33.261625963Z",
                     "enqueued_at": "2026-09-28T09:00:00.336720448Z",
                     "duration_seconds": "33",
                     "run_prompt_output": {
-                        "session_id": "63bb000d-67e5-4937-844b-7c04656e7a34",
+                        "session_id": "77777777-7777-7777-7777-000000000001",
                         "gti_agentic_response": "### Overview of Google Threat Intelligence\n\nGoogle Threat Intelligence combines the intelligence of Mandiant, VirusTotal and Google."
                     },
                     "expires_at": "2026-09-28T09:15:00.414575744Z"
                 },
                 {
                     "step_id": "8975c8a7-0000-4000-8000-000000000003",
-                    "execution_id": "8975c8a7-d574-42c0-8a85-3b3f2e07b53e",
+                    "execution_id": "66666666-6666-6666-6666-000000000001",
                     "node_id": "n3",
                     "node_type": "NODE_TYPE_SEND_EMAIL",
                     "status": "STEP_STATUS_SUCCESS",
@@ -1399,14 +1399,14 @@ Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
 >
 >|Execution ID|Flow ID|Status|Duration (Seconds)|Creation Date|Last Modification Date|
 >|---|---|---|---|---|---|
->| [8975c8a7-d574-42c0-8a85-3b3f2e07b53e](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=8975c8a7-d574-42c0-8a85-3b3f2e07b53e) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_COMPLETED | 0 | 2026-09-28T09:00:00Z | 2026-09-28T09:00:35Z |
+>| [66666666-6666-6666-6666-000000000001](https://www.virustotal.com/gui/agentic/flows/execution-log?filter=66666666-6666-6666-6666-000000000001) | [11111111-1111-1111-1111-111111111111](https://www.virustotal.com/gui/agentic/flows/11111111-1111-1111-1111-111111111111) | EXECUTION_STATUS_COMPLETED | 0 | 2026-09-28T09:00:00Z | 2026-09-28T09:00:35Z |
 >
 >### Flow Execution Steps
 >
 >|Step ID|Node ID|Node Type|Status|Input JSON|Started At|Ended At|Duration (Seconds)|Output|
 >|---|---|---|---|---|---|---|---|---|
 >| 8975c8a7-0000-4000-8000-000000000001 | n1 | NODE_TYPE_SCHEDULE_TIME | STEP_STATUS_SUCCESS |  |  | 2026-09-28T09:00:00.396297845Z |  |  |
->| 8975c8a7-0000-4000-8000-000000000002 | n2 | NODE_TYPE_RUN_PROMPT | STEP_STATUS_SUCCESS | {"prompt":"Brief about GTI"} | 2026-09-28T09:00:00.414575744Z | 2026-09-28T09:00:33.261625963Z | 33 | Session ID: [63bb000d-67e5-4937-844b-7c04656e7a34](https://www.virustotal.com/gui/agentic/sessions/63bb000d-67e5-4937-844b-7c04656e7a34)<br>See the agent response below. |
+>| 8975c8a7-0000-4000-8000-000000000002 | n2 | NODE_TYPE_RUN_PROMPT | STEP_STATUS_SUCCESS | {"prompt":"Brief about GTI"} | 2026-09-28T09:00:00.414575744Z | 2026-09-28T09:00:33.261625963Z | 33 | Session ID: [77777777-7777-7777-7777-000000000001](https://www.virustotal.com/gui/agentic/sessions/77777777-7777-7777-7777-000000000001)<br>See the agent response below. |
 >| 8975c8a7-0000-4000-8000-000000000003 | n3 | NODE_TYPE_SEND_EMAIL | STEP_STATUS_SUCCESS | {"emails":["soc@example.com"],"flow_name":"Daily malicious-URL digest","source_node_id":"n2","subject":"Daily malicious-URL digest"} | 2026-09-28T09:00:33.327145100Z | 2026-09-28T09:00:34.754639311Z | 1 | dispatched: true |
 >
 >### Agent Response of Step 8975c8a7-0000-4000-8000-000000000002

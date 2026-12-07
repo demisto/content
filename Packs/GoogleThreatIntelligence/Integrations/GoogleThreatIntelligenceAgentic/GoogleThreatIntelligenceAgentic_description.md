@@ -21,3 +21,10 @@ Your API key carries all your privileges, so keep it secure and don't share it w
 | Use system proxy settings | Select to use the system proxy settings. |
 
 **Note:** The Google Threat Intelligence Agentic API is available only for the users that have the Agentic capabilities enabled on their Google Threat Intelligence account.
+
+### Required Privileges
+
+- The API key must belong to a user with a Google Threat Intelligence Enterprise or Enterprise Plus license, which is required for the Agentic platform.
+- The AI tools must not be disabled for the user's group. A group administrator manages this setting in **My group** > **SETTINGS** > **AI Settings**.
+- When the Group ID is provided, the user must be a member of that group.
+- The commands can access only the Flows, Flow Executions and Sessions that the user that owns the API key can access.
