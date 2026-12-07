@@ -4,6 +4,7 @@ from CommonServerPython import *  # noqa: F401
 """ IMPORT """
 
 from ftplib import FTP
+from pathlib import Path, PurePosixPath
 
 """ MAIN """
 
@@ -65,12 +66,16 @@ def main():
             with FTP() as ftp:  # noqa: S321
                 ftp.connect(host=HOST, port=int(PORT))
                 ftp.login(user=USER, passwd=PASSWD)
-                with open(f"/tmp/{file_name}", "wb") as file:
-                    ftp.retrbinary(f"RETR {file_path}/{file_name}", file.write)
+                # Stream straight to disk under a generated name, so large files are never loaded into memory.
+                local_path = Path(f"ftp_get_{demisto.uniqueFile()}")
+                try:
+                    with local_path.open("wb") as file:
+                        ftp.retrbinary(f"RETR {file_path}/{file_name}", file.write)
+                except Exception:
+                    local_path.unlink(missing_ok=True)
+                    raise
 
-                with open(f"/tmp/{file_name}") as f:
-                    data = f.read()
-                    return_results(fileResult(filename=file_name, data=data))
+                return_results(file_result_existing_file(str(local_path), saveFilename=PurePosixPath(file_name).name))
 
         except Exception as excp:
             return_error(f"Error occurred - Error: {str(excp)}")
