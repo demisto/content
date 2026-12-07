@@ -137,7 +137,7 @@ There is no context output for this command.
 >### Authorization Instructions
 >
 >1. Click on the following link to authorize:
-><https://auth.atlassian.com/authorize>?...
+>`https://auth.atlassian.com/authorize?...`
 >
 >2. After authorizing, you will be redirected to the callback URL
 >3. Copy the authorization code from the 'code' parameter in the URL
@@ -207,6 +207,8 @@ There is no context output for this command.
 ### jira-get-events
 
 ***
+
+Returns a list of audit records. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
 
 #### Base Command
 

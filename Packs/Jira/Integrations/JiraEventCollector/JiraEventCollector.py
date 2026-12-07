@@ -276,7 +276,7 @@ def normalize_from_param(from_value: str) -> str:
     if not LEGACY_FROM_PATTERN.match(from_value):
         return from_value
     repaired = f"{from_value}.000Z"
-    demisto.debug(f"[LastRun] Repairing legacy from cursor {from_value} -> {repaired}")
+    demisto.debug(f"[Fetch] Repairing legacy from cursor {from_value} -> {repaired}")
     return repaired
 
 
