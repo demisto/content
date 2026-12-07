@@ -5,7 +5,7 @@ description: |-
 
   Email - an email is sent only when at least one key is more than medium risk (Critical or High) AND at least one recipient is configured. The email lists the offending keys grouped by severity, critical first.
 
-  Auto-close vs. manual close - when no key is Critical or High the incident closes automatically (closeReason "Resolved", closeNotes "Completed") so a recurring job leaves no open incidents. When at least one Critical or High key is found the playbook pauses on a manual "Validate remediation and approve to close" task so an analyst can rotate/renew the keys before the incident is closed.
+  Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
 
   Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS AI Gateway instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 id: PaloAltoNetworks_Prisma_AIRs_AI_Gateway_API_Key_Expiration_Check
@@ -49,6 +49,24 @@ inputs:
     simple: '[Prisma AIRS AI Gateway]'
   required: false
   description: Prefix added to notification email subjects. Useful for per-tenant mailbox filtering.
+  playbookInputQuery:
+- key: AutoClose
+  value:
+    simple: "true"
+  required: false
+  description: Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident.
+  playbookInputQuery:
+- key: CloseReason
+  value:
+    simple: Resolved
+  required: false
+  description: The closeReason to use when the incident is auto-closed.
+  playbookInputQuery:
+- key: CloseNotes
+  value:
+    simple: Completed
+  required: false
+  description: The closeNotes to use when the incident is auto-closed.
   playbookInputQuery:
 name: PaloAltoNetworks_Prisma_AIRs_AI_Gateway_API_Key_Expiration_Check
 outputs:
@@ -130,7 +148,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 370
+          "y": 400
         }
       }
     note: false
@@ -172,7 +190,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 545
+          "y": 575
         }
       }
     note: false
@@ -214,7 +232,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 720
+          "y": 750
         }
       }
     note: false
@@ -239,7 +257,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "26"
+      - "33"
     scriptarguments:
       key:
         simple: PrismaAIRs.AIGatewayApiKeyLive
@@ -267,7 +285,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 895
+          "y": 925
         }
       }
     note: false
@@ -304,7 +322,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1070
+          "y": 1275
         }
       }
     note: false
@@ -341,7 +359,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1245
+          "y": 1450
         }
       }
     note: false
@@ -378,7 +396,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1420
+          "y": 1625
         }
       }
     note: false
@@ -426,7 +444,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1595
+          "y": 1800
         }
       }
     note: false
@@ -483,7 +501,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1770
+          "y": 1975
         }
       }
     note: false
@@ -540,7 +558,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1945
+          "y": 2150
         }
       }
     note: false
@@ -588,7 +606,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 2120
+          "y": 2325
         }
       }
     note: false
@@ -629,7 +647,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 2295
+          "y": 2500
         }
       }
     note: false
@@ -669,7 +687,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 2470
+          "y": 2675
         }
       }
     note: false
@@ -706,7 +724,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 2645
+          "y": 2850
         }
       }
     note: false
@@ -747,7 +765,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 2820
+          "y": 3025
         }
       }
     note: false
@@ -787,7 +805,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 2995
+          "y": 3200
         }
       }
     note: false
@@ -824,7 +842,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 3170
+          "y": 3375
         }
       }
     note: false
@@ -865,7 +883,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 3345
+          "y": 3550
         }
       }
     note: false
@@ -905,7 +923,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 3520
+          "y": 3725
         }
       }
     note: false
@@ -946,7 +964,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 3695
+          "y": 3900
         }
       }
     note: false
@@ -986,7 +1004,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 3870
+          "y": 4075
         }
       }
     note: false
@@ -1037,7 +1055,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 4045
+          "y": 4250
         }
       }
     note: false
@@ -1095,7 +1113,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 4220
+          "y": 4425
         }
       }
     note: false
@@ -1153,7 +1171,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 4395
+          "y": 4600
         }
       }
     note: false
@@ -1200,7 +1218,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 4570
+          "y": 4775
         }
       }
     note: false
@@ -1218,7 +1236,7 @@ tasks:
       id: b7c8d9e0-0022-4a1b-8c2d-3e4f5a6b0022
       version: -1
       name: Any problem found?
-      description: Routes to the manual approve-to-close gate if any Critical or High key was recorded. Otherwise, nothing needs remediation and the incident closes automatically.
+      description: Checks whether any Critical or High key was recorded, then routes to the AutoClose check.
       type: condition
       iscommand: false
       brand: ""
@@ -1226,7 +1244,7 @@ tasks:
       '#default#':
       - "25"
       "yes":
-      - "23"
+      - "35"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -1241,7 +1259,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 4745
+          "y": 4950
         }
       }
     note: false
@@ -1260,9 +1278,7 @@ tasks:
       version: -1
       name: Validate remediation and approve to close
       description: |-
-        Manual approval gate for the problem path. Investigate the keys reported in the War Room ("Critical risk" and/or "High risk" tables), rotate or renew them, then complete this task to approve closing the incident.
-
-        The incident will NOT close automatically while a Critical or High key was detected - it stays open for investigation until this step is completed.
+        Manual approval gate reached when AutoClose is false. Review the keys reported in the War Room (or verify if no live keys were found), rotate or renew any expiring keys as needed, then complete this task to approve closing the incident.
       type: regular
       iscommand: false
       brand: ""
@@ -1275,7 +1291,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 4920
+          "y": 5475
         }
       }
     note: false
@@ -1298,18 +1314,21 @@ tasks:
       type: regular
       iscommand: true
       brand: Builtin
+    nexttasks:
+      '#none#':
+      - "36"
     scriptarguments:
       closeNotes:
-        simple: Completed
+        simple: ${inputs.CloseNotes}
       closeReason:
-        simple: Resolved
+        simple: ${inputs.CloseReason}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 265,
-          "y": 5095
+          "y": 5650
         }
       }
     note: false
@@ -1333,14 +1352,14 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-      - "24"
+      - "35"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 480,
-          "y": 4920
+          "y": 5125
         }
       }
     note: false
@@ -1377,7 +1396,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 195
+          "y": 225
         }
       }
     note: false
@@ -1400,6 +1419,9 @@ tasks:
       type: regular
       iscommand: false
       brand: ""
+    nexttasks:
+      '#none#':
+      - "36"
     scriptarguments:
       value:
         simple: The Prisma AIRS - AI Gateway integration is not enabled. Enable an instance of the integration and re-run this playbook.
@@ -1409,7 +1431,152 @@ tasks:
       {
         "position": {
           "x": 685,
-          "y": 370
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "33":
+    id: "33"
+    taskid: a2b1c3d4-0033-4e5f-9a0b-1c2d3e4f7033
+    type: condition
+    task:
+      id: a2b1c3d4-0033-4e5f-9a0b-1c2d3e4f7033
+      version: -1
+      name: Any live keys found?
+      description: Continues to the severity bucketing only if at least one active key with an expiry was found. An empty result is routed to the manual approve-to-close gate instead of looking the same as a confirmed-healthy run.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "34"
+      "yes":
+      - "26"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: PrismaAIRs.AIGatewayApiKeyLive.id
+            iscontext: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 265,
+          "y": 1100
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "34":
+    id: "34"
+    taskid: a2b1c3d4-0034-4e5f-9a0b-1c2d3e4f7034
+    type: title
+    task:
+      id: a2b1c3d4-0034-4e5f-9a0b-1c2d3e4f7034
+      version: -1
+      name: No live AI Gateway API keys found
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "35"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 685,
+          "y": 1275
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "35":
+    id: "35"
+    taskid: a2b1c3d4-0035-4e5f-9a0b-1c2d3e4f7035
+    type: condition
+    task:
+      id: a2b1c3d4-0035-4e5f-9a0b-1c2d3e4f7035
+      version: -1
+      name: Auto-close enabled?
+      description: Closes the incident automatically when the AutoClose input is true; otherwise pauses at the manual review task before closing.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "23"
+      "yes":
+      - "24"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: inputs.AutoClose
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 265,
+          "y": 5300
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "36":
+    id: "36"
+    taskid: a2b1c3d4-0036-4e5f-9a0b-1c2d3e4f7036
+    type: title
+    task:
+      id: a2b1c3d4-0036-4e5f-9a0b-1c2d3e4f7036
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 475,
+          "y": 5825
         }
       }
     note: false
@@ -1424,8 +1591,8 @@ view: |-
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 5145,
-        "width": 820,
+        "height": 6150,
+        "width": 1040,
         "x": 50,
         "y": 50
       }

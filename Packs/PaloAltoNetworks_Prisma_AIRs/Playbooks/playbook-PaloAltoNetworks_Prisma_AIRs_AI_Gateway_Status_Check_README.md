@@ -2,7 +2,7 @@ Checks the health of the configured Prisma AIRS AI Gateway deployments (gateways
 
 Flow - list the deployments on the AI Gateway admin plane (filtered by status, default active). Each returned deployment carries a connection_status field, which is the health signal. Filter the inventory down to the gateways whose connection_status indicates a definite problem (present, and not "healthy" or "unknown"; unknown/unset are treated as informational). When at least one unhealthy gateway is found, write the offenders to the War Room as a table and - when email notifications are enabled and at least one recipient is configured - send an email summary.
 
-Auto-close vs. manual close - the healthy paths (no deployments found, or all gateways healthy) close the incident automatically (closeReason "Resolved", closeNotes "Completed") so a recurring job leaves no open incidents. The unhealthy path never auto-closes: it pauses on a manual "Validate remediation and approve to close" task so an analyst can investigate and confirm the fix before the incident is closed.
+Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
 
 Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS AI Gateway instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 
@@ -41,6 +41,9 @@ This playbook does not use any sub-playbooks.
 | SendEmail | Master on/off switch for email notifications. One of "true" or "false". Email is sent only when this is true AND NotificationRecipients is non-empty AND at least one unhealthy gateway is found. | true | Optional |
 | NotificationRecipients | Comma-separated email address\(es\) to notify. If left empty, no email is sent \(the unhealthy gateways are still reported to the War Room\). Requires a configured mail-sender integration on the tenant. |  | Optional |
 | EmailSubjectPrefix | Prefix added to the notification email subject. Useful for per-tenant mailbox filtering. | [Prisma AIRS AI Gateway] | Optional |
+| AutoClose | Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident. | true | Optional |
+| CloseReason | The closeReason to use when the incident is auto-closed. | Resolved | Optional |
+| CloseNotes | The closeNotes to use when the incident is auto-closed. | Completed | Optional |
 
 ## Playbook Outputs
 

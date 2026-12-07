@@ -4,7 +4,7 @@ Flow - list the Runtime API keys and drop revoked keys. Each remaining key is pl
 
 Email - an email is sent only when at least one key is more than medium risk (Critical or High) AND at least one recipient is configured. The email lists the offending keys grouped by severity, critical first.
 
-Auto-close vs. manual close - when no key is Critical or High the incident closes automatically (closeReason "Resolved", closeNotes "Completed") so a recurring job leaves no open incidents. When at least one Critical or High key is found the playbook pauses on a manual "Validate remediation and approve to close" task so an analyst can rotate/renew the keys before the incident is closed.
+Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
 
 Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS Runtime instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 
@@ -45,6 +45,9 @@ This playbook does not use any sub-playbooks.
 | MediumWithinDays | The number of days remaining below which a key is Medium risk but not already High or Critical. The default is 31 \(when HighWithinDays is 10\), which means 10-30 days remaining is Medium; anything further out is Low. | 31 | Optional |
 | NotificationRecipients | Comma-separated email address\(es\) to notify when a key is more than medium risk. If left empty, no email is sent \(offenders are still reported to the War Room\). Requires a configured mail-sender integration on the tenant. |  | Optional |
 | EmailSubjectPrefix | Prefix added to notification email subjects. Useful for per-tenant mailbox filtering. | [Prisma AIRS Runtime] | Optional |
+| AutoClose | Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident. | true | Optional |
+| CloseReason | The closeReason to use when the incident is auto-closed. | Resolved | Optional |
+| CloseNotes | The closeNotes to use when the incident is auto-closed. | Completed | Optional |
 
 ## Playbook Outputs
 

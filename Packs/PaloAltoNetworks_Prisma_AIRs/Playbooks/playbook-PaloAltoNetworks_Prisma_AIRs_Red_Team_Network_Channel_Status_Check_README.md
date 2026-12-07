@@ -2,7 +2,7 @@ Checks the health of the Prisma AIRS Red Team network broker channels for a sing
 
 Flow - pull the deployment statistics (current client_version and online/total counts) and list every network channel. Offline channels (status OFFLINE) are treated as a problem; DRAFT ("not yet completed") channels are informational and are not alerted. Channels with at least one outdated connected client (outdated_clients_count >= 1) are treated as a problem; the report shows each channel's oldest_client_version and the current client_version to upgrade to. Each check is independently gated by an input (NotifyOffline / NotifyOutdated) so you can tune what the playbook investigates and alerts on.
 
-Auto-close vs. manual close - when nothing needs remediation the incident closes automatically (closeReason "Resolved", closeNotes "Completed") so a recurring job leaves no open incidents. When at least one offline or outdated problem is found the playbook pauses on a manual "Validate remediation and approve to close" task so an analyst can confirm the fix before the incident is closed.
+Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
 
 Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS Red Team instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 
@@ -42,6 +42,9 @@ This playbook does not use any sub-playbooks.
 | NotifyOutdated | Whether to investigate and alert on channels with outdated connected clients. One of "true" or "false". When false, outdated clients are ignored and never block auto-close. | true | Optional |
 | NotificationRecipients | Comma-separated email address\(es\) to notify. If left empty, no email is sent \(offenders are still reported to the War Room\). Requires a configured mail-sender integration on the tenant. |  | Optional |
 | EmailSubjectPrefix | Prefix added to notification email subjects. Useful for per-tenant mailbox filtering. | [Prisma AIRS Red Team] | Optional |
+| AutoClose | Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident. | true | Optional |
+| CloseReason | The closeReason to use when the incident is auto-closed. | Resolved | Optional |
+| CloseNotes | The closeNotes to use when the incident is auto-closed. | Completed | Optional |
 
 ## Playbook Outputs
 

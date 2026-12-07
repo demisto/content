@@ -3,7 +3,7 @@ description: |-
 
   Flow - pull the deployment statistics (current client_version and online/total counts) and list every network channel. Offline channels (status OFFLINE) are treated as a problem; DRAFT ("not yet completed") channels are informational and are not alerted. Channels with at least one outdated connected client (outdated_clients_count >= 1) are treated as a problem; the report shows each channel's oldest_client_version and the current client_version to upgrade to. Each check is independently gated by an input (NotifyOffline / NotifyOutdated) so you can tune what the playbook investigates and alerts on.
 
-  Auto-close vs. manual close - when nothing needs remediation the incident closes automatically (closeReason "Resolved", closeNotes "Completed") so a recurring job leaves no open incidents. When at least one offline or outdated problem is found the playbook pauses on a manual "Validate remediation and approve to close" task so an analyst can confirm the fix before the incident is closed.
+  Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
 
   Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS Red Team instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 id: PaloAltoNetworks_Prisma_AIRs_Red_Team_Network_Channel_Status_Check
@@ -41,6 +41,24 @@ inputs:
     simple: '[Prisma AIRS Red Team]'
   required: false
   description: Prefix added to notification email subjects. Useful for per-tenant mailbox filtering.
+  playbookInputQuery:
+- key: AutoClose
+  value:
+    simple: "true"
+  required: false
+  description: Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident.
+  playbookInputQuery:
+- key: CloseReason
+  value:
+    simple: Resolved
+  required: false
+  description: The closeReason to use when the incident is auto-closed.
+  playbookInputQuery:
+- key: CloseNotes
+  value:
+    simple: Completed
+  required: false
+  description: The closeNotes to use when the incident is auto-closed.
   playbookInputQuery:
 name: PaloAltoNetworks_Prisma_AIRs_Red_Team_Network_Channel_Status_Check
 outputs:
@@ -113,7 +131,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 370
+          "y": 400
         }
       }
     note: false
@@ -138,7 +156,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "4"
+      - "22"
     scriptarguments:
       limit:
         complex:
@@ -151,7 +169,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 545
+          "y": 575
         }
       }
     note: false
@@ -199,7 +217,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 720
+          "y": 925
         }
       }
     note: false
@@ -246,7 +264,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 895
+          "y": 1100
         }
       }
     note: false
@@ -296,7 +314,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1070
+          "y": 1275
         }
       }
     note: false
@@ -336,7 +354,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 1245
+          "y": 1450
         }
       }
     note: false
@@ -373,7 +391,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 1420
+          "y": 1625
         }
       }
     note: false
@@ -414,7 +432,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 1595
+          "y": 1800
         }
       }
     note: false
@@ -476,7 +494,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 1770
+          "y": 1975
         }
       }
     note: false
@@ -526,7 +544,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 1945
+          "y": 2150
         }
       }
     note: false
@@ -574,7 +592,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 2120
+          "y": 2325
         }
       }
     note: false
@@ -611,7 +629,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 2295
+          "y": 2500
         }
       }
     note: false
@@ -652,7 +670,7 @@ tasks:
       {
         "position": {
           "x": 377.5,
-          "y": 2470
+          "y": 2675
         }
       }
     note: false
@@ -715,7 +733,7 @@ tasks:
       {
         "position": {
           "x": 490,
-          "y": 2645
+          "y": 2850
         }
       }
     note: false
@@ -733,7 +751,7 @@ tasks:
       id: e2f3a4b5-0016-4e5f-9a0b-1c2d3e4f7016
       version: -1
       name: Any problem found?
-      description: Routes to the manual approve-to-close gate if any offline or outdated problem was recorded. Otherwise, nothing needs remediation and the incident closes automatically.
+      description: Checks whether any offline or outdated problem was recorded, then routes to the AutoClose check.
       type: condition
       iscommand: false
       brand: ""
@@ -741,7 +759,7 @@ tasks:
       '#default#':
       - "19"
       "yes":
-      - "17"
+      - "24"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -756,7 +774,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 2820
+          "y": 3025
         }
       }
     note: false
@@ -775,9 +793,7 @@ tasks:
       version: -1
       name: Validate remediation and approve to close
       description: |-
-        Manual approval gate for the problem path. Investigate the channels reported in the War Room ("Offline Red Team network channels" and/or "Outdated Red Team channel clients") tables, remediate or acknowledge them, then complete this task to approve closing the incident.
-
-        The incident will NOT close automatically while a problem was detected - it stays open for investigation until this step is completed.
+        Manual approval gate reached when AutoClose is false. Review the channels reported in the War Room (or verify if no channels were found), remediate or acknowledge any issues as needed, then complete this task to approve closing the incident.
       type: regular
       iscommand: false
       brand: ""
@@ -790,7 +806,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 2995
+          "y": 3550
         }
       }
     note: false
@@ -813,18 +829,21 @@ tasks:
       type: regular
       iscommand: true
       brand: Builtin
+    nexttasks:
+      '#none#':
+      - "25"
     scriptarguments:
       closeNotes:
-        simple: Completed
+        simple: ${inputs.CloseNotes}
       closeReason:
-        simple: Resolved
+        simple: ${inputs.CloseReason}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 265,
-          "y": 3170
+          "y": 3725
         }
       }
     note: false
@@ -848,14 +867,14 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-      - "18"
+      - "24"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 480,
-          "y": 3010
+          "y": 3200
         }
       }
     note: false
@@ -892,7 +911,7 @@ tasks:
       {
         "position": {
           "x": 265,
-          "y": 195
+          "y": 225
         }
       }
     note: false
@@ -915,6 +934,9 @@ tasks:
       type: regular
       iscommand: false
       brand: ""
+    nexttasks:
+      '#none#':
+      - "25"
     scriptarguments:
       value:
         simple: The Prisma AIRS - AI Red Teaming integration is not enabled. Enable an instance of the integration and re-run this playbook.
@@ -924,7 +946,152 @@ tasks:
       {
         "position": {
           "x": 685,
-          "y": 370
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "22":
+    id: "22"
+    taskid: e5f6a7b8-0022-4e5f-9a0b-1c2d3e4f9022
+    type: condition
+    task:
+      id: e5f6a7b8-0022-4e5f-9a0b-1c2d3e4f9022
+      version: -1
+      name: Any channels found?
+      description: Continues to the offline/outdated checks only if the inventory returned at least one channel. An empty result is routed to the manual approve-to-close gate instead of looking the same as a confirmed-healthy run.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "23"
+      "yes":
+      - "4"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: PrismaAIRs.RedTeamNetworkChannel.uuid
+            iscontext: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 265,
+          "y": 750
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "23":
+    id: "23"
+    taskid: e5f6a7b8-0023-4e5f-9a0b-1c2d3e4f9023
+    type: title
+    task:
+      id: e5f6a7b8-0023-4e5f-9a0b-1c2d3e4f9023
+      version: -1
+      name: No network channels found
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "24"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 685,
+          "y": 925
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "24":
+    id: "24"
+    taskid: e5f6a7b8-0024-4e5f-9a0b-1c2d3e4f9024
+    type: condition
+    task:
+      id: e5f6a7b8-0024-4e5f-9a0b-1c2d3e4f9024
+      version: -1
+      name: Auto-close enabled?
+      description: Closes the incident automatically when the AutoClose input is true; otherwise pauses at the manual review task before closing.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "17"
+      "yes":
+      - "18"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: inputs.AutoClose
+            iscontext: true
+          right:
+            value:
+              simple: "true"
+          ignorecase: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 265,
+          "y": 3375
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "25":
+    id: "25"
+    taskid: e5f6a7b8-0025-4e5f-9a0b-1c2d3e4f9025
+    type: title
+    task:
+      id: e5f6a7b8-0025-4e5f-9a0b-1c2d3e4f9025
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 475,
+          "y": 3900
         }
       }
     note: false
@@ -939,7 +1106,7 @@ view: |-
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 3215,
+        "height": 4225,
         "width": 820,
         "x": 50,
         "y": 50
