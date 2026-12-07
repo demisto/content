@@ -1,6 +1,6 @@
 import json
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from html import escape
 
 import demistomock as demisto  # noqa: F401
@@ -209,7 +209,7 @@ def _targets_table(targets: list) -> str:
 
 
 def _section_refreshed() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 def _radius_html(value: str, impact: dict) -> str:
