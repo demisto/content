@@ -1430,3 +1430,32 @@ class TestSearchDetectionsQueryLimit:
         from TrendMicroVisionOneEventCollector import is_search_query_limit_error
 
         assert is_search_query_limit_error(DemistoException(error_text)) is expected
+
+
+def test_dedup_fetched_logs_logs_one_summary_line(mocker):
+    """
+    Given:
+     - 1000 logs, 2 of which are in the last run cache
+    When:
+     - running dedup_fetched_logs
+    Then:
+     - the 998 new logs are returned
+     - a single debug line is written (with the skipped IDs), not one line per log
+    """
+    from TrendMicroVisionOneEventCollector import dedup_fetched_logs
+
+    debug_mocker = mocker.patch.object(demisto, "debug")
+    logs = [{"uuid": str(i)} for i in range(1000)]
+
+    un_fetched_logs = dedup_fetched_logs(
+        logs=logs,
+        last_run={"dedup_found_search_detection_logs": ["3", "7"]},
+        log_id_field_name="uuid",
+        log_cache_last_run_name_field_name="dedup_found_search_detection_logs",
+        log_type="search_detection",
+    )
+
+    assert len(un_fetched_logs) == 998
+    assert {"uuid": "3"} not in un_fetched_logs
+    assert debug_mocker.call_count == 1
+    assert "998 new logs of 1000, skipped 2 already fetched logs: ['3', '7']" in debug_mocker.call_args.args[0]

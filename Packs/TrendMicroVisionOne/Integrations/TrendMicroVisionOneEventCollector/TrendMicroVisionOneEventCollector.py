@@ -593,7 +593,6 @@ def get_all_latest_logs_ids(
 
     for log in logs:
         if log.get(log_created_time_field_name) == latest_occurred_time_log and (log_id := log.get(log_id_field_name)):
-            demisto.debug(f"adding log with ID {log_id} to latest occurred time logs")
             latest_occurred_time_log_ids.add(log_id)
 
     demisto.debug(f"{latest_occurred_time_log_ids=} for {log_type=}")
@@ -618,16 +617,21 @@ def dedup_fetched_logs(
     last_run_found_logs = set(last_run.get(log_cache_last_run_name_field_name) or [])
 
     un_fetched_logs = []
+    already_fetched_log_ids = []
 
+    # log one summary line instead of one line per log: each demisto.debug call is a round trip to the server
+    # (about 25ms), so per-log lines added about 25 seconds per 1000 logs to every fetch
     for log in logs:
         log_id = log.get(log_id_field_name)
-        if log_id not in last_run_found_logs:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has not been fetched.")
-            un_fetched_logs.append(log)
+        if log_id in last_run_found_logs:
+            already_fetched_log_ids.append(log_id)
         else:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has been fetched")
+            un_fetched_logs.append(log)
 
-    demisto.debug(f"{len(un_fetched_logs)=} of {len(logs)} for {log_type=}")
+    demisto.debug(
+        f"{log_type=}: {len(un_fetched_logs)} new logs of {len(logs)}, skipped {len(already_fetched_log_ids)} already "
+        f"fetched logs: {already_fetched_log_ids}"
+    )
     return un_fetched_logs
 
 
