@@ -14,16 +14,16 @@ ignore=PB111,GR107
 ignore=RM104,RM113
 
 [file:ChronicleAssetEventsForHostnameWidgetScript.yml]
-ignore=BA110
+ignore=BA110,GR107
 
 [file:ChronicleAssetEventsForIPWidgetScript.yml]
-ignore=BA110
+ignore=BA110,GR107
 
 [file:ChronicleAssetEventsForMACWidgetScript.yml]
-ignore=BA110
+ignore=BA110,GR107
 
 [file:ChronicleAssetEventsForProductIDWidgetScript.yml]
-ignore=BA110
+ignore=BA110,GR107
 
 [file:ChronicleAssetIdentifierScript.yml]
 ignore=BA110
@@ -74,7 +74,7 @@ ignore=IM111
 ignore=BA101
 
 [file:ListDeviceEventsScript.yml]
-ignore=BA124
+ignore=BA124,GR107
 
 [file:3_0_1.md]
 ignore=RN115
@@ -214,6 +214,12 @@ Testman
 ignore=GR103
 
 [file:playbook-Threat_Hunting_-_Chronicle.yml]
+ignore=GR107
+
+[file:playbook-Investigate_On_Bad_Domain_Matches_-_Chronicle.yml]
+ignore=GR107
+
+[file:playbook-List_Device_Events_-_Chronicle.yml]
 ignore=GR107
 
 [file:incidentfield-Google_SecOps_Overflow_Case.json]
