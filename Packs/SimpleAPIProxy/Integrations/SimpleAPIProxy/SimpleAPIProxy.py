@@ -31,6 +31,13 @@ token_auth = APIKeyHeader(auto_error=False, name="Authorization")
 MAX_URL_DECODE_ITERATIONS = 5
 DOT_SEGMENTS = {".", ".."}
 
+UNAUTHENTICATED_REJECTED_MESSAGE = (
+    "No authentication is configured, so all requests are rejected. Set the 'Username' and 'Password' parameters, "
+    "or select 'Allow unauthenticated access' in the integration configuration."
+)
+UNAUTHENTICATED_ALLOWED_MESSAGE = (
+    "Warning: 'Allow unauthenticated access' is enabled and no credentials are set. "
+)
 
 def is_json(jstr):
     try:
@@ -99,6 +106,56 @@ def is_url_within_api_path(url: str, api_path: str) -> bool:
         and parsed_url.netloc.lower() == parsed_api_path.netloc.lower()
         and parsed_url.path.startswith(parsed_api_path.path)
     )
+
+
+def is_target_allowed(allowed_target: str, target: str) -> bool:
+    """
+    Matches the client-supplied target against an allowlist entry on whole path segments.
+
+    The entry must match from the beginning of the target and must end on a segment boundary, meaning the
+    target either ends there or continues with '/', '?' or '#'.
+    For example, the entry '/api/status' allows '/api/status', '/api/status/1' and '/api/status?x=1',
+    but not '/api/status-admin' or '/api/statusX/1'.
+    Entries that end with '/' are already on a segment boundary.
+
+    Args:
+        allowed_target (str): The 'target' value of an API permission definition entry.
+        target (str): The (already validated) target path from the client request body.
+
+    Returns:
+        bool: True if the target is allowed by the entry, False otherwise.
+    """
+    boundary = "" if allowed_target.endswith("/") else r"(?=$|[/?#])"
+    return re.match(f"(?:{allowed_target}){boundary}", target) is not None
+
+
+def has_credentials() -> bool:
+    """
+    Returns whether the instance is configured with credentials.
+    """
+    credentials_param = demisto.params().get("credentials") or {}
+    return bool(credentials_param.get("identifier"))
+
+
+def report_authentication_status() -> None:
+    """
+    Makes the authentication state visible on the integration instance and in the logs when no credentials are configured.
+    """
+    if has_credentials():
+        return
+    if is_unauthenticated_access_allowed():
+        demisto.debug(UNAUTHENTICATED_ALLOWED_MESSAGE)
+        demisto.updateModuleHealth(UNAUTHENTICATED_ALLOWED_MESSAGE)
+    else:
+        demisto.debug(UNAUTHENTICATED_REJECTED_MESSAGE)
+        demisto.updateModuleHealth(UNAUTHENTICATED_REJECTED_MESSAGE, is_error=True)
+
+
+def is_unauthenticated_access_allowed() -> bool:
+    """
+    Returns whether the instance was explicitly configured to accept requests without authentication.
+    """
+    return argToBoolean(demisto.params().get("allow_unauthenticated") or False)
 
 
 class SimpleAPIProxyAccessFormatter(AccessFormatter):
@@ -234,6 +291,11 @@ async def handle_post(
                 request_headers[secret_header] = "***"
             demisto.debug(f"Authorization failed - request headers {request_headers}")
             return Response(status_code=401, content="Authorization failed.")
+    elif not is_unauthenticated_access_allowed():
+        demisto.debug(f"Rejected request. {UNAUTHENTICATED_REJECTED_MESSAGE}")
+        return Response(status_code=401, content="Authorization failed.")
+    else:
+        demisto.debug("Warning: handling a request without authentication, as 'Allow unauthenticated access' is enabled.")
 
     # Check if METHOD and TARGET from the POST body are allowed per the api_permissions defined as an integration input
 
@@ -252,8 +314,8 @@ async def handle_post(
         return Response(status_code=400, content="Invalid target.")
 
     for item in API_PERMISSIONS.get("Permissions"):
-        # Matches from beginning of the string, same as ^[Endpoint]*
-        if re.match(item.get("target"), target):
+        # Matches from the beginning of the target, up to a path segment boundary
+        if is_target_allowed(item.get("target"), target):
             target_found = True
             allowed_methods = item.get("allowed_methods")
             break
@@ -297,6 +359,7 @@ async def handle_post(
 
 
 def run_log_running(port: int, is_test: bool = False):
+    report_authentication_status()
     while True:
         certificate = demisto.params().get("certificate", "")
         private_key = demisto.params().get("key", "")
@@ -354,6 +417,8 @@ def main() -> None:
         except ValueError as e:
             raise ValueError(f"Invalid listen port - {e}")
         if demisto.command() == "test-module":
+            if not has_credentials() and not is_unauthenticated_access_allowed():
+                raise DemistoException(UNAUTHENTICATED_REJECTED_MESSAGE)
             return_results(run_log_running(port=port, is_test=True))
         elif demisto.command() == "long-running-execution":
             run_log_running(port=port)
