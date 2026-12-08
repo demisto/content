@@ -187,7 +187,7 @@ try:
     import requests
     from requests.adapters import HTTPAdapter
     from urllib3.util import Retry
-    from typing import Optional, Dict, List, Any, Union, Set, cast
+    from typing import Optional, Dict, List, Any, Union, Set, Tuple, Iterator, Iterable, cast
 
     from urllib3 import disable_warnings
 
@@ -10094,6 +10094,9 @@ if 'requests' in sys.modules:
 
         REQUESTS_TIMEOUT = 60
         TIME_SENSITIVE_TOTAL_TIMEOUT = 15
+        # When True, _http_request never injects UCP (connector) credentials and never invalidates them.
+        # Set on clients that call the Cortex tenant itself (e.g. XSIAM ingestion), not the vendor API.
+        _skip_ucp_auth = False
 
         def __init__(
             self,
@@ -10451,6 +10454,13 @@ if 'requests' in sys.modules:
                 is 'json'. Other options are 'text', 'content', 'xml' or 'response'. Use 'response'
                  to return the full response object.
 
+                 To stream the response body incrementally (instead of loading the full body into memory),
+                 pass ``resp_type='response'`` together with ``stream=True`` (forwarded to ``requests`` via
+                 ``**kwargs``). You can then read the body lazily, e.g. ``res.iter_content(...)`` /
+                 ``res.iter_lines()`` or ``res.raw``, and combine it with ``stream_json_items`` /
+                 ``stream_xml_elements`` to parse one record at a time and keep peak memory ~flat. This is
+                 recommended for large ``fetch``/``fetch-assets`` responses.
+
             :type ok_codes: ``tuple``
             :param ok_codes:
                 The request codes to accept as OK, for example: (200, 201, 204). If you specify
@@ -10553,7 +10563,8 @@ if 'requests' in sys.modules:
 
                 # -- UCP: Inject credentials into request --
                 current_method_unique_id = None
-                if should_use_ucp_auth():
+                use_ucp_auth = not self._skip_ucp_auth and should_use_ucp_auth()
+                if use_ucp_auth:
                     demisto.debug("[UCP][CommonServerPython.py] _http_request: injecting UCP credentials")
                     ctx = UcpRequestContext(headers, params, auth, data, json_data)
                     current_method_unique_id = self._inject_ucp_credentials(ctx)
@@ -10580,7 +10591,7 @@ if 'requests' in sys.modules:
                 )
                 
                 # -- UCP: Invalidate credentials if we get an auth error --
-                if should_use_ucp_auth() and res.status_code in self._get_ucp_auth_error_codes():
+                if use_ucp_auth and res.status_code in self._get_ucp_auth_error_codes():
                     invalidate_ucp_credentials(current_method_unique_id)
 
                 if not self._is_status_code_valid(res, ok_codes):
@@ -11975,6 +11986,23 @@ class CortexPermissionError(CortexError):
     | DO NOT use for: failed authentication/credentials (CortexAuthError). |
     +======================================================================+
 
+    Usage::
+
+        CortexPermissionError(missing_permissions=['CSP', 'Tenant support entitlement'])
+        # "Permission denied. You do not have the required permissions to perform
+        #  this action. Missing: CSP, Tenant support entitlement."
+
+    :type override_message: ``str``
+    :param override_message: Optional custom message that overrides the
+        auto-built one (for backward compatibility). Auto-generated if omitted.
+
+    :type missing_permissions: ``str`` or ``list``
+    :param missing_permissions: Name of the missing permission, or a list of
+        names. When provided, they are listed in the auto-built message
+        (``... Missing: A, B.``) and exposed in ``details``. Like
+        every CortexError, an ``override_message`` is still shown verbatim to
+        non-Agentix callers, while Agentix always gets the auto-built message.
+
     :return: None
     :rtype: ``None``
     """
@@ -11982,6 +12010,21 @@ class CortexPermissionError(CortexError):
     error_code = CortexErrorCode.PERMISSION_ERROR
     retry_guidance = RetryGuidance.NOT_RETRYABLE
     _default_message = "Permission denied. You do not have the required permissions to perform this action."
+
+    def __init__(self, override_message=None, missing_permissions=None, details=None, **kwargs):
+        if isinstance(missing_permissions, (list, tuple, set)):
+            self.missing_permissions = [str(p) for p in missing_permissions]
+        else:
+            self.missing_permissions = [str(missing_permissions)] if missing_permissions else []
+        details = dict(details or {})  # type: dict
+        if self.missing_permissions:
+            details["missing_permissions"] = self.missing_permissions
+        super(CortexPermissionError, self).__init__(override_message, details=details, **kwargs)
+
+    def _base_message(self):
+        if self.missing_permissions:
+            return "{} Missing: {}.".format(self._default_message, ', '.join(self.missing_permissions))
+        return self._default_message
 
 
 class CortexExecutionError(CortexError):
@@ -13943,6 +13986,8 @@ def send_events_to_xsiam(events, vendor, product, data_format=None, url_key='url
 
     :type multiple_threads: ``bool``
     :param multiple_threads: whether to use multiple threads to send the events to xsiam or not.
+        Note that when set to True, should_update_health_module is ignored and the updateModuleHealth should be done
+        from the integration itself, after awaiting the returned futures.
 
     :type client_class: ``BaseClient``
     :param client_class: The client class to use for the request.
@@ -14135,7 +14180,8 @@ def send_data_to_xsiam(data, vendor, product, data_format=None, url_key='url', n
 
     :type multiple_threads: ``bool``
     :param multiple_threads: whether to use multiple threads to send the events to xsiam or not.
-    Note that when set to True, the updateModuleHealth should be done from the itnegration itself.
+        Note that when set to True, should_update_health_module is ignored and the updateModuleHealth should be done
+        from the integration itself, after awaiting the returned futures.
 
     :type client_class: ``BaseClient``
     :param client_class: The client class to use for the request.
@@ -14253,6 +14299,9 @@ def send_data_to_xsiam(data, vendor, product, data_format=None, url_key='url', n
     if client_class is None:
         client_class = BaseClient
     client = client_class(base_url=xsiam_url, proxy=add_proxy_to_request)
+    # The ingestion request authenticates with the tenant token; connector (UCP) credentials belong
+    # to the vendor API and would replace it, so the tenant rejects the request with 401.
+    client._skip_ucp_auth = True
 
     if streaming_send:
         # Streaming path: serialize+gzip one event at a time, freeing each as we go, so peak
@@ -14383,6 +14432,201 @@ def send_data_to_xsiam(data, vendor, product, data_format=None, url_key='url', n
         if should_update_health_module:
             demisto.updateModuleHealth({'{data_type}Pulled'.format(data_type=data_type): data_size})
     return
+
+
+def send_assets_and_vulnerabilities_to_xsiam(data,  # type: Union[str, list]
+                                             vendor,  # type: str
+                                             product,  # type: str
+                                             data_format=None,  # type: Optional[str]
+                                             url_key='url',  # type: str
+                                             num_of_attempts=3,  # type: int
+                                             chunk_size=XSIAM_EVENT_CHUNK_SIZE,  # type: int
+                                             should_update_health_module=True,  # type: bool
+                                             add_proxy_to_request=False,  # type: bool
+                                             snapshot_id='',  # type: str
+                                             items_count=None,  # type: Optional[str]
+                                             multiple_threads=False,  # type: bool
+                                             client_class=None,  # type: Optional[Any]
+                                             use_streaming_send=True,  # type: bool
+                                             ):
+    # type: (...) -> Optional[list]
+    """
+    Send fetched assets and/or vulnerabilities into the XDR data-collector private api.
+
+    This is the assets/vulnerabilities analog of ``send_events_to_xsiam``. It delegates to
+    ``send_data_to_xsiam`` with ``data_type="assets"`` so the snapshot headers (``snapshot-id`` and
+    ``total-items-count``) and sealing behavior are preserved (vulnerabilities are sent as an assets-type
+    snapshot as well). To reduce peak memory in the ``fetch-assets`` flow, this function defaults
+    ``use_streaming_send`` to ``True`` (serialize+gzip one item at a time, freeing each as it goes). The
+    bytes sent to XSIAM are equivalent to the legacy (non-streaming) path.
+
+    :type data: ``Union[str, list]``
+    :param data: The assets or vulnerabilities to send to XSIAM server. Should be of the following:
+        1. List of strings or dicts where each string or dict represents an asset or vulnerability.
+        2. String containing raw records separated by a new line.
+
+    :type vendor: ``str``
+    :param vendor: The vendor corresponding to the integration that originated the data.
+
+    :type product: ``str``
+    :param product: The product corresponding to the integration that originated the data.
+
+    :type data_format: ``str``
+    :param data_format: Should only be filled in case the 'data' parameter contains a string of raw
+        records in the format of 'leef' or 'cef'. In other cases the data_format will be set automatically.
+
+    :type url_key: ``str``
+    :param url_key: The param dict key where the integration url is located at. the default is 'url'.
+
+    :type num_of_attempts: ``int``
+    :param num_of_attempts: The num of attempts to do in case there is an api limit (429 error codes)
+
+    :type chunk_size: ``int``
+    :param chunk_size: Advanced - The maximal size of each chunk size we send to API. Limit of 9 MB will be inforced.
+
+    :type should_update_health_module: ``bool``
+    :param should_update_health_module: whether to trigger the health module showing how many assets were sent to xsiam.
+
+    :type add_proxy_to_request: ``bool``
+    :param add_proxy_to_request: whether to add proxy to the send assets request.
+
+    :type snapshot_id: ``str``
+    :param snapshot_id: the snapshot id.
+
+    :type items_count: ``str``
+    :param items_count: the asset snapshot items count.
+
+    :type multiple_threads: ``bool``
+    :param multiple_threads: whether to use multiple threads to send the assets to xsiam or not.
+        Note that when set to True, should_update_health_module is ignored and the updateModuleHealth should be done
+        from the integration itself, after awaiting the returned futures.
+
+    :type client_class: ``BaseClient``
+    :param client_class: The client class to use for the request.
+
+    :type use_streaming_send: ``bool``
+    :param use_streaming_send: Feature flag (default True for assets). When True, serializes and gzips the data
+        one item at a time (streaming) instead of building full copies of the whole batch, keeping peak memory
+        ~flat; the bytes sent to XSIAM are equivalent to the legacy path. When combined with multiple_threads=True,
+        each finished compressed chunk is POSTed on a bounded thread pool. Ignored when data is already a raw string.
+
+    :return: Either None if running in a single thread or a list of future objects if running in multiple threads.
+    In case of running with multiple threads, the list of futures will hold the number of assets sent and can be accessed by:
+    for future in concurrent.futures.as_completed(futures):
+        data_size += future.result()
+    :rtype: ``List[Future]`` or ``None``
+    """
+    return send_data_to_xsiam(
+        data,
+        vendor,
+        product,
+        data_format,
+        url_key,
+        num_of_attempts,
+        chunk_size,
+        data_type=ASSETS,
+        should_update_health_module=should_update_health_module,
+        add_proxy_to_request=add_proxy_to_request,
+        snapshot_id=snapshot_id,
+        items_count=items_count,
+        multiple_threads=multiple_threads,
+        client_class=client_class if client_class else BaseClient,
+        use_streaming_send=use_streaming_send,
+    )
+
+
+def stream_json_items(source, items_prefix='item'):
+    # type: (Any, str) -> Iterator[Any]
+    """
+    Stream-parse a JSON array/response one record at a time using ``ijson``, yielding a single record on
+    each iteration. This keeps peak memory ~flat compared to loading the entire body with ``json.loads``,
+    which is especially useful for large ``fetch-assets`` / ``fetch`` responses.
+
+    Note: ``ijson`` must be available in the integration's docker image. It is imported lazily so that
+    integrations that do not use this helper are unaffected.
+
+    Usage example (with a streamed HTTP response)::
+
+        res = client._http_request('GET', url_suffix='/assets', resp_type='response', stream=True)
+        res.raw.decode_content = True
+        for asset in stream_json_items(res.raw, items_prefix='data.item'):
+            process(asset)
+
+    :type source: ``Any``
+    :param source: The JSON source to parse. Can be a bytes/str object, a file-like object, or a
+        readable stream such as ``requests.Response.raw`` (when the request was made with ``stream=True``).
+
+    :type items_prefix: ``str``
+    :param items_prefix: The ijson prefix identifying the repeated items to yield. For a top-level JSON
+        array use ``'item'`` (the default). For items nested under a key, use e.g. ``'data.item'`` for
+        ``{"data": [ ... ]}``. See the ijson documentation for the prefix syntax.
+
+    :return: A generator yielding one parsed record (usually a ``dict``) at a time.
+    :rtype: ``Iterator[Any]``
+    """
+    try:
+        import ijson  # noqa
+    except ImportError:
+        raise DemistoException(
+            'stream_json_items requires the "ijson" package, which is not available in the current docker image. '
+            'Add "ijson" to the integration requirements / docker image to use streaming JSON parsing.'
+        )
+
+    for item in ijson.items(source, items_prefix):
+        yield item
+
+
+def stream_xml_elements(source, tags):
+    # type: (Any, Union[str, Iterable[str]]) -> Iterator[Tuple[str, Any]]
+    """
+    Stream-parse an XML response one element at a time using ``xml.etree.ElementTree.iterparse``, yielding
+    each matching element and then clearing it (``elem.clear()``) so memory does not grow with the size of
+    the document. This is the XML analog of ``stream_json_items`` and keeps peak memory ~flat for large
+    ``fetch-assets`` responses.
+
+    Multiple tags can be matched in a single pass over the stream, and a ``(local_tag_name, element)`` tuple
+    is yielded for each match so the caller can distinguish which tag matched. This lets callers extract
+    several different elements (for example a data element plus an error/pagination marker) in one
+    low-memory pass over the same stream - useful because a streamed HTTP response can only be read once.
+
+    Usage example (with a streamed HTTP response)::
+
+        res = client._http_request('GET', url_suffix='/assets.xml', resp_type='response', stream=True)
+        res.raw.decode_content = True
+        for local_tag, elem in stream_xml_elements(res.raw, tags=['HOST', 'CODE', 'URL']):
+            if local_tag == 'HOST':
+                process_host(elem)
+            elif local_tag == 'CODE':
+                handle_error(elem)
+            elif local_tag == 'URL':
+                next_url = elem.text
+
+    :type source: ``Any``
+    :param source: The XML source to parse. Can be a filename, a file-like object, or a readable stream such
+        as ``requests.Response.raw`` (when the request was made with ``stream=True``).
+
+    :type tags: ``Iterable[str]``
+    :param tags: The element tags to yield. Matching is namespace-agnostic - the local tag name is compared.
+        A single tag may also be passed as a string.
+
+    :return: A generator yielding ``(local_tag_name, element)`` tuples, one at a time. Each yielded element is
+        cleared after it is consumed by the caller (i.e. on the next iteration), so callers must extract any
+        needed data before advancing the generator.
+    :rtype: ``Iterator[tuple]``
+    """
+    def _local_name(elem_tag):
+        # Strip an optional '{namespace}' prefix so callers can match on the local tag name.
+        return elem_tag.rsplit('}', 1)[-1] if isinstance(elem_tag, str) else elem_tag
+
+    wanted_tags = {tags} if isinstance(tags, str) else set(tags)
+
+    context = ET.iterparse(source, events=('end',))
+    for _event, elem in context:
+        local_tag = _local_name(elem.tag)
+        if local_tag in wanted_tags:
+            yield local_tag, elem
+            # Free the element (and its children) as soon as the caller is done with it, keeping peak memory ~flat.
+            elem.clear()
 
 
 def comma_separated_mapping_to_dict(raw_text):
@@ -15652,6 +15896,24 @@ BASE_PICKLE_ALLOWED_CLASSES = {
 }
 
 
+# Functions that are NOT types but are needed for legitimate ML model deserialization.
+_PICKLE_FUNCTION_ALLOWLIST = frozenset({
+    # numpy reconstruction (both old and new module paths)
+    ("numpy._core.multiarray", "_reconstruct"),  # numpy 2.x
+    ("numpy.core.multiarray", "_reconstruct"),  # numpy 1.x
+    ("numpy._core.multiarray", "scalar"),  # numpy 2.x
+    ("numpy.core.multiarray", "scalar"),  # numpy 1.x
+    # pandas internals
+    ("pandas._libs.internals", "_unpickle_block"),
+    ("pandas._libs.arrays", "__pyx_unpickle_NDArrayBacked"),
+    ("pandas.core.indexes.base", "_new_Index"),
+    ("pandas.core.internals.blocks", "new_block"),
+    # codecs and copyreg
+    ("_codecs", "encode"),
+    ("copyreg", "_reconstructor"),
+})
+
+
 class UnsafePickleError(Exception):
     """Raised when a pickle payload contains unsafe opcodes or classes.
 
@@ -15715,13 +15977,31 @@ def _make_restricted_unpickler(allowed_classes, safe_module_prefixes):
 
         def find_class(self, module, name):
             # type: (str, str) -> type
+            # Normalize __builtin__ to builtins (Python 2 protocol 2 compatibility)
+            if module == '__builtin__':
+                module = 'builtins'
+
+            # Gate 1: explicit (module, name) pair in allowlist (unchanged)
             if (module, name) in allowed_classes:
                 return _pickle.Unpickler.find_class(self, module, name)
+
+            # Gate 2: module prefix check
             top_module = module.split(".")[0]
-            if top_module in safe_module_prefixes:
-                return _pickle.Unpickler.find_class(self, module, name)
+            if top_module not in safe_module_prefixes:
+                raise _pickle.UnpicklingError(
+                    "Blocked unauthorized class: '{}.{}'".format(module, name)
+                )
+
+            # Gate 3 (NEW): within allowed modules, allow types and allowlisted functions only
+            obj = _pickle.Unpickler.find_class(self, module, name)
+            if isinstance(obj, type):
+                return obj
+            if (module, name) in _PICKLE_FUNCTION_ALLOWLIST:
+                return obj
             raise _pickle.UnpicklingError(
-                "Blocked unauthorized class: '{}.{}'".format(module, name)
+                "Blocked non-allowlisted callable: '{}.{}' ({})".format(
+                    module, name, type(obj).__name__
+                )
             )
 
     return RestrictedUnpickler
