@@ -132,7 +132,7 @@ class _StreamingResponse:
     def iter_content(self, chunk_size=1):
         idx = 0
         while idx < len(self._content):
-            yield self._content[idx: idx + chunk_size]
+            yield self._content[idx : idx + chunk_size]
             idx += chunk_size
 
 
@@ -322,7 +322,8 @@ def test_stream_download_propagates_http_error(tmp_path):
     dest = str(tmp_path / "out.zip")
     with pytest.raises(Exception, match="Download failed HTTP 404"):
         client.stream_download_zip(
-            "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/missing.zip", dest)
+            "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/missing.zip", dest
+        )
 
 
 RELEASE_URL = "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip"
@@ -415,8 +416,9 @@ def test_stream_download_resolves_relative_redirect(tmp_path, monkeypatch):
         monkeypatch,
         mod,
         [
-            _StreamingResponse(b"", status_code=302, headers={
-                               "Location": "/Palo-Cortex/secops-framework/releases/download/b/b.zip"}),
+            _StreamingResponse(
+                b"", status_code=302, headers={"Location": "/Palo-Cortex/secops-framework/releases/download/b/b.zip"}
+            ),
             _StreamingResponse(b"zip"),
         ],
     )
@@ -504,7 +506,8 @@ def test_install_pack_accepts_configured_extra_prefix(tmp_path, monkeypatch):
         verify=True,
         proxy=False,
         allowed_download_prefixes=mod.parse_download_url_prefixes(
-            "https://github.com/my-org/secops-framework/releases/download/"),
+            "https://github.com/my-org/secops-framework/releases/download/"
+        ),
     )
     calls = _capture_requests_get(monkeypatch, mod, [_StreamingResponse(b"x", status_code=404)])
 
@@ -547,7 +550,8 @@ def test_command_install_pack_calls_download_and_sdk(tmp_path):
 
     client = _make_client(mod, verify=True)
     client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(
-        zip_bytes, headers={"Content-Length": str(len(zip_bytes))})
+        zip_bytes, headers={"Content-Length": str(len(zip_bytes))}
+    )
 
     sdk_calls = []
 
@@ -596,7 +600,8 @@ def test_command_install_pack_threads_insecure_param(tmp_path):
     # would build from params={"insecure": True}.
     client = _make_client(mod, verify=False)
     client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(
-        zip_bytes, headers={"Content-Length": str(len(zip_bytes))})
+        zip_bytes, headers={"Content-Length": str(len(zip_bytes))}
+    )
 
     sdk_calls = []
 
@@ -681,8 +686,11 @@ def test_command_install_pack_appends_zip_if_missing(monkeypatch):
     with pytest.raises(RuntimeError, match="stop"):
         mod.install_pack_command(
             client,
-            args={"url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0",
-                  "filename": "Pack-v1.0.0", "use_sdk": "true"},
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0",
+                "filename": "Pack-v1.0.0",
+                "use_sdk": "true",
+            },
         )
 
     assert derived
@@ -837,8 +845,13 @@ def test_install_pack_raises_when_version_did_not_change(tmp_path):
     try:
         os.chdir(str(tmp_path))
         with pytest.raises(Exception, match="did NOT take"):
-            mod.install_pack_command(client, args={
-                                     "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"})
+            mod.install_pack_command(
+                client,
+                args={
+                    "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                    "filename": "soc-pack-v2.0.0.zip",
+                },
+            )
     finally:
         os.chdir(orig)
 
@@ -851,8 +864,11 @@ def test_install_pack_reports_verified_when_version_matches(tmp_path):
     try:
         os.chdir(str(tmp_path))
         result = mod.install_pack_command(
-            client, args={"url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
-                          "filename": "soc-pack-v2.0.0.zip"}
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
         )
     finally:
         os.chdir(orig)
@@ -873,8 +889,11 @@ def test_install_pack_survives_unreadable_installed_versions(tmp_path):
     try:
         os.chdir(str(tmp_path))
         result = mod.install_pack_command(
-            client, args={"url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
-                          "filename": "soc-pack-v2.0.0.zip"}
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
         )
     finally:
         os.chdir(orig)
@@ -900,8 +919,13 @@ def test_install_pack_uses_sdk_path_by_default(tmp_path):
     orig = os.getcwd()
     try:
         os.chdir(str(tmp_path))
-        mod.install_pack_command(client, args={
-                                 "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"})
+        mod.install_pack_command(
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
+        )
     finally:
         os.chdir(orig)
     assert called == ["sdk"]
