@@ -326,7 +326,12 @@ class ContentClient(BaseClient):
         raise DemistoException(f"Pack download exceeded {MAX_DOWNLOAD_REDIRECTS} redirects starting at {url}")
 
     def _fetch_unauthenticated(self, url: str) -> requests.Response:
-        """Single GET with no credentials and no automatic redirects."""
+        """Single GET with no credentials and no automatic redirects.
+
+        The instance proxy setting still applies: BaseClient.__init__ sets or
+        clears the proxy environment variables (ensure_proxy_has_http_prefix /
+        skip_proxy), and requests reads them for this call.
+        """
         return requests.get(
             url,
             headers={"Accept": "application/zip, application/octet-stream"},

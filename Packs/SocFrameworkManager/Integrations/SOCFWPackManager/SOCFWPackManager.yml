@@ -49,7 +49,7 @@ configuration:
   name: allowed_download_url_prefixes
   type: 12
   required: false
-  additionalinfo: Comma or newline separated https URL prefixes that pack ZIPs may be downloaded from, in addition to https://github.com/Palo-Cortex/secops-framework/releases/download/. Add one only for a source you trust, such as the releases of a fork. Packs downloaded from these sources are installed as system content.
+  additionalinfo: The comma- or newline-separated HTTPS URL prefixes that pack ZIPs may be downloaded from, in addition to https://github.com/Palo-Cortex/secops-framework/releases/download/. Add one only for a source you trust, such as the releases of a fork. Packs downloaded from these sources are installed as system content.
 script:
   script: ''
   type: python
@@ -62,7 +62,7 @@ script:
     arguments:
     - name: url
       required: true
-      description: URL of the pack ZIP to install. Must be a SOC Framework GitHub release asset, or fall under a prefix in the Additional allowed download URL prefixes instance parameter.
+      description: The URL of the pack ZIP to install. Must be a SOC Framework GitHub release asset, or fall under a prefix in the Additional allowed download URL prefixes instance parameter.
     - name: filename
       required: false
       description: Asset filename, including the .zip extension. Derived from the URL when omitted.

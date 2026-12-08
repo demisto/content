@@ -384,7 +384,8 @@ def test_stream_download_does_not_send_tenant_credentials(tmp_path, monkeypatch)
         assert "x-xdr-auth-id" not in sent
         assert "authorization" not in sent
         assert call.get("auth") is None
-    assert open(tmp_path / "out.zip", "rb").read() == b"zipdata"
+    downloaded_zip = (tmp_path / "out.zip").read_bytes()
+    assert downloaded_zip == b"zipdata"
 
 
 def test_stream_download_rejects_redirect_to_unlisted_host(tmp_path, monkeypatch):
