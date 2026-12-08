@@ -1,0 +1,40 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "KELA Monitor Hacking Discussion",
+        "KELA Monitor Instant Messaging",
+        "KELA Monitor Leaked Credentials",
+        "KELA Monitor Network Vulnerability",
+        "KELA Monitor Credit Cards",
+        "KELA Monitor Compromised Accounts",
+        "KELA Monitor Incident"
+    ],
+    "caseInsensitive": true,
+    "cliName": "kelamonitorsourcemonitorid",
+    "closeForm": false,
+    "content": true,
+    "description": "ID of the KELA monitor the incident was fetched from (not the ID of the incident itself, see KELA Monitor Incident ID).",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_kelamonitorsourcemonitorid",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "KELA Monitor Source Monitor ID",
+    "neverSetAsRequired": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}
