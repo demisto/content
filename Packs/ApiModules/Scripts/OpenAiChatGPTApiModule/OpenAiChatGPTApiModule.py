@@ -2767,21 +2767,6 @@ WORKSPACE_COMMANDS = {"test-module", "fetch-events"}
 API_PLATFORM_COMMANDS = set(COMMAND_MAP)
 
 
-# API Platform commands that run only under the Automation and Remediation capability (OpenAI API Key).
-AUTOMATION_COMMANDS = API_PLATFORM_COMMANDS - {"test-module", "fetch-events", "openai-get-events"}
-
-
-def ensure_automation_enabled(service: str, command: str) -> None:
-    """Raise a clear error when an automation command runs on a connector instance without Automation and Remediation."""
-    if service != Service.API_PLATFORM or command not in AUTOMATION_COMMANDS or not should_use_ucp_auth():
-        return
-    if UCP_CAPABILITY_BY_SCOPE[CredentialScope.CHAT] not in get_configured_ucp_capabilities():
-        raise DemistoException(
-            f"The '{command}' command cannot run because the Automation and Remediation capability is not enabled "
-            "on this connector instance. Edit the instance, enable Automation and Remediation, and enter an OpenAI API Key."
-        )
-
-
 def get_command_map(service: str = Service.LEGACY) -> dict[str, Callable[["OpenAiClient", dict[str, Any], dict[str, Any]], Any]]:
     """Return the command map for `service`, with the service-specific get-events command name."""
     if service == Service.LEGACY:
@@ -2821,7 +2806,6 @@ def run_openai_integration(service: str = Service.LEGACY) -> None:  # pragma: no
                 f"Available commands: {sorted(command_map.keys())}"
             )
         demisto.debug(f"[Main] Resolved handler for command '{command}'.")
-        ensure_automation_enabled(service, command)
 
         # Backfill GPT chat args from instance params when missing.
         setup_args(args, params)
