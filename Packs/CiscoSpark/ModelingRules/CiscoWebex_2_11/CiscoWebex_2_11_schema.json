@@ -23,6 +23,10 @@
         "resource": {
             "type": "string",
             "is_array": false
+        },
+        "actorOrgId": {
+            "type": "string",
+            "is_array": false
         }
     }
 }
