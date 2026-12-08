@@ -1,8 +1,10 @@
 import json
 import unittest
+from datetime import datetime, timedelta, timezone, UTC
 from typing import Any
 from unittest.mock import patch
 
+import demistomock as demisto
 import pytest
 from CommonServerPython import DemistoException
 from freezegun import freeze_time
@@ -19,6 +21,10 @@ from WorkdaySignOnEventCollector import (
     VENDOR,
     PRODUCT,
     get_api_version,
+    get_command_time_range,
+    get_fetch_window,
+    MAX_WINDOW_ATTEMPTS,
+    parse_event_time,
     process_and_filter_events,
 )
 
@@ -179,11 +185,11 @@ def test_process_and_filter_events() -> None:
             "Signon_DateTime": "2023-09-04T07:47:57.460-07:00",
         },
     ]
-    from_time: str = "2021-09-01T12:00:00Z"
+    checkpoint_time = parse_event_time("2023-09-04T07:47:57.460-07:00")
     previous_run_pseudo_ids: set[Any] = set()  # Assume no previous checksums for simplicity
 
     # When: Calling the function to test
-    non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(events, from_time, previous_run_pseudo_ids)
+    non_duplicates, pseudo_ids_for_next_iteration = process_and_filter_events(events, previous_run_pseudo_ids, checkpoint_time)
 
     # Then: Validate the function's output
     assert non_duplicates == events  # Check if the list of non-duplicates is as expected
@@ -725,3 +731,272 @@ def test_get_api_version(params, default, expected):
 
     # Then
     assert result == expected
+
+
+""" XSUP-81269: page size, unsorted results, checkpoint, dedup and timezone """
+
+WORKDAY_TZ = timezone(timedelta(hours=-8))
+CLIENT_PARAMS = {
+    "tenant_name": "TestTenant",
+    "base_url": "https://testurl.com",
+    "credentials": {"identifier": "mock_user", "password": "mock_pass"},
+}
+
+
+def make_events(start: datetime, count: int, step_seconds: float) -> list:
+    """Sign-ons with Signon_DateTime in the Workday tenant timezone (-08:00), like production."""
+    return [
+        {
+            "Signon_DateTime": (start + timedelta(seconds=index * step_seconds))
+            .astimezone(WORKDAY_TZ)
+            .isoformat(timespec="milliseconds"),
+            "User_Name": f"user{index}",
+            "Short_Session_ID": str(index),
+        }
+        for index in range(count)
+    ]
+
+
+class FakeWorkday:
+    """Filters by From/To (inclusive), returns results unsorted, pages by page number, and rejects Count >= 1000."""
+
+    def __init__(self, events: list):
+        self.events = events[1::2][::-1] + events[0::2]  # unsorted
+        self.counts: list = []
+
+    def retrieve_events(self, page: int, count: int, to_time: str, from_time: str) -> tuple:
+        self.counts.append(count)
+        if count >= 1000:
+            raise DemistoException(f"WWS Count, {count}, must be less than 1000")
+        start, end = parse_event_time(from_time), parse_event_time(to_time)
+        if end - start >= timedelta(hours=24):
+            raise DemistoException("Validation error occurred. The range for Signon request criteria must be 0-24 hours.")
+        matching = [event for event in self.events if start <= parse_event_time(event["Signon_DateTime"]) <= end]
+        page_events = [dict(event) for event in matching[(page - 1) * count : page * count]]
+        return {"Workday_Account_Signon": page_events}, max(1, -(-len(matching) // count))
+
+
+def test_parse_event_time_keeps_the_real_offset() -> None:
+    """
+    Given: A Workday timestamp with a -08:00 offset.
+    When: Parsing it.
+    Then: The offset is kept (the old code replaced it with UTC, shifting the time by 8 hours).
+    """
+    assert parse_event_time("2026-11-17T21:07:26.366-08:00") == datetime(2026, 11, 18, 5, 7, 26, 366000, tzinfo=UTC)
+    assert parse_event_time("2026-11-18T05:07:26Z") == datetime(2026, 11, 18, 5, 7, 26, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("limit", [500, 999, 1500, 2500, 10000])
+def test_fetch_sign_on_logs_uses_the_same_page_size_below_1000(limit: int) -> None:
+    """
+    Given: A window holding 3000 sign-ons, and limits below and above 999 (including the default 10000).
+    When: Calling fetch_sign_on_logs.
+    Then: Every page uses the same Count (below 1000), and no event is returned twice.
+    """
+    fake_workday = FakeWorkday(make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 1))
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events = fetch_sign_on_logs(Client(CLIENT_PARAMS), limit, "2026-11-18T10:00:00Z", "2026-11-18T11:00:00Z")
+
+    assert len(set(fake_workday.counts)) == 1
+    assert max(fake_workday.counts) < 1000
+    assert len(events) == len({event["Short_Session_ID"] for event in events}) == min(limit, 3000)
+
+
+@pytest.mark.parametrize("max_fetch", [999, 2500, 10000])
+@freeze_time("2026-11-18T10:30:00Z")
+def test_fetch_sends_every_event_once_when_results_are_unsorted(max_fetch: int) -> None:
+    """
+    Given: A 30-minute backlog of 3000 sign-ons that Workday returns unsorted, and different max_fetch values.
+    When: Running fetch until it catches up.
+    Then: Every event is sent exactly once, each run sends at most max_fetch events, and once caught up (no new events)
+          the checkpoint moves to the window end, the current time.
+    """
+    all_events = make_events(datetime(2026, 11, 18, 10, 0, tzinfo=UTC), 3000, 0.6)
+    fake_workday = FakeWorkday(all_events)
+    last_run: dict = {"last_fetch_time": "2026-11-18T10:00:00Z"}
+    sent: list = []
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        for _ in range(10):
+            events, last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), max_fetch, last_run)
+            assert len(events) <= max_fetch
+            sent.extend(event["Short_Session_ID"] for event in events)
+
+    assert sorted(sent, key=int) == [event["Short_Session_ID"] for event in all_events]
+    assert last_run["last_fetch_time"] == "2026-11-18T10:30:00Z"
+    assert max(fake_workday.counts) < 1000
+
+
+@freeze_time("2026-11-18T10:10:00Z")
+def test_fetch_does_not_resend_events_saved_by_the_previous_version() -> None:
+    """
+    Given: A last run saved by the previous version (checkpoint in -08:00 and the pseudo ID of the event at it).
+    When: Running fetch.
+    Then: The event at the checkpoint is not sent again, and the newer event is.
+    """
+    old_event, new_event = make_events(datetime(2026, 11, 18, 10, 0, 0, 500000, tzinfo=UTC), 2, 300)
+    previous_pseudo_id = generate_pseudo_id({**old_event, "_time": old_event["Signon_DateTime"]})
+    last_run = {"last_fetch_time": old_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
+    fake_workday = FakeWorkday([old_event, new_event])
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 999, last_run)
+
+    assert [event["Short_Session_ID"] for event in events] == [new_event["Short_Session_ID"]]
+    assert next_last_run["last_fetch_time"] == new_event["Signon_DateTime"]
+
+
+""" XSUP-80992: Workday rejects Sign On requests with a range of 24 hours or more """
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_moves_a_checkpoint_older_than_24_hours_forward() -> None:
+    """
+    Given: A checkpoint 5 days old (the state that made every fetch fail with the 0-24 hours error), sign-ons from
+           before and inside the last 23h55m, and a Workday mock that rejects ranges of 24 hours or more.
+    When: Running fetch.
+    Then: The fetch succeeds from now - 23h55m, logs at info level which range is skipped, sends only the sign-ons
+          inside the allowed range, and saves the newest of them as the checkpoint.
+    """
+    skipped_events = make_events(datetime(2026, 11, 21, 12, 0, tzinfo=UTC), 3, 60)
+    fetched_events = make_events(datetime(2026, 11, 25, 12, 0, tzinfo=UTC), 3, 60)
+    for index, event in enumerate(fetched_events):
+        event["Short_Session_ID"] = f"new{index}"
+    fake_workday = FakeWorkday(skipped_events + fetched_events)
+    last_run = {
+        "last_fetch_time": "2026-11-20T09:07:14.119-08:00",
+        "previous_run_pseudo_ids": ["39818_2026-11-20T09:07:35.171-08:00"],
+    }
+
+    with (
+        patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events),
+        patch.object(demisto, "info") as mock_info,
+    ):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert sorted(event["Short_Session_ID"] for event in events) == ["new0", "new1", "new2"]
+    assert next_last_run["last_fetch_time"] == fetched_events[-1]["Signon_DateTime"]
+    skip_logs = [call.args[0] for call in mock_info.call_args_list if "24 hours or more apart" in call.args[0]]
+    assert len(skip_logs) == 1
+    assert "2026-11-20T09:07:14.119-08:00" in skip_logs[0]
+    assert "2026-11-24T13:57:00Z" in skip_logs[0]
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_keeps_a_checkpoint_less_than_23h55m_old() -> None:
+    """
+    Given: A checkpoint 23 hours old.
+    When: Running fetch.
+    Then: The start is not moved, so no sign-ons are skipped and nothing is logged about the 24-hour limit.
+    """
+    all_events = make_events(datetime(2026, 11, 24, 15, 0, tzinfo=UTC), 5, 3600)
+    fake_workday = FakeWorkday(all_events)
+    last_run = {"last_fetch_time": "2026-11-24T14:52:00Z"}
+
+    with (
+        patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events),
+        patch.object(demisto, "info") as mock_info,
+    ):
+        events, _ = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert len(events) == 5
+    assert not [call for call in mock_info.call_args_list if "24 hours or more apart" in call.args[0]]
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        ({}, ("2026-11-25T12:52:00Z", "2026-11-25T13:52:00Z")),
+        ({"relative_from_date": "2 hours"}, ("2026-11-25T11:52:00Z", "2026-11-25T13:52:00Z")),
+        (
+            {"from_date": "2026-02-05T00:00:00Z", "to_date": "2026-02-05T23:00:00Z"},
+            ("2026-02-05T00:00:00Z", "2026-02-05T23:00:00Z"),
+        ),
+        ({"from_date": "2026-11-25T10:00:00Z"}, ("2026-11-25T10:00:00Z", "2026-11-25T13:52:00Z")),
+        ({"to_date": "2026-02-05T10:00:00Z"}, ("2026-02-05T09:00:00Z", "2026-02-05T10:00:00Z")),
+        (
+            {"from_date": "2026-11-25T01:00:00-08:00", "to_date": "2026-11-25T02:00:00-08:00"},
+            ("2026-11-25T09:00:00Z", "2026-11-25T10:00:00Z"),
+        ),
+    ],
+)
+def test_get_command_time_range(args: dict, expected: tuple) -> None:
+    """
+    Given: workday-get-sign-on-events arguments: none, relative, absolute, from only, and with a UTC offset.
+    When: Building the request range.
+    Then: The range defaults to the last hour, to_date defaults to now, and the times are sent in UTC (never "None").
+    """
+    assert get_command_time_range(args) == expected
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+@pytest.mark.parametrize(
+    "args, error",
+    [
+        ({"from_date": "2026-02-05T00:00:00Z", "to_date": "2026-02-06T00:00:00Z"}, "24 hours or more"),
+        ({"relative_from_date": "3 days"}, "24 hours or more"),
+        ({"from_date": "2026-02-05T10:00:00Z", "to_date": "2026-02-05T09:00:00Z"}, "must be earlier"),
+    ],
+)
+def test_get_command_time_range_rejects_invalid_ranges(args: dict, error: str) -> None:
+    """
+    Given: A range of exactly 24 hours (rejected by Workday in XSUP-80992), a relative range of 3 days, and a reversed range.
+    When: Building the request range.
+    Then: A clear error is raised before calling Workday.
+    """
+    with pytest.raises(DemistoException, match=error):
+        get_command_time_range(args)
+
+
+""" PR review: relative 24-hour range, checkpoint in quiet periods, bounded window loop """
+
+
+@freeze_time("2026-11-25T13:52:00.750000Z")
+def test_get_command_time_range_rejects_a_relative_24_hour_range() -> None:
+    """
+    Given: relative_from_date="24 hours" while the current time has microseconds.
+    When: Building the request range.
+    Then: The range is rejected. Microseconds are dropped from both ends, so the check sees the exact 24 hours that
+          would be sent to Workday (instead of 23:59:59.x, which passed before and was then rejected by Workday).
+    """
+    with pytest.raises(DemistoException, match="24 hours or more"):
+        get_command_time_range({"relative_from_date": "24 hours"})
+
+
+@freeze_time("2026-11-25T13:52:00Z")
+def test_fetch_moves_the_checkpoint_when_only_the_previous_event_comes_back() -> None:
+    """
+    Given: A quiet period: Workday returns only the event at the checkpoint (the window start is inclusive), which the
+           previous run already sent.
+    When: Running fetch.
+    Then: Nothing is sent, and the checkpoint moves to the window end instead of staying on the already-sent event.
+    """
+    (previous_event,) = make_events(datetime(2026, 11, 25, 13, 40, 0, 500000, tzinfo=UTC), 1, 0)
+    previous_pseudo_id = generate_pseudo_id({**previous_event, "_time": previous_event["Signon_DateTime"]})
+    last_run = {"last_fetch_time": previous_event["Signon_DateTime"], "previous_run_pseudo_ids": [previous_pseudo_id]}
+    fake_workday = FakeWorkday([previous_event])
+
+    with patch.object(Client, "retrieve_events", side_effect=fake_workday.retrieve_events):
+        events, next_last_run = fetch_sign_on_events_command(Client(CLIENT_PARAMS), 1000, last_run)
+
+    assert events == []
+    assert next_last_run["last_fetch_time"] == "2026-11-25T13:52:00Z"
+
+
+def test_get_fetch_window_stops_after_max_attempts() -> None:
+    """
+    Given: A Workday mock that always reports more pages than max_fetch allows.
+    When: Getting the fetch window.
+    Then: The window is shrunk at most MAX_WINDOW_ATTEMPTS times (one request each), and the last window is returned.
+    """
+    client = Client(CLIENT_PARAMS)
+    from_time = datetime(2026, 11, 25, 0, 0, tzinfo=UTC)
+    with patch.object(Client, "retrieve_events", return_value=({"Workday_Account_Signon": []}, 10**9)) as mock_retrieve:
+        to_time, _ = get_fetch_window(
+            client, 1000, from_time.strftime("%Y-%m-%dT%H:%M:%SZ"), from_time, from_time + timedelta(hours=20)
+        )
+
+    assert mock_retrieve.call_count <= MAX_WINDOW_ATTEMPTS
+    assert from_time < to_time < from_time + timedelta(hours=20)

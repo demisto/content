@@ -1853,7 +1853,7 @@ script:
     - contextPath: Illumio.Workloads.ike_authentication_certificate
       description: IKE authentication certificate for certificate-based Secure Connect and Machine Auth connections.
       type: String
-  dockerimage: demisto/illumio:1.0.0.14169403
+  dockerimage: demisto/illumio:1.0.0.14788468
   runonce: false
   script: '-'
   subtype: python3
