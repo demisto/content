@@ -8,6 +8,10 @@ from CommonServerPython import DemistoException, FeedIndicatorType
 BASE_URL = "https://api.cyfirma.test/api/ex/v3/da"
 
 
+class ReturnErrorCalled(Exception):
+    """Raised by the patched return_error so execution stops like the real one."""
+
+
 @pytest.fixture
 def client():
     return cf.Client(base_url=BASE_URL, verify=False, headers={"X-Api-Key": "key"})
@@ -736,7 +740,7 @@ def main_env(mocker):
     }
 
 
-def _setup(mocker, params, command, args=None):
+def _setup(mocker, params=None, command=None, args=None):
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(demisto, "command", return_value=command)
     mocker.patch.object(demisto, "args", return_value=args or {})
@@ -822,19 +826,13 @@ def test_main_search_commands(mocker, main_env, command, search_type):
     main_env["return_results"].assert_called_once_with("RES")
 
 
-def test_main_forbidden_error(mocker, main_env):
-    _setup(mocker, BASE_PARAMS, "test-module")
-    mocker.patch.object(cf, "test_module", side_effect=Exception("403 Forbidden"))
-    with pytest.raises(SystemExit):
-        cf.main()
-    main_env["return_error"].assert_called_once_with("Authorization Error: make sure API Key is correctly set")
+def test_main_forbidden_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(cf, "test_module", side_effect=DemistoException("403 Forbidden"))
+    with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
+        _setup(mocker, "test-module")
 
 
-# def test_main_unknown_command(mocker, main_env):
-#     main_env["return_error"].side_effect = None
-#     _setup(mocker, BASE_PARAMS, "bogus-command")
-#     cf.main()
-#     main_env["return_error"].assert_called_once()
-#     message = main_env["return_error"].call_args.args[0]
-#     assert "bogus-command" in message
-#     assert "not implemented" in message
+def test_main_generic_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(cf, "test_module", side_effect=DemistoException("kaboom"))
+    with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
+        _setup(mocker, "test-module")

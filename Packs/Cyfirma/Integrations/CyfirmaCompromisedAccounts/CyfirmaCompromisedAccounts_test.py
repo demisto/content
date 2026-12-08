@@ -5,12 +5,17 @@ import re
 from datetime import datetime, UTC
 
 import CyfirmaCompromisedAccounts as cf
-import demistomock as demisto
 import pytest
+import demistomock as demisto
+
 from CommonServerPython import DemistoException, IncidentSeverity
 
 BASE_URL = "https://api.cyfirma.test/api/ex/v3/da"
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+
+
+class ReturnErrorCalled(Exception):
+    """Raised by the patched return_error so execution stops like the real one."""
 
 
 @pytest.fixture
@@ -307,7 +312,7 @@ def main_env(mocker):
     }
 
 
-def _setup(mocker, params, command, last_run=None):
+def _setup(mocker, params=None, command=None, last_run=None):
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(demisto, "command", return_value=command)
     mocker.patch.object(demisto, "getLastRun", return_value=last_run if last_run is not None else {})
@@ -399,22 +404,16 @@ def test_main_unknown_command(mocker, main_env):
     err.assert_called_once()
     message = err.call_args.args[0]
     assert "bogus-command" in message
-    assert "not implemented" in message
+    assert "is not implemented" in message
 
 
-# def test_main_forbidden_error(mocker, main_env):
-#     _setup(mocker, BASE_PARAMS, "fetch-incidents")
-#     mocker.patch.object(cf, "fetch_incidents", side_effect=DemistoException("403 Forbidden"))
-#     err = mocker.patch.object(cf, "return_error")
-#     cf.main()
-#     assert err.call_args_list[0].args[0].startswith("Authorization Error")
-#     assert "Failed to execute fetch-incidents command" in err.call_args_list[1].args[0]
+def test_main_forbidden_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(cf, "test_module", side_effect=DemistoException("403 Forbidden"))
+    with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
+        _setup(mocker, "test-module")
 
 
-# def test_main_generic_error(mocker, main_env):
-#     _setup(mocker, BASE_PARAMS, "fetch-incidents")
-#     mocker.patch.object(cf, "fetch_incidents", side_effect=RuntimeError("boom"))
-#     err = mocker.patch.object(cf, "return_error")
-#     cf.main()
-#     err.assert_called_once()
-#     assert "boom" in err.call_args.args[0]
+def test_main_generic_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(cf, "test_module", side_effect=DemistoException("kaboom"))
+    with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
+        _setup(mocker, "test-module")

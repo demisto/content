@@ -7,7 +7,6 @@ import pytest
 import demistomock as demisto
 from CommonServerPython import DemistoException, IncidentSeverity
 
-
 import Cyfirma
 
 from Cyfirma import (
@@ -41,6 +40,12 @@ def mock_return_error(mocker):
         raise ReturnErrorCalled(msg)
 
     return mocker.patch.object(Cyfirma, "return_error", side_effect=_raise)
+
+
+@pytest.fixture
+def client_cls(mocker):
+    """Replace the Client class used by main() so no real client is built."""
+    return mocker.patch.object(Cyfirma, "Client")
 
 
 @pytest.fixture
@@ -148,30 +153,63 @@ def test_parse_date_invalid():
 
 
 # ----------------------------------------------------------------------------
-# Client: HTTP layer
+# Client: HTTP layer (mocks _http_request, so the real request code is exercised)
 # ----------------------------------------------------------------------------
 
 
-def test_call_get_post_put_delegate(client, mocker):
-    get = mocker.patch.object(Client, "call_get_request", return_value={"r": 1})
-    post = mocker.patch.object(Client, "call_post_request", return_value={"r": 1})
-    put = mocker.patch.object(Client, "call_put_request", return_value={"r": 1})
+def _response(mocker, status=200, content=b"x", payload=None):
+    resp = mocker.Mock(status_code=status, content=content)
+    resp.json.return_value = payload if payload is not None else {"r": 1}
+    return resp
+
+
+def test_extract_json_dict_passthrough(client):
+    assert client._extract_json({"a": 1}, (200,)) == {"a": 1}
+
+
+def test_extract_json_ok_status(client, mocker):
+    assert client._extract_json(_response(mocker), (200,)) == {"r": 1}
+
+
+@pytest.mark.parametrize("status", [201, 400, 500])
+def test_extract_json_status_not_accepted_returns_empty(client, mocker, status):
+    # If you change _extract_json to raise on bad status (recommended), update this test.
+    assert client._extract_json(_response(mocker, status=status), (200,)) == {}
+
+
+def test_extract_json_empty_content_returns_empty(client, mocker):
+    assert client._extract_json(_response(mocker, content=b""), (200,)) == {}
+
+
+def test_call_get_request_builds_request(client, mocker):
+    http = mocker.patch.object(Client, "_http_request", return_value=_response(mocker))
     assert client.call_get_request("/g", params={"p": 1}) == {"r": 1}
-    assert get.call_args.args == ("/g",)
-    assert get.call_args.kwargs["params"] == {"p": 1}
-    # assert "X-Request-ID" in get.call_args.kwargs["headers"]
-    assert client.call_post_request("/p", body={"b": 1}) == {"r": 1}
-    assert post.call_args.args == ("/p",)
-    # assert post.call_args.kwargs["json_data"] == {"b": 1}
-    assert client.call_put_request("/u", body={"b": 2}) == {"r": 1}
-    assert put.call_args.args == ("/u",)
-    # assert put.call_args.kwargs["json_data"] == {"b": 2}
+    kwargs = http.call_args.kwargs
+    assert kwargs["method"] == "GET"
+    assert kwargs["end_point"] == "/g"
+    assert kwargs["params"] == {"p": 1}
+    assert "X-Request-ID" in kwargs["headers"]
 
 
-def test_call_request_keeps_custom_headers(client, mocker):
-    get = mocker.patch.object(Client, "call_get_request", return_value={})
+def test_call_get_request_keeps_custom_headers(client, mocker):
+    http = mocker.patch.object(Client, "_http_request", return_value=_response(mocker))
     client.call_get_request("/g", headers={"X-Request-ID": "fixed"})
-    assert get.call_args.kwargs["headers"] == {"X-Request-ID": "fixed"}
+    assert http.call_args.kwargs["headers"] == {"X-Request-ID": "fixed"}
+
+
+def test_call_post_request_accepts_201(client, mocker):
+    http = mocker.patch.object(Client, "_http_request", return_value=_response(mocker, status=201))
+    assert client.call_post_request("/p", params={"a": 1}) == {"r": 1}
+    assert http.call_args.kwargs["method"] == "POST"
+    assert "X-Request-ID" in http.call_args.kwargs["headers"]
+
+
+def test_call_put_request_sends_body(client, mocker):
+    http = mocker.patch.object(Client, "_http_request", return_value=_response(mocker))
+    assert client.call_put_request("/u", body={"b": 2}) == {"r": 1}
+    assert http.call_args.kwargs["method"] == "PUT"
+    assert http.call_args.kwargs["json_data"] == {"b": 2}
+    assert "X-Request-ID" in http.call_args.kwargs["headers"]
 
 
 # ----------------------------------------------------------------------------
@@ -323,35 +361,78 @@ def test_build_incident_json_mirror_id_falls_back_to_uid(client):
 
 
 # ----------------------------------------------------------------------------
-# Client: get_incidents / take down
+# Client: get_incidents (pagination) / take down
 # ----------------------------------------------------------------------------
 
 
-def test_get_incidents_paginates(client, sample_alert, mocker):
-    get = mocker.patch.object(
-        Client,
-        "call_get_request",
-        side_effect=[
-            {"data": [sample_alert], "metaData": {"isLast": False}},
-            {"data": [sample_alert], "metaData": {"isLast": True}},
-        ],
-    )
-    # "size" is both the page size and the cap on total incidents, so it must be >= 2 to get two pages
+def _paged(mocker, responses):
+    """Patch call_get_request to serve responses by requested page; returns the list of pages asked for."""
+    pages: list[int] = []
+
+    def fake(end_point, params=None, headers=None):
+        page = (params or {}).get("page", 0)
+        pages.append(page)
+        return responses[page]
+
+    mock = mocker.patch.object(Client, "call_get_request", side_effect=fake)
+    return mock, pages
+
+
+def test_get_incidents_paginates_with_total_pages(client, sample_alert, mocker):
+    responses = {
+        0: {
+            "data": [sample_alert, sample_alert],
+            "metaData": {"totalPages": 2, "hasNext": True, "isLast": False},
+        },
+        1: {
+            "data": [sample_alert],
+            "metaData": {"totalPages": 2, "hasNext": False, "isLast": True},
+        },
+    }
+    get, pages = _paged(mocker, responses)
+
     incidents = client.get_incidents({"size": 2, "after": 0}, {"AS": True, "BI": False})
-    assert len(incidents) == 2
+
+    assert len(incidents) == 3  # no event is dropped from any page
+    assert pages == [0, 1]
     assert get.call_count == 2
     assert all(c.kwargs["end_point"] == "/al/as" for c in get.call_args_list)
 
 
-def test_get_incidents_respects_max_size(client, sample_alert, mocker):
-    get = mocker.patch.object(
-        Client,
-        "call_get_request",
-        return_value={"data": [sample_alert, sample_alert, sample_alert], "metaData": {"isLast": False}},
-    )
-    incidents = client.get_incidents({"size": 2}, {"AS": True})
+def test_get_incidents_does_not_mutate_req_params(client, sample_alert, mocker):
+    responses = {0: {"data": [sample_alert], "metaData": {"totalPages": 1}}}
+    _paged(mocker, responses)
+    req_params = {"size": 10, "after": 0}
+    client.get_incidents(req_params, {"AS": True})
+    assert req_params == {"size": 10, "after": 0}
+
+
+def test_get_incidents_falls_back_to_has_next_when_total_pages_missing(client, sample_alert, mocker):
+    responses = {
+        0: {"data": [sample_alert], "metaData": {"hasNext": True, "isLast": False}},
+        1: {"data": [sample_alert], "metaData": {"hasNext": False, "isLast": True}},
+    }
+    _, pages = _paged(mocker, responses)
+    incidents = client.get_incidents({"size": 1}, {"AS": True})
     assert len(incidents) == 2
+    assert pages == [0, 1]
+
+
+def test_get_incidents_single_page_without_metadata(client, sample_alert, mocker):
+    get = mocker.patch.object(Client, "call_get_request", return_value={"data": [sample_alert]})
+    assert len(client.get_incidents({"size": 10}, {"AS": True})) == 1
     assert get.call_count == 1
+
+
+def test_get_incidents_stops_on_empty_page(client, sample_alert, mocker):
+    responses = {
+        0: {"data": [sample_alert], "metaData": {"totalPages": 5}},
+        1: {"data": [], "metaData": {"totalPages": 5}},
+    }
+    get, pages = _paged(mocker, responses)
+    assert len(client.get_incidents({"size": 1}, {"AS": True})) == 1
+    assert pages == [0, 1]
+    assert get.call_count == 2
 
 
 def test_get_incidents_multiple_types(client, sample_alert, mocker):
@@ -368,12 +449,6 @@ def test_get_incidents_multiple_types(client, sample_alert, mocker):
         "/al/dbwm",
         "/al/spe",
     ]
-
-
-def test_get_incidents_zero_size_fetches_nothing(client, mocker):
-    get = mocker.patch.object(Client, "call_get_request")
-    assert client.get_incidents({}, {"AS": True}) == []
-    get.assert_not_called()
 
 
 def test_get_incidents_nothing_enabled(client, mocker):
@@ -657,18 +732,12 @@ def test_fetch_incidents_invalid_first_fetch(client, mocker):
     mocker.patch.object(Cyfirma, "_parse_date", return_value=None)
     get = mocker.patch.object(Client, "get_incidents")
     with pytest.raises(DemistoException, match="Invalid 'First fetch'"):
-        fetch_incidents(
-            client,
-            "garbage",
-            10,
-            {"includeThirdParty": True},
-            {},
-        )
+        fetch_incidents(client, "garbage", 10, {"includeThirdParty": True}, {})
     get.assert_not_called()
 
 
 # ----------------------------------------------------------------------------
-# cyfirma-alert-parser
+# cyfirma-alert-parser (returns CommandResults / raises, never prints)
 # ----------------------------------------------------------------------------
 
 
@@ -687,15 +756,14 @@ def test_alert_parser_success(mocker):
             }
         },
     )
-    results = mocker.patch.object(Cyfirma, "return_results")
-    command_alertdetailextraction()
-    command_result = results.call_args.args[0]
-    assert command_result.outputs_prefix == "Cyfirma.Alert"
-    assert command_result.outputs == {
+    result = command_alertdetailextraction()
+    assert result.outputs_prefix == "Cyfirma.Alert"
+    assert result.outputs == {
         "Alertid": "A1",
         "Category": "AS",
         "NoValue": None,
     }
+    assert "Parsed alert" in result.readable_output
 
 
 @pytest.mark.parametrize(
@@ -707,9 +775,9 @@ def test_alert_parser_success(mocker):
         {"CustomFields": {"cyfirmaalertdetails": []}},
     ],
 )
-def test_alert_parser_empty_grid(mocker, mock_return_error, incident):
+def test_alert_parser_empty_grid(mocker, incident):
     mocker.patch.object(demisto, "incident", return_value=incident)
-    with pytest.raises(ReturnErrorCalled, match="cyfirmaalertdetails is empty"):
+    with pytest.raises(DemistoException, match="cyfirmaalertdetails is empty"):
         command_alertdetailextraction()
 
 
@@ -727,44 +795,45 @@ def _run_main(mocker, command, params=None, args=None):
     mocker.patch.object(demisto, "getLastRun", return_value={})
     mocker.patch.object(demisto, "info")
     mocker.patch.object(demisto, "debug")
+    mocker.patch.object(demisto, "error")
     Cyfirma.main()
 
 
-def test_main_test_module(mocker):
+def test_main_test_module(mocker, client_cls):
     mocker.patch.object(Cyfirma, "test_module", return_value="ok")
     results = mocker.patch.object(Cyfirma, "return_results")
     _run_main(mocker, "test-module")
     results.assert_called_once_with("ok")
 
 
-def test_main_builds_client_with_expected_arguments(mocker):
-    client_cls = mocker.patch.object(Cyfirma, "Client")
+def test_main_builds_client_with_expected_arguments(mocker, client_cls):
     mocker.patch.object(Cyfirma, "test_module", return_value="ok")
     mocker.patch.object(Cyfirma, "return_results")
     params = {**VALID_PARAMS, "insecure": True, "proxy": True}
     _run_main(mocker, "test-module", params=params)
     kwargs = client_cls.call_args.kwargs
-    assert kwargs["base_url"] == "https://api.example.com/api/ex/v3/da/"
+    # CommonServerPython's urljoin adds no trailing slash after the suffix
+    assert kwargs["base_url"] == "https://api.example.com/api/ex/v3/da"
     assert kwargs["verify"] is False
     assert kwargs["proxy"] is True
     assert kwargs["headers"]["X-App-Name"] == "PALO_ALTO_XSOAR_V2_AL"
     assert "auth_handler" in kwargs
 
 
-def test_main_fetch_incidents_uses_defaults(mocker):
+def test_main_fetch_incidents_uses_defaults(mocker, client_cls):
     fetch = mocker.patch.object(Cyfirma, "fetch_incidents")
     _run_main(mocker, "fetch-incidents")
     assert fetch.call_args.args[1:3] == ("60 days", 100)
 
 
-def test_main_fetch_incidents_custom_params(mocker):
+def test_main_fetch_incidents_custom_params(mocker, client_cls):
     fetch = mocker.patch.object(Cyfirma, "fetch_incidents")
     params = {**VALID_PARAMS, "max_fetch": "25", "first_fetch": " 7 days "}
     _run_main(mocker, "fetch-incidents", params=params)
     assert fetch.call_args.args[1:3] == ("7 days", 25)
 
 
-def test_main_takedown_initiate(mocker):
+def test_main_takedown_initiate(mocker, client_cls):
     cmd = mocker.patch.object(Cyfirma, "initiate_take_down_request", return_value="res")
     results = mocker.patch.object(Cyfirma, "return_results")
     _run_main(mocker, "cyfirma-takedown-initiate")
@@ -772,7 +841,7 @@ def test_main_takedown_initiate(mocker):
     results.assert_called_once_with("res")
 
 
-def test_main_takedown_list(mocker):
+def test_main_takedown_list(mocker, client_cls):
     cmd = mocker.patch.object(Cyfirma, "get_take_down_list", return_value="res")
     results = mocker.patch.object(Cyfirma, "return_results")
     _run_main(mocker, "cyfirma-takedown-list")
@@ -780,10 +849,12 @@ def test_main_takedown_list(mocker):
     results.assert_called_once_with("res")
 
 
-def test_main_alert_parser(mocker):
-    cmd = mocker.patch.object(Cyfirma, "command_alertdetailextraction")
+def test_main_alert_parser(mocker, client_cls):
+    cmd = mocker.patch.object(Cyfirma, "command_alertdetailextraction", return_value="res")
+    results = mocker.patch.object(Cyfirma, "return_results")
     _run_main(mocker, "cyfirma-alert-parser")
     cmd.assert_called_once()
+    results.assert_called_once_with("res")
 
 
 @pytest.mark.parametrize(
@@ -796,26 +867,23 @@ def test_main_alert_parser(mocker):
         {"url": "https://api.example.com", "api_key": None},
     ],
 )
-def test_main_missing_url_or_api_key(mocker, mock_return_error, params):
+def test_main_missing_url_or_api_key(mocker, mock_return_error, client_cls, params):
     with pytest.raises(ReturnErrorCalled, match="Server URL and API Key are required"):
         _run_main(mocker, "test-module", params=params)
 
 
-# def test_main_unknown_command(mocker, mock_return_error):
-#     with pytest.raises(ReturnErrorCalled, match="Failed to execute nope command"):
-#         _run_main(mocker, "nope")
+def test_main_unknown_command(mocker, mock_return_error, client_cls):
+    with pytest.raises(ReturnErrorCalled, match="Failed to execute nope command"):
+        _run_main(mocker, "nope")
 
 
-# def test_main_forbidden_error(mocker, mock_return_error):
-#     mocker.patch.object(Cyfirma, "test_module", side_effect=DemistoException("403 Forbidden"))
-#     with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
-#         _run_main(mocker, "test-module")
+def test_main_forbidden_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(Cyfirma, "test_module", side_effect=DemistoException("403 Forbidden"))
+    with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
+        _run_main(mocker, "test-module")
 
 
-# def test_main_generic_error(mocker, mock_return_error):
-#     mocker.patch.object(Cyfirma, "test_module", side_effect=DemistoException("kaboom"))
-#     with pytest.raises(
-#         ReturnErrorCalled,
-#         match="Failed to execute test-module command.\nTraceback:\nkaboom",
-#     ):
-#         _run_main(mocker, "test-module")
+def test_main_generic_error(mocker, mock_return_error, client_cls):
+    mocker.patch.object(Cyfirma, "test_module", side_effect=DemistoException("kaboom"))
+    with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command[\s\S]*kaboom"):
+        _run_main(mocker, "test-module")

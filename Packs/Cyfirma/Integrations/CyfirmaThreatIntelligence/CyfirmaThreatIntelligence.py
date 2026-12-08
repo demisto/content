@@ -8,6 +8,7 @@ import re
 import traceback
 import uuid
 from typing import Any
+
 # from urllib.parse import urljoin
 
 import demistomock as demisto
@@ -16,7 +17,6 @@ from CommonServerPython import *  # noqa # pylint: disable=unused-wildcard-impor
 
 from CommonServerUserPython import *  # noqa
 from ContentClientApiModule import *
-
 
 """ CONSTANTS """
 
@@ -946,25 +946,26 @@ def main() -> None:
     command = demisto.command()
     args = demisto.args() or {}
 
-    api_url = params.get("url", "").rstrip("/")
-    api_key = ((params.get("api_key") or {}).get("password") or "").strip()
-    if not api_url or not api_key:
-        return_error("Server URL and API Key are required.")
-
-    verify_cert = not argToBoolean(params.get("insecure", False))
-    proxy = argToBoolean(params.get("proxy", False))
-    first_fetch = _parse_days(params.get("first_fetch"))
-
-    feed_tags = argToList(params.get("feedTags"))
-    tlp_color = params.get("tlp_color") or ""
-    feed_reputation = params.get("feedReputation") or ""
-    fetch_tailored_indicators = argToBoolean(params.get("fetchTailoredIndicators", True))
-    fetch_tailored_vulnerabilities = argToBoolean(params.get("fetchTailoredVulnerability", True))
-
     demisto.info(f"Command being called is {command}")
 
     try:
+        api_url = params.get("url", "").rstrip("/")
+        api_key = ((params.get("api_key") or {}).get("password") or "").strip()
+        if not api_url or not api_key:
+            raise DemistoException("Server URL and API Key are required.")
+
+        verify_cert = not argToBoolean(params.get("insecure", False))
+        proxy = argToBoolean(params.get("proxy", False))
+        first_fetch = _parse_days(params.get("first_fetch"))
+
+        feed_tags = argToList(params.get("feedTags"))
+        tlp_color = params.get("tlp_color") or ""
+        feed_reputation = params.get("feedReputation") or ""
+        fetch_tailored_indicators = argToBoolean(params.get("fetchTailoredIndicators", True))
+        fetch_tailored_vulnerabilities = argToBoolean(params.get("fetchTailoredVulnerability", True))
+
         api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
+
         client = Client(
             base_url=api_path,
             verify=verify_cert,

@@ -9,6 +9,7 @@ import uuid
 import traceback
 from typing import Any
 from datetime import datetime, UTC
+
 # from urllib.parse import urljoin
 
 import dateparser
@@ -576,7 +577,7 @@ def fetch_incidents(client: Client, first_fetch: str, max_fetch: int, params: di
     demisto.setLastRun({"last_fetch": next_run_from.strftime(DATE_FORMAT)})
 
 
-def command_alertdetailextraction() -> None:
+def command_alertdetailextraction() -> CommandResults:
     """Command ``cyfirma-alert-parser``: flatten the incident's alert-details grid into context.
 
     Reads the ``cyfirmaalertdetails`` custom field of the current incident and writes it
@@ -584,15 +585,14 @@ def command_alertdetailextraction() -> None:
     """
     rows = (demisto.incident().get("CustomFields") or {}).get("cyfirmaalertdetails") or []
     if not rows:
-        return_error("cyfirmaalertdetails is empty on this incident")
+        raise DemistoException("cyfirmaalertdetails is empty on this incident")
 
     result = {row["fields"]: row.get("values") for row in rows if row.get("fields")}
-    return_results(
-        CommandResults(
-            outputs_prefix="Cyfirma.Alert",
-            outputs=result,
-            readable_output=f"Parsed alert {result}",
-        )
+
+    return CommandResults(
+        outputs_prefix="Cyfirma.Alert",
+        outputs=result,
+        readable_output=tableToMarkdown("Parsed alert", result),
     )
 
 
@@ -603,19 +603,19 @@ def main() -> None:
     args = demisto.args() or {}
     last_run = demisto.getLastRun() or {}
 
-    api_url = params.get("url", "").rstrip("/")
-    api_key = ((params.get("api_key") or {}).get("password") or "").strip()
-    if not api_url or not api_key:
-        return_error("Server URL and API Key are required.")
-
-    max_fetch = arg_to_number(params.get("max_fetch")) or DEFAULT_MAX_FETCH
-    first_fetch = (params.get("first_fetch") or DEFAULT_FIRST_FETCH).strip()
-    verify_certificate = not argToBoolean(params.get("insecure", False))
-    proxy = argToBoolean(params.get("proxy", False))
-
     demisto.info(f"Command being called is {command}")
 
     try:
+        api_url = params.get("url", "").rstrip("/")
+        api_key = ((params.get("api_key") or {}).get("password") or "").strip()
+        if not api_url or not api_key:
+            raise DemistoException("Server URL and API Key are required.")
+
+        max_fetch = arg_to_number(params.get("max_fetch")) or DEFAULT_MAX_FETCH
+        first_fetch = (params.get("first_fetch") or DEFAULT_FIRST_FETCH).strip()
+        verify_certificate = not argToBoolean(params.get("insecure", False))
+        proxy = argToBoolean(params.get("proxy", False))
+
         api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
         client = Client(
             base_url=api_path,
@@ -634,7 +634,7 @@ def main() -> None:
         elif command == "cyfirma-takedown-list":
             return_results(get_take_down_list(client, args))
         elif command == "cyfirma-alert-parser":
-            command_alertdetailextraction()
+            return_results(command_alertdetailextraction())
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 

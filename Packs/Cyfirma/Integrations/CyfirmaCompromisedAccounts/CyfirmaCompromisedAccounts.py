@@ -8,6 +8,7 @@ import uuid
 import traceback
 from typing import Any
 from datetime import datetime, UTC
+
 # from urllib.parse import urljoin
 
 import dateparser
@@ -15,7 +16,6 @@ import demistomock as demisto
 from CommonServerPython import *  # noqa # pylint: disable=unused-wildcard-import
 from CommonServerUserPython import *  # noqa
 from ContentClientApiModule import *
-
 
 """ CONSTANTS """
 
@@ -117,7 +117,7 @@ class Client(ContentClient):
             "type": event.get("categoryLabel", ""),
             "name": event.get("title", ""),
             "occurred": occurred_date.strftime(DATE_FORMAT) if occurred_date else None,
-            "datetimeofthebreach": breach_date.strftime(DATE_FORMAT) if breach_date else None,
+            "datetimeofthebreach": (breach_date.strftime(DATE_FORMAT) if breach_date else None),
             "severity": IncidentSeverity.CRITICAL,
             "rawJSON": json.dumps(event),
             "category": event.get("category", ""),
@@ -233,19 +233,19 @@ def main() -> None:
     command = demisto.command()
     last_run = demisto.getLastRun() or {}
 
-    api_url = params.get("url", "").rstrip("/")
-    api_key = ((params.get("api_key") or {}).get("password") or "").strip()
-    if not api_url or not api_key:
-        return_error("Server URL and API Key are required.")
-
-    max_fetch = arg_to_number(params.get("max_fetch")) or DEFAULT_MAX_FETCH
-    first_fetch = (params.get("first_fetch") or DEFAULT_FIRST_FETCH).strip()
-    verify_certificate = not argToBoolean(params.get("insecure", False))
-    proxy = argToBoolean(params.get("proxy", False))
-
     demisto.info(f"Command being called is {command}")
 
     try:
+        api_url = params.get("url", "").rstrip("/")
+        api_key = ((params.get("api_key") or {}).get("password") or "").strip()
+        if not api_url or not api_key:
+            raise DemistoException("Server URL and API Key are required.")
+
+        max_fetch = arg_to_number(params.get("max_fetch")) or DEFAULT_MAX_FETCH
+        first_fetch = (params.get("first_fetch") or DEFAULT_FIRST_FETCH).strip()
+        verify_certificate = not argToBoolean(params.get("insecure", False))
+        proxy = argToBoolean(params.get("proxy", False))
+
         api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
         client = Client(
             base_url=api_path,
