@@ -836,6 +836,7 @@ def _refresh_errors():
 
         errors.append(RefreshError("token refresh failed"))
     except ImportError:
+        # google-auth is optional in this docker image; test only the oauth2client error when it is missing.
         pass
     return errors
 
@@ -902,7 +903,7 @@ def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, f
         (lambda: _http_error(404), False, True),
         (lambda: _http_error(429), False, False),
         (lambda: _http_error(500), False, False),
-        (lambda: TimeoutError(), True, False),
+        (TimeoutError, True, False),
         (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
         (lambda: _refresh_errors()[0], True, False),
         (lambda: ValueError("bad email"), True, True),

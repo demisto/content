@@ -989,7 +989,7 @@ def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, f
         (lambda: _http_error(404), False, True),
         (lambda: _http_error(429), False, False),
         (lambda: _http_error(500), False, False),
-        (lambda: TimeoutError(), True, False),
+        (TimeoutError, True, False),
         (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
         (_google_refresh_error, True, False),
         (lambda: ValueError("bad email"), True, True),
