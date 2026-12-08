@@ -29,6 +29,21 @@ OAT_MAX_TOP = max(OAT_TOP_VALID_VALUES)
 # per the public API schema, /v3.0/search/detections (ase-top) only accepts 50, 100, 500, 1000 or 5000 (default 500).
 SEARCH_DETECTIONS_TOP_VALID_VALUES = (50, 100, 500, 1000, 5000)
 
+# Vision One will not page past 100,000 records in a single /v3.0/search/detections query. The page after the
+# 100,000th record returns 400 "Unsupported" (6000408, "The specified query string is invalid"), and since the
+# stored nextLink never changes, every following fetch fails the same way. To stay below that limit, each query
+# covers a bounded time window that is sized from the record density of the previous window.
+SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY = 100_000
+SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW = SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY // 2
+SEARCH_DETECTIONS_DEFAULT_WINDOW_MINUTES = 60
+SEARCH_DETECTIONS_MIN_WINDOW_MINUTES = 1
+SEARCH_DETECTIONS_MAX_WINDOW_MINUTES = 24 * 60
+SEARCH_QUERY_LIMIT_ERROR_CODE = "6000408"
+# last run fields for the Search Detections window sizing: the time span of the next new query, and the number of
+# records received so far in the current pagination chain
+LAST_RUN_SEARCH_DETECTIONS_WINDOW_MINUTES = "search_detection_window_minutes"
+LAST_RUN_SEARCH_DETECTIONS_WINDOW_FETCHED_COUNT = "search_detection_window_fetched_count"
+
 
 FETCH_EVENTS_TIMEOUT = 180  # 3 minutes
 
@@ -454,6 +469,7 @@ def get_datetime_range(
     first_fetch: str,
     log_type_time_field_name: str,
     date_format: str = DATE_FORMAT,
+    max_window_minutes: int | None = None,
 ) -> tuple[str, str]:
     """
     Get a datetime range for any log type.
@@ -463,6 +479,7 @@ def get_datetime_range(
         first_fetch (str): First fetch time.
         log_type_time_field_name (str): the name of the field in the last run for a specific log type.
         date_format (str): The date format.
+        max_window_minutes (int | None): if set, the end time is capped to start time + this many minutes.
 
     Returns:
         Tuple[str, str]: start time and end time
@@ -497,6 +514,15 @@ def get_datetime_range(
         end_time_datetime = min(one_year_from_last_run_time, now)
     else:
         end_time_datetime = now
+
+    if max_window_minutes:
+        window_end_time_datetime: datetime = last_run_time_datetime + timedelta(minutes=max_window_minutes)  # type: ignore[operator,assignment]
+        if window_end_time_datetime < end_time_datetime:
+            demisto.debug(
+                f"Capping the end time of {log_type_time_field_name=} to {max_window_minutes=} minutes after the start "
+                f"time: {window_end_time_datetime.strftime(date_format)} instead of {end_time_datetime.strftime(date_format)}"
+            )
+            end_time_datetime = window_end_time_datetime
 
     start_time, end_time = (
         last_run_time_datetime.strftime(date_format),  # type: ignore[union-attr]
@@ -567,7 +593,6 @@ def get_all_latest_logs_ids(
 
     for log in logs:
         if log.get(log_created_time_field_name) == latest_occurred_time_log and (log_id := log.get(log_id_field_name)):
-            demisto.debug(f"adding log with ID {log_id} to latest occurred time logs")
             latest_occurred_time_log_ids.add(log_id)
 
     demisto.debug(f"{latest_occurred_time_log_ids=} for {log_type=}")
@@ -592,16 +617,21 @@ def dedup_fetched_logs(
     last_run_found_logs = set(last_run.get(log_cache_last_run_name_field_name) or [])
 
     un_fetched_logs = []
+    already_fetched_log_ids = []
 
+    # log one summary line instead of one line per log: each demisto.debug call is a round trip to the server
+    # (about 25ms), so per-log lines added about 25 seconds per 1000 logs to every fetch
     for log in logs:
         log_id = log.get(log_id_field_name)
-        if log_id not in last_run_found_logs:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has not been fetched.")
-            un_fetched_logs.append(log)
+        if log_id in last_run_found_logs:
+            already_fetched_log_ids.append(log_id)
         else:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has been fetched")
+            un_fetched_logs.append(log)
 
-    demisto.debug(f"{len(un_fetched_logs)=} of {len(logs)} for {log_type=}")
+    demisto.debug(
+        f"{log_type=}: {len(un_fetched_logs)} new logs of {len(logs)}, skipped {len(already_fetched_log_ids)} already "
+        f"fetched logs: {already_fetched_log_ids}"
+    )
     return un_fetched_logs
 
 
@@ -640,6 +670,57 @@ def get_dedup_logs(
     )
 
     return logs, dedup_log_ids, latest_log_time
+
+
+def is_search_query_limit_error(error: Exception) -> bool:
+    """
+    Check whether Vision One rejected a Search Detections page because the query went past its record limit.
+
+    Args:
+        error (Exception): the error raised by the http request.
+
+    Returns:
+        bool: True for the 400 "Unsupported" (6000408) error.
+    """
+    error_text = str(error)
+    return "[400]" in error_text and SEARCH_QUERY_LIMIT_ERROR_CODE in error_text
+
+
+def compute_next_search_detection_window_minutes(window_start_time: str, window_end_time: str, record_count: int) -> int:
+    """
+    Size the next Search Detections window from the record density of the window that just finished, so the
+    next query is expected to hold about SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW records.
+    The window can shrink without limit, but grows to at most twice the length of the finished window. A quiet
+    window followed by a busy period would otherwise jump straight to a huge window, and an overshoot past
+    SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY is only detected after up to 100,000 records, which are then re-fetched.
+
+    Args:
+        window_start_time (str): start of the finished window (DATE_FORMAT).
+        window_end_time (str): end of the finished window (DATE_FORMAT).
+        record_count (int): number of records received for the finished window.
+
+    Returns:
+        int: the next window size in minutes, between SEARCH_DETECTIONS_MIN_WINDOW_MINUTES and
+             SEARCH_DETECTIONS_MAX_WINDOW_MINUTES.
+    """
+    window_seconds = (
+        datetime.strptime(window_end_time, DATE_FORMAT) - datetime.strptime(window_start_time, DATE_FORMAT)
+    ).total_seconds()
+    if record_count <= 0 or window_seconds <= 0:
+        next_window_minutes = SEARCH_DETECTIONS_MAX_WINDOW_MINUTES
+    else:
+        records_per_minute = record_count / (window_seconds / 60)
+        next_window_minutes = int(SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW / records_per_minute)
+    next_window_minutes = min(next_window_minutes, int(2 * window_seconds / 60))
+
+    next_window_minutes = max(
+        SEARCH_DETECTIONS_MIN_WINDOW_MINUTES, min(SEARCH_DETECTIONS_MAX_WINDOW_MINUTES, next_window_minutes)
+    )
+    demisto.info(
+        f"Search detections window [{window_start_time}, {window_end_time}] ({window_seconds:.0f}s) had {record_count} "
+        f"records, next window will be {next_window_minutes} minutes"
+    )
+    return next_window_minutes
 
 
 def get_workbench_logs(
@@ -806,7 +887,7 @@ def get_observed_attack_techniques_logs(
         # falling back to the freshly recomputed "now" - doing so would reintroduce the very bug being fixed
         window_end_time = last_run_window_end_time
         demisto.debug(
-            f"Pagination continuation for {observed_attack_technique_log_type}: " f"carrying window_end_time={window_end_time!r}"
+            f"Pagination continuation for {observed_attack_technique_log_type}: carrying window_end_time={window_end_time!r}"
         )
 
     else:
@@ -878,6 +959,35 @@ def get_observed_attack_techniques_logs(
     return observed_attack_techniques_logs, observed_attack_techniques_updated_last_run
 
 
+def _restart_search_detection_query(
+    client: Client, first_fetch: str, date_format: str, limit: int, checkpoint: str | None, window_minutes: int
+) -> tuple[list[dict], str | None, str, str, int]:
+    """
+    Start a new Search Detections query from the checkpoint over half the previous window, after the stored
+    nextLink went past the API's per-query record limit (it can never succeed).
+    Events already fetched from the dropped chain will be re-fetched (duplicates), never lost.
+
+    Returns:
+        tuple: the logs and nextLink of the new query, its start and end time, and the new window size in minutes.
+    """
+    new_window_minutes = max(SEARCH_DETECTIONS_MIN_WINDOW_MINUTES, window_minutes // 2)
+    start_time, end_time = get_datetime_range(
+        last_run_time=checkpoint,
+        first_fetch=first_fetch,
+        log_type_time_field_name=LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value,
+        date_format=date_format,
+        max_window_minutes=new_window_minutes,
+    )
+    demisto.info(
+        f"Restarting search detections from checkpoint {checkpoint!r} with the window reduced from {window_minutes} to "
+        f"{new_window_minutes} minutes: [{start_time}, {end_time}]."
+    )
+    search_detection_logs, new_next_link, _ = client.get_search_detection_logs(
+        start_datetime=start_time, end_datetime=end_time, top=limit, limit=limit
+    )
+    return search_detection_logs, new_next_link, start_time, end_time, new_window_minutes
+
+
 def get_search_detection_logs(
     client: Client,
     first_fetch: str,
@@ -945,25 +1055,57 @@ def get_search_detection_logs(
     search_detection_dedup = LastRunTimeCacheTimeFieldNames.SEARCH_DETECTIONS_DEDUP.value
     search_detection_pagination = LastRunTimeCacheTimeFieldNames.SEARCH_DETECTIONS_PAGINATION.value
 
+    search_detection_window_minutes = LAST_RUN_SEARCH_DETECTIONS_WINDOW_MINUTES
+    search_detection_window_fetched_count = LAST_RUN_SEARCH_DETECTIONS_WINDOW_FETCHED_COUNT
+
     last_run_next_link = last_run.get(search_detection_next_link)
     last_run_start_time = last_run.get(search_detection_start_run_time)
     last_run_window_end_time = last_run.get(search_detection_window_end_time)
     dedup_log_ids = last_run.get(search_detection_dedup) or []
     pagination_log_ids = last_run.get(search_detection_pagination) or []
+    window_minutes = last_run.get(search_detection_window_minutes) or SEARCH_DETECTIONS_DEFAULT_WINDOW_MINUTES
+    window_fetched_count = last_run.get(search_detection_window_fetched_count) or 0
+    demisto.debug(
+        f"{search_detections_log_type} state: checkpoint={last_run_start_time!r}, {window_minutes=}, "
+        f"{window_fetched_count=}, window_end_time={last_run_window_end_time!r}, has_next_link={bool(last_run_next_link)}"
+    )
 
     start_time, end_time = get_datetime_range(
         last_run_time=last_run_start_time,
         first_fetch=first_fetch,
         log_type_time_field_name=LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value,
         date_format=date_format,
+        max_window_minutes=window_minutes,
     )
 
-    search_detection_logs, new_next_link, is_new_query = client.get_search_detection_logs(
-        start_datetime=start_time,
-        top=limit,
-        next_link=last_run_next_link,
-        limit=limit,
-    )
+    try:
+        search_detection_logs, new_next_link, is_new_query = client.get_search_detection_logs(
+            start_datetime=start_time,
+            end_datetime=end_time,
+            top=limit,
+            next_link=last_run_next_link,
+            limit=limit,
+        )
+    except DemistoException as error:
+        if not (last_run_next_link and is_search_query_limit_error(error)):
+            raise
+        demisto.info(
+            f"{search_detections_log_type} pagination hit the API limit of {SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY} records "
+            f"per query after {window_fetched_count} records ({error}). Dropping the next link {last_run_next_link!r}."
+        )
+        # the dropped chain can never succeed; restart from the checkpoint over a smaller window. Events already
+        # fetched from the dropped chain will be re-fetched (duplicates), never lost.
+        search_detection_logs, new_next_link, start_time, end_time, window_minutes = _restart_search_detection_query(
+            client=client,
+            first_fetch=first_fetch,
+            date_format=date_format,
+            limit=limit,
+            checkpoint=last_run_start_time,
+            window_minutes=window_minutes,
+        )
+        last_run_next_link = ""
+        is_new_query = True
+
     demisto.debug(
         f"Got {len(search_detection_logs)} {search_detections_log_type} logs before deduplication. "
         f"{is_new_query=}, {new_next_link=}"
@@ -972,6 +1114,12 @@ def get_search_detection_logs(
     # nextLink chain is completely drained. `is_pagination_continuation` distinguishes an in-progress
     # chain from a brand new (or expired-token-restarted) query.
     is_pagination_continuation = bool(last_run_next_link) and not is_new_query
+    # count the records the API returned for the current window, before dedup, to size the next window
+    window_fetched_count = (window_fetched_count if is_pagination_continuation else 0) + len(search_detection_logs)
+    demisto.debug(
+        f"{search_detections_log_type}: {window_fetched_count} records received so far for window "
+        f"[{start_time}, {last_run_window_end_time if is_pagination_continuation else end_time}]"
+    )
 
     if is_pagination_continuation:
         demisto.debug(f"Running deduplication in pagination mode on {search_detections_log_type} logs")
@@ -990,9 +1138,7 @@ def get_search_detection_logs(
         # if it wasn't tracked yet (e.g. right after upgrading mid-chain), leave it unknown rather than
         # falling back to the freshly recomputed "now" - doing so would reintroduce the very bug being fixed
         window_end_time = last_run_window_end_time
-        demisto.debug(
-            f"Pagination continuation for {search_detections_log_type}: " f"carrying window_end_time={window_end_time!r}"
-        )
+        demisto.debug(f"Pagination continuation for {search_detections_log_type}: carrying window_end_time={window_end_time!r}")
 
     else:
         demisto.debug(f"Running deduplication in new query mode on {search_detections_log_type} logs")
@@ -1023,8 +1169,7 @@ def get_search_detection_logs(
         # continuation could otherwise skip over older, not-yet-fetched backlog events.
         last_run_start_time = start_time
         demisto.debug(
-            f"Pagination unfinished for {search_detections_log_type}: "
-            f"keeping checkpoint at start_time={last_run_start_time!r}"
+            f"Pagination unfinished for {search_detections_log_type}: keeping checkpoint at start_time={last_run_start_time!r}"
         )
     else:
         if last_run_next_link:
@@ -1038,6 +1183,9 @@ def get_search_detection_logs(
             # the whole [start_time, window_end_time] range has now been fully fetched, safe to advance the
             # checkpoint to the window's real end time (rather than to a log timestamp, which is unreliable
             # since the log source is returned newest-first)
+            window_minutes = compute_next_search_detection_window_minutes(
+                window_start_time=start_time, window_end_time=window_end_time, record_count=window_fetched_count
+            )
             last_run_start_time = window_end_time
         # else: the window's true end time is unknown (e.g. right after upgrading mid-chain) - keep the
         # checkpoint frozen; it will safely advance once a window's end time is tracked end-to-end
@@ -1046,6 +1194,7 @@ def get_search_detection_logs(
             f"advancing checkpoint to window_end_time={window_end_time!r} -> {last_run_start_time!r}"
         )
         window_end_time = ""
+        window_fetched_count = 0
 
     parse_search_detection_logs(search_detection_logs)
 
@@ -1055,6 +1204,8 @@ def get_search_detection_logs(
         search_detection_pagination: pagination_log_ids,
         search_detection_next_link: last_run_next_link,
         search_detection_window_end_time: window_end_time,
+        search_detection_window_minutes: window_minutes,
+        search_detection_window_fetched_count: window_fetched_count,
     }
 
     demisto.debug(f"{len(fetched_search_detection_logs_ids)=}")
@@ -1150,6 +1301,55 @@ def _commit_log_type(logs: list[dict], updated_last_run: dict, last_run: dict, l
     demisto.setLastRun(last_run)
 
 
+def get_backlog_reasons(
+    last_run: dict,
+    updated_observed_attack_technique_last_run: dict,
+    updated_search_detection_last_run: dict,
+    fetch_start_time: str,
+) -> list[str]:
+    """
+    Get the reasons there are more events waiting to be fetched right away. Only OAT and Search Detections are
+    checked, and only when this fetch committed their new state (their events were sent and their checkpoint saved),
+    so a failing type never causes back-to-back fetches. Workbench and Audit are not checked: their checkpoint is the
+    time of the latest log, so a quiet period would look like a backlog.
+
+    Args:
+        last_run (dict): the last run after this fetch, holding only committed state.
+        updated_observed_attack_technique_last_run (dict): the OAT last run produced in this fetch.
+        updated_search_detection_last_run (dict): the Search Detections last run produced in this fetch.
+        fetch_start_time (str): the time this fetch started (DATE_FORMAT).
+
+    Returns:
+        list[str]: the reasons for triggering the next fetch immediately, empty if there is no backlog.
+    """
+
+    def is_committed(updated_last_run: dict) -> bool:
+        return bool(updated_last_run) and all(last_run.get(key) == value for key, value in updated_last_run.items())
+
+    reasons = []
+    oat_committed = is_committed(updated_observed_attack_technique_last_run)
+    search_detection_committed = is_committed(updated_search_detection_last_run)
+    demisto.debug(f"Backlog check: {oat_committed=}, {search_detection_committed=}, {fetch_start_time=}")
+
+    if oat_committed and updated_observed_attack_technique_last_run.get(LastRunLogsNextLink.OBSERVED_ATTACK_TECHNIQUES.value):
+        reasons.append(f"{LogTypes.OBSERVED_ATTACK_TECHNIQUES.value} has more pages")
+
+    if not search_detection_committed:
+        return reasons
+    if updated_search_detection_last_run.get(LastRunLogsNextLink.SEARCH_DETECTIONS.value):
+        reasons.append(f"{LogTypes.SEARCH_DETECTIONS.value} has more pages")
+    elif (
+        search_detection_checkpoint := updated_search_detection_last_run.get(LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value)
+    ) and search_detection_checkpoint < fetch_start_time:
+        # when caught up, a window ends at the query time, which is after the fetch started. A checkpoint before the
+        # fetch start means the window was capped and more data is waiting.
+        reasons.append(
+            f"{LogTypes.SEARCH_DETECTIONS.value} checkpoint {search_detection_checkpoint} is behind the fetch start "
+            f"{fetch_start_time}"
+        )
+    return reasons
+
+
 def fetch_events(
     client: Client,
     first_fetch: str,
@@ -1173,6 +1373,11 @@ def fetch_events(
     """
     last_run = demisto.getLastRun()
     demisto.info(f"Last run in the start of the fetch: {last_run}")
+
+    fetch_start_time = get_current_time().strftime(DATE_FORMAT)
+    # nextTrigger is decided again at the end of every fetch, never carried over from a previous one
+    if (previous_next_trigger := last_run.pop("nextTrigger", None)) is not None:
+        demisto.debug(f"Dropping nextTrigger={previous_next_trigger!r} from the previous fetch")
 
     had_degraded_fetch_limit = "max_fetch" in last_run
     fetch_limit = last_run.pop("max_fetch", limit)
@@ -1270,6 +1475,13 @@ def fetch_events(
             f"Completed fetching up to {fetch_limit} events within timeout. "
             f"fetch_limit will reset to configured value on the next round."
         )
+        if backlog_reasons := get_backlog_reasons(
+            last_run, updated_observed_attack_technique_last_run, updated_search_detection_last_run, fetch_start_time
+        ):
+            demisto.info(f"Setting nextTrigger=0 to fetch again right away: {'; '.join(backlog_reasons)}")
+            last_run["nextTrigger"] = "0"
+        else:
+            demisto.debug("No backlog, the next fetch will run at the configured interval")
         demisto.setLastRun(last_run)  # ensure final state persisted (each type already committed)
 
     else:
