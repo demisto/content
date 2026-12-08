@@ -102,7 +102,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Creates a log group with the specified name.
     execution: true
-    deprecated: true
   - name: aws-logs-create-log-stream
     arguments:
     - name: logGroupName
@@ -121,7 +120,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Creates a log stream for the specified log group.
     execution: true
-    deprecated: true
   - name: aws-logs-delete-log-group
     arguments:
     - name: logGroupName
@@ -137,7 +135,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Deletes the specified log group and permanently deletes all the archived log events associated with the log group.
     execution: true
-    deprecated: true
   - name: aws-logs-delete-log-stream
     arguments:
     - name: logGroupName
@@ -156,7 +153,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Deletes the specified log stream and permanently deletes all the archived log events associated with the log stream.
     execution: true
-    deprecated: true
   - name: aws-logs-filter-log-events
     arguments:
     - name: logGroupName
@@ -203,7 +199,6 @@ script:
       description: The ID of the event.
       type: string
     description: Lists log events from the specified log group. You can list all the log events or filter the results using a filter pattern, a time range, and the name of the log stream.
-    deprecated: true
   - name: aws-logs-describe-log-groups
     arguments:
     - name: logGroupNamePrefix
@@ -241,7 +236,6 @@ script:
       description: The Amazon Resource Name (ARN) of the CMK to use when encrypting log data.
       type: string
     description: Lists the specified log groups. You can list all your log groups or filter the results by prefix. The results are ASCII-sorted by log group name.
-    deprecated: true
   - name: aws-logs-describe-log-streams
     arguments:
     - name: logGroupName
@@ -294,7 +288,6 @@ script:
       description: The number of bytes stored.
       type: number
     description: Lists the log streams for the specified log group. You can list all the log streams or filter the results by prefix. You can also control how the results are ordered.
-    deprecated: true
   - name: aws-logs-put-retention-policy
     arguments:
     - name: logGroupName
@@ -332,7 +325,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Sets the retention of the specified log group. A retention policy allows you to configure the number of days for which to retain log events in the specified log group.
     execution: true
-    deprecated: true
   - name: aws-logs-delete-retention-policy
     arguments:
     - name: logGroupName
@@ -348,7 +340,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Deletes the specified retention policy.  Log events do not expire if they belong to log groups without a retention policy.
     execution: true
-    deprecated: true
   - name: aws-logs-put-log-events
     arguments:
     - name: logGroupName
@@ -379,7 +370,6 @@ script:
       type: string
     description: Uploads a batch of log events to the specified log stream. You must include the sequence token obtained from the response of the previous call. An upload in a newly created log stream does not require a sequence token. You can also get the sequence token using DescribeLogStreams . If you call PutLogEvents twice within a narrow time period using the same value for sequenceToken , both calls may be successful, or one may be rejected.
     execution: true
-    deprecated: true
   - name: aws-logs-put-metric-filter
     arguments:
     - name: logGroupName
@@ -410,7 +400,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Creates or updates a metric filter and associates it with the specified log group. Metric filters allow you to configure rules to extract metric data from log events ingested through PutLogEvents .
     execution: true
-    deprecated: true
   - name: aws-logs-delete-metric-filter
     arguments:
     - name: logGroupName
@@ -429,7 +418,6 @@ script:
       description: The duration, in seconds, of the role session. The value can range from 900 seconds (15 minutes) up to the maximum session duration setting for the role.
     description: Deletes the specified metric filter.
     execution: true
-    deprecated: true
   - name: aws-logs-describe-metric-filters
     arguments:
     - name: logGroupName
@@ -474,7 +462,6 @@ script:
       description: The name of the log group.
       type: string
     description: Lists the specified metric filters. You can list all the metric filters or filter the results by log name, prefix, metric name, or metric namespace.
-    deprecated: true
   dockerimage: demisto/boto3py3:1.0.0.14323108
 tests:
 - No tests (deprecated)
