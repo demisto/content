@@ -1758,17 +1758,17 @@ class TestCreatePrincipalIndicators:
         ]
         indicators = _indicators_from_incidents(incidents)
         assert indicators == [
-            {"value": "alice@phantom.corp", "type": "User"},
-            {"value": "DC01.phantom.corp", "type": "Computer"},
-            {"value": "ADMINS@phantom.corp", "type": "Group"},
+            {"value": "alice@phantom.corp", "type": "SpecterOps User"},
+            {"value": "DC01.phantom.corp", "type": "SpecterOps Computer"},
+            {"value": "ADMINS@phantom.corp", "type": "SpecterOps Group"},
         ]
 
     def test_same_name_with_two_types_stays_two_indicators(self):
         incidents = [_incident("SHARED", "User", "SHARED", "Group")]
         indicators = _indicators_from_incidents(incidents)
         assert indicators == [
-            {"value": "SHARED", "type": "User"},
-            {"value": "SHARED", "type": "Group"},
+            {"value": "SHARED", "type": "SpecterOps User"},
+            {"value": "SHARED", "type": "SpecterOps Group"},
         ]
 
     def test_disabled_fetch_does_not_create_indicators(self):
@@ -1785,7 +1785,7 @@ class TestCreatePrincipalIndicators:
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
             mock_demisto.integrationInstance.return_value = "SpecterOpsBloodHoundEnterprise_instance_3"
             mock_demisto.searchIndicators.return_value = {"iocs": []}
-            indicators = [{"value": "alice@phantom.corp", "type": "User"}]
+            indicators = [{"value": "alice@phantom.corp", "type": "SpecterOps User"}]
             _stamp_indicator_source_instance(indicators)
             assert indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_3"
 
@@ -1796,12 +1796,12 @@ class TestCreatePrincipalIndicators:
                 "iocs": [
                     {
                         "value": "alice@phantom.corp",
-                        "indicator_type": "User",
+                        "indicator_type": "SpecterOps User",
                         "CustomFields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_maple"},
                     }
                 ]
             }
-            indicators = [{"value": "alice@phantom.corp", "type": "User"}]
+            indicators = [{"value": "alice@phantom.corp", "type": "SpecterOps User"}]
             _stamp_indicator_source_instance(indicators)
             assert indicators[0]["fields"][SOURCE_INSTANCE_FIELD] == "SpecterOpsBloodHoundEnterprise_instance_maple"
 
@@ -1812,14 +1812,14 @@ class TestCreatePrincipalIndicators:
                 "iocs": [
                     {
                         "value": "alice@phantom.corp",
-                        "indicator_type": "User",
+                        "indicator_type": "SpecterOps User",
                         "CustomFields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_maple"},
                     }
                 ]
             }
             indicators = [
-                {"value": "alice@phantom.corp", "type": "User"},
-                {"value": "DC01.phantom.corp", "type": "Computer"},
+                {"value": "alice@phantom.corp", "type": "SpecterOps User"},
+                {"value": "DC01.phantom.corp", "type": "SpecterOps Computer"},
             ]
             _stamp_indicator_source_instance(indicators)
             mock_demisto.searchIndicators.assert_called_once()
@@ -1845,12 +1845,12 @@ class TestCreatePrincipalIndicators:
                 [
                     {
                         "value": "alice@phantom.corp",
-                        "type": "User",
+                        "type": "SpecterOps User",
                         "fields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_3"},
                     },
                     {
                         "value": "DC01.phantom.corp",
-                        "type": "Computer",
+                        "type": "SpecterOps Computer",
                         "fields": {SOURCE_INSTANCE_FIELD: "SpecterOpsBloodHoundEnterprise_instance_3"},
                     },
                 ],

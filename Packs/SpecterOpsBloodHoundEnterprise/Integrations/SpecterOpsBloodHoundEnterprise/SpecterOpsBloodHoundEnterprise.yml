@@ -58,25 +58,34 @@ configuration:
   name: isFetch
   type: 8
   required: false
+  supportedModules:
+  - agentix
+  - xsiam
 - section: Collect
   display: Create indicators
   name: create_indicators
+  defaultvalue: 'true'
   type: 8
-  defaultvalue: true
   required: false
   additionalinfo: When enabled (default), each fetch creates or updates User, Computer, and Group indicators for principals on newly ingested attack paths. Previously fetched paths and existing indicators are not changed.
 - section: Collect
   display: Incidents Fetch Interval
   name: incidentFetchInterval
-  defaultvalue: "10"
   type: 19
   required: false
+  defaultvalue: "10"
   additionalinfo: The interval for fetching attack paths.
+  supportedModules:
+  - agentix
+  - xsiam
 - section: Collect
   display: Incident type
   name: incidentType
   type: 13
   required: false
+  supportedModules:
+  - agentix
+  - xsiam
 script:
   script: '-'
   commands:

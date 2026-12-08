@@ -50,11 +50,11 @@ INDICATOR_SEARCH_TYPES = {
     "Computer": "Computer",
     "Group": "Group",
 }
-# Must match indicator type ids in Settings → Indicators → Types (User / Computer / Group).
+# Must match indicator type id/details in Settings → Indicators → Types.
 INDICATOR_TYPES_BY_KIND = {
-    "user": "User",
-    "computer": "Computer",
-    "group": "Group",
+    "user": "SpecterOps User",
+    "computer": "SpecterOps Computer",
+    "group": "SpecterOps Group",
 }
 INDICATOR_CREATE_BATCH = 2000
 INDICATOR_SEARCH_CHUNK = 40

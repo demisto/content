@@ -3,20 +3,17 @@
     "version": -1,
     "fromVersion": "6.10.0",
     "regex": "",
-    "details": "Group",
-    "reputationScriptName": "",
-    "reputationCommand": "",
-    "enhancementScriptNames": [],
+    "details": "SpecterOps Group",
     "system": false,
     "locked": false,
     "disabled": false,
     "file": false,
     "updateAfter": 0,
     "mergeContext": false,
-    "formatScript": "",
-    "contextPath": "",
-    "contextValue": "",
-    "excludedBrands": [],
     "expiration": 0,
-    "layout": "SpecterOpsBloodHoundEnterprise Indicator"
+    "layout": "SpecterOpsBloodHoundEnterprise Indicator",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
 }
