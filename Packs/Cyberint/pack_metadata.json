@@ -10,8 +10,15 @@
     "categories": [
         "Analytics & SIEM"
     ],
-    "tags": [],
-    "useCases": [],
+    "tags": [
+        "Alerts",
+        "Dark Web",
+        "Threat Intelligence"
+    ],
+    "useCases": [
+        "Incident Response",
+        "Threat Intelligence Management"
+    ],
     "keywords": [
         "Cyberint",
         "Check Point"

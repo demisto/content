@@ -123,7 +123,7 @@ configuration:
   type: 8
   defaultvalue: 'true'
   required: false
-  additionalinfo: When selected, each fetched alert is enriched with the asset groups of its related assets. This makes one extra API request per alert.
+  additionalinfo: When selected, each fetched alert is enriched with the asset groups of its related assets. This makes one extra API request per alert. Selected by default on new instances. Existing instances keep it cleared after upgrade.
   section: Collect
   advanced: true
 - display: Fetch Types
