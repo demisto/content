@@ -232,13 +232,17 @@ def resolve_item_addressing(args: dict[str, str], allow_path: bool = True, allow
     }
 
 
-def url_validation(url: str) -> str:
+def url_validation(url: str, base_url: str) -> str:
     """
     this function tests if a user provided a valid next link url
     :param url: next_link_url from graph api
+    :param base_url: the configured Graph API base URL. The next link must use HTTPS and point at the same host.
     :return: checked url if url is valid. demisto error if not.
     """
     parsed_url = urlparse(url)
+    expected_host = urlparse(base_url).hostname
+    if parsed_url.scheme != "https" or not expected_host or parsed_url.hostname != expected_host:
+        raise DemistoException("Invalid next_page_url: it must be the link returned by a previous call to the same command.")
     # test if exits $skiptoken
     url_parameters = parse_qs(parsed_url.query)
     if not url_parameters.get("$skiptoken") or not url_parameters["$skiptoken"]:
@@ -342,7 +346,7 @@ class MsGraphClient:
         params = {"$top": limit} if limit else ""
 
         if next_page_url:
-            url = url_validation(next_page_url)
+            url = url_validation(next_page_url, self.ms_client._base_url)
             return self.ms_client.http_request(method="GET", full_url=url, params=params)
 
         url_suffix = f"sites/{site_id}/drives"
@@ -400,7 +404,7 @@ class MsGraphClient:
         params = {"$top": limit} if limit else ""
         uri = ""
         if next_page_url:
-            url = url_validation(next_page_url)
+            url = url_validation(next_page_url, self.ms_client._base_url)
             return self.ms_client.http_request(method="GET", full_url=url, params=params)
 
         if object_type == "drives":
@@ -549,7 +553,7 @@ class MsGraphClient:
         """
         params = {"$top": limit} if limit else {}
         if next_page_url:
-            url = url_validation(next_page_url)
+            url = url_validation(next_page_url, self.ms_client._base_url)
             return self.ms_client.http_request(method="GET", full_url=url, params=params)
         url_suffix = self._driveitem_uri(object_type, object_type_id, item_id, suffix="permissions")
         return self.ms_client.http_request(method="GET", url_suffix=url_suffix, params=params)
@@ -908,10 +912,10 @@ class MsGraphClient:
         This endpoint supports no OData query parameters, so there is no $top - result
         limiting has to happen client-side. For the same reason its @odata.nextLink carries
         an opaque token rather than $skiptoken, so url_validation is not applied here: it
-        would reject the very paging link the previous call returned.
+        would reject the very paging link the previous call returned. Only the host is validated.
         """
         if next_page_url:
-            return self.ms_client.http_request(method="GET", full_url=next_page_url)
+            return self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(next_page_url))
 
         list_id, list_item_unique_id = self.resolve_list_item_ids(site_id, item_id)
         url_suffix = f"sites/{site_id}/lists/{list_id}/items/{list_item_unique_id}/activities"
@@ -1278,7 +1282,7 @@ def list_drives_in_site_command(client: MsGraphClient, args: dict[str, str]) -> 
     next_page_url = args.get("next_page_url")
 
     if next_page_url:
-        url_validation(next_page_url)
+        url_validation(next_page_url, client.ms_client._base_url)
 
     result = client.list_drives_in_site(site_id=site_id, limit=limit, next_page_url=next_page_url)
     parsed_drive_items = [parse_key_to_context(item) for item in result["value"]]

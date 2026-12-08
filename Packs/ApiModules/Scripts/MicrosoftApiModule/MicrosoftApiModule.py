@@ -3,6 +3,7 @@ import re
 
 # pylint: disable=E9010, E9011
 import traceback
+from urllib.parse import urlparse
 
 import demistomock as demisto  # noqa: F401
 import requests
@@ -792,6 +793,26 @@ class MicrosoftClient(BaseClient):
         # for Azure Managed Identities purpose
         self.managed_identities_client_id = managed_identities_client_id
         self.managed_identities_resource_uri = managed_identities_resource_uri
+
+    def validate_next_link(self, next_link: str) -> str:
+        """
+        Validate that a pagination link uses HTTPS and points at the same host as the client's base URL.
+
+        Args:
+            next_link (str): The pagination link provided as a command argument.
+
+        Returns:
+            str: The validated link.
+
+        Raises:
+            DemistoException: If the link is not an HTTPS URL pointing at the configured host.
+        """
+        expected_host = urlparse(self._base_url or "").hostname
+        parsed = urlparse(next_link)
+        if parsed.scheme != "https" or not expected_host or parsed.hostname != expected_host:
+            demisto.debug(f"Rejected next link with {parsed.scheme=}, {parsed.hostname=}, {expected_host=}")
+            raise DemistoException("Invalid next link: it must be the link returned by a previous call to the same command.")
+        return next_link
 
     @staticmethod
     def is_command_executed_from_integration():

@@ -6,6 +6,7 @@ import urllib3
 
 import json
 from typing import Any
+from urllib.parse import urlparse
 
 # Disable insecure warnings
 urllib3.disable_warnings()
@@ -207,6 +208,11 @@ class Client(BaseClient):
         Returns:
             The next link response.
         """
+        expected_host = urlparse(self._base_url).hostname
+        parsed = urlparse(link)
+        if parsed.scheme != "https" or not expected_host or parsed.hostname != expected_host:
+            demisto.debug(f"Rejected next_link with {parsed.scheme=}, {parsed.hostname=}, {expected_host=}")
+            raise DemistoException("Invalid next_link: it must be the link returned by a previous call to the same command.")
         data = self._http_request(method="GET", full_url=link, url_suffix="")
         return data
 

@@ -177,7 +177,7 @@ def test_url_validation_with_valid_link() -> None:
     Then
         - Returns True if next link url is valid
     """
-    res = url_validation(ARGUMENTS["valid_next_link_url"])
+    res = url_validation(ARGUMENTS["valid_next_link_url"], "https://graph.microsoft.com/v1.0/")
     assert res == ARGUMENTS["valid_next_link_url"]
 
 
@@ -191,7 +191,7 @@ def test_url_validation_with_empty_string() -> None:
         - Returns Demisto error
     """
     with pytest.raises(DemistoException):
-        url_validation("")
+        url_validation("", "https://graph.microsoft.com/v1.0/")
 
 
 def test_url_validation_with_invalid_url() -> None:
@@ -205,7 +205,7 @@ def test_url_validation_with_invalid_url() -> None:
     """
 
     with pytest.raises(DemistoException):
-        url_validation(ARGUMENTS["invalid_next_link_url"])
+        url_validation(ARGUMENTS["invalid_next_link_url"], "https://graph.microsoft.com/v1.0/")
 
 
 def test_parse_key_to_context_exclude_keys_from_list() -> None:
@@ -3128,3 +3128,37 @@ def test_get_driveitem_analytics_command_no_data(mocker: MockerFixture):
 
     assert "No analytics data was returned for item item-1" in result.readable_output
     assert "tenant plan" in result.readable_output
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://other.example/x?$skiptoken=1",
+        "http://graph.microsoft.com/v1.0/drives/1234/root/children?$skiptoken=1",
+    ],
+)
+def test_url_validation_rejects_unexpected_link_with_skiptoken(url: str) -> None:
+    """
+    Given:
+        - A next link carrying $skiptoken but not HTTPS or not on the configured Graph host.
+    When:
+        - Calling url_validation.
+    Then:
+        - A DemistoException is raised.
+    """
+    with pytest.raises(DemistoException, match="Invalid next_page_url"):
+        url_validation(url, "https://graph.microsoft.com/v1.0/")
+
+
+def test_list_driveitem_activities_command_rejects_next_page_url_on_other_host(mocker: MockerFixture):
+    """
+    Given: A next_page_url pointing at a host other than the configured Graph host.
+    When: Running msgraph-driveitem-activities-list.
+    Then: A DemistoException is raised and no request is sent.
+    """
+    http_request = mocker.patch.object(CLIENT_MOCKER.ms_client, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        list_driveitem_activities_command(
+            CLIENT_MOCKER, {"site_id": "site-1", "item_id": "item-1", "next_page_url": "https://other.example/x"}
+        )
+    http_request.assert_not_called()

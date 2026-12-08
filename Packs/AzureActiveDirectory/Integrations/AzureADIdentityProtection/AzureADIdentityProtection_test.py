@@ -459,3 +459,20 @@ def test_fetch_complete_flow(mocker, client):
     incidents, last_run = fetch_incidents(client, mock_params)
     assert len(incidents) == 0
     assert last_run['latest_detection_found'] == '2021-07-17T14:11:57Z'
+
+
+def test_query_list_rejects_next_link_on_other_host(client, requests_mock):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Graph host.
+    When:
+        - Calling query_list.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    from CommonServerPython import DemistoException
+
+    other_host = requests_mock.get('https://other.example/x', json={})
+    with pytest.raises(DemistoException, match='Invalid next link'):
+        client.query_list(url_suffix='RiskyUsers', limit=50, next_link='https://other.example/x')
+    assert not other_host.called

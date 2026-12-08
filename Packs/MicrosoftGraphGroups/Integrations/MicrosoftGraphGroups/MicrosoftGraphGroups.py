@@ -141,7 +141,7 @@ class MsGraphClient:
             Response from API.
         """
         if next_link:  # pagination
-            return self.ms_client.http_request(method="GET", full_url=next_link)
+            return self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(next_link))
         # default value = 100
         params = {"$top": top}
         if order_by:
@@ -200,7 +200,7 @@ class MsGraphClient:
         headers = {}
 
         if next_link:  # pagination
-            return self.ms_client.http_request(method="GET", full_url=next_link)
+            return self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(next_link))
         params = {"$top": top}
 
         if filter_:
