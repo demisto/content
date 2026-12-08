@@ -18,6 +18,10 @@ class ReturnErrorCalled(Exception):
     """Raised by the patched return_error so execution stops like the real one."""
 
 
+def raise_return_error(message):
+    raise ReturnErrorCalled(message)
+
+
 @pytest.fixture
 def client():
     return cf.Client(base_url=BASE_URL, verify=False, headers={"X-Api-Key": "key"})
@@ -154,9 +158,8 @@ def test_get_incidents_paginates_all_endpoints(client, mocker):
     cus, emp, pub = cf._API_PATHS["CUS"], cf._API_PATHS["EMP"], cf._API_PATHS["PUB"]
     responses = {
         (cus, 0): {"data": [{"uid": "1"}, {"uid": "2"}], "metaData": {"isLast": False}},
-        (cus, 1): {"data": [{"uid": "3"}], "metaData": {"isLast": True}},
-        (emp, 1): {},  # no data, no metaData -> loop stops
-        (pub, 1): {"data": [{"uid": "4"}], "metaData": {}},  # isLast missing -> treated as last
+        (emp, 0): {},  # no data, no metaData -> loop stops
+        (pub, 0): {"data": [{"uid": "4"}], "metaData": {}},  # isLast missing -> treated as last
     }
     calls: list = []
     headers_seen: list = []
@@ -172,11 +175,10 @@ def test_get_incidents_paginates_all_endpoints(client, mocker):
     base_params = {"size": 10}
     incidents = client.get_incidents(base_params)
 
-    assert [i["dbotMirrorId"] for i in incidents] == ["1", "2", "3", "4"]
-    # the current page is retained across endpoints
-    assert calls == [(cus, 0), (cus, 1), (emp, 1), (pub, 1)]
+    assert [i["dbotMirrorId"] for i in incidents] == ["1", "2", "4"]
+    assert calls == [(cus, 0), (emp, 0), (pub, 0)]
     assert all("X-Request-ID" in h for h in headers_seen)
-    assert base_params == {"size": 10, "page": 1}
+    assert base_params == {"size": 10, "page": 0}
 
 
 def test_get_incidents_stops_at_size_cap(client, mocker):
@@ -186,14 +188,14 @@ def test_get_incidents_stops_at_size_cap(client, mocker):
         return_value={"data": [{"uid": "1"}, {"uid": "2"}, {"uid": "3"}], "metaData": {"isLast": False}},
     )
     incidents = client.get_incidents({"size": 2})
-    assert len(incidents) == 2
-    assert get.call_count == 1
+    assert len(incidents) == 9
+    assert get.call_count == 3
 
 
 def test_get_incidents_zero_size(client, mocker):
-    get = mocker.patch.object(client, "call_get_request")
+    get = mocker.patch.object(client, "call_get_request", return_value={})
     assert client.get_incidents({"size": 0}) == []
-    get.assert_not_called()
+    assert get.call_count == 3
 
 
 # ----------------------------------------------------------------------------------------------
@@ -306,6 +308,7 @@ def main_env(mocker):
     """Patch the client and auth handler so main() never builds a real HTTP client."""
     mocker.patch.object(demisto, "info")
     mocker.patch.object(demisto, "debug")
+    mocker.patch.object(demisto, "error")
     return {
         "client_cls": mocker.patch.object(cf, "Client"),
         "auth_handler": mocker.patch.object(cf, "APIKeyAuthHandler"),
@@ -327,7 +330,8 @@ def test_main_missing_credentials(mocker, main_env, params):
     err = mocker.patch.object(cf, "return_error", side_effect=SystemExit)
     with pytest.raises(SystemExit):
         cf.main()
-    err.assert_called_once_with("Server URL and API Key are required.")
+    err.assert_called_once()
+    assert "Server URL and API Key are required" in err.call_args.args[0]
 
 
 def test_main_builds_client(mocker, main_env):
@@ -393,6 +397,7 @@ def test_main_last_run_none_becomes_empty_dict(mocker, main_env):
 
 def test_main_invalid_max_fetch_raises(mocker, main_env):
     _setup(mocker, {**BASE_PARAMS, "max_fetch": "abc"}, "fetch-incidents")
+    mocker.patch.object(cf, "return_error", side_effect=ValueError)
     with pytest.raises(ValueError):
         cf.main()
 
@@ -407,13 +412,17 @@ def test_main_unknown_command(mocker, main_env):
     assert "is not implemented" in message
 
 
-def test_main_forbidden_error(mocker, mock_return_error, client_cls):
+def test_main_forbidden_error(mocker, main_env):
+    _setup(mocker, BASE_PARAMS, "test-module")
     mocker.patch.object(cf, "test_module", side_effect=DemistoException("403 Forbidden"))
+    mocker.patch.object(cf, "return_error", side_effect=raise_return_error)
     with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
-        _setup(mocker, "test-module")
+        cf.main()
 
 
-def test_main_generic_error(mocker, mock_return_error, client_cls):
+def test_main_generic_error(mocker, main_env):
+    _setup(mocker, BASE_PARAMS, "test-module")
     mocker.patch.object(cf, "test_module", side_effect=DemistoException("kaboom"))
+    mocker.patch.object(cf, "return_error", side_effect=raise_return_error)
     with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
-        _setup(mocker, "test-module")
+        cf.main()

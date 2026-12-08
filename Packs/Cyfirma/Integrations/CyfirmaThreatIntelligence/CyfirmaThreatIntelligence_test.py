@@ -12,6 +12,10 @@ class ReturnErrorCalled(Exception):
     """Raised by the patched return_error so execution stops like the real one."""
 
 
+def raise_return_error(message):
+    raise ReturnErrorCalled(message)
+
+
 @pytest.fixture
 def client():
     return cf.Client(base_url=BASE_URL, verify=False, headers={"X-Api-Key": "key"})
@@ -732,6 +736,7 @@ BASE_PARAMS = {"url": "https://api.cyfirma.test/", "api_key": {"password": "k"}}
 def main_env(mocker):
     mocker.patch.object(demisto, "info")
     mocker.patch.object(demisto, "debug")
+    mocker.patch.object(demisto, "error")
     return {
         "return_results": mocker.patch.object(cf, "return_results"),
         "return_error": mocker.patch.object(cf, "return_error", side_effect=SystemExit),
@@ -753,7 +758,8 @@ def test_main_missing_credentials(mocker, main_env, params):
     _setup(mocker, params, "test-module")
     with pytest.raises(SystemExit):
         cf.main()
-    main_env["return_error"].assert_called_once_with("Server URL and API Key are required.")
+    main_env["return_error"].assert_called_once()
+    assert "Server URL and API Key are required" in main_env["return_error"].call_args.args[0]
 
 
 def test_main_builds_client(mocker, main_env):
@@ -826,13 +832,17 @@ def test_main_search_commands(mocker, main_env, command, search_type):
     main_env["return_results"].assert_called_once_with("RES")
 
 
-def test_main_forbidden_error(mocker, mock_return_error, client_cls):
+def test_main_forbidden_error(mocker, main_env):
+    _setup(mocker, BASE_PARAMS, "test-module")
     mocker.patch.object(cf, "test_module", side_effect=DemistoException("403 Forbidden"))
+    main_env["return_error"].side_effect = raise_return_error
     with pytest.raises(ReturnErrorCalled, match="Authorization Error"):
-        _setup(mocker, "test-module")
+        cf.main()
 
 
-def test_main_generic_error(mocker, mock_return_error, client_cls):
+def test_main_generic_error(mocker, main_env):
+    _setup(mocker, BASE_PARAMS, "test-module")
     mocker.patch.object(cf, "test_module", side_effect=DemistoException("kaboom"))
+    main_env["return_error"].side_effect = raise_return_error
     with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
-        _setup(mocker, "test-module")
+        cf.main()
