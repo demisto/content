@@ -138,13 +138,14 @@ def has_credentials() -> bool:
 
 def report_authentication_status() -> None:
     """
-    Makes the authentication state visible on the integration instance and in the logs when no credentials are configured.
+    Reports the authentication state when no credentials are configured.
+    Rejecting all requests is a misconfiguration, so it is shown as an error on the integration instance.
+    Allowing unauthenticated access is an explicit choice, so it is only logged.
     """
     if has_credentials():
         return
     if is_unauthenticated_access_allowed():
         demisto.debug(UNAUTHENTICATED_ALLOWED_MESSAGE)
-        demisto.updateModuleHealth(UNAUTHENTICATED_ALLOWED_MESSAGE)
     else:
         demisto.debug(UNAUTHENTICATED_REJECTED_MESSAGE)
         demisto.updateModuleHealth(UNAUTHENTICATED_REJECTED_MESSAGE, is_error=True)

@@ -243,23 +243,14 @@ def test_handle_post_unauthenticated_allowed_with_opt_in(client, requests_mock):
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize(
-    "credentials, allow_unauthenticated, expected_is_error, expected_message_part",
-    [
-        (None, False, True, "all requests are rejected"),
-        ({"identifier": "", "password": ""}, False, True, "all requests are rejected"),
-        (None, True, False, "Allow unauthenticated access"),
-    ],
-)
-def test_report_authentication_status_without_credentials(
-    mocker, credentials, allow_unauthenticated, expected_is_error, expected_message_part
-):
+@pytest.mark.parametrize("credentials", [None, {"identifier": "", "password": ""}])
+def test_report_authentication_status_rejecting_requests(mocker, credentials):
     """
-    Given: An instance without listener credentials, with or without "Allow unauthenticated access".
+    Given: An instance without listener credentials that did not enable "Allow unauthenticated access".
     When: Reporting the authentication status on startup.
-    Then: The instance health shows an error when requests are rejected, and a warning when access is unauthenticated.
+    Then: The instance health shows an error explaining that all requests are rejected.
     """
-    params = {**PARAMS, "credentials": credentials, "allow_unauthenticated": allow_unauthenticated}
+    params = {**PARAMS, "credentials": credentials, "allow_unauthenticated": False}
     mocker.patch.object(demisto, "params", return_value=params)
     health = mocker.patch.object(demisto, "updateModuleHealth")
     import SimpleAPIProxy
@@ -267,8 +258,8 @@ def test_report_authentication_status_without_credentials(
     SimpleAPIProxy.report_authentication_status()
 
     health.assert_called_once()
-    assert expected_message_part in health.call_args.args[0]
-    assert health.call_args.kwargs.get("is_error", False) is expected_is_error
+    assert "all requests are rejected" in health.call_args.args[0]
+    assert health.call_args.kwargs["is_error"] is True
 
 
 def test_report_authentication_status_with_credentials(mocker):
