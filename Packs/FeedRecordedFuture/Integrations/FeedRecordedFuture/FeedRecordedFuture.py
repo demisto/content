@@ -14,6 +14,8 @@ from CommonServerPython import *
 # Disable insecure warnings
 urllib3.disable_warnings()
 BATCH_SIZE = 10000
+CREATE_INDICATORS_BATCH_SIZE = 1000
+CREATE_INDICATORS_MAX_ATTEMPTS = 3
 CHUNK_SIZE = 1024 * 1024 * 10 * 5  # 50 MB
 DEFAULT_MALICIOUS_THRESHOLD_VALUE: int = 65
 DEFAULT_SUSPICIOUS_THRESHOLD_VALUE: int = 25
@@ -472,8 +474,31 @@ def fetch_and_create_indicators(client, risk_rule: str | None = None):
 
     """
     for indicators in fetch_indicators_command(client, client.indicator_type, risk_rule):
-        demisto.debug("RF: Creating indicators")
-        demisto.createIndicators(indicators)
+        for indicators_batch in batch(indicators, batch_size=CREATE_INDICATORS_BATCH_SIZE):
+            create_indicators_with_retry(indicators_batch)
+
+
+def create_indicators_with_retry(indicators: list[dict]) -> None:
+    """Sends one batch of indicators to the server, retrying when the call fails.
+
+    The server response can be cut off on its way back to the integration, which fails the call
+    even though the server already processed the batch. Sending the same batch again is safe.
+
+    Args:
+        indicators(list): The indicators to create.
+
+    Returns: None.
+    """
+    for attempt in range(1, CREATE_INDICATORS_MAX_ATTEMPTS + 1):
+        try:
+            demisto.debug(f"RF: Creating {len(indicators)} indicators, attempt {attempt}")
+            demisto.createIndicators(indicators)
+            return
+        except Exception as e:
+            if attempt == CREATE_INDICATORS_MAX_ATTEMPTS:
+                raise
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"RF: createIndicators failed on attempt {attempt}, retrying. Error: {str(e)[-300:]}")
 
 
 def fetch_indicators_command(client, indicator_type, risk_rule: str | None = None, limit: int | None = None):
