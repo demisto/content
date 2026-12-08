@@ -5952,6 +5952,11 @@
             "integrations": "CertificateManagerSaaS",
             "playbookID": "CertificateManagerSaaS - Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "NextGenTrustSecurity",
+            "playbookID": "NextGenTrustSecurity - Test",
+            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {
@@ -6178,7 +6183,8 @@
         "PaloAltoNetworks_DeviceSecurity-Test": "No instance",
         "Test_Bitbucket": "No instance",
         "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411",
-        "CertificateManagerSaaS - Test": "No instance"
+        "CertificateManagerSaaS - Test": "No instance",
+        "NextGenTrustSecurity - Test": "No instance"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
