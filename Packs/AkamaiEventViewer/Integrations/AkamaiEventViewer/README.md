@@ -1,8 +1,6 @@
 Use the Akamai Event Viewer integration to collect Control Center portal-visible events (such as configuration changes, login attempts, alert activity, and log deliveries) stored in the Akamai Event Logger system.
 This integration uses version 1 of the Akamai Event Viewer API. For more information, see the [Akamai Event Viewer API documentation](https://techdocs.akamai.com/event-viewer/reference/api-get-started).
 
-This is the default integration for this content pack when configured by the Data Onboarder in Cortex XSIAM.
-
 ## Prerequisites
 
 Create Akamai EdgeGrid API credentials:
