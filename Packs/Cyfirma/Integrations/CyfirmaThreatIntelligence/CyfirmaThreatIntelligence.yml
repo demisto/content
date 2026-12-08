@@ -79,7 +79,7 @@ configuration:
   required: false
   type: 15
   section: Collect
-- name: feedExpirationPolicy 
+- name: feedExpirationPolicy
   display: Feeds Expiration Policy
   type: 17
   section: Collect

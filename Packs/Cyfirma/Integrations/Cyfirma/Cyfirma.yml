@@ -180,10 +180,10 @@ script:
       description: The take-down sub-category.
       type: String
     - contextPath: Cyfirma.TakeDownList.created_date
-      description: The date the ticket was created (e.g. ISO 8601, e.g. 2024-01-15T12:34:56Z).
+      description: The date the ticket was created (ISO 8601, e.g. 2024-01-15T12:34:56Z).
       type: String
     - contextPath: Cyfirma.TakeDownList.modified_date
-      description: The date the ticket was last modified (e.g. ISO 8601, e.g. 2024-01-15T12:34:56Z).
+      description: The date the ticket was last modified (ISO 8601, e.g. 2024-01-15T12:34:56Z).
       type: String
     - contextPath: Cyfirma.TakeDownList.status
       description: The current status of the ticket.
