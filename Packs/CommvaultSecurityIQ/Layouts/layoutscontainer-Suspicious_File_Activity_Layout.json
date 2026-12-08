@@ -564,6 +564,15 @@
 								"index": 7,
 								"sectionItemType": "field",
 								"startCol": 0
+							},
+							{
+								"endCol": 2,
+								"fieldId": "commvaultanomalytype",
+								"height": 22,
+								"id": "commvault-anomaly-type-layout",
+								"index": 8,
+								"sectionItemType": "field",
+								"startCol": 0
 							}
 						],
 						"maxW": 3,

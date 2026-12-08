@@ -83,36 +83,23 @@ class CommvaultClientMock(Client):
             return {"subClientProperties": [{"content": [{"path": "C:\\Folder"}]}]}
         elif endpoint == "/recoverygroup":
             return {"recoveryGroup": {"id": "recid"}}
-        elif endpoint.startswith("/events"):
+        elif endpoint.startswith("/Client/Anomaly"):
             return {
-                "commservEvents": [
+                "anomalyClients": [
                     {
-                        "severity": 6,
-                        "eventCode": "234881361",
-                        "jobId": 185314,
-                        "acknowledge": 0,
-                        "eventCodeString": "14:337",
-                        "subsystem": "CvStatAnalysis",
-                        "description": (
-                            "<html>Detected file type classification anomaly in job [185314]"
-                            " for client [dihyperv]. Number of files affected [145]."
-                            "'Please click  <a hre"
-                            'f="http://someaddress.commvault.com:80/commandcenter/#/'  # disable-secrets-detection
-                            'fileAnomaly/5185?anomalyTypes=mime"> here</a> for more'
-                            ' details.<span style="display: none">AnomalyType:[2];ClientName:[dihyperv];BackupSetName:'
-                            "[defaultBackupSet];SubclientName:[AnomalySubclient];"
-                            "SuspiciousFileCount:[145];ModifiedFileCount:[0];RenamedFileCount:[0];CreatedFileCount:[0];"
-                            "DeletedFileCount:[0];ApplicationType:[33];"
-                            "BackupSetId:[0];SubclientId:[0];JobId:[185314]</span></html>"
-                        ),
-                        "id": 5196568,
-                        "timeSource": 1690284138,
-                        "type": 0,
-                        "clientEntity": {
+                        "client": {
                             "clientId": 5185,
                             "clientName": "dihyperv",
                             "displayName": "dihyperv",
                         },
+                        "refTime": 1690284138,
+                        "deleteCount": 0,
+                        "createCount": 145,
+                        "modCount": 0,
+                        "renameCount": 0,
+                        "location": "C:\\Folder",
+                        "anomalyType": 2,
+                        "jobId": 185314,
                     }
                 ]
             }
@@ -283,7 +270,7 @@ def test_fetch_incidents():
     )
     _, resp = fetch_incidents(client, {}, "2 Days")
     _, resp = fetch_incidents(client, {"last_fetch": 0}, "2 Days")
-    assert resp[0]["affected_files_count"] == "145"  # type: ignore
+    assert str(resp[0]["affected_files_count"]) == "145"  # type: ignore
 
 
 def test_get_backup_anomaly():
@@ -294,6 +281,9 @@ def test_get_backup_anomaly():
     assert resp0 == "Undefined"
     assert resp1 == "File Activity"
     assert resp2 == "File Type"
+    assert get_backup_anomaly(4096) == "Anomaly Type 4096"
+    assert get_backup_anomaly(8192) == "Anomaly Type 8192"
+    assert get_backup_anomaly(12288) == "Anomaly Type 12288"
 
 
 def test_if_zero_set_none():

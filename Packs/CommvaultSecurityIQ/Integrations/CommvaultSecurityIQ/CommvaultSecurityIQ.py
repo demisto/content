@@ -195,9 +195,8 @@ def handle_post_helper(client, incident, request):
             "host_name": hostname,
         }
         inc = client.get_incident_details(incident.get("Description"))  # type: ignore
-        if inc.get(Constants.anomaly_sub_type, "Undefined") != "File Type":  # type: ignore
-            return {}
-        incident_body.update(inc)  # type: ignore
+        if inc:
+            incident_body.update(inc)
         return incident_body
     except Exception as err:
         logging.error(f"could not print REQUEST: {err}")
@@ -214,7 +213,9 @@ def get_backup_anomaly(anomaly_id: int) -> str:
         2: "File Type",
         3: "Threat Analysis",
     }
-    return anomaly_dict.get(anomaly_id, "Undefined")
+    if anomaly_id in anomaly_dict:
+        return anomaly_dict[anomaly_id]
+    return f"Anomaly Type {anomaly_id}"
 
 
 def parse_no_length_limit(data: bytes) -> syslogmp.parser.Message:
@@ -634,8 +635,7 @@ class Client(BaseClient):
                 "type": incident_type,
                 "details": "\n".join([f"{k}: {v}" for k, v in message_.items() if v]),
             }
-            if message_.get(Constants.anomaly_sub_type, "Undefined") == "File Type":
-                incidents.append(incident)
+            incidents.append(incident)
         if is_fetch:
             demisto.incidents(incidents)
             # self.define_indicator(extracted_message.get("originating_client"))
@@ -645,7 +645,7 @@ class Client(BaseClient):
 
     def get_events_list(self, last_run, first_fetch_time, max_fetch) -> Optional[Any]:
         """
-        Function to get events
+        Function to get anomalies
         """
         current_date = datetime.utcnow()
         epoch = datetime(1970, 1, 1)
@@ -654,15 +654,16 @@ class Client(BaseClient):
         if fromtime is None:
             fromtime = str(dateparser.parse(first_fetch_time))
             fromtime = int(time.mktime(datetime.fromisoformat(fromtime).timetuple()))
-        ustring = "/events?level=10&showInfo=false&showMinor=false&showMajor=true&showCritical=false&showAnomalous=true"
-        event_endpoint = f"{ustring}&fromTime={fromtime}&toTime={seconds_since_epoch}"  # disable-secrets-detection
+        anomaly_endpoint = f"/Client/Anomaly?fromTime={fromtime}&toTime={seconds_since_epoch}"  # disable-secrets-detection
         headers = self.headers
         if max_fetch is None:
             max_fetch = 50
         headers["pagingInfo"] = f"0,{max_fetch}"
-        resp = self.http_request("GET", event_endpoint, None, headers=headers)
-        if resp and resp.get("commservEvents"):
-            return resp.get("commservEvents")
+        resp = self.http_request("GET", anomaly_endpoint, None, headers=headers)
+        if resp and isinstance(resp, dict):
+            anomalies = resp.get("anomalyClients")
+            if isinstance(anomalies, list):
+                return anomalies
         return None
 
     def get_subclient_content_list(self, subclient_id: Union[int, str]) -> dict:
@@ -684,6 +685,8 @@ class Client(BaseClient):
             severity = Constants.severity_high
         elif anomaly_sub_type == "File Activity":
             severity = Constants.severity_info
+        elif anomaly_sub_type.startswith("Anomaly Type"):
+            severity = Constants.severity_high
         return severity
 
     def fetch_file_details(self, job_id: Union[int, str] | None, subclient_id: Union[int, str]) -> tuple[list, list]:
@@ -691,7 +694,7 @@ class Client(BaseClient):
         Function to fetch the scanned folders list during the backup job
         """
         folders_list = []
-        if job_id is None:
+        if job_id is None or subclient_id is None:
             return [], []
         files_list = self.get_files_list(job_id)
         folder_response = self.get_subclient_content_list(subclient_id)
@@ -756,10 +759,9 @@ class Client(BaseClient):
                 ),
             }
 
-            inc = self.get_incident_details(message)  # type: ignore
-            if inc.get(Constants.anomaly_sub_type, "Undefined") != "File Type":  # type: ignore
-                return None
-            incident.update(inc)  # type: ignore
+            inc = self.get_incident_details(message)
+            if inc:
+                incident.update(inc)
             return incident
         except syslogmp.parser.MessageFormatError as error:
             demisto.debug(f"Could not parse the log message, got MessageFormatError. Error was: {error}")
@@ -769,19 +771,26 @@ class Client(BaseClient):
         """
         Function to get incident  details from the alert description
         """
+        if not message:
+            return None
         anomaly_sub_type = extract_from_regex(
             message,
-            "0",
+            None,
             rf"{field_mapper(Constants.anomaly_sub_type)}:\[(.*?)\]",
         )
-        if anomaly_sub_type is None or anomaly_sub_type == "0":
+        if anomaly_sub_type is None:
             return None
-        anomaly_sub_type = get_backup_anomaly(int(anomaly_sub_type))
+        try:
+            anomaly_sub_type = get_backup_anomaly(int(anomaly_sub_type))
+        except (TypeError, ValueError):
+            return None
         job_id = extract_from_regex(
             message,
-            "0",
+            None,
             rf"{field_mapper(Constants.job_id)} \[(.*?)\]",
         )
+        if job_id is None:
+            return None
 
         description = format_alert_description(message)
 
@@ -789,9 +798,16 @@ class Client(BaseClient):
         if job_details is None:
             demisto.info(f"Invalid job [{job_id}]")
             return None
-        job_start_time = int(job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("jobStartTime"))
-        job_end_time = int(job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("jobEndTime"))
-        subclient_id = job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("subclient", {}).get("subclientId")
+        job_summary = job_details.get("jobs", [{}])[0].get("jobSummary", {})
+        job_start_time_raw = job_summary.get("jobStartTime")
+        job_end_time_raw = job_summary.get("jobEndTime")
+        subclient_id = job_summary.get("subclient", {}).get("subclientId")
+        try:
+            job_start_time = int(job_start_time_raw) if job_start_time_raw is not None else 0
+            job_end_time = int(job_end_time_raw) if job_end_time_raw is not None else 0
+        except (TypeError, ValueError):
+            job_start_time = 0
+            job_end_time = 0
         files_list, scanned_folder_list = self.fetch_file_details(job_id, subclient_id)
         details = {
             "subclient_id": subclient_id,
@@ -1307,8 +1323,7 @@ class Client(BaseClient):
 
 def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[list, None]]:
     max_fetch = demisto.params().get("max_fetch")
-
-    events = client.get_events_list(None if (last_run is None) else last_run, first_fetch_time, max_fetch)
+    anomalies = client.get_events_list(None if (last_run is None) else last_run, first_fetch_time, max_fetch)
 
     current_date = datetime.utcnow()
     epoch = datetime(1970, 1, 1)
@@ -1316,42 +1331,53 @@ def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[lis
     seconds_since_epoch = int((current_date - epoch).total_seconds())
     out = []
 
-    if events is None:
-        demisto.info("There are no events")
+    if anomalies is None:
+        demisto.info("There are no anomalies")
         return {"lastRun": str(seconds_since_epoch)}, None
     domain = client.get_host()
 
-    events = sorted(events, key=lambda d: d.get("timeSource"))
-
     lasttimestamp = None
 
-    for event in events:
-        if event.get("eventCodeString") == "14:337":
-            lasttimestamp = {"lastRun": str(int(event.get("timeSource")) + 1)}
-            event_id = event[field_mapper(Constants.event_id, Constants.source_fetch_incidents)]
-            event_time = event[field_mapper(Constants.event_time, Constants.source_fetch_incidents)]
-            incident = {
-                "facility": Constants.facility,
-                "msg": None,
-                "msg_id": None,
-                "process_id": None,
-                "sd": {},
-                "host_name": domain,
-                "timestamp": datetime.fromtimestamp(seconds_since_epoch).strftime("%Y-%m-%d %H:%M:%S"),
-                "occurred": None,
-                "event_id": event_id,
-                "event_time": datetime.fromtimestamp(event_time).strftime("%Y-%m-%d %H:%M:%S"),
-                "originating_program": event[
-                    field_mapper(
-                        Constants.originating_program,
-                        Constants.source_fetch_incidents,
-                    )
-                ],
-            }
-            det = client.get_incident_details(event[Constants.description])
-            if det.get(Constants.anomaly_sub_type, "Undefined") == "File Type":  # type: ignore
-                incident.update(det)  # type: ignore
-                out.append(incident)
+    for anomaly in sorted(anomalies, key=lambda item: item.get("refTime") or 0):
+        if not isinstance(anomaly, dict):
+            continue
+        client_info = anomaly.get("client") or {}
+        anomaly_type_id = anomaly.get("anomalyType")
+        try:
+            anomaly_sub_type = get_backup_anomaly(int(anomaly_type_id)) if anomaly_type_id is not None else "Undefined"
+        except (TypeError, ValueError):
+            anomaly_sub_type = "Undefined"
+        ref_time_raw = anomaly.get("refTime")
+        try:
+            event_time = int(ref_time_raw) if ref_time_raw is not None else seconds_since_epoch
+        except (TypeError, ValueError):
+            event_time = seconds_since_epoch
+        lasttimestamp = {"lastRun": str(event_time + 1)}
+        incident = {
+            "facility": Constants.facility,
+            "msg": None,
+            "msg_id": None,
+            "process_id": None,
+            "sd": {},
+            "host_name": client_info.get("displayName") or client_info.get("clientName") or domain,
+            "timestamp": datetime.fromtimestamp(seconds_since_epoch).strftime("%Y-%m-%d %H:%M:%S"),
+            "occurred": None,
+            "event_id": anomaly.get("jobId") or anomaly.get("anomalyId"),
+            "event_time": datetime.fromtimestamp(event_time).strftime("%Y-%m-%d %H:%M:%S"),
+            "originating_program": "CvStatAnalysis",
+            "anomaly_type": str(anomaly_type_id) if anomaly_type_id is not None else "",
+            "anomaly_sub_type": anomaly_sub_type,
+            "severity": client.define_severity(anomaly_sub_type),
+            "originating_client": client_info.get("clientName") or client_info.get("displayName"),
+            "affected_files_count": anomaly.get("anomalyCount") or anomaly.get("createCount"),
+            "job_id": anomaly.get("jobId"),
+            "modified_files_count": anomaly.get("modCount"),
+            "deleted_files_count": anomaly.get("deleteCount"),
+            "renamed_files_count": anomaly.get("renameCount"),
+            "created_files_count": anomaly.get("createCount"),
+            "scanned_folder_list": ([anomaly.get("location")] if anomaly.get("location") else []),
+        }
+        out.append(incident)
     if lasttimestamp is None:
         lasttimestamp = {"lastRun": str(seconds_since_epoch)}
     return lasttimestamp, out
