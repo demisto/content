@@ -1,56 +1,70 @@
 {
     "proofpoint_isolation_raw": {
+        "dataset_description": "Browser and email isolation events from Proofpoint Isolation recording user web activity and file downloads.",
         "userId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the user who browsed the site."
         },
         "userName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user who browsed the site."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address the user visited."
         },
         "region": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic region of the user."
         },
         "zone": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic area within the region of the user."
         },
         "disposition": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The final action applied to the web request."
         },
         "classification": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the visited site."
         },
         "fileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the downloaded file."
         },
         "parentPageURL": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address of the page that linked to the request."
         },
         "isiFrame": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the request was made inside an embedded frame."
         },
         "fileSize": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the downloaded file in bytes."
         },
         "fileMimeType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MIME type of the downloaded file."
         },
         "categories": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL categories of the visited site."
         }
     }
-  }
+}

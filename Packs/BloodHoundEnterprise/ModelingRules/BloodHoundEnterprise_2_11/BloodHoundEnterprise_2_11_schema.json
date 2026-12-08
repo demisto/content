@@ -1,32 +1,40 @@
 {
-    "bloodhound_enterprise_raw": {
-      "source_ip_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "actor_id": {
-        "type": "string",
-        "is_array": false
-      },
-      "actor_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "actor_email": {
-        "type": "string",
-        "is_array": false
-      },
-      "fields": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "status": {
-        "type": "string",
-        "is_array": false
-      }
+  "bloodhound_enterprise_raw": {
+    "dataset_description": "BloodHound Enterprise audit log records of user actions in the platform.",
+    "source_ip_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the action was requested from."
+    },
+    "actor_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the user who performed the action."
+    },
+    "actor_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user who performed the action."
+    },
+    "actor_email": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the user who performed the action."
+    },
+    "fields": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Additional details of the audited action as JSON."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the audited action."
+    },
+    "status": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The status of the audited action."
     }
   }
+}

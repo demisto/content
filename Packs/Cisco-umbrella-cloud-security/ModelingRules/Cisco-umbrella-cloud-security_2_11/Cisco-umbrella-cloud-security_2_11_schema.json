@@ -1,12 +1,15 @@
 {
-    "cisco_umbrella_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      },
-        "_log_source_file_path": {
-        "type": "string",
-        "is_array": false
-        }
+  "cisco_umbrella_raw": {
+    "dataset_description": "Cisco Umbrella DNS, proxy, and firewall activity records for cloud security.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
+    "_log_source_file_path": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Text data."
     }
   }
+}

@@ -1,8 +1,10 @@
 {
-    "cisco_asr_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "cisco_asr_raw": {
+    "dataset_description": "Cisco Aggregation Services Router system and routing event records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

@@ -126,219 +126,274 @@
         }
     },
     "msft_azure_ad_raw": {
+        "dataset_description": "Sign-in logs from Microsoft Entra ID recording user and app authentication attempts and their outcomes.",
         "appDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the app signed in to."
         },
         "appliedConditionalAccessPolicies": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The conditional access policies evaluated for the sign-in."
         },
         "authenticationDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of each authentication step."
         },
         "authenticationMethodsUsed": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MFA methods used in the sign-in."
         },
         "authenticationProcessingDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra processing details of the sign-in."
         },
         "authenticationProtocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The protocol used for the sign-in."
         },
         "authenticationRequirement": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The level of authentication required for the sign-in."
         },
         "autonomousSystemNumber": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ASN of the sign-in IP address."
         },
         "clientAppUsed": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client app type used to sign in."
         },
         "clientCredentialType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The credential type a service principal used to sign in."
         },
         "conditionalAccessStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of conditional access for the sign-in."
         },
         "correlationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that links related sign-in activities."
         },
         "deviceDetail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the device used to sign in."
         },
         "homeTenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tenant ID of the user's home tenant."
         },
         "homeTenantName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user's home tenant."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the sign-in record."
         },
         "ipAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the sign-in came from."
         },
         "ipAddressFromResourceProvider": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address seen by the resource provider."
         },
-        "isInteractive":{
+        "isInteractive": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the sign-in was interactive."
         },
         "location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The city and country the sign-in came from."
         },
         "networkLocationDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The named network locations of the sign-in."
         },
         "operatingSystem": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the sign-in device."
         },
         "originalRequestId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the first request in the sign-in sequence."
         },
         "ProcessingTimeInMilliseconds": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time taken to process the sign-in in milliseconds."
         },
         "resourceDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the resource signed in to."
         },
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the resource signed in to."
         },
         "resourceTenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tenant ID of the resource signed in to."
         },
         "riskDetail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason behind the risk state of the sign-in."
         },
         "riskEventTypes_v2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The types of risk detected for the sign-in."
         },
         "riskLevelAggregated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The overall risk level of the sign-in."
         },
         "riskLevelDuringSignIn": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk level computed at sign-in time."
         },
         "riskState": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk state of the user at sign-in."
         },
         "servicePrincipalName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the service principal that signed in."
         },
         "signInEventTypes": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kinds of sign-in the record covers."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sign-in status with error code and reason."
         },
         "tokenIssuerType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of identity provider that issued the token."
         },
         "userAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent string of the sign-in client."
         },
         "userDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the signed-in user."
         },
         "userId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object ID of the signed-in user."
         },
         "userPrincipalName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The UPN of the signed-in user."
         },
         "userType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the user is a member or a guest."
         }
     },
     "msft_azure_ad_audit_raw": {
+        "dataset_description": "Raw logs ingested from msft azure ad audit.",
         "activityDisplayName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the audited activity."
         },
         "additionalDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra key-value details of the activity."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the audited activity."
         },
         "correlationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that links related activities."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit record."
         },
         "initiatedBy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or app that started the activity."
         },
         "loggedByService": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The service that logged the activity."
         },
         "operationType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of operation that was performed."
         },
         "parsed_fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The fields parsed out of the audit record."
         },
         "result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the audited activity."
         },
         "resultReason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason for the activity result."
         },
         "targetResources": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resources changed by the activity."
         }
     }
 }

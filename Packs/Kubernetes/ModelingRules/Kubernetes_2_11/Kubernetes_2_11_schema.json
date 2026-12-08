@@ -1,8 +1,10 @@
 {
-    "kubernetes_kubernetes_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "kubernetes_kubernetes_raw": {
+    "dataset_description": "Audit events from Kubernetes clusters recording requests made to the control plane.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
-  }    
+  }
+}

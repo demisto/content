@@ -1,36 +1,45 @@
 {
   "dropbox_dropbox_raw": {
+    "dataset_description": "Dropbox team activity events of member, sharing, and policy changes.",
     "actor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user or app that performed the action."
     },
     "assets": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The files or folders affected by the action."
     },
     "context": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The team or member context of the action."
     },
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type-specific details of the event."
     },
     "event_category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the team event."
     },
     "event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type and description of the team event."
     },
     "origin": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The location and access method the action came from."
     },
     "timestamp": {
       "type": "datetime",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the action occurred."
     }
   }
 }

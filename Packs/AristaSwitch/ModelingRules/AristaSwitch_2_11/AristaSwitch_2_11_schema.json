@@ -1,8 +1,10 @@
 {
-    "arista_switch_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "arista_switch_raw": {
+    "dataset_description": "Arista EOS is the network operating system that runs Arista data center and campus switches.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

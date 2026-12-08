@@ -1,8 +1,10 @@
 {
     "okta_oag_raw": {
+        "dataset_description": "Access events from Okta Access Gateway recording requests to protected on-premises web applications.",
         "_raw_log": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
+        }
     }
-  }
 }

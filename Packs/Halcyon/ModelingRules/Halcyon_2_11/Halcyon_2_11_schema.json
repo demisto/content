@@ -1,56 +1,70 @@
 {
     "halcyon_halcyon_raw": {
+        "dataset_description": "Halcyon anti-ransomware alerts and endpoint activity events.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log message of the event."
         },
         "kind": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Halcyon event."
         },
         "asset": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The endpoint asset the event relates to."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action Halcyon took on the activity."
         },
         "summary": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The summary details of the event."
         },
         "tenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Halcyon tenant."
         },
         "alertType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of threat the alert reports."
         },
         "triageStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The triage state of the alert."
         },
         "primaryProcess": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The main process involved in the event."
         },
         "badPath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file path of the malicious executable."
         },
         "bytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes transferred."
         },
         "guid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The globally unique ID of the event."
         }
     }
 }

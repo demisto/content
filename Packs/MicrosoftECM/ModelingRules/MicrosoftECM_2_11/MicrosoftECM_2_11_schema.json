@@ -1,12 +1,15 @@
 {
   "msft_ecm_raw": {
+    "dataset_description": "Status and audit events from Microsoft Endpoint Configuration Manager (SCCM).",
     "_raw_log": {
-        "type": "string",
-        "is_array": false
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
-      "_log_source_file_name": {
-          "type": "string",
-          "is_array": false
-      }
+    "_log_source_file_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Text data."
+    }
   }
 }

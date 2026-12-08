@@ -1,32 +1,40 @@
 {
-    "aws_waf_raw": {
-      "httpRequest": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "httpsourceid": {
-        "type": "string",
-        "is_array": false
-      },
-      "httpsourcename": {
-        "type": "string",
-        "is_array": false
-      },
-      "terminatingruleid": {
-        "type": "string",
-        "is_array": false
-      },
-      "parameters": {
-        "type": "string",
-        "is_array": false
-      },
-      "timestamp": {
-        "type": "string",
-        "is_array": false
-      }              
+  "aws_waf_raw": {
+    "dataset_description": "AWS WAF is a web application firewall that protects web applications from common web exploits and bots.",
+    "httpRequest": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The metadata about the web request."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The terminating action that AWS WAF applied to the request."
+    },
+    "httpsourceid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the AWS resource associated with the request."
+    },
+    "httpsourcename": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The AWS service that is the source of the request."
+    },
+    "terminatingruleid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the rule that terminated the request."
+    },
+    "parameters": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The request parameters of the web request."
+    },
+    "timestamp": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time AWS WAF received the request, in epoch milliseconds."
     }
   }
+}

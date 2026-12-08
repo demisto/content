@@ -1,100 +1,125 @@
 {
-    "extrahop_revealx_raw": {
-      "id": {
-        "type": "int",
-        "is_array": false
-      },
-      "end_time": {
-        "type": "int",
-        "is_array": false
-      },
-      "mod_time": {
-        "type": "int",
-        "is_array": false
-      },
-      "risk_score": {
-        "type": "int",
-        "is_array": false
-      },
-      "start_time": {
-        "type": "int",
-        "is_array": false
-      },
-      "create_time": {
-        "type": "int",
-        "is_array": false
-      },
-      "recommended": {
-        "type": "string",
-        "is_array": false
-      },
-      "update_time": {
-        "type": "int",
-        "is_array": false
-      },
-      "appliance_id": {
-        "type": "int",
-        "is_array": false
-      },
-      "is_user_created": {
-        "type": "string",
-        "is_array": false
-      },
-      "url": {
-        "type": "string",
-        "is_array": false
-      },
-      "type": {
-        "type": "string",
-        "is_array": false
-      },
-      "title": {
-        "type": "string",
-        "is_array": false
-      },
-      "status": {
-        "type": "string",
-        "is_array": false
-      },
-      "assignee": {
-        "type": "string",
-        "is_array": false
-      },
-      "ticket_id": {
-        "type": "string",
-        "is_array": false
-      },
-      "categories": {
-        "type": "string",
-        "is_array": false
-      },
-      "properties": {
-        "type": "string",
-        "is_array": false
-      },
-      "resolution": {
-        "type": "string",
-        "is_array": false
-      },
-      "description": {
-        "type": "string",
-        "is_array": false
-      },
-      "participants": {
-        "type": "string",
-        "is_array": false
-      },
-      "mitre_tactics": {
-        "type": "string",
-        "is_array": false
-      },
-      "mitre_techniques": {
-        "type": "string",
-        "is_array": false
-      },
-      "recommended_factors": {
-        "type": "string",
-        "is_array": false
-      }
+  "extrahop_revealx_raw": {
+    "dataset_description": "ExtraHop RevealX network detection and response detections of threats and performance issues.",
+    "id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The unique ID of the detection."
+    },
+    "end_time": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the detection ended in epoch milliseconds."
+    },
+    "mod_time": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the detection was last modified in epoch milliseconds."
+    },
+    "risk_score": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The risk score of the detection."
+    },
+    "start_time": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the detection started in epoch milliseconds."
+    },
+    "create_time": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the detection was created in epoch milliseconds."
+    },
+    "recommended": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the detection is recommended for triage."
+    },
+    "update_time": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the detection was last updated in epoch milliseconds."
+    },
+    "appliance_id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The ID of the appliance that raised the detection."
+    },
+    "is_user_created": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the detection was created by a user."
+    },
+    "url": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL of the detection in the ExtraHop console."
+    },
+    "type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the ExtraHop record."
+    },
+    "title": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The title of the detection."
+    },
+    "status": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The current status of the detection."
+    },
+    "assignee": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user assigned to the detection."
+    },
+    "ticket_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the ticket tied to the detection."
+    },
+    "categories": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The categories of the detection."
+    },
+    "properties": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Additional properties of the detection."
+    },
+    "resolution": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The resolution of the detection."
+    },
+    "description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The description of the detection."
+    },
+    "participants": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The offenders and victims involved in the detection."
+    },
+    "mitre_tactics": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MITRE ATT&CK tactics of the detection."
+    },
+    "mitre_techniques": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MITRE ATT&CK techniques of the detection."
+    },
+    "recommended_factors": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The factors behind the triage recommendation."
     }
   }
+}

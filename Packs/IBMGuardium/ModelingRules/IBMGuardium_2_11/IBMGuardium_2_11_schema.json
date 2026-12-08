@@ -1,127 +1,158 @@
 {
     "ibm_guardium_raw": {
+        "dataset_description": "IBM Guardium database activity monitoring policy violation records.",
         "cat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the policy violation."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
         },
         "cs1label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the severity value held in cs1."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs2Label."
         },
         "cs2label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the server type value held in cs2."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the database server."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SQL statement that triggered the violation."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the database client."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request type of the database activity."
         },
         "dpt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the database server."
         },
         "spt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port of the database client."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination database user name."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source application user name."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network protocol of the database connection."
         },
         "sproc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source program that accessed the database."
         },
         "app": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The database protocol of the connection."
         },
         "rt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the violation was received in epoch milliseconds."
         }
     },
-    
     "ibm_guardium_dsc_raw": {
+        "dataset_description": "IBM Guardium Data Security Center audit trail records of database and data activity.",
         "Context": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The context of the audited activity."
         },
         "Activity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The activity performed on the data asset."
         },
         "Action_taken": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken by the user."
         },
         "Performed_by": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the activity."
         },
         "Audit_trail_ID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the audit trail entry."
         },
         "Context_description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the activity context."
         },
         "DB_user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The database account used for the session."
         },
         "Client_IP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the database client."
         },
         "Server_IP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the database server."
         },
         "Database_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the database accessed."
         },
         "Source_application": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application used to access the database."
         }
     }
 }

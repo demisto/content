@@ -1,340 +1,425 @@
 {
     "msft_azure_waf_raw": {
+        "dataset_description": "Azure Web Application Firewall and Front Door access and firewall log records for web applications.",
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure resource type of the record."
         },
         "transactionid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the request transaction."
         },
         "clientip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that sent the request."
         },
         "instanceid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Application Gateway instance that handled the request."
         },
         "requesturi": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI of the client request."
         },
         "upstreamsourceport": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port used for the connection to the backend."
         },
         "errorinfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason for the error of the request."
         },
         "rulename": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the routing or firewall rule applied to the request."
         },
         "serverrouted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The backend server the request was routed to."
         },
         "originalhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original host header of the client request."
         },
         "host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host header of the request."
         },
         "httpmethod": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
         },
         "httpstatus": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code returned to the client."
         },
         "originalrequesturiwithargs": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original request URI with its query arguments."
         },
         "receivedbytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the request received from the client in bytes."
         },
         "sentbytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the response sent to the client in bytes."
         },
         "sslcipher": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS cipher suite negotiated for the connection."
         },
         "sslprotocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS protocol version negotiated for the connection."
         },
         "wafmode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The WAF policy mode in effect when the request was evaluated."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the WAF took on the request."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message describing the firewall or access event."
         },
         "detaileddata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The specific data in the request that matched the rule."
         },
         "detailedmessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed message describing the rule match."
         },
         "filedetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The configuration file and line of the matched rule."
         },
         "hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name or IP address of the protected application."
         },
         "ruleid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the WAF rule that matched the request."
         },
         "ruleGroup_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The rule group of the WAF rule that matched the request."
         },
         "rulesettype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the WAF rule set."
         },
         "rulesetversion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the WAF rule set."
         },
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure resource ID of the gateway or Front Door."
         },
         "tenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tenant ID of the subscription."
         },
         "operationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the logged operation."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The diagnostic log category of the record."
         },
         "resultType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result type of the operation."
         },
         "resultSignature": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result signature or status code of the operation."
         },
         "resultDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The textual description of the operation result."
         },
         "durationMs": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The duration of the operation in milliseconds."
         },
         "callerIpAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the caller of the operation."
         },
         "correlationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that correlates related events of the request."
         },
         "SubscriptionId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure subscription ID of the resource."
         },
         "identity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity of the caller of the operation."
         },
         "level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the log entry."
         },
         "location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure region of the resource."
         },
         "Tenant": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the tenant the record belongs to."
         },
         "properties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The JSON properties object with event-specific details."
         },
         "TimeGenerated": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the record was generated."
         },
         "Resource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Azure resource that emitted the record."
         },
         "ResourceGroup": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource group of the Azure resource."
         },
         "ResourceType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the Azure resource that emitted the record."
         },
         "clientIP_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that sent the request."
         },
         "clientPort_d": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client source port of the request as a number."
         },
         "clientPort_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client source port of the request as text."
         },
         "socketIP_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the socket connection to the edge."
         },
         "requestUri_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full URI of the client request."
         },
         "trackingReference_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique Front Door reference of the request."
         },
         "errorInfo_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error information of the request when processing failed."
         },
         "originIp_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the origin that served the request."
         },
         "endpoint_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Front Door endpoint host that received the request."
         },
         "originName_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the origin that served the request."
         },
         "originUrl_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full URL of the origin the request was sent to."
         },
         "domain_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain name of the request."
         },
         "sni_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS server name indication of the request."
         },
         "httpStatusDetails_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed status of the HTTP response."
         },
         "httpStatusCode_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code of the response as text."
         },
         "httpStatusCode_d": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code of the response as a number."
         },
         "requestProtocol_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The protocol of the client request."
         },
         "requestBytes_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the client request in bytes."
         },
         "responseBytes_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the response sent to the client in bytes."
         },
         "securityCipher_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS cipher negotiated for the request."
         },
         "referer_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP referrer of the request."
         },
         "httpMethod_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the client request."
         },
         "timeTaken_d": {
             "type": "float",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time taken to serve the request in seconds as a number."
         },
         "timeTaken_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time taken to serve the request in seconds as text."
         },
         "TimeTaken": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The total time taken to process the request."
         },
         "userAgent_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the client that sent the request."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent reported by the client."
         },
         "clientCountry_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The country of the client that sent the request."
         },
         "securityProtocol_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS protocol version used by the client."
         },
         "originCryptProtocol_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS protocol used for the connection to the origin."
         },
         "routingRuleName_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Front Door route that matched the request."
         },
         "action_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken on the request by the WAF."
         },
         "host_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host header of the client request."
         },
         "ruleName_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the WAF rule that matched the request."
         },
         "details_data_s": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request data that matched the WAF rule."
         }
     }
 }

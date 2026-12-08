@@ -1,36 +1,45 @@
 {
     "prisma_cloud_raw": {
+        "dataset_description": "Policy violation alerts from Prisma Cloud recording misconfigurations and risks on cloud resources.",
         "alertAdditionalInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra details attached to the alert."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the alert."
         },
         "policy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The policy that raised the alert."
         },
         "policyId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the policy that raised the alert."
         },
         "reason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason the alert was raised."
         },
         "resource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The cloud resource the alert is about."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current status of the alert."
         },
         "alertTime": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the alert was raised in epoch milliseconds."
         }
     }
 }

@@ -1,108 +1,135 @@
 {
   "sentinelone_xdr_raw": {
+    "dataset_description": "SentinelOne Singularity activities, threats, and alerts reported by endpoint agents.",
     "eventType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the SentinelOne record."
     },
     "agentDetectionInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Agent details captured at detection time."
     },
     "agentId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the SentinelOne agent on the host that initiated the activity."
     },
     "userId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user associated with the SentinelOne activity."
     },
     "indicators": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The list of threat indicators SentinelOne observed."
     },
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the SentinelOne activity, threat, or alert record."
     },
     "accountId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the SentinelOne account that owns the record."
     },
     "containerInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Container details for the affected process."
     },
     "accountName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the SentinelOne account that owns the record."
     },
     "threatId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the SentinelOne threat linked to the record."
     },
     "sourceProcessInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Details of the process that started the activity."
     },
     "agentUpdatedVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version the SentinelOne agent was updated to."
     },
     "primaryDescription": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The main human-readable summary of the SentinelOne activity."
     },
     "ruleInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Details of the detection rule that raised the alert."
     },
     "mitigationStatus": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The mitigation actions taken on the threat and their results."
     },
     "targetProcessInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Details of the process targeted by the activity."
     },
     "groupName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the SentinelOne group the agent belongs to."
     },
     "threatInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Threat details and analyst verdict."
     },
     "osFamily": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system family of the endpoint."
     },
     "alertInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Alert details and analyst verdict."
     },
     "agentRealtimeInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Live status details of the reporting agent."
     },
     "sourceParentProcessInfo": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Details of the parent of the process that started the activity."
     },
     "data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Activity-specific details reported by SentinelOne."
     },
     "activityType": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric code of the SentinelOne activity kind."
     },
     "activityUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the SentinelOne activity."
     },
     "description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The free-text description of the SentinelOne activity."
     }
   }
 }

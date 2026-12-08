@@ -1,284 +1,356 @@
 {
   "zscaler_nssweblog_raw": {
+    "dataset_description": "Zscaler NSS web proxy logs for HTTP and HTTPS traffic through Zscaler Internet Access.",
     "act": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the web proxy took on the request."
     },
     "app": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud application of the request."
     },
     "cat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category Zscaler assigned to the request."
     },
     "cefName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The human-readable name of the event."
     },
     "cefSeverity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity the product assigned to the event."
     },
     "cefVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the CEF format the event uses."
     },
     "cn1": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined number whose meaning is named by cn1Label."
     },
     "contenttype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The content type of the HTTP response."
     },
     "cs2": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
     },
     "cs3": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
     },
     "cs4": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs4Label."
     },
     "cs5": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs5Label."
     },
     "cs6": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs6Label."
     },
     "destCountry": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the destination server."
     },
     "destinationServiceName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the service running on the destination host."
     },
     "destinationTranslatedAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated IP address of the destination."
     },
     "devicehostname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the user device that made the request."
     },
     "dhost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the destination server."
     },
     "dpt": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination port of the connection."
     },
     "dst": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the destination server."
     },
     "externalId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the transaction in Zscaler."
     },
     "fileType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the file in the transaction."
     },
     "in": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes received by the source."
     },
     "outcome": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the web request."
     },
     "out": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes sent by the source."
     },
     "proto": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The protocol of the web traffic."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason the web event was generated."
     },
     "request": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL the request was made to."
     },
     "requestClientApplication": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user agent of the client that made the request."
     },
     "requestMethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
     },
     "sourceTranslatedAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated IP address of the source."
     },
     "spriv": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The privileges of the source user."
     },
     "src": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the source host."
     },
     "spt": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the connection."
     },
     "suser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the source account."
     },
     "ZscalerNSSWeblogURLClass": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Zscaler NSS web record."
     }
   },
   "zscaler_nssfwlog_raw": {
+    "dataset_description": "Zscaler NSS firewall logs for traffic through the Zscaler cloud firewall.",
     "act": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the firewall took on the traffic."
     },
     "cat": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category Zscaler assigned to the event."
     },
     "cefName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Zscaler NSS firewall record."
     },
     "cefSeverity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity the product assigned to the event."
     },
     "cefVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the CEF format the event uses."
     },
     "cn1": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined number whose meaning is named by cn1Label."
     },
     "cs2": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
     },
     "cs3": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
     },
     "cs5": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs5Label."
     },
     "cs6": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs6Label."
     },
     "destCountry": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The country of the destination host."
     },
     "destinationTranslatedAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated IP address of the destination."
     },
     "dpt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The destination port of the connection."
     },
     "dst": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the destination host."
     },
     "in": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes received by the source."
     },
     "out": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The number of bytes sent by the source."
     },
     "proto": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The transport protocol of the traffic."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason the firewall event was generated."
     },
     "sourceTranslatedAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The NAT-translated IP address of the source."
     },
     "spriv": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The privileges of the source user."
     },
     "spt": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source port of the connection."
     },
     "src": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the source host."
     },
     "suser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the source account."
     }
   },
   "zscaler_cloudnss_raw": {
+    "dataset_description": "Zscaler Cloud NSS web, firewall, and DNS logs from Zscaler Internet Access.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
     "sourcetype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Zscaler Cloud NSS record."
     },
     "src_ipv4": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IPv4 address of the source host."
     },
     "dest_ipv4": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IPv4 address of the destination host."
     },
     "src_ipv6": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IPv6 address of the source host."
     },
     "dest_ipv6": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IPv6 address of the destination host."
     },
     "proto": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The network protocol of the traffic."
     },
     "url_category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Zscaler category of the requested URL."
     },
     "os": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system of the user device."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who generated the traffic."
     }
   }
 }

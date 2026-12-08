@@ -1,28 +1,35 @@
 {
-    "github_github_audit_raw": {
-      "actor_location": {
-        "type": "string",
-        "is_array": false
-      },
-      "org": {
-        "type": "string",
-        "is_array": false
-      },
-      "repo": {
-        "type": "string",
-        "is_array": false
-      },
-      "created_at": {
-        "type": "int",
-        "is_array": false
-      },
-      "actor": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      }
+  "github_github_audit_raw": {
+    "dataset_description": "GitHub organization audit log records of repository, member, and settings activity.",
+    "actor_location": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The location of the actor who performed the action."
+    },
+    "org": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The organization the action was performed in."
+    },
+    "repo": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The repository the action was performed on."
+    },
+    "created_at": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the audit event was created."
+    },
+    "actor": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who performed the action."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the audited action."
     }
   }
+}

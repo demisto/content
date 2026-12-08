@@ -1,56 +1,70 @@
 {
-    "lancope_stealthwatch_raw": {
-      "src": {
-        "type": "string",
-        "is_array": false
-      },
-      "dst": {
-        "type": "string",
-        "is_array": false
-      },
-      "dstPort": {
-        "type": "string",
-        "is_array": false
-      },
-      "eventName": {
-        "type": "string",
-        "is_array": false
-      },
-      "msg": {
-        "type": "string",
-        "is_array": false
-      },
-      "fullmessage": {
-        "type": "string",
-        "is_array": false
-      },
-      "alarmID": {
-        "type": "string",
-        "is_array": false
-      },
-      "alarmSev": {
-        "type": "string",
-        "is_array": false
-      },
-      "sourceUser": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetUser": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetHostname": {
-        "type": "string",
-        "is_array": false
-      },
-      "domain": {
-        "type": "string",
-        "is_array": false
-      },
-      "proto": {
-        "type": "int",
-        "is_array": false
-      }
+  "lancope_stealthwatch_raw": {
+    "dataset_description": "Cisco Secure Network Analytics (Stealthwatch) security alarm records.",
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the alarm."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the alarm."
+    },
+    "dstPort": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination port of the alarm traffic."
+    },
+    "eventName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the alarm."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The short message describing the alarm."
+    },
+    "fullmessage": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The full message describing the alarm."
+    },
+    "alarmID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the alarm."
+    },
+    "alarmSev": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the alarm."
+    },
+    "sourceUser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name tied to the source host."
+    },
+    "targetUser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name tied to the target host."
+    },
+    "targetHostname": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the target host."
+    },
+    "domain": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain of the alarm."
+    },
+    "proto": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The IP protocol number of the alarm traffic."
     }
   }
+}

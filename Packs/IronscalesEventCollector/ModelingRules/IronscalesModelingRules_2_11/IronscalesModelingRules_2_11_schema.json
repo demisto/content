@@ -1,64 +1,80 @@
 {
     "ironscales_ironscales_raw": {
+        "dataset_description": "Email security incidents from IRONSCALES recording reported phishing emails, classifications, and remediation details.",
         "incident_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the IRONSCALES incident."
         },
         "classification": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The classification assigned to the incident."
         },
         "first_reported_date": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The date the incident was first reported by a user."
         },
         "sender_email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the message sender."
         },
         "themis_verdict": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The verdict of the Themis AI engine for the email."
         },
         "mail_server": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name and IP address of the mail server that delivered the email."
         },
         "reports": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of user reports submitted for the incident."
         },
         "links": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of links found in the email with their scan results."
         },
         "attachments": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of files attached to the email."
         },
         "name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the email recipient tied to the incident."
         },
         "email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the recipient tied to the incident."
         },
         "subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the reported email."
         },
         "headers": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email headers of the reported message."
         },
         "original_email_body": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The body text of the original reported email."
         },
         "mitigations": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of mitigation actions taken on the incident."
         }
     }
 }

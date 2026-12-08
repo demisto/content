@@ -1,32 +1,40 @@
 {
     "ibm_security_verify_raw": {
+        "dataset_description": "IBM Security Verify identity and access management audit events.",
         "data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the audit event."
         },
         "geoip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic location of the request IP address."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of IBM Security Verify event."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit event."
         },
         "tenantname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the IBM Security Verify tenant."
         },
         "servicename": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the service that produced the event."
         },
         "tenantid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the IBM Security Verify tenant."
         }
     }
 }

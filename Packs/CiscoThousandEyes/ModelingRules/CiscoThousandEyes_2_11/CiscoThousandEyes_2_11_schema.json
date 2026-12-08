@@ -1,60 +1,75 @@
 {
     "cisco_thousandeyes_raw": {
+        "dataset_description": "Cisco ThousandEyes network performance alerts and account audit events.",
         "SOURCE_LOG_TYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Cisco ThousandEyes record."
         },
         "accountGroupName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the account group the event belongs to."
         },
         "aid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the account group the event belongs to."
         },
         "alertRuleId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the alert rule that triggered the alert."
         },
         "alertSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level assigned to the triggered alert."
         },
         "alertState": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current state of the alert."
         },
         "alertType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of test or monitor that triggered the alert."
         },
         "duration": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The duration of the alert."
         },
         "event": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the audited event."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the alert or event."
         },
         "ipAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the audited action came from."
         },
         "resources": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resources affected by the audited event."
         },
         "uid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the user who performed the action."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the audited action."
         }
     }
 }

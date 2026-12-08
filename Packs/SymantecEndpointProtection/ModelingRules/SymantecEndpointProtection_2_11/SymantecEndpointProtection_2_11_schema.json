@@ -1,8 +1,10 @@
 {
-    "symantec_ep_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "symantec_ep_raw": {
+    "dataset_description": "Symantec Endpoint Protection Manager security and system events.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

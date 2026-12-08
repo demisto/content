@@ -1,9 +1,10 @@
-
 {
-    "hpe_switch_raw": {        
+    "hpe_switch_raw": {
+        "dataset_description": "HPE switch system, interface, and security event records.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

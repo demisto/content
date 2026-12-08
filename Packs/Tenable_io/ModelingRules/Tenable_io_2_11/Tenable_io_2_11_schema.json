@@ -1,46 +1,58 @@
 {
     "tenable_io_raw": {
+        "dataset_description": "Tenable Vulnerability Management audit log events for account and user actions.",
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the action."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the audited action."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object the action was performed on."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Tenable audit event."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the action that was performed."
         },
         "fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Extra key-value details of the request."
         }
     },
     "tenable_io_vulnerabilities_raw": {
+        "dataset_description": "Tenable Vulnerability Management findings for scanned assets.",
         "asset": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The asset the vulnerability was found on."
         },
         "plugin": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the Tenable plugin that found the vulnerability."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the vulnerability from its CVSS base score."
         },
         "output": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text output of the scanner for the finding."
         }
     }
 }

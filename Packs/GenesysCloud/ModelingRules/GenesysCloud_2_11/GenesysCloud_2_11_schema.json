@@ -1,52 +1,65 @@
 {
-    "genesys_cloud_raw": {
-      "context": {
-        "type": "string",
-        "is_array": false
-      },
-      "remoteIp": {
-        "type": "string",
-        "is_array": false
-      },
-      "serviceName": {
-        "type": "string",
-        "is_array": false
-      },
-      "id": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "status": {
-        "type": "string",
-        "is_array": false
-      },
-      "message": {
-        "type": "string",
-        "is_array": false
-      },
-      "user": {
-        "type": "string",
-        "is_array": false
-      },
-      "level": {
-        "type": "string",
-        "is_array": false
-      },
-      "entity": {
-        "type": "string",
-        "is_array": false
-      },
-      "entityType": {
-        "type": "string",
-        "is_array": false
-      },
-      "propertyChanges": {
-        "type": "string",
-        "is_array": false
-      }
+  "genesys_cloud_raw": {
+    "dataset_description": "Genesys Cloud audit events of configuration changes within an organization.",
+    "context": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The request context of the audit event."
+    },
+    "remoteIp": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The remote IP address of the user who caused the event."
+    },
+    "serviceName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Genesys Cloud service that produced the event."
+    },
+    "id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the audit event."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action recorded in the audit event."
+    },
+    "status": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The status of the audited action."
+    },
+    "message": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message describing the audit event."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who performed the action."
+    },
+    "level": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The level of the audit event."
+    },
+    "entity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The entity affected by the audit event."
+    },
+    "entityType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the entity affected by the audit event."
+    },
+    "propertyChanges": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The property changes made to the entity."
     }
   }
+}

@@ -1,136 +1,170 @@
 {
-    "nvidia_doca_argus_raw": {
-      "vendor_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "product_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "product_version": {
-        "type": "string",
-        "is_array": false
-      },
-      "message_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "severity": {
-        "type": "string",
-        "is_array": false
-      },
-      "message_id": {
-        "type": "string",
-        "is_array": false
-      },
-      "occurred_message_time_iso_8601_ns": {
-        "type": "string",
-        "is_array": false
-      },
-      "bluefield_network_interface_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "bluefield_network_interface_mac_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "bluefield_network_interface_ipv4_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "bluefield_network_interface_ipv6_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "unique_identifier": {
-        "type": "string",
-        "is_array": false
-      },
-      "os_version": {
-        "type": "string",
-        "is_array": false
-      },
-      "workload_network_interface_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "workload_network_interface_mac_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "workload_network_interface_ipv4_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "name": {
-        "type": "string",
-        "is_array": false
-      },
-      "activity_data": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_details": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_command_line_arguments": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_hash_sha256": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_hash_md5": {
-        "type": "string",
-        "is_array": false
-      },
-      "process_execution_path": {
-        "type": "string",
-        "is_array": false
-      },
-      "network_connection_details": {
-        "type": "string",
-        "is_array": false
-      },
-      "protocol": {
-        "type": "string",
-        "is_array": false
-      },
-      "source_ip_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "source_port": {
-        "type": "string",
-        "is_array": false
-      },
-      "destination_ip_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "workload_network_interface_ipv6_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "destination_port": {
-        "type": "string",
-        "is_array": false
-      },
-      "workload_information": {
-        "type": "string",
-        "is_array": false
-      },
-      "bluefield_system_information": {
-        "type": "string",
-        "is_array": false
-      }
+  "nvidia_doca_argus_raw": {
+    "dataset_description": "Workload threat detections from NVIDIA DOCA Argus on BlueField platforms recording process and network activity.",
+    "vendor_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor of the product that produced the event."
+    },
+    "product_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the product that produced the event."
+    },
+    "product_version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The version of the product that produced the event."
+    },
+    "message_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the DOCA Argus message."
+    },
+    "severity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity level of the detection."
+    },
+    "message_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the message."
+    },
+    "occurred_message_time_iso_8601_ns": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time the event occurred in ISO 8601 format."
+    },
+    "bluefield_network_interface_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the BlueField network interface."
+    },
+    "bluefield_network_interface_mac_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MAC address of the BlueField network interface."
+    },
+    "bluefield_network_interface_ipv4_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv4 address of the BlueField network interface."
+    },
+    "bluefield_network_interface_ipv6_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv6 address of the BlueField network interface."
+    },
+    "unique_identifier": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the BlueField system."
+    },
+    "os_version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system version of the BlueField system."
+    },
+    "workload_network_interface_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the monitored workload network interface."
+    },
+    "workload_network_interface_mac_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MAC address of the monitored workload interface."
+    },
+    "workload_network_interface_ipv4_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv4 address of the monitored workload interface."
+    },
+    "name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the detection."
+    },
+    "activity_data": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the detected activity."
+    },
+    "process_details": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the process involved."
+    },
+    "process_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the process involved."
+    },
+    "process_command_line_arguments": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The arguments passed to the process when it started."
+    },
+    "process_hash_sha256": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The SHA-256 hash of the process executable."
+    },
+    "process_hash_md5": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MD5 hash of the process executable."
+    },
+    "process_execution_path": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The file path the process ran from."
+    },
+    "network_connection_details": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the network connection involved."
+    },
+    "protocol": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The network protocol of the connection."
+    },
+    "source_ip_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the connection."
+    },
+    "source_port": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source port of the connection."
+    },
+    "destination_ip_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the connection."
+    },
+    "workload_network_interface_ipv6_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv6 address of the monitored workload interface."
+    },
+    "destination_port": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination port of the connection."
+    },
+    "workload_information": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the monitored workload."
+    },
+    "bluefield_system_information": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the BlueField system."
     }
   }
+}

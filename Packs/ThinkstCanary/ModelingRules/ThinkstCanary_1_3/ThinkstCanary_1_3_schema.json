@@ -1,8 +1,10 @@
 {
-    "thinkst_canary_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "thinkst_canary_raw": {
+    "dataset_description": "Thinkst Canary honeypot alerts raised when a Canary or token is tripped.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

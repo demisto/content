@@ -1,13 +1,15 @@
-
 {
-    "google_scc_raw": {
-      "finding": {
-        "type": "string",
-        "is_array": false
-      },
-      "resource": {
-        "type": "string",
-        "is_array": false
-      }
+  "google_scc_raw": {
+    "dataset_description": "Google Security Command Center findings about cloud security threats and vulnerabilities.",
+    "finding": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the security finding."
+    },
+    "resource": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud resource the finding relates to."
     }
   }
+}

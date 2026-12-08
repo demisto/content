@@ -1,12 +1,15 @@
 {
-    "atlassian_bitbucket_raw": {        
+    "atlassian_bitbucket_raw": {
+        "dataset_description": "Bitbucket Cloud audit log records of repository and workspace activity.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "parsed_fields": {
             "type": "string",
-            "is_array": false
-        }            
+            "is_array": false,
+            "field_description": "Key-value fields parsed from the audit log record."
+        }
     }
 }

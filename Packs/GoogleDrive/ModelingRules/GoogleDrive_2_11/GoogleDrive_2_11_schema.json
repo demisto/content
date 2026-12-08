@@ -1,32 +1,40 @@
 {
     "google_workspace_drive_raw": {
+        "dataset_description": "Google Drive audit activity events of file sharing, access, and changes.",
         "events": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of Drive activity events in the record."
         },
         "ipAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the user who performed the action."
         },
         "_product": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
         },
         "_vendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
         },
         "kind": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Drive resource."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the action."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Drive resource or activity."
         }
     }
 }

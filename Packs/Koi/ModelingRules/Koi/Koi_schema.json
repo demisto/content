@@ -1,164 +1,205 @@
 {
     "koi_koi_raw": {
+        "dataset_description": "Alerts and audit events from KOI recording browser extension, app, and policy activity on endpoints.",
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken by the policy on the item."
         },
         "activity_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric ID of the alert activity."
         },
         "activity_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the alert activity."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF category of the alert."
         },
         "category_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF category name of the alert."
         },
         "category_uid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF category ID of the alert."
         },
         "class_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF class name of the alert."
         },
         "class_uid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF class ID of the alert."
         },
         "confidence": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The confidence level of the alert finding."
         },
         "confidence_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric confidence level of the alert."
         },
         "created_at": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The creation time of the audit event."
         },
         "endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The endpoint the event relates to."
         },
         "finding_info": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The finding details with its title and creation time."
         },
         "hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the endpoint."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the event."
         },
         "is_alert": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the record is an alert."
         },
         "item_version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the extension or app involved."
         },
         "marketplace": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The marketplace the blocklist item comes from."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable message describing the event."
         },
         "metadata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The alert metadata with the notification event ID."
         },
         "object_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the object the event relates to."
         },
         "object_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the object the event relates to."
         },
         "object_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the object the event relates to."
         },
         "observables": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of observables tied to the alert."
         },
         "platform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The platform where the item is installed on the endpoint."
         },
         "reason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason given for the event outcome."
         },
         "resources": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of endpoint resources tied to the alert."
         },
         "risk_level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk level classification of the item."
         },
         "risk_level_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric ID of the risk level."
         },
         "risk_score": {
             "type": "float",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric risk score of the item."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the alert."
         },
         "severity_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric ID of the alert severity."
         },
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the KOI record."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The governance status of the item."
         },
         "status_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric ID of the alert status."
         },
         "time": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event time in epoch milliseconds."
         },
         "timezone_offset": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time zone offset of the event in minutes."
         },
         "triggered_by": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or process that triggered the event."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The audit log type of the event."
         },
         "type_uid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF type ID of the alert."
         }
     }
 }

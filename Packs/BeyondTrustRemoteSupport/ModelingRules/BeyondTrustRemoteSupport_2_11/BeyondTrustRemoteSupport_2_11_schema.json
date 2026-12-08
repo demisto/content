@@ -1,8 +1,10 @@
 {
-    "beyondtrust_remote_support_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "beyondtrust_remote_support_raw": {
+    "dataset_description": "BeyondTrust Remote Support session and audit activity records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

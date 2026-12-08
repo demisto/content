@@ -1,52 +1,65 @@
 {
-    "microsoft_azure_atp_raw": {
-      "app": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs1": {
-        "type": "string",
-        "is_array": false
-      },
-      "msg": {
-        "type": "string",
-        "is_array": false
-      },
-      "shost": {
-        "type": "string",
-        "is_array": false
-      },
-      "suser": {
-        "type": "string",
-        "is_array": false
-      },
-      "request": {
-        "type": "string",
-        "is_array": false
-      },
-      "externalId": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefSeverity": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceVersion": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceEventClassId": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs2": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs3": {
-        "type": "string",
-        "is_array": false
-      }
+  "microsoft_azure_atp_raw": {
+    "dataset_description": "Security alerts from Microsoft Defender for Identity recording suspected attacks on on-premises Active Directory.",
+    "app": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The application-level protocol of the traffic."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The free-text message with details of the event."
+    },
+    "shost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source host name involved in the activity."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name involved in the activity."
+    },
+    "request": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL the request was made to."
+    },
+    "externalId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the event in Microsoft Defender for Identity."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The importance of the event as rated by the product."
+    },
+    "cefDeviceVersion": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The version of the product that produced the event."
+    },
+    "cefDeviceEventClassId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor identifier of the event type."
+    },
+    "cs2": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
+    },
+    "cs3": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
     }
   }
+}

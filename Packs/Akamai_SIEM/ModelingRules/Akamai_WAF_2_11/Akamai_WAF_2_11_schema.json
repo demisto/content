@@ -1,28 +1,35 @@
 {
     "akamai_waf_raw": {
+        "dataset_description": "Akamai Web Application Firewall (WAF) protects websites and applications against HTTP-based attacks by inspecting web traffic.",
         "attackData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the attack Akamai detected in the request."
         },
         "clientData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client application that sent the request."
         },
         "geo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic location of the client that sent the request."
         },
         "httpMessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP request and response Akamai inspected."
         },
         "userRiskData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk assessment of the user that sent the request."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the Akamai security event."
         }
     }
 }

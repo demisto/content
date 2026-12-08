@@ -1,104 +1,130 @@
 {
   "duo_duo_raw": {
+    "dataset_description": "Duo authentication, administrator, and telephony events for multi-factor authentication.",
     "access_device": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Browser, plugin, and operating system information of the access device."
     },
     "application": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Information about the application accessed."
     },
     "eventtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Duo record."
     },
     "factor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The authentication factor used."
     },
     "action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The administrator action performed."
     },
     "description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The JSON details of the administrator action."
     },
     "object": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object the administrator action was performed on."
     },
     "username": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user tied to the event."
     },
     "context": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of activity the telephony event was used for."
     },
     "phone": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The phone number that initiated the telephony event."
     },
     "type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of telephony event."
     },
     "host": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The API hostname of the Duo account."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason for the authentication result."
     },
     "result": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The outcome of the authentication attempt."
     },
     "integration": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Duo application the authentication was made to."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Information about the authenticating user."
     },
     "auth_device": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Information about the device used to approve or deny authentication."
     },
     "telephony_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique identifier of the telephony event."
     },
     "email": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The email address of the user if known to Duo."
     },
     "_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique identifier of the log."
     },
     "event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of activity logged."
     },
     "ood_software": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The out-of-date software that caused the authentication to be denied."
     },
     "txid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The transaction ID of the authentication event."
     },
     "adaptive_trust_assessments": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk-based authentication information of the event."
     },
     "alias": {
       "type": "string",
-      "is_array": false
-    }                                        
+      "is_array": false,
+      "field_description": "The username alias used to log in."
+    }
   }
 }

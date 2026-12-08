@@ -1,72 +1,90 @@
 {
     "msft_azure_devops_raw": {
+        "dataset_description": "Azure DevOps is a Microsoft platform for planning work, hosting Git repositories and building and deploying software.",
         "ActorCUID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The consistent unique ID of the user who performed the action."
         },
         "ActorUPN": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user principal name of the user who performed the action."
         },
         "Area": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure DevOps product area of the event."
         },
         "AuthenticationMechanism": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication mechanism the actor used."
         },
         "Category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the audited action."
         },
         "CorrelationId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that correlates related audit events."
         },
         "Data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific data of the audit event."
         },
         "Details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the audited action."
         },
         "IpAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the actor."
         },
         "OperationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the audited operation."
         },
         "ProjectId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Azure DevOps project."
         },
         "ProjectName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Azure DevOps project."
         },
         "Type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the audit event."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the actor's client."
         },
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "Id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the audit event."
         },
         "TimeGenerated": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the audit event was generated."
         }
     }
 }

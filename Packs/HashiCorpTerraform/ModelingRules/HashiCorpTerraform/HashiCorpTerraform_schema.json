@@ -1,24 +1,30 @@
 {
     "hashicorp_terraform_raw": {
+        "dataset_description": "HashiCorp Terraform Cloud audit trail records of organization and workspace activity.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit trail entry."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the audit trail format."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the HashiCorp Terraform record."
         },
         "auth": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication details of the actor."
         },
         "resource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource affected by the action."
         }
     }
 }

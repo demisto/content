@@ -1,64 +1,80 @@
 {
     "sailpoint_identitynow_raw": {
+        "dataset_description": "Audit events from SailPoint Identity Security Cloud recording identity, access, and provisioning activity.",
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The audit action that occurred."
         },
         "created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was created."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the event."
         },
         "objects": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The objects the event relates to."
         },
         "operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation that was performed."
         },
         "org": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SailPoint tenant the event belongs to."
         },
         "pod": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SailPoint pod that hosts the tenant."
         },
         "stack": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SailPoint service that produced the event."
         },
         "ipaddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the request came from."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity that performed the action."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity the action affected."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result status of the action."
         },
         "attributes": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra attributes of the event."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the SailPoint record."
         }
     }
 }

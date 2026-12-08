@@ -1,188 +1,235 @@
 {
     "oracle_oam_raw": {
+        "dataset_description": "Audit events from Oracle Access Manager recording authentication, authorization, SSO, and admin activity.",
         "IAU_APPLICATIONNAME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the application involved."
         },
         "IAU_COMPONENTTYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of Oracle component that logged the event."
         },
         "IAU_DOMAINNAME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The WebLogic domain that logged the event."
         },
         "IAU_ECID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The execution context ID that links related events."
         },
         "IAU_EVENTCATEGORY": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the audit event."
         },
         "IAU_EVENTTYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Oracle Access Manager record."
         },
         "IAU_HOSTID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the host that logged the event."
         },
         "IAU_HOSTNWADDR": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network address of the host that logged the event."
         },
         "IAU_SERVERNAME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the server that logged the event."
         },
         "IAU_TSTZORIGINATING": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred with its time zone."
         },
         "IAU_REMOTEIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the remote client."
         },
         "IAU_INITIATOR": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who started the action."
         },
         "IAU_RESOURCE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource that was accessed."
         },
         "IAU_AUDITUSER": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user tied to the audited action."
         },
         "IAU_MESSAGETEXT": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message text of the audit event."
         },
         "IAU_AUTHENTICATIONMETHOD": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The method used to authenticate the user."
         },
         "IAU_FAILURECODE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error code of a failed action."
         },
         "IAU_COMPONENTDATA": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The component-specific data of the event."
         },
         "IAU_COMPONENTID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the component that logged the event."
         },
         "IAU_COMPONENTNAME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the component that logged the event."
         },
         "IAU_CONTEXTFIELDS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra context fields of the event."
         },
         "IAU_HOMEINSTANCE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Oracle instance home of the component."
         },
         "IAU_ORACLEHOME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Oracle home directory of the component."
         },
         "IAU_PROCESSID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the process that logged the event."
         },
         "IAU_ROLES": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The roles of the user tied to the event."
         },
         "IAU_SESSIONID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The session ID of the audited request."
         },
         "IAU_TARGET": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or object the action targeted."
         },
         "IAU_TARGETCOMPONENTTYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the target component."
         },
         "IAU_TENANTID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the tenant tied to the event."
         },
         "IAU_APPLICATIONDOMAINNAME": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OAM application domain of the resource."
         },
         "IAU_AUTHENTICATIONSCHEMEID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the authentication scheme used."
         },
         "IAU_AGENTID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the WebGate agent involved."
         },
         "IAU_ADDITIONALINFO": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra details of the event."
         },
         "IAU_USERID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the user tied to the event."
         },
         "IAU_RESOURCEHOST": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host of the accessed resource."
         },
         "IAU_REQUESTID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the request tied to the event."
         },
         "IAU_OLDATTRIBUTES": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The attribute values before the change."
         },
         "IAU_NEWATTRIBUTES": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The attribute values after the change."
         },
         "IAU_RESOURCEURI": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI of the accessed resource."
         },
         "IAU_OLDSETTINGS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The configuration values before the change."
         },
         "IAU_NEWSETTINGS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The configuration values after the change."
         },
         "IAU_SERVICEURI": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI of the authentication service used."
         },
         "IAU_CLIENTIPADDRESS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client."
         },
         "IAU_IDENTITYDOMAIN": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity domain of the user."
         },
         "IAU_EVENTSTATUS": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric status of the event outcome."
         },
         "IAU_THREADID": {
             "type": "int",
-            "is_array": false
-        }                
+            "is_array": false,
+            "field_description": "The ID of the thread that logged the event."
+        }
     }
 }

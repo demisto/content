@@ -1,8 +1,10 @@
 {
-    "fortinet_fortimanager_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "fortinet_fortimanager_raw": {
+    "dataset_description": "Fortinet FortiManager device management and administrative event records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

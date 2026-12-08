@@ -1,116 +1,145 @@
 {
   "microsoft_windows_raw": {
+    "dataset_description": "Raw Windows Event Logs ingested directly from endpoints.",
     "event_data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event-specific data fields of the Windows event."
     },
     "event_action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action name of the Windows event."
     },
     "user_data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user-specific data fields of the Windows event."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user account details tied to the event."
     },
     "host_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the computer that logged the event."
     },
     "computer_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the computer that logged the event."
     },
     "channel": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Windows event log channel of the record."
     },
     "event_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Windows event ID of the record."
     },
     "provider_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the Windows event provider."
     },
     "opcode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operation code of the Windows event."
     },
     "log_level": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level of the Windows event."
     },
     "event_result": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the logged operation."
     },
     "message": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The rendered message text of the event."
     },
     "activity_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The activity ID that links related events."
     },
     "process_pid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the process that logged the event."
     },
     "process_thread_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the thread that logged the event."
     },
     "record_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The sequential record number of the event in the log."
     },
     "os_subtype": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system version of the host."
     },
     "process_cmd": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The command line of the process tied to the event."
     },
     "process_md5": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MD5 hash of the process executable."
     },
     "process_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the process tied to the event."
     },
     "process_path": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The file path of the process executable."
     },
     "process_sha256": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The SHA-256 hash of the process executable."
     },
     "task": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The task category of the Windows event."
     },
     "event_fwlink": {
-        "type": "string",
-        "is_array": false
-      },
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Microsoft help link for the event."
+    },
     "detection_source": {
-        "type": "string",
-        "is_array": false
-      },
+      "type": "string",
+      "is_array": false,
+      "field_description": "The component that detected the threat."
+    },
     "threat_category": {
-        "type": "string",
-        "is_array": false
-      },
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category of the detected threat."
+    },
     "provider_guid": {
       "type": "string",
-      "is_array": false
-      }
+      "is_array": false,
+      "field_description": "The GUID of the Windows event provider."
+    }
   }
 }

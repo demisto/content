@@ -1,36 +1,45 @@
 {
     "anthropic_claude_raw": {
+        "dataset_description": "Anthropic Claude is an AI assistant built on large language models for conversation, writing, analysis and coding.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Claude activity."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the Claude activity."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL of the HTTP request."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The actor that performed the activity."
         },
         "status_code": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code returned for the request."
         },
         "request_method": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
         },
         "request_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Claude API request."
         },
         "created_at": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the Claude activity was created."
         }
     }
 }

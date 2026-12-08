@@ -1,132 +1,165 @@
 {
     "akamai_guardicore_raw": {
+        "dataset_description": "Akamai Guardicore micro-segmentation incidents and network events for data center workloads.",
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Akamai Guardicore record."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source user name of the activity."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the product took or reported."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the activity."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the incident."
         },
         "shost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source host name of the activity."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the activity."
         },
         "dpt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the activity."
         },
         "dhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination host name of the activity."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination user name of the activity."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
         },
         "dvc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device that produced the event."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the device that produced the event."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs2Label."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs3Label."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4Label."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs5Label."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs6Label."
         },
         "cs7": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name or ID of the policy rule that matched."
         },
         "cs11": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identifier of the source user."
         },
         "cs12": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identifier of the destination user."
         },
         "cs13": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The executable path of the source process."
         },
         "cs14": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the source process."
         },
         "cs15": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The executable of the destination process."
         },
         "cs16": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs16Label."
         },
         "drpoc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The executable path of the destination process."
         },
         "parsed_cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource type parsed from the cs1 value."
         }
     }
 }

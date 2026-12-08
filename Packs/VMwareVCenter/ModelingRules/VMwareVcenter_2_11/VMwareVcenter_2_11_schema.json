@@ -1,12 +1,15 @@
 {
   "vmware_vcenter_raw": {
+    "dataset_description": "VMware vCenter Server management and audit events.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
-    },        
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
     "parsed_fields": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The key-value pairs parsed from the vCenter log line."
     }
   }
 }

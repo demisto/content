@@ -1,36 +1,45 @@
 {
     "netmotion_vpn_raw": {
+        "dataset_description": "VPN connection and system events from NetMotion Mobility.",
         "ecs": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Elastic Common Schema version of the record."
         },
         "log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log metadata object with its level."
         },
         "host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host details of the NetMotion server."
         },
         "agent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the agent that shipped the record."
         },
         "event": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event metadata object of the record."
         },
         "winlog": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event log details of the record."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw message text of the event."
         },
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
-  }
+}

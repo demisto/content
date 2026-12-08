@@ -1,124 +1,155 @@
 {
-    "beyondtrust_epm_raw": {
-      "EPMWinMac": {
-        "type": "string",
-        "is_array": false
-      },
-      "ReceivedAt": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "agent": {
-        "type": "string",
-        "is_array": false
-      },
-      "code": {
-        "type": "string",
-        "is_array": false
-      },
-      "host": {
-        "type": "string",
-        "is_array": false
-      },
-      "hostName": {
-        "type": "string",
-        "is_array": false
-      },
-      "id": {
-        "type": "string",
-        "is_array": false
-      },
-      "name": {
-        "type": "string",
-        "is_array": false
-      },
-      "related": {
-        "type": "string",
-        "is_array": false
-      },
-      "tags": {
-        "type": "string",
-        "is_array": false
-      },
-      "process": {
-        "type": "string",
-        "is_array": false
-      },
-      "DomainIdentifier": {
-        "type": "string",
-        "is_array": false
-      },
-      "LocalIdentifier": {
-        "type": "string",
-        "is_array": false
-      },
-      "domain": {
-        "type": "string",
-        "is_array": false
-      },
-      "end": {
-        "type": "string",
-        "is_array": false
-      },
-      "group": {
-        "type": "string",
-        "is_array": false
-      },
-      "start": {
-        "type": "string",
-        "is_array": false
-      },
-      "file": {
-        "type": "string",
-        "is_array": false
-      },
-      "DomainNetBIOSName": {
-        "type": "string",
-        "is_array": false
-      },
-      "category": {
-        "type": "string",
-        "is_array": false
-      },
-      "kind": {
-        "type": "string",
-        "is_array": false
-      },
-      "outcome": {
-        "type": "string",
-        "is_array": false
-      },
-      "reason": {
-        "type": "string",
-        "is_array": false
-      },
-      "type": {
-        "type": "string",
-        "is_array": false
-      },
-      "client": {
-        "type": "string",
-        "is_array": false
-      },
-      "email": {
-        "type": "string",
-        "is_array": false
-      },
-      "dll": {
-        "type": "string",
-        "is_array": false
-      },
-      "labels": {
-        "type": "string",
-        "is_array": false
-      },
-      "url": {
-        "type": "string",
-        "is_array": false
-      }
+  "beyondtrust_epm_raw": {
+    "dataset_description": "BeyondTrust Endpoint Privilege Management events for Windows and macOS endpoints.",
+    "EPMWinMac": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Windows and macOS event details reported by EPM."
+    },
+    "ReceivedAt": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time the event was received by the EPM service."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action details of the endpoint event."
+    },
+    "agent": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The EPM agent that reported the event."
+    },
+    "code": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event code of the endpoint event."
+    },
+    "host": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host details of the endpoint."
+    },
+    "hostName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the endpoint."
+    },
+    "id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the endpoint device."
+    },
+    "name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user in the event."
+    },
+    "related": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Related IP addresses and identifiers of the event."
+    },
+    "tags": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Tags attached to the event."
+    },
+    "process": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the process involved in the event."
+    },
+    "DomainIdentifier": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The identifier of the domain the endpoint belongs to."
+    },
+    "LocalIdentifier": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The local identifier of the user or account on the endpoint."
+    },
+    "domain": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain of the endpoint or user."
+    },
+    "end": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time the event ended."
+    },
+    "group": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The group details of the user or endpoint."
+    },
+    "start": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The time the event started."
+    },
+    "file": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the file involved in the event."
+    },
+    "DomainNetBIOSName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The NetBIOS name of the endpoint domain."
+    },
+    "category": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category of the endpoint event."
+    },
+    "kind": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of the endpoint event."
+    },
+    "outcome": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The outcome of the endpoint event."
+    },
+    "reason": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The reason for the event outcome."
+    },
+    "type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the endpoint event."
+    },
+    "client": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the client involved in the event."
+    },
+    "email": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the user."
+    },
+    "dll": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Details of the DLL involved in the event."
+    },
+    "labels": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Labels attached to the event."
+    },
+    "url": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL involved in the event."
     }
   }
+}

@@ -1,72 +1,90 @@
 {
-    "observeit_observeit_raw": {
-        "cefDeviceEventClassId": {
-          "type": "string",
-          "is_array": false
-        },
-        "cat": {
-          "type": "string",
-          "is_array": false
-        },
-        "cs2": {
-          "type": "string",
-          "is_array": false
-        },
-        "src": {
-          "type": "string",
-          "is_array": false
-        },
-        "duid": {
-          "type": "string",
-          "is_array": false
-        },
-        "dhost": {
-          "type": "string",
-          "is_array": false
-        },
-        "duser": {
-          "type": "string",
-          "is_array": false
-        },
-        "shost": {
-          "type": "string",
-          "is_array": false
-        },
-        "sproc": {
-          "type": "string",
-          "is_array": false
-        },
-        "suser": {
-          "type": "string",
-          "is_array": false
-        },
-        "dntdom": {
-          "type": "string",
-          "is_array": false
-        },
-        "reason": {
-          "type": "string",
-          "is_array": false
-        },
-        "externalId": {
-          "type": "string",
-          "is_array": false
-        },
-        "sourceServiceName": {
-          "type": "string",
-          "is_array": false
-        },
-        "destinationServiceName": {
-          "type": "string",
-          "is_array": false
-        },
-        "cefSeverity": {
-          "type": "string",
-          "is_array": false
-        },
-        "cs1": {
-          "type": "string",
-          "is_array": false
-        }
+  "observeit_observeit_raw": {
+    "dataset_description": "Insider threat alerts from Proofpoint ObserveIT recording risky user activity on endpoints.",
+    "cefDeviceEventClassId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor identifier of the event type."
+    },
+    "cat": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category the product assigned to the event."
+    },
+    "cs2": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
+    },
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the endpoint."
+    },
+    "duid": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination user ID of the account involved."
+    },
+    "dhost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination host name of the endpoint."
+    },
+    "duser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination user name of the account involved."
+    },
+    "shost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source host name of the endpoint."
+    },
+    "sproc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source process name that triggered the alert."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name who triggered the alert."
+    },
+    "dntdom": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination Windows domain of the user."
+    },
+    "reason": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The reason the event was generated."
+    },
+    "externalId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the alert in ObserveIT."
+    },
+    "sourceServiceName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source service name of the recorded session."
+    },
+    "destinationServiceName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination service name the user accessed."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The importance of the event as rated by the product."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
     }
+  }
 }

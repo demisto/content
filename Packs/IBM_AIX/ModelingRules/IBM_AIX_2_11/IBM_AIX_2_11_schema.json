@@ -1,9 +1,10 @@
-
 {
-    "ibm_aix_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "ibm_aix_raw": {
+    "dataset_description": "IBM AIX operating system audit and system event records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

@@ -1,57 +1,70 @@
-
 {
-    "aruba_networks_clearpass_raw": {        
+    "aruba_networks_clearpass_raw": {
+        "dataset_description": "HPE Aruba ClearPass Policy Manager network access control and authentication records.",
         "rt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was recorded by the product."
         },
         "cat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Aruba ClearPass record."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the activity."
         },
         "dvc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the device that produced the event."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the activity."
         },
         "dmac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination MAC address of the endpoint."
         },
         "dpriv": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination user privileges of the session."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination user name of the session."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
         },
         "destinationServiceName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination service name of the request."
         }
     }
 }

@@ -1,8 +1,10 @@
 {
   "barracuda_email_protection_raw": {
+    "dataset_description": "Barracuda Email Protection message and threat log records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

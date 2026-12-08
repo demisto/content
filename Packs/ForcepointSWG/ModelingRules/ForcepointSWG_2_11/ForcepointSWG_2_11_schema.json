@@ -1,100 +1,125 @@
 {
-    "forcepoint_security_raw": {
-        "cn1": {
-          "type": "int",
-          "is_array": false
-        },
-        "cn2": {
-          "type": "int",
-          "is_array": false
-        },
-        "dpt": {
-          "type": "int",
-          "is_array": false
-        },
-        "spt": {
-          "type": "int",
-          "is_array": false
-        },
-        "in": {
-          "type": "string",
-          "is_array": false
-        },
-        "out": {
-          "type": "string",
-          "is_array": false
-        },
-        "act": {
-          "type": "string",
-          "is_array": false
-        },
-        "logRecordSource": {
-          "type": "string",
-          "is_array": false
-        },
-        "app": {
-          "type": "string",
-          "is_array": false
-        },
-        "cs1": {
-          "type": "string",
-          "is_array": false
-        },
-        "cs2": {
-          "type": "string",
-          "is_array": false
-        },
-        "cs3": {
-          "type": "string",
-          "is_array": false
-        },
-        "dst": {
-          "type": "string",
-          "is_array": false
-        },
-        "dvc": {
-          "type": "string",
-          "is_array": false
-        },
-        "src": {
-          "type": "string",
-          "is_array": false
-        },
-        "dhost": {
-          "type": "string",
-          "is_array": false
-        },
-        "suser": {
-          "type": "string",
-          "is_array": false
-        },
-        "reason": {
-          "type": "string",
-          "is_array": false
-        },
-        "cefName": {
-          "type": "string",
-          "is_array": false
-        },
-        "loginID": {
-          "type": "string",
-          "is_array": false
-        },
-        "request": {
-          "type": "string",
-          "is_array": false
-        },
-        "cefSeverity": {
-          "type": "string",
-          "is_array": false
-        },
-        "requestMethod": {
-          "type": "string",
-          "is_array": false
-        },
-        "requestClientApplication": {
-          "type": "string",
-          "is_array": false
-        }
+  "forcepoint_security_raw": {
+    "dataset_description": "Forcepoint Secure Web Gateway web traffic and policy enforcement records.",
+    "cn1": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "A vendor-defined number whose meaning is named by cn1Label."
+    },
+    "cn2": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "A vendor-defined number whose meaning is named by cn2Label."
+    },
+    "dpt": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The destination port of the request."
+    },
+    "spt": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The source port of the request."
+    },
+    "in": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The number of bytes received by the source."
+    },
+    "out": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The number of bytes sent by the source."
+    },
+    "act": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action the gateway took on the request."
+    },
+    "logRecordSource": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The component that produced the log record."
+    },
+    "app": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The application protocol of the request."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
+    },
+    "cs2": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
+    },
+    "cs3": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the request."
+    },
+    "dvc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the device that produced the event."
+    },
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the request."
+    },
+    "dhost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination host name of the request."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name of the request."
+    },
+    "reason": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The reason the event was generated."
+    },
+    "cefName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the Forcepoint Secure Web Gateway record."
+    },
+    "loginID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The login ID of the user who made the request."
+    },
+    "request": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL the request was made to."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the event as rated by the product."
+    },
+    "requestMethod": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
+    },
+    "requestClientApplication": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The client application that made the request."
     }
   }
+}

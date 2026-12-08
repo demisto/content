@@ -1,60 +1,75 @@
 {
-    "cyberark_pta_raw": {
-          "src": {
-            "type": "string",
-            "is_array": false
-          },
-          "dst": {
-            "type": "string",
-            "is_array": false
-          },
-          "cs1": {
-            "type": "string",
-            "is_array": false
-          },
-          "cs2": {
-            "type": "string",
-            "is_array": false
-          },      
-          "cs3": {
-            "type": "string",
-            "is_array": false
-          },
-          "cs4": {
-            "type": "string",
-            "is_array": false
-          },
-          "cs5": {
-            "type": "string",
-            "is_array": false
-          },
-          "dhost": {
-            "type": "string",
-            "is_array": false
-          },
-          "duser": {
-            "type": "string",
-            "is_array": false
-          },
-          "shost": {
-            "type": "string",
-            "is_array": false
-          },
-          "suser": {
-            "type": "string",
-            "is_array": false
-          },
-          "cefName": {
-            "type": "string",
-            "is_array": false
-          },      
-          "cefSeverity": {
-            "type": "string",
-            "is_array": false
-          },
-          "cefDeviceEventClassId": {
-            "type": "string",
-            "is_array": false
-          }
+  "cyberark_pta_raw": {
+    "dataset_description": "CyberArk Privileged Threat Analytics security events on privileged accounts and sessions.",
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the activity."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the activity."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
+    },
+    "cs2": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs2Label."
+    },
+    "cs3": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs3Label."
+    },
+    "cs4": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs4Label."
+    },
+    "cs5": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs5Label."
+    },
+    "dhost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination host name of the activity."
+    },
+    "duser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination user name of the activity."
+    },
+    "shost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source host name of the activity."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name of the activity."
+    },
+    "cefName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the CyberArk PTA record."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the event as rated by the product."
+    },
+    "cefDeviceEventClassId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor identifier of the event type."
     }
-}                
+  }
+}
