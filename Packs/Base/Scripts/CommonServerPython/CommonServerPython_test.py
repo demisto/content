@@ -2067,6 +2067,147 @@ def test_content_error_retry_guidance_exposed_in_details():
     assert 'retryable' not in execution.details
 
 
+def test_permission_error_lists_missing_permissions_in_message():
+    """
+    Given
+    - A CortexPermissionError raised with a list of missing permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - Both messages list the missing permissions after the default message
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # given
+    not_retryable = RetryGuidance.hint(RetryGuidance.NOT_RETRYABLE)
+    expected = ("Permission denied. You do not have the required permissions to perform this action. "
+                "Missing: CSP, Tenant support entitlement. " + not_retryable)
+
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP', 'Tenant support entitlement'])
+
+    # then
+    assert error.build_message() == expected
+    assert error.auto_message() == expected
+    assert str(error) == expected
+
+
+def test_permission_error_exposes_missing_permissions_in_details():
+    """
+    Given
+    - A list of missing permissions
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - details carries missing_permissions alongside the not-retryable guidance
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP'])
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert error.details['missing_permissions'] == ['CSP']
+    assert error.details['retry_guidance'] == RetryGuidance.NOT_RETRYABLE
+    assert error.details['retryable'] is False
+
+
+def test_permission_error_without_missing_permissions_omits_key():
+    """
+    Given
+    - No missing permissions
+    When
+    - A CortexPermissionError is constructed
+    Then
+    - details has no missing_permissions key and the message is the plain default
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError()
+
+    # then
+    assert error.missing_permissions == []
+    assert 'missing_permissions' not in error.details
+    assert 'Missing:' not in error.build_message()
+
+
+def test_permission_error_override_message_keeps_missing_permissions_in_auto_message_only():
+    """
+    Given
+    - A CortexPermissionError with both override_message and missing_permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - build_message (playground/playbooks) returns the override verbatim,
+      while auto_message (Agentix) lists the missing permissions
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.', missing_permissions=['CSP'])
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+    assert str(error) == 'Custom denial.'
+    assert 'Missing: CSP.' in error.auto_message()
+
+
+def test_permission_error_override_message_without_missing_permissions_is_verbatim():
+    """
+    Given
+    - A CortexPermissionError with override_message only
+    When
+    - build_message is called
+    Then
+    - The override message is returned verbatim (backward compatible)
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.')
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+
+
+def test_permission_error_accepts_single_permission_string():
+    """
+    Given
+    - A single missing permission passed as a string
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - It is normalized to a one-item list and listed in the message
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(missing_permissions='CSP')
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert 'Missing: CSP.' in error.build_message()
+
+
+def test_permission_error_keeps_base_class_details_and_error_code():
+    """
+    Given
+    - A CortexPermissionError built with the base-class details and error_code kwargs
+    When
+    - It is constructed together with missing_permissions
+    Then
+    - The caller's details and error_code are kept and missing_permissions is merged in
+    """
+    from CommonServerPython import CortexPermissionError
+    # given
+    details = {'scope': 'admin'}
+
+    # when
+    error = CortexPermissionError(details=details, error_code='CUSTOM', missing_permissions=['CSP'])
+
+    # then
+    assert error.error_code == 'CUSTOM'
+    assert error.details['scope'] == 'admin'
+    assert error.details['missing_permissions'] == ['CSP']
+    assert 'missing_permissions' not in details
+
+
 def test_content_error_api_auth_status_not_retryable():
     """
     Given
@@ -14704,6 +14845,97 @@ class TestUcpNonUcpRegression:
 # ═══════════════════════════════════════════════════════════════════════════════
 # Category 10: Override Patterns
 # ═══════════════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
+class TestUcpXsiamIngestion:
+    """Connector (UCP) credentials must never reach the Cortex tenant ingestion request (CRTX-304951)."""
+
+    INGEST_URL = 'https://api-tenant.example.com/logs/v1/xsiam'
+
+    @staticmethod
+    def _mock_ucp_tenant(mocker, metadata, creds):
+        mocker.patch.object(demisto, 'unifiedConnectorMetadata', return_value=metadata)
+        mocker.patch.object(demisto, 'command', return_value='fetch-events')
+        mocker.patch.object(demisto, 'params', return_value={})
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'getLicenseCustomField',
+                            side_effect=lambda key: 'TENANT_TOKEN' if 'token' in key else 'tenant.example.com')
+        return mocker.patch.object(demisto, 'getUCPCredentials', return_value=creds)
+
+    @pytest.mark.parametrize('use_streaming_send', [True, False])
+    def test_ingestion_request_keeps_tenant_token(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                  ucp_clean_cache, use_streaming_send):
+        """
+        Given: a UCP connector instance whose profile uses an API key.
+        When:  send_events_to_xsiam pushes events with the default client.
+        Then:  the ingestion request carries only the tenant token and UCP credentials are never fetched.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p',
+                                                    use_streaming_send=use_streaming_send)
+
+        assert m.call_count == 1
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_ingestion_with_integration_client_class_skips_ucp(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                               ucp_clean_cache):
+        """
+        Given: a UCP connector instance and an integration BaseClient subclass passed as client_class.
+        When:  send_events_to_xsiam pushes events.
+        Then:  the subclass does not add UCP credentials to the ingestion request.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        class VendorClient(CommonServerPython.BaseClient):
+            pass
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p', client_class=VendorClient)
+
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_skip_ucp_auth_does_not_invalidate_on_401(self, mocker):
+        """
+        Given: a client with _skip_ucp_auth set on a UCP instance.
+        When:  the request returns 401.
+        Then:  UCP credentials are neither injected nor invalidated.
+        """
+        mocker.patch('CommonServerPython.should_use_ucp_auth', return_value=True)
+        invalidate_mock = mocker.patch('CommonServerPython.invalidate_ucp_credentials')
+        mocker.patch.object(demisto, 'debug')
+
+        client = CommonServerPython.BaseClient(base_url='https://api-tenant.example.com')
+        client._skip_ucp_auth = True
+        inject_spy = mocker.patch.object(client, '_inject_ucp_credentials')
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, status_code=401)
+            client._http_request('POST', full_url=self.INGEST_URL, ok_codes=(200, 401), resp_type='response')
+
+        inject_spy.assert_not_called()
+        invalidate_mock.assert_not_called()
+
+    def test_vendor_requests_still_get_ucp_credentials(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                       ucp_clean_cache):
+        """
+        Given: a UCP connector instance.
+        When:  a regular BaseClient calls the vendor API.
+        Then:  UCP credentials are still injected (the skip is scoped to the ingestion client only).
+        """
+        self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.get('https://vendor.example.com/api/events', json={}, status_code=200)
+            CommonServerPython.BaseClient(base_url='https://vendor.example.com/api')._http_request('GET', '/events')
+
+        assert m.last_request.headers.get('Authorization') == 'Bearer sk-test-api-key-12345'
 
 
 @pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
