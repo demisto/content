@@ -5,7 +5,7 @@ from AnthropicClaudeApiModule import *  # noqa: E402
 
 
 def main():
-    run_anthropic_claude_integration(IntegrationScope.COMPLIANCE)
+    run_anthropic_claude_integration()
 
 
 from CommonServerUserPython import *  # noqa: E402  # pylint: disable=wrong-import-position
