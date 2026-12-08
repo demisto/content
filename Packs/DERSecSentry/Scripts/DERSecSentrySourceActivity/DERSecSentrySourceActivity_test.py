@@ -72,6 +72,42 @@ def test_summarize_counts_current_issue_once_and_skips_low_severity():
     assert summary["IssueIDs"] == ["1", "2", "4"]
 
 
+def test_source_activity_reads_every_page_of_matching_issues(mocker):
+    mocker.patch("DERSecSentrySourceActivity.SEARCH_SIZE", 2)
+    pages = [[issue("2", "inv-1"), issue("3", "inv-1")], [issue("4", "inv-1"), issue("5", "inv-1")], [issue("6", "bess-1")]]
+
+    def execute(command, args):
+        if command == "getIncidents":
+            return [{"Type": 1, "Contents": {"data": pages[args["page"]], "total": 5}}]
+        return [{"Type": 1, "Contents": "done"}]
+
+    execute_mock = mocker.patch.object(demisto, "executeCommand", side_effect=execute)
+    result = source_activity({}, issue("1", "inv-1"), now=NOW)
+    pages_read = [call.args[1]["page"] for call in execute_mock.call_args_list if call.args[0] == "getIncidents"]
+    assert pages_read == [0, 1, 2]
+    assert result.outputs["Detections"] == 6
+    assert result.outputs["Devices"] == ["bess-1", "inv-1"]
+    assert result.outputs["ThresholdMet"] is True
+
+
+def test_source_activity_does_not_count_the_current_issue_for_another_source_address(mocker):
+    current = issue("1", "bess-1", source="192.0.2.99")
+    mock_platform(mocker, [issue(str(n), "inv-1") for n in range(2, 6)])
+    result = source_activity({"source_ip": "192.0.2.10"}, current, now=NOW)
+    assert result.outputs["Detections"] == 4
+    assert result.outputs["Devices"] == ["inv-1"]
+    assert result.outputs["ThresholdMet"] is False
+    assert result.outputs["SeverityRaised"] is False
+
+
+def test_source_activity_counts_the_current_issue_when_source_ip_matches_it(mocker):
+    current = issue("1", "bess-1")
+    mock_platform(mocker, [issue(str(n), "inv-1") for n in range(2, 6)])
+    result = source_activity({"source_ip": "192.0.2.10"}, current, now=NOW)
+    assert result.outputs["Detections"] == 5
+    assert result.outputs["ThresholdMet"] is True
+
+
 def test_summarize_counts_an_unindexed_current_issue():
     summary = summarize([], {"severity": 3, "CustomFields": {"dersecsentrydeviceid": "inv-1"}}, 2)
     assert summary["Detections"] == 1

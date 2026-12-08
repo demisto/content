@@ -413,9 +413,28 @@ def test_fetch_events_and_incidents_keep_separate_cursors(requests_mock, client)
     assert incidents, "the issue fetch must not skip findings the event fetch already read"
 
 
-def test_fetch_reads_a_last_run_written_before_the_state_keys():
+@pytest.mark.parametrize(
+    "version, owner, other",
+    [
+        ({"platform": "x2"}, "events", "incidents"),
+        ({"platform": "unified_platform", "module": "x3"}, "events", "incidents"),
+        ({"platform": "xsoar"}, "incidents", "events"),
+    ],
+)
+def test_last_run_written_before_the_state_keys_belongs_to_the_fetch_that_wrote_it(mocker, version, owner, other):
+    mocker.patch.object(DERSecSentry.demisto, "demistoVersion", return_value=version)
     legacy = {"sentries": {"example-cloud": {"cursor": "YTE6NDcxNQ"}}}
-    assert fetch_state(legacy, "events") == legacy
-    assert fetch_state(legacy, "incidents") == legacy
+    assert fetch_state(legacy, owner) == legacy
+    assert fetch_state(legacy, other) == {}
     assert fetch_state({"events": legacy}, "incidents") == {}
     assert fetch_state({}, "events") == {}
+
+
+def test_new_fetch_type_keeps_the_legacy_cursor_of_the_other(mocker, requests_mock, client):
+    mocker.patch.object(DERSecSentry.demisto, "demistoVersion", return_value={"platform": "x2"})
+    requests_mock.get(FEED, json=load("feed_page_2.json"))
+    legacy = {"sentries": {"example-cloud": {"cursor": "YTE6NDcxNQ"}}}
+    incidents, next_run = fetch_incidents(client, {}, ["example-cloud"], legacy)
+    assert incidents, "a newly enabled issue fetch must start from the first fetch time, not the event cursor"
+    assert next_run["events"] == legacy
+    assert query(requests_mock.request_history[0]).get("cursor") is None

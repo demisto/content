@@ -29,8 +29,9 @@ HIGH = 3
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
-# The largest number of issues read in one search.
+# The number of issues read per search page, and the most pages read in one check.
 SEARCH_SIZE = 500
+MAX_SEARCH_PAGES = 20
 
 EMPTY_VALUES = ("", "null", "none", "n/a")
 
@@ -75,14 +76,25 @@ def build_query(source_ip: str) -> str:
 
 
 def search_issues(query: str, from_date: str, to_date: str) -> list[dict]:
-    """Return the issues that match a query and were created between two times."""
-    response = demisto.executeCommand(
-        "getIncidents", {"query": query, "fromdate": from_date, "todate": to_date, "size": SEARCH_SIZE}
-    )
-    if is_error(response):
-        raise DemistoException(f"The issue search failed: {get_error(response)}")
-    contents = (response[0].get("Contents") or {}) if response else {}
-    return contents.get("data") or []
+    """Return the issues that match a query and were created between two times.
+
+    Read every page of results, up to MAX_SEARCH_PAGES pages.
+    """
+    issues: list[dict] = []
+    for page in range(MAX_SEARCH_PAGES):
+        response = demisto.executeCommand(
+            "getIncidents",
+            {"query": query, "fromdate": from_date, "todate": to_date, "size": SEARCH_SIZE, "page": page},
+        )
+        if is_error(response):
+            raise DemistoException(f"The issue search failed: {get_error(response)}")
+        contents = (response[0].get("Contents") or {}) if response else {}
+        data = contents.get("data") or []
+        issues.extend(data)
+        total = arg_to_number(contents.get("total")) or 0
+        if len(data) < SEARCH_SIZE or len(issues) >= total:
+            break
+    return issues
 
 
 def window_end(current: dict, now: datetime) -> datetime:
@@ -98,13 +110,13 @@ def window_end(current: dict, now: datetime) -> datetime:
     return min(created, now)
 
 
-def summarize(issues: list[dict], current: dict, min_severity: float) -> dict:
+def summarize(issues: list[dict], current: dict | None, min_severity: float) -> dict:
     """Return the detections, devices, sites and protocols of the issues at or above a minimum severity.
 
-    The current issue is always counted, because the search can run before the platform indexes it.
+    The current issue is counted when given, because the search can run before the platform indexes it.
     """
     counted: dict[str, dict] = {}
-    for issue in [current, *issues]:
+    for issue in [current, *issues] if current else issues:
         issue_id = str(issue.get("id") or "")
         if severity_number(issue.get("severity")) < min_severity:
             continue
@@ -136,7 +148,10 @@ def source_activity(args: dict, current: dict, now: datetime | None = None) -> C
     end = window_end(current, now or datetime.now(UTC))
     start = end - timedelta(minutes=window)
     issues = search_issues(build_query(source_ip), start.strftime(TIME_FORMAT), end.strftime(TIME_FORMAT))
-    summary = summarize(issues, current, min_severity)
+    # Count the current issue only when it comes from the checked address, or its address is unknown.
+    current_source = first_field(current, SOURCE_IP_FIELDS)
+    counted_current = current if not current_source or current_source == source_ip else None
+    summary = summarize(issues, counted_current, min_severity)
     threshold_met = summary["Detections"] >= min_detections and len(summary["Devices"]) >= min_devices
 
     raised = False

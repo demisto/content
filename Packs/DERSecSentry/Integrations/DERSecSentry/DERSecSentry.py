@@ -447,23 +447,37 @@ def finding_to_incident(sentry_id: str, finding: dict) -> dict:
     return incident
 
 
+def legacy_state_key() -> str:
+    """Return the fetch type that owns a last run saved before the per-type keys were added.
+
+    Before the keys, an instance fetched events on Cortex XSIAM and issues on Cortex XSOAR, never both.
+    """
+    return EVENTS_STATE_KEY if is_xsiam() else INCIDENTS_STATE_KEY
+
+
+def split_last_run(last_run: dict) -> dict:
+    """Return the last run as the stored state of each fetch type, keyed by fetch type.
+
+    A last run saved before the per-type keys holds one state at the top level. That state is assigned to
+    the fetch type that wrote it, so a newly enabled fetch type starts fresh and the other keeps its cursor.
+    """
+    if FETCH_STATE_KEYS.isdisjoint(last_run) and "sentries" in last_run:
+        return {legacy_state_key(): last_run}
+    return {name: value for name, value in last_run.items() if name in FETCH_STATE_KEYS}
+
+
 def fetch_state(last_run: dict, key: str) -> dict:
     """Return the feed state of one fetch type from the last run.
 
     Fetching events and fetching issues keep separate cursors under their own key, so enabling both on
-    one instance does not make either skip findings. A last run written before the keys were added
-    holds a single state at the top level, which becomes the state of the fetch type that wrote it.
+    one instance does not make either skip findings.
     """
-    if key in last_run:
-        return last_run[key] or {}
-    if FETCH_STATE_KEYS.isdisjoint(last_run) and "sentries" in last_run:
-        return last_run
-    return {}
+    return split_last_run(last_run).get(key) or {}
 
 
 def next_last_run(last_run: dict, key: str, state: dict) -> dict:
     """Return the next last run with the new state of one fetch type and the stored state of the other."""
-    next_run = {name: value for name, value in last_run.items() if name in FETCH_STATE_KEYS}
+    next_run = split_last_run(last_run)
     next_run[key] = state
     return next_run
 
