@@ -1,7 +1,7 @@
 id: DERSec Sentry - Triage
 version: -1
 name: DERSec Sentry - Triage
-description: Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
+description: Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. High and Critical issues then run DERSec Sentry - High Severity Response. This is the default playbook of the DERSec Sentry Alert type, and the playbook trigger DERSec Sentry - Triage runs it in Cortex XSIAM.
 starttaskid: "0"
 tasks:
   "0":
@@ -85,7 +85,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 540
+          "y": 1060
         }
       }
     note: false
@@ -110,7 +110,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "2"
+      - "4"
     scriptarguments:
       window_minutes:
         simple: "60"
@@ -138,13 +138,93 @@ tasks:
     quietmode: 0
     isoversize: false
     isautoswitchedtoquietmode: false
+  "4":
+    id: "4"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e05
+    type: condition
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e05
+      version: -1
+      name: Is the issue High or Critical?
+      description: Checks the issue severity after the source activity check, which can raise it to High.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "2"
+      "yes":
+      - "5"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: greaterThanOrEqual
+          left:
+            value:
+              simple: incident.severity
+            iscontext: true
+          right:
+            value:
+              simple: "3"
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 540
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "5":
+    id: "5"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e06
+    type: playbook
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e06
+      version: -1
+      name: DERSec Sentry - High Severity Response
+      description: Enriches the source address, opens a ticket for OT on-call, and blocks the source address at the site firewall after approval.
+      playbookName: DERSec Sentry - High Severity Response
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "2"
+    separatecontext: true
+    continueonerror: true
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 0
+    view: |-
+      {
+        "position": {
+          "x": 670,
+          "y": 800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
 view: |-
   {
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 555,
-        "width": 380,
+        "height": 1075,
+        "width": 600,
         "x": 450,
         "y": 50
       }

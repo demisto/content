@@ -7,7 +7,7 @@ This pack brings DERSec Sentry detections into Cortex XSIAM and XSOAR so that th
 - Reads DERSec Sentry detections, sites, devices and CVE findings with the **DERSec Sentry** integration, using your organization's own access token or OAuth 2.0 client credentials. It fetches each detection as a **DERSec Sentry Alert** issue (an incident in Cortex XSOAR), and in Cortex XSIAM can also store detections as events for XQL search.
 - Adds the **DERSec Sentry Alert** issue type, with custom fields for the site, Sentry node, device, protocol, rule and network addresses, and a layout that shows them.
 - Includes a classifier and an incoming mapper that map DERSec Sentry OCSF findings to the **DERSec Sentry Alert** type and its fields.
-- Summarizes the Sentry context of each issue into the War Room, and raises the issue to High when its source address has sent unsafe commands to several DER devices within an hour (**DERSec Sentry - Triage**).
+- Summarizes the Sentry context of each issue into the War Room, raises the issue to High when its source address has sent unsafe commands to several DER devices within an hour, and runs the response on High and Critical issues (**DERSec Sentry - Triage**).
 - Responds to High and Critical issues (**DERSec Sentry - High Severity Response**): enriches the source address, opens a ticket for OT on-call, and blocks the source address at the site firewall after approval.
 
 ## How detections reach Cortex
@@ -39,19 +39,14 @@ Each detection is stored as an OCSF Detection Finding (class 2004). To check tha
 
 DERSec also provides **Cortex XSIAM content for DERSec Sentry**, a separate download for this dataset: a parsing rule that sets each detection's time, a data model rule that maps detections to XDM, two correlation rules and two dashboards. Sentry customers download it from https://downloads.dersec.io (DERSec Sentry) and import it by hand, following the README inside. This pack does not need it.
 
-## Running the response playbook automatically
+## Running the playbooks automatically
 
-Automation rules are created in the Cortex XSIAM console:
+**DERSec Sentry - Triage** runs **DERSec Sentry - High Severity Response** as a sub-playbook on High and Critical issues, including issues that its source activity check raises to High. Running Triage on each issue therefore runs both playbooks.
 
-1. Go to **Investigation & Response** > **Automation** > **Automation Rules** and click **Add Automation Rule**.
-2. Set the condition to **Type** equals **DERSec Sentry Alert** and **Severity** is **High** or **Critical**.
-3. Select the playbook **DERSec Sentry - High Severity Response** and save the rule.
+- **Cortex XSIAM:** enable the playbook trigger **DERSec Sentry - Triage**. It matches issues of the **DERSec Sentry Alert** type. Cortex XSIAM runs one playbook per issue, so do not also run **DERSec Sentry - High Severity Response** from another trigger or automation rule on the same issues.
+- **Cortex XSOAR:** **DERSec Sentry - Triage** is the default playbook of the **DERSec Sentry Alert** type, so it runs on each fetched issue.
 
-Cortex XSIAM runs automation rules on issue creation, for Medium severity and above.
-
-For issues the integration fetches, you can instead enable the playbook trigger **DERSec Sentry - High Severity Response**. It matches issues whose name starts with `DERSec Sentry - `.
-
-In Cortex XSOAR, the default playbook of the **DERSec Sentry Alert** type is **DERSec Sentry - Triage**. Run **DERSec Sentry - High Severity Response** from the Work Plan, or from a pre-process rule or job.
+To run only the response, without triage, run **DERSec Sentry - High Severity Response** from the Work Plan, an automation rule, a pre-process rule or a job.
 
 ## Response playbook dependencies
 

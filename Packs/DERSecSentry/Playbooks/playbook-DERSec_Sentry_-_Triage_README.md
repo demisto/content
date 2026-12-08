@@ -1,4 +1,4 @@
-Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. This is the default playbook of the DERSec Sentry Alert type.
+Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. High and Critical issues then run DERSec Sentry - High Severity Response. This is the default playbook of the DERSec Sentry Alert type, and the playbook trigger DERSec Sentry - Triage runs it in Cortex XSIAM.
 
 ## Dependencies
 
@@ -6,7 +6,7 @@ This playbook uses the following sub-playbooks, integrations, and scripts.
 
 ### Sub-playbooks
 
-This playbook does not use any sub-playbooks.
+* DERSec Sentry - High Severity Response
 
 ### Integrations
 
