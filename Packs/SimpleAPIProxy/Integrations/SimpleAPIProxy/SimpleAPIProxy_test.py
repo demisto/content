@@ -296,6 +296,7 @@ def test_test_module_fails_without_authentication_configured(mocker):
     params = {**PARAMS, "credentials": None, "allow_unauthenticated": False}
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "error")
     import SimpleAPIProxy
 
     return_error = mocker.patch.object(SimpleAPIProxy, "return_error")

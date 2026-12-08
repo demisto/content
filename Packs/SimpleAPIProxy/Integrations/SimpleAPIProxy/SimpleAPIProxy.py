@@ -35,9 +35,8 @@ UNAUTHENTICATED_REJECTED_MESSAGE = (
     "No authentication is configured, so all requests are rejected. Set the 'Username' and 'Password' parameters, "
     "or select 'Allow unauthenticated access' in the integration configuration."
 )
-UNAUTHENTICATED_ALLOWED_MESSAGE = (
-    "Warning: 'Allow unauthenticated access' is enabled and no credentials are set. "
-)
+UNAUTHENTICATED_ALLOWED_MESSAGE = "Warning: 'Allow unauthenticated access' is enabled and no credentials are set."
+
 
 def is_json(jstr):
     try:
