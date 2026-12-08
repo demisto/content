@@ -3,7 +3,6 @@ This integration was integrated and tested with version 1.0.0 of SpecterOps Bloo
 
 ## Configure SpecterOps BloodHound Enterprise in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | BloodHound Enterprise Domain | BloodHound Enterprise Domain URL | True |
@@ -18,7 +17,6 @@ This integration was integrated and tested with version 1.0.0 of SpecterOps Bloo
 | Create indicators | When enabled \(default\), each fetch creates or updates User, Computer, and Group indicators for principals on newly ingested attack paths. Previously fetched paths and existing indicators are not changed. | False |
 | Incidents Fetch Interval | The interval for fetching attack paths. | False |
 | Incident type |  | False |
-
 
 ## Commands
 
@@ -138,6 +136,7 @@ The following configuration parameters require one of these licenses: **Cortex X
 - Fetch incidents
 
 </~PLATFORM>
+
 ### bloodhound-principal-impact-get
 
 ***
@@ -151,48 +150,48 @@ Returns BloodHound Enterprise risk details, including the domain grid, or the ra
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| name | Indicator value to resolve in BloodHound Enterprise. | Required | 
-| indicator_type | Indicator type. User, Computer, or Group. Possible values are: User, Computer, Group. | Required | 
-| view | risk returns the principal header, direct attack paths, and the per-domain count grid. radius returns the radius target list. Possible values are: risk, radius. | Required | 
+| name | Indicator value to resolve in BloodHound Enterprise. | Required |
+| indicator_type | Indicator type. User, Computer, or Group. Possible values are: User, Computer, Group. | Required |
+| view | risk returns the principal header, direct attack paths, and the per-domain count grid. radius returns the radius target list. Possible values are: risk, radius. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| SpecterOpsBloodHoundEnterprise.Impact.Name | String | Principal name returned by BloodHound search. | 
-| SpecterOpsBloodHoundEnterprise.Impact.ObjectID | String | BloodHound object ID of the principal. | 
-| SpecterOpsBloodHoundEnterprise.Impact.PrincipalType | String | BloodHound type used for the lookup \(User, Computer, or Group\). | 
-| SpecterOpsBloodHoundEnterprise.Impact.View | String | Requested view, risk or radius. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Partial | Boolean | True when paging stopped before every row was collected. | 
-| SpecterOpsBloodHoundEnterprise.Impact.LastUpdated | String | Entity lastseen, or lastlogontimestamp when lastseen is empty. Returned for the risk view. | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths | Unknown | Direct relationship findings for the risk view. | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.Domain | String | Environment name of a direct attack path. | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.AttackPath | String | Finding name of a direct attack path. | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.Count | Number | Number of BHE relationship findings for this domain and attack path \(shown as Findings in the risk table\). | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.EnvironmentId | String | BloodHound environment id \(domain SID\) used for graph view links. | 
-| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.GraphViewUrl | String | Link to this finding type in the BloodHound Enterprise UI. | 
-| SpecterOpsBloodHoundEnterprise.Impact.AttackPathCount | Number | Number of direct relationship findings. | 
-| SpecterOpsBloodHoundEnterprise.Impact.TierZero | String | Yes when any direct finding is in the Tier Zero zone. | 
-| SpecterOpsBloodHoundEnterprise.Impact.TierZeroDomains | Unknown | Environment names of Tier Zero findings. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows | Unknown | Per-domain count grid. Returned for the risk view. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.Domain | String | Domain name for a grid row. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.T0 | String | Y when the domain has a Tier Zero finding, otherwise N. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.AP | Number | Direct attack-path count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.OOC | Number | Outbound object control count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.AR | Number | Admin rights count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.RDP | Number | RDP rights count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.DCOM | Number | DCOM rights count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.PS | Number | PowerShell remoting count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.SQL | Number | SQL admin count for the domain. Zero for computers and groups. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.CD | Number | Constrained delegation count for the domain. Zero for groups. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Rows.Sess | Number | Session count for the domain. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories | Unknown | Radius target blocks, one per control category with results. Returned for the radius view. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.ControlCategory | String | Control category display name, for example Admin Rights. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.Returned | Number | Total objects BloodHound reported for the control category. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets | Unknown | First 100 targets for the control category. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Name | String | Target object name. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Type | String | Target label, for example Computer. | 
-| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Domain | String | Domain parsed from the target name. Empty when the name has no domain. | 
+| SpecterOpsBloodHoundEnterprise.Impact.Name | String | Principal name returned by BloodHound search. |
+| SpecterOpsBloodHoundEnterprise.Impact.ObjectID | String | BloodHound object ID of the principal. |
+| SpecterOpsBloodHoundEnterprise.Impact.PrincipalType | String | BloodHound type used for the lookup \(User, Computer, or Group\). |
+| SpecterOpsBloodHoundEnterprise.Impact.View | String | Requested view, risk or radius. |
+| SpecterOpsBloodHoundEnterprise.Impact.Partial | Boolean | True when paging stopped before every row was collected. |
+| SpecterOpsBloodHoundEnterprise.Impact.LastUpdated | String | Entity lastseen, or lastlogontimestamp when lastseen is empty. Returned for the risk view. |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths | Unknown | Direct relationship findings for the risk view. |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.Domain | String | Environment name of a direct attack path. |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.AttackPath | String | Finding name of a direct attack path. |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.Count | Number | Number of BHE relationship findings for this domain and attack path \(shown as Findings in the risk table\). |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.EnvironmentId | String | BloodHound environment id \(domain SID\) used for graph view links. |
+| SpecterOpsBloodHoundEnterprise.Impact.DirectAttackPaths.GraphViewUrl | String | Link to this finding type in the BloodHound Enterprise UI. |
+| SpecterOpsBloodHoundEnterprise.Impact.AttackPathCount | Number | Number of direct relationship findings. |
+| SpecterOpsBloodHoundEnterprise.Impact.TierZero | String | Yes when any direct finding is in the Tier Zero zone. |
+| SpecterOpsBloodHoundEnterprise.Impact.TierZeroDomains | Unknown | Environment names of Tier Zero findings. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows | Unknown | Per-domain count grid. Returned for the risk view. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.Domain | String | Domain name for a grid row. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.T0 | String | Y when the domain has a Tier Zero finding, otherwise N. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.AP | Number | Direct attack-path count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.OOC | Number | Outbound object control count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.AR | Number | Admin rights count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.RDP | Number | RDP rights count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.DCOM | Number | DCOM rights count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.PS | Number | PowerShell remoting count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.SQL | Number | SQL admin count for the domain. Zero for computers and groups. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.CD | Number | Constrained delegation count for the domain. Zero for groups. |
+| SpecterOpsBloodHoundEnterprise.Impact.Rows.Sess | Number | Session count for the domain. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories | Unknown | Radius target blocks, one per control category with results. Returned for the radius view. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.ControlCategory | String | Control category display name, for example Admin Rights. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.Returned | Number | Total objects BloodHound reported for the control category. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets | Unknown | First 100 targets for the control category. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Name | String | Target object name. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Type | String | Target label, for example Computer. |
+| SpecterOpsBloodHoundEnterprise.Impact.Categories.Targets.Domain | String | Domain parsed from the target name. Empty when the name has no domain. |
 
 #### Command Example
 
