@@ -11,13 +11,10 @@
         "Data Enrichment & Threat Intelligence"
     ],
     "tags": [
-        "Threat Intelligence Management",
-        "Enrichment",
-        "Data Enrichment"
+        "Threat Intelligence Management"
     ],
     "useCases": [
-        "Threat Intelligence Management",
-        "Data Enrichment"
+        "Threat Intelligence Management"
     ],
     "keywords": [
         "Kaspersky",
@@ -30,6 +27,7 @@
     ],
     "marketplaces": [
         "xsoar",
-        "marketplacev2"
+        "marketplacev2",
+        "platform"
     ]
 }
