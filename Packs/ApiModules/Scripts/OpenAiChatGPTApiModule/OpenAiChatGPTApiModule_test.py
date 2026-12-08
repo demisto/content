@@ -1035,7 +1035,6 @@ def test_send_events_routes_to_correct_dataset(mocker):
         events=events,
         vendor=module.Config.VENDOR,
         product=module.Config.PRODUCT_AUDIT,
-        client_class=module.XsiamIngestClient,
     )
 
 
@@ -3179,12 +3178,6 @@ PLATFORM_PROFILES = [
     {"capability": "log-collection", "type": "api_key", "method_unique_id": UCP_ADMIN_PROFILE, "sub_capabilities": []},
 ]
 WORKSPACE_PROFILES = [
-    {
-        "capability": "automation-and-remediation",
-        "type": "api_key",
-        "method_unique_id": UCP_COMPLIANCE_PROFILE,
-        "sub_capabilities": [],
-    },
     {"capability": "log-collection", "type": "api_key", "method_unique_id": UCP_COMPLIANCE_PROFILE, "sub_capabilities": []},
 ]
 UCP_KEYS = {UCP_API_KEY_PROFILE: "UCP_CHAT", UCP_ADMIN_PROFILE: "UCP_ADMIN", UCP_COMPLIANCE_PROFILE: "UCP_COMPLIANCE"}
@@ -3266,7 +3259,7 @@ def test_platform_ucp_selects_profile_by_credential_scope(mocker, ucp, command, 
 @pytest.mark.parametrize("command", ["fetch-events", "test-module", "openai-workspace-get-events"])
 def test_workspace_ucp_uses_compliance_profile(mocker, ucp, command):
     """
-    Given: The Workspace handler, whose every capability binds the Compliance key profile.
+    Given: The Workspace handler, whose only capability (log-collection) binds the Compliance key profile.
     When: A compliance request runs under any command.
     Then: The Compliance key is injected as a Bearer token.
     """

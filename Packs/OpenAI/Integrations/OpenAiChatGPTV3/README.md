@@ -1,6 +1,8 @@
 
 ## OpenAI GPT
 
+**Note**: This integration is deprecated. Use the OpenAI standard connector instead.
+
 ### Instance Configuration
 
 - #### Generate an API Key

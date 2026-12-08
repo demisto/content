@@ -27,4 +27,4 @@ Compliance events are ingested into the `openai_chatgpt_compliance_raw` dataset.
 
 ### Moving from the OpenAI GPT integration
 
-Existing **OpenAI GPT** instances keep working and are not changed. The event types and the dataset are the same in this connector. A guided migration of existing instances is planned for a later release. Until then, if you set up this connector for a workspace that an existing OpenAI GPT instance already collects from, disable Compliance collection on one of them, because both write to the same dataset.
+The **OpenAI GPT** integration is deprecated. Existing instances keep working. The event types and the dataset are the same in this connector. After you set up this connector for a workspace that an existing OpenAI GPT instance already collects from, disable Compliance collection on the OpenAI GPT instance, because both write to the same dataset.

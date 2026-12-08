@@ -291,7 +291,7 @@ class CredentialScope:
 
 # ConnectUs capability whose connection profile holds each credential. On the API Platform handler,
 # `automation-and-remediation` binds the API key profile and `log-collection` binds the Admin key profile.
-# The Workspace handler binds the Compliance key profile to every capability, so it has no entry here.
+# The Workspace handler has only `log-collection`, bound to the Compliance key profile, so it has no entry here.
 UCP_CAPABILITY_BY_SCOPE: dict[str, str] = {
     CredentialScope.CHAT: "automation-and-remediation",
     CredentialScope.ADMIN: "log-collection",
@@ -303,17 +303,6 @@ SERVICE_SCOPES: dict[str, set[str]] = {
     Service.API_PLATFORM: {CredentialScope.CHAT, CredentialScope.ADMIN},
     Service.WORKSPACE: {CredentialScope.COMPLIANCE},
 }
-
-
-class XsiamIngestClient(BaseClient):
-    """Client for sending events to Cortex: keeps the tenant ingestion token and adds no connector credentials.
-
-    Under ConnectUs, `BaseClient` adds the connector's OpenAI key to every request, which replaces the
-    tenant token on the Cortex ingestion request and makes it fail with 401.
-    """
-
-    def _inject_ucp_credentials(self, ctx):
-        return None
 
 
 class OpenAiClient(BaseClient):
@@ -739,7 +728,7 @@ class OpenAiClient(BaseClient):
             demisto.debug(f"[API Send] No events to send for product={product}.")
             return
         demisto.debug(f"[API Send] Sending {len(events)} event(s) to XSIAM | vendor={Config.VENDOR} | product={product}")
-        send_events_to_xsiam(events=events, vendor=Config.VENDOR, product=product, client_class=XsiamIngestClient)
+        send_events_to_xsiam(events=events, vendor=Config.VENDOR, product=product)
         demisto.debug(f"[API Send] Successfully sent {len(events)} event(s) | vendor={Config.VENDOR} | product={product}")
 
     # endregion
