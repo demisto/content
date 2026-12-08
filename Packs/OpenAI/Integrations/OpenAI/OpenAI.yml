@@ -6,7 +6,7 @@ name: OpenAI
 display: OpenAI (Deprecated)
 category: Utilities
 provider: OpenAI
-description: "Deprecated. Use the OpenAI standard connector instead."
+description: "Deprecated. Use `OpenAI GPT` instead."
 configuration:
 - display: OpenAI API URL(e.g. https://api.openai.com/)
   name: url

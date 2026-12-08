@@ -1,7 +1,5 @@
 ## OpenAI
 
-**Note**: This integration is deprecated. Use the OpenAI standard connector instead.
-
 ### Generate an API Key
 
 1. Sign-up or login to [https://platform.openai.com](https://platform.openai.com).

@@ -1,4 +1,0 @@
-{
-    "breakingChanges": true,
-    "breakingChangesNotes": "The OpenAI GPT integration is deprecated. Use the OpenAI standard connector instead."
-}

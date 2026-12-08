@@ -1,12 +1,11 @@
-deprecated: true
 name: OpenAi ChatGPT v3
-display: OpenAI GPT (Deprecated)
+display: OpenAI GPT
 category: Messaging and Conferencing
 provider: OpenAI
 sectionorder:
 - Connect
 - Collect
-description: Deprecated. Use the OpenAI standard connector instead.
+description: This integration assists security professionals with security investigations, threat hunting, and anomaly detection by leveraging OpenAI GPT models' natural language conversation capabilities.  
 commonfields:
   id: OpenAi ChatGPT v3
   version: -1

@@ -29,4 +29,4 @@ Audit events are ingested into the `openai_admin_audit_raw` dataset.
 
 ### Moving from the OpenAI GPT integration
 
-The **OpenAI GPT** integration is deprecated. Existing instances keep working. The commands, arguments, outputs and datasets are the same in this connector. After you set up this connector for an organization that an existing OpenAI GPT instance already collects from, disable the OpenAI GPT instance, because both write to the same datasets.
+Existing **OpenAI GPT** instances keep working and are not changed. The commands, arguments, outputs and datasets are the same in this connector. A guided migration of existing instances is planned for a later release. Until then, if you set up this connector for an organization that an existing OpenAI GPT instance already collects from, disable collection on one of them, because both write to the same datasets.
