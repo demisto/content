@@ -1,0 +1,16 @@
+# Databricks Audit Logs
+
+This pack collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex XSIAM, using the Databricks SQL Statement Execution API.
+
+The events are stored in the `databricks_audit_raw` dataset.
+
+It is configured from the **Databricks** connector, under the **Log Collection** capability.
+
+## What does this pack contain?
+
+- **Databricks Audit Logs** integration: the `fetch-events` collector and the `databricks-get-events` command.
+
+## Notes
+
+- `system.access.audit` is a Databricks system table in Public Preview. See [Audit log system table reference](https://docs.databricks.com/aws/en/admin/system-tables/audit-logs).
+- Most audit events are available only in the region of their workspace, while account-level events are global. To cover several regions, configure one instance per region, and keep **Collect account-level events** enabled on exactly one of them.

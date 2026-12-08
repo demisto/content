@@ -1,0 +1,104 @@
+category: Analytics & SIEM
+sectionorder:
+- Connect
+- Collect
+commonfields:
+  id: Databricks Audit Logs
+  version: -1
+configuration:
+- display: Databricks Workspace URL
+  name: url
+  type: 0
+  required: true
+  section: Connect
+  additionalinfo: The workspace host, for example https://dbc-xxxxx.cloud.databricks.com.
+- displaypassword: Personal Access Token
+  name: credentials
+  type: 9
+  hiddenusername: true
+  required: true
+  section: Connect
+  display: ''
+  additionalinfo: A personal access token with the sql scope (or with no scope restriction).
+- display: Warehouse ID
+  name: warehouse_id
+  type: 0
+  required: true
+  section: Connect
+  additionalinfo: The ID of the SQL warehouse that runs the audit query.
+- display: Trust any certificate (not secure)
+  name: insecure
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- display: Use system proxy settings
+  name: proxy
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  defaultvalue: 'true'
+- display: The maximum number of events per fetch
+  name: max_events_per_fetch
+  type: 0
+  required: false
+  section: Collect
+  advanced: true
+  defaultvalue: '10000'
+  additionalinfo: Upper bound on the number of rows read per fetch. Any remainder is collected on the following fetch.
+- display: Collect account-level events
+  name: collect_account_level_events
+  type: 8
+  required: false
+  section: Collect
+  advanced: true
+  defaultvalue: 'false'
+  additionalinfo: Account-level events (workspace_id 0) are global. When you configure one instance per region, enable this on exactly one of them.
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  section: Collect
+  advanced: true
+  defaultvalue: '1'
+description: Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex XSIAM.
+display: Databricks Audit Logs
+name: Databricks Audit Logs
+script:
+  commands:
+  - name: databricks-get-events
+    description: Gets audit events from the system.access.audit table. This command is used for developing and debugging and should be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    arguments:
+    - name: should_push_events
+      description: Set this argument to true to create events, otherwise the command only displays them.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+      required: false
+    - name: limit
+      description: The maximum number of events to return.
+      defaultValue: '50'
+      required: false
+    - name: start_time
+      description: Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days).
+      defaultValue: 1 hour
+      required: false
+  runonce: false
+  script: '-'
+  type: python
+  subtype: python3
+  isfetchevents: true
+  dockerimage: demisto/fastapi:0.163.1.14846051
+marketplaces:
+- platform
+fromversion: 8.15.0
+tests:
+- No tests (auto formatted)
