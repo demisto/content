@@ -8,6 +8,7 @@ import re
 import traceback
 import uuid
 from typing import Any
+# from urllib.parse import urljoin
 
 import demistomock as demisto
 
@@ -895,7 +896,7 @@ def fetch_feeds_by_type(client: Client, feed_type: str) -> CommandResults:
         Exception: Errors are logged (with traceback) and re-raised.
     """
     try:
-        response = client.get(_IOC_API_PATHS, params={"types": [feed_type]})
+        response = client.call_get_request(_IOC_API_PATHS, params={"types": [feed_type]})
         return build_result(
             data=response.get("objects", []),
             data_type=LABEL_INDICATOR,
@@ -927,7 +928,7 @@ def feed_search(client: Client, search_type: str, args: dict) -> CommandResults:
         raise ValueError(f"Invalid search type: {search_type}")
 
     path, param_name = _SEARCH_CONFIG[search_type]
-    search_response = client.get(path, params={param_name: [search_value]})
+    search_response = client.call_get_request(path, params={param_name: [search_value]})
 
     if not search_response or "objects" not in search_response:
         return CommandResults(readable_output="No results found for the given search criteria.")
@@ -963,7 +964,7 @@ def main() -> None:
     demisto.info(f"Command being called is {command}")
 
     try:
-        api_path = urljoin(f"{api_url}/{_BASE_PREFIX_PATH.lstrip('/')}")
+        api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
         client = Client(
             base_url=api_path,
             verify=verify_cert,
@@ -999,10 +1000,11 @@ def main() -> None:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        demisto.debug(traceback.format_exc())
+        tb = traceback.format_exc()
+        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
         if "Forbidden" in str(e):
             return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nError:\n{e}", error=str(e))
+        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

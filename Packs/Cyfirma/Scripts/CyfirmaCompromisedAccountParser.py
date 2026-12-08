@@ -1,3 +1,5 @@
+"""Cyfirma Compromised Account Parser this script is used to parse the compromised account data to readable format"""
+
 import json
 
 import demistomock as demisto

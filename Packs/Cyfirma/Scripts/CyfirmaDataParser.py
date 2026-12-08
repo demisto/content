@@ -1,3 +1,5 @@
+"""Cyfirma Data Parser this script is used to parse the alert data to readable format"""
+
 import json
 
 import demistomock as demisto

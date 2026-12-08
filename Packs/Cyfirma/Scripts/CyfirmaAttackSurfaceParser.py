@@ -1,3 +1,5 @@
+"""Cyfirma Attack Surface Parser this script is used to parse the attack surface data to readable format"""
+
 import json
 
 import demistomock as demisto

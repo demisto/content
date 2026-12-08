@@ -1,10 +1,14 @@
 # CYFIRMA Compromised Accounts
 
-CYFIRMA is an AI-powered Preemptive External Threat Landscape Management platform that enables organizations to predict, identify, and prevent cyber threats by gaining visibility into external exposure and adversary intent. By transforming threat intelligence into predictive insights and actionable risk intelligence, CYFIRMA helps organizations reduce cyber risk, protect critical digital assets, and move from reactive defence to proactive threat prevention.
+CYFIRMA is a global leader in Preemptive External Threat Landscape Management, empowering organizations to proactively identify emerging cyber threats, understand their exposure, and take preventive action to protect their digital assets and business operations.
 
-This integration fetches compromised account alerts from CYFIRMA and creates incidents in Cortex XSOAR / Cortex XSIAM, so security teams can investigate and respond to leaked or stolen credentials.
+Powered by an AI-native intelligence platform, CYFIRMA provides a unified view of an organization's external digital exposure, emerging vulnerabilities, digital risks, and evolving adversary activities. By correlating external threat intelligence with organizational exposure and attacker behaviour, the platform identifies potential attack paths, assesses business impact, and delivers predictive insights that enable security teams to prioritize risks and take preventive action.
 
-This integration was integrated and tested with the CYFIRMA API.
+Through its integrated external threat management capabilities, CYFIRMA helps organizations strengthen attack surface visibility, protect digital assets and brand reputation, manage third-party exposure, anticipate sector-specific threats, and disrupt adversary reconnaissance through intelligence-driven deception.
+
+By operating upstream of traditional detection and response, CYFIRMA helps reduce the likelihood of successful cyberattacks, improve security investment prioritization, and strengthen organizational cyber resilience. Its approach shifts cybersecurity from reactive incident response to proactive risk management, enabling security leaders to make informed decisions and maintain greater control over their external threat landscape.
+
+This integration fetches compromised accounts from CYFIRMA and creates incidents in Cortex XSOAR / Cortex XSIAM, so security teams can investigate and respond to leaked or stolen credentials.
 
 ## Prerequisites
 
@@ -26,7 +30,7 @@ This integration was integrated and tested with the CYFIRMA API.
 | How much time before the first fetch to retrieve incidents | How far back to look on the first fetch. Options: 15, 30, 60, 90, 120, 160, or 180 days. Default: 60 days. | False |
 | Maximum number of incidents per fetch | The maximum number of incidents to create in each fetch cycle. Default: 100. | False |
 
-## Fetch Incidents
+### Fetch Incidents
 
 When **Fetch incidents** is enabled, the integration periodically retrieves compromised account alerts from CYFIRMA and creates an incident for each one.
 

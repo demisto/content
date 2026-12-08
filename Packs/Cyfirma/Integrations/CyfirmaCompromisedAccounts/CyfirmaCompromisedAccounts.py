@@ -5,7 +5,10 @@ Fetches customer-account, compromised-employee and public-account leak as incide
 
 import json
 import uuid
+import traceback
 from typing import Any
+from datetime import datetime, UTC
+# from urllib.parse import urljoin
 
 import dateparser
 import demistomock as demisto
@@ -68,10 +71,10 @@ class Client(ContentClient):
     """HTTP client for the CYFIRMA DeCYFIR compromised-accounts API."""
 
     def call_get_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
-        """GET request; see ``_request``."""
+        """Call the API with a GET request and return the JSON response."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self.get(end_point, params=params, headers=headers)
+        response = self._http_request(method="GET", url=end_point, params=params, headers=headers)
         if response.status_code == 200 and response.content:
             return response.json()
         return {}
@@ -135,30 +138,32 @@ class Client(ContentClient):
             A list of XSOAR incident dicts.
         """
         incidents: list = []
-        req_size = req_params.get("size", 0)
-        req_params["page"] = 0
 
         for api_path in _API_PATHS.values():
+            req_params["page"] = 0
             headers = {"X-Request-ID": str(uuid.uuid4())}
-            remaining = req_size - len(incidents)
+            params = {**req_params, "page": 0}
+            remaining = 1  # at least the first page
 
-            if remaining <= 0:
-                break
-
-            while remaining > 0 and req_params["page"] < req_size:
-                response = self.call_get_request(api_path, params=req_params, headers=headers)
+            while remaining > 0:
+                response = self.call_get_request(api_path, params=params, headers=headers)
                 events = response.get("data") or []
                 meta_data = response.get("metaData") or {}
 
-                incidents.extend(self.build_incident_json(event) for event in events[:remaining])
-                remaining = req_size - len(incidents)
+                incidents.extend(self.build_incident_json(event) for event in events)
 
+                page = params["page"]
                 total_pages = meta_data.get("totalPages")
-                next_page = req_params["page"] + 1
-                if not events or meta_data.get("isLast", True) or (total_pages is not None and next_page >= total_pages):
+                if total_pages is not None:
+                    remaining = total_pages - (page + 1)
+                else:
+                    demisto.debug(f"{api_path}: totalPages missing, falling back to isLast/hasNext")
+                    remaining = 0 if (meta_data.get("isLast", True) or not meta_data.get("hasNext")) else 1
+
+                if not events:  # safety: an empty page means nothing more to read
                     break
 
-                req_params["page"] = next_page
+                params["page"] = page + 1
 
         return incidents
 
@@ -209,7 +214,7 @@ def fetch_incidents(client: Client, first_fetch: str, max_fetch: int, params: di
     if after is None:
         raise DemistoException(f"Invalid 'First fetch' value: {first_fetch!r}")
 
-    next_run_from = datetime.now(timezone.utc)
+    next_run_from = datetime.now(UTC)
 
     request_params = {
         "size": max_fetch,
@@ -241,7 +246,7 @@ def main() -> None:
     demisto.info(f"Command being called is {command}")
 
     try:
-        api_path = urljoin(f"{api_url}/{_BASE_PREFIX_PATH.lstrip('/')}")
+        api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
         client = Client(
             base_url=api_path,
             verify=verify_certificate,
@@ -258,10 +263,11 @@ def main() -> None:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        demisto.debug(traceback.format_exc())
+        tb = traceback.format_exc()
+        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
         if "Forbidden" in str(e):
             return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nError:\n{e}", error=str(e))
+        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

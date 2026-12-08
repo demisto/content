@@ -6,7 +6,10 @@ Social/Public Exposure) as incidents and exposes take-down and alert-parsing com
 
 import json
 import uuid
+import traceback
 from typing import Any
+from datetime import datetime, UTC
+# from urllib.parse import urljoin
 
 import dateparser
 import demistomock as demisto
@@ -130,38 +133,45 @@ def _parse_date(value: str | None):
 class Client(ContentClient):
     """HTTP client for the CYFIRMA API."""
 
+    def _extract_json(self, response: Any, ok_statuses: tuple[int, ...]) -> dict:
+        if isinstance(response, dict):
+            return response
+        if getattr(response, "status_code", None) in ok_statuses and getattr(response, "content", None):
+            return response.json()
+        return {}
+
     def call_get_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """GET request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self.get(end_point, params=params, headers=headers)
-        if response.status_code == 200 and response.content:
-            return response.json()
-        return {}
+        response = self._http_request(method="GET", end_point=end_point, params=params, headers=headers)
+        return self._extract_json(response, (200,))
 
     def call_post_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """POST request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self.post(end_point, params=params, headers=headers)
-        if response.status_code in [200, 201] and response.content:
-            return response.json()
-        return {}
+        response = self._http_request(method="POST", end_point=end_point, params=params, headers=headers)
+        return self._extract_json(
+            response,
+            (
+                200,
+                201,
+            ),
+        )
 
     def call_put_request(self, end_point: str, body: dict | None = None, headers: dict | None = None) -> dict:
         """PUT request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self.put(end_point, json_data=body, headers=headers)
-        if response.status_code == 200 and response.content:
-            return response.json()
-        return {}
+        response = self._http_request(method="PUT", end_point=end_point, json_data=body, headers=headers)
+        return self._extract_json(response, (200,))
 
     # ---- incident building ----
     def _populate_custom_fields(self, data: dict) -> dict:
         """Build the incident custom fields (grid fields) for an alert.
 
-        Compromised-account alerts produce a single grid; all other alerts produce alert details,
+        All other alerts produce alert details,
         network attributes, digital footprints and, when present, deepfake and vulnerability grids.
 
         Args:
@@ -302,7 +312,7 @@ class Client(ContentClient):
         """Fetch all pages of alerts for every enabled alert type and build incidents.
 
         Args:
-            params: Base query parameters (size, after, includeThirdParty, ...).
+            req_params: Base query parameters (size, after, includeThirdParty, ...).
             alerts_to_fetch: Mapping of alert-type code (AS, BI, DW, SP) to
                 a boolean indicating whether that type should be fetched.
 
@@ -310,34 +320,32 @@ class Client(ContentClient):
             A list of XSOAR incident dicts.
         """
         incidents: list = []
-        req_size = req_params.get("size", 0)
-        req_params["page"] = 0
 
         for alert_type in (t for t, enabled in alerts_to_fetch.items() if enabled):
             end_point = _API_PATHS[alert_type]
             headers = {"X-Request-ID": str(uuid.uuid4())}
+            params = {**req_params, "page": 0}
+            remaining = 1  # at least the first page
 
-            remaining = req_size - len(incidents)
-
-            if remaining <= 0:
-                break
-
-            while remaining > 0 and req_params["page"] < req_size:
-                response = self.call_get_request(end_point=end_point, params=req_params, headers=headers)
+            while remaining > 0:
+                response = self.call_get_request(end_point=end_point, params=params, headers=headers)
                 events = response.get("data") or []
                 meta_data = response.get("metaData") or {}
 
-                incidents.extend(self._build_incident_json(event) for event in events[:remaining])
-                remaining = req_size - len(incidents)
-                if response.get("metaData", {}).get("isLast", True):
-                    break
+                incidents.extend(self._build_incident_json(event) for event in events)
 
+                page = params["page"]
                 total_pages = meta_data.get("totalPages")
-                next_page = req_params["page"] + 1
-                if not events or meta_data.get("isLast", True) or (total_pages is not None and next_page >= total_pages):
+                if total_pages is not None:
+                    remaining = total_pages - (page + 1)
+                else:
+                    demisto.debug(f"{alert_type}: totalPages missing, falling back to isLast/hasNext")
+                    remaining = 0 if (meta_data.get("isLast", True) or not meta_data.get("hasNext")) else 1
+
+                if not events:  # safety: an empty page means nothing more to read
                     break
 
-                req_params["page"] = next_page
+                params["page"] = page + 1
 
         return incidents
 
@@ -555,7 +563,7 @@ def fetch_incidents(client: Client, first_fetch: str, max_fetch: int, params: di
     if after is None:
         raise DemistoException(f"Invalid 'First fetch' value: {first_fetch!r}")
 
-    next_run_from = datetime.now(timezone.utc)
+    next_run_from = datetime.now(UTC)
 
     request_params = {
         "size": max_fetch,
@@ -608,7 +616,7 @@ def main() -> None:
     demisto.info(f"Command being called is {command}")
 
     try:
-        api_path = urljoin(f"{api_url}/{_BASE_PREFIX_PATH.lstrip('/')}")
+        api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
         client = Client(
             base_url=api_path,
             verify=verify_certificate,
@@ -631,10 +639,11 @@ def main() -> None:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        demisto.debug(traceback.format_exc())
+        tb = traceback.format_exc()
+        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
         if "Forbidden" in str(e):
             return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nError:\n{e}", error=str(e))
+        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

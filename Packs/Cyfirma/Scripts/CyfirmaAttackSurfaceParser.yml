@@ -58,56 +58,56 @@ fromversion: 5.0.0
 enabled: true
 outputs:
 - contextPath: Cyfirma.Al.AS.Alertid
-  description: Alert ID.
-  type: string
+  description: The unique identifier of the attack surface alert.
+  type: String
 - contextPath: Cyfirma.Al.AS.Severity
-  description: Severity.
-  type: string
+  description: The severity level of the alert (for example, Low, Medium, High, Critical).
+  type: String
 - contextPath: Cyfirma.Al.AS.Category
-  description: Category.
-  type: string
+  description: The main category of the alert, such as Attack Surface.
+  type: String
 - contextPath: Cyfirma.Al.AS.Subcategory
-  description: Subcategory.
-  type: string
+  description: The subcategory of the alert, such as open ports, vulnerable services, or misconfigurations.
+  type: String
 - contextPath: Cyfirma.Al.AS.Description
-  description: Description.
-  type: string
+  description: A detailed description of the exposed asset and the identified risk.
+  type: String
 - contextPath: Cyfirma.Al.AS.Title
-  description: Title.
-  type: string
+  description: The title or summary of the alert.
+  type: String
 - contextPath: Cyfirma.Al.AS.Ip
-  description: IP address.
-  type: string
+  description: The IP address of the exposed asset.
+  type: String
 - contextPath: Cyfirma.Al.AS.Domain
-  description: Domain.
-  type: string
+  description: The domain associated with the exposed asset.
+  type: String
 - contextPath: Cyfirma.Al.AS.Subdomain
-  description: Subdomain.
-  type: string
+  description: The subdomain associated with the exposed asset.
+  type: String
 - contextPath: Cyfirma.Al.AS.Objectid
-  description: Object ID.
-  type: string
+  description: The unique object identifier of the alert record in CYFIRMA.
+  type: String
 - contextPath: Cyfirma.Al.AS.Thirdpartyrelated
-  description: Third-party related.
-  type: string
+  description: Indicates whether the exposed asset is associated with a third-party entity.
+  type: String
 - contextPath: Cyfirma.Al.AS.Firstseen
-  description: First seen.
-  type: string
+  description: The date and time when the exposure was first observed.
+  type: String
 - contextPath: Cyfirma.Al.AS.Lastseen
-  description: Last seen.
-  type: string
+  description: The date and time when the exposure was last observed.
+  type: String
 - contextPath: Cyfirma.Al.AS.Exposurescore
-  description: Exposure score.
-  type: string
+  description: The exposure score of the asset, indicating its overall risk level on the attack surface.
+  type: String
 - contextPath: Cyfirma.Al.AS.CVEs
-  description: CVE list.
-  type: unknown
+  description: The list of CVE identifiers associated with the exposed asset.
+  type: Unknown
 - contextPath: Cyfirma.Al.AS.NetworkAttributes
-  description: Network Attributes.
-  type: unknown
+  description: The network attributes of the exposed asset, such as open ports, protocols, services, and hosting details.
+  type: Unknown
 - contextPath: Cyfirma.Al.AS.Vulnerabilities
-  description: Vulnerabilities Data.
-  type: unknown
+  description: The vulnerability details for the exposed asset, such as CVE information, CVSS scores, and affected services.
+  type: Unknown
 
 scripttarget: 0
 subtype: python3

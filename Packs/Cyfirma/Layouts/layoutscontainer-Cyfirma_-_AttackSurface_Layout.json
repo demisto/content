@@ -323,15 +323,6 @@
                                 "index": 3,
                                 "sectionItemType": "field",
                                 "startCol": 0
-                            },
-                            {
-                                "endCol": 2,
-                                "fieldId": "cyfirmafootprints",
-                                "height": 53,
-                                "id": "e6583d41-a0a7-4334-8cfe-369aa7b7f597",
-                                "index": 4,
-                                "sectionItemType": "field",
-                                "startCol": 0
                             }
                         ],
                         "maxW": 3,

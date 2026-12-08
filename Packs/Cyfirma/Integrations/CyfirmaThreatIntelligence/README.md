@@ -1,10 +1,14 @@
 # CYFIRMA Threat Intelligence
 
-CYFIRMA is an AI-powered Preemptive External Threat Landscape Management platform that enables organizations to predict, identify, and prevent cyber threats by gaining visibility into external exposure and adversary intent. By transforming threat intelligence into predictive insights and actionable risk intelligence, CYFIRMA helps organizations reduce cyber risk, protect critical digital assets, and move from reactive defence to proactive threat prevention.
+CYFIRMA is a global leader in Preemptive External Threat Landscape Management, empowering organizations to proactively identify emerging cyber threats, understand their exposure, and take preventive action to protect their digital assets and business operations.
+
+Powered by an AI-native intelligence platform, CYFIRMA provides a unified view of an organization's external digital exposure, emerging vulnerabilities, digital risks, and evolving adversary activities. By correlating external threat intelligence with organizational exposure and attacker behaviour, the platform identifies potential attack paths, assesses business impact, and delivers predictive insights that enable security teams to prioritize risks and take preventive action.
+
+Through its integrated external threat management capabilities, CYFIRMA helps organizations strengthen attack surface visibility, protect digital assets and brand reputation, manage third-party exposure, anticipate sector-specific threats, and disrupt adversary reconnaissance through intelligence-driven deception.
+
+By operating upstream of traditional detection and response, CYFIRMA helps reduce the likelihood of successful cyberattacks, improve security investment prioritization, and strengthen organizational cyber resilience. Its approach shifts cybersecurity from reactive incident response to proactive risk management, enabling security leaders to make informed decisions and maintain greater control over their external threat landscape.
 
 This integration is a feed integration. It ingests CYFIRMA threat intelligence indicators, including tailored indicators and tailored vulnerabilities, into Cortex XSOAR / Cortex XSIAM. It also provides commands to retrieve indicators and to search CYFIRMA for indicators, threat actors, malware, and vulnerabilities.
-
-This integration was integrated and tested with the CYFIRMA API.
 
 ## Prerequisites
 
@@ -55,7 +59,7 @@ There are no input arguments for this command.
 | --- | --- | --- |
 | Cyfirma.Indicator.value | String | The indicator value (IP, domain, URL, file hash, etc.). |
 | Cyfirma.Indicator.type | String | The indicator type, or Unknown if it could not be determined. |
-| Cyfirma.Indicator.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Indicator.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Indicator.role | String | The role of the indicator (e.g. C2, Malware, Phishing). |
 | Cyfirma.Indicator.threat_actor | Unknown | Threat actor(s) associated with the indicator. |
 | Cyfirma.Indicator.vendors | Unknown | Security vendor detections for the indicator. |
@@ -84,7 +88,7 @@ There are no input arguments for this command.
 | --- | --- | --- |
 | Cyfirma.Indicator.value | String | The indicator value (IP, domain, URL, file hash, etc.). |
 | Cyfirma.Indicator.type | String | The indicator type, or Unknown if it could not be determined. |
-| Cyfirma.Indicator.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Indicator.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Indicator.role | String | The role of the indicator (e.g. C2, Malware, Phishing). |
 | Cyfirma.Indicator.threat_actor | Unknown | Threat actor(s) associated with the indicator. |
 | Cyfirma.Indicator.vendors | Unknown | Security vendor detections for the indicator. |
@@ -113,7 +117,7 @@ There are no input arguments for this command.
 | --- | --- | --- |
 | Cyfirma.Indicator.value | String | The indicator value (IP, domain, URL, file hash, etc.). |
 | Cyfirma.Indicator.type | String | The indicator type, or Unknown if it could not be determined. |
-| Cyfirma.Indicator.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Indicator.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Indicator.role | String | The role of the indicator (e.g. C2, Malware, Phishing). |
 | Cyfirma.Indicator.threat_actor | Unknown | Threat actor(s) associated with the indicator. |
 | Cyfirma.Indicator.vendors | Unknown | Security vendor detections for the indicator. |
@@ -142,7 +146,7 @@ There are no input arguments for this command.
 | --- | --- | --- |
 | Cyfirma.Indicator.value | String | The indicator value (IP, domain, URL, file hash, etc.). |
 | Cyfirma.Indicator.type | String | The indicator type, or Unknown if it could not be determined. |
-| Cyfirma.Indicator.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Indicator.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Indicator.role | String | The role of the indicator (e.g. C2, Malware, Phishing). |
 | Cyfirma.Indicator.threat_actor | Unknown | Threat actor(s) associated with the indicator. |
 | Cyfirma.Indicator.vendors | Unknown | Security vendor detections for the indicator. |
@@ -173,7 +177,7 @@ Searches CYFIRMA for an indicator by value.
 | --- | --- | --- |
 | Cyfirma.Indicator.value | String | The indicator value (IP, domain, URL, file hash, etc.). |
 | Cyfirma.Indicator.type | String | The indicator type, or Unknown if it could not be determined. |
-| Cyfirma.Indicator.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Indicator.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Indicator.role | String | The role of the indicator (e.g. C2, Malware, Phishing). |
 | Cyfirma.Indicator.threat_actor | Unknown | Threat actor(s) associated with the indicator. |
 | Cyfirma.Indicator.vendors | Unknown | Security vendor detections for the indicator. |
@@ -204,7 +208,7 @@ Searches CYFIRMA for a threat actor by name.
 | --- | --- | --- |
 | Cyfirma.ThreatActor.value | String | The threat actor name. |
 | Cyfirma.ThreatActor.type | String | The object type (ThreatActor). |
-| Cyfirma.ThreatActor.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.ThreatActor.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.ThreatActor.origin_of_country | String | Country of origin of the threat actor. |
 | Cyfirma.ThreatActor.target_countries | String | Countries targeted by the threat actor. |
 | Cyfirma.ThreatActor.motivation | String | Motivation of the threat actor. |
@@ -238,7 +242,7 @@ Searches CYFIRMA for malware by name.
 | --- | --- | --- |
 | Cyfirma.Malware.value | String | The malware name. |
 | Cyfirma.Malware.type | String | The object type (Malware). |
-| Cyfirma.Malware.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Malware.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Malware.target_technologies | String | Technologies targeted by the malware. |
 | Cyfirma.Malware.target_industries | String | Industries targeted by the malware. |
 | Cyfirma.Malware.target_countries | String | Countries targeted by the malware. |
@@ -270,7 +274,7 @@ Searches CYFIRMA for a vulnerability by CVE ID.
 | --- | --- | --- |
 | Cyfirma.Vulnerability.value | String | The CVE ID. |
 | Cyfirma.Vulnerability.type | String | The object type (CVE). |
-| Cyfirma.Vulnerability.score | Number | The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
+| Cyfirma.Vulnerability.score | Number | The Cortex XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious). |
 | Cyfirma.Vulnerability.confidence | Number | The confidence value (0-100) of the vulnerability. |
 | Cyfirma.Vulnerability.cvss_version | String | The CVSS version. |
 | Cyfirma.Vulnerability.cvss_base_score | Number | The CVSS base score. |

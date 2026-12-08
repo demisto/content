@@ -2,15 +2,15 @@
 
 CYFIRMA is a global leader in Preemptive External Threat Landscape Management, empowering organizations to proactively identify emerging cyber threats, understand their exposure, and take preventive action to protect their digital assets and business operations.
 
-Powered by an AI-native intelligence platform, CYFIRMA provides a unified view of an organization's external digital exposure, emerging vulnerabilities, digital risks, and evolving adversary activities. By correlating external threat intelligence with organizational exposure and attacker behaviour, the platform identifies potential attack paths, assesses business impact, and delivers predictive insights that enable security teams to prioritize risks and take preventive action.
+Powered by an AI-native intelligence platform, CYFIRMA provides a unified view of an organization's external digital exposure, emerging vulnerabilities, digital risks, and evolving adversary activities. By correlating external threat intelligence with organizational exposure and attacker behavior, the platform identifies potential attack paths, assesses business impact, and delivers predictive insights that enable security teams to prioritize risks and take preventive action.
 
 Through its integrated external threat management capabilities, CYFIRMA helps organizations strengthen attack surface visibility, protect digital assets and brand reputation, manage third-party exposure, anticipate sector-specific threats, and disrupt adversary reconnaissance through intelligence-driven deception.
 
 By operating upstream of traditional detection and response, CYFIRMA helps reduce the likelihood of successful cyberattacks, improve security investment prioritization, and strengthen organizational cyber resilience. Its approach shifts cybersecurity from reactive incident response to proactive risk management, enabling security leaders to make informed decisions and maintain greater control over their external threat landscape.
 
-### This packs empowers security teams with the following capabilities
+### What does this pack do?
 
-- Pulls CYFIRMA alerts into XSOAR as incidents in four categories: Attack Surface, Brand Intelligence, Data Breach/Web Monitoring, and Social/Public Exposure (fetch-incidents in the Cyfirma integration).
+- Pulls CYFIRMA alerts into Cortex XSOAR as incidents in four categories: Attack Surface, Brand Intelligence, Data Breach/Web Monitoring, and Social/Public Exposure (fetch-incidents in the Cyfirma integration).
 - Brings in leaked credentials (customer accounts, compromised employees, and public-account leaks) as separate incidents, always Critical, ready for playbooks such as password reset and session revocation (fetch-incidents in the CyfirmaCompromisedAccounts integration).
 - Feeds CYFIRMA STIX 2.1 threat intelligence into XSOAR as indicators: IPs (including IPv6 and CIDR ranges), domains, URLs, file hashes, emails, registry keys, hosts, CVEs, threat actors, malware, campaigns, attack patterns, intrusion sets, tools, courses of action, reports, and locations (fetch-indicators in the CyfirmaThreatIntelligence integration).
 - Fetches incrementally on a schedule, and gives clients control over volume: per-category toggles, a third-party alerts option, configurable first-fetch and look-back windows, and a tailored (organization-specific) feed instead of the global "all" feed. Tailoring keeps volume manageable, so the health check blocks a look-back longer than 2 days when it is off.

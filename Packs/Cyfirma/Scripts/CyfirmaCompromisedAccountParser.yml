@@ -41,44 +41,44 @@ fromversion: 5.0.0
 enabled: true
 outputs:
 - contextPath: Cyfirma.CA.Uid
-  description: ID.
-  type: string
+  description: The unique identifier of the compromised account record.
+  type: String
 - contextPath: Cyfirma.CA.Category
-  description: Category.
-  type: string
+  description: The main category of the compromised account alert.
+  type: String
 - contextPath: Cyfirma.CA.Subcategory
-  description: Subcategory.
-  type: string
+  description: The subcategory of the compromised account alert, such as stealer log or data breach.
+  type: String
 - contextPath: Cyfirma.CA.Description
-  description: Description.
-  type: string
+  description: A detailed description of the compromised account and how it was exposed.
+  type: String
 - contextPath: Cyfirma.CA.Ip
-  description: IP address.
-  type: string
+  description: The IP address of the infected device or the source of the compromise.
+  type: String
 - contextPath: Cyfirma.CA.Url
-  description: Url.
-  type: string
+  description: The URL or login page for which the credentials were compromised.
+  type: String
 - contextPath: Cyfirma.CA.Source
-  description: Source.
-  type: string
+  description: The source where the compromised credentials were found, such as a dark web forum, marketplace, or stealer log.
+  type: String
 - contextPath: Cyfirma.CA.Computername
-  description: Computername.
-  type: string
+  description: The hostname of the infected device from which the credentials were stolen.
+  type: String
 - contextPath: Cyfirma.CA.Breachdate
-  description: Breachdate.
-  type: unknown
+  description: The date and time when the breach or credential theft occurred.
+  type: Unknown
 - contextPath: Cyfirma.CA.Stealerfamily
-  description: Stealerfamily.
-  type: string
+  description: The name of the information-stealer malware family used to steal the credentials, such as RedLine, Raccoon, or Vidar.
+  type: String
 - contextPath: Cyfirma.CA.User
-  description: User.
-  type: string
+  description: The username of the compromised account.
+  type: String
 - contextPath: Cyfirma.CA.Email
-  description: Email.
-  type: string
+  description: The email address associated with the compromised account.
+  type: String
 - contextPath: Cyfirma.CA.Password
-  description: Password.
-  type: string
+  description: The compromised password, which may be masked or partially redacted depending on the source.
+  type: String
 scripttarget: 0
 subtype: python3
 runonce: false

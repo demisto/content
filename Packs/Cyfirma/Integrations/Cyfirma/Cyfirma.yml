@@ -13,60 +13,74 @@ configuration:
 - display: API URL (e.g. https://api.cyfirma.com)
   name: url
   type: 0
+  section: Connect
   defaultvalue: https://api.cyfirma.com
   required: true
 - display: ''
   name: api_key
   required: true
   type: 9
+  section: Connect
   displaypassword: API Key
   hiddenusername: true
 - name: proxy
   type: 8
   required: false
   display: 'Use system proxy settings'
+  section: Connect
+  advanced: true
 - display: Trust any certificate (not secure)
   name: insecure
   required: false
   type: 8
+  section: Connect
+  advanced: true
 - display: Fetch incidents
   name: isFetch
   required: false
   type: 8
+  section: Collect
 - display: Fetch Attack Surface
   name: fetchAttackSurface
   required: false
   type: 8
+  section: Collect
   defaultvalue: 'true'
 - display: Fetch Brand Exposure
   name: fetchBrandExposure
   required: false
   type: 8
+  section: Collect
   defaultvalue: 'true'
 - display: Fetch DataBreach & WebMonitor
   name: fetchDataBreachWebMonitor
   required: false
   type: 8
+  section: Collect
   defaultvalue: 'true'
 - display: Fetch Social public exposure
   name: fetchSocialPublicExposure
   required: false
   type: 8
+  section: Collect
   defaultvalue: 'true'
 - display: Include third party Alerts
   name: includeThirdParty
   required: false
   type: 8
+  section: Collect
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   required: false
   type: 19
+  section: Collect
   defaultvalue: '5'
   additionalinfo: Interval in minutes/hours/days between incident fetches.
 - display: How much time before the first fetch to retrieve incidents
   name: first_fetch
   defaultvalue: 60 days
   type: 15
+  section: Collect
   required: false
   options:
   - 15 days
@@ -82,16 +96,17 @@ configuration:
   name: max_fetch
   required: false
   type: 0
+  section: Collect
   hidden: false
 - display: Incident type
   name: incidentType
   type: 13
+  section: Collect
 script:
   commands:
   - name: cyfirma-alert-parser
     deprecated: false
     description: Reads the cyfirmaalertdetails custom field of the current incident and writes it to Cyfirma.Alert dict. Exits with an error if the grid is empty.
-    execution: true
     outputs:
     - contextPath: Cyfirma.Alert.Alertid
       description: Unique identifier of the CYFIRMA alert.
@@ -152,10 +167,10 @@ script:
     - name: domain
       description: Filter the tickets by domain. By default, all domains are returned.
     - name: size
-      defaultValue: "50"
+      defaultvalue: "50"
       description: Number of records per page.
     - name: page
-      defaultValue: "0"
+      defaultvalue: "0"
       description: Zero-based page number.
     outputs:
     - contextPath: Cyfirma.TakeDownList.ticket_id
@@ -165,10 +180,10 @@ script:
       description: The take-down sub-category.
       type: String
     - contextPath: Cyfirma.TakeDownList.created_date
-      description: The date the ticket was created.
+      description: The date the ticket was created (e.g. ISO 8601, e.g. 2024-01-15T12:34:56Z).
       type: String
     - contextPath: Cyfirma.TakeDownList.modified_date
-      description: The date the ticket was last modified.
+      description: The date the ticket was last modified (e.g. ISO 8601, e.g. 2024-01-15T12:34:56Z).
       type: String
     - contextPath: Cyfirma.TakeDownList.status
       description: The current status of the ticket.
@@ -188,7 +203,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/fastapi:0.162.0.14169403
+  dockerimage: demisto/fastapi:0.163.1.14846051
 fromversion: 6.9.0
 marketplaces:
 - xsoar
