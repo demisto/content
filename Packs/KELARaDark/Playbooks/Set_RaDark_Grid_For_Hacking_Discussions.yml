@@ -1,4 +1,4 @@
-description: Set grid for RaDark - Hacking Discussions incidents.
+description: 'Deprecated. No available replacement. Set grid for RaDark - Hacking Discussions incidents.'
 id: Set RaDark Grid For Hacking Discussions
 inputs: []
 name: Set RaDark Grid For Hacking Discussions
@@ -128,8 +128,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Return the sub type of the incident in order to set the proper
-        grid table.
+      description: Return the sub type of the incident in order to set the proper grid table.
       id: 84e04d4e-6062-4185-80f2-93c5bf5b772d
       iscommand: false
       name: RaDark - Extract Hacking Discussions Grid Type
@@ -191,3 +190,4 @@ view: |-
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true
