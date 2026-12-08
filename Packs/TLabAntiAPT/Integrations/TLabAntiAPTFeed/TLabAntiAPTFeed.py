@@ -113,8 +113,6 @@ def lookback_hours(params: dict) -> int:
 
 COMPLETENESS_COMPLETE = "COMPLETE"
 
-REQUEST_STATUS_REJECTED = "REJECTED"
-
 
 # Only these sort keys exist in SampleReportRepositoryImpl.COMMON_SORTS. An
 # unknown key is NOT rejected: the query silently falls back to
@@ -289,53 +287,6 @@ def epoch_to_iso(value: Any) -> str | None:
 # --------------------------------------------------------------------------
 # Errors
 # --------------------------------------------------------------------------
-# RejectionCode values are string constants that double as i18n keys. Note
-# "common.file_type_no_allowed" — the typo is in the product, not here.
-REJECTION_MESSAGES = {
-    "common.whitelisted": "The sample is whitelisted in tLab Anti-APT, so it was not analyzed.",
-    "common.already_analyzed": "The sample has already been analyzed; the existing report is returned.",
-    "common.limit_reached": "The tLab Anti-APT submission limit has been reached. Retry later.",
-    "common.invalid_file_size": "The file size is outside the limits accepted by tLab Anti-APT.",
-    "common.invalid_file_name": "The file name is not accepted by tLab Anti-APT.",
-    "common.file_type_no_allowed": "This file type is not accepted for analysis.",
-    "common.general_io_error": "tLab Anti-APT could not read the submitted content.",
-    "common.mainFileContentMissing": "The main file content is missing from the submission.",
-    "common.extraFileContentMissing": "An additional file's content is missing from the submission.",
-    "common.no_such_report": "No such report in tLab Anti-APT.",
-    "common.unknown": "tLab Anti-APT rejected the submission without a specific reason.",
-    "url.invalid": "The URL is not valid.",
-    "url.protocol_not_allowed": "The URL protocol is not allowed for analysis.",
-    "url.download_error": "tLab Anti-APT could not download the URL.",
-    "url.download_timeout": "Downloading the URL timed out.",
-    "archive.password_required": "The archive is password protected. Pass the password in the archive_password argument.",
-    "archive.decryption_not_supported": "This archive encryption is not supported.",
-    "archive.unknown_error": "The archive could not be processed.",
-    "activation.invalidLicense": "The tLab Anti-APT license does not allow this analysis.",
-}
-
-# Rejections that are an outcome rather than a failure: the caller gets a
-# result, not an exception.
-NON_ERROR_REJECTIONS = {"common.whitelisted", "common.already_analyzed"}
-
-
-def describe_rejection(code: str, message: str = "") -> str:
-    """Human-readable text for a rejection code, never swallowing unknown ones."""
-    known = REJECTION_MESSAGES.get(code)
-    if known:
-        return f"{known} (code: {code})" if not message else f"{known} (code: {code}; {message})"
-    tail = f": {message}" if message else ""
-    return f"tLab Anti-APT rejected the submission with code {code}{tail}"
-
-
-class TLabRejection(Exception):
-    """A submission the server refused, carrying the raw rejection code."""
-
-    def __init__(self, code: str, message: str = "", payload: dict | None = None):
-        self.code = code
-        self.payload = payload or {}
-        super().__init__(describe_rejection(code, message))
-
-
 def _raise_auth_error(response: requests.Response) -> None:
     body: dict = {}
     with contextlib.suppress(Exception):
@@ -1440,8 +1391,8 @@ def fetch_indicators_command(client: TLabClient, params: dict) -> None:
     previous = (demisto.getIntegrationContext() or {}).get("report_cursor")
     demisto.debug(f"[Fetch] Starting fetch cycle with report_cursor={previous}")
     indicators, cursor = fetch_indicators(client, params)
-    for start in range(0, len(indicators), BATCH_SIZE):
-        demisto.createIndicators(indicators[start : start + BATCH_SIZE])
+    for chunk in batch(indicators, batch_size=BATCH_SIZE):
+        demisto.createIndicators(chunk)
     # Only after the batches are accepted, so a failure mid-way re-fetches
     # instead of silently skipping the window.
     merge_integration_context(report_cursor=cursor)

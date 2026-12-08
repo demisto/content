@@ -1257,7 +1257,7 @@ def test_module_command(client: TLabClient, params: dict) -> str:
 
 def submit_settings_from_args(args: dict, params: dict) -> SubmitSettings:
     analysis_types = argToList(args.get("analysis_types") or params.get("analysis_types")) or None
-    properties = {}
+    properties: dict[str, Any] = {}
     raw_properties = args.get("properties")
     if raw_properties:
         properties = json.loads(raw_properties) if isinstance(raw_properties, str) else dict(raw_properties)

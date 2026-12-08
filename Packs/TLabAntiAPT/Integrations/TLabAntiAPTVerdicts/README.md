@@ -3,7 +3,6 @@ This integration was developed against the tLab Anti-APT API of sandbox-core 1.1
 
 ## Configure tLab Anti-APT Verdicts in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | Base URL of the tLab Anti-APT sandbox API \(tlab-server\). Through the tLab web server use https://&lt;tlab-host&gt;/api; for a direct connection use http://&lt;tlab-host&gt;:8080. | True |
@@ -49,51 +48,54 @@ Preview the incidents the next fetch would create, without creating them and wit
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of verdicts to return. Default is 10. | Optional | 
-| from_report_id | Preview from this sample report id instead of the current cursor. | Optional | 
+| limit | Maximum number of verdicts to return. Default is 10. | Optional |
+| from_report_id | Preview from this sample report id instead of the current cursor. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Verdict.DedupeKey | String | Deduplication key, stable across restarts and re-sends. The same key the PUSH connector uses. | 
-| TLabAntiAPT.Verdict.SampleReportId | Number | Sample report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Verdict.AnalysisRequestId | Number | Analysis request ID. | 
-| TLabAntiAPT.Verdict.AccessCode | String | Access code of the submission. | 
-| TLabAntiAPT.Verdict.ReportType | String | Report type, for example MAIN or DROPPED. | 
-| TLabAntiAPT.Verdict.Completeness | String | Report completeness. | 
-| TLabAntiAPT.Verdict.Verdict | String | Canonical verdict. | 
-| TLabAntiAPT.Verdict.ScoreLevel | String | Score level as returned by the server. | 
-| TLabAntiAPT.Verdict.FileVerdict | String | Stored file verdict as returned by the server. | 
-| TLabAntiAPT.Verdict.Score | Number | Sandbox score from 0 to 100. | 
-| TLabAntiAPT.Verdict.MaxScore | Number | Highest score among the sample's reports. | 
-| TLabAntiAPT.Verdict.Whitelisted | Boolean | Whether the sample is whitelisted. | 
-| TLabAntiAPT.Verdict.AvDetected | Boolean | Whether antivirus analysis detected the sample. | 
-| TLabAntiAPT.Verdict.FileSha256 | String | SHA256 of the analyzed sample. | 
-| TLabAntiAPT.Verdict.FileSha1 | String | SHA1 of the analyzed sample. | 
-| TLabAntiAPT.Verdict.FileMd5 | String | MD5 of the analyzed sample. | 
-| TLabAntiAPT.Verdict.FileName | String | File name of the sample. | 
-| TLabAntiAPT.Verdict.FileSize | Number | File size in bytes. | 
-| TLabAntiAPT.Verdict.FileType | String | File type. | 
-| TLabAntiAPT.Verdict.MimeType | String | MIME type. | 
-| TLabAntiAPT.Verdict.SourceType | String | Source the sample came from. | 
-| TLabAntiAPT.Verdict.SourceUid | String | Source UID. | 
-| TLabAntiAPT.Verdict.MalwareFamily | String | Malware family from the classifier. | 
-| TLabAntiAPT.Verdict.MalwareConfidence | Number | Classifier confidence. | 
-| TLabAntiAPT.Verdict.Multistage | Boolean | Whether the sample is a multistage attack. | 
-| TLabAntiAPT.Verdict.AttackTechniques | Unknown | MITRE ATT&amp;CK techniques. | 
-| TLabAntiAPT.Verdict.ThreatIndicators | Unknown | Threat indicators of the report. | 
-| TLabAntiAPT.Verdict.DynReportId | Number | Dynamic analysis report ID. | 
-| TLabAntiAPT.Verdict.StatReportId | Number | Static analysis report ID. | 
-| TLabAntiAPT.Verdict.ReportUrl | String | Link to the full report. | 
-| TLabAntiAPT.Verdict.Tags | Unknown | Report tags. | 
-| TLabAntiAPT.Verdict.DeliveryMode | String | Which half created the incident, PULL or PUSH. | 
-| TLabAntiAPT.Verdict.CreateTime | Date | The time the report was created in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). | 
-| TLabAntiAPT.Verdict.UpdateTime | Date | The time the report was last updated in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). | 
+| TLabAntiAPT.Verdict.DedupeKey | String | Deduplication key, stable across restarts and re-sends. The same key the PUSH connector uses. |
+| TLabAntiAPT.Verdict.SampleReportId | Number | Sample report ID in tLab Anti-APT. |
+| TLabAntiAPT.Verdict.AnalysisRequestId | Number | Analysis request ID. |
+| TLabAntiAPT.Verdict.AccessCode | String | Access code of the submission. |
+| TLabAntiAPT.Verdict.ReportType | String | Report type, for example MAIN or DROPPED. |
+| TLabAntiAPT.Verdict.Completeness | String | Report completeness. |
+| TLabAntiAPT.Verdict.Verdict | String | Canonical verdict. |
+| TLabAntiAPT.Verdict.ScoreLevel | String | Score level as returned by the server. |
+| TLabAntiAPT.Verdict.FileVerdict | String | Stored file verdict as returned by the server. |
+| TLabAntiAPT.Verdict.Score | Number | Sandbox score from 0 to 100. |
+| TLabAntiAPT.Verdict.MaxScore | Number | Highest score among the sample's reports. |
+| TLabAntiAPT.Verdict.Whitelisted | Boolean | Whether the sample is whitelisted. |
+| TLabAntiAPT.Verdict.AvDetected | Boolean | Whether antivirus analysis detected the sample. |
+| TLabAntiAPT.Verdict.FileSha256 | String | SHA256 of the analyzed sample. |
+| TLabAntiAPT.Verdict.FileSha1 | String | SHA1 of the analyzed sample. |
+| TLabAntiAPT.Verdict.FileMd5 | String | MD5 of the analyzed sample. |
+| TLabAntiAPT.Verdict.FileName | String | File name of the sample. |
+| TLabAntiAPT.Verdict.FileSize | Number | File size in bytes. |
+| TLabAntiAPT.Verdict.FileType | String | File type. |
+| TLabAntiAPT.Verdict.MimeType | String | MIME type. |
+| TLabAntiAPT.Verdict.SourceType | String | Source the sample came from. |
+| TLabAntiAPT.Verdict.SourceUid | String | Source UID. |
+| TLabAntiAPT.Verdict.MalwareFamily | String | Malware family from the classifier. |
+| TLabAntiAPT.Verdict.MalwareConfidence | Number | Classifier confidence. |
+| TLabAntiAPT.Verdict.Multistage | Boolean | Whether the sample is a multistage attack. |
+| TLabAntiAPT.Verdict.AttackTechniques | Unknown | MITRE ATT&amp;CK techniques. |
+| TLabAntiAPT.Verdict.ThreatIndicators | Unknown | Threat indicators of the report. |
+| TLabAntiAPT.Verdict.DynReportId | Number | Dynamic analysis report ID. |
+| TLabAntiAPT.Verdict.StatReportId | Number | Static analysis report ID. |
+| TLabAntiAPT.Verdict.ReportUrl | String | Link to the full report. |
+| TLabAntiAPT.Verdict.Tags | Unknown | Report tags. |
+| TLabAntiAPT.Verdict.DeliveryMode | String | Which half created the incident, PULL or PUSH. |
+| TLabAntiAPT.Verdict.CreateTime | Date | The time the report was created in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). |
+| TLabAntiAPT.Verdict.UpdateTime | Date | The time the report was last updated in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). |
 
 #### Command example
+
 ```!tlab-get-verdicts limit=10```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Verdict(val.DedupeKey && val.DedupeKey == obj.DedupeKey)": [
@@ -189,9 +191,11 @@ Preview the incidents the next fetch would create, without creating them and wit
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT verdicts (2)
+>
 >|Name|Report ID|Verdict|Score|Severity|File|Occurred|
 >|---|---|---|---|---|---|---|
 >| tLab Anti-APT MALWARE: invoice.exe | 412839 | MALWARE | 91.5 | 3.0 | invoice.exe | 2026-03-26T08:00:00Z |
@@ -210,14 +214,16 @@ Reset the fetch cursor. Without an argument the next fetch starts from the confi
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| from_report_id | Set the cursor to this sample report id instead of resetting it entirely. | Optional | 
+| from_report_id | Set the cursor to this sample report id instead of resetting it entirely. | Optional |
 
 #### Context Output
 
 There is no context output for this command.
 
 #### Command example
+
 ```!tlab-verdicts-reset-cursor from_report_id=412839```
+
 #### Human Readable Output
 
 >Fetch cursor set to sample report 412839; the next fetch starts there. A First sample report id above it still takes precedence.

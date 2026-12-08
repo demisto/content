@@ -1,10 +1,13 @@
 """Tests for the tLab Anti-APT Sandbox integration."""
 
+import base64
 import json
 import re
-import yaml
+import time
 from pathlib import Path
+
 import pytest
+import yaml
 import TLabAntiAPTSandbox as sandbox
 from CommonServerPython import DemistoException
 from TLabAntiAPTSandbox import (
@@ -46,8 +49,6 @@ from TLabAntiAPTSandbox import (
     validate_sort,
     verdict_to_dbot_score,
 )
-import base64
-import time
 
 BASE = "https://tlab.example.com"
 DATA = Path(__file__).parent / "test_data"

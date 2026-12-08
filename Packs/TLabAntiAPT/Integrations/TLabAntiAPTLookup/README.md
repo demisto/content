@@ -3,7 +3,6 @@ This integration was developed against the tLab Anti-APT API of sandbox-core 1.1
 
 ## Configure tLab Anti-APT Lookup in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | Base URL of the tLab Anti-APT sandbox API \(tlab-server\). Through the tLab web server use https://&lt;tlab-host&gt;/api; for a direct connection use http://&lt;tlab-host&gt;:8080. | True |
@@ -39,36 +38,39 @@ Return the tLab Anti-APT reputation of one or more file hashes. Accepts full MD5
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| file | Comma-separated list of full file hashes. Partial hashes are skipped, because the server matches hash filters by prefix and a short value would match unrelated samples. | Required | 
+| file | Comma-separated list of full file hashes. Partial hashes are skipped, because the server matches hash filters by prefix and a short value would match unrelated samples. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.File.HashSha256 | String | SHA256 of the file as recorded by tLab Anti-APT. | 
-| TLabAntiAPT.File.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. | 
-| TLabAntiAPT.File.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. | 
-| TLabAntiAPT.File.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
-| TLabAntiAPT.File.Score | Number | Sample score of the analysis used for the verdict. | 
-| TLabAntiAPT.File.SampleReportId | Number | Report the verdict was taken from. | 
-| TLabAntiAPT.File.AnalyzedAt | Date | The date when the sample was analyzed in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). | 
-| TLabAntiAPT.File.Found | Boolean | Whether tLab Anti-APT has an analysis for this hash. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Score | Number | The actual score. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | Vendor used to calculate the score. | 
-| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. | 
-| File.MD5 | String | MD5 of the file. | 
-| File.SHA1 | String | SHA1 of the file. | 
-| File.SHA256 | String | SHA256 of the file. | 
-| File.Name | String | Name the file was analyzed under. | 
-| File.Size | Number | Size of the file in bytes. | 
-| File.Type | String | File type as detected by tLab Anti-APT. | 
-| File.Malicious.Vendor | String | Vendor that decided the file is malicious. | 
+| TLabAntiAPT.File.HashSha256 | String | SHA256 of the file as recorded by tLab Anti-APT. |
+| TLabAntiAPT.File.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. |
+| TLabAntiAPT.File.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. |
+| TLabAntiAPT.File.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
+| TLabAntiAPT.File.Score | Number | Sample score of the analysis used for the verdict. |
+| TLabAntiAPT.File.SampleReportId | Number | Report the verdict was taken from. |
+| TLabAntiAPT.File.AnalyzedAt | Date | The date when the sample was analyzed in ISO 8601 format \(e.g., 2024-01-15T12:34:56Z\). |
+| TLabAntiAPT.File.Found | Boolean | Whether tLab Anti-APT has an analysis for this hash. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Score | Number | The actual score. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | Vendor used to calculate the score. |
+| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. |
+| File.MD5 | String | MD5 of the file. |
+| File.SHA1 | String | SHA1 of the file. |
+| File.SHA256 | String | SHA256 of the file. |
+| File.Name | String | Name the file was analyzed under. |
+| File.Size | Number | Size of the file in bytes. |
+| File.Type | String | File type as detected by tLab Anti-APT. |
+| File.Malicious.Vendor | String | Vendor that decided the file is malicious. |
 
 #### Command example
+
 ```!file file=aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999```
+
 #### Context Example
+
 ```json
 {
     "File(val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1 || val.SHA256 && val.SHA256 == obj.SHA256 || val.SHA512 && val.SHA512 == obj.SHA512 || val.CRC32 && val.CRC32 == obj.CRC32 || val.CTPH && val.CTPH == obj.CTPH || val.SSDeep && val.SSDeep == obj.SSDeep)": [
@@ -126,9 +128,11 @@ Return the tLab Anti-APT reputation of one or more file hashes. Accepts full MD5
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT reputation for aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999
+>
 >|Analyzed at|File name|Report ID|Score|Verdict|
 >|---|---|---|---|---|
 >| 2026-03-26T08:00:00Z | invoice.exe | 412839 | 91.5 | MALWARE |
@@ -146,22 +150,25 @@ Return past tLab Anti-APT analyses of a hash, with more detail than the reputati
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| hash | Full MD5, SHA1 or SHA256 hash. | Required | 
-| hash_type | Hash type. Detected from the value when omitted. Possible values are: md5, sha1, sha256. | Optional | 
-| limit | Maximum number of analyses to return, newest first. Default is 1. | Optional | 
+| hash | Full MD5, SHA1 or SHA256 hash. | Required |
+| hash_type | Hash type. Detected from the value when omitted. Possible values are: md5, sha1, sha256. | Optional |
+| limit | Maximum number of analyses to return, newest first. Default is 1. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.ScanResult.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.ScanResult.Verdict | String | Canonical verdict. | 
-| TLabAntiAPT.ScanResult.Score | Number | Sample score. | 
-| TLabAntiAPT.ScanResult.Found | Boolean | Whether any analysis exists for the hash. | 
+| TLabAntiAPT.ScanResult.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.ScanResult.Verdict | String | Canonical verdict. |
+| TLabAntiAPT.ScanResult.Score | Number | Sample score. |
+| TLabAntiAPT.ScanResult.Found | Boolean | Whether any analysis exists for the hash. |
 
 #### Command example
+
 ```!tlab-file-scan-result hash=aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.ScanResult(val.SampleReportId && val.SampleReportId == obj.SampleReportId)": [
@@ -184,9 +191,11 @@ Return past tLab Anti-APT analyses of a hash, with more detail than the reputati
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT scan results for aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999
+>
 >|AnalyzedAt|Completeness|FileType|FileVerdict|Found|HashMd5|HashSha1|HashSha256|SampleReportId|Score|ScoreLevel|Size|UploadedFilename|Verdict|
 >|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 >| 2026-03-26T08:00:00Z | COMPLETE | PE | MALWARE | true | aaaabbbbccccddddeeeeffff00001111 | aaaabbbbccccddddeeeeffff0000111122223333 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | 412839 | 91.5 | MALICIOUS | 2048 | invoice.exe | MALWARE |
@@ -204,19 +213,22 @@ Return stored metadata and the analyst verdict for a file, without any analysis 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| sha256 | Full 64-character SHA256 hash. | Required | 
+| sha256 | Full 64-character SHA256 hash. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.FileInfo.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
-| TLabAntiAPT.FileInfo.FileType | String | File type as detected by tLab Anti-APT. | 
-| TLabAntiAPT.FileInfo.Signed | Boolean | Whether the file carries a digital signature. | 
+| TLabAntiAPT.FileInfo.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
+| TLabAntiAPT.FileInfo.FileType | String | File type as detected by tLab Anti-APT. |
+| TLabAntiAPT.FileInfo.Signed | Boolean | Whether the file carries a digital signature. |
 
 #### Command example
+
 ```!tlab-file-info sha256=aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.FileInfo(val.HashSha256 && val.HashSha256 == obj.HashSha256)": {
@@ -233,9 +245,11 @@ Return stored metadata and the analyst verdict for a file, without any analysis 
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT file aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999
+>
 >|DigitalSignatureCount|FileType|FileVerdict|HashMd5|HashSha1|HashSha256|InferredExtension|MimeType|Signed|Size|
 >|---|---|---|---|---|---|---|---|---|---|
 >| 0 | PE | MALWARE | aaaabbbbccccddddeeeeffff00001111 | aaaabbbbccccddddeeeeffff0000111122223333 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | exe | application/x-dosexec | false | 2048 |
@@ -253,38 +267,41 @@ Search past analyses. Note that verdict, score, source and root filters are appl
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| date_from | Start of the creation-time range, for example 2026-09-01 or 2026-09-01T00:00:00Z. | Optional | 
-| date_to | End of the creation-time range. | Optional | 
-| completeness | Report completeness values to include. Possible values are: COMPLETE, PARTIALLY_COMPLETE, EMPTY. | Optional | 
-| status | Report status values to include. Possible values are: ACTIVE, DELETED. | Optional | 
-| file_verdict | Filter by stored file verdict. Requires the admin or developer role. Possible values are: UNKNOWN, SUSPICIOUS, MALWARE, OK, WHITELIST. | Optional | 
-| score_level | Filter by score level. Requires the admin or developer role. Possible values are: UNKNOWN, SUSPICIOUS, MALICIOUS, OK, CLEAN, WHITELIST. | Optional | 
-| file_type | Filter by file type. | Optional | 
-| source_id | Filter by submission source ID. Requires the admin or developer role. | Optional | 
-| tags | Filter by analysis tags. | Optional | 
-| indicators | Filter by indicator codes. Use tlab-list-indicator-codes to discover them. | Optional | 
-| root_only | Whether to return only root reports. Requires the admin or developer role. Possible values are: true, false. | Optional | 
-| min_report_id | Return reports with an ID greater than or equal to this value. Requires the admin or developer role. | Optional | 
-| min_score | Minimum sample score. Requires the admin or developer role. | Optional | 
-| file_name | Filter by uploaded file name. Requires the admin or developer role. | Optional | 
-| file_hash_sha256 | Filter by SHA256. Matched by prefix on the server. | Optional | 
-| file_hash_sha1 | Filter by SHA1. Matched by prefix on the server. | Optional | 
-| sort | Sort key. Allowed fields: reportTime, updateTime, sampleReportId, sampleScore, size. Note that createTime is not valid and is silently ignored by the server, so it is rejected here. Default is sampleReportId,desc. | Optional | 
-| page | Zero-based page number. Default is 0. | Optional | 
-| limit | Maximum number of reports to return. Default is 50. | Optional | 
+| date_from | Start of the creation-time range, for example 2026-09-01 or 2026-09-01T00:00:00Z. | Optional |
+| date_to | End of the creation-time range. | Optional |
+| completeness | Report completeness values to include. Possible values are: COMPLETE, PARTIALLY_COMPLETE, EMPTY. | Optional |
+| status | Report status values to include. Possible values are: ACTIVE, DELETED. | Optional |
+| file_verdict | Filter by stored file verdict. Requires the admin or developer role. Possible values are: UNKNOWN, SUSPICIOUS, MALWARE, OK, WHITELIST. | Optional |
+| score_level | Filter by score level. Requires the admin or developer role. Possible values are: UNKNOWN, SUSPICIOUS, MALICIOUS, OK, CLEAN, WHITELIST. | Optional |
+| file_type | Filter by file type. | Optional |
+| source_id | Filter by submission source ID. Requires the admin or developer role. | Optional |
+| tags | Filter by analysis tags. | Optional |
+| indicators | Filter by indicator codes. Use tlab-list-indicator-codes to discover them. | Optional |
+| root_only | Whether to return only root reports. Requires the admin or developer role. Possible values are: true, false. | Optional |
+| min_report_id | Return reports with an ID greater than or equal to this value. Requires the admin or developer role. | Optional |
+| min_score | Minimum sample score. Requires the admin or developer role. | Optional |
+| file_name | Filter by uploaded file name. Requires the admin or developer role. | Optional |
+| file_hash_sha256 | Filter by SHA256. Matched by prefix on the server. | Optional |
+| file_hash_sha1 | Filter by SHA1. Matched by prefix on the server. | Optional |
+| sort | Sort key. Allowed fields: reportTime, updateTime, sampleReportId, sampleScore, size. Note that createTime is not valid and is silently ignored by the server, so it is rejected here. Default is sampleReportId,desc. | Optional |
+| page | Zero-based page number. Default is 0. | Optional |
+| limit | Maximum number of reports to return. Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Report.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Report.Verdict | String | Canonical verdict. | 
-| TLabAntiAPT.Report.Score | Number | Sample score. | 
-| TLabAntiAPT.Report.HashSha256 | String | SHA256 of the analyzed sample. | 
+| TLabAntiAPT.Report.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.Report.Verdict | String | Canonical verdict. |
+| TLabAntiAPT.Report.Score | Number | Sample score. |
+| TLabAntiAPT.Report.HashSha256 | String | SHA256 of the analyzed sample. |
 
 #### Command example
+
 ```!tlab-search-reports limit=1 root_only=true```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Report(val.SampleReportId && val.SampleReportId == obj.SampleReportId)": [
@@ -307,9 +324,11 @@ Search past analyses. Note that verdict, score, source and root filters are appl
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT reports (1 total)
+>
 >|AnalyzedAt|Completeness|FileType|FileVerdict|Found|HashMd5|HashSha1|HashSha256|SampleReportId|Score|ScoreLevel|Size|UploadedFilename|Verdict|
 >|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 >| 2026-03-26T08:00:00Z | COMPLETE | PE | MALWARE | true | aaaabbbbccccddddeeeeffff00001111 | aaaabbbbccccddddeeeeffff0000111122223333 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | 412839 | 91.5 | MALICIOUS | 2048 | invoice.exe | MALWARE |
@@ -327,19 +346,22 @@ Find stored files whose hash starts with the given prefix.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| hash_type | Which hash to search. Possible values are: md5, sha1, sha256. | Required | 
-| hash_part | Hash prefix, at least 3 characters. | Required | 
+| hash_type | Which hash to search. Possible values are: md5, sha1, sha256. | Required |
+| hash_part | Hash prefix, at least 3 characters. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.HashSearch.HashValue | String | Matching hash value. | 
-| TLabAntiAPT.HashSearch.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
+| TLabAntiAPT.HashSearch.HashValue | String | Matching hash value. |
+| TLabAntiAPT.HashSearch.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
 
 #### Command example
+
 ```!tlab-hash-search hash_type=md5 hash_part=aaaabbbb```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.HashSearch(val.HashValue && val.HashValue == obj.HashValue)": [
@@ -352,9 +374,11 @@ Find stored files whose hash starts with the given prefix.
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT hash search for md5 starting with aaaabbbb
+>
 >|FileType|FileVerdict|HashType|HashValue|
 >|---|---|---|---|
 >| PE | MALWARE | md5 | aaaabbbbccccddddeeeeffff00001111 |
@@ -372,19 +396,22 @@ List the indicator code catalog, usable with the indicators filter of tlab-searc
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| analysis_type | Return only codes belonging to this analysis type. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, AV_ANALYSIS, CODE_ANALYSIS. | Optional | 
+| analysis_type | Return only codes belonging to this analysis type. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, AV_ANALYSIS, CODE_ANALYSIS. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.IndicatorCode.Code | Number | Numeric indicator code. | 
-| TLabAntiAPT.IndicatorCode.Name | String | Indicator name. | 
-| TLabAntiAPT.IndicatorCode.AnalysisType | String | Analysis type the code belongs to. | 
+| TLabAntiAPT.IndicatorCode.Code | Number | Numeric indicator code. |
+| TLabAntiAPT.IndicatorCode.Name | String | Indicator name. |
+| TLabAntiAPT.IndicatorCode.AnalysisType | String | Analysis type the code belongs to. |
 
 #### Command example
+
 ```!tlab-list-indicator-codes```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.IndicatorCode(val.Code && val.Code == obj.Code)": [
@@ -401,9 +428,11 @@ List the indicator code catalog, usable with the indicators filter of tlab-searc
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT indicator codes
+>
 >|AnalysisType|Code|Name|
 >|---|---|---|
 >| STAT_ANALYSIS | 9 | PUBLIC_SIGNATURES |

@@ -3,7 +3,6 @@ This integration was developed against the tLab Anti-APT API of sandbox-core 1.1
 
 ## Configure tLab Anti-APT Feed in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | Base URL of the tLab Anti-APT sandbox API \(tlab-server\). Through the tLab web server use https://&lt;tlab-host&gt;/api; for a direct connection use http://&lt;tlab-host&gt;:8080. | True |
@@ -54,19 +53,22 @@ Preview indicators without creating them in Threat Intel Management and without 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of indicators to return. Default is 10. | Optional | 
+| limit | Maximum number of indicators to return. Default is 10. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Indicator.value | String | The indicator value. | 
-| TLabAntiAPT.Indicator.type | String | The Cortex XSOAR indicator type. | 
-| TLabAntiAPT.Indicator.score | Number | The DBot score assigned to the indicator. | 
+| TLabAntiAPT.Indicator.value | String | The indicator value. |
+| TLabAntiAPT.Indicator.type | String | The Cortex XSOAR indicator type. |
+| TLabAntiAPT.Indicator.score | Number | The DBot score assigned to the indicator. |
 
 #### Command example
+
 ```!tlab-get-indicators limit=10```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Indicator(val.value && val.value == obj.value)": [
@@ -200,9 +202,11 @@ Preview indicators without creating them in Threat Intel Management and without 
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT indicators (7)
+>
 >|Value|Type|Verdict|Source|Description|
 >|---|---|---|---|---|
 >| aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | File | MALWARE |  |  |
@@ -231,7 +235,9 @@ There are no input arguments for this command.
 There is no context output for this command.
 
 #### Command example
+
 ```!tlab-feed-reset-cursor```
+
 #### Human Readable Output
 
 >Fetch cursor reset. The next fetch starts from the configured first report id.

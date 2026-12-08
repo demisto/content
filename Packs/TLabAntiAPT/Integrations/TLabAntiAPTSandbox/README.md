@@ -3,7 +3,6 @@ This integration was developed against the tLab Anti-APT API of sandbox-core 1.1
 
 ## Configure tLab Anti-APT Sandbox in Cortex
 
-
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | Base URL of the tLab Anti-APT sandbox API \(tlab-server\). Through the tLab web server use https://&lt;tlab-host&gt;/api; for a direct connection use http://&lt;tlab-host&gt;:8080. | True |
@@ -46,36 +45,39 @@ Submit a war room file to tLab Anti-APT and return immediately with an access co
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | War room entry ID of the file to submit. | Required | 
-| file_name | Override the file name sent to the sandbox. | Optional | 
-| additional_files_entry_ids | Comma-separated entry IDs of supporting files submitted alongside the main one. | Optional | 
-| analysis_types | Override the configured analysis types. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, CODE_ANALYSIS, AV_ANALYSIS. | Optional | 
-| analysis_priority | Queue priority. Possible values are: LOWEST, LOW, MEDIUM, HIGH, HIGHEST. | Optional | 
-| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional | 
-| env_preset | Environment preset name. Maximum 50 characters. | Optional | 
-| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional | 
-| archive_password | Password for a protected archive. | Optional | 
-| extract_archive | Whether to extract archives before analysis. Possible values are: true, false. | Optional | 
-| ignore_whitelist | Whether to analyze the sample even if it is whitelisted. Possible values are: true, false. | Optional | 
-| tags | Comma-separated tags to attach to the analysis. Each tag must be 2-150 characters. | Optional | 
-| properties | JSON object of extra provenance properties stored with the analysis. | Optional | 
-| main_filename | Name of the main file inside an archive submission. | Optional | 
-| command_line_args | Command line passed to the sample. Maximum 200 characters. | Optional | 
+| entry_id | War room entry ID of the file to submit. | Required |
+| file_name | Override the file name sent to the sandbox. | Optional |
+| additional_files_entry_ids | Comma-separated entry IDs of supporting files submitted alongside the main one. | Optional |
+| analysis_types | Override the configured analysis types. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, CODE_ANALYSIS, AV_ANALYSIS. | Optional |
+| analysis_priority | Queue priority. Possible values are: LOWEST, LOW, MEDIUM, HIGH, HIGHEST. | Optional |
+| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional |
+| env_preset | Environment preset name. Maximum 50 characters. | Optional |
+| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional |
+| archive_password | Password for a protected archive. | Optional |
+| extract_archive | Whether to extract archives before analysis. Possible values are: true, false. | Optional |
+| ignore_whitelist | Whether to analyze the sample even if it is whitelisted. Possible values are: true, false. | Optional |
+| tags | Comma-separated tags to attach to the analysis. Each tag must be 2-150 characters. | Optional |
+| properties | JSON object of extra provenance properties stored with the analysis. | Optional |
+| main_filename | Name of the main file inside an archive submission. | Optional |
+| command_line_args | Command line passed to the sample. Maximum 200 characters. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Submission.AccessCode | String | Access code used to poll this submission. Polling needs no credentials. | 
-| TLabAntiAPT.Submission.AnalysisRequestId | Number | Numeric analysis request ID. | 
-| TLabAntiAPT.Submission.AnalysisRequestStatus | String | One of UNKNOWN, WAITING_FOR_PROCESSING, PROCESSING, ACCEPTED, REJECTED. | 
-| TLabAntiAPT.Submission.RejectionCode | String | Raw rejection code when the submission was refused. | 
-| TLabAntiAPT.Submission.RejectionReason | String | Readable explanation of the rejection code. | 
-| TLabAntiAPT.Submission.Whitelisted | Boolean | Whether the sample is whitelisted in tLab Anti-APT. | 
+| TLabAntiAPT.Submission.AccessCode | String | Access code used to poll this submission. Polling needs no credentials. |
+| TLabAntiAPT.Submission.AnalysisRequestId | Number | Numeric analysis request ID. |
+| TLabAntiAPT.Submission.AnalysisRequestStatus | String | One of UNKNOWN, WAITING_FOR_PROCESSING, PROCESSING, ACCEPTED, REJECTED. |
+| TLabAntiAPT.Submission.RejectionCode | String | Raw rejection code when the submission was refused. |
+| TLabAntiAPT.Submission.RejectionReason | String | Readable explanation of the rejection code. |
+| TLabAntiAPT.Submission.Whitelisted | Boolean | Whether the sample is whitelisted in tLab Anti-APT. |
 
 #### Command example
+
 ```!tlab-submit-file entry_id=3@a1b2c3 file_name=invoice.exe```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Submission(val.AccessCode && val.AccessCode == obj.AccessCode)": {
@@ -87,9 +89,11 @@ Submit a war room file to tLab Anti-APT and return immediately with an access co
     }
 }
 ```
+
 #### Human Readable Output
 
 >### Submitted invoice.exe to tLab Anti-APT
+>
 >|AccessCode|AnalysisRequestId|AnalysisRequestStatus|Submitted|Whitelisted|
 >|---|---|---|---|---|
 >| acc-123 | 1001 | ACCEPTED | invoice.exe | false |
@@ -107,24 +111,27 @@ Submit a URL to tLab Anti-APT and return immediately with an access code.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | URL to analyze. | Required | 
-| analysis_types | Override the configured analysis types. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, CODE_ANALYSIS, AV_ANALYSIS. | Optional | 
-| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional | 
-| env_preset | Environment preset name. | Optional | 
-| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional | 
-| tags | Comma-separated tags to attach to the analysis. | Optional | 
-| properties | JSON object of extra provenance properties. | Optional | 
+| url | URL to analyze. | Required |
+| analysis_types | Override the configured analysis types. Possible values are: STAT_ANALYSIS, DYN_ANALYSIS, CODE_ANALYSIS, AV_ANALYSIS. | Optional |
+| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional |
+| env_preset | Environment preset name. | Optional |
+| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional |
+| tags | Comma-separated tags to attach to the analysis. | Optional |
+| properties | JSON object of extra provenance properties. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Submission.AccessCode | String | Access code used to poll this submission. | 
-| TLabAntiAPT.Submission.AnalysisRequestStatus | String | Request status returned by the server. | 
+| TLabAntiAPT.Submission.AccessCode | String | Access code used to poll this submission. |
+| TLabAntiAPT.Submission.AnalysisRequestStatus | String | Request status returned by the server. |
 
 #### Command example
+
 ```!tlab-submit-url url=https://example.com/payload```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Submission(val.AccessCode && val.AccessCode == obj.AccessCode)": {
@@ -136,9 +143,11 @@ Submit a URL to tLab Anti-APT and return immediately with an access code.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### Submitted https://example.com/payload to tLab Anti-APT
+>
 >|AccessCode|AnalysisRequestId|AnalysisRequestStatus|Submitted|Whitelisted|
 >|---|---|---|---|---|
 >| acc-123 | 1001 | ACCEPTED | https://example.com/payload | false |
@@ -156,40 +165,43 @@ Poll a submission until tLab Anti-APT reaches a terminal verdict.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| access_code | Access code returned by a submit command. | Required | 
-| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional | 
-| extended | Whether to also fetch the full report so sub-report IDs are available. The public status endpoint does not carry them. Possible values are: true, false. | Optional | 
-| interval_in_seconds | Seconds between polls. Default is 30. | Optional | 
-| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional | 
+| access_code | Access code returned by a submit command. | Required |
+| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional |
+| extended | Whether to also fetch the full report so sub-report IDs are available. The public status endpoint does not carry them. Possible values are: true, false. | Optional |
+| interval_in_seconds | Seconds between polls. Default is 30. | Optional |
+| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. | 
-| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. | 
-| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
-| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. | 
-| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. | 
-| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. | 
-| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. | 
-| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. | 
-| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. | 
-| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Score | Number | The actual score. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | Vendor used to calculate the score. | 
-| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. | 
-| File.SHA256 | String | SHA256 of the file. | 
-| File.Malicious.Vendor | String | Vendor that decided the file is malicious. | 
+| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. |
+| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. |
+| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
+| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. |
+| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. |
+| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. |
+| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. |
+| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. |
+| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. |
+| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Score | Number | The actual score. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | Vendor used to calculate the score. |
+| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. |
+| File.SHA256 | String | SHA256 of the file. |
+| File.Malicious.Vendor | String | Vendor that decided the file is malicious. |
 
 #### Command example
+
 ```!tlab-get-submission-status access_code=acc-123```
+
 #### Context Example
+
 ```json
 {
     "File(val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1 || val.SHA256 && val.SHA256 == obj.SHA256 || val.SHA512 && val.SHA512 == obj.SHA512 || val.CRC32 && val.CRC32 == obj.CRC32 || val.CTPH && val.CTPH == obj.CTPH || val.SSDeep && val.SSDeep == obj.SSDeep)": [
@@ -275,9 +287,11 @@ Poll a submission until tLab Anti-APT reaches a terminal verdict.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT analysis
+>
 >|Completeness|Detected by AV|File|Malware family|Report ID|SHA256|Score|Verdict|
 >|---|---|---|---|---|---|---|---|
 >| COMPLETE | true | invoice.exe | Trojan.Generic | 412839 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | 91.5 | MALWARE |
@@ -295,46 +309,49 @@ Submit a war room file and wait for the tLab Anti-APT verdict.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | War room entry ID of the file to detonate. | Required | 
-| file_name | Override the file name sent to the sandbox. | Optional | 
-| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional | 
-| env_preset | Environment preset name. | Optional | 
-| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional | 
-| archive_password | Password for a protected archive. | Optional | 
-| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional | 
-| extended | Whether to also fetch the full report so sub-report IDs are available. Possible values are: true, false. | Optional | 
-| tags | Comma-separated tags to attach to the analysis. | Optional | 
-| interval_in_seconds | Seconds between polls. Default is 30. | Optional | 
-| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional | 
+| entry_id | War room entry ID of the file to detonate. | Required |
+| file_name | Override the file name sent to the sandbox. | Optional |
+| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional |
+| env_preset | Environment preset name. | Optional |
+| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional |
+| archive_password | Password for a protected archive. | Optional |
+| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional |
+| extended | Whether to also fetch the full report so sub-report IDs are available. Possible values are: true, false. | Optional |
+| tags | Comma-separated tags to attach to the analysis. | Optional |
+| interval_in_seconds | Seconds between polls. Default is 30. | Optional |
+| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. | 
-| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. | 
-| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
-| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. | 
-| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. | 
-| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. | 
-| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. | 
-| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. | 
-| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. | 
-| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Score | Number | The actual score. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | Vendor used to calculate the score. | 
-| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. | 
-| File.SHA256 | String | SHA256 of the file. | 
-| File.Malicious.Vendor | String | Vendor that decided the file is malicious. | 
+| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. |
+| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. |
+| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
+| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. |
+| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. |
+| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. |
+| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. |
+| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. |
+| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. |
+| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Score | Number | The actual score. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | Vendor used to calculate the score. |
+| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. |
+| File.SHA256 | String | SHA256 of the file. |
+| File.Malicious.Vendor | String | Vendor that decided the file is malicious. |
 
 #### Command example
+
 ```!tlab-detonate-file entry_id=3@a1b2c3 file_name=invoice.exe```
+
 #### Context Example
+
 ```json
 {
     "File(val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1 || val.SHA256 && val.SHA256 == obj.SHA256 || val.SHA512 && val.SHA512 == obj.SHA512 || val.CRC32 && val.CRC32 == obj.CRC32 || val.CTPH && val.CTPH == obj.CTPH || val.SSDeep && val.SSDeep == obj.SSDeep)": [
@@ -420,9 +437,11 @@ Submit a war room file and wait for the tLab Anti-APT verdict.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT analysis
+>
 >|Completeness|Detected by AV|File|Malware family|Report ID|SHA256|Score|Verdict|
 >|---|---|---|---|---|---|---|---|
 >| COMPLETE | true | invoice.exe | Trojan.Generic | 412839 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | 91.5 | MALWARE |
@@ -440,43 +459,46 @@ Submit a URL and wait for the tLab Anti-APT verdict.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | URL to detonate. | Required | 
-| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional | 
-| env_preset | Environment preset name. | Optional | 
-| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional | 
-| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional | 
-| extended | Whether to also fetch the full report so sub-report IDs are available. Possible values are: true, false. | Optional | 
-| interval_in_seconds | Seconds between polls. Default is 30. | Optional | 
-| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional | 
+| url | URL to detonate. | Required |
+| research_time | Dynamic analysis time in seconds. Maximum 3600. | Optional |
+| env_preset | Environment preset name. | Optional |
+| enable_network | Whether to allow network access during dynamic analysis. Possible values are: true, false. | Optional |
+| early_verdict | Whether to finalize once static and antivirus analysis complete, without waiting for dynamic analysis. Possible values are: true, false. | Optional |
+| extended | Whether to also fetch the full report so sub-report IDs are available. Possible values are: true, false. | Optional |
+| interval_in_seconds | Seconds between polls. Default is 30. | Optional |
+| timeout_in_seconds | Total seconds to keep polling. Default is 1800. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. | 
-| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. | 
-| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. | 
-| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. | 
-| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. | 
-| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. | 
-| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. | 
-| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. | 
-| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. | 
-| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. | 
-| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. | 
-| DBotScore.Indicator | String | The indicator that was tested. | 
-| DBotScore.Score | Number | The actual score. | 
-| DBotScore.Type | String | The indicator type. | 
-| DBotScore.Vendor | String | Vendor used to calculate the score. | 
-| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. | 
-| File.SHA256 | String | SHA256 of the file. | 
-| File.Malicious.Vendor | String | Vendor that decided the file is malicious. | 
+| TLabAntiAPT.Analysis.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.Analysis.Verdict | String | Canonical verdict - MALWARE, SUSPICIOUS, OK, CLEAN, WHITELIST or UNKNOWN. |
+| TLabAntiAPT.Analysis.ScoreLevel | String | Raw ScoreLevel value as returned by the server, where MALICIOUS means MALWARE. |
+| TLabAntiAPT.Analysis.FileVerdict | String | Verdict set manually in tLab for this file. Absent while nobody has set it; not the analysis result, which is in Verdict. |
+| TLabAntiAPT.Analysis.Score | Number | Sample score. Absent when the sandbox has not computed one. |
+| TLabAntiAPT.Analysis.Completeness | String | EMPTY, PARTIALLY_COMPLETE or COMPLETE. |
+| TLabAntiAPT.Analysis.DBotScore | Number | DBot score derived from the verdict. |
+| TLabAntiAPT.Analysis.RequestedButNotRun | Unknown | Analysis types that were requested but not executed, for example when a LITE license strips dynamic analysis. |
+| TLabAntiAPT.Analysis.DynReportId | Number | Dynamic analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.StatReportId | Number | Static analysis report ID. Available only with extended=true. |
+| TLabAntiAPT.Analysis.File.HashSha256 | String | SHA256 of the analyzed sample. |
+| TLabAntiAPT.Analysis.MalwareClassifier.PrimaryType | String | Malware family predicted by the classifier. |
+| TLabAntiAPT.Analysis.ReportUrl | String | Link to the full report in the tLab web UI. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Score | Number | The actual score. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | Vendor used to calculate the score. |
+| DBotScore.Reliability | String | Reliability of the source providing the intelligence data. |
+| File.SHA256 | String | SHA256 of the file. |
+| File.Malicious.Vendor | String | Vendor that decided the file is malicious. |
 
 #### Command example
+
 ```!tlab-detonate-url url=https://example.com/payload```
+
 #### Context Example
+
 ```json
 {
     "File(val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1 || val.SHA256 && val.SHA256 == obj.SHA256 || val.SHA512 && val.SHA512 == obj.SHA512 || val.CRC32 && val.CRC32 == obj.CRC32 || val.CTPH && val.CTPH == obj.CTPH || val.SSDeep && val.SSDeep == obj.SSDeep)": [
@@ -562,9 +584,11 @@ Submit a URL and wait for the tLab Anti-APT verdict.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT analysis
+>
 >|Completeness|Detected by AV|File|Malware family|Report ID|SHA256|Score|Verdict|
 >|---|---|---|---|---|---|---|---|
 >| COMPLETE | true | invoice.exe | Trojan.Generic | 412839 | aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999 | 91.5 | MALWARE |
@@ -582,21 +606,24 @@ Retrieve a full sample report by its ID.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| sample_report_id | Report ID in tLab Anti-APT. | Required | 
+| sample_report_id | Report ID in tLab Anti-APT. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Report.SampleReportId | Number | Report ID in tLab Anti-APT. | 
-| TLabAntiAPT.Report.Verdict | String | Canonical verdict. | 
-| TLabAntiAPT.Report.Score | Number | Sample score. | 
-| TLabAntiAPT.Report.DynReportId | Number | Dynamic analysis report ID. | 
-| TLabAntiAPT.Report.StatReportId | Number | Static analysis report ID. | 
+| TLabAntiAPT.Report.SampleReportId | Number | Report ID in tLab Anti-APT. |
+| TLabAntiAPT.Report.Verdict | String | Canonical verdict. |
+| TLabAntiAPT.Report.Score | Number | Sample score. |
+| TLabAntiAPT.Report.DynReportId | Number | Dynamic analysis report ID. |
+| TLabAntiAPT.Report.StatReportId | Number | Static analysis report ID. |
 
 #### Command example
+
 ```!tlab-get-report sample_report_id=412839```
+
 #### Context Example
+
 ```json
 {
     "File(val.MD5 && val.MD5 == obj.MD5 || val.SHA1 && val.SHA1 == obj.SHA1 || val.SHA256 && val.SHA256 == obj.SHA256 || val.SHA512 && val.SHA512 == obj.SHA512 || val.CRC32 && val.CRC32 == obj.CRC32 || val.CTPH && val.CTPH == obj.CTPH || val.SSDeep && val.SSDeep == obj.SSDeep)": [
@@ -654,9 +681,11 @@ Retrieve a full sample report by its ID.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT analysis
+>
 >|Completeness|Detected by AV|File|Report ID|SHA256|Score|Verdict|
 >|---|---|---|---|---|---|---|
 >| COMPLETE | false | invoice.exe | 412839 | aa | 91.5 | MALWARE |
@@ -676,22 +705,25 @@ Retrieve aggregated threat indicators for a report. This is the richest source o
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| sample_report_id | Report ID in tLab Anti-APT. | Required | 
-| level | Keep only indicators at these threat levels. Possible values are: MALICIOUS, SUSPICIOUS, INFO. | Optional | 
-| source | Keep only indicators from these analysis sources. Possible values are: BEHAVIOR, SIGMA, DEEP_SLICER, ANOMALY_INSPECTOR, STATIC, YARA, AV, OTHER. | Optional | 
-| limit | Maximum number of indicators to return. Default is 100. | Optional | 
+| sample_report_id | Report ID in tLab Anti-APT. | Required |
+| level | Keep only indicators at these threat levels. Possible values are: MALICIOUS, SUSPICIOUS, INFO. | Optional |
+| source | Keep only indicators from these analysis sources. Possible values are: BEHAVIOR, SIGMA, DEEP_SLICER, ANOMALY_INSPECTOR, STATIC, YARA, AV, OTHER. | Optional |
+| limit | Maximum number of indicators to return. Default is 100. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.ThreatIndicator.SampleReportId | Number | Report the indicators belong to. | 
-| TLabAntiAPT.ThreatIndicator.Indicators | Unknown | Threat indicators with their observed objects. | 
-| TLabAntiAPT.ThreatIndicator.Totals | Unknown | Indicator counts per threat level. | 
+| TLabAntiAPT.ThreatIndicator.SampleReportId | Number | Report the indicators belong to. |
+| TLabAntiAPT.ThreatIndicator.Indicators | Unknown | Threat indicators with their observed objects. |
+| TLabAntiAPT.ThreatIndicator.Totals | Unknown | Indicator counts per threat level. |
 
 #### Command example
+
 ```!tlab-get-threat-indicators sample_report_id=412839```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.ThreatIndicator(val.SampleReportId && val.SampleReportId == obj.SampleReportId)": {
@@ -740,9 +772,11 @@ Retrieve aggregated threat indicators for a report. This is the richest source o
     }
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT threat indicators for report 412839
+>
 >|Count|Level|Source|Title|
 >|---|---|---|---|
 >| 3 | MALICIOUS | BEHAVIOR | Connects to a known bad host |
@@ -761,19 +795,22 @@ Retrieve the MITRE ATT&CK techniques mapped for a report.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| sample_report_id | Report ID in tLab Anti-APT. | Required | 
+| sample_report_id | Report ID in tLab Anti-APT. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.AttackMatrix.SampleReportId | Number | Report the matrix belongs to. | 
-| TLabAntiAPT.AttackMatrix.Techniques | Unknown | Mapped ATT&amp;CK techniques. | 
-| TLabAntiAPT.AttackMatrix.CatalogVersion | String | ATT&amp;CK catalog version used for the mapping. | 
+| TLabAntiAPT.AttackMatrix.SampleReportId | Number | Report the matrix belongs to. |
+| TLabAntiAPT.AttackMatrix.Techniques | Unknown | Mapped ATT&amp;CK techniques. |
+| TLabAntiAPT.AttackMatrix.CatalogVersion | String | ATT&amp;CK catalog version used for the mapping. |
 
 #### Command example
+
 ```!tlab-get-attack-matrix sample_report_id=412839```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.AttackMatrix(val.SampleReportId && val.SampleReportId == obj.SampleReportId)": {
@@ -816,9 +853,11 @@ Retrieve the MITRE ATT&CK techniques mapped for a report.
     }
 }
 ```
+
 #### Human Readable Output
 
 >### MITRE ATT&CK techniques for report 412839
+>
 >|Level|Name|Technique|
 >|---|---|---|
 >| MALICIOUS | Application Layer Protocol | T1071 |
@@ -837,20 +876,23 @@ Retrieve the network capture of a dynamic analysis, either as a PCAP file or as 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| dyn_report_id | Dynamic analysis report ID. | Required | 
-| format | pcap returns the capture file; json returns the analyzer report. Possible values are: pcap, json. Default is pcap. | Optional | 
+| dyn_report_id | Dynamic analysis report ID. | Required |
+| format | pcap returns the capture file; json returns the analyzer report. Possible values are: pcap, json. Default is pcap. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.PcapReport.DynReportId | Number | Dynamic report the capture belongs to. | 
-| InfoFile.Name | String | Name of the returned file. | 
-| InfoFile.EntryID | String | War room entry ID of the returned file. | 
+| TLabAntiAPT.PcapReport.DynReportId | Number | Dynamic report the capture belongs to. |
+| InfoFile.Name | String | Name of the returned file. |
+| InfoFile.EntryID | String | War room entry ID of the returned file. |
 
 #### Command example
+
 ```!tlab-get-pcap dyn_report_id=777```
+
 #### Context Example
+
 ```json
 {
     "InfoFile": {
@@ -859,6 +901,7 @@ Retrieve the network capture of a dynamic analysis, either as a PCAP file or as 
     }
 }
 ```
+
 #### Human Readable Output
 
 >Uploaded file: tlab_777.pcap
@@ -876,19 +919,22 @@ Render and download the PDF report for a sample.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| sample_report_id | Report ID in tLab Anti-APT. | Required | 
-| timeout | Seconds to wait for the synchronous render. Default is 180. | Optional | 
+| sample_report_id | Report ID in tLab Anti-APT. | Required |
+| timeout | Seconds to wait for the synchronous render. Default is 180. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| InfoFile.Name | String | Name of the returned PDF. | 
-| InfoFile.EntryID | String | War room entry ID of the returned PDF. | 
+| InfoFile.Name | String | Name of the returned PDF. |
+| InfoFile.EntryID | String | War room entry ID of the returned PDF. |
 
 #### Command example
+
 ```!tlab-get-report-pdf sample_report_id=412839```
+
 #### Context Example
+
 ```json
 {
     "InfoFile": {
@@ -897,6 +943,7 @@ Render and download the PDF report for a sample.
     }
 }
 ```
+
 #### Human Readable Output
 
 >Uploaded file: tlab_report_412839.pdf
@@ -914,17 +961,20 @@ List the dynamic analysis environment presets available on the server.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| scope | Which preset scope to list. Possible values are: global, user. Default is global. | Optional | 
+| scope | Which preset scope to list. Possible values are: global, user. Default is global. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.EnvPreset.Name | String | Preset name accepted by the env_preset argument. | 
+| TLabAntiAPT.EnvPreset.Name | String | Preset name accepted by the env_preset argument. |
 
 #### Command example
+
 ```!tlab-list-env-presets scope=global```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.EnvPreset(val.Name && val.Name == obj.Name)": [
@@ -939,9 +989,11 @@ List the dynamic analysis environment presets available on the server.
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT global environment presets
+>
 >|Name|Scope|
 >|---|---|
 >| win10 | global |
@@ -964,12 +1016,15 @@ There are no input arguments for this command.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| TLabAntiAPT.Source.SourceId | Number | Numeric source ID, usable in report filters. | 
-| TLabAntiAPT.Source.Type | String | Source type display code, for example "Cortex XSOAR". | 
+| TLabAntiAPT.Source.SourceId | Number | Numeric source ID, usable in report filters. |
+| TLabAntiAPT.Source.Type | String | Source type display code, for example "Cortex XSOAR". |
 
 #### Command example
+
 ```!tlab-list-sources```
+
 #### Context Example
+
 ```json
 {
     "TLabAntiAPT.Source(val.SourceId && val.SourceId == obj.SourceId)": [
@@ -981,9 +1036,11 @@ There are no input arguments for this command.
     ]
 }
 ```
+
 #### Human Readable Output
 
 >### tLab Anti-APT submission sources
+>
 >|SourceId|Type|Uid|
 >|---|---|---|
 >| 12 | Cortex XSOAR | u |
