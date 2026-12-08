@@ -56,6 +56,13 @@ script:
     - name: limit
       description: The maximum number of brokers to return.
       defaultValue: '50'
+    - name: all_results
+      description: Whether to return all brokers, ignoring the limit.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
     outputs:
     - contextPath: PaloAltoNetworksBroker.VM.device_id
       description: The unique identifier of the broker within the tenant.
@@ -835,7 +842,7 @@ script:
       description: The PEM-encoded CA bundle text.
     - name: ca_bundle_entry_id
       description: The War Room file entry ID of the PEM-encoded CA bundle.
-  dockerimage: demisto/python3:3.12.16.15110613
+  dockerimage: demisto/fastapi:0.163.1.14846051
   runonce: false
   script: '-'
   subtype: python3
