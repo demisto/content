@@ -220,4 +220,3 @@ Returns BloodHound Enterprise risk details, including the domain grid, or the ra
 | **Name** | **Object ID** | **Principal Type** | **View** | **Partial** | **Attack Path Count** | **Tier Zero** |
 | --- | --- | --- | --- | --- | --- | --- |
 | OBJECTNAME@example.com | S-1-5-21-1111111111-2222222222-3333333333-1105 | User | risk | false | 2 | No |
-
