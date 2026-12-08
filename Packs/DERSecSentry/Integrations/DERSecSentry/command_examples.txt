@@ -1,0 +1,7 @@
+!dersec-sentry-alert-list sentry_id="example-cloud" limit="5" severity="high" hours="24"
+!dersec-sentry-finding-list sentry_id="example-cloud" class_uid="2004" limit="5"
+!dersec-sentry-site-list sentry_id="example-cloud"
+!dersec-sentry-device-list sentry_id="example-cloud" site_id="site-solar" page_size="10"
+!dersec-sentry-device-get sentry_id="example-cloud" site_id="site-solar" device_id="inv-12"
+!dersec-sentry-cve-finding-list sentry_id="example-cloud" min_cvss="7" limit="10"
+!dersec-sentry-get-events sentry_id="example-cloud" since="1 hour" limit="5" should_push_events="false"

@@ -1,0 +1,193 @@
+id: DERSecSentryContext - Test
+version: -1
+name: DERSecSentryContext - Test
+description: 'Tests the DERSecSentryContext script: it parses the Sentry context from an issue description.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: b4361b3d-72ff-5509-a9f0-36e844519651
+    type: start
+    task:
+      id: b4361b3d-72ff-5509-a9f0-36e844519651
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 50\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '1':
+    id: '1'
+    taskid: bd25f6d6-f837-5360-94b5-f146f4897b5a
+    type: regular
+    task:
+      id: bd25f6d6-f837-5360-94b5-f146f4897b5a
+      version: -1
+      name: DeleteContext
+      description: Delete all context entries before the test.
+      type: regular
+      brand: ''
+      scriptName: DeleteContext
+      iscommand: false
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      all:
+        simple: 'yes'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 220\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '2':
+    id: '2'
+    taskid: a388c2e0-2440-543f-bdba-ece1b1613c82
+    type: regular
+    task:
+      id: a388c2e0-2440-543f-bdba-ece1b1613c82
+      version: -1
+      name: Read the Sentry context from a description
+      description: Run DERSecSentryContext on a sample description without changing the issue's fields.
+      type: regular
+      brand: ''
+      scriptName: DERSecSentryContext
+      iscommand: false
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      description:
+        simple: Write to WMaxLimPct=120 exceeds the inverter limit [sentry alert id=4711; site=Plant 7; sentry=sentry-01; protocol=modbus; device=inv-17; device name=PV Inverter 17; device type=PV Inverter; rule group=sunspec_setpoints; category=setpoint_violation; signature=1001; action=Log and alert SOC; source ip=10.20.4.15; destination ip=10.20.8.31; destination port=502]
+      update_fields:
+        simple: 'false'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 390\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '3':
+    id: '3'
+    taskid: b376409d-e65e-57f6-bacb-f3cbd8da7017
+    type: condition
+    task:
+      id: b376409d-e65e-57f6-bacb-f3cbd8da7017
+      version: -1
+      name: Verify the parsed context
+      description: Fail the test unless the outputs have the expected values.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.AlertID
+            iscontext: true
+          right:
+            value:
+              simple: '4711'
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.Site
+            iscontext: true
+          right:
+            value:
+              simple: Plant 7
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.Sentry
+            iscontext: true
+          right:
+            value:
+              simple: sentry-01
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.Protocol
+            iscontext: true
+          right:
+            value:
+              simple: modbus
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.DeviceName
+            iscontext: true
+          right:
+            value:
+              simple: PV Inverter 17
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.DeviceType
+            iscontext: true
+          right:
+            value:
+              simple: PV Inverter
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.RuleGroup
+            iscontext: true
+          right:
+            value:
+              simple: sunspec_setpoints
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.Context.DestinationIP
+            iscontext: true
+          right:
+            value:
+              simple: 10.20.8.31
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 560\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '4':
+    id: '4'
+    taskid: 54abc41e-a4cb-56e2-bae5-f825df8dfe73
+    type: title
+    task:
+      id: 54abc41e-a4cb-56e2-bae5-f825df8dfe73
+      version: -1
+      name: Test Done
+      type: title
+      iscommand: false
+      brand: ''
+      description: ''
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 730\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 900,\n      \"width\": 380,\n      \"x\": 450,\n      \"y\": 50\n    }\n  }\n}"
+inputs: []
+outputs: []
+fromversion: 6.10.0
