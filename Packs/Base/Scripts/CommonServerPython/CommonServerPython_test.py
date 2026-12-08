@@ -14848,6 +14848,97 @@ class TestUcpNonUcpRegression:
 
 
 @pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
+class TestUcpXsiamIngestion:
+    """Connector (UCP) credentials must never reach the Cortex tenant ingestion request (CRTX-304951)."""
+
+    INGEST_URL = 'https://api-tenant.example.com/logs/v1/xsiam'
+
+    @staticmethod
+    def _mock_ucp_tenant(mocker, metadata, creds):
+        mocker.patch.object(demisto, 'unifiedConnectorMetadata', return_value=metadata)
+        mocker.patch.object(demisto, 'command', return_value='fetch-events')
+        mocker.patch.object(demisto, 'params', return_value={})
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'getLicenseCustomField',
+                            side_effect=lambda key: 'TENANT_TOKEN' if 'token' in key else 'tenant.example.com')
+        return mocker.patch.object(demisto, 'getUCPCredentials', return_value=creds)
+
+    @pytest.mark.parametrize('use_streaming_send', [True, False])
+    def test_ingestion_request_keeps_tenant_token(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                  ucp_clean_cache, use_streaming_send):
+        """
+        Given: a UCP connector instance whose profile uses an API key.
+        When:  send_events_to_xsiam pushes events with the default client.
+        Then:  the ingestion request carries only the tenant token and UCP credentials are never fetched.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p',
+                                                    use_streaming_send=use_streaming_send)
+
+        assert m.call_count == 1
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_ingestion_with_integration_client_class_skips_ucp(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                               ucp_clean_cache):
+        """
+        Given: a UCP connector instance and an integration BaseClient subclass passed as client_class.
+        When:  send_events_to_xsiam pushes events.
+        Then:  the subclass does not add UCP credentials to the ingestion request.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        class VendorClient(CommonServerPython.BaseClient):
+            pass
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p', client_class=VendorClient)
+
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_skip_ucp_auth_does_not_invalidate_on_401(self, mocker):
+        """
+        Given: a client with _skip_ucp_auth set on a UCP instance.
+        When:  the request returns 401.
+        Then:  UCP credentials are neither injected nor invalidated.
+        """
+        mocker.patch('CommonServerPython.should_use_ucp_auth', return_value=True)
+        invalidate_mock = mocker.patch('CommonServerPython.invalidate_ucp_credentials')
+        mocker.patch.object(demisto, 'debug')
+
+        client = CommonServerPython.BaseClient(base_url='https://api-tenant.example.com')
+        client._skip_ucp_auth = True
+        inject_spy = mocker.patch.object(client, '_inject_ucp_credentials')
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, status_code=401)
+            client._http_request('POST', full_url=self.INGEST_URL, ok_codes=(200, 401), resp_type='response')
+
+        inject_spy.assert_not_called()
+        invalidate_mock.assert_not_called()
+
+    def test_vendor_requests_still_get_ucp_credentials(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                       ucp_clean_cache):
+        """
+        Given: a UCP connector instance.
+        When:  a regular BaseClient calls the vendor API.
+        Then:  UCP credentials are still injected (the skip is scoped to the ingestion client only).
+        """
+        self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.get('https://vendor.example.com/api/events', json={}, status_code=200)
+            CommonServerPython.BaseClient(base_url='https://vendor.example.com/api')._http_request('GET', '/events')
+
+        assert m.last_request.headers.get('Authorization') == 'Bearer sk-test-api-key-12345'
+
+
+@pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
 class TestUcpOverridePatterns:
     """Tests that integrations can override UCP behavior by subclassing BaseClient.
 
