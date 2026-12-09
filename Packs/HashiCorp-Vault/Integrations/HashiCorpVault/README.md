@@ -18,37 +18,32 @@ You are required to fill in only the *Authentication token* parameter. For more 
 
 You are required to fill in only the *Username / Role ID* parameter with the role ID and *Password / Secret ID* parameter with the secret ID, and check the *Use AppRole Auth Method* checkbox. For more details, see the [HashiCorp Vault documentation](https://www.vaultproject.io/docs/auth/approle).
 
-### SSH Key-Based Authentication
+### Structured Secrets
 
-The integration supports SSH key-based authentication for managing SSH credentials stored in HashiCorp Vault. When enabled, the integration fetches SSH key credentials from configured secrets engines and maps them to Cortex XSOAR credential objects for use with integrations such as RemoteAccessV2.
+By default, each key in a fetched secret is treated as a username and its value as the password, so a single secret can produce several credentials.
 
-#### How SSH Key Authentication Works
+When the **Use structured secrets (username/password/certificate/workgroup)** parameter is enabled, a secret that has at least one of the following fields is fetched as a single Cortex XSOAR credential:
 
-When the **Using SSH Key Authentication** parameter is enabled:
+| **Vault secret field** | **Cortex XSOAR credential field** |
+| --- | --- |
+| *(secret name)* | Name (the username is appended when *Concat username to credential object name* is enabled) |
+| `username` | Username |
+| `password` | Password |
+| `certificate` | Certificate (for example, an SSH private key) |
+| `workgroup` | Workgroup |
 
-1. The integration looks for secrets containing both `username` and `sshkey` fields
-2. The secret data is parsed and mapped to Cortex XSOAR credential objects with:
-   - **User**: The value of the `username` field
-   - **Certificate**: The value of the `sshkey` field (SSH key content)
-   - **Name**: The secret name, optionally concatenated with the username for uniqueness
+Missing fields are left empty. Secrets that have none of these fields are fetched in the default format, so existing secrets are not affected.
 
-#### Supported Secret Engines
+For example, the secret `prod-server` with the following data is fetched as one credential that can be used for SSH key-based authentication by integrations such as RemoteAccessV2:
 
-SSH key authentication is supported for the following secret engines:
-- **KV Versions 1 & 2**: Key-value secrets engines
-- **Cubbyhole**: Cubbyhole secrets engine
+```json
+{
+  "username": "ubuntu",
+  "certificate": "-----BEGIN OPENSSH PRIVATE KEY-----\n..."
+}
+```
 
-#### Configuration
-
-1. Enable **Using SSH Key Authentication** in the integration configuration
-2. Configure at least one secrets engine using the `hashicorp-configure-engine` command
-3. Store SSH credentials in your HashiCorp Vault with the following structure:
-   ```json
-   {
-     "username": "your-username",
-     "sshkey": "-----BEGIN OPENSSH PRIVATE KEY-----\n..."
-   }
-4. Enable **Fetches credentials** to automatically sync credentials to the Cortex XSOAR credential vault.
+Structured secrets are supported for the KV (versions 1 and 2) and Cubbyhole secrets engines.
 
 ## Configure HashiCorp Vault in Cortex
 
@@ -66,6 +61,7 @@ SSH key authentication is supported for the following secret engines:
 | Fetches credentials | Mark as true to fetch credentials to the Cortex XSOAR credentials vault.                                                                 | False |
 | CSV list of secrets engine types to fetch secrets from | Possible values are KV, Cubbyhole, AWS.                                                                                           | False |
 | Concat username to credential object name | Should be used in case there are several secrets under the same folder in order to make the credential object unique.            | False |
+| Use structured secrets (username/password/certificate/workgroup) | When enabled, a secret that has at least one of the `username`, `password`, `certificate` or `workgroup` fields is fetched as a single credential. See [Structured Secrets](#structured-secrets). | False |
 
 ## Commands
 

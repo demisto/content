@@ -1,4 +1,6 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+import pytest
 
 from HashiCorpVault import *
 
@@ -186,374 +188,174 @@ def test_get_role_id_command(mocker):
     assert result_call_args.outputs == expected_outputs
     assert result_call_args.outputs_prefix == "HashiCorp.AppRole"
 
-def test_parse_ssh_key_secret_with_concat_username():
+
+SSH_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize(
+    "secret_values, expected",
+    [
+        pytest.param(
+            {"username": "admin", "password": "pass1"},
+            {"name": "prod-server", "user": "admin", "password": "pass1", "sshkey": "", "workgroup": ""},
+            id="username and password",
+        ),
+        pytest.param(
+            {"username": "ubuntu", "certificate": SSH_KEY},
+            {"name": "prod-server", "user": "ubuntu", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+            id="username and certificate",
+        ),
+        pytest.param(
+            {"username": "ubuntu", "password": "pass1", "certificate": SSH_KEY, "workgroup": "WG"},
+            {"name": "prod-server", "user": "ubuntu", "password": "pass1", "sshkey": SSH_KEY, "workgroup": "WG"},
+            id="all fields",
+        ),
+        pytest.param(
+            {"certificate": SSH_KEY},
+            {"name": "prod-server", "user": "", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+            id="certificate only",
+        ),
+    ],
+)
+def test_secret_to_credentials_structured(secret_values, expected):
     """
     Given:
-        A secret containing username and sshkey fields with concat_username=True.
-
+        A secret that has at least one of the username, password, certificate or workgroup fields.
     When:
-        Calling parse_ssh_key_secret with the secret data.
-
+        Calling secret_to_credentials with use_structured_secrets enabled.
     Then:
-        Verify the returned credential includes the username, sshkey (as sshkey), and concatenated name.
+        Verify one credential is returned, with the certificate mapped to sshkey and empty strings for missing fields.
     """
-    secret_data = {
-        "username": "admin",
-        "sshkey": "ssh-rsa AAAAB3NzaC1y...",
-    }
-    secret_name = "prod-server"
-    result = parse_ssh_key_secret(secret_data, secret_name, concat_username=True)
+    result = secret_to_credentials(secret_values, "prod-server", concat_username=False, use_structured_secrets=True)
 
-    assert result["user"] == "admin"
-    assert result["sshkey"] == "ssh-rsa AAAAB3NzaC1y..."
-    assert result["name"] == "prod-server_admin"
-    assert result["password"] == ""
+    assert result == [expected]
 
 
-def test_parse_ssh_key_secret_without_concat_username():
+@pytest.mark.parametrize(
+    "username, expected_name",
+    [
+        pytest.param("ubuntu", "prod-server_ubuntu", id="with username"),
+        pytest.param("", "prod-server", id="without username"),
+    ],
+)
+def test_secret_to_credentials_structured_concat_username(username, expected_name):
     """
     Given:
-        A secret containing username and sshkey fields with concat_username=False.
-
+        A structured secret and concat_username enabled.
     When:
-        Calling parse_ssh_key_secret with the secret data.
-
+        Calling secret_to_credentials with use_structured_secrets enabled.
     Then:
-        Verify the returned credential includes the username, sshkey, and non-concatenated name.
+        Verify the username is appended to the credential name only when it is not empty.
     """
-    secret_data = {
-        "username": "deploy",
-        "sshkey": "ssh-rsa BBBBC4Cad...",
-    }
-    secret_name = "staging-server"
-    result = parse_ssh_key_secret(secret_data, secret_name, concat_username=False)
+    result = secret_to_credentials(
+        {"username": username, "certificate": SSH_KEY}, "prod-server", concat_username=True, use_structured_secrets=True
+    )
 
-    assert result["user"] == "deploy"
-    assert result["sshkey"] == "ssh-rsa BBBBC4Cad..."
-    assert result["name"] == "staging-server"
-    assert result["password"] == ""
+    assert result[0]["name"] == expected_name
 
 
-def test_parse_ssh_key_secret_with_empty_username():
+@pytest.mark.parametrize("use_structured_secrets", [True, False])
+def test_secret_to_credentials_legacy_format(use_structured_secrets):
     """
     Given:
-        A secret with an empty username field and valid sshkey.
-
+        A secret in the legacy format (each key is a username and its value is the password).
     When:
-        Calling parse_ssh_key_secret with concat_username=True.
-
+        Calling secret_to_credentials, with use_structured_secrets enabled or disabled.
     Then:
-        Verify the name is not concatenated when username is empty.
+        Verify one credential is returned per key, as before.
     """
-    secret_data = {
-        "username": "",
-        "sshkey": "ssh-rsa CCCCD5De...",
-    }
-    secret_name = "test-server"
-    result = parse_ssh_key_secret(secret_data, secret_name, concat_username=True)
+    result = secret_to_credentials(
+        {"admin": "pass1", "deploy": "pass2"}, "app-users", concat_username=True, use_structured_secrets=use_structured_secrets
+    )
 
-    assert result["user"] == ""
-    assert result["sshkey"] == "ssh-rsa CCCCD5De..."
-    assert result["name"] == "test-server"
-    assert result["password"] == ""
-
-
-def test_parse_legacy_secret_with_concat_username():
-    """
-    Given:
-        A dictionary of key-value pairs (username: password) with concat_username=True.
-
-    When:
-        Calling parse_legacy_secret with the secret data.
-
-    Then:
-        Verify each credential is created with concatenated names.
-    """
-    secret_values = {
-        "user1": "password1",
-        "user2": "password2",
-    }
-    secret_name = "database-creds"
-    result = parse_legacy_secret(secret_values, secret_name, concat_username=True)
-
-    assert len(result) == 2
-    assert result[0]["user"] == "user1"
-    assert result[0]["password"] == "password1"
-    assert result[0]["name"] == "database-creds_user1"
-    assert result[1]["user"] == "user2"
-    assert result[1]["password"] == "password2"
-    assert result[1]["name"] == "database-creds_user2"
-
-
-def test_parse_legacy_secret_without_concat_username():
-    """
-    Given:
-        A dictionary of key-value pairs with concat_username=False.
-
-    When:
-        Calling parse_legacy_secret with the secret data.
-
-    Then:
-        Verify each credential is created with the same name.
-    """
-    secret_values = {
-        "admin": "securepass123",
-        "developer": "devpass456",
-    }
-    secret_name = "app-users"
-    result = parse_legacy_secret(secret_values, secret_name, concat_username=False)
-
-    assert len(result) == 2
-    assert result[0]["user"] == "admin"
-    assert result[0]["password"] == "securepass123"
-    assert result[0]["name"] == "app-users"
-    assert result[1]["user"] == "developer"
-    assert result[1]["password"] == "devpass456"
-    assert result[1]["name"] == "app-users"
-
-
-def test_parse_legacy_secret_single_user():
-    """
-    Given:
-        A dictionary with a single user entry.
-
-    When:
-        Calling parse_legacy_secret.
-
-    Then:
-        Verify a single credential is returned.
-    """
-    secret_values = {
-        "root": "rootpassword",
-    }
-    secret_name = "system-creds"
-    result = parse_legacy_secret(secret_values, secret_name, concat_username=True)
-
-    assert len(result) == 1
-    assert result[0]["user"] == "root"
-    assert result[0]["password"] == "rootpassword"
-    assert result[0]["name"] == "system-creds_root"
-
-
-def test_get_kv1_secrets_with_ssh_key_auth_enabled(mocker):
-    """
-    Given:
-        KV1 secrets with both username and sshkey fields, and use_ssh_key_auth is True.
-
-    When:
-        Calling get_kv1_secrets.
-
-    Then:
-        Verify the SSH key parsing is used instead of legacy parsing.
-    """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["prod-ssh-key"]}},
-        {"data": {"username": "ubuntu", "sshkey": "ssh-rsa AAAA..."}},
+    assert result == [
+        {"user": "admin", "password": "pass1", "name": "app-users_admin"},
+        {"user": "deploy", "password": "pass2", "name": "app-users_deploy"},
     ]
 
-    result = get_kv1_secrets("secret/", concat_username_to_cred_name=False, use_ssh_key_auth=True)
 
-    assert len(result) == 1
-    assert result[0]["user"] == "ubuntu"
-    assert result[0]["sshkey"] == "ssh-rsa AAAA..."
-    assert result[0]["name"] == "prod-ssh-key"
-    assert result[0]["password"] == ""
-
-
-def test_get_kv1_secrets_with_ssh_key_auth_disabled(mocker):
+def test_secret_to_credentials_structured_secret_when_disabled():
     """
     Given:
-        KV1 secrets with both username and sshkey fields, but use_ssh_key_auth is False.
-
+        A structured secret and use_structured_secrets disabled.
     When:
-        Calling get_kv1_secrets.
-
+        Calling secret_to_credentials.
     Then:
-        Verify the legacy parsing is used, treating the secret as key-value pairs.
+        Verify the legacy format is used, so existing setups are not affected.
     """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["legacy-creds"]}},
-        {"data": {"username": "user1", "password": "pass1"}},
+    result = secret_to_credentials(
+        {"username": "ubuntu", "password": "pass1"}, "prod-server", concat_username=False, use_structured_secrets=False
+    )
+
+    assert result == [
+        {"user": "username", "password": "ubuntu", "name": "prod-server"},
+        {"user": "password", "password": "pass1", "name": "prod-server"},
     ]
 
-    result = get_kv1_secrets("secret/", concat_username_to_cred_name=False, use_ssh_key_auth=False)
 
-    assert len(result) == 2
-    assert result[0]["user"] == "username"
-    assert result[0]["password"] == "user1"
-    assert result[1]["user"] == "password"
-    assert result[1]["password"] == "pass1"
-
-
-def test_get_kv1_secrets_missing_ssh_fields_fallback_to_legacy(mocker):
+def test_get_kv1_secrets_structured(mocker):
     """
     Given:
-        KV1 secrets missing either username or sshkey field, with use_ssh_key_auth enabled.
-
+        A KV1 engine with one structured secret and one legacy secret.
     When:
-        Calling get_kv1_secrets.
-
+        Calling get_kv1_secrets with use_structured_secrets enabled.
     Then:
-        Verify fallback to legacy parsing occurs.
+        Verify the structured secret becomes one credential and the legacy secret is parsed as before.
     """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["partial-secret"]}},
-        {"data": {"username": "admin"}},  # Missing sshkey field
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        side_effect=[
+            {"data": {"keys": ["ssh-secret", "legacy-secret"]}},
+            {"data": {"username": "ubuntu", "certificate": SSH_KEY}},
+            {"data": {"admin": "pass1"}},
+        ],
+    )
+
+    result = get_kv1_secrets("secret/", concat_username_to_cred_name=False, use_structured_secrets=True)
+
+    assert result == [
+        {"name": "ssh-secret", "user": "ubuntu", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+        {"user": "admin", "password": "pass1", "name": "legacy-secret"},
     ]
 
-    result = get_kv1_secrets("secret/", concat_username_to_cred_name=False, use_ssh_key_auth=True)
 
-    assert len(result) == 1
-    assert result[0]["user"] == "username"
-    assert result[0]["password"] == "admin"
-
-
-def test_get_kv2_secrets_with_ssh_key_auth_enabled(mocker):
+def test_get_kv2_secrets_structured(mocker):
     """
     Given:
-        KV2 secrets with username and sshkey fields, and use_ssh_key_auth is True.
-
+        A KV2 engine with a structured secret.
     When:
-        Calling get_kv2_secrets.
-
+        Calling get_kv2_secrets with use_structured_secrets and concat username enabled.
     Then:
-        Verify the SSH key parsing is used.
+        Verify one credential is returned with the username appended to its name.
     """
-    mock_list_secrets = mocker.patch("HashiCorpVault.list_secrets")
-    mock_list_secrets.return_value = {"data": {"keys": ["staging-ssh"]}}
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.return_value = {"data": {"data": {"username": "centos", "sshkey": "ssh-rsa BBBB..."}}}
+    mocker.patch("HashiCorpVault.list_secrets", return_value={"data": {"keys": ["ssh-secret"]}})
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        return_value={"data": {"data": {"username": "centos", "password": "pass1", "workgroup": "WG"}}},
+    )
 
-    result = get_kv2_secrets("kv/", concat_username_to_cred_name=True, use_ssh_key_auth=True)
+    result = get_kv2_secrets("kv/", concat_username_to_cred_name=True, use_structured_secrets=True)
 
-    assert len(result) == 1
-    assert result[0]["user"] == "centos"
-    assert result[0]["sshkey"] == "ssh-rsa BBBB..."
-    assert result[0]["name"] == "staging-ssh_centos"
+    assert result == [{"name": "ssh-secret_centos", "user": "centos", "password": "pass1", "sshkey": "", "workgroup": "WG"}]
 
 
-def test_get_kv2_secrets_with_ssh_key_auth_disabled(mocker):
+def test_get_ch_secrets_structured(mocker):
     """
     Given:
-        KV2 secrets with SSH fields, but use_ssh_key_auth is False.
-
+        A Cubbyhole engine with a structured secret.
     When:
-        Calling get_kv2_secrets.
-
+        Calling get_ch_secrets with use_structured_secrets enabled.
     Then:
-        Verify legacy parsing is used.
+        Verify one credential is returned.
     """
-    mock_list_secrets = mocker.patch("HashiCorpVault.list_secrets")
-    mock_list_secrets.return_value = {"data": {"keys": ["app-creds"]}}
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.return_value = {"data": {"data": {"app_user": "apppass"}}}
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        side_effect=[
+            {"data": {"keys": ["ssh-secret"]}},
+            {"data": {"username": "vault-user", "certificate": SSH_KEY}},
+        ],
+    )
 
-    result = get_kv2_secrets("kv/", concat_username_to_cred_name=False, use_ssh_key_auth=False)
+    result = get_ch_secrets("cubbyhole/", concat_username_to_cred_name=False, use_structured_secrets=True)
 
-    assert len(result) == 1
-    assert result[0]["user"] == "app_user"
-    assert result[0]["password"] == "apppass"
-
-
-def test_get_kv2_secrets_missing_ssh_fields_fallback(mocker):
-    """
-    Given:
-        KV2 secrets missing sshkey field, with use_ssh_key_auth enabled.
-
-    When:
-        Calling get_kv2_secrets.
-
-    Then:
-        Verify fallback to legacy parsing.
-    """
-    mock_list_secrets = mocker.patch("HashiCorpVault.list_secrets")
-    mock_list_secrets.return_value = {"data": {"keys": ["incomplete-secret"]}}
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.return_value = {"data": {"data": {"user": "testuser", "pass": "testpass"}}}
-
-    result = get_kv2_secrets("kv/", concat_username_to_cred_name=False, use_ssh_key_auth=True)
-
-    assert len(result) == 2
-    assert result[0]["user"] == "user"
-    assert result[0]["password"] == "testuser"
-    assert result[1]["user"] == "pass"
-    assert result[1]["password"] == "testpass"
-
-
-def test_get_ch_secrets_with_ssh_key_auth_enabled(mocker):
-    """
-    Given:
-        Cubbyhole secrets with username and sshkey fields, and use_ssh_key_auth is True.
-
-    When:
-        Calling get_ch_secrets.
-
-    Then:
-        Verify SSH key parsing is applied.
-    """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["cubby-ssh-key"]}},
-        {"data": {"username": "vault-user", "sshkey": "ssh-rsa CCCC..."}},
-    ]
-
-    result = get_ch_secrets("cubbyhole/", concat_username_to_cred_name=False, use_ssh_key_auth=True)
-
-    assert len(result) == 1
-    assert result[0]["user"] == "vault-user"
-    assert result[0]["sshkey"] == "ssh-rsa CCCC..."
-    assert result[0]["name"] == "cubby-ssh-key"
-
-
-def test_get_ch_secrets_with_ssh_key_auth_disabled(mocker):
-    """
-    Given:
-        Cubbyhole secrets with use_ssh_key_auth disabled.
-
-    When:
-        Calling get_ch_secrets.
-
-    Then:
-        Verify legacy parsing is used.
-    """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["db-secret"]}},
-        {"data": {"db_user": "dbpass"}},
-    ]
-
-    result = get_ch_secrets("cubbyhole/", concat_username_to_cred_name=True, use_ssh_key_auth=False)
-
-    assert len(result) == 1
-    assert result[0]["user"] == "db_user"
-    assert result[0]["password"] == "dbpass"
-    assert result[0]["name"] == "db-secret_db_user"
-
-
-def test_get_ch_secrets_missing_ssh_fields_fallback(mocker):
-    """
-    Given:
-        Cubbyhole secrets missing sshkey, with use_ssh_key_auth enabled.
-
-    When:
-        Calling get_ch_secrets.
-
-    Then:
-        Verify fallback to legacy parsing.
-    """
-    mock_send_request = mocker.patch("HashiCorpVault.send_request")
-    mock_send_request.side_effect = [
-        {"data": {"keys": ["partial"]}},
-        {"data": {"username": "alice"}},  # Missing sshkey
-    ]
-
-    result = get_ch_secrets("cubbyhole/", concat_username_to_cred_name=False, use_ssh_key_auth=True)
-
-    assert len(result) == 1
-    assert result[0]["user"] == "username"
-    assert result[0]["password"] == "alice"
-
-
+    assert result == [{"name": "ssh-secret", "user": "vault-user", "password": "", "sshkey": SSH_KEY, "workgroup": ""}]
