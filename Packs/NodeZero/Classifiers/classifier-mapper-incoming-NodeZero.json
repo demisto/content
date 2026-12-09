@@ -47,8 +47,11 @@
                 "details": {
                     "simple": "vuln_description"
                 },
-                "External ID": {
+                "NodeZero Vulnerability ID": {
                     "simple": "vuln_id"
+                },
+                "CVE ID": {
+                    "simple": "cve_id"
                 },
                 "Source Hostname": {
                     "simple": "target_hostname"

@@ -47,10 +47,10 @@ Each fetch reads the weakness series that NodeZero found since the previous fetc
 | --- | --- |
 | Weakness Series ID (SHA-256 of the series' finding_series_uuid, first 32 hex characters) | NodeZero Weakness Series ID |
 | finding_series_uuid (the series' path in NodeZero, used to look the series up) | dbotMirrorId |
-| Name (the weakness and the affected asset) | name |
+| Weakness name, vulnerability ID and affected asset, for example "Apache Log4j2 Remote Code Execution (CVE-2021-44228) - dc01" | name |
 | First seen | occurred, NodeZero First Seen |
 | Severity | severity (CRITICAL=4, HIGH=3, MEDIUM=2, LOW=1, INFO=0.5) |
-| Vulnerability ID (CVE or NodeZero ID) | External ID |
+| Vulnerability ID (CVE or NodeZero ID) | NodeZero Vulnerability ID; a CVE ID also goes to CVE ID |
 | Vulnerability description | Details |
 | Valid host name of the affected host | Source Hostname |
 | IP address of the affected host | Source IP |
@@ -105,7 +105,7 @@ Version 1 created one incident per weakness in each pentest. Version 2 creates o
 - **NodeZero CISA KEV** is replaced by **NodeZero CISA Known Exploited**. Both are filled for now.
 - **Maximum number of incidents per fetch** (version 1: **Maximum number of weaknesses to fetch**) now accepts 1-1000. A larger value saved by version 1 fails the test and the fetch until you change it.
 - The default **Incidents Fetch Interval** is now 30 minutes. If an instance configured with version 1 still shows 10080 minutes (7 days), set it to 30 so new weakness series are fetched promptly.
-- In incidents created by version 2, **NodeZero Operation ID** is the pentest that most recently found the weakness (version 1: the pentest that found that weakness), **Occurred** is when NodeZero first found it (version 1: when the pentest found that weakness), and **Details** holds the vulnerability description (version 1: empty).
+- In incidents created by version 2, **NodeZero Operation ID** is the pentest that most recently found the weakness (version 1: the pentest that found that weakness), **Occurred** is when NodeZero first found it (version 1: when the pentest found that weakness), and **Details** holds the vulnerability description (version 1: empty). The vulnerability ID is in **NodeZero Vulnerability ID**, and a CVE ID is also in **CVE ID** (version 1: **External ID**, which version 2 leaves empty).
 
 ## Commands
 

@@ -85,6 +85,7 @@ EXPECTED_S1_RECORD: dict[str, Any] = {
     "severity": "CRITICAL",
     "score": 10.0,
     "vuln_id": "CVE-2021-44228",
+    "cve_id": "CVE-2021-44228",
     "vuln_name": "Apache Log4j2 Remote Code Execution",
     "vuln_short_name": "Log4Shell",
     "vuln_category": "SECURITY_MISCONFIGURATION",
@@ -816,6 +817,41 @@ def test_series_name(fields: dict[str, Any], expected: str) -> None:
     assert NodeZero.series_name(fields) == expected
 
 
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        (
+            {"vuln_name": "Long", "vuln_short_name": "Short", "vuln_id": "CVE-1", "affected_asset_short_name": "host"},
+            "Long (CVE-1) - host",
+        ),
+        ({"vuln_short_name": "Short", "vuln_id": "H3-2026-0040", "affected_asset_name": "asset"}, "Short (H3-2026-0040) - asset"),
+        ({"vuln_name": "Long", "affected_asset_short_name": "host", "affected_asset_name": "asset"}, "Long - host"),
+        ({"vuln_id": "CVE-1", "affected_asset_name": "asset"}, "CVE-1 - asset"),
+        ({"vuln_name": "CVE-1", "vuln_id": "CVE-1", "affected_asset_name": "asset"}, "CVE-1 - asset"),  # no repeat
+        ({"vuln_name": "Long", "vuln_id": "CVE-1"}, "Long (CVE-1)"),
+        ({"name": "Series name", "affected_asset_name": "asset"}, "Series name"),
+    ],
+)
+def test_incident_name(fields: dict[str, Any], expected: str) -> None:
+    record = {key: None for key in NodeZero.build_series_record({}, None)} | fields
+    assert NodeZero.incident_name(record) == expected
+
+
+@pytest.mark.parametrize(
+    "vuln_id, expected",
+    [
+        ("CVE-2021-44228", "CVE-2021-44228"),
+        ("cve-2024-123456", "CVE-2024-123456"),
+        ("H3-2026-0040", None),
+        ("CVE-2021-44228 extra", None),
+        ("CVE-21-1", None),
+        (None, None),
+    ],
+)
+def test_cve_id_of(vuln_id: str | None, expected: str | None) -> None:
+    assert NodeZero.cve_id_of(vuln_id) == expected
+
+
 def test_remediation_markdown() -> None:
     assert NodeZero.remediation_markdown({}) is None
     assert NodeZero.remediation_markdown({"mitigations": [{"description": "Patch."}]}) == "- Patch."
@@ -849,7 +885,7 @@ def test_remediation_leaves_out_references_that_arent_http(url: str) -> None:
 
 def test_build_incident_and_occurred_fallback() -> None:
     incident = NodeZero.build_incident(NodeZero.build_series_record(S3, None), "In")
-    assert incident["name"] == "Zerologon on 2001:db8::100f"
+    assert incident["name"] == "Netlogon Elevation of Privilege (CVE-2020-1472) - 2001:db8::100f"
     assert incident["occurred"] == "2026-11-05T01:02:03.000Z"  # no first_seen_at, so last_seen_at
     assert incident["dbotMirrorId"] == (
         "00000000-0000-4000-8000-0000000000a3/HostTab/00000000-0000-4000-8000-0000000000b3/FindingEvidenceEdgeTab/CVE-2020-1472"
@@ -961,6 +997,19 @@ def test_mapper_maps_the_mirror_id_and_the_series_id() -> None:
     incident = NodeZero.build_incident(NodeZero.build_series_record(S2, None), "In")
     assert incident["dbotMirrorId"] == raw(incident)[sources["dbotMirrorId"]] == S2_PATH
     assert raw(incident)[sources["NodeZero Weakness Series ID"]] == S2_SERIES_ID
+
+
+def test_mapper_maps_the_vulnerability_id_and_only_cves_to_cve_id() -> None:
+    """NodeZero Vulnerability ID holds the CVE or NodeZero ID; the Common Types CVE ID field gets CVEs only. External ID
+    isn't mapped: it isn't on the NodeZero Weakness type, and other packs use it for the source record's ID."""
+    sources = mapper_source_keys()
+    assert sources["NodeZero Vulnerability ID"] == "vuln_id"
+    assert sources["CVE ID"] == "cve_id"
+    assert "External ID" not in sources
+    cve = raw(NodeZero.build_incident(NodeZero.build_series_record(S1, None), "In"))
+    nodezero_id = raw(NodeZero.build_incident(NodeZero.build_series_record(S2, None), "In"))
+    assert (cve["vuln_id"], cve["cve_id"]) == ("CVE-2021-44228", "CVE-2021-44228")
+    assert (nodezero_id["vuln_id"], nodezero_id["cve_id"]) == ("H3-2026-0040", None)
 
 
 # ----- client: headers, token cache, re-authentication, errors -----
@@ -1372,7 +1421,12 @@ def test_fetch_creates_one_incident_per_series(fake: FakeNodeZero, client: NodeZ
     assert mirror_ids(incidents) == [S1_PATH, S2_PATH, S3["finding_series_uuid"]]
     assert [raw(incident)["weakness_series_id"] for incident in incidents] == [S1_SERIES_ID, S2_SERIES_ID, S3_SERIES_ID]
     first = incidents[0]
-    assert first["name"] == "CVE-2021-44228 on dc01.corp.example.com"
+    assert first["name"] == "Apache Log4j2 Remote Code Execution (CVE-2021-44228) - dc01"
+    assert [incident["name"] for incident in incidents[1:]] == [
+        "Default Credentials on Web Application (H3-2026-0040) - app.example.com",
+        "Netlogon Elevation of Privilege (CVE-2020-1472) - 2001:db8::100f",
+    ]
+    assert [raw(incident)["cve_id"] for incident in incidents] == ["CVE-2021-44228", None, "CVE-2020-1472"]
     assert first["occurred"] == "2026-10-01T08:15:30.123Z"
     assert raw(first) == {
         **EXPECTED_S1_RECORD,
@@ -3047,7 +3101,7 @@ def test_series_command_outputs_exactly_the_documented_keys(fake: FakeNodeZero, 
     assert len(documented) == len(set(documented)) == 32
     for output in result.outputs:
         assert sorted(output) == sorted(documented)
-    assert len(NodeZero.build_series_record(S1, W1)) == 46  # the incident record keeps every field
+    assert len(NodeZero.build_series_record(S1, W1)) == 47  # the incident record keeps every field
 
 
 def test_series_command_keys_context_keys_and_yml_outputs_agree() -> None:
@@ -3290,7 +3344,7 @@ def test_deny_list_catches_cortex_owned_fields() -> None:
     for field in ("Owner", "status", "Agent ID", "Device Id", "Endpoint ID", "Asset ID", "dbotCreatedBy", "Hardware UUID"):
         name = normalized(field)
         assert name in CORTEX_OWNED_FIELDS or CORTEX_OWNED_PATTERN.fullmatch(name), field
-    for field in ("NodeZero Weakness Series ID", "dbotMirrorId", "Source Hostname", "External ID"):
+    for field in ("NodeZero Weakness Series ID", "dbotMirrorId", "Source Hostname", "NodeZero Vulnerability ID", "CVE ID"):
         name = normalized(field)
         assert name not in CORTEX_OWNED_FIELDS, field
         assert not CORTEX_OWNED_PATTERN.fullmatch(name), field
@@ -3332,22 +3386,45 @@ def test_mapped_custom_fields_exist_for_the_incident_type() -> None:
     for path in INCIDENT_FIELDS_DIR.glob("incidentfield-*.json"):
         field = json.loads(path.read_text())
         fields[field["name"]] = field
-    system_fields = {
-        "dbotMirrorId",
-        "dbotMirrorDirection",
-        "dbotMirrorInstance",
-        "occurred",
-        "severity",
-        "details",
-        "External ID",
-        "Source Hostname",
-        "Source IP",
-    }
+    system_fields = {"dbotMirrorId", "dbotMirrorDirection", "dbotMirrorInstance", "occurred", "severity", "details"}
     for name in mapper_entries():
-        if name in system_fields:
+        if name in system_fields or name in COMMON_TYPES_FIELDS:
             continue
         assert name in fields, name
         assert fields[name]["associatedToAll"] or NodeZero.INCIDENT_TYPE in fields[name]["associatedTypes"], name
+
+
+# Common Types fields the mapper fills. Each must be on every incident type, because the pack can't associate a field it
+# doesn't own with NodeZero Weakness (External ID, for example, is only on Symantec DLP and Exabeam types).
+COMMON_TYPES_FIELDS = {"CVE ID": "CVE_ID", "Source Hostname": "Source_Hostname", "Source IP": "Source_IP"}
+COMMON_TYPES_FIELDS_DIR = PACK_DIR.parent / "CommonTypes" / "IncidentFields"
+
+
+@pytest.mark.skipif(not COMMON_TYPES_FIELDS_DIR.is_dir(), reason="the Common Types pack isn't in this checkout")
+def test_mapped_common_types_fields_are_on_every_incident_type() -> None:
+    for name, file_name in COMMON_TYPES_FIELDS.items():
+        field = json.loads((COMMON_TYPES_FIELDS_DIR / f"incidentfield-{file_name}.json").read_text())
+        assert field["name"] == name
+        assert field["associatedToAll"], name
+
+
+def test_layout_shows_only_fields_the_incident_type_has() -> None:
+    layout = json.loads((PACK_DIR / "Layouts" / "layoutscontainer-NodeZero_Weakness_Layout.json").read_text())
+    shown = {
+        item["fieldId"]
+        for tab in layout["detailsV2"]["tabs"]
+        for section in tab.get("sections") or []
+        for item in section.get("items") or []
+        if item.get("fieldId")
+    }
+    pack_fields = {field["cliName"]: field for field in map(json.loads, map(Path.read_text, INCIDENT_FIELDS_DIR.glob("*.json")))}
+    system_fields = {"severity", "details", "dbotclosed", "closereason", "closenotes"}
+    common_types_fields = {"sourcehostname", "sourceip"}  # Common Types fields on every incident type, as checked above
+    assert "nodezerovulnerabilityid" in shown
+    for field_id in shown - system_fields - common_types_fields:
+        assert field_id in pack_fields, field_id
+        field = pack_fields[field_id]
+        assert field["associatedToAll"] or NodeZero.INCIDENT_TYPE in field["associatedTypes"], field_id
 
 
 """ READ GATE """

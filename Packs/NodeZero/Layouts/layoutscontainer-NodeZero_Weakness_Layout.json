@@ -36,9 +36,9 @@
                             },
                             {
                                 "endCol": 2,
-                                "fieldId": "externalid",
+                                "fieldId": "nodezerovulnerabilityid",
                                 "height": 22,
-                                "id": "nodezero-what-externalid",
+                                "id": "nodezero-what-nodezerovulnerabilityid",
                                 "index": 2,
                                 "sectionItemType": "field",
                                 "startCol": 0

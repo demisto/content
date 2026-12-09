@@ -81,6 +81,7 @@ MIRROR_DIRECTION_DEFAULT = "Incoming"
 
 MAX_HOSTNAME_LENGTH = 253
 HOSTNAME_LABEL_PATTERN = re.compile(r"(?!-)[A-Za-z0-9-]{1,63}(?<!-)")  # one RFC 1123 label, used with fullmatch
+CVE_ID_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)  # used with fullmatch
 
 # The record keys that nodezero-weakness-series-fetch outputs: the series fields. The command reads no weakness detail,
 # so the detail fields (portal_url, remediation, target_hostname and so on) are not outputs.
@@ -865,6 +866,24 @@ def series_name(series: dict[str, Any]) -> str:
     return f"{vuln or 'NodeZero weakness'} on {asset or 'an unknown asset'}"
 
 
+def cve_id_of(vuln_id: str | None) -> str | None:
+    """The vulnerability ID, uppercased, when it is a CVE ID, else None: a NodeZero ID such as H3-2026-0040 isn't one."""
+    return vuln_id.upper() if vuln_id and CVE_ID_PATTERN.fullmatch(vuln_id) else None
+
+
+def incident_name(record: dict[str, Any]) -> str:
+    """The incident name: the weakness name NodeZero shows, its vulnerability ID and the affected asset, for example
+    "Apache Log4j2 Remote Code Execution (CVE-2021-44228) - dc01". A missing part is left out. With neither a weakness
+    name nor a vulnerability ID, it is the series name."""
+    weakness = record.get("vuln_name") or record.get("vuln_short_name")
+    vuln_id = record.get("vuln_id")
+    label = f"{weakness} ({vuln_id})" if weakness and vuln_id and vuln_id != weakness else weakness or vuln_id
+    if not label:
+        return record["name"]
+    asset = record.get("affected_asset_short_name") or record.get("affected_asset_name")
+    return f"{label} - {asset}" if asset else label
+
+
 def weakness_series_id(finding_series_uuid: str) -> str:
     """The Weakness Series ID of a series: the first 32 hex characters of the SHA-256 of its finding_series_uuid.
 
@@ -898,6 +917,7 @@ def series_fields(series: dict[str, Any]) -> dict[str, Any]:
         "severity": as_text(series.get("severity")),
         "score": as_float(series.get("score")),
         "vuln_id": as_text(series.get("vuln_id")),
+        "cve_id": cve_id_of(as_text(series.get("vuln_id"))),
         "vuln_name": as_text(series.get("vuln_name")),
         "vuln_short_name": as_text(series.get("vuln_short_name")),
         "vuln_category": as_text(series.get("vuln_category")),
@@ -971,7 +991,7 @@ def build_incident(record: dict[str, Any], mirror_direction: str | None) -> dict
     so mirroring finds the series again (a Weakness Series ID is a hash and can't be looked up)."""
     raw = {**record, **incident_extras(mirror_direction)}
     return {
-        "name": record["name"],
+        "name": incident_name(record),
         "occurred": record["first_seen_at"] or record["last_seen_at"],
         "dbotMirrorId": record["finding_series_uuid"],
         "rawJSON": json.dumps(raw),
