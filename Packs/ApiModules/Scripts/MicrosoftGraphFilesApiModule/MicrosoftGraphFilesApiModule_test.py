@@ -3135,6 +3135,8 @@ def test_get_driveitem_analytics_command_no_data(mocker: MockerFixture):
     [
         "https://other.example/x?$skiptoken=1",
         "http://graph.microsoft.com/v1.0/drives/1234/root/children?$skiptoken=1",
+        "https://other.example\\@graph.microsoft.com/v1.0/drives/1234/root/children?$skiptoken=1",
+        "https://user:pass@graph.microsoft.com/v1.0/drives/1234/root/children?$skiptoken=1",
     ],
 )
 def test_url_validation_rejects_unexpected_link_with_skiptoken(url: str) -> None:

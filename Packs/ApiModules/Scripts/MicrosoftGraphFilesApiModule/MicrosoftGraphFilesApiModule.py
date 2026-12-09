@@ -240,8 +240,7 @@ def url_validation(url: str, base_url: str) -> str:
     :return: checked url if url is valid. demisto error if not.
     """
     parsed_url = urlparse(url)
-    expected_host = urlparse(base_url).hostname
-    if parsed_url.scheme != "https" or not expected_host or parsed_url.hostname != expected_host:
+    if not is_https_link_on_host(url, urlparse(base_url).hostname or ""):
         raise DemistoException("Invalid next_page_url: it must be the link returned by a previous call to the same command.")
     # test if exits $skiptoken
     url_parameters = parse_qs(parsed_url.query)

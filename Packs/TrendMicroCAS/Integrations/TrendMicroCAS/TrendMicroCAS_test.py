@@ -241,7 +241,15 @@ def test_parse_date_to_isoformat_on_free_text(date_input):
     assert its_not_isoformat
 
 
-@pytest.mark.parametrize("link", ["https://other.example/x", "http://test.com/v1/siem/security_events?next=1"])
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://other.example/x",
+        "http://test.com/v1/siem/security_events?next=1",
+        "https://other.example\\@test.com/v1/siem/security_events?next=1",
+        "https://user:pass@test.com/v1/siem/security_events?next=1",
+    ],
+)
 def test_next_link_rejects_unexpected_link(requests_mock, link):
     """
     Given:

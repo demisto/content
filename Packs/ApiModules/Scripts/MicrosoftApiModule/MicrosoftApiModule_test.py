@@ -1013,6 +1013,8 @@ def test_http_request_status_list_to_retry_parameter(requests_mock, mocker):
         "https://other.example/v1.0/users?$skiptoken=1",
         "http://graph.microsoft.com/v1.0/users?$skiptoken=1",
         "https://graph.microsoft.com.other.example/v1.0/users",
+        "https://other.example\\@graph.microsoft.com/v1.0/users",
+        "https://user:pass@graph.microsoft.com/v1.0/users",
         "not a url",
     ],
 )
@@ -1044,3 +1046,29 @@ def test_validate_next_link_accepts_link_on_configured_host():
     client = self_deployed_client()
     next_link = "https://graph.microsoft.com/v1.0/users?$skiptoken=abc"
     assert client.validate_next_link(next_link) == next_link
+
+
+@pytest.mark.parametrize(
+    "link, expected",
+    [
+        ("https://graph.microsoft.com/v1.0/users?$skiptoken=abc", True),
+        ("https://GRAPH.microsoft.com:443/v1.0/users?$skiptoken=abc", True),
+        ("https://other.example\\@graph.microsoft.com/v1.0/users", False),
+        ("https://user:pass@graph.microsoft.com/v1.0/users", False),
+        ("https://other.example/v1.0/users#@graph.microsoft.com", False),
+        ("http://graph.microsoft.com/v1.0/users", False),
+        ("", False),
+    ],
+)
+def test_is_https_link_on_host(link, expected):
+    """
+    Given:
+        - A link and the expected host graph.microsoft.com.
+    When:
+        - Calling is_https_link_on_host.
+    Then:
+        - Only HTTPS links on the expected host, without a backslash or user info, are accepted.
+    """
+    from MicrosoftApiModule import is_https_link_on_host
+
+    assert is_https_link_on_host(link, "graph.microsoft.com") is expected
