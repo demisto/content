@@ -9,6 +9,7 @@ from CommonServerUserPython import *
 import base64
 import concurrent.futures
 import copy
+import http.client
 import importlib
 import traceback
 import itertools as it
@@ -2736,7 +2737,7 @@ EMAIL_SPECIFIC_ERROR_TYPES: tuple[type, ...] = _optional_error_types(
 ) + (httplib2.FailedToDecompressContent,)
 # Network and authentication errors. These are not about one email, so they must fail the fetch.
 TRANSIENT_ERROR_TYPES: tuple[type, ...] = (
-    (OSError, httplib2.HttpLib2Error)
+    (OSError, http.client.HTTPException, httplib2.HttpLib2Error)
     + _optional_error_types("oauth2client.client", ("Error",))
     + _optional_error_types("google.auth.exceptions", ("GoogleAuthError",))
 )
@@ -2783,7 +2784,7 @@ def fetch_incidents():
     page_token = last_run.get("page_token") or None
     ignore_ids: List[str] = last_run.get("ignore_ids") or []
     ignore_list_used = last_run.get("ignore_list_used") or False  # can we reset the ignore list if we haven't used it
-    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails", False))
+    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails") or False)
     # handle first time fetch - gets current GMT time -1 day
     if not last_fetch:
         last_fetch = dateparser.parse(date_string=FETCH_TIME, settings={"TIMEZONE": "UTC"})

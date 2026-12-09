@@ -29,6 +29,7 @@ import itertools as it
 import urllib.parse
 import secrets
 import hashlib
+import http.client
 import importlib
 import traceback
 from googleapiclient.errors import HttpError
@@ -1191,7 +1192,7 @@ EMAIL_SPECIFIC_ERROR_TYPES: tuple[type, ...] = _optional_error_types(
 ) + (httplib2.FailedToDecompressContent,)
 # Network and authentication errors. These are not about one email, so they must fail the fetch.
 TRANSIENT_ERROR_TYPES: tuple[type, ...] = (
-    (OSError, httplib2.HttpLib2Error)
+    (OSError, http.client.HTTPException, httplib2.HttpLib2Error)
     + _optional_error_types("oauth2client.client", ("Error",))
     + _optional_error_types("google.auth.exceptions", ("GoogleAuthError",))
 )
@@ -1236,7 +1237,7 @@ def fetch_incidents(client: Client):
     ignore_ids: list[str] = last_run.get("ignore_ids") or []
     ignore_list_used = last_run.get("ignore_list_used") or False  # can we reset the ignore list if we haven't used it
     lookback_ids_and_dates: list[tuple[str, str]] = last_run.get("lookback_msg", [])
-    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails", False))
+    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails") or False)
     # handle first time fetch - gets current GMT time -1 day
     if not last_fetch:
         last_fetch, _ = parse_date_range(date_range=FETCH_TIME, utc=True, to_timestamp=False)

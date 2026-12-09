@@ -827,18 +827,22 @@ def test_fetch_incidents_unparsable_email_fails_by_default(mocker):
     mock_module_health.assert_not_called()
 
 
-def _refresh_errors():
+def _oauth2client_refresh_error():
     from oauth2client.client import HttpAccessTokenRefreshError
 
-    errors = [HttpAccessTokenRefreshError("invalid_grant")]
-    try:
-        from google.auth.exceptions import RefreshError
+    return HttpAccessTokenRefreshError("invalid_grant")
 
-        errors.append(RefreshError("token refresh failed"))
-    except ImportError:
-        # google-auth is optional in this docker image; test only the oauth2client error when it is missing.
-        pass
-    return errors
+
+def _google_refresh_error():
+    # google-auth is optional in this docker image; skip the case instead of silently testing another error.
+    google_auth_exceptions = pytest.importorskip("google.auth.exceptions")
+    return google_auth_exceptions.RefreshError("token refresh failed")
+
+
+def _incomplete_read_error():
+    import http.client
+
+    return http.client.IncompleteRead(b"partial attachment")
 
 
 @pytest.mark.parametrize(
@@ -848,10 +852,11 @@ def _refresh_errors():
         (lambda: TimeoutError("timed out"), "get"),
         (lambda: ConnectionResetError("connection reset"), "get"),
         (lambda: __import__("httplib2").ServerNotFoundError("Unable to find the server"), "get"),
-        (lambda: _refresh_errors()[0], "get"),
-        (lambda: _refresh_errors()[-1], "get"),
+        (_oauth2client_refresh_error, "get"),
+        (_google_refresh_error, "get"),
         (lambda: Exception("unknown error while retrieving"), "get"),
         (lambda: TimeoutError("timed out while downloading an attachment"), "parse"),
+        (_incomplete_read_error, "parse"),
     ],
     ids=[
         "http_401",
@@ -866,6 +871,7 @@ def _refresh_errors():
         "google_auth_refresh",
         "unknown_get_error",
         "timeout_during_parsing",
+        "incomplete_read_during_parsing",
     ],
 )
 def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, fail_in):
@@ -905,7 +911,8 @@ def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, f
         (lambda: _http_error(500), False, False),
         (TimeoutError, True, False),
         (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
-        (lambda: _refresh_errors()[0], True, False),
+        (_oauth2client_refresh_error, True, False),
+        (_incomplete_read_error, True, False),
         (lambda: ValueError("bad email"), True, True),
         (lambda: ValueError("unknown"), False, False),
     ],

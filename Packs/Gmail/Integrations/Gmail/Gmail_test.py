@@ -929,6 +929,12 @@ def _google_refresh_error():
     return RefreshError("token refresh failed")
 
 
+def _incomplete_read_error():
+    import http.client
+
+    return http.client.IncompleteRead(b"partial attachment")
+
+
 @pytest.mark.parametrize(
     "error_factory, fail_in",
     [
@@ -939,6 +945,7 @@ def _google_refresh_error():
         (_google_refresh_error, "get"),
         (lambda: Exception("unknown error while retrieving"), "get"),
         (lambda: TimeoutError("timed out while downloading an attachment"), "parse"),
+        (_incomplete_read_error, "parse"),
     ],
     ids=[
         "http_401",
@@ -952,6 +959,7 @@ def _google_refresh_error():
         "google_auth_refresh",
         "unknown_get_error",
         "timeout_during_parsing",
+        "incomplete_read_during_parsing",
     ],
 )
 def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, fail_in):
@@ -992,6 +1000,7 @@ def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, f
         (TimeoutError, True, False),
         (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
         (_google_refresh_error, True, False),
+        (_incomplete_read_error, True, False),
         (lambda: ValueError("bad email"), True, True),
         (lambda: ValueError("unknown"), False, False),
     ],
