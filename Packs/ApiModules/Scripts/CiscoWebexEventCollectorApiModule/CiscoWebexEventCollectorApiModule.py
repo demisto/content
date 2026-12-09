@@ -32,7 +32,8 @@ EVENT_TYPES: dict[str, dict] = {
         "page_size": 200,
         "needs_org_id": True,
         "forbidden_message": (
-            "Insufficient permissions: missing audit:events_read scope, or the authorizing user is not a Full Administrator."
+            "Insufficient permissions: the token lacks the audit:events_read scope. Enable it on the Webex integration "
+            "and re-authorize as a Full admin. Webex does not grant this scope to other users."
         ),
     },
     SECURITY_AUDIT_EVENTS: {
@@ -55,8 +56,8 @@ EVENT_TYPES: dict[str, dict] = {
         "page_size": 1000,
         "needs_org_id": False,
         "forbidden_message": (
-            "Insufficient permissions: missing spark-compliance:events_read scope, or the authorizing user does not have "
-            "the Compliance Officer role."
+            "Insufficient permissions: the token lacks the spark-compliance:events_read scope, or the authorizing user "
+            "does not have the Compliance officer role. Enable the scope on the Webex integration and re-authorize."
         ),
     },
 }

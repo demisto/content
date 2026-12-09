@@ -132,7 +132,7 @@ def test_test_module_reports_each_failure(client):
 
     message = str(error.value)
     assert "Webex Pro Pack license" in message
-    assert "missing spark-compliance:events_read scope" in message
+    assert "lacks the spark-compliance:events_read scope" in message
     assert ADMIN_AUDIT_EVENTS not in message
 
 
