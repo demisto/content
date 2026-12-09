@@ -2110,6 +2110,7 @@ Creates a network security group. Required Permissions: Microsoft.Network/networ
 | Azure.VirtualNetworks.SecurityGroups.name | String | The security group's name. |
 | Azure.VirtualNetworks.SecurityGroups.id | String | The security group's ID. |
 | Azure.VirtualNetworks.SecurityGroups.etag | String | The security group's ETag. |
+| Azure.VirtualNetworks.SecurityGroups.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityGroups.type | String | The resource type. |
 | Azure.VirtualNetworks.SecurityGroups.location | String | The resource location. |
 | Azure.VirtualNetworks.SecurityGroups.properties.provisioningState | String | The provisioning state of the network security group resource. |
@@ -2381,6 +2382,7 @@ Gets network interfaces in a resource group. Required permissions: Microsoft.Net
 | Azure.VirtualNetworks.NetworkInterfaces.id | String | The network interface's ID. |
 | Azure.VirtualNetworks.NetworkInterfaces.kind | String | The kind of the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | The ETag of the network interface. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The location of the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.managedBy | String | The entity that manages the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.tags | String | The tags associated with the network interface. |
@@ -2418,6 +2420,7 @@ Gets public IP addresses in a resource group. Required permissions: Microsoft.Ne
 | Azure.VirtualNetworks.PublicIPAddresses.sku | String | The public IP address's SKU. |
 | Azure.VirtualNetworks.PublicIPAddresses.type | String | The type of the public IP address. |
 | Azure.VirtualNetworks.PublicIPAddresses.etag | String | The public IP address's ETag. |
+| Azure.VirtualNetworks.PublicIPAddresses.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.provisioningState | String | The public IP address's provisioning state. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.publicIPAddressVersion | String | The public IP address's version. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.ipAddress | String | The public IP address's IP address. |
@@ -2452,6 +2455,7 @@ List all network security groups. Required permissions: Microsoft.Network/networ
 | Azure.VirtualNetworks.SecurityGroups.type | String | The security group's type. |
 | Azure.VirtualNetworks.SecurityGroups.location | String | The security group's location. |
 | Azure.VirtualNetworks.SecurityGroups.etag | String | The security group's ETag. |
+| Azure.VirtualNetworks.SecurityGroups.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityGroups.tags | String | The security group's tags. |
 | Azure.VirtualNetworks.SecurityGroups.properties.defaultSecurityRules | List | The default security rules. |
 | Azure.VirtualNetworks.SecurityGroups.properties.networkInterfaces | List | The network interfaces. |
@@ -2493,6 +2497,7 @@ Create a security rule. Required permissions: Microsoft.Network/networkSecurityG
 | Azure.VirtualNetworks.SecurityRules.name | String | The rule's name. |
 | Azure.VirtualNetworks.SecurityRules.id | String | The rule's ID. |
 | Azure.VirtualNetworks.SecurityRules.etag | String | The rule's ETag. |
+| Azure.VirtualNetworks.SecurityRules.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityRules.type | String | The rule's type. |
 | Azure.VirtualNetworks.SecurityRules.properties.provisioningState | String | The rule's provisioning state. |
 | Azure.VirtualNetworks.SecurityRules.properties.protocol | String | The protocol, which can be "TCP", "UDP", "ICMP", or "\*". |
@@ -2579,6 +2584,7 @@ Updates a network interface. Required Permissions: Microsoft.Network/networkInte
 | Azure.VirtualNetworks.NetworkInterfaces.name | String | The network interface name. |
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The Azure region where the network interface is deployed. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | A unique read-only string that changes whenever the network interface resource is updated. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.type | String | The resource type. |
 | Azure.VirtualNetworks.NetworkInterfaces.tags | Unknown | The resource tags. |
 | Azure.VirtualNetworks.NetworkInterfaces.extendedLocation | Unknown | The extended location of the network interface. |
@@ -2654,6 +2660,7 @@ Get a specific rule. Required permissions: Microsoft.Network/networkSecurityGrou
 | Azure.VirtualNetworks.SecurityRules.id | String | The rule's ID. |
 | Azure.VirtualNetworks.SecurityRules.location | String | The rule's location. |
 | Azure.VirtualNetworks.SecurityRules.etag | String | The rule's ETag. |
+| Azure.VirtualNetworks.SecurityRules.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityRules.type | String | The rule's type. |
 | Azure.VirtualNetworks.SecurityRules.properties.provisioningState | String | The rule's provisioning state. |
 | Azure.VirtualNetworks.SecurityRules.properties.protocol | String | The protocol, which can be "TCP", "UDP", "ICMP", or "\*". |
@@ -2776,6 +2783,7 @@ Gets the properties of a given network interface. Required permissions: Microsof
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The interface location. |
 | Azure.VirtualNetworks.NetworkInterfaces.id | String | The interface ID. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | A unique read-only string that changes whenever the network interface resource is updated. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.kind | String | The type of the network interface resource, used for Azure internal classification. |
 | Azure.VirtualNetworks.NetworkInterfaces.properties.tapConfigurations | String | The list of tap configurations attached to the network interface for traffic mirroring. |
 | Azure.VirtualNetworks.NetworkInterfaces.properties.allowPort25Out | String | Indicates whether outbound traffic on port 25 \(SMTP\) is allowed from this network interface. |
@@ -2811,6 +2819,7 @@ Gets the properties of a given public IP address. Permissions required: Microsof
 | Azure.VirtualNetworks.PublicIPAddresses.sku | String | The public IP address's SKU. |
 | Azure.VirtualNetworks.PublicIPAddresses.type | String | The type of the public IP address. |
 | Azure.VirtualNetworks.PublicIPAddresses.etag | String | The public IP address's ETag. |
+| Azure.VirtualNetworks.PublicIPAddresses.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.provisioningState | String | The public IP address's provisioning state. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.publicIPAddressVersion | String | The public IP address's version. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.ipAddress | String | The public IP address's IP address. |
@@ -4607,6 +4616,98 @@ Deletes an IP group resource. Required permissions: Microsoft.Network/ipGroups/d
 
 There is no context output for this command.
 
+### azure-dns-zones-list
+
+***
+Lists the DNS zones in all resource groups in a subscription. Use the next_token argument to view the next page of results. Required permissions: Microsoft.Network/dnszones/read.
+
+#### Base Command
+
+`azure-dns-zones-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| limit | The maximum number of DNS zones to return. The value must be between 1 and 1000. If you do not specify a value, Azure returns up to 100 zones. The command ignores this argument if you provide next_token. | Optional |
+| next_token | The token for retrieving the next page of results. Use the Azure.DNS.ZonesNextToken value from the previous response. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.DNS.Zones.id | String | The DNS zone resource ID. |
+| Azure.DNS.Zones.name | String | The name of the DNS zone. |
+| Azure.DNS.Zones.type | String | The resource type. |
+| Azure.DNS.Zones.location | String | The resource location. |
+| Azure.DNS.Zones.etag | String | The ETag of the DNS zone. |
+| Azure.DNS.Zones.tags | Unknown | A list of the tags assigned to the DNS zone. |
+| Azure.DNS.Zones.properties.maxNumberOfRecordSets | Number | The maximum number of record sets that can be created in the DNS zone. |
+| Azure.DNS.Zones.properties.maxNumberOfRecordsPerRecordSet | Number | The maximum number of records per record set that can be created in the DNS zone. |
+| Azure.DNS.Zones.properties.numberOfRecordSets | Number | The current number of record sets in the DNS zone. |
+| Azure.DNS.Zones.properties.nameServers | Unknown | A list of the name servers for the DNS zone. |
+| Azure.DNS.Zones.properties.zoneType | String | The type of the DNS zone \(Public or Private\). |
+| Azure.DNS.Zones.properties.registrationVirtualNetworks | Unknown | A list of references to the virtual networks that register hostnames in the private DNS zone. |
+| Azure.DNS.Zones.properties.resolutionVirtualNetworks | Unknown | A list of references to the virtual networks that resolve records in the private DNS zone. |
+| Azure.DNS.ZonesNextToken | String | The URI to use when requesting the next set of DNS zones. |
+
+### azure-dns-cname-record-set-get
+
+***
+Retrieves a DNS record set of type CNAME. Required permissions: Microsoft.Network/dnszones/CNAME/read.
+
+#### Base Command
+
+`azure-dns-cname-record-set-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The name of the resource group. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| zone_name | The name of the DNS zone \(without a terminating dot\). | Required |
+| relative_record_set_name | The name of the CNAME record set, relative to the name of the zone. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.DNS.RecordSets.id | String | The ID of the record set. |
+| Azure.DNS.RecordSets.name | String | The name of the record set. |
+| Azure.DNS.RecordSets.type | String | The type of the record set. |
+| Azure.DNS.RecordSets.etag | String | The ETag of the record set. |
+| Azure.DNS.RecordSets.properties.metadata | Unknown | A dictionary of the metadata attached to the record set. |
+| Azure.DNS.RecordSets.properties.TTL | Number | The TTL \(time-to-live\) of the records in the record set. |
+| Azure.DNS.RecordSets.properties.fqdn | String | The fully qualified domain name of the record set. |
+| Azure.DNS.RecordSets.properties.provisioningState | String | The provisioning state of the record set. |
+| Azure.DNS.RecordSets.properties.targetResource | Unknown | The reference to the Azure resource that provides the DNS resource value and contains the id field. |
+| Azure.DNS.RecordSets.properties.CNAMERecord.cname | String | The canonical name for the CNAME record. |
+
+### azure-dns-cname-record-set-delete
+
+***
+Deletes a DNS record set of type CNAME from a DNS zone. You cannot undo this operation. Required permissions: Microsoft.Network/dnszones/CNAME/delete.
+
+#### Base Command
+
+`azure-dns-cname-record-set-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The name of the resource group. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| zone_name | The name of the DNS zone \(without a terminating dot\). | Required |
+| relative_record_set_name | The name of the CNAME record set, relative to the name of the zone. | Required |
+| etag | The ETag of the record set, which the azure-dns-cname-record-set-get command returns in Azure.DNS.RecordSets.etag. If you provide this argument, the command deletes the record set only if the record set has not changed since you retrieved the ETag. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
 ### azure-firewall-list
 
 ***
@@ -5094,6 +5195,7 @@ Gets virtual networks in a resource group. Required permissions: Microsoft.Netwo
 | Azure.VirtualNetworks.VirtualNetworks.name | String | The virtual network's name. |
 | Azure.VirtualNetworks.VirtualNetworks.id | String | The virtual network's ID. |
 | Azure.VirtualNetworks.VirtualNetworks.etag | String | The virtual network's ETag. |
+| Azure.VirtualNetworks.VirtualNetworks.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.VirtualNetworks.type | String | The resource type. |
 | Azure.VirtualNetworks.VirtualNetworks.location | String | The virtual network's location. |
 | Azure.VirtualNetworks.VirtualNetworks.tags | Unknown | The tags associated with the virtual network. |
@@ -5957,3 +6059,247 @@ Replaces all firewall rules on a SQL server. Required permissions: Microsoft.Sql
 | Azure.SqlDB.FirewallRules.type | String | The resource type. |
 | Azure.SqlDB.FirewallRules.properties.startIpAddress | String | The start IP address of the firewall rule. |
 | Azure.SqlDB.FirewallRules.properties.endIpAddress | String | The end IP address of the firewall rule. |
+
+### azure-storage-fileshare-create
+
+***
+Creates a new Azure file share under the specified storage account via the Microsoft.Storage resource provider. Required permission: Microsoft.Storage/storageAccounts/fileServices/shares/write.
+
+#### Base Command
+
+`azure-storage-fileshare-create`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The resource group name. Required for Cortex Platform. Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share to create. Share names must be lowercase, 3-63 characters, and can contain only letters, numbers, and single hyphens. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+### azure-storage-fileshare-delete
+
+***
+Deletes a file share under the specified storage account via the Microsoft.Storage resource provider. Required permission: Microsoft.Storage/storageAccounts/fileServices/shares/delete.
+
+#### Base Command
+
+`azure-storage-fileshare-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The resource group name. Required for Cortex Platform. Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share to delete. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+### azure-storage-fileshares-list
+
+***
+Lists Azure file shares under the specified storage account via the Microsoft.Storage resource provider. Required permission: Microsoft.Storage/storageAccounts/fileServices/shares/read.
+
+#### Base Command
+
+`azure-storage-fileshares-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The resource group name. Required for Cortex Platform. Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| limit | The maximum number of shares to retrieve per page. Default is 50. | Optional |
+| next_token | The nextLink URI returned by a previous run of this command in Azure.Storage.FileSharesNextToken. Use this URI to retrieve the next page of results. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.Storage.FileShares.id | String | The fully qualified resource ID for the file share. |
+| Azure.Storage.FileShares.name | String | The name of the file share. |
+| Azure.Storage.FileShares.type | String | The type of the resource. |
+| Azure.Storage.FileShares.etag | String | The resource ETag. |
+| Azure.Storage.FileShares.properties.accessTier | String | The access tier for the share \(TransactionOptimized, Hot, Cool, or Premium\). |
+| Azure.Storage.FileShares.properties.lastModifiedTime | Date | The date and time the share was last modified in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). |
+| Azure.Storage.FileShares.properties.shareQuota | Number | The provisioned size of the share, in gibibytes. |
+| Azure.Storage.FileShares.properties.shareUsageBytes | Number | The approximate size of the data stored on the share, in bytes. |
+| Azure.Storage.FileShares.properties.enabledProtocols | String | The authentication protocol used for the file share \(SMB or NFS\). |
+| Azure.Storage.FileShares.properties.leaseState | String | The lease state of the share. |
+| Azure.Storage.FileShares.properties.leaseStatus | String | The lease status of the share. |
+| Azure.Storage.FileShares.properties.deleted | Boolean | Whether the share was deleted. |
+| Azure.Storage.FileShares.properties.version | String | The version of the share. |
+| Azure.Storage.FileShares.properties.fileSharePaidBursting | Unknown | The paid bursting settings of the file share. |
+| Azure.Storage.FileSharesNextToken | String | The URI to fetch the next page of file shares. Run the same command with the next_token argument to get the next page. |
+
+### azure-storage-fileshare-content-list
+
+***
+Lists files and directories under the specified share or directory. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read, Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action. These are included in the Storage File Data Privileged Reader role.
+
+#### Base Command
+
+`azure-storage-fileshare-content-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| directory_path | The path to the directory whose content to list. If you do not provide this argument, the command lists the share root. | Optional |
+| limit | The maximum number of entries to retrieve. Default is 50. | Optional |
+| prefix | The prefix used to filter entries. The command returns only entries whose names begin with this prefix. | Optional |
+| next_token | The string value that identifies the portion of the list to return with the next list operation. The operation returns a marker value in the response body if the returned list is not complete. In a subsequent call, use the Azure.Storage.FileShares.ContentNextToken value to request the next set of list items. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.Storage.FileShares.name | String | The share name. |
+| Azure.Storage.FileShares.ContentNextToken | String | The marker value to pass as the next_token argument in a subsequent call to retrieve the next set of list items. Empty if the list is complete. |
+| Azure.Storage.FileShares.Content.Path | String | The directory path. |
+| Azure.Storage.FileShares.Content.DirectoryId | String | The directory ID. |
+| Azure.Storage.FileShares.Content.File.FileId | String | The file ID. |
+| Azure.Storage.FileShares.Content.File.Name | String | The file name. |
+| Azure.Storage.FileShares.Content.Directory.FileId | String | The directory ID. |
+| Azure.Storage.FileShares.Content.Directory.Name | String | The directory name. |
+
+### azure-storage-fileshare-directory-create
+
+***
+Creates a new directory under the specified share or parent directory. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write, Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action. These are included in the Storage File Data Privileged Contributor role.
+
+#### Base Command
+
+`azure-storage-fileshare-directory-create`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| directory_name | The name of the directory to create. | Required |
+| directory_path | The path to the parent directory under which to create the new directory. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+### azure-storage-fileshare-directory-delete
+
+***
+Deletes the specified empty directory. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete, Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action. These are included in the Storage File Data Privileged Contributor role.
+
+#### Base Command
+
+`azure-storage-fileshare-directory-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| directory_name | The name of the directory to delete. The directory must be empty. | Required |
+| directory_path | The path to the parent directory of the directory to delete. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+### azure-storage-fileshare-file-create
+
+***
+Creates a new file in a share from a War Room file entry ID. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write, Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action. These are included in the Storage File Data Privileged Contributor role.
+
+#### Base Command
+
+`azure-storage-fileshare-file-create`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| file_entry_id | The War Room entry ID of the file to upload. | Required |
+| file_name | The name to give the created file. Defaults to the original file name. | Optional |
+| directory_path | The path to the directory where the file should be created. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+### azure-storage-fileshare-file-get
+
+***
+Retrieves a file from a share and returns it to the War Room. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read, Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action. These are included in the Storage File Data Privileged Reader role.
+
+#### Base Command
+
+`azure-storage-fileshare-file-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| file_name | The name of the file to retrieve. | Required |
+| directory_path | The path to the directory where the file resides. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| File.Size | Number | The size of the file. |
+| File.SHA1 | String | The SHA1 hash of the file. |
+| File.SHA256 | String | The SHA256 hash of the file. |
+| File.Name | String | The name of the file. |
+| File.SSDeep | String | The SSDeep hash of the file. |
+| File.EntryID | String | The entry ID of the file. |
+| File.Info | String | The file information. |
+| File.Type | String | The file type. |
+| File.MD5 | String | The MD5 hash of the file. |
+| File.Extension | String | The file extension. |
+
+### azure-storage-fileshare-file-delete
+
+***
+Deletes a file from a share. Required permissions (data actions): Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete, Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action. These are included in the Storage File Data Privileged Contributor role.
+
+#### Base Command
+
+`azure-storage-fileshare-file-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| account_name | The storage account name. | Required |
+| share_name | The name of the file share. | Required |
+| file_name | The name of the file to delete. | Required |
+| directory_path | The path to the directory where the file resides. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
