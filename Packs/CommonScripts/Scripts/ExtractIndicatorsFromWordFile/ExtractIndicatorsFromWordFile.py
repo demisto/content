@@ -22,14 +22,14 @@ class WordParser:
         self.core_properties = {}
 
     def get_file_details(self):
-        file_path_data = demisto.getFilePath(demisto.args().get("entryID"))
+        entry_id = demisto.args().get("entryID")
+        file_path_data = demisto.getFilePath(entry_id)
         self.file_path = file_path_data.get("path")
         self.file_name = file_path_data.get("name")
-        file_entry = demisto.dt(self.get_context(), "File(val.EntryID === '{}')".format(demisto.args().get("entryID")))
-        if isinstance(file_entry, list):
-            file_entry = file_entry[0]
+        context_files = argToList((self.get_context() or {}).get("File"))
+        file_entry: dict = next((file for file in context_files if file.get("EntryID") == entry_id), {})
 
-        self.file_type = file_entry.get("Type")
+        self.file_type = file_entry.get("Type", "")
 
     def convert_doc_to_docx(self):
         output = subprocess.check_output(
