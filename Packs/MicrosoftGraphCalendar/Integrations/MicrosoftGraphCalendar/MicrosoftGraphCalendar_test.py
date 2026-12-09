@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 from MicrosoftGraphCalendar import *
 
@@ -257,3 +259,75 @@ MOCK_EVENT_JSON = {
     "type": "singleInstance",
     "webLink": "",
 }
+
+
+CONTEXT_EVENTS = [
+    {"ID": "event-1", "Subject": "first"},
+    {"ID": "event-2", "Subject": "second"},
+    {"ID": 'event-3") || ("1" == "1', "Subject": "third"},
+]
+
+
+def test_delete_event_command_matching_event(mocker):
+    """
+    Given:
+        - Several events in the context.
+    When:
+        - Calling delete_event_command with an event_id that matches one of them.
+    Then:
+        - Ensure only the matching event is returned and marked as deleted.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value={"MSGraphCalendar": {"Event": copy.deepcopy(CONTEXT_EVENTS)}})
+    args = {"user": "user@example.com", "event_id": "event-2"}
+    _, entry_context, _ = delete_event_command(client, args)
+    client.delete_event.assert_called_once_with(**args)
+    assert entry_context == {"MSGraphCalendar.Event(val.ID === obj.ID)": {"ID": "event-2", "Subject": "second", "Deleted": True}}
+
+
+@pytest.mark.parametrize(
+    "event_id",
+    ['" || "1" == "1', 'event-1") || (val.ID === "event-2', "event-1' || 'a' == 'a", "val.ID", 'event-3") || ("1" == "1'],
+)
+def test_delete_event_command_special_characters(mocker, event_id):
+    """
+    Given:
+        - Several events in the context.
+    When:
+        - Calling delete_event_command with an event_id containing quotes, parentheses or operators.
+    Then:
+        - Ensure only an event with exactly the same ID is matched, and no other event is marked as deleted.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value={"MSGraphCalendar": {"Event": copy.deepcopy(CONTEXT_EVENTS)}})
+    _, entry_context, _ = delete_event_command(client, {"user": "user@example.com", "event_id": event_id})
+    expected_matches = [event for event in CONTEXT_EVENTS if event["ID"] == event_id]
+    expected_context = (
+        {"MSGraphCalendar.Event(val.ID === obj.ID)": {**expected_matches[0], "Deleted": True}} if expected_matches else {}
+    )
+    assert entry_context == expected_context
+
+
+@pytest.mark.parametrize(
+    "demisto_context",
+    [
+        {},
+        {"MSGraphCalendar": {}},
+        {"MSGraphCalendar": {"Event": {"ID": "other"}}},
+        {"MSGraphCalendar": {"Event": [{"ID": "other"}]}},
+    ],
+)
+def test_delete_event_command_no_matching_event(mocker, demisto_context):
+    """
+    Given:
+        - A context without the MSGraphCalendar.Event key, or without an event matching the event_id.
+    When:
+        - Calling delete_event_command.
+    Then:
+        - Ensure no context is returned.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value=demisto_context)
+    human_readable, entry_context, _ = delete_event_command(client, {"user": "user@example.com", "event_id": "event-1"})
+    assert human_readable == "Event was deleted successfully."
+    assert entry_context == {}
