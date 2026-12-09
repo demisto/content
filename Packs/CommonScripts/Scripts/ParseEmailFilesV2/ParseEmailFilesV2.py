@@ -180,7 +180,7 @@ def extract_file_info(entry_id: str) -> tuple:
         file_path(str): the file path.
         file_name(str):the file name.
     """
-    file_type = ""
+    file_type: Any = ""
     file_path = ""
     file_name = ""
     try:
@@ -191,11 +191,14 @@ def extract_file_info(entry_id: str) -> tuple:
         file_path = result[0]["Contents"]["path"]
         file_name = result[0]["Contents"]["name"]
 
-        dt_file_type = demisto.dt(demisto.context(), f"File(val.EntryID=='{entry_id}').Type")
-        file_type = dt_file_type[0] if isinstance(dt_file_type, list) else dt_file_type
+        context_files = argToList((demisto.context() or {}).get("File"))
+        matching_files = [file for file in context_files if isinstance(file, dict) and file.get("EntryID") == entry_id]
 
-        dt_file_info = demisto.dt(demisto.context(), f"File(val.EntryID=='{entry_id}').Info")
-        file_info = dt_file_info[0] if isinstance(dt_file_info, list) else dt_file_info
+        dt_file_type = [file["Type"] for file in matching_files if file.get("Type") is not None]
+        file_type = dt_file_type[0] if dt_file_type else None
+
+        dt_file_info = [file["Info"] for file in matching_files if file.get("Info") is not None]
+        file_info = dt_file_info[0] if dt_file_info else None
         demisto.debug(f"Context values: {dt_file_type=}, {file_type=}, {dt_file_info=}, {file_info=}, {file_name=}")
 
         if file_type in ("eml", "txt") and file_info and ("rfc" in file_info.lower() or "ascii" in file_info.lower()):
