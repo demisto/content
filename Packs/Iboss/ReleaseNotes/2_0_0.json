@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The integration now authenticates with an iboss API key. The Username and Password parameters were replaced by API Key, so existing instances must be reconfigured with an iboss API key."
+}

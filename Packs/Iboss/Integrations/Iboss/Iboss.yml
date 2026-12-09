@@ -7,14 +7,16 @@ commonfields:
 name: iboss
 display: iboss
 configuration:
-- display: Username
-  name: auth
+- displaypassword: API Key
+  name: api_key
   type: 9
+  hiddenusername: true
   required: true
 - display: Account Settings ID
   name: account_settings_id
   type: 0
   required: true
+  additionalinfo: The iboss account's Account Settings ID. The integration uses the account's primary gateway.
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8

@@ -2,22 +2,24 @@
 from CommonServerPython import *
 # from CommonServerUserPython import *
 
-from dateutil.parser import parse
-
 import enum
 import urllib3
-import re
 from typing import Any
-from functools import wraps
 import copy
 
 COMMAND_PREFIX = "iboss"
 VENDOR_NAME = "iboss Zero Trust Secure Service Edge"
 CONTEXT_PREFIX = "iboss"
 
-CLOUD_TOKEN_URL = "https://accounts.iboss.com/ibossauth/web/tokens"
-CLOUD_ACCOUNT_SETTINGS_URL = "https://cloud.iboss.com/ibcloud/web/users/mySettings"
+# The iboss API expects this User-Agent from API clients.
+IBOSS_API_USER_AGENT = "ibossAPI"
 CLOUD_CLUSTERS_URL = "https://cloud.iboss.com/ibcloud/web/account/clusters"
+AUTH_ERROR_MESSAGE = (
+    "Authorization Error: make sure the API key is correct, the API user is enabled and its credential has not "
+    "expired, this engine's public IP address is in the API user's allowed IP ranges, and the API user has full "
+    "admin access on the gateway or access to the policy groups being edited."
+)
+ACCOUNT_ERROR_MESSAGE = "Account Error: make sure the Account Settings ID is correct and the API user belongs to that account."
 
 # Disable insecure warnings
 urllib3.disable_warnings()  # pylint: disable=no-member
@@ -165,7 +167,7 @@ metadata_collector = YMLMetadataCollector(
     integration_type="python",
     fromversion="6.2.0",
     conf=[
-        ConfKey(name="auth", display="Username", required=True, key_type=ParameterTypes.AUTH),
+        ConfKey(name="api_key", display="API Key", required=True, key_type=ParameterTypes.AUTH),
         ConfKey(name="account_settings_id", display="Account Settings ID", required=True, key_type=ParameterTypes.STRING),
         ConfKey(
             name="insecure",
@@ -187,151 +189,50 @@ metadata_collector = YMLMetadataCollector(
 """ CLIENT CLASS """
 
 
-def set_auth(method):
-    """Set the authentication for the iboss client.
-
-    This wrapper function is used to set the authentication for the iboss client if authentication has not yet been set
-    or if the session has been terminated due to an expired (whether that is from a standard expiration date or force
-    expired by the server.) The `_auth()` method is called to establish/re-establish a valid session.
-    This wrapper is applied to any functions that interact with the iboss API.
-    """
-
-    @wraps(method)
-    def _impl(self, *method_args, **method_kwargs):
-        if not self.expiration or self.expiration < datetime.utcnow().timestamp():
-            demisto.results(f"self.expiration = {self.expiration}. Re-authing")
-            self.auth()
-        try:
-            return method(self, *method_args, **method_kwargs)
-        except Exception as e:
-            if "Unauthorized" in str(e) or "Please login" in str(e):
-                self.auth()
-                return method(self, *method_args, **method_kwargs)
-            raise (e)
-
-    return _impl
-
-
 class Client(BaseClient):
-    """Client class to interact with the service API
+    """Client class to interact with the iboss gateway API.
 
-    This Client implements API calls, and does not contain any XSOAR logic.
-    Should only do requests and return data.
-    It inherits from BaseClient defined in CommonServer Python.
-    Most calls use _http_request() that handles proxy, SSL verification, etc.
-    For this  implementation, no special attributes defined
+    Every request carries the iboss API key in the Authorization header. The account's primary gateway is looked up
+    from the Account Settings ID on the first gateway request. The gateway validates the key, including the API
+    user's expiry and allowed IP ranges, and manages the session itself.
     """
 
-    def __init__(self, username, password, account_settings_id, proxy: bool, verify: bool):
-        super().__init__(base_url="cloud.iboss.com", proxy=proxy, verify=verify)
-        self.username = username
-        self.password = password
+    def __init__(self, api_key, account_settings_id, proxy: bool, verify: bool):
+        super().__init__(
+            base_url="",
+            proxy=proxy,
+            verify=verify,
+            headers={"Authorization": f"Token {api_key}", "User-Agent": IBOSS_API_USER_AGENT},
+        )
         self.account_settings_id = account_settings_id
-        self._init_cache_params()
+        self.gateway = None
 
-    def _init_cache_params(self):
-        context = get_integration_context()
+    def _http_request(self, *args, **kwargs):
+        if not kwargs.get("full_url") and not self._base_url:
+            self._resolve_primary_gateway()
+        return super()._http_request(*args, **kwargs)
 
-        self.primary_gateway = context.get("primary_gateway")
-        self.gateway_xsrf_token = context.get("gateway_xsrf_token")
-        self.expiration = int(context.get("expiration", -1))
-
-        if self.primary_gateway:
-            self._base_url = f"https://{self.primary_gateway}"
-        if self.gateway_xsrf_token:
-            self._headers = {"Cookie": self.gateway_xsrf_token}
-
-    def auth(self):
-        """Authenticate to the iboss API
-
-        This method performs the authentication steps with the iboss primary gateway.
-
-        First, it sends a request to the main cloud service to obtain an API token. Then, it fetches the primary
-        gateway for a givent AccountSettingsID. Finally, it obtains the XSRF token for the primary gateway. All values
-        are cached so that they can be utilized by subsequent calls to the API.
-        """
-        demisto.debug("Re-authenticating")
-
-        token = self._get_cloud_token()
-        xsrf_token, jsessionid, expiration = self._get_cloud_settings_tokens(token)
-        primary_gateway = self._get_primary_gateway(token, jsessionid, xsrf_token)
-        gateway_xsrf_token = self._get_swg_xsrf_token(primary_gateway, token)
-
-        context = get_integration_context()
-        context.update(
-            {
-                "cloud_token": token,
-                "xsrf_token": xsrf_token,
-                "jsessionid": jsessionid,
-                "primary_gateway": primary_gateway,
-                "gateway_xsrf_token": gateway_xsrf_token,
-                "expiration": str(int(parse(expiration).timestamp())),
-            }
-        )
-
-        self.cloud_token = context.get("cloud_token")
-        self.xsrf_token = context.get("xsrf_token")
-        self.primary_gateway = context.get("primary_gateway")
-        self.gateway_xsrf_token = context.get("gateway_xsrf_token")
-        self.expiration = int(context.get("expiration"))
-
-        self._base_url = f"https://{self.primary_gateway}"
-        self._headers = {"Cookie": self.gateway_xsrf_token}
-
-        set_integration_context(context)
-        return "ok"
-
-    def _get_cloud_token(self):
-        auth = (self.username, self.password)
-        params = {"ignoreAuthModule": "true"}
-        result = self._http_request(
-            full_url="https://accounts.iboss.com/ibossauth/web/tokens", method="get", timeout=60, auth=auth, params=params
-        )
-
-        token = result.get("token")
-
-        if not token:
-            raise ValueError("System returned `None` for cloud token auth")
-
-        return token
-
-    def _get_cloud_settings_tokens(self, auth_token):
-        headers = {"Authorization": f"Token {auth_token}"}
-        cookie_values = self._http_request(
-            full_url=CLOUD_ACCOUNT_SETTINGS_URL, method="get", headers=headers, resp_type="response"
-        ).headers.get("Set-Cookie")
-
-        xsrf_token = re.findall(r"(?<=XSRF-TOKEN=).*?(?=;)", cookie_values)[0]
-        jsessionid = re.findall(r"(?<=JSESSIONID=).*?(?=;)", cookie_values)[0]
-        expiration = re.findall(r"(?<=expires=).*?(?=;)", cookie_values)[0]
-
-        return xsrf_token, jsessionid, expiration
-
-    def _get_primary_gateway(self, token, jsessionid, xsrf_token):
-        headers = {
-            "Authorization": f"Token {token}",
-            "X-XSRF-TOKEN": "<cookie-list>",
-            "Cookie": f"JSESSIONID={jsessionid}; XSRF-TOKEN={xsrf_token}",
-        }
-
-        result = self._http_request(
-            full_url=CLOUD_CLUSTERS_URL + "?accountSettingsId=" + str(self.account_settings_id),
+    def _resolve_primary_gateway(self):
+        """Look up the admin hostname of the account's primary gateway."""
+        clusters = self._http_request(
             method="get",
+            full_url=CLOUD_CLUSTERS_URL,
+            params={"accountSettingsId": self.account_settings_id},
             timeout=60,
-            headers=headers,
         )
+        if not isinstance(clusters, list):
+            message = clusters.get("message") if isinstance(clusters, dict) else None
+            raise DemistoException(f"{ACCOUNT_ERROR_MESSAGE}\nDetails: {message or clusters}")
 
-        swg_cluster = next(filter(lambda x: x["productFamily"] == "swg", result))
-        primary_swg = next(filter(lambda x: x["primary"] == 1, swg_cluster["members"]))
-        primary_swg_dns = primary_swg["cloudNode"]["adminInterfaceDns"]
-        return primary_swg_dns
+        swg_cluster = next((c for c in clusters if c.get("productFamily") == "swg"), None) or {}
+        primary = next((m for m in swg_cluster.get("members") or [] if m.get("primary") == 1), None) or {}
+        gateway = (primary.get("cloudNode") or {}).get("adminInterfaceDns")
+        if not gateway:
+            raise DemistoException(f"No primary gateway was found for Account Settings ID {self.account_settings_id}.")
 
-    def _get_swg_xsrf_token(self, primary_swg_dns, auth_token):
-        url = f"https://{primary_swg_dns}/json/login"
-        data = {"userName": auth_token, "x": "", "ldapServer": ""}
-        result = self._http_request(method="post", full_url=url, json_data=data)
-        xsrf_token = f"XSRF-TOKEN={result['uid']}&{result['sessionId']}"
-        return xsrf_token
+        demisto.debug(f"Using primary gateway {gateway}")
+        self.gateway = gateway
+        self._base_url = f"https://{gateway}"
 
     def _list_error_handler(self, res):
         if res.status_code == 422:
@@ -346,7 +247,6 @@ class Client(BaseClient):
             # resp = {'message': 'URL not found in list.'}
         raise DemistoException(f"Bad request. Origin response from server: {res.text}")
 
-    @set_auth
     def get_block_list(self, current_policy_being_edited=0):
         result = self._http_request(
             method="get",
@@ -355,7 +255,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def add_entity_to_block_list(
         self,
         url,
@@ -395,7 +294,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_block_list(self, url, current_policy_being_edited=1, direction=2, end_port=0, start_port=0):
         params = {
             "url": url,
@@ -414,7 +312,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def add_entity_to_allow_list(
         self,
         url,
@@ -454,7 +351,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_allow_list(self, url, current_policy_being_edited=1, direction=2, end_port=0, start_port=0):
         params = {
             "url": url,
@@ -473,7 +369,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def get_url_reputation(self, url):
         """
         Get the reputation of a domain, IP, or URL.
@@ -489,12 +384,10 @@ class Client(BaseClient):
         result = self._http_request(method="post", url_suffix="/json/controls/urlLookup", json_data=data)
         return result
 
-    @set_auth
     def get_policy_layers(self):
         result = self._http_request(method="get", url_suffix="/json/controls/policyLayers/all")
         return result
 
-    @set_auth
     def get_policy_layer_by_name(self, name):
         data = self.get_policy_layers()
         entries = data.get("entries", [])
@@ -505,7 +398,6 @@ class Client(BaseClient):
 
         return entry
 
-    @set_auth
     def add_entity_to_policy_layer_list(
         self,
         custom_category_id,
@@ -547,7 +439,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_policy_layer_list(
         self,
         custom_category_id,
@@ -589,7 +480,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def get_policy_layer_list_entries(self, custom_category_id):
         params = {
             "customCategoryId": custom_category_id,
@@ -769,12 +659,14 @@ def test_module(client: Client) -> str:
     """
 
     try:
-        return client.auth()
+        client.get_policy_layers()
+        return "ok"
     except Exception as e:
-        if any(x in str(e) for x in ["401", "Forbidden", "Authorization"]):
-            return "Authorization Error: make sure username and password are correctly set"
-        else:
-            raise (e)
+        if ACCOUNT_ERROR_MESSAGE in str(e) or "access.denied" in str(e):
+            return f"{ACCOUNT_ERROR_MESSAGE}\nDetails: {e}"
+        if any(x in str(e) for x in ["401", "403", "Forbidden", "Unauthorized", "Please login", "Access denied"]):
+            return f"{AUTH_ERROR_MESSAGE}\nDetails: {e}"
+        raise
 
 
 @metadata_collector.command(
@@ -2221,18 +2113,20 @@ def main() -> None:
     params = demisto.params()
     command = demisto.command()
 
-    username = params.get("auth", {}).get("identifier")
-    password = params.get("auth", {}).get("password")
-    account_settings_id = params.get("account_settings_id")
+    api_key = (params.get("api_key") or {}).get("password")
+    account_settings_id = str(params.get("account_settings_id") or "").strip()
 
     verify_certificate = not params.get("insecure", False)
     proxy = params.get("proxy", False)
 
     demisto.debug(f"Command being called is {command}")
     try:
-        client = Client(
-            username=username, password=password, account_settings_id=account_settings_id, verify=verify_certificate, proxy=proxy
-        )
+        if not api_key:
+            raise ValueError("API Key is required.")
+        if not account_settings_id.isdigit():
+            raise ValueError("Account Settings ID must be a number.")
+
+        client = Client(api_key=api_key, account_settings_id=account_settings_id, verify=verify_certificate, proxy=proxy)
 
         if command == "test-module":
             return_results(test_module(client))

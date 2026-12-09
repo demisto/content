@@ -2,7 +2,6 @@
 Unit Tests module for the iboss integration.
 """
 
-import datetime
 import copy
 
 REPUTATION_RESPONSE_UNREACHABLE_BENIGN_IP = http_data = {
@@ -147,13 +146,110 @@ REPUTATION_RESPONSE_UNREACHABLE_SUSPICIOUS_DOMAIN = {
 def get_mock_client(mocker):
     from Iboss import Client
 
-    client = Client(username="user", password="123", account_settings_id="123", verify=False, proxy=False)
-    dt_future = datetime.datetime.now() + datetime.timedelta(days=7)
-    mocker.patch.object(client, "_get_cloud_token", return_value="abc")
-    mocker.patch.object(client, "_get_cloud_settings_tokens", return_value=("def", "ghi", str(dt_future)))
-    mocker.patch.object(client, "_get_primary_gateway", return_value="pswg.com")
-    mocker.patch.object(client, "_get_swg_xsrf_token", return_value="jkl")
+    client = Client(api_key="key", account_settings_id="123", verify=False, proxy=False)
+    client.gateway = "pswg.com"
+    client._base_url = "https://pswg.com"
     return client
+
+
+CLUSTERS = [
+    {"productFamily": "reporter", "members": [{"primary": 1, "cloudNode": {"adminInterfaceDns": "reporter.example.com"}}]},
+    {
+        "productFamily": "swg",
+        "members": [
+            {"primary": 0, "cloudNode": {"adminInterfaceDns": "gw2.example.com"}},
+            {"primary": 1, "cloudNode": {"adminInterfaceDns": "gw1.example.com"}},
+        ],
+    },
+]
+
+
+def test_requests_find_primary_gateway_and_send_api_key(requests_mock):
+    """
+    Given:
+        - An API key and an Account Settings ID whose clusters include a reporter and a two-member gateway cluster.
+    When:
+        - Running test-module.
+    Then:
+        - The account's primary gateway is looked up once and used, and every request carries the API key in the
+          Authorization header and the ibossAPI User-Agent.
+    """
+    from Iboss import CLOUD_CLUSTERS_URL, Client, test_module
+
+    client = Client(api_key="key", account_settings_id="123", verify=False, proxy=False)
+    clusters = requests_mock.get(CLOUD_CLUSTERS_URL, json=CLUSTERS)
+    layers = requests_mock.get("https://gw1.example.com/json/controls/policyLayers/all", json={"entries": []})
+
+    assert test_module(client) == "ok"
+    client.get_policy_layers()
+
+    assert clusters.call_count == 1
+    assert clusters.last_request.qs == {"accountsettingsid": ["123"]}
+    assert layers.call_count == 2
+    for request in (clusters.last_request, layers.last_request):
+        assert request.headers["Authorization"] == "Token key"
+        assert request.headers["User-Agent"] == "ibossAPI"
+        assert "Cookie" not in request.headers
+
+
+def test_test_module_wrong_account(requests_mock):
+    """
+    Given:
+        - The iboss cloud denies access to the Account Settings ID.
+    When:
+        - Running test-module.
+    Then:
+        - The error says to check the Account Settings ID.
+    """
+    from Iboss import ACCOUNT_ERROR_MESSAGE, CLOUD_CLUSTERS_URL, Client, test_module
+
+    client = Client(api_key="key", account_settings_id="1", verify=False, proxy=False)
+    requests_mock.get(CLOUD_CLUSTERS_URL, status_code=500, json={"success": False, "message": "access.denied"})
+
+    assert test_module(client).startswith(ACCOUNT_ERROR_MESSAGE)
+
+
+def test_no_primary_gateway(requests_mock):
+    """
+    Given:
+        - An account with no primary gateway.
+    When:
+        - Running a gateway command.
+    Then:
+        - The error says no primary gateway was found.
+    """
+    import pytest
+    from CommonServerPython import DemistoException
+    from Iboss import CLOUD_CLUSTERS_URL, Client
+
+    client = Client(api_key="key", account_settings_id="123", verify=False, proxy=False)
+    requests_mock.get(CLOUD_CLUSTERS_URL, json=[CLUSTERS[0]])
+
+    with pytest.raises(DemistoException, match="No primary gateway was found for Account Settings ID 123"):
+        client.get_policy_layers()
+
+
+def test_test_module_access_denied(requests_mock):
+    """
+    Given:
+        - The gateway rejects the request with 401 "Access denied." (for example, missing admin permissions).
+    When:
+        - Running test-module.
+    Then:
+        - The authorization error explains what to check and includes the gateway's message.
+    """
+    from Iboss import AUTH_ERROR_MESSAGE, CLOUD_CLUSTERS_URL, Client, test_module
+
+    client = Client(api_key="key", account_settings_id="123", verify=False, proxy=False)
+    requests_mock.get(CLOUD_CLUSTERS_URL, json=CLUSTERS)
+    requests_mock.get(
+        "https://gw1.example.com/json/controls/policyLayers/all", status_code=401, json={"message": "Access denied."}
+    )
+
+    result = test_module(client)
+
+    assert result.startswith(AUTH_ERROR_MESSAGE)
+    assert "Access denied." in result
 
 
 def test_add_entity_to_block_list(requests_mock, mocker):

@@ -9,14 +9,13 @@ This integration was integrated and tested with version 9.8.38.245 of iboss Zero
 
     | **Parameter** | **Description** | **Required** |
     | --- | --- | --- |
-    | Username |  | True |
-    | Password |  | True |
-    | Account Settings ID |  | True |
+    | API Key | API key of an iboss API user. The API user's allowed IP ranges must include the public IP address of the Cortex XSOAR server or engine. | True |
+    | Account Settings ID | The iboss account's Account Settings ID. The integration uses the account's primary gateway. | True |
     | Trust any certificate (not secure) |  | False |
     | Use system proxy settings |  | False |
     | Source Reliability | Reliability of the source providing the intelligence data |  |
 
-4. Click **Test** to validate the URLs, token, and connection.
+4. Click **Test** to validate the API key, Account Settings ID, and connection.
 
 ## Commands
 
