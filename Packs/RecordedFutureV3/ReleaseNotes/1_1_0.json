@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "*code_repo_leakage* alerts are now classified as **RF Code Repository** instead of **RF Data Leakage on Code Repo Playbook Alert** (deprecated). Existing incidents keep the old type. Update playbooks, pre-process rules, jobs, dashboards and incident queries that filter on the old incident type. The new mapping no longer maps **RF Targeted Products** (use **Target**, which has the same data)."
+}

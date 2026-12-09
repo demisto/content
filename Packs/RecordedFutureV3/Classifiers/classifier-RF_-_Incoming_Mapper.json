@@ -745,6 +745,17 @@
                 "Source Priority": {
                     "simple": "priority"
                 },
+                "Target": {
+                    "complex": {
+                        "filters": [],
+                        "root": "targets",
+                        "transformers": [
+                            {
+                                "operator": "ArrayToCSV"
+                            }
+                        ]
+                    }
+                },
                 "occurred": {
                     "simple": "created"
                 }
