@@ -363,3 +363,97 @@ def test_get_headers(requests_mock):
     requests_mock.get("http://demi.demi.com/php/session.php", json={"results": {"session": "session", "userId": "userId"}})
     res = get_headers()
     assert res.get("VE-SDK-API") == b"c2Vzc2lvbjp1c2VySWQ="
+
+
+CONTEXT_FILES = [
+    {"EntryID": "1@1", "Name": "first.exe"},
+    {"EntryID": '1@1" || val.EntryID == "2@2', "Name": "quoted.exe"},
+    {"EntryID": "2@2", "Name": "second.exe"},
+    {"EntryID": "3@3", "Name": "third_a.exe"},
+    {"EntryID": "3@3", "Name": "third_b.exe"},
+]
+
+
+@pytest.mark.parametrize(
+    "context, file_entry_id, expected_name",
+    [
+        ({"File": CONTEXT_FILES}, "1@1", "first.exe"),
+        ({"File": CONTEXT_FILES[2]}, "2@2", "second.exe"),
+        ({"File": CONTEXT_FILES}, "3@3", ["third_a.exe", "third_b.exe"]),
+        ({"File": CONTEXT_FILES}, '1@1" || val.EntryID == "2@2', "quoted.exe"),
+        ({"File": CONTEXT_FILES}, '") || (val.EntryID == "1@1', []),
+        ({"File": CONTEXT_FILES}, "4@4", []),
+        ({}, "1@1", []),
+        (None, "1@1", []),
+    ],
+)
+def test_get_file_name_from_context(mocker, context, file_entry_id, expected_name):
+    """
+    Given:
+        - A context with files, and an entry ID that matches one file, several files, contains special characters
+          (quotes, parentheses, ||, ==), matches no file, or a context without the File key.
+    When:
+        - Running get_file_name_from_context.
+    Then:
+        - Validate only files whose entry ID equals the given value are returned, as a single name for one match,
+          a list for several matches, and an empty list when nothing matches.
+    """
+    from McAfee_Advanced_Threat_Defense import get_file_name_from_context
+
+    mocker.patch.object(demisto, "context", return_value=context)
+    assert get_file_name_from_context(file_entry_id) == expected_name
+
+
+CONTEXT_TASKS = [
+    {"taskId": "1", "url": "first.com"},
+    {"taskId": '1" || val.taskId == "2', "url": "quoted.com"},
+    {"taskId": "2", "SHA256": "sha256_hash", "SHA1": "sha1_hash"},
+    {"taskId": "3", "SHA1": "sha1_hash"},
+]
+
+
+@pytest.mark.parametrize(
+    "context, task_id, expected_dbot_score",
+    [
+        (
+            {"ATD": {"Task": CONTEXT_TASKS}},
+            "1",
+            {"Vendor": "McAfee Advanced Threat Defense", "Score": 0, "Type": "application/url", "Indicator": "first.com"},
+        ),
+        (
+            {"ATD": {"Task": CONTEXT_TASKS}},
+            "2",
+            {"Vendor": "McAfee Advanced Threat Defense", "Score": 0, "Type": "hash", "Indicator": "sha256_hash"},
+        ),
+        (
+            {"ATD": {"Task": CONTEXT_TASKS[3]}},
+            "3",
+            {"Vendor": "McAfee Advanced Threat Defense", "Score": 0, "Type": "hash", "Indicator": "sha1_hash"},
+        ),
+        (
+            {"ATD": {"Task": CONTEXT_TASKS}},
+            '1" || val.taskId == "2',
+            {"Vendor": "McAfee Advanced Threat Defense", "Score": 0, "Type": "application/url", "Indicator": "quoted.com"},
+        ),
+        ({"ATD": {"Task": CONTEXT_TASKS}}, '") || (val.taskId == "1', {"Vendor": "McAfee Advanced Threat Defense", "Score": 0}),
+        ({"ATD": {"Task": CONTEXT_TASKS}}, "4", {"Vendor": "McAfee Advanced Threat Defense", "Score": 0}),
+        ({}, "1", {"Vendor": "McAfee Advanced Threat Defense", "Score": 0}),
+    ],
+)
+def test_build_report_context_task_from_context(mocker, context, task_id, expected_dbot_score):
+    """
+    Given:
+        - A report summary without file data, and a context with ATD tasks.
+        - A task ID that matches a URL task, a file task, contains special characters (quotes, parentheses, ||, ==),
+          matches no task, or a context without the ATD.Task key.
+    When:
+        - Running build_report_context.
+    Then:
+        - Validate the DBotScore is built only from the task whose ID equals the given value.
+    """
+    from McAfee_Advanced_Threat_Defense import build_report_context
+
+    mocker.patch.object(demisto, "context", return_value=context)
+    report_summary = {"Subject": {"Type": "application/url"}, "Verdict": {"Severity": 1}}
+    result = build_report_context(report_summary, None, "Completed", 3, task_id)
+    assert result["DBotScore"] == expected_dbot_score
