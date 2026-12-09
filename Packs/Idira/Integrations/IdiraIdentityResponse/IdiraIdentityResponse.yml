@@ -488,7 +488,7 @@ marketplaces:
 - marketplacev2
 - platform
 tests:
-- No tests (auto formatted)
+- Idira Identity Response - Test
 supportedModules:
 - agentix
 - xsiam

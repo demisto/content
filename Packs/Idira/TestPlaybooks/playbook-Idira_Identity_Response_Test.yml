@@ -1,0 +1,1303 @@
+id: Idira Identity Response - Test
+version: -1
+name: Idira Identity Response - Test
+description: 'Tests the Idira Identity Response integration: user lookup, lock/disable/unlock, force logout and password expiry on the test user xsoar-qa-idira-test@c3.demo, and the Privilege Cloud account, credential-verify and session commands.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 62754f38-9a59-41bb-9168-0b52d678c774
+    type: start
+    task:
+      id: 62754f38-9a59-41bb-9168-0b52d678c774
+      version: -1
+      iscommand: false
+      brand: ''
+      name: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '1':
+    id: '1'
+    taskid: 15426470-73a4-4488-90ec-d7be6b65a748
+    type: regular
+    task:
+      id: 15426470-73a4-4488-90ec-d7be6b65a748
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete context
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      all:
+        simple: 'yes'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 225
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '2':
+    id: '2'
+    taskid: f091fb27-2a9b-47ed-ae51-63e677d7ed27
+    type: regular
+    task:
+      id: f091fb27-2a9b-47ed-ae51-63e677d7ed27
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-get-user-by-name
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-get-user-by-name
+      type: regular
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      username:
+        simple: xsoar-qa-idira-test@c3.demo
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '3':
+    id: '3'
+    taskid: 636de248-efdb-4578-9cac-328a0165e1a9
+    type: condition
+    task:
+      id: 636de248-efdb-4578-9cac-328a0165e1a9
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.User.ID
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '29'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: IdiraIdentityResponse.User.ID
+            iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 575
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '4':
+    id: '4'
+    taskid: 92a6042a-3790-4f94-96d4-d62d1c233d14
+    type: regular
+    task:
+      id: 92a6042a-3790-4f94-96d4-d62d1c233d14
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-lock-user
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-lock-user
+      type: regular
+    nexttasks:
+      '#none#':
+      - '5'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1275
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '5':
+    id: '5'
+    taskid: c3632b3e-9fcf-4f30-a7da-b11d8e64fbfc
+    type: condition
+    task:
+      id: c3632b3e-9fcf-4f30-a7da-b11d8e64fbfc
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.UserState.State = Locked
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '6'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.UserState.State
+            iscontext: true
+          right:
+            value:
+              simple: Locked
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1450
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '6':
+    id: '6'
+    taskid: 1aa42b0e-3ca8-4e43-a54e-5495004501f2
+    type: regular
+    task:
+      id: 1aa42b0e-3ca8-4e43-a54e-5495004501f2
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete IdiraIdentityResponse.UserState
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '7'
+    scriptarguments:
+      key:
+        simple: IdiraIdentityResponse.UserState
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1625
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '7':
+    id: '7'
+    taskid: 5cbf63e5-a7b3-4747-8014-019c4ae508d1
+    type: regular
+    task:
+      id: 5cbf63e5-a7b3-4747-8014-019c4ae508d1
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-unlock-user
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-unlock-user
+      type: regular
+    nexttasks:
+      '#none#':
+      - '8'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '8':
+    id: '8'
+    taskid: dcf3e0f3-e375-40c3-ad05-6f8577953ef8
+    type: condition
+    task:
+      id: dcf3e0f3-e375-40c3-ad05-6f8577953ef8
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.UserState.State = None
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '9'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.UserState.State
+            iscontext: true
+          right:
+            value:
+              simple: None
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1975
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '9':
+    id: '9'
+    taskid: 10968e99-cb96-4c25-804c-fcb9dda4f679
+    type: regular
+    task:
+      id: 10968e99-cb96-4c25-804c-fcb9dda4f679
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete IdiraIdentityResponse.UserState
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '10'
+    scriptarguments:
+      key:
+        simple: IdiraIdentityResponse.UserState
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 2150
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '10':
+    id: '10'
+    taskid: 0cadcdd3-1947-4142-8b87-60ca88ab644e
+    type: regular
+    task:
+      id: 0cadcdd3-1947-4142-8b87-60ca88ab644e
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-disable-user
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-disable-user
+      type: regular
+    nexttasks:
+      '#none#':
+      - '11'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 2325
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '11':
+    id: '11'
+    taskid: c28fa80a-7f2f-487c-9006-e722fc183eb0
+    type: condition
+    task:
+      id: c28fa80a-7f2f-487c-9006-e722fc183eb0
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.UserState.State = Disabled
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '12'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.UserState.State
+            iscontext: true
+          right:
+            value:
+              simple: Disabled
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 2500
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '12':
+    id: '12'
+    taskid: 10e0e0bb-ec80-4bba-9faf-53234ceeff7b
+    type: regular
+    task:
+      id: 10e0e0bb-ec80-4bba-9faf-53234ceeff7b
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete IdiraIdentityResponse.UserState
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '13'
+    scriptarguments:
+      key:
+        simple: IdiraIdentityResponse.UserState
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 2675
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '13':
+    id: '13'
+    taskid: 8f6543f8-c85d-42f5-a397-e0c15f5897b4
+    type: regular
+    task:
+      id: 8f6543f8-c85d-42f5-a397-e0c15f5897b4
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-unlock-user
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-unlock-user
+      type: regular
+    nexttasks:
+      '#none#':
+      - '14'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 2850
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '14':
+    id: '14'
+    taskid: 0bbe479a-4144-4c03-af3e-313d24bfdf42
+    type: condition
+    task:
+      id: 0bbe479a-4144-4c03-af3e-313d24bfdf42
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.UserState.State = None
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '15'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.UserState.State
+            iscontext: true
+          right:
+            value:
+              simple: None
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3025
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '15':
+    id: '15'
+    taskid: 7ed0c3b1-282a-4c8a-ad36-847e4833b165
+    type: regular
+    task:
+      id: 7ed0c3b1-282a-4c8a-ad36-847e4833b165
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-force-logout
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-force-logout
+      type: regular
+    nexttasks:
+      '#none#':
+      - '16'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3200
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '16':
+    id: '16'
+    taskid: 5496f339-dae8-41e3-8945-d49d03650b76
+    type: condition
+    task:
+      id: 5496f339-dae8-41e3-8945-d49d03650b76
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.ForceLogout.Success = true
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '17'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isTrue
+          left:
+            value:
+              simple: IdiraIdentityResponse.ForceLogout.Success
+            iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3375
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '17':
+    id: '17'
+    taskid: 153fb403-c014-42b6-98d9-fa3a919ca4d3
+    type: regular
+    task:
+      id: 153fb403-c014-42b6-98d9-fa3a919ca4d3
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-expire-password
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-expire-password
+      type: regular
+    nexttasks:
+      '#none#':
+      - '18'
+    scriptarguments:
+      username:
+        simple: xsoar-qa-idira-test@c3.demo
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3550
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '18':
+    id: '18'
+    taskid: 9f743f4d-c595-4794-85cc-22c74c1a0458
+    type: condition
+    task:
+      id: 9f743f4d-c595-4794-85cc-22c74c1a0458
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.PasswordExpiry.Success = true
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '19'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isTrue
+          left:
+            value:
+              simple: IdiraIdentityResponse.PasswordExpiry.Success
+            iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3725
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '19':
+    id: '19'
+    taskid: 8d7bf792-ef66-41f3-b317-ff5c0e10c8b3
+    type: regular
+    task:
+      id: 8d7bf792-ef66-41f3-b317-ff5c0e10c8b3
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-get-account
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-get-account
+      type: regular
+    nexttasks:
+      '#none#':
+      - '20'
+    scriptarguments:
+      limit:
+        simple: '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 3900
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '20':
+    id: '20'
+    taskid: 40c56fef-32e6-4a35-99cb-90ea2fe03e15
+    type: condition
+    task:
+      id: 40c56fef-32e6-4a35-99cb-90ea2fe03e15
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.Account.id
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '21'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: IdiraIdentityResponse.Account.id
+            iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4075
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '21':
+    id: '21'
+    taskid: 1b998157-50ec-4925-8e33-36e601fadba9
+    type: regular
+    task:
+      id: 1b998157-50ec-4925-8e33-36e601fadba9
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Save account ID
+      description: ''
+      scriptName: Set
+      type: regular
+    nexttasks:
+      '#none#':
+      - '22'
+    scriptarguments:
+      key:
+        simple: IdiraTest.AccountID
+      value:
+        complex:
+          root: IdiraIdentityResponse.Account
+          accessor: id
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4250
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '22':
+    id: '22'
+    taskid: 6f82653e-29a5-4824-900f-e87c07f285b1
+    type: regular
+    task:
+      id: 6f82653e-29a5-4824-900f-e87c07f285b1
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete IdiraIdentityResponse.Account
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '23'
+    scriptarguments:
+      key:
+        simple: IdiraIdentityResponse.Account
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4425
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '23':
+    id: '23'
+    taskid: 275e1de0-2439-4cc3-813a-9cfe38692309
+    type: regular
+    task:
+      id: 275e1de0-2439-4cc3-813a-9cfe38692309
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-get-account-details
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-get-account-details
+      type: regular
+    nexttasks:
+      '#none#':
+      - '24'
+    scriptarguments:
+      account_id:
+        complex:
+          root: IdiraTest
+          accessor: AccountID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '24':
+    id: '24'
+    taskid: ac1952cc-96e9-4ba6-b389-b2032e37dc24
+    type: condition
+    task:
+      id: ac1952cc-96e9-4ba6-b389-b2032e37dc24
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.Account.id
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '25'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isExists
+          left:
+            value:
+              simple: IdiraIdentityResponse.Account.id
+            iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4775
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '25':
+    id: '25'
+    taskid: f29e4588-2948-4b39-9e77-68a979244330
+    type: regular
+    task:
+      id: f29e4588-2948-4b39-9e77-68a979244330
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-verify-credential
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-verify-credential
+      type: regular
+    nexttasks:
+      '#none#':
+      - '26'
+    scriptarguments:
+      account_id:
+        complex:
+          root: IdiraTest
+          accessor: AccountID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 4950
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '26':
+    id: '26'
+    taskid: c9e5dddc-6eaf-42a0-a60f-84c16bc48824
+    type: condition
+    task:
+      id: c9e5dddc-6eaf-42a0-a60f-84c16bc48824
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.CredentialAction.Action = Verify
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '27'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.CredentialAction.Action
+            iscontext: true
+          right:
+            value:
+              simple: Verify
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 5125
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '27':
+    id: '27'
+    taskid: 7fb84006-82ce-452b-940e-eb834f6f0786
+    type: regular
+    task:
+      id: 7fb84006-82ce-452b-940e-eb834f6f0786
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-list-sessions
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-list-sessions
+      type: regular
+    nexttasks:
+      '#none#':
+      - '32'
+    scriptarguments:
+      limit:
+        simple: '5'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 5300
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '28':
+    id: '28'
+    taskid: 209c6f9b-70c9-4f5c-bb30-9e656cbe54e0
+    type: title
+    task:
+      id: 209c6f9b-70c9-4f5c-bb30-9e656cbe54e0
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Done
+      description: ''
+      type: title
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 5650
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '29':
+    id: '29'
+    taskid: 6c008b5e-107b-4284-988d-cfd984646748
+    type: regular
+    task:
+      id: 6c008b5e-107b-4284-988d-cfd984646748
+      version: -1
+      iscommand: true
+      brand: IdiraIdentityResponse
+      name: idira-identity-response-unlock-user
+      description: ''
+      script: IdiraIdentityResponse|||idira-identity-response-unlock-user
+      type: regular
+    nexttasks:
+      '#none#':
+      - '30'
+    scriptarguments:
+      user_id:
+        complex:
+          root: IdiraIdentityResponse.User
+          accessor: ID
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 750
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '30':
+    id: '30'
+    taskid: f8e492b1-d09e-4f46-99a1-994ff1863bf0
+    type: condition
+    task:
+      id: f8e492b1-d09e-4f46-99a1-994ff1863bf0
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Verify IdiraIdentityResponse.UserState.State = None
+      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
+      type: condition
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '31'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: IdiraIdentityResponse.UserState.State
+            iscontext: true
+          right:
+            value:
+              simple: None
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 925
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '31':
+    id: '31'
+    taskid: d8c9b0cc-fd8b-44cc-a76c-a83909660d9b
+    type: regular
+    task:
+      id: d8c9b0cc-fd8b-44cc-a76c-a83909660d9b
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete IdiraIdentityResponse.UserState
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '4'
+    scriptarguments:
+      key:
+        simple: IdiraIdentityResponse.UserState
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1100
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '32':
+    id: '32'
+    taskid: 82bf487e-af8d-4d1f-bad6-8406c20a6387
+    type: regular
+    task:
+      id: 82bf487e-af8d-4d1f-bad6-8406c20a6387
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Delete context (cleanup)
+      description: ''
+      scriptName: DeleteContext
+      type: regular
+    nexttasks:
+      '#none#':
+      - '28'
+    scriptarguments:
+      all:
+        simple: 'yes'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 5475
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '33':
+    id: '33'
+    taskid: 64446455-b915-476a-a0e8-01ce7d05f25f
+    type: regular
+    task:
+      id: 64446455-b915-476a-a0e8-01ce7d05f25f
+      version: -1
+      iscommand: false
+      brand: ''
+      name: Assertion failed
+      description: 'Prints an error entry so the test playbook fails.'
+      scriptName: PrintErrorEntry
+      type: regular
+    scriptarguments:
+      message:
+        simple: Idira test playbook assertion failed - see the preceding condition task.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 600,
+          "y": 2800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 5975,
+        "width": 930,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+inputs: []
+outputs: []
+fromversion: 8.11.0
+marketplaces:
+- marketplacev2
+- platform
