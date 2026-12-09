@@ -27,6 +27,14 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
 
 4. Click **Test** to validate the URLs, token, and connection.
 
+Outbound Commvault API requests use a generated access token cached in the integration context.
+The configured Commvault API Token must have permission to create tokens using `/ApiToken/User`.
+Access tokens are valid for seven days and are regenerated on the next outbound request
+when missing or within one minute of expiry. This also applies to API calls made by long-running
+Syslog and Webhook listeners; no background refresh runs while the listener is idle.
+Token generation failures stop the outbound request. Keep the configured API token valid,
+because it is required for subsequent regeneration.
+
 ##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
 ##### Note :- Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
 ##### Note :- Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper"

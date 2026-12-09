@@ -2,6 +2,7 @@ from typing import Any
 from gevent.server import StreamServer
 import demistomock as demisto
 import pytest
+from CommonServerPython import DemistoException
 from datetime import datetime
 from fastapi.security import HTTPBasicCredentials
 from CommvaultSecurityIQ import (
@@ -224,9 +225,121 @@ def test_generate_access_token():
         verify=False,
         proxy=False,  # disable-secrets-detection
     )
-    resp = generate_access_token(client, "")
+    resp = generate_access_token(client, "api-token")
     expected_resp = {"GenerateTokenResponse": "Successfully generated access token"}
     assert resp.raw_response["GenerateTokenResponse"] == expected_resp["GenerateTokenResponse"]
+
+
+@pytest.mark.parametrize("age,refresh", [(0, False), (604739, False), (604740, True), (604800, True)])
+def test_http_request_refreshes_cached_token(mocker, age, refresh):
+    now = 2000000000
+    clock = mocker.patch("CommvaultSecurityIQ.datetime")
+    clock.now.return_value.timestamp.return_value = now
+    context = {
+        "other": "retained",
+        "tokenDetails": {"accessToken": "cached-token", "accessTokenGenerationTime": str(now - age)},
+    }
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=context)
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "bootstrap-token"
+    response = mocker.Mock()
+    response.json.side_effect = [{"token": "new-token"}, {"anomalyClients": []}] if refresh else [{"anomalyClients": []}]
+    request = mocker.patch.object(client, "_http_request", return_value=response)
+    headers = {"pagingInfo": "0,50", "authtoken": "QSDK stale-token"}
+
+    assert client.http_request("GET", "/Client/Anomaly", headers=headers) == {"anomalyClients": []}
+
+    assert request.call_count == (2 if refresh else 1)
+    expected_token = "new-token" if refresh else "cached-token"
+    assert request.call_args.kwargs["headers"]["authtoken"] == f"QSDK {expected_token}"
+    assert request.call_args.kwargs["headers"]["pagingInfo"] == "0,50"
+    assert headers["authtoken"] == "QSDK stale-token"
+    assert client.current_api_token == "bootstrap-token"
+    if refresh:
+        token_request = request.call_args_list[0].kwargs
+        assert token_request["url_suffix"] == "/ApiToken/User"
+        assert token_request["headers"]["authtoken"] == "QSDK bootstrap-token"
+        assert token_request["json_data"]["tokenExpires"]["time"] == now + 604800
+        assert persist.call_args.args[0]["other"] == "retained"
+        assert persist.call_args.args[0]["tokenDetails"]["accessToken"] == "new-token"
+    else:
+        persist.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "token_details",
+    [
+        {},
+        {"accessToken": "None", "accessTokenGenerationTime": "2000000000"},
+        {"accessToken": "cached-token", "accessTokenGenerationTime": "invalid"},
+    ],
+)
+def test_http_request_generates_token_for_invalid_cache(mocker, token_details):
+    mocker.patch.object(demisto, "getIntegrationContext", return_value={"tokenDetails": token_details})
+    mocker.patch.object(demisto, "setIntegrationContext")
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "bootstrap-token"
+    response = mocker.Mock()
+    response.json.side_effect = [{"token": "new-token"}, {"anomalyClients": []}]
+    request = mocker.patch.object(client, "_http_request", return_value=response)
+
+    client.http_request("GET", "/Client/Anomaly")
+
+    assert request.call_count == 2
+    assert request.call_args.kwargs["headers"]["authtoken"] == "QSDK new-token"
+
+
+@pytest.mark.parametrize("token_response", [{}, {"token": ""}, {"token": 123}])
+def test_http_request_stops_when_token_generation_fails(mocker, token_response):
+    mocker.patch.object(demisto, "getIntegrationContext", return_value={})
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "bootstrap-token"
+    response = mocker.Mock()
+    response.json.return_value = token_response
+    request = mocker.patch.object(client, "_http_request", return_value=response)
+
+    with pytest.raises(DemistoException, match="Could not generate Commvault access token"):
+        client.http_request("GET", "/Client/Anomaly")
+
+    request.assert_called_once()
+    assert request.call_args.kwargs["url_suffix"] == "/ApiToken/User"
+    persist.assert_not_called()
+
+
+def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
+    mocker.patch.object(demisto, "getIntegrationContext", return_value={})
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "bootstrap-token"
+    request = mocker.patch.object(client, "_http_request", side_effect=DemistoException("Authentication failed"))
+
+    with pytest.raises(DemistoException, match="Could not generate Commvault access token"):
+        client.http_request("GET", "/Client/Anomaly")
+
+    request.assert_called_once()
+    assert request.call_args.kwargs["url_suffix"] == "/ApiToken/User"
+
+
+def test_long_lived_client_rechecks_expiry_before_next_request(mocker):
+    now = 2000000000
+    clock = mocker.patch("CommvaultSecurityIQ.datetime")
+    clock.now.return_value.timestamp.return_value = now
+    context = {"tokenDetails": {"accessToken": "cached-token", "accessTokenGenerationTime": str(now)}}
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=context)
+    mocker.patch.object(demisto, "setIntegrationContext")
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "bootstrap-token"
+    response = mocker.Mock()
+    response.json.side_effect = [{}, {"token": "new-token"}, {}]
+    request = mocker.patch.object(client, "_http_request", return_value=response)
+
+    client.http_request("GET", "/Job/1")
+    clock.now.return_value.timestamp.return_value = now + 604800
+    client.http_request("GET", "/Job/2")
+
+    assert [call.kwargs["url_suffix"] for call in request.call_args_list] == ["/Job/1", "/ApiToken/User", "/Job/2"]
+    assert request.call_args.kwargs["headers"]["authtoken"] == "QSDK new-token"
 
 
 def test_fetch_and_disable_saml_identity_provider():

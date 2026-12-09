@@ -458,11 +458,16 @@ class Client(BaseClient):
         """
         Function to make http calls
         """
+        if endpoint != "/ApiToken/User":
+            if not self.validate_session_or_generate_token(self.current_api_token):
+                raise DemistoException("Could not generate Commvault access token.")
+        request_headers = dict(headers or self.headers)
+        request_headers["authtoken"] = self.qsdk_token
         try:
             response = self._http_request(
                 method=method.upper(),
                 url_suffix=endpoint,
-                headers=headers if headers else self.headers,
+                headers=request_headers,
                 json_data=json_data,
                 params=params,
                 resp_type="response",
@@ -481,30 +486,31 @@ class Client(BaseClient):
         """
         Check for last token generation and generate new token
         """
-        context_info = demisto.getIntegrationContext()
-        if "tokenDetails" in context_info:
-            self.access_token = context_info.get("tokenDetails", {}).get("accessToken")
-            self.access_token_last_generation = context_info.get("tokenDetails", {}).get("accessTokenGenerationTime")
-        if self.access_token_last_generation is None:
-            demisto.debug("Token is not present, we will create new token.")
+        token_details = demisto.getIntegrationContext().get("tokenDetails") or {}
+        self.access_token = token_details.get("accessToken")
+        self.access_token_last_generation = token_details.get("accessTokenGenerationTime")
+        if not isinstance(self.access_token, str) or not self.access_token.strip() or self.access_token == "None":
+            demisto.debug("Access token is missing or invalid; generating a new token.")
             return self.generate_access_token(api_token)
-        else:
-            current_epoch = int(datetime.now().timestamp())
-            token_expiry_from_last_generation = int(
-                self.access_token_last_generation + str(self.access_token_expiry_in_days * 7 * 24 * 60 * 60)
-            )
-            if current_epoch > token_expiry_from_last_generation:
-                demisto.debug("Token is expired, re-generating")
-                return self.generate_access_token(api_token)
-            else:
-                self.qsdk_token = f"QSDK {self.access_token}"
+        try:
+            generation_time = int(self.access_token_last_generation)
+        except (TypeError, ValueError):
+            demisto.debug("Access token generation time is invalid; generating a new token.")
+            return self.generate_access_token(api_token)
+        expiry_time = generation_time + self.access_token_expiry_in_days * 24 * 60 * 60
+        # Refresh early so the token does not expire while a request is in flight.
+        if int(datetime.now().timestamp()) >= expiry_time - 60:
+            demisto.debug("Access token is expiring; generating a new token.")
+            return self.generate_access_token(api_token)
+        self.qsdk_token = f"QSDK {self.access_token}"
         return True
 
     def generate_access_token(self, api_token: str) -> bool:
         """
         Generate access token from API token
         """
-        new_access_token = None
+        if not api_token:
+            raise DemistoException("Commvault API Token is required to generate an access token.")
         auth_token = "QSDK " + api_token
         self.qsdk_token = auth_token
         current_epoch = int(datetime.now().timestamp())
@@ -518,24 +524,24 @@ class Client(BaseClient):
         try:
             response = self.http_request("POST", "/ApiToken/User", None, request_body)
             new_access_token = response.get("token")
-            current_epoch = int(datetime.now().timestamp())
-            self.current_api_token = str(new_access_token)
-            self.access_token = str(new_access_token)
-            self.qsdk_token = f"QSDK {str(new_access_token)}"
+            if not isinstance(new_access_token, str) or not new_access_token.strip():
+                raise DemistoException("Commvault token generation returned no valid access token.")
+            self.access_token = new_access_token
+            self.qsdk_token = f"QSDK {new_access_token}"
             self.access_token_last_generation = current_epoch
             current_token_dict = demisto.getIntegrationContext()
             current_token_dict.update(
                 {
                     "tokenDetails": {
-                        "accessToken": str(new_access_token),
+                        "accessToken": new_access_token,
                         "accessTokenGenerationTime": str(current_epoch),
                     }
                 }
             )
             demisto.setIntegrationContext(current_token_dict)
 
-        except Exception as error:
-            demisto.debug(f"Could not generate access token [{error}]")
+        except (DemistoException, requests.exceptions.RequestException, ValueError):
+            demisto.error("Could not generate or persist Commvault access token.")
             return False
         return True
 
@@ -1555,7 +1561,7 @@ def main() -> None:
     is_valid_cv_token = True
     # Azure Key Vault Parameters
     client.set_props(params)
-    client.qsdk_token = f"QSDK {cv_api_token}"
+    client.current_api_token = cv_api_token or ""
     forwarding_rule_type: str | None = params.get("forwardingRule")
     port: int = 0
     try:
