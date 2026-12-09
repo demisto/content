@@ -6172,7 +6172,13 @@
         "playbook_TrendmicroCAS_Test": "Authentication token not found",
         "PaloAltoNetworks_DeviceSecurity-Test": "No instance",
         "Test_Bitbucket": "No instance",
-        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411"
+        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411",
+        "MSGraph_DeviceManagement_Test": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_dev": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_prod": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_self_deployed_prod": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "DisableUser - Test": "AD test server rejects the password used by ad-create-user (unwillingToPerform) and the created Graph user is not found in time",
+        "ExpirePassword - Test": "Intermittent, the created Graph user is not always found in time"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
