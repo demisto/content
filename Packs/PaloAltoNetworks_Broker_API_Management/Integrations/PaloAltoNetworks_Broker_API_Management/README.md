@@ -25,7 +25,7 @@ The integration uses two authentication methods, one per command family:
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Tenant URL | The Cortex tenant API address, in the format https://api-&lt;tenant&gt;. | True |
+| Tenant URL | The Cortex tenant API address, in the format `https://api-<tenant>`. | True |
 | API Key ID | The Cortex API key ID and API key. The API key role must have the Data Broker &gt; Broker Service &gt; View/Edit permission. | True |
 | API Key |  | True |
 | Default Broker Admin Password | The broker admin password that broker-appliance commands use when their admin_password argument is not given. | False |

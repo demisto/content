@@ -14,7 +14,7 @@ configuration:
   type: 0
   required: true
   section: Connect
-  additionalinfo: The Cortex tenant API address, in the format https://api-<tenant>.
+  additionalinfo: The Cortex tenant API address, in the format `https://api-<tenant>`.
 - name: credentials
   display: API Key ID
   displaypassword: API Key

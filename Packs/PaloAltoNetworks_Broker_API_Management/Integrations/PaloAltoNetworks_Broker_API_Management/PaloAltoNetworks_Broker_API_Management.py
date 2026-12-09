@@ -669,7 +669,8 @@ def log_bundle_download_command(client: TenantClient, args: dict[str, Any]) -> l
             results.append(fileResult(file_name_from_response(response, f"{device_id}_log_bundle.tar.gz"), response.content))
         except Exception as error:
             demisto.debug(f"[Bulk] Log bundle download for {device_id} failed: {traceback.format_exc()}")
-            results.append(CommandResults(readable_output=f"Could not download the log bundle of {device_id}: {extract_error_message(error)}"))
+            results.append(CommandResults(
+                readable_output=f"Could not download the log bundle of {device_id}: {extract_error_message(error)}"))
     return results
 
 
@@ -753,7 +754,8 @@ def wef_certificate_download_command(client: TenantClient, args: dict[str, Any])
         except Exception as error:
             demisto.debug(f"[Bulk] WEF certificate download for {device_id} failed: {traceback.format_exc()}")
             results.append(
-                CommandResults(readable_output=f"Could not download the WEF certificate of {device_id}: {extract_error_message(error)}")
+                CommandResults(
+                    readable_output=f"Could not download the WEF certificate of {device_id}: {extract_error_message(error)}")
             )
     return results
 
@@ -853,7 +855,8 @@ def appliance_log_bundle_download_command(args: dict[str, Any], params: BrokerPa
         except Exception as error:
             demisto.debug(f"[Bulk] Log bundle download from {broker_address} failed: {traceback.format_exc()}")
             results.append(
-                CommandResults(readable_output=f"Could not download the log bundle of {broker_address}: {extract_error_message(error)}")
+                CommandResults(
+                    readable_output=f"Could not download the log bundle of {broker_address}: {extract_error_message(error)}")
             )
     return results
 
