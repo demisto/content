@@ -1,0 +1,41 @@
+{
+    "name": "Certificate Manager Common",
+    "description": "Shared content for the Certificate Manager SaaS and Next-Gen Trust Security packs: the certificate-expiry and revocation-failed issue types, fields, layout, classifier and mapper.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "created": "2026-09-24T00:00:00Z",
+    "categories": [
+        "IT Services"
+    ],
+    "tags": [
+        "Security"
+    ],
+    "useCases": [
+        "Asset Management",
+        "Compliance"
+    ],
+    "keywords": [
+        "Certificate",
+        "Certificate Manager",
+        "CyberArk",
+        "Venafi",
+        "Next-Gen Trust Security",
+        "NGTS",
+        "TLS"
+    ],
+    "itemPrefix": [
+        "CertManagerSaaS"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}
