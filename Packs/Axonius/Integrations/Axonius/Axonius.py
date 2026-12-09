@@ -1,15 +1,12 @@
 """Demisto Integration for Axonius."""
 
 import json
+from datetime import UTC
+from urllib.parse import urlparse
+
 import requests
-from axonius_api_client.api.assets.devices import Devices
-from axonius_api_client.api.assets.users import Users
-from axonius_api_client.connect import Connect
-from axonius_api_client.tools import dt_parse, strip_left
 from CommonServerPython import *
-
-# Added ignore RemovedInMarshmallow4Warning in Axonius_test file.
-
+from dateutil import parser as date_parser
 
 MAX_ROWS: int = 50
 """Maximum number of assets to allow user to fetch."""
@@ -22,10 +19,54 @@ V2_PAGE_SIZE_DEFAULT: int = 50
 """Default page size for v2 API pagination."""
 V2_PAGE_SIZE_ALL_PAGES: int = 100
 """Page size used when fetching all pages."""
+V2_PAGE_SIZE_MAX: int = 1000
+"""Largest page size the integration asks the v2 API for."""
 MAX_PAGES: int = 200
 """Maximum number of pages to fetch in a single paginated request (infinite-loop guard)."""
 REQUEST_TIMEOUT: int = 30
 """HTTP request timeout in seconds to prevent silent hangs in Playbooks."""
+ASSET_FETCH_TIMEOUT: int = 300
+"""HTTP request timeout in seconds of the devices and users commands: the API waits for a query that is not cached."""
+ASSET_TYPE_NAMES: dict[str, str] = {"devices": "Devices", "users": "Users"}
+"""Name of each asset type in the context path and in the human readable output."""
+ROOT_FIELDS: List[str] = [AXONIUS_ID, "adapters", "labels", "adapter_list_length"]
+"""Fields of an asset that do not belong to an adapter."""
+AGGREGATED_ADAPTERS: List[str] = ["agg", "aggregated", "generic", "general", "specific"]
+"""Adapter names a field can use to name an aggregated field ('agg:hostname')."""
+AGGREGATED_PREFIX: str = "specific_data.data."
+"""Prefix of the fully qualified name of an aggregated field."""
+ADAPTER_PREFIX: str = "adapters_data."
+"""Prefix of the fully qualified name of an adapter-specific field."""
+DEFAULT_FIELDS: dict[str, List[str]] = {
+    "devices": [
+        "adapters",
+        "specific_data.data.name",
+        "specific_data.data.hostname",
+        "specific_data.data.last_seen",
+        "specific_data.data.network_interfaces.ips",
+        "specific_data.data.network_interfaces.mac",
+        "specific_data.data.os.type",
+        "labels",
+    ],
+    "users": [
+        "adapters",
+        "specific_data.data.username",
+        "specific_data.data.domain",
+        "specific_data.data.mail",
+        "specific_data.data.is_admin",
+        "specific_data.data.last_seen",
+        "labels",
+    ],
+}
+"""Fields returned for each asset type in addition to the fields the user asks for."""
+VALUE_FIELDS: dict[str, str] = {
+    "hostname": "specific_data.data.hostname",
+    "ip": "specific_data.data.network_interfaces.ips",
+    "mac": "specific_data.data.network_interfaces.mac",
+    "mail": "specific_data.data.mail",
+    "username": "specific_data.data.username",
+}
+"""Field searched by each get-by-value command."""
 
 
 def get_int_arg(
@@ -62,18 +103,21 @@ def get_csv_arg(
     return value
 
 
-def test_module(client: Connect) -> str:
-    """Tests Axonius API Client connectivity."""
-    client.start()
+def test_module() -> str:
+    """Test the connection and the credentials with an authenticated API v2 call."""
+    endpoint = "api/v2/assets/asset_types"
+    _handle_api_response(response=make_api_call(endpoint=endpoint, method="GET"), endpoint=endpoint)
     return "ok"
 
 
 def parse_kv(key: str, value: Any) -> Any:
     """Parse time stamp into required format."""
+    if not isinstance(value, str):
+        return value
     for word in FIELDS_TIME:
         if word in key:
             try:
-                return dt_parse(value).isoformat()
+                return date_parser.parse(value).astimezone(UTC).isoformat()
             except Exception:
                 return value
     return value
@@ -81,11 +125,10 @@ def parse_kv(key: str, value: Any) -> Any:
 
 def parse_key(key: str) -> str:
     """Parse fields into required format."""
-    if key.startswith("specific_data.data."):
-        key = strip_left(obj=key, fix="specific_data.data.")
-        key = f"aggregated_{key}"
-    if key.startswith("adapters_data."):
-        key = strip_left(obj=key, fix="adapters_data.")
+    if key.startswith(AGGREGATED_PREFIX):
+        key = f"aggregated_{key.removeprefix(AGGREGATED_PREFIX)}"
+    if key.startswith(ADAPTER_PREFIX):
+        key = key.removeprefix(ADAPTER_PREFIX)
     key = key.replace(".", "_")
     return key
 
@@ -95,13 +138,43 @@ def parse_asset(asset: dict) -> dict:
     return {parse_key(key=k): parse_kv(key=k, value=v) for k, v in asset.items() if k not in SKIPS}
 
 
-def get_saved_queries(client: Connect, args: dict) -> CommandResults:  # noqa: F821, F405
-    """Get assets with their defined fields returned by a saved query."""
-    api_obj = client.devices if args["type"] == "devices" else client.users
-    saved_queries = api_obj.saved_query.get()
+def get_asset_type(args: dict) -> str:
+    """Get the asset type of a command that has a 'type' argument."""
+    return "devices" if args["type"] == "devices" else "users"
+
+
+def qualify_field(field: str) -> str:
+    """Get the fully qualified name of a field.
+
+    A field can be a fully qualified name ('specific_data.data.hostname'), the name of an aggregated field
+    ('hostname' or 'agg:hostname') or the name of an adapter field ('aws:aws_device_type').
+    """
+    field = field.strip()
+    if field in ROOT_FIELDS or field.startswith((AGGREGATED_PREFIX, ADAPTER_PREFIX)):
+        return field
+
+    adapter, name = field.split(":", 1) if ":" in field else ("agg", field)
+    adapter = adapter.strip().lower()
+    name = name.strip()
+    if adapter in AGGREGATED_ADAPTERS:
+        return f"{AGGREGATED_PREFIX}{name}"
+
+    if not adapter.endswith("_adapter"):
+        adapter = f"{adapter}_adapter"
+    return f"{ADAPTER_PREFIX}{adapter}.{name}"
+
+
+def get_saved_queries(args: dict) -> CommandResults:  # noqa: F821, F405
+    """Get the saved queries of an asset type via GET /api/v2/queries."""
+    asset_type = get_asset_type(args)
+    query = f'module in ["{asset_type}"]'
+    saved_queries = _get_all_items(endpoint="api/v2/queries", key="queries", query_params={"query": query})
+    # API v2 names the ID of a saved query 'uuid'. The 'id' key stays for the playbooks that read it.
+    saved_queries = [{"id": saved_query.get("uuid"), **saved_query} for saved_query in saved_queries]
     return parse_assets(
         assets=saved_queries,
-        api_obj=api_obj,
+        asset_type=asset_type,
+        found_by=f"AQL: {query}",
         outputs_key_field="",
         extension="saved_queries",
         exclude_raw=True,
@@ -113,6 +186,7 @@ def make_api_call(
     payload: dict = None,
     method: str = "POST",
     query_params: dict = None,
+    timeout: int = REQUEST_TIMEOUT,
 ) -> requests.Response | None:
     """Make an authenticated HTTP API call to the Axonius instance.
 
@@ -121,6 +195,7 @@ def make_api_call(
         payload: JSON body for POST/DELETE requests.
         method: HTTP method — GET, POST, or DELETE (default: POST).
         query_params: URL query parameters for GET requests.
+        timeout: Seconds to wait for the response.
 
     Returns:
         The HTTP response, or None if no URL is configured.
@@ -134,8 +209,9 @@ def make_api_call(
     if not url:
         return None
 
-    url = url + "/" if url[-1] != "/" else url
-    url = url + endpoint
+    # A URL with no scheme is HTTPS and only its host and port are used, as the Axonius API client did.
+    parsed_url = urlparse(url if "://" in url else f"https://{url}")
+    url = f"{parsed_url.scheme}://{parsed_url.netloc}/{endpoint}"
 
     headers: dict = {
         "accept": "application/json",
@@ -146,11 +222,11 @@ def make_api_call(
 
     try:
         if method == "GET":
-            return requests.get(url, headers=headers, params=query_params, verify=certverify, timeout=REQUEST_TIMEOUT)
+            return requests.get(url, headers=headers, params=query_params, verify=certverify, timeout=timeout)
         elif method == "DELETE":
-            return requests.delete(url, json=payload, headers=headers, verify=certverify, timeout=REQUEST_TIMEOUT)
+            return requests.delete(url, json=payload, headers=headers, verify=certverify, timeout=timeout)
         else:
-            return requests.post(url, json=payload, headers=headers, verify=certverify, timeout=REQUEST_TIMEOUT)
+            return requests.post(url, json=payload, headers=headers, verify=certverify, timeout=timeout)
     except requests.exceptions.Timeout as exc:
         raise DemistoException(f"Request to Axonius timed out: {exc}") from exc
     except requests.exceptions.RequestException as exc:
@@ -178,28 +254,41 @@ def _handle_api_response(response: Optional[requests.Response], endpoint: str) -
         raise DemistoException(f"Failed to parse response from '{endpoint}' as JSON: {exc}") from exc
 
 
-def add_note(client: Connect, args: dict) -> CommandResults:
-    """Add notes to assets."""
+def _get_all_items(endpoint: str, key: str, query_params: Optional[dict] = None) -> List[dict]:
+    """Get every item of a paged v2 API list.
+
+    Args:
+        endpoint: API endpoint path of the list.
+        key: Key of the response that holds the items of a page.
+        query_params: URL query parameters to send with each page request.
+
+    Returns:
+        The items of all pages.
+    """
+    items: List[dict] = []
+
+    for _ in range(MAX_PAGES):
+        page_params: dict = {**(query_params or {}), "page[offset]": len(items), "page[limit]": V2_PAGE_SIZE_MAX}
+        response = make_api_call(endpoint=endpoint, method="GET", query_params=page_params)
+        page_items: List[dict] = _handle_api_response(response=response, endpoint=endpoint).get(key) or []
+        items.extend(page_items)
+
+        if len(page_items) < V2_PAGE_SIZE_MAX:
+            break
+
+    return items
+
+
+def add_note(args: dict) -> CommandResults:
+    """Add a note to assets via POST /api/v2/assets/{asset_type}/{internal_axon_id}/notes."""
     note: str = args["note"]
     asset_type: str = args["type"]
-    internal_axon_id_arr: list = args["ids"]
+    internal_axon_id_arr: list = argToList(args["ids"])
     success_count: int = 0
-    if isinstance(internal_axon_id_arr, str):
-        internal_axon_id_arr = argToList(internal_axon_id_arr, separator=",")
 
-    payload: dict = {
-        "meta": None,
-        "data": {
-            "attributes": {
-                "note": note,
-            },
-            "type": "notes_schema",
-        },
-    }
-
-    for id in internal_axon_id_arr:
-        response = make_api_call(endpoint=f"api/{asset_type}/{id}/notes", payload=payload)
-        if response and response.status_code == 200:
+    for internal_axon_id in internal_axon_id_arr:
+        response = make_api_call(endpoint=f"api/v2/assets/{asset_type}/{internal_axon_id}/notes", payload={"note": note})
+        if response is not None and response.ok:
             success_count += 1
 
     readable_output = f"{success_count} {asset_type}(s) updated."
@@ -211,10 +300,10 @@ def add_note(client: Connect, args: dict) -> CommandResults:
     )
 
 
-def get_tags(client: Connect, args: dict) -> CommandResults:  # noqa: F821, F405
-    """Get assets with their defined fields returned by a saved query."""
-    api_obj = client.devices if args["type"] == "devices" else client.users
-    tags = api_obj.labels.get()
+def get_tags(args: dict) -> CommandResults:  # noqa: F821, F405
+    """Get the tags of an asset type via GET /api/v2/tags."""
+    tag_rows = _get_all_items(endpoint="api/v2/tags", key="tags", query_params={"asset_type": get_asset_type(args)})
+    tags: List[str] = list(dict.fromkeys(tag["name"] for tag in tag_rows if tag.get("name")))
     return CommandResults(
         outputs_prefix=f"Axonius.tags.{args['type']}",
         readable_output=",".join(tags),
@@ -223,21 +312,17 @@ def get_tags(client: Connect, args: dict) -> CommandResults:  # noqa: F821, F405
     )
 
 
-def update_tags(client: Connect, args: dict, method_name: str) -> CommandResults:  # noqa: F821, F405
-    tag_name: str = args["tag_name"]
-    internal_axon_id_arr: list = args["ids"]
-    if isinstance(internal_axon_id_arr, str):
-        internal_axon_id_arr = argToList(internal_axon_id_arr, separator=",")
-    api_obj = client.devices if args["type"] == "devices" else client.users
-    api_name = api_obj.__class__.__name__
+def update_tags(args: dict, method_name: str) -> CommandResults:  # noqa: F821, F405
+    """Add or remove a tag via POST /api/v2/assets/{asset_type}/add_tags or /remove_tags."""
+    asset_type = get_asset_type(args)
+    endpoint = f"api/v2/assets/{asset_type}/{method_name}_tags"
+    payload: dict = {"tags": [args["tag_name"]], "entities": {"internal_axon_ids": argToList(args["ids"])}}
+    response = make_api_call(endpoint=endpoint, payload=payload)
+    data = _handle_api_response(response=response, endpoint=endpoint)
 
-    if method_name == "add":
-        res = api_obj.labels.add(rows=internal_axon_id_arr, labels=[tag_name])
-    else:
-        res = api_obj.labels.remove(rows=internal_axon_id_arr, labels=[tag_name])
-
-    # res is count of rows included in the output, regardless of success.
-    readable_output = f"{res} {api_name}(s) updated."
+    # res is the count of assets the API reports as updated.
+    res: int = len(data.get("internal_axon_ids") or [])
+    readable_output = f"{res} {ASSET_TYPE_NAMES[asset_type]}(s) updated."
     return CommandResults(
         outputs_prefix=f"Axonius.asset.updates.{args['type']}",
         readable_output=readable_output,
@@ -246,73 +331,72 @@ def update_tags(client: Connect, args: dict, method_name: str) -> CommandResults
     )
 
 
-def get_by_sq(api_obj: Union[Users, Devices], args: dict) -> CommandResults:  # noqa: F821, F405
-    """Get assets with their defined fields returned by a saved query."""
-    name: str = args["saved_query_name"]
-    fields: List[str] = get_csv_arg(key="fields", required=False)
-    max_rows: int = get_int_arg(key="max_results", required=False, default=MAX_ROWS)
-    assets = api_obj.get_by_saved_query(name=name, max_rows=max_rows, fields=fields)
-    return parse_assets(assets=assets, api_obj=api_obj)
-
-
 def get_by_value(
-    api_obj: Union[Users, Devices],
+    asset_type: str,
     args: dict,
     method_name: str,
 ) -> CommandResults:  # noqa: F821, F405
-    """Get assets by a value using a api_obj.get_by_{method_name}."""
-    api_name = api_obj.__class__.__name__
+    """Get assets where a field equals a value, or matches it as a regex when method_name ends with '_regex'."""
     value: str = args["value"]
-    fields: List[str] = get_csv_arg(key="fields", required=False)
-    max_rows: int = get_int_arg(key="max_results", required=False, default=MAX_ROWS)
-
-    api_method_name = f"get_by_{method_name}"
-    if not hasattr(api_obj, api_method_name):
-        valid = []
-
-        for x in dir(api_obj):
-            if not x.startswith("get_by_") or x.endswith("s"):
-                continue
-
-            valid.append(x.replace("get_by_", ""))
-
-        valid = ", ".join(valid)
-        raise Exception(f"Invalid get by {method_name} for {api_name}, valid: {valid}")
-
-    method = getattr(api_obj, api_method_name)
-    assets = method(value=value, max_rows=max_rows, fields=fields)
-    return parse_assets(assets=assets, api_obj=api_obj)
+    field: str = VALUE_FIELDS[method_name.removesuffix("_regex")]
+    if method_name.endswith("_regex"):
+        query = f'({field} == regex("{value}", "i"))'
+    else:
+        query = f'({field} == "{value}")'
+    return fetch_assets(asset_type=asset_type, query=query)
 
 
-def get(
-    api_obj: Union[Users, Devices],
-    args: dict,
+def fetch_assets(
+    asset_type: str,
+    query: Optional[str] = None,
+    saved_query_name: Optional[str] = None,
 ) -> CommandResults:
-    """Get assets by a query using a api_obj.get."""
-    query: str = args["query"]
-    fields: List[str] = get_csv_arg(key="fields", required=False)
+    """Get the assets of an AQL query or of a saved query via POST /api/v2/assets/{asset_type}.
+
+    An AQL query returns the default fields of the asset type and the fields the user asks for. A saved query
+    returns its own fields and the fields the user asks for.
+    """
+    fields: List[str] = [qualify_field(field) for field in get_csv_arg(key="fields", required=False)]
     max_rows: int = get_int_arg(key="max_results", required=False, default=MAX_ROWS)
-    assets = api_obj.get(query=query, max_rows=max_rows, fields=fields)
-    return parse_assets(assets=assets, api_obj=api_obj)
+    request: dict = {"include_details": False}
+
+    if saved_query_name:
+        request["saved_query_name"] = saved_query_name
+        found_by = f"saved query: {saved_query_name}"
+    else:
+        fields = list(dict.fromkeys(DEFAULT_FIELDS[asset_type] + fields))
+        found_by = f"AQL: {query}"
+    if fields:
+        request["fields"] = fields
+
+    assets = _fetch_all_pages(
+        asset_type=asset_type,
+        query=query,
+        page_size=min(max_rows, V2_PAGE_SIZE_MAX) if max_rows > 0 else V2_PAGE_SIZE_MAX,
+        max_rows=max_rows if max_rows > 0 else None,
+        request=request,
+        timeout=ASSET_FETCH_TIMEOUT,
+    )
+    return parse_assets(assets=assets, asset_type=asset_type, found_by=found_by)
 
 
 def parse_assets(
     assets: List[dict],
-    api_obj: Union[Users, Devices],
+    asset_type: str,
+    found_by: str,
     outputs_key_field=AXONIUS_ID,
     extension="",
     exclude_raw=False,
 ) -> CommandResults:  # noqa: F821, F405
     """Parse assets into CommandResults."""
-    api_name = api_obj.__class__.__name__
-    aql = api_obj.LAST_GET.get("filter")
+    api_name = ASSET_TYPE_NAMES[asset_type]
     results = [parse_asset(asset=asset) for asset in assets]
 
     readable_output: Optional[str] = None
     outputs: Union[List[dict], dict] = results
 
     if not results:
-        readable_output = f"No {api_name} assets found using AQL: {aql}"
+        readable_output = f"No {api_name} assets found using {found_by}"
 
     if len(results) == 1:
         outputs = results[0]
@@ -329,19 +413,6 @@ def parse_assets(
         outputs=outputs,
         raw_response=raw_response,
     )  # noqa: F821, F405
-
-
-# ---------------------------------------------------------------------------
-# v2 API helpers
-# ---------------------------------------------------------------------------
-
-
-def _build_v2_page(limit: int, cursor: Optional[str] = None) -> dict:
-    """Build a v2 API page object."""
-    page: dict = {"limit": limit}
-    if cursor:
-        page["cursor"] = cursor
-    return page
 
 
 # ---------------------------------------------------------------------------
@@ -371,7 +442,9 @@ def get_assets(args: dict) -> CommandResults:
     include_details: bool = argToBoolean(args.get("include_details", False))
     use_cache_entry: bool = argToBoolean(args.get("use_cache_entry", False))
 
-    payload: dict = {"page": _build_v2_page(limit=page_size, cursor=next_token)}
+    payload: dict = {"page": {"limit": page_size}}
+    if next_token:
+        payload["next_page"] = next_token
     if query:
         payload["query"] = query
     if fields:
@@ -665,45 +738,55 @@ def delete_query(args: dict) -> CommandResults:
 # ---------------------------------------------------------------------------
 
 
-def _fetch_all_pages(asset_type: str, query: Optional[str] = None, page_size: int = V2_PAGE_SIZE_ALL_PAGES) -> List[dict]:
+def _fetch_all_pages(
+    asset_type: str,
+    query: Optional[str] = None,
+    page_size: int = V2_PAGE_SIZE_ALL_PAGES,
+    max_rows: Optional[int] = None,
+    request: Optional[dict] = None,
+    timeout: int = REQUEST_TIMEOUT,
+) -> List[dict]:
     """Fetch all pages of an asset type from the v2 API.
 
     Args:
         asset_type: Axonius asset type (e.g. 'vulnerability_instances').
         query: Optional AQL filter string.
         page_size: Number of records per page request.
+        max_rows: Stop when this number of records is collected. None collects all records.
+        request: More fields of the request body (e.g. 'fields', 'saved_query_name').
+        timeout: Seconds to wait for the response of each page.
 
     Returns:
         Flat list of all asset records across all pages.
     """
     all_assets: List[dict] = []
-    cursor: Optional[str] = None
+    next_page: Optional[str] = None
     endpoint = f"api/v2/assets/{asset_type}"
+    first_payload: dict = {**(request or {}), "page": {"limit": page_size}}
+    if query:
+        first_payload["query"] = query
 
     for _ in range(MAX_PAGES):
-        payload: dict = {"page": _build_v2_page(limit=page_size, cursor=cursor)}
-        if query:
-            payload["query"] = query
-
-        response = make_api_call(endpoint=endpoint, payload=payload, method="POST")
+        payload: dict = {**first_payload, "next_page": next_page} if next_page else first_payload
+        response = make_api_call(endpoint=endpoint, payload=payload, method="POST", timeout=timeout)
         data = _handle_api_response(response=response, endpoint=endpoint)
 
         page_assets: List[dict] = data.get("assets") or []
         all_assets.extend(page_assets)
 
         meta: dict = data.get("meta") or {}
-        cursor = meta.get("next_page")
+        next_page = meta.get("next_page")
 
-        if not cursor or not page_assets:
+        if not next_page or not page_assets or (max_rows and len(all_assets) >= max_rows):
             break
     else:
-        if cursor:
+        if next_page:
             demisto.debug(
                 f"_fetch_all_pages: reached MAX_PAGES ({MAX_PAGES}) for '{asset_type}'; "
                 f"stopping pagination early with {len(all_assets)} records collected."
             )
 
-    return all_assets
+    return all_assets[:max_rows] if max_rows else all_assets
 
 
 def _flatten_instance(instance: dict) -> dict:
@@ -806,70 +889,69 @@ def get_grouped_vulnerabilities(args: dict) -> CommandResults:
     )
 
 
-def run_command(client: Connect, args: dict, command: str):
+def run_command(args: dict, command: str):
     results: Union[CommandResults, str, None] = None
 
     if command == "test-module":
-        results = test_module(client=client)
+        results = test_module()
 
     elif command == "axonius-get-devices-by-savedquery":
-        results = get_by_sq(api_obj=client.devices, args=args)
+        results = fetch_assets(asset_type="devices", saved_query_name=args["saved_query_name"])
 
     elif command == "axonius-get-users-by-savedquery":
-        results = get_by_sq(api_obj=client.users, args=args)
+        results = fetch_assets(asset_type="users", saved_query_name=args["saved_query_name"])
 
     elif command == "axonius-get-devices-by-aql":
-        results = get(api_obj=client.devices, args=args)
+        results = fetch_assets(asset_type="devices", query=args["query"])
 
     elif command == "axonius-get-users-by-aql":
-        results = get(api_obj=client.users, args=args)
+        results = fetch_assets(asset_type="users", query=args["query"])
 
     elif command == "axonius-get-users-by-mail":
-        results = get_by_value(api_obj=client.users, args=args, method_name="mail")
+        results = get_by_value(asset_type="users", args=args, method_name="mail")
 
     elif command == "axonius-get-users-by-mail-regex":
-        results = get_by_value(api_obj=client.users, args=args, method_name="mail_regex")
+        results = get_by_value(asset_type="users", args=args, method_name="mail_regex")
 
     elif command == "axonius-get-users-by-username":
-        results = get_by_value(api_obj=client.users, args=args, method_name="username")
+        results = get_by_value(asset_type="users", args=args, method_name="username")
 
     elif command == "axonius-get-users-by-username-regex":
-        results = get_by_value(api_obj=client.users, args=args, method_name="username_regex")
+        results = get_by_value(asset_type="users", args=args, method_name="username_regex")
 
     elif command == "axonius-get-devices-by-hostname":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="hostname")
+        results = get_by_value(asset_type="devices", args=args, method_name="hostname")
 
     elif command == "axonius-get-devices-by-hostname-regex":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="hostname_regex")
+        results = get_by_value(asset_type="devices", args=args, method_name="hostname_regex")
 
     elif command == "axonius-get-devices-by-ip":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="ip")
+        results = get_by_value(asset_type="devices", args=args, method_name="ip")
 
     elif command == "axonius-get-devices-by-ip-regex":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="ip_regex")
+        results = get_by_value(asset_type="devices", args=args, method_name="ip_regex")
 
     elif command == "axonius-get-devices-by-mac":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="mac")
+        results = get_by_value(asset_type="devices", args=args, method_name="mac")
 
     elif command == "axonius-get-devices-by-mac-regex":
-        results = get_by_value(api_obj=client.devices, args=args, method_name="mac_regex")
+        results = get_by_value(asset_type="devices", args=args, method_name="mac_regex")
 
     elif command == "axonius-get-saved-queries":
-        results = get_saved_queries(client=client, args=args)
+        results = get_saved_queries(args=args)
 
     elif command == "axonius-get-tags":
-        results = get_tags(client=client, args=args)
+        results = get_tags(args=args)
 
     elif command == "axonius-add-note":
-        results = add_note(client=client, args=args)
+        results = add_note(args=args)
 
     elif command == "axonius-add-tag":
-        results = update_tags(client=client, args=args, method_name="add")
+        results = update_tags(args=args, method_name="add")
 
     elif command == "axonius-remove-tag":
-        results = update_tags(client=client, args=args, method_name="remove")
+        results = update_tags(args=args, method_name="remove")
 
-    # v2 API commands
     elif command == "axonius-get-assets":
         results = get_assets(args=args)
 
@@ -908,30 +990,15 @@ def run_command(client: Connect, args: dict, command: str):
 
 def main():
     """PARSE AND VALIDATE INTEGRATION PARAMS."""
-    params: dict = demisto.params()
     command: str = demisto.command()
 
-    url: str = params["ax_url"]
-    key: str = params.get("credentials", {}).get("identifier")
-    secret: str = params.get("credentials", {}).get("password")
-    certverify: bool = not params.get("insecure", False)
-
-    proxies: dict = handle_proxy()  # noqa: F821, F405
-    demisto.debug(f"Attempting to connect via proxy with: {proxies}")
+    handle_proxy()  # noqa: F821, F405
 
     demisto.debug(f"Command being called is {command}")
     args: dict = demisto.args()
 
     try:
-        client = Connect(
-            url=url,
-            key=key,
-            secret=secret,
-            certverify=certverify,
-            certwarn=False,
-            proxy=proxies.get("https") or proxies.get("http"),
-        )
-        return_results(run_command(client, args, command))  # noqa: F821, F405
+        return_results(run_command(args, command))  # noqa: F821, F405
 
     except Exception as exc:
         demisto.error(traceback.format_exc())
