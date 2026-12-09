@@ -865,55 +865,6 @@
                     "simple": "created"
                 }
             }
-        },
-        "dbot_classification_incident_type_all": {
-            "dontMapEventToLabels": false,
-            "internalMapping": {
-                "Alert Category": {
-                    "simple": "subtype"
-                },
-                "Alert ID": {
-                    "simple": "id"
-                },
-                "Alert Name": {
-                    "simple": "title"
-                },
-                "RF Markdown": {
-                    "simple": "markdown"
-                },
-                "RF Risk Rule": {
-                    "complex": {
-                        "accessor": "risk_rules",
-                        "filters": [],
-                        "root": "details",
-                        "transformers": [
-                            {
-                                "operator": "ConvertKeysToTableFieldFormat"
-                            }
-                        ]
-                    }
-                },
-                "RF Targeted Products": {
-                    "complex": {
-                        "filters": [],
-                        "root": "targets",
-                        "transformers": [
-                            {
-                                "operator": "uniq"
-                            },
-                            {
-                                "operator": "ArrayToCSV"
-                            }
-                        ]
-                    }
-                },
-                "Source Priority": {
-                    "simple": "priority"
-                },
-                "occurred": {
-                    "simple": "created"
-                }
-            }
         }
     },
     "name": "RF - Incoming Mapper",
