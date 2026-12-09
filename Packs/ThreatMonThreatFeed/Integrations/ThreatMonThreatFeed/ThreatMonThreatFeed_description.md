@@ -13,7 +13,7 @@ The ThreatMon Threat Feed integration pulls Indicators of Compromise (IOCs) from
 - **Company Name / API Token** - Paste the token into the password field. The company name (username) is optional.
 - **Collections** - Keep all collections selected to receive every IOC. The ThreatMon collections are not subsets of each other (for example, most IP indicators are only published in the *IP Address Indicators* collection).
 - **First Fetch Time** - How far back the first run goes (default `7 days`). Large first fetches are spread over several runs automatically.
-- **Set Reputation by ThreatMon Severity** - Select it to give Critical and High indicators the Bad reputation and Medium and Low indicators the Suspicious reputation, instead of one reputation for all indicators.
+- **Set Reputation by ThreatMon Severity** - Select it to give Critical and High indicators the Bad reputation and Medium and Low indicators the Suspicious reputation, instead of one reputation for all indicators. Leave **Indicator Reputation** empty when you select it, because a selected Indicator Reputation (including None) is applied to all indicators.
 - **Feed Fetch Interval** - 60 minutes is recommended.
 
 ### How the Fetch Works

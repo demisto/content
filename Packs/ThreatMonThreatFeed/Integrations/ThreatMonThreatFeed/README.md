@@ -15,8 +15,8 @@ This integration was integrated and tested with the ThreatMon TAXII 2.1 server.
 | First Fetch Time | The time range to look back when fetching indicators on the first run, for example "7 days", "12 hours" or "2026-10-01". Default: 7 days. | False |
 | Look-back Window (minutes) | The number of minutes before the previous crawl started to re-read on each crawl, so indicators published late are not missed. Re-read indicators are de-duplicated. Default: 180. | False |
 | Maximum pages per fetch | The maximum number of TAXII pages (500 indicators each) read in a single fetch run. If more data is available, the next run continues from the same position. Default: 300. | False |
-| Indicator Reputation | Indicators from this integration instance will be marked with this reputation. | False |
-| Set Reputation by ThreatMon Severity | When selected, the reputation is set by the ThreatMon severity of each indicator (Critical and High - Bad, Medium and Low - Suspicious) instead of Indicator Reputation. Indicators without a severity get Indicator Reputation. | False |
+| Indicator Reputation | Indicators from this integration instance will be marked with this reputation. Leave it empty to use the reputation set by the integration - Bad, or the reputation of the ThreatMon severity when Set Reputation by ThreatMon Severity is selected. Any selected value, including None, is applied to all indicators. | False |
+| Set Reputation by ThreatMon Severity | When selected, the reputation is set by the ThreatMon severity of each indicator (Critical and High - Bad, Medium and Low - Suspicious) Requires Indicator Reputation to be empty, because a selected Indicator Reputation is applied to all indicators. Indicators without a severity get the Bad reputation. | False |
 | Source Reliability | Reliability of the source providing the intelligence data. | True |
 | Traffic Light Protocol Color | The TLP designation to apply to indicators. If not set, the TLP marking published by ThreatMon is used. | False |
 | Feed Fetch Interval | Recommended: 60 minutes. | False |
