@@ -12,12 +12,11 @@ def etl_to_pcap(etl_file_path, output_file_path):
     p.communicate()
 
 
-def get_file_name(entry_id):    # pragma: no cover
+def get_file_name(entry_id):
     ctx = demisto.context()
-    res = demisto.dt(ctx, f"File(val['EntryID'] == '{entry_id}')")
+    context_files = argToList((ctx or {}).get("File"))
+    res: Any = next((file for file in context_files if isinstance(file, dict) and file.get("EntryID") == entry_id), None)
     if res:
-        if type(res) is list:
-            res = res[0]
         return os.path.splitext(res.get("Name", ""))[0]
     return None
 
