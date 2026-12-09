@@ -80,11 +80,10 @@ def read_file(input_data, input_type):
 
 def get_file_entry_id(file_name):
     file_name = file_name.strip()
-    res = demisto.dt(demisto.context(), f"File(val.Name == '{file_name}')")
-    if not res or len(res) == 0:
+    context_files = argToList((demisto.context() or {}).get("File"))
+    res: Any = next((file for file in context_files if isinstance(file, dict) and file.get("Name") == file_name), None)
+    if not res:
         return_error(f"Cannot find file entry id in context by filename: {file_name}")
-    if isinstance(res, list):
-        res = res[0]
     return res["EntryID"]
 
 
