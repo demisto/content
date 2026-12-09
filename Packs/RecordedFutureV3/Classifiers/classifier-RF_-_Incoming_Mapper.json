@@ -722,7 +722,7 @@
             }
         },
         "RF Code Repository": {
-            "dontMapEventToLabels": false,
+            "dontMapEventToLabels": true,
             "internalMapping": {
                 "Alert Category": {
                     "simple": "subtype"
@@ -791,7 +791,7 @@
             }
         },
         "RF Identity Exposure": {
-            "dontMapEventToLabels": false,
+            "dontMapEventToLabels": true,
             "internalMapping": {
                 "Alert Category": {
                     "simple": "subtype"
