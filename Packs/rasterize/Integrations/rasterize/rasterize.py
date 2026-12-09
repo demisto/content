@@ -5,6 +5,7 @@ import logging
 import psutil
 import base64
 import fcntl
+import math
 import os
 import pychrome
 import random
@@ -125,18 +126,18 @@ except Exception as e:
 FIRST_CHROME_PORT = 9301
 
 try:
-    env_max_chromes_count = os.getenv("MAX_CHROMES_COUNT", "64")
-    MAX_CHROMES_COUNT = int(env_max_chromes_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROMES_COUNT, {e}")
+    MAX_CHROMES_COUNT = arg_to_number(demisto.params().get("max_chromes_count") or os.getenv("MAX_CHROMES_COUNT")) or 64
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chromes_count, {e}")
     MAX_CHROMES_COUNT = 64
 
 try:
     # Max number of tabs each Chrome will open before not responding for more requests
-    env_max_chrome_tabs_count = os.getenv("MAX_CHROME_TABS_COUNT", "10")
-    MAX_CHROME_TABS_COUNT = int(env_max_chrome_tabs_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROME_TABS_COUNT, {e}")
+    MAX_CHROME_TABS_COUNT = (
+        arg_to_number(demisto.params().get("max_chrome_tabs_count") or os.getenv("MAX_CHROME_TABS_COUNT")) or 10
+    )
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chrome_tabs_count, {e}")
     MAX_CHROME_TABS_COUNT = 10
 
 # Memory pressure tolerance: if available memory drops below this value while a page is loading,
@@ -183,6 +184,15 @@ DEFAULT_POLLING_INTERVAL = 0.1
 MAX_FULLSCREEN_WIDTH = 8000
 MAX_FULLSCREEN_HEIGHT = 8000
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 600, 800
+
+# Full-screen captures render the page's whole content area into one bitmap (4 bytes per pixel, plus
+# the PNG and base64 copies). Very large pages (e.g. 15000x7000 px) exceed a 1 GiB container during the
+# capture, so the capture is scaled down to stay within this pixel budget and the 8000px side limit.
+try:
+    MAX_FULLSCREEN_PIXELS = int(os.getenv("MAX_FULLSCREEN_PIXELS", "32000000"))
+except Exception as e:
+    demisto.info(f"Exception trying to parse MAX_FULLSCREEN_PIXELS, {e}")
+    MAX_FULLSCREEN_PIXELS = 32_000_000
 
 # Local Chrome
 LOCAL_CHROME_HOST = "127.0.0.1"
@@ -1882,6 +1892,37 @@ def backoff(polled_item: Any, wait_time=DEFAULT_WAIT_TIME, polling_interval=DEFA
     return polled_item, operation_time
 
 
+def compute_full_screen_capture_scale(content_width: float, content_height: float, base_scale: float) -> float:
+    """
+    Computes the scale of a full-screen capture so the output image stays within the side limits
+    (MAX_FULLSCREEN_WIDTH / MAX_FULLSCREEN_HEIGHT) and the pixel budget (MAX_FULLSCREEN_PIXELS).
+    Scaling down, rather than cropping, keeps the whole page visible in the image.
+
+    Args:
+        content_width: The page content width in CSS pixels.
+        content_height: The page content height in CSS pixels.
+        base_scale: The scale to use when the page is within all limits.
+
+    Returns:
+        float: The capture scale, never larger than base_scale.
+    """
+    if content_width <= 0 or content_height <= 0:
+        return base_scale
+
+    scale = min(
+        base_scale,
+        MAX_FULLSCREEN_WIDTH / content_width,
+        MAX_FULLSCREEN_HEIGHT / content_height,
+        math.sqrt(MAX_FULLSCREEN_PIXELS / (content_width * content_height)),
+    )
+    if scale < base_scale:
+        demisto.debug(
+            f"compute_full_screen_capture_scale: page {content_width}x{content_height} exceeds the full-screen limits, "
+            f"scaling the capture from {base_scale} to {scale:.3f}"
+        )
+    return scale
+
+
 def screenshot_image(
     browser: pychrome.Browser,
     tab: pychrome.Tab,
@@ -1975,9 +2016,10 @@ def screenshot_image(
     try:
         if full_screen:
             viewport = css_content_size
-            viewport["scale"] = (
-                1 if not IS_LIGHTWEIGHT else 0.75
-            )  # In lightweight mode, use a smaller scale to reduce memory usage.
+            # In lightweight mode, use a smaller scale to reduce memory usage.
+            base_scale = 1 if not IS_LIGHTWEIGHT else 0.75
+            viewport["scale"] = compute_full_screen_capture_scale(viewport["width"], viewport["height"], base_scale)
+            demisto.debug(f"Full-screen capture {viewport=}, {tab.id=}, {path=}")
             screenshot_data = tab.Page.captureScreenshot(clip=viewport, captureBeyondViewport=True, _timeout=SCREENSHOT_TIMEOUT)[
                 "data"
             ]
