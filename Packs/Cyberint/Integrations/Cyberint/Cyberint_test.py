@@ -946,6 +946,7 @@ def test_fetch_incidents_employee_credentials_login_url(requests_mock, client, d
     Then:
      - Every incident rawJSON holds login_url, related_asset_name, related_asset_id and alert_data.domain.
      - In split mode, attachments.content.designated_url is set, like in customer credentials incidents.
+     - Each extracted CSV credential in alert_data.csv holds designated_url.
     """
     from Cyberint import fetch_incidents
 
@@ -963,6 +964,9 @@ def test_fetch_incidents_employee_credentials_login_url(requests_mock, client, d
         assert raw_alert["related_asset_name"] == "corp.example.com"
         assert raw_alert["related_asset_id"] == "/Example/corp.example.com"
         assert raw_alert["alert_data"]["domain"] == "example.com"
+        extracted_credentials = raw_alert["alert_data"]["csv"]
+        assert [credential["username"] for credential in extracted_credentials] == ["user1"]
+        assert all(credential["designated_url"] == "corp.example.com" for credential in extracted_credentials)
         if duplicate_alerts:
             assert raw_alert["attachments"]["content"]["designated_url"] == "corp.example.com"
 

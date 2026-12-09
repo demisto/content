@@ -583,7 +583,7 @@
             {
                 "hidden": false,
                 "id": "gyt4oyoflh",
-                "name": "CyberInt Incident",
+                "name": "Check Point EM Incident",
                 "sections": [
                     {
                         "displayType": "CARD",
@@ -809,7 +809,7 @@
                         "maxW": 3,
                         "minH": 1,
                         "moved": false,
-                        "name": "CyberInt Incident Details",
+                        "name": "Incident Details",
                         "static": false,
                         "w": 1,
                         "x": 0,
@@ -927,7 +927,7 @@
                         "maxW": 3,
                         "minH": 1,
                         "moved": false,
-                        "name": "CyberInt Closing Information",
+                        "name": "Closure Details",
                         "static": false,
                         "w": 1,
                         "x": 0,

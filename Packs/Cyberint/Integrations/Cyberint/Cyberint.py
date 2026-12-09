@@ -1020,6 +1020,7 @@ def add_login_url_to_employee_credentials(alert: dict[str, Any], login_url: str)
     Add designated_url to an employee credentials alert and to each of its exposed credentials,
     so it has the same structure as a customer credentials alert.
     Existing designated_url values are kept.
+    The credentials are read from alert_data.csv.content (API response) or alert_data.csv (extracted CSV rows).
 
     Args:
         alert (dict): Cyberint alert. Updated in place.
@@ -1029,10 +1030,11 @@ def add_login_url_to_employee_credentials(alert: dict[str, Any], login_url: str)
     if not login_url or alert.get("type") != EMPLOYEE_CREDENTIALS_ALERT_TYPE or not isinstance(alert_data, dict):
         return
     alert_data.setdefault(LOGIN_URL_KEY, login_url)
-    csv_content = dict_safe_get(alert_data, ["csv", "content"])
-    if not isinstance(csv_content, list):
+    csv_data = alert_data.get("csv")
+    credentials = csv_data.get("content") if isinstance(csv_data, dict) else csv_data
+    if not isinstance(credentials, list):
         return
-    for credential in csv_content:
+    for credential in credentials:
         if isinstance(credential, dict):
             credential.setdefault(LOGIN_URL_KEY, login_url)
 
@@ -1153,6 +1155,7 @@ def fetch_incidents(
         if alert_csv_id:
             extracted_csv_data = extract_data_from_csv_stream(client, alert_id, alert_csv_id)  # type: ignore
             alert["alert_data"]["csv"] = extracted_csv_data
+            add_login_url_to_employee_credentials(alert, alert["login_url"])
 
         # add alert_name key to alert response
         alert_name = f"Cyberint alert {alert_id}: {alert_title}"
