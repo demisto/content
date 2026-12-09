@@ -5,7 +5,7 @@ description: |-
 
   Email - an email is sent only when at least one key is more than medium risk (Critical or High) AND at least one recipient is configured. The email lists the offending keys grouped by severity, critical first.
 
-  Auto-close vs. manual close - controlled by the AutoClose input (default "true"). When AutoClose is true, the playbook closes the incident automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") without pausing for manual review. When AutoClose is false, the playbook pauses on the manual "Validate remediation and approve to close" task so an analyst can review the results before closing the incident. Every branch ends at the same "Done" step.
+  Auto-close vs. manual close - when at least one Critical or High key is found, the playbook always pauses on the manual "Validate remediation and approve to close" task regardless of AutoClose, so real findings are never closed unreviewed. The healthy and no-live-keys-found paths are controlled by the AutoClose input (default "true"): when AutoClose is true they close automatically (using CloseReason and CloseNotes, default "Resolved"/"Completed") so a recurring job leaves no open incidents; when AutoClose is false they also pause on the manual review task before closing. Every branch ends at the same "Done" step.
 
   Clone-per-tenant - every integration command is pinned to the instance named in the InstanceName input via the universal "using" argument, so this playbook can be duplicated and pointed at a different Prisma AIRS AI Gateway instance (tenant) without editing any task. Leave InstanceName empty to use the single enabled instance.
 id: PaloAltoNetworks_Prisma_AIRs_AI_Gateway_API_Key_Expiration_Check
@@ -54,7 +54,7 @@ inputs:
   value:
     simple: "true"
   required: false
-  description: Whether to automatically close the incident without pausing for manual review. Possible values are true or false. When false, the playbook pauses on the manual review task before closing the incident.
+  description: Whether to automatically close the incident on the healthy and empty-result paths. Possible values are true or false. Findings always pause on the manual review task regardless of this setting; when false, healthy and empty-result runs also pause for manual review before closing.
   playbookInputQuery:
 - key: CloseReason
   value:
@@ -1236,7 +1236,7 @@ tasks:
       id: b7c8d9e0-0022-4a1b-8c2d-3e4f5a6b0022
       version: -1
       name: Any problem found?
-      description: Checks whether any Critical or High key was recorded, then routes to the AutoClose check.
+      description: Routes directly to the manual approve-to-close gate if any Critical or High key was recorded. Otherwise, nothing needs remediation and the AutoClose setting controls whether the incident closes automatically.
       type: condition
       iscommand: false
       brand: ""
@@ -1244,7 +1244,7 @@ tasks:
       '#default#':
       - "25"
       "yes":
-      - "35"
+      - "23"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -1278,7 +1278,7 @@ tasks:
       version: -1
       name: Validate remediation and approve to close
       description: |-
-        Manual approval gate reached when AutoClose is false. Review the keys reported in the War Room (or verify if no live keys were found), rotate or renew any expiring keys as needed, then complete this task to approve closing the incident.
+        Manual approval gate reached whenever Critical or High keys are detected (regardless of AutoClose), or on healthy/empty-result runs when AutoClose is false. Review the keys reported in the War Room (or verify if no live keys were found), rotate or renew any expiring keys as needed, then complete this task to approve closing the incident.
       type: regular
       iscommand: false
       brand: ""
@@ -1521,7 +1521,7 @@ tasks:
       id: a2b1c3d4-0035-4e5f-9a0b-1c2d3e4f7035
       version: -1
       name: Auto-close enabled?
-      description: Closes the incident automatically when the AutoClose input is true; otherwise pauses at the manual review task before closing.
+      description: Closes the incident automatically on the healthy and empty-result paths when the AutoClose input is true; otherwise pauses at the manual review task before closing.
       type: condition
       iscommand: false
       brand: ""
