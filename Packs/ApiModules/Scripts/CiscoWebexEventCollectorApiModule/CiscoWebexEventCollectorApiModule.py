@@ -6,6 +6,9 @@ The integration itself lives in the private CiscoWebex pack and only calls `run_
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa
+import base64
+import hashlib
+
 from dateutil import parser
 
 """ CONSTANTS """
@@ -120,6 +123,54 @@ def webex_message(error: Exception) -> str:
     return f" (Webex: {details})" if details else ""
 
 
+def fingerprint(secret: str) -> str:
+    """Returns a short, non-reversible fingerprint of a secret, so logs can show which token was used."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else "none"
+
+
+def decode_org_id(org_id: str) -> str:
+    """Returns the decoded Webex org ID (for example ciscospark://us/ORGANIZATION/<uuid>), or the input as-is."""
+    try:
+        return base64.b64decode(org_id + "=" * (-len(org_id) % 4)).decode()
+    except Exception:
+        return org_id
+
+
+def ucp_token_summary() -> str:
+    """Describes the Log Collection token the platform returns, without exposing any secret value."""
+    try:
+        method_id = get_ucp_method_unique_id(UCP_CAPABILITY)
+        credentials = get_ucp_credentials(method_id)
+    except Exception as e:
+        return f"unavailable ({type(e).__name__}: {e})"
+    data = credentials.get("oauth2", credentials)
+    metadata = {
+        key: value
+        for key, value in data.items()
+        if not any(word in key.lower() for word in ("token", "secret", "password", "key", "code"))
+    }
+    access_token = data.get("access_token", "")
+    return (
+        f"method={method_id} credential_keys={sorted(credentials)} token_sha256={fingerprint(access_token)} "
+        f"token_length={len(access_token)} token_type={data.get('token_type')} metadata={metadata}"
+    )
+
+
+def log_api_diagnostics(event_type: str, error: Exception) -> None:
+    """Logs the exact request sent and the response received for a failed call, with the token fingerprinted."""
+    response = getattr(error, "res", None)
+    if response is None:
+        demisto.info(f"[CiscoWebexDiag] {event_type}: no HTTP response ({type(error).__name__}: {error})")
+        return
+    request = response.request
+    sent_token = (request.headers.get("Authorization") or "").partition(" ")[2]
+    demisto.info(
+        f"[CiscoWebexDiag] {event_type}: {request.method} {request.url} -> {response.status_code} "
+        f"sent_token_sha256={fingerprint(sent_token)} trackingid={response.headers.get('trackingid')} "
+        f"response_headers={dict(response.headers)} body={response.text[:1000]}"
+    )
+
+
 """ CLIENT CLASS """
 
 
@@ -181,8 +232,10 @@ def test_module(client: Client, event_types: list[str]) -> str:
         try:
             client.get_events(event_type, from_date, limit=1)
         except Exception as e:
+            log_api_diagnostics(event_type, e)
             errors.append(f"{event_type}: {describe_error(event_type, e)}")
     if errors:
+        demisto.info(f"[CiscoWebexDiag] org_id={decode_org_id(client.org_id)} base_url={client._base_url} {ucp_token_summary()}")
         raise DemistoException("\n".join(errors))
     return "ok"
 
@@ -215,6 +268,7 @@ def fetch_events(client: Client, last_run: dict, max_fetch: int, event_types: li
                 client, event_type, since_datetime, max_fetch, type_run.get("next_url", "")
             )
         except Exception as e:
+            log_api_diagnostics(event_type, e)
             demisto.error(f"Failed fetching {event_type}: {describe_error(event_type, e)}")
             continue
         type_run["next_url"] = next_url

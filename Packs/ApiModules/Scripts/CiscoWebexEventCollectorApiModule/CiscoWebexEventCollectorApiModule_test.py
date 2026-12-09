@@ -1,3 +1,4 @@
+import demistomock as demisto
 import json
 import datetime
 import pytest
@@ -285,3 +286,18 @@ def test_test_module_includes_webex_message(client):
         )
         with pytest.raises(Exception, match=r"\(Webex: Not authorized for this org, tracking ID T1\)"):
             run_test_module(client, [ADMIN_AUDIT_EVENTS])
+
+
+def test_test_module_logs_diagnostics(client, mocker):
+    """
+    Given a 403, when running test-module, then the request URL and a token fingerprint (not the token) are logged.
+    """
+    info = mocker.patch.object(demisto, "info")
+    with requests_mock.Mocker() as m:
+        m.get(f"{BASE_URL}adminAudit/events", status_code=403, json={"message": "Forbidden"})
+        with pytest.raises(Exception):
+            run_test_module(client, [ADMIN_AUDIT_EVENTS])
+    logged = " ".join(str(call.args[0]) for call in info.call_args_list)
+    assert "[CiscoWebexDiag] Admin Audit Events: GET" in logged
+    assert "adminAudit/events" in logged
+    assert "sent_token_sha256=" in logged
