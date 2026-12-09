@@ -934,9 +934,15 @@ def generic_delete(client: Client, name: str, endpoint_tag: str) -> CommandResul
 
     delete_status = retrieve_dict_item_recursively(response, "#text")
 
-    old_context = demisto.dt(demisto.context(), f"SophosFirewall.{endpoint_tag}(val.Name == '{name}')")
-    if old_context and isinstance(old_context, list):
-        old_context = old_context[0]
+    context_objects = argToList(demisto.get(demisto.context(), f"SophosFirewall.{endpoint_tag}"))
+    old_context = next(
+        (
+            context_object
+            for context_object in context_objects
+            if isinstance(context_object, dict) and context_object.get("Name") == name
+        ),
+        None,
+    )
 
     outputs = {"Name": name, "IsDeleted": False}
 
