@@ -325,7 +325,7 @@ def test_get_is_all_commands_allowed(mocker, calling_context, expected):
     assert get_is_all_commands_allowed() is expected
 
 
-@pytest.mark.parametrize("is_all_commands_allowed, expected_capability", [(True, "AUTOMATION"), (False, "CSPM")])
+@pytest.mark.parametrize("is_all_commands_allowed, expected_capability", [(True, "AUTOMATION"), (False, "CSPM_REMEDIATION")])
 def test_get_health_check_capability(is_all_commands_allowed, expected_capability):
     """
     Given: An account granted either full permissions or only the CSPM Remediation permission set.
