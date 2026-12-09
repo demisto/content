@@ -28,7 +28,9 @@ EVENT_TYPES: dict[str, dict] = {
         "to_param": "to",
         "page_size": 200,
         "needs_org_id": True,
-        "forbidden_message": "Insufficient permissions: missing audit:events_read scope.",
+        "forbidden_message": (
+            "Insufficient permissions: missing audit:events_read scope, or the authorizing user is not a Full Administrator."
+        ),
     },
     SECURITY_AUDIT_EVENTS: {
         "last_run_key": "security_audits",
@@ -37,7 +39,10 @@ EVENT_TYPES: dict[str, dict] = {
         "to_param": "endTime",
         "page_size": 1000,
         "needs_org_id": True,
-        "forbidden_message": "Ingesting security audit telemetry requires an active Webex Pro Pack license.",
+        "forbidden_message": (
+            "Ingesting security audit telemetry requires an active Webex Pro Pack license, the Full Administrator role "
+            "and the Allow user authentication data setting."
+        ),
     },
     COMPLIANCE_EVENTS: {
         "last_run_key": "compliance_officer_events",
@@ -46,7 +51,10 @@ EVENT_TYPES: dict[str, dict] = {
         "to_param": "to",
         "page_size": 1000,
         "needs_org_id": False,
-        "forbidden_message": "Insufficient permissions: missing spark-compliance:events_read scope.",
+        "forbidden_message": (
+            "Insufficient permissions: missing spark-compliance:events_read scope, or the authorizing user does not have "
+            "the Compliance Officer role."
+        ),
     },
 }
 UCP_CAPABILITY = "log-collection"
