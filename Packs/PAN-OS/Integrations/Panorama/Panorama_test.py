@@ -859,6 +859,272 @@ def test_panorama_register_ip_tag_command_wrongful_args(mocker):
         panorama_register_ip_tag_command(args)
 
 
+DYNAMIC_TAGS_CONTEXT = {
+    "Panorama": {
+        "DynamicTags": [
+            {"Tag": "tag1", "IPs": ["1.1.1.1"], "Users": ["user1"]},
+            {"Tag": 'tag1" || val.Tag == "tag2', "IPs": ["3.3.3.3"], "Users": ["user3"]},
+            {"Tag": "tag2", "IPs": ["2.2.2.2"], "Users": ["user2"]},
+        ]
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "context, path, key, value, field, expected",
+    [
+        pytest.param(
+            DYNAMIC_TAGS_CONTEXT, "Panorama.DynamicTags", "Tag", "tag1", "IPs", ["1.1.1.1"], id="single match with field"
+        ),
+        pytest.param(
+            DYNAMIC_TAGS_CONTEXT,
+            "Panorama.DynamicTags",
+            "Tag",
+            "tag2",
+            None,
+            {"Tag": "tag2", "IPs": ["2.2.2.2"], "Users": ["user2"]},
+            id="single match without field",
+        ),
+        pytest.param(
+            DYNAMIC_TAGS_CONTEXT,
+            "Panorama.DynamicTags",
+            "Tag",
+            'tag1" || val.Tag == "tag2',
+            "IPs",
+            ["3.3.3.3"],
+            id="special characters match only the exact value",
+        ),
+        pytest.param(DYNAMIC_TAGS_CONTEXT, "Panorama.DynamicTags", "Tag", 'tag1")', "IPs", None, id="no match"),
+        pytest.param({}, "Panorama.DynamicTags", "Tag", "tag1", "IPs", None, id="missing context key"),
+        pytest.param(
+            {"Panorama": {"DynamicTags": {"Tag": "tag1", "IPs": ["1.1.1.1"]}}},
+            "Panorama.DynamicTags",
+            "Tag",
+            "tag1",
+            "IPs",
+            ["1.1.1.1"],
+            id="context entry is a dict",
+        ),
+        pytest.param(
+            {"Panorama": {"DynamicTags": [{"Tag": "tag1", "IPs": ["1.1.1.1"]}, {"Tag": "tag1", "IPs": ["2.2.2.2"]}]}},
+            "Panorama.DynamicTags",
+            "Tag",
+            "tag1",
+            "IPs",
+            ["1.1.1.1", "2.2.2.2"],
+            id="several matches with list field",
+        ),
+        pytest.param(
+            {"Panorama": {"Monitor": [{"JobID": "1", "LogType": "traffic"}, {"JobID": "1", "LogType": "threat"}]}},
+            "Panorama.Monitor",
+            "JobID",
+            "1",
+            "LogType",
+            ["traffic", "threat"],
+            id="several matches with string field",
+        ),
+        pytest.param(
+            {"Panorama": {"Monitor": [{"JobID": "123", "LogType": "traffic"}]}},
+            "Panorama.Monitor",
+            "JobID",
+            123,
+            "LogType",
+            "traffic",
+            id="integer value matches the string in context",
+        ),
+    ],
+)
+def test_get_context_entries_by_value(mocker, context, path, key, value, field, expected):
+    """
+    Given:
+     - A context with entries under a context path, and a value to look up (including values with special characters).
+
+    When:
+     - Running _get_context_entries_by_value.
+
+    Then:
+     - Only entries whose key equals the value exactly are returned, using the same shapes as demisto.dt
+       (None for no match, a single item for one match, a list for several matches).
+    """
+    from Panorama import _get_context_entries_by_value
+
+    mocker.patch.object(demisto, "context", return_value=context)
+
+    assert _get_context_entries_by_value(path, key, value, field) == expected
+
+
+@pytest.mark.parametrize(
+    "tag, expected_ips",
+    [
+        pytest.param("tag1", ["4.4.4.4", "1.1.1.1"], id="matching tag"),
+        pytest.param('tag1" || val.Tag == "tag2', ["4.4.4.4", "3.3.3.3"], id="special characters"),
+        pytest.param('tag1") || (val.Tag == "tag2', ["4.4.4.4"], id="no match"),
+    ],
+)
+def test_panorama_register_ip_tag_command_context_ips(mocker, tag, expected_ips):
+    """
+    Given:
+     - Existing dynamic tags in the context and a tag argument, possibly containing special characters.
+
+    When:
+     - Running panorama_register_ip_tag_command with persistent IPs.
+
+    Then:
+     - Only the IPs of the context entry whose tag equals the tag argument exactly are merged with the new IPs.
+    """
+    from Panorama import panorama_register_ip_tag_command
+
+    mocker.patch("Panorama.get_pan_os_major_version", return_value=9)
+    mocker.patch("Panorama.panorama_register_ip_tag", return_value={})
+    mocker.patch.object(demisto, "context", return_value=DYNAMIC_TAGS_CONTEXT)
+    return_results_mock = mocker.patch("Panorama.return_results")
+
+    panorama_register_ip_tag_command({"tag": tag, "IPs": "4.4.4.4", "persistent": "true"})
+
+    entry_context = return_results_mock.call_args[0][0]["EntryContext"]
+    assert entry_context["Panorama.DynamicTags(val.Tag == obj.Tag)"] == {"Tag": tag, "IPs": expected_ips}
+
+
+def test_panorama_register_ip_tag_command_missing_context(mocker):
+    """
+    Given:
+     - An empty context.
+
+    When:
+     - Running panorama_register_ip_tag_command with persistent IPs.
+
+    Then:
+     - Only the new IPs are written to the context.
+    """
+    from Panorama import panorama_register_ip_tag_command
+
+    mocker.patch("Panorama.get_pan_os_major_version", return_value=9)
+    mocker.patch("Panorama.panorama_register_ip_tag", return_value={})
+    mocker.patch.object(demisto, "context", return_value={})
+    return_results_mock = mocker.patch("Panorama.return_results")
+
+    panorama_register_ip_tag_command({"tag": "tag1", "IPs": "4.4.4.4", "persistent": "true"})
+
+    entry_context = return_results_mock.call_args[0][0]["EntryContext"]
+    assert entry_context["Panorama.DynamicTags(val.Tag == obj.Tag)"] == {"Tag": "tag1", "IPs": ["4.4.4.4"]}
+
+
+@pytest.mark.parametrize(
+    "context, tag, expected_users",
+    [
+        pytest.param(DYNAMIC_TAGS_CONTEXT, "tag2", ["user4", "user2"], id="matching tag"),
+        pytest.param(DYNAMIC_TAGS_CONTEXT, 'tag1" || val.Tag == "tag2', ["user4", "user3"], id="special characters"),
+        pytest.param(DYNAMIC_TAGS_CONTEXT, 'tag1" == "tag1', ["user4"], id="no match"),
+        pytest.param({}, "tag1", ["user4"], id="missing context key"),
+    ],
+)
+def test_panorama_register_user_tag_command_context_users(mocker, context, tag, expected_users):
+    """
+    Given:
+     - Existing dynamic tags in the context (or none) and a tag argument, possibly containing special characters.
+
+    When:
+     - Running panorama_register_user_tag_command.
+
+    Then:
+     - Only the users of the context entry whose tag equals the tag argument exactly are merged with the new users.
+    """
+    from Panorama import panorama_register_user_tag_command
+
+    mocker.patch("Panorama.get_pan_os_major_version", return_value=9)
+    mocker.patch("Panorama.panorama_register_user_tag", return_value={})
+    mocker.patch.object(demisto, "context", return_value=context)
+    return_results_mock = mocker.patch("Panorama.return_results")
+
+    panorama_register_user_tag_command({"tag": tag, "Users": "user4"})
+
+    entry_context = return_results_mock.call_args[0][0]["EntryContext"]
+    assert entry_context["Panorama.DynamicTags(val.Tag == obj.Tag)"] == {"Tag": tag, "Users": expected_users}
+
+
+URL_FILTER_CONTEXT = {
+    "Panorama": {
+        "URLFilter": [
+            {"Category": "abortion", "URL": ["a.com"]},
+            {"Category": 'abortion" || val.Category == "gambling', "URL": "c.com"},
+            {"Category": "gambling", "URL": ["b.com"]},
+        ]
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "context, category, expected_urls",
+    [
+        pytest.param(URL_FILTER_CONTEXT, "gambling", ["b.com"], id="matching category"),
+        pytest.param(URL_FILTER_CONTEXT, 'abortion" || val.Category == "gambling', ["c.com"], id="special characters"),
+        pytest.param(URL_FILTER_CONTEXT, 'gambling") || (true', [], id="no match"),
+        pytest.param({}, "gambling", [], id="missing context key"),
+    ],
+)
+def test_populate_url_filter_category_from_context(mocker, context, category, expected_urls):
+    """
+    Given:
+     - URL filters in the context (or none) and a category, possibly containing special characters.
+
+    When:
+     - Running populate_url_filter_category_from_context.
+
+    Then:
+     - Only the URLs of the context entry whose category equals the given category exactly are returned.
+    """
+    from Panorama import populate_url_filter_category_from_context
+
+    mocker.patch.object(demisto, "context", return_value=context)
+
+    assert populate_url_filter_category_from_context(category) == expected_urls
+
+
+MONITOR_CONTEXT = {
+    "Panorama": {
+        "Monitor": [
+            {"JobID": "1", "LogType": "traffic"},
+            {"JobID": '1" || val.JobID == "2', "LogType": "url"},
+            {"JobID": "2", "LogType": "threat"},
+        ]
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "context, job_id, expected_human_readable",
+    [
+        pytest.param(MONITOR_CONTEXT, "2", "No threat logs matched the query.", id="matching job id"),
+        pytest.param(MONITOR_CONTEXT, '1" || val.JobID == "2', "No url logs matched the query.", id="special characters"),
+        pytest.param(MONITOR_CONTEXT, '2") || (true', "No None logs matched the query.", id="no match"),
+        pytest.param({}, "2", "No None logs matched the query.", id="missing context key"),
+    ],
+)
+def test_panorama_get_logs_command_context_log_type(mocker, context, job_id, expected_human_readable):
+    """
+    Given:
+     - Monitor jobs in the context (or none) and a job_id argument, possibly containing special characters.
+
+    When:
+     - Running panorama_get_logs_command for a finished job with no logs.
+
+    Then:
+     - The log type is taken only from the context entry whose job ID equals the job_id argument exactly.
+    """
+    from Panorama import panorama_get_logs_command
+
+    traffic_logs_response = {
+        "response": {"@status": "success", "result": {"job": {"status": "FIN"}, "log": {"logs": {"@count": "0"}}}}
+    }
+    mocker.patch("Panorama.panorama_get_traffic_logs", return_value=traffic_logs_response)
+    mocker.patch.object(demisto, "context", return_value=context)
+    return_results_mock = mocker.patch("Panorama.return_results")
+
+    panorama_get_logs_command({"job_id": job_id})
+
+    assert return_results_mock.call_args[0][0]["HumanReadable"] == expected_human_readable
+
+
 def test_prettify_matching_rule():
     from Panorama import prettify_matching_rule
 
