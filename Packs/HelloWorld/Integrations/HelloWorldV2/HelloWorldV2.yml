@@ -407,6 +407,31 @@ script:
       - "true"
       - "false"
       defaultValue: "false"
+    outputs:
+    - contextPath: HelloWorld.Event.id
+      description: The ID of the alert.
+      type: Number
+    - contextPath: HelloWorld.Event.severity
+      description: The severity of the alert.
+      type: String
+    - contextPath: HelloWorld.Event.user
+      description: The user associated with the alert.
+      type: String
+    - contextPath: HelloWorld.Event.action
+      description: The action that triggered the alert.
+      type: String
+    - contextPath: HelloWorld.Event.date
+      description: The date of the alert occurrence, as returned by the API.
+      type: Date
+    - contextPath: HelloWorld.Event.status
+      description: The status of the alert.
+      type: String
+    - contextPath: HelloWorld.Event._time
+      description: The event time in the format sent to Cortex XSIAM, in ISO 8601 format (e.g., "2026-01-15T00:00:00Z"). Set only when the alert has a date.
+      type: Date
+    - contextPath: HelloWorld.Event.source_log_type
+      description: The source log type of the event.
+      type: String
   - name: helloworld-job-submit
     description: Submits a job to the HelloWorld API and polls for completion. Used for asynchronous APIs and long-running operations.
     polling: true
