@@ -172,27 +172,170 @@ def test_get_indicator_from_value_exception(mocker):
     assert result is None
 
 
-def test_ssdeep_value_sanitization(mocker):
+def mock_find_indicators(mocker, context: dict | None):
+    """Mock executeCommand so getContext returns the given context and findIndicators echoes the searched value."""
+
+    def execute_command(command, args):
+        if command == "getContext":
+            return [{"Contents": {"context": context}}]
+        return [{"Contents": [{"value": args["value"], "score": 0}]}]
+
+    return mocker.patch.object(demisto, "executeCommand", side_effect=execute_command)
+
+
+def test_get_ssdeep_related_indicators_match(mocker):
     """
     Given:
-        - An ssdeep value containing single quotes.
+        - An ssdeep indicator whose value matches one of the files in the investigation context.
     When:
-        - Processing related indicators.
+        - Calling get_ssdeep_related_indicators.
     Then:
-        - The value is properly escaped in the DT query.
+        - The hashes of the matching file are returned as related indicators.
     """
     from SSDeepReputation import get_ssdeep_related_indicators
 
-    ssdeep_indicator = {"value": "test'value", "investigationIDs": ["123"]}
+    context = {
+        "File": [
+            {"SSDeep": "3:other:value", "MD5": "md5_other", "SHA1": "sha1_other", "SHA256": "sha256_other"},
+            {"SSDeep": "3:abc:def", "MD5": "md5_match", "SHA1": "sha1_match", "SHA256": "sha256_match"},
+        ]
+    }
+    mock_find_indicators(mocker, context)
+    ssdeep_indicator = {"value": "3:abc:def", "investigationIDs": ["1"]}
 
-    mock_context_response = [{"Contents": {"context": {"File": [{"SSDeep": "test'value", "MD5": "abc123"}]}}}]
-
-    mocker.patch.object(demisto, "executeCommand", return_value=mock_context_response)
-    mocker.patch.object(demisto, "dt", return_value={"MD5": "abc123"})
-
-    # Should not raise an exception due to quote in value
     result = get_ssdeep_related_indicators(ssdeep_indicator)
-    assert len(result) >= 1
+
+    assert [x["value"] for x in result[1:]] == ["md5_match", "sha1_match", "sha256_match"]
+
+
+def test_get_ssdeep_related_indicators_single_file_object(mocker):
+    """
+    Given:
+        - An investigation context where File is a single object (not a list) matching the ssdeep value.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - The hashes of the file are returned as related indicators.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    mock_find_indicators(mocker, {"File": {"SSDeep": "3:abc:def", "MD5": "md5_match"}})
+    ssdeep_indicator = {"value": "3:abc:def", "investigationIDs": ["1"]}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert [x["value"] for x in result[1:]] == ["md5_match"]
+
+
+def test_get_ssdeep_related_indicators_multiple_matches(mocker):
+    """
+    Given:
+        - An investigation context with two files that have the same ssdeep value.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - Only the hashes of the first matching file are returned, as before.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    context = {"File": [{"SSDeep": "3:abc:def", "MD5": "md5_first"}, {"SSDeep": "3:abc:def", "MD5": "md5_second"}]}
+    mock_find_indicators(mocker, context)
+    ssdeep_indicator = {"value": "3:abc:def", "investigationIDs": ["1"]}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert [x["value"] for x in result[1:]] == ["md5_first"]
+
+
+@pytest.mark.parametrize(
+    "ssdeep_value",
+    [
+        "test'value",
+        "x' || val.SSDeep != 'x",
+        "x') || (val.SSDeep == 'other",
+        "x == x",
+        'x" || "1"=="1',
+    ],
+)
+def test_get_ssdeep_related_indicators_special_characters(mocker, ssdeep_value):
+    """
+    Given:
+        - An ssdeep value containing quotes, parentheses or operators that does not match any file in the context.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - No other file is matched and only the original indicator is returned.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    context = {"File": [{"SSDeep": "x", "MD5": "md5_x"}, {"SSDeep": "other", "MD5": "md5_other"}]}
+    execute_mock = mock_find_indicators(mocker, context)
+    ssdeep_indicator = {"value": ssdeep_value, "investigationIDs": ["1"]}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert result == [ssdeep_indicator]
+    assert execute_mock.call_count == 1
+
+
+def test_get_ssdeep_related_indicators_special_characters_exact_match(mocker):
+    """
+    Given:
+        - An ssdeep value containing quotes and operators that matches a file in the context exactly.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - Only the file with the exact same value is matched.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    ssdeep_value = "x' || val.SSDeep != 'x"
+    context = {"File": [{"SSDeep": "x", "MD5": "md5_x"}, {"SSDeep": ssdeep_value, "MD5": "md5_match"}]}
+    mock_find_indicators(mocker, context)
+    ssdeep_indicator = {"value": ssdeep_value, "investigationIDs": ["1"]}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert [x["value"] for x in result[1:]] == ["md5_match"]
+
+
+@pytest.mark.parametrize("context", [{}, None, {"File": []}, {"File": [{"MD5": "md5_no_ssdeep"}]}])
+def test_get_ssdeep_related_indicators_no_match(mocker, context):
+    """
+    Given:
+        - An investigation context with no File key, no context, or no file with a matching ssdeep value.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - Only the original indicator is returned.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    mock_find_indicators(mocker, context)
+    ssdeep_indicator = {"value": "3:abc:def", "investigationIDs": ["1"]}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert result == [ssdeep_indicator]
+
+
+def test_get_ssdeep_related_indicators_no_value(mocker):
+    """
+    Given:
+        - An ssdeep indicator without a value and a context file without an ssdeep value.
+    When:
+        - Calling get_ssdeep_related_indicators.
+    Then:
+        - The file is not matched and only the original indicator is returned.
+    """
+    from SSDeepReputation import get_ssdeep_related_indicators
+
+    mock_find_indicators(mocker, {"File": [{"MD5": "md5_no_ssdeep"}]})
+    ssdeep_indicator = {"investigationIDs": ["1"], "score": 0}
+
+    result = get_ssdeep_related_indicators(ssdeep_indicator)
+
+    assert result == [ssdeep_indicator]
 
 
 @pytest.mark.parametrize(
