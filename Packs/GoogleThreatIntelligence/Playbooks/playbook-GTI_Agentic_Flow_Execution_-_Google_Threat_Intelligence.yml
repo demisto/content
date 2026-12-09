@@ -1,7 +1,7 @@
 id: GTI Agentic Flow Execution - Google Threat Intelligence
 version: -1
 name: GTI Agentic Flow Execution - Google Threat Intelligence
-description: This playbook executes a GTI Agentic Flow on demand. It retrieves the details of the provided Flow ID, or retrieves up to 40 Flows and asks the analyst which Flow to execute, triggers a run of the Flow, polls the status of the Flow Execution until it reaches a terminal status, cancels the Flow Execution when the polling timeout is reached, and retrieves the related objects of the Flow Execution for further investigation.
+description: Executes a GTI Agentic Flow on demand. Retrieves the details of the provided Flow ID, or retrieves up to 40 Flows and asks the analyst which Flow to execute. Triggers a run of the Flow, polls the status of the Flow Execution until it reaches a terminal status, cancels the Flow Execution when the polling timeout is reached, and retrieves the related objects of the Flow Execution for further investigation.
 starttaskid: "0"
 tasks:
   "0":
@@ -1231,31 +1231,31 @@ inputs:
   description: |-
     The ID of the GTI Agentic Flow to execute.
 
-    Note: When it is not provided, the playbook retrieves up to 40 Flows and asks the analyst to select the Flow to execute, or to provide the full name of the Flow when it is not listed.
+    Note: If you do not provide this input, the playbook retrieves up to 40 Flows and asks the analyst to select the Flow to execute, or to provide the full name of the Flow when it is not listed.
   playbookInputQuery:
 - key: Relationship
   value:
     simple: Flow Snapshot
   required: false
-  description: 'The relationship of the related objects to retrieve for the Flow Execution. Possible values are: Flow, Flow Snapshot, Owner, Group.'
+  description: 'The relationship of the related objects to retrieve for the Flow Execution. Possible values are Flow, Flow Snapshot, Owner, or Group.'
   playbookInputQuery:
 - key: PollingInterval
   value:
     simple: "1"
   required: false
-  description: The interval in minutes at which the status of the Flow Execution is verified.
+  description: The interval, in minutes, at which the playbook verifies the status of the Flow Execution.
   playbookInputQuery:
 - key: PollingTimeout
   value:
     simple: "60"
   required: false
-  description: The maximum time in minutes to wait for the Flow Execution to reach a terminal status.
+  description: The time, in minutes, after which polling stops.
   playbookInputQuery:
 - key: RetrieveRelatedObjects
   value:
     simple: "True"
   required: false
-  description: 'Whether the related objects of the Flow Execution should be retrieved after the execution completes. Possible values are: True, False.'
+  description: 'Whether to retrieve the related objects of the Flow Execution after the execution completes. Possible values are True or False.'
   playbookInputQuery:
 outputs:
 - contextPath: GoogleThreatIntelligenceAgentic.Flow

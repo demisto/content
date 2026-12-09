@@ -8,20 +8,20 @@ category: Data Enrichment & Threat Intelligence
 provider: Google
 sectionorder:
 - Connect
-description: This integration allows the security teams to automate and interact with the Google Threat Intelligence Agentic capabilities from Cortex XSOAR. It provides the ability to manage the GTI Agentic Flows and their executions, and to run investigations through the GTI Agentic Sessions.
+description: Use the Google Threat Intelligence - Agentic integration to automate and interact with the Google Threat Intelligence Agentic capabilities from Cortex, manage the GTI Agentic Flows and their executions, and run investigations through the GTI Agentic Sessions.
 configuration:
 - displaypassword: API Key
   name: credentials
   type: 9
   required: true
   hiddenusername: true
-  additionalinfo: Provide the API key of the Google Threat Intelligence platform for the authentication. Leave the username field empty and fill in the API key in the password field.
+  additionalinfo: The API key of the Google Threat Intelligence platform to use for authentication. Leave the username field empty and fill in the API key in the password field.
   section: Connect
 - display: Group ID
   name: group_id
   type: 0
   required: false
-  additionalinfo: Specify the ID of the group to which the API quota of the requests should be charged. If not provided, the quota is charged to the user that owns the API key.
+  additionalinfo: The ID of the group to which the API quota of the requests is charged. If not provided, the quota is charged to the user that owns the API key.
   section: Connect
 - display: Trust any certificate (not secure)
   name: insecure
@@ -54,7 +54,7 @@ script:
       - 'False'
       required: false
     - name: filter
-      description: "The filter search modifier expression.\n\nExample: 'enabled:true name:digest'.\n\nNote: The 'name' and the 'enabled' arguments are combined with an OR operator, and this argument is combined with that group using an AND operator."
+      description: "The filter search modifier expression.\n\nExample: 'enabled:true name:digest'.\n\nNote: The command combines the 'name' and the 'enabled' arguments using an OR operator, and combines this argument with that group using an AND operator."
       required: false
     - name: sort_field
       description: The sort field.
@@ -101,7 +101,7 @@ script:
       description: The unique identifier of the node inside the Flow graph.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.type
-      description: 'The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.name
       description: The display name of the node.
@@ -155,10 +155,10 @@ script:
       description: The unique identifier of the group that owns the Flow.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.Flow.next_cursor
-      description: The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results.
+      description: The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.Flow.total_count
-      description: The total number of the records that match the given argument(s).
+      description: The total number of records that match the given arguments.
       type: Number
   - name: gti-agentic-flow-get
     description: Retrieves the details of a specific GTI Agentic Flow by its ID.
@@ -186,7 +186,7 @@ script:
       description: The unique identifier of the node inside the Flow graph.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.type
-      description: 'The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.name
       description: The display name of the node.
@@ -254,16 +254,16 @@ script:
       defaultValue: 'True'
       required: false
     - name: nodes
-      description: "The nodes of the Flow graph as a JSON formatted list.\n\nExample: [{\"id\": \"n1\", \"type\": \"NODE_TYPE_SCHEDULE_TIME\", \"name\": \"Every morning\", \"schedule_node\": {\"cron_expression\": \"0 9 * * *\", \"timezone\": \"UTC\"}}, {\"id\": \"n2\", \"type\": \"NODE_TYPE_RUN_PROMPT\", \"name\": \"Summarise new detections\", \"run_prompt_node\": {\"prompt\": \"Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.\", \"reuse_session\": false}}, {\"id\": \"n3\", \"type\": \"NODE_TYPE_SEND_EMAIL\", \"name\": \"Email the SOC\", \"send_email_node\": {\"notification_emails\": [\"soc@example.com\"], \"email_subject\": \"Daily malicious-URL digest\", \"message\": \"See attached summary.\"}}].\n\nNote: The graph requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.\n\nNote: When this argument is provided, the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments are ignored.\n\nFor more information about the node types and their fields, see https://gtidocs.virustotal.com/reference/create-flow."
+      description: "The nodes of the Flow graph as a JSON-formatted list.\n\nExample: [{\"id\": \"n1\", \"type\": \"NODE_TYPE_SCHEDULE_TIME\", \"name\": \"Every morning\", \"schedule_node\": {\"cron_expression\": \"0 9 * * *\", \"timezone\": \"UTC\"}}, {\"id\": \"n2\", \"type\": \"NODE_TYPE_RUN_PROMPT\", \"name\": \"Summarise new detections\", \"run_prompt_node\": {\"prompt\": \"Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.\", \"reuse_session\": false}}, {\"id\": \"n3\", \"type\": \"NODE_TYPE_SEND_EMAIL\", \"name\": \"Email the SOC\", \"send_email_node\": {\"notification_emails\": [\"soc@example.com\"], \"email_subject\": \"Daily malicious-URL digest\", \"message\": \"See attached summary.\"}}].\n\nNote: The graph requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.\n\nNote: If you provide this argument, the command ignores the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments.\n\nFor more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/create-flow>."
       required: false
     - name: connections
-      description: "The connections between the Flow nodes as a JSON formatted list.\n\nExample: [{\"source_node_id\": \"n1\", \"target_node_id\": \"n2\", \"source_handle\": \"\"}, {\"source_node_id\": \"n2\", \"target_node_id\": \"n3\", \"source_handle\": \"\"}].\n\nNote: Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument.\n\nNote: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.\n\nNote: This argument is required when the 'nodes' argument is provided, and it is ignored otherwise.\n\nFor more information about the connection fields, see https://gtidocs.virustotal.com/reference/create-flow."
+      description: "The connections between the Flow nodes as a JSON-formatted list.\n\nExample: [{\"source_node_id\": \"n1\", \"target_node_id\": \"n2\", \"source_handle\": \"\"}, {\"source_node_id\": \"n2\", \"target_node_id\": \"n3\", \"source_handle\": \"\"}].\n\nNote: Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument.\n\nNote: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.\n\nNote: This argument is required if you provide the 'nodes' argument. Otherwise, the command ignores it.\n\nFor more information about the connection fields, see <https://gtidocs.virustotal.com/reference/create-flow>."
       required: false
     - name: schedule_time
-      description: "The date or the time at which the Flow runs, which builds the cron expression of the schedule node along with the 'schedule_frequency' argument.\n\nFormat: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.\n\nExample: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.\n\nNote: The value is converted into UTC, a value without a timezone is considered to be in UTC, and the seconds are ignored.\n\nNote: A time without a date is considered to be of today, hence the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.\n\nNote: This argument is required when the 'nodes' argument is not provided, and it is ignored otherwise."
+      description: "The date or the time at which the Flow runs. The command builds the cron expression of the schedule node from this argument and the 'schedule_frequency' argument.\n\nFormat: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.\n\nExample: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.\n\nNote: The command converts the value into UTC, treats a value without a timezone as UTC, and ignores the seconds.\n\nNote: The command treats a time without a date as today, so the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.\n\nNote: This argument is required if you do not provide the 'nodes' argument. Otherwise, the command ignores it."
       required: false
     - name: schedule_frequency
-      description: "How often the Flow runs at the 'schedule_time' argument. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.\n\nNote: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.\n\nNote: This argument is only used along with the 'schedule_time' argument."
+      description: "The frequency at which the Flow runs at the time that the 'schedule_time' argument sets. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.\n\nNote: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.\n\nNote: The command uses this argument only along with the 'schedule_time' argument."
       auto: PREDEFINED
       predefined:
       - Daily
@@ -274,10 +274,10 @@ script:
       defaultValue: Daily
       required: false
     - name: prompt
-      description: "The prompt that the Flow sends to the Google Threat Intelligence agent.\n\nNote: This argument is required when the 'nodes' argument is not provided, and it is ignored otherwise."
+      description: "The prompt that the Flow sends to the Google Threat Intelligence agent.\n\nNote: This argument is required if you do not provide the 'nodes' argument. Otherwise, the command ignores it."
       required: false
     - name: reuse_session
-      description: "Whether the prompt node reuses the existing agentic session instead of creating a new one.\n\nNote: This argument is only used when the 'nodes' argument is not provided."
+      description: "Whether the prompt node reuses the existing agentic session instead of creating a new one.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument."
       auto: PREDEFINED
       predefined:
       - 'True'
@@ -285,14 +285,14 @@ script:
       defaultValue: 'False'
       required: false
     - name: notification_emails
-      description: "A comma-separated list of the email addresses that receive the result of the Flow.\n\nNote: This argument is only used when the 'nodes' argument is not provided."
+      description: "A comma-separated list of the email addresses that receive the result of the Flow.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument."
       isArray: true
       required: false
     - name: email_subject
-      description: "The subject of the notification email.\n\nNote: This argument is only used when the 'nodes' argument is not provided, and it requires the 'notification_emails' argument."
+      description: "The subject of the notification email.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument, and it requires the 'notification_emails' argument."
       required: false
     - name: email_message
-      description: "The body of the notification email.\n\nNote: When this argument is not provided, the body of the email is the content that the GTI agent generates for the prompt.\n\nNote: This argument is only used when the 'nodes' argument is not provided, and it requires the 'notification_emails' argument."
+      description: "The body of the notification email.\n\nNote: If you do not provide this argument, the body of the email is the content that the GTI agent generates for the prompt.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument, and it requires the 'notification_emails' argument."
       required: false
     outputs:
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.id
@@ -314,7 +314,7 @@ script:
       description: The unique identifier of the node inside the Flow graph.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.type
-      description: 'The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.name
       description: The display name of the node.
@@ -368,7 +368,7 @@ script:
       description: The unique identifier of the group that owns the Flow.
       type: String
   - name: gti-agentic-flow-update
-    description: "Partially updates the name, the enabled state, the nodes or the connections of a GTI Agentic Flow. The 'nodes' and the 'connections' arguments replace the graph of the Flow, while the schedule, the prompt and the email arguments only change the provided fields of its existing nodes. Note: The schedule, the prompt and the email arguments retrieve the Flow first and send its complete list of nodes, hence the changes made to the Flow in the meantime are overwritten."
+    description: "Partially updates the name, the enabled state, the nodes or the connections of a GTI Agentic Flow. The 'nodes' and the 'connections' arguments replace the graph of the Flow, while the schedule, the prompt and the email arguments only change the provided fields of its existing nodes. Note: The schedule, the prompt and the email arguments retrieve the Flow first and send its complete list of nodes, so the command overwrites any changes made to the Flow in the meantime."
     execution: true
     arguments:
     - name: flow_id
@@ -385,16 +385,16 @@ script:
       - 'False'
       required: false
     - name: nodes
-      description: "The new nodes of the Flow graph as a JSON formatted list.\n\nExample: [{\"id\": \"n1\", \"type\": \"NODE_TYPE_SCHEDULE_TIME\", \"name\": \"Every morning\", \"schedule_node\": {\"cron_expression\": \"0 9 * * *\", \"timezone\": \"UTC\"}}, {\"id\": \"n2\", \"type\": \"NODE_TYPE_RUN_PROMPT\", \"name\": \"Summarise new detections\", \"run_prompt_node\": {\"prompt\": \"Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.\", \"reuse_session\": false}}, {\"id\": \"n3\", \"type\": \"NODE_TYPE_SEND_EMAIL\", \"name\": \"Email the SOC\", \"send_email_node\": {\"notification_emails\": [\"soc@example.com\"], \"email_subject\": \"Daily malicious-URL digest\", \"message\": \"See attached summary.\"}}].\n\nNote: The provided list replaces the existing nodes of the Flow, hence it requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.\n\nNote: When this argument is provided without the 'connections' argument, the existing connections of the Flow are kept, hence they are required to refer to the provided nodes.\n\nNote: When this argument is provided, the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments are ignored.\n\nFor more information about the node types and their fields, see https://gtidocs.virustotal.com/reference/update-flow."
+      description: "The new nodes of the Flow graph as a JSON-formatted list.\n\nExample: [{\"id\": \"n1\", \"type\": \"NODE_TYPE_SCHEDULE_TIME\", \"name\": \"Every morning\", \"schedule_node\": {\"cron_expression\": \"0 9 * * *\", \"timezone\": \"UTC\"}}, {\"id\": \"n2\", \"type\": \"NODE_TYPE_RUN_PROMPT\", \"name\": \"Summarise new detections\", \"run_prompt_node\": {\"prompt\": \"Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.\", \"reuse_session\": false}}, {\"id\": \"n3\", \"type\": \"NODE_TYPE_SEND_EMAIL\", \"name\": \"Email the SOC\", \"send_email_node\": {\"notification_emails\": [\"soc@example.com\"], \"email_subject\": \"Daily malicious-URL digest\", \"message\": \"See attached summary.\"}}].\n\nNote: The provided list replaces the existing nodes of the Flow, so it requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.\n\nNote: If you provide this argument without the 'connections' argument, the command keeps the existing connections of the Flow, so they are required to refer to the provided nodes.\n\nNote: If you provide this argument, the command ignores the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments.\n\nFor more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/update-flow>."
       required: false
     - name: connections
-      description: "The new connections between the Flow nodes as a JSON formatted list.\n\nExample: [{\"source_node_id\": \"n1\", \"target_node_id\": \"n2\", \"source_handle\": \"\"}, {\"source_node_id\": \"n2\", \"target_node_id\": \"n3\", \"source_handle\": \"\"}].\n\nNote: The provided list replaces the existing connections of the Flow. Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument when it is provided, or to an existing node of the Flow otherwise.\n\nNote: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.\n\nFor more information about the connection fields, see https://gtidocs.virustotal.com/reference/update-flow."
+      description: "The new connections between the Flow nodes as a JSON-formatted list.\n\nExample: [{\"source_node_id\": \"n1\", \"target_node_id\": \"n2\", \"source_handle\": \"\"}, {\"source_node_id\": \"n2\", \"target_node_id\": \"n3\", \"source_handle\": \"\"}].\n\nNote: The provided list replaces the existing connections of the Flow. Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument when it is provided, or to an existing node of the Flow otherwise.\n\nNote: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.\n\nFor more information about the connection fields, see <https://gtidocs.virustotal.com/reference/update-flow>."
       required: false
     - name: schedule_time
-      description: "The new date or time at which the Flow runs, which builds the cron expression of the schedule node along with the 'schedule_frequency' argument.\n\nFormat: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.\n\nExample: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.\n\nNote: The value is converted into UTC, a value without a timezone is considered to be in UTC, and the seconds are ignored.\n\nNote: A time without a date is considered to be of today, hence the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.\n\nNote: This argument requires the 'schedule_frequency' argument, as the cron expression is built from both of them.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only the cron expression of its existing schedule node is changed, along with its timezone, which is set to UTC."
+      description: "The new date or time at which the Flow runs. The command builds the cron expression of the schedule node from this argument and the 'schedule_frequency' argument.\n\nFormat: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.\n\nExample: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.\n\nNote: The command converts the value into UTC, treats a value without a timezone as UTC, and ignores the seconds.\n\nNote: The command treats a time without a date as today, so the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.\n\nNote: This argument requires the 'schedule_frequency' argument, because the command builds the cron expression from both of them.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only the cron expression of its existing schedule node, along with its timezone, which the command sets to UTC."
       required: false
     - name: schedule_frequency
-      description: "How often the Flow runs at the 'schedule_time' argument. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.\n\nNote: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.\n\nNote: This argument requires the 'schedule_time' argument, as the cron expression is built from both of them."
+      description: "The frequency at which the Flow runs at the time that the 'schedule_time' argument sets. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.\n\nNote: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.\n\nNote: This argument requires the 'schedule_time' argument, because the command builds the cron expression from both of them."
       auto: PREDEFINED
       predefined:
       - Daily
@@ -404,24 +404,24 @@ script:
       - Monthly
       required: false
     - name: prompt
-      description: "The new prompt that the Flow sends to the Google Threat Intelligence agent.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing prompt node is changed."
+      description: "The new prompt that the Flow sends to the Google Threat Intelligence agent.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing prompt node."
       required: false
     - name: reuse_session
-      description: "Whether the prompt node reuses the existing agentic session instead of creating a new one.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing prompt node is changed."
+      description: "Whether the prompt node reuses the existing agentic session instead of creating a new one.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing prompt node."
       auto: PREDEFINED
       predefined:
       - 'True'
       - 'False'
       required: false
     - name: notification_emails
-      description: "A comma-separated list of the email addresses that receive the result of the Flow.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, a new one is added after the prompt node."
+      description: "A comma-separated list of the email addresses that receive the result of the Flow.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. If the Flow has no email node, the command adds a new one after the prompt node."
       isArray: true
       required: false
     - name: email_subject
-      description: "The new subject of the notification email.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, the 'notification_emails' argument is required."
+      description: "The new subject of the notification email.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. When the Flow has no email node, the 'notification_emails' argument is required."
       required: false
     - name: email_message
-      description: "The new body of the notification email.\n\nNote: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, the 'notification_emails' argument is required."
+      description: "The new body of the notification email.\n\nNote: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. When the Flow has no email node, the 'notification_emails' argument is required."
       required: false
     outputs:
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.id
@@ -443,7 +443,7 @@ script:
       description: The unique identifier of the node inside the Flow graph.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.type
-      description: 'The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.Flow.nodes.name
       description: The display name of the node.
@@ -521,7 +521,7 @@ script:
       description: The unique identifier of the Flow that the execution belongs to.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.status
-      description: 'The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED.'
+      description: 'The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds
       description: The total duration of the Flow Execution, in seconds.
@@ -536,7 +536,7 @@ script:
       description: The type of the Flow node that the step executed.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.status
-      description: 'The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED.'
+      description: 'The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.started_at
       description: The date and time (UTC) when the step started.
@@ -590,19 +590,19 @@ script:
       description: The unique identifier of the Flow whose related objects were retrieved.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.type
-      description: 'The type of the related objects that were retrieved. Possible values are: flow_execution, group.'
+      description: 'The type of the related objects that were retrieved. Possible values are flow_execution or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.id
       description: The unique identifier of the related object.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.type
-      description: 'The type of the related object. Possible values are: flow_execution, group.'
+      description: 'The type of the related object. Possible values are flow_execution or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.links.self
       description: The link of the related object on the Google Threat Intelligence platform.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.status
-      description: 'The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED.'
+      description: 'The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.flow_id
       description: The unique identifier of the Flow that the execution belongs to.
@@ -617,16 +617,16 @@ script:
       description: The unique identifier of the Flow node that the step executed.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.node_type
-      description: 'The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.status
-      description: 'The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED.'
+      description: 'The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.input_json
-      description: The input of the step, as a JSON formatted string.
+      description: The input of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.output_json
-      description: The output of the step, as a JSON formatted string.
+      description: The output of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.enqueued_at
       description: The date and time (UTC) when the step was enqueued.
@@ -740,10 +740,10 @@ script:
       description: The role of the user of the configured API key in the group.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.next_cursor
-      description: The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results.
+      description: The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.total_count
-      description: The total number of the records that match the given argument(s).
+      description: The total number of records that match the given arguments.
       type: Number
   - name: gti-agentic-flow-object-descriptor-list
     description: Retrieves the descriptors, which contain the type and the ID only, of the objects that are related to a GTI Agentic Flow.
@@ -770,28 +770,28 @@ script:
       description: The unique identifier of the Flow whose related object descriptors were retrieved.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.type
-      description: 'The type of the related objects whose descriptors were retrieved. Possible values are: flow_execution, group.'
+      description: 'The type of the related objects whose descriptors were retrieved. Possible values are flow_execution or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.data.type
-      description: 'The type of the related object. Possible values are: flow_execution, group.'
+      description: 'The type of the related object. Possible values are flow_execution or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.data.id
       description: The unique identifier of the related object.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.next_cursor
-      description: The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results.
+      description: The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.total_count
-      description: The total number of the records that match the given argument(s).
+      description: The total number of records that match the given arguments.
       type: Number
   - name: gti-agentic-flow-execution-list
     description: Retrieves a list of the GTI Agentic Flow Executions that are owned by the configured API key, based on the provided filter arguments.
     arguments:
     - name: flow_id
-      description: "Filter the Flow Executions by the ID of the Flow they belong to.\n\nNote: Use the 'gti-agentic-flow-list' command to retrieve the Flow ID."
+      description: "The ID of the Flow that the returned Flow Executions belong to.\n\nNote: Use the 'gti-agentic-flow-list' command to retrieve the Flow ID."
       required: false
     - name: status
-      description: Filter the Flow Executions by the status of the execution.
+      description: The status of the Flow Executions to return.
       auto: PREDEFINED
       predefined:
       - Running
@@ -800,7 +800,7 @@ script:
       - Cancelled
       required: false
     - name: filter
-      description: "Filter the Flow Executions by the provided search modifier expression, for example 'status:completed duration:10+'.\n\nNote: When this argument is provided along with the 'flow_id' or the 'status' argument, the expression is wrapped in parentheses and combined with them using an AND operator. Hence, a 'flow_id' or a 'status' modifier in the expression that conflicts with the argument returns no results."
+      description: "The search modifier expression to filter the Flow Executions by, for example 'status:completed duration:10+'.\n\nNote: If you provide this argument along with the 'flow_id' or the 'status' argument, the command wraps the expression in parentheses and combines it with them using an AND operator. Therefore, a 'flow_id' or a 'status' modifier in the expression that conflicts with the argument returns no results."
       required: false
     - name: sort_field
       description: The field to sort the Flow Executions by.
@@ -839,7 +839,7 @@ script:
       description: The unique identifier of the Flow that the execution belongs to.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.status
-      description: 'The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED.'
+      description: 'The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds
       description: The total duration of the Flow Execution, in seconds.
@@ -854,16 +854,16 @@ script:
       description: The unique identifier of the Flow node that the step executed.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type
-      description: 'The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.status
-      description: 'The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED.'
+      description: 'The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json
-      description: The input of the step, as a JSON formatted string.
+      description: The input of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json
-      description: The output of the step, as a JSON formatted string.
+      description: The output of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at
       description: The date and time (UTC) when the step was enqueued.
@@ -896,10 +896,10 @@ script:
       description: The date and time (UTC) when the Flow Execution was last modified.
       type: Date
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.next_cursor
-      description: The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results.
+      description: The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.total_count
-      description: The total number of the records that match the given argument(s).
+      description: The total number of records that match the given arguments.
       type: Number
   - name: gti-agentic-flow-execution-get
     description: Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
@@ -921,7 +921,7 @@ script:
       description: The unique identifier of the Flow that the execution belongs to.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.status
-      description: 'The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED.'
+      description: 'The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds
       description: The total duration of the Flow Execution, in seconds.
@@ -936,16 +936,16 @@ script:
       description: The unique identifier of the Flow node that the step executed.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type
-      description: 'The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.status
-      description: 'The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED.'
+      description: 'The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json
-      description: The input of the step, as a JSON formatted string.
+      description: The input of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json
-      description: The output of the step, as a JSON formatted string.
+      description: The output of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at
       description: The date and time (UTC) when the step was enqueued.
@@ -997,7 +997,7 @@ script:
       description: The unique identifier of the Flow Execution whose related object was retrieved.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.relationship
-      description: 'The name of the relationship that was retrieved. Possible values are: flow, flow_snapshot, owner, group.'
+      description: 'The name of the relationship that was retrieved. Possible values are flow, flow_snapshot, owner, or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.type
       description: 'The type of the related object that was retrieved, for example flow or group.'
@@ -1024,7 +1024,7 @@ script:
       description: The unique identifier of the node inside the Flow graph.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.type
-      description: 'The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.name
       description: The display name of the node.
@@ -1220,7 +1220,7 @@ script:
       description: The unique identifier of the Flow Execution whose related object descriptors were retrieved.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.relationship
-      description: 'The name of the relationship that was retrieved. Possible values are: flow, flow_snapshot, owner, group.'
+      description: 'The name of the relationship that was retrieved. Possible values are flow, flow_snapshot, owner, or group.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.type
       description: 'The type of the related objects whose descriptors were retrieved, for example flow, user or group.'
@@ -1258,7 +1258,7 @@ script:
       description: The unique identifier of the Flow that the execution belongs to.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.status
-      description: 'The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED.'
+      description: 'The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds
       description: The total duration of the Flow Execution, in seconds.
@@ -1273,16 +1273,16 @@ script:
       description: The unique identifier of the Flow node that the step executed.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type
-      description: 'The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL.'
+      description: 'The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.status
-      description: 'The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED.'
+      description: 'The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED.'
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json
-      description: The input of the step, as a JSON formatted string.
+      description: The input of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json
-      description: The output of the step, as a JSON formatted string.
+      description: The output of the step, as a JSON-formatted string.
       type: String
     - contextPath: GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at
       description: The date and time (UTC) when the step was enqueued.
@@ -1315,7 +1315,7 @@ script:
       description: The date and time (UTC) when the Flow Execution was last modified.
       type: Date
   - name: gti-agentic-session-list
-    description: Retrieves a list of the GTI Agentic Sessions of the user that owns the configured API key, with cursor based pagination.
+    description: Retrieves a list of the GTI Agentic Sessions of the user that owns the configured API key, with cursor-based pagination.
     arguments:
     - name: limit
       description: The maximum number of agentic sessions to return in a single command run. The maximum allowed value is 50.
@@ -1338,10 +1338,10 @@ script:
       description: The date and time (UTC) when the agentic session was last modified.
       type: Date
     - contextPath: GoogleThreatIntelligenceAgentic.PageToken.Session.next_cursor
-      description: The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results.
+      description: The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results.
       type: String
   - name: gti-agentic-session-create
-    description: "Creates a new GTI Agentic Session by sending the first message to the Google Threat Intelligence agent, and returns the answer of the agent synchronously.\n\nNote: The agent can take several minutes to answer, hence the timeout of the command is set to 10 minutes. When the agent takes longer than 10 minutes to answer, the command returns a timeout error."
+    description: "Creates a new GTI Agentic Session by sending the first message to the Google Threat Intelligence agent, and returns the answer of the agent synchronously.\n\nNote: The agent can take several minutes to answer, so the command sets its timeout to 10 minutes. If the agent takes longer than 10 minutes to answer, the command returns a timeout error."
     timeout: 600
     arguments:
     - name: message
@@ -1438,7 +1438,7 @@ script:
       description: The text content of the agent response widget.
       type: String
   - name: gti-agentic-session-message-post
-    description: "Continues the conversation with the Google Threat Intelligence agent in an existing GTI Agentic Session, and returns the updated state of the session synchronously.\n\nNote: The agent can take several minutes to answer, hence the timeout of the command is set to 10 minutes. When the agent takes longer than 10 minutes to answer, the command returns a timeout error."
+    description: "Continues the conversation with the Google Threat Intelligence agent in an existing GTI Agentic Session, and returns the updated state of the session synchronously.\n\nNote: The agent can take several minutes to answer, so the command sets its timeout to 10 minutes. If the agent takes longer than 10 minutes to answer, the command returns a timeout error."
     timeout: 600
     arguments:
     - name: session_id
@@ -1552,7 +1552,7 @@ script:
       description: "The ID of the agentic session.\n\nNote: Use the 'gti-agentic-session-list' command to retrieve the session ID."
       required: true
   - name: gti-agentic-session-token-get
-    description: "Retrieves a share token of a GTI Agentic Session, which allows the session to be imported by another user.\n\nNote: Anyone who has the share token can import the session along with its conversation, hence share the token only with trusted users."
+    description: "Retrieves a share token of a GTI Agentic Session, so that another user can import the session.\n\nNote: Anyone who has the share token can import the session along with its conversation. Share the token only with trusted users."
     arguments:
     - name: session_id
       description: "The ID of the agentic session.\n\nNote: Use the 'gti-agentic-session-list' command to retrieve the session ID."
@@ -1565,7 +1565,7 @@ script:
       description: The share token of the agentic session.
       type: String
   - name: gti-agentic-session-from-token-create
-    description: "Creates a new GTI Agentic Session by copying the content of the source session that is identified in the provided share token.\n\nNote: Each execution creates a new session, hence re-running the command creates a duplicate. The source session is not changed."
+    description: "Creates a new GTI Agentic Session by copying the content of the source session that the provided share token identifies.\n\nNote: Each execution creates a new session, so re-running the command creates a duplicate. The command does not change the source session."
     arguments:
     - name: token
       description: "The share token of the source agentic session.\n\nNote: Use the 'gti-agentic-session-token-get' command to retrieve the share token."

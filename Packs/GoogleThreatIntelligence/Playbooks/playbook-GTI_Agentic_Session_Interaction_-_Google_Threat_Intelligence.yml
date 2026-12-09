@@ -1,7 +1,7 @@
 id: GTI Agentic Session Interaction - Google Threat Intelligence
 version: -1
 name: GTI Agentic Session Interaction - Google Threat Intelligence
-description: This playbook interacts with the Google Threat Intelligence agent through a GTI Agentic Session. It asks the analyst for the message when it is not provided, posts the message to the provided session, or asks the analyst whether to continue an existing session or to create a new one, and displays the answer of the agent. It then asks the analyst whether to send a follow-up message and, if so, asks for the next message after every answer, until the analyst declines or submits an empty message. Finally, it retrieves the complete conversation of the session and optionally shares the session. The playbook supports up to 100 follow-up messages after the first message.
+description: Interacts with the Google Threat Intelligence agent through a GTI Agentic Session. Asks the analyst for the message when it is not provided, posts the message to the provided session, or asks the analyst whether to continue an existing session or to create a new one, and displays the answer of the agent. Then asks the analyst whether to send a follow-up message and, if so, asks for the next message after every answer, until the analyst declines or submits an empty message. Finally, retrieves the complete conversation of the session and optionally shares the session. Supports up to 100 follow-up messages after the first message.
 starttaskid: "0"
 tasks:
   "0":
@@ -636,7 +636,7 @@ tasks:
       id: 29adde3e-a082-430e-8c3f-b38e0f6b654b
       version: -1
       name: Share the session
-      description: Retrieves a share token of the GTI Agentic Session and displays it in the War Room. The share token is also stored in the incident context, hence it is visible to everyone with access to the incident.
+      description: Retrieves a share token of the GTI Agentic Session and displays it in the War Room. The playbook also stores the share token in the incident context, so it is visible to everyone with access to the incident.
       script: '|||gti-agentic-session-token-get'
       type: regular
       iscommand: true
@@ -926,7 +926,7 @@ tasks:
       id: 14f3452f-625c-403a-83ab-805e15507980
       version: -1
       name: Store the selected Session ID
-      description: Stores the ID of the GTI Agentic Session that the analyst selected, or the ID that the analyst provided when no session is selected.
+      description: Stores the ID of the GTI Agentic Session that the analyst selected, or the ID that the analyst provided when the analyst did not select a session.
       scriptName: Set
       type: regular
       iscommand: false
@@ -1192,7 +1192,7 @@ tasks:
       id: e9ad3387-9fac-4777-857b-4d489acb0d70
       version: -1
       name: Validate the Session ID
-      description: Retrieves the GTI Agentic Session that the analyst selected or provided, to verify that it exists before the message is sent to it.
+      description: Retrieves the GTI Agentic Session that the analyst selected or provided, to verify that it exists before the playbook sends the message to it.
       script: '|||gti-agentic-session-get'
       type: regular
       iscommand: true
@@ -1253,7 +1253,7 @@ inputs:
   description: |-
     The ID of an existing GTI Agentic Session to continue.
 
-    Note: When it is not provided, the playbook asks the analyst whether to select an existing session from up to 50 sessions, or to create a new agentic session.
+    Note: If you do not provide this input, the playbook asks the analyst whether to select an existing session from up to 50 sessions, or to create a new agentic session.
   playbookInputQuery:
 - key: Message
   value: {}
@@ -1261,7 +1261,7 @@ inputs:
   description: |-
     The message to send to the Google Threat Intelligence agent.
 
-    Note: When it is not provided, the playbook asks the analyst for the message.
+    Note: If you do not provide this input, the playbook asks the analyst for the message.
   playbookInputQuery:
 - key: EntryID
   value: {}
@@ -1269,7 +1269,7 @@ inputs:
   description: |-
     A comma-separated list of the War Room entry IDs of the files to attach to the message as artifacts.
 
-    Note: When the message is not provided, the playbook also asks the analyst for the entry IDs, which are used only when this input is not provided.
+    Note: If you do not provide the Message input, the playbook also asks the analyst for the entry IDs. The playbook uses the entry IDs from the analyst only if you do not provide this input.
   playbookInputQuery:
 outputs:
 - contextPath: GoogleThreatIntelligenceAgentic.Session
@@ -1279,7 +1279,7 @@ outputs:
   description: |-
     The share token of the GTI Agentic Session, when the analyst chooses to share the session.
 
-    Note: The share token is displayed in the War Room and stored in the incident context, hence it is visible to everyone with access to the incident. Anyone who has the share token can import the session along with its conversation.
+    Note: The playbook displays the share token in the War Room and stores it in the incident context, so it is visible to everyone with access to the incident. Anyone who has the share token can import the session along with its conversation.
   type: unknown
 tests:
 - No tests (auto formatted)

@@ -1,6 +1,6 @@
 # Google Threat Intelligence - Agentic
 
-This integration allows the security teams to automate and interact with the Google Threat Intelligence Agentic capabilities from Cortex XSOAR. It provides the ability to manage the GTI Agentic Flows and their executions, and to run investigations through the GTI Agentic Sessions.
+This integration allows the security teams to automate and interact with the Google Threat Intelligence Agentic capabilities from Cortex. It provides the ability to manage the GTI Agentic Flows and their executions, and to run investigations through the GTI Agentic Sessions.
 
 This integration was integrated and tested with the Google Threat Intelligence Agentic API.
 
@@ -18,10 +18,10 @@ Your API key carries all your privileges, so keep it secure and don't share it w
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| API Key | Provide the API key of the Google Threat Intelligence platform for the authentication. Leave the username field empty and fill in the API key in the password field. | True |
-| Group ID | Specify the ID of the group to which the API quota of the requests should be charged. If not provided, the quota is charged to the user that owns the API key. | False |
-| Trust any certificate (not secure) | | False |
-| Use system proxy settings | | False |
+| API Key | The API key of the Google Threat Intelligence platform to use for authentication. Leave the username field empty and fill in the API key in the password field. | True |
+| Group ID | The ID of the group to which the API quota of the requests is charged. If not provided, the quota is charged to the user that owns the API key. | False |
+| Trust any certificate (not secure) |  | False |
+| Use system proxy settings |  | False |
 
 ### Testing the connection
 
@@ -49,7 +49,7 @@ Retrieves a list of the GTI Agentic Flows that are accessible to the configured 
 | --- | --- | --- |
 | name | The name of the Flow. The value supports a partial match. | Optional |
 | enabled | Whether the Flow is enabled. Possible values are: True, False. | Optional |
-| filter | The filter search modifier expression.<br/><br/>Example: 'enabled:true name:digest'.<br/><br/>Note: The 'name' and the 'enabled' arguments are combined with an OR operator, and this argument is combined with that group using an AND operator. | Optional |
+| filter | The filter search modifier expression.<br/><br/>Example: 'enabled:true name:digest'.<br/><br/>Note: The command combines the 'name' and the 'enabled' arguments using an OR operator, and combines this argument with that group using an AND operator. | Optional |
 | sort_field | The sort field. Possible values are: Name, Creation Date, Last Modification Date, Last Run At. Default is Last Run At. | Optional |
 | sort_order | The sort order. Possible values are: Asc, Desc. Default is Desc. | Optional |
 | limit | The maximum number of Flows to return in a single command run. The maximum allowed value is 40. Default is 10. | Optional |
@@ -65,7 +65,7 @@ Retrieves a list of the GTI Agentic Flows that are accessible to the configured 
 | GoogleThreatIntelligenceAgentic.Flow.enabled | Boolean | Whether the Flow is enabled and eligible to be triggered by its schedule. |
 | GoogleThreatIntelligenceAgentic.Flow.private | Boolean | Whether the Flow is private to the user that owns it. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.id | String | The unique identifier of the node inside the Flow graph. |
-| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.name | String | The display name of the node. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.cron_expression | String | The cron expression that defines when the Flow is triggered. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.timezone | String | The timezone in which the cron expression is evaluated. |
@@ -83,8 +83,8 @@ Retrieves a list of the GTI Agentic Flows that are accessible to the configured 
 | GoogleThreatIntelligenceAgentic.Flow.links.self | String | The link of the Flow object on the Google Threat Intelligence platform. |
 | GoogleThreatIntelligenceAgentic.Flow.relationships.group.data.type | String | The type of the group object that is related to the Flow. |
 | GoogleThreatIntelligenceAgentic.Flow.relationships.group.data.id | String | The unique identifier of the group that owns the Flow. |
-| GoogleThreatIntelligenceAgentic.PageToken.Flow.next_cursor | String | The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results. |
-| GoogleThreatIntelligenceAgentic.PageToken.Flow.total_count | Number | The total number of the records that match the given argument\(s\). |
+| GoogleThreatIntelligenceAgentic.PageToken.Flow.next_cursor | String | The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results. |
+| GoogleThreatIntelligenceAgentic.PageToken.Flow.total_count | Number | The total number of records that match the given arguments. |
 
 #### Command example
 
@@ -216,7 +216,7 @@ Retrieves the details of a specific GTI Agentic Flow by its ID.
 | GoogleThreatIntelligenceAgentic.Flow.enabled | Boolean | Whether the Flow is enabled and eligible to be triggered by its schedule. |
 | GoogleThreatIntelligenceAgentic.Flow.private | Boolean | Whether the Flow is private to the user that owns it. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.id | String | The unique identifier of the node inside the Flow graph. |
-| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.name | String | The display name of the node. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.cron_expression | String | The cron expression that defines when the Flow is triggered. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.timezone | String | The timezone in which the cron expression is evaluated. |
@@ -351,15 +351,15 @@ Creates a new GTI Agentic Flow with the provided node and connection graph.
 | --- | --- | --- |
 | name | The name of the Flow to create. | Required |
 | enabled | Whether the Flow should be enabled on creation. Possible values are: True, False. Default is True. | Optional |
-| nodes | The nodes of the Flow graph as a JSON formatted list.<br/><br/>Example: [{"id": "n1", "type": "NODE_TYPE_SCHEDULE_TIME", "name": "Every morning", "schedule_node": {"cron_expression": "0 9 \* \* \*", "timezone": "UTC"}}, {"id": "n2", "type": "NODE_TYPE_RUN_PROMPT", "name": "Summarise new detections", "run_prompt_node": {"prompt": "Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.", "reuse_session": false}}, {"id": "n3", "type": "NODE_TYPE_SEND_EMAIL", "name": "Email the SOC", "send_email_node": {"notification_emails": ["soc@example.com"], "email_subject": "Daily malicious-URL digest", "message": "See attached summary."}}].<br/><br/>Note: The graph requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.<br/><br/>Note: When this argument is provided, the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments are ignored.<br/><br/>For more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/create-flow>. | Optional |
-| connections | The connections between the Flow nodes as a JSON formatted list.<br/><br/>Example: [{"source_node_id": "n1", "target_node_id": "n2", "source_handle": ""}, {"source_node_id": "n2", "target_node_id": "n3", "source_handle": ""}].<br/><br/>Note: Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument.<br/><br/>Note: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.<br/><br/>Note: This argument is required when the 'nodes' argument is provided, and it is ignored otherwise.<br/><br/>For more information about the connection fields, see <https://gtidocs.virustotal.com/reference/create-flow>. | Optional |
-| schedule_time | The date or the time at which the Flow runs, which builds the cron expression of the schedule node along with the 'schedule_frequency' argument.<br/><br/>Format: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.<br/><br/>Example: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.<br/><br/>Note: The value is converted into UTC, a value without a timezone is considered to be in UTC, and the seconds are ignored.<br/><br/>Note: A time without a date is considered to be of today, hence the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.<br/><br/>Note: This argument is required when the 'nodes' argument is not provided, and it is ignored otherwise. | Optional |
-| schedule_frequency | How often the Flow runs at the 'schedule_time' argument. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.<br/><br/>Note: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.<br/><br/>Note: This argument is only used along with the 'schedule_time' argument. Possible values are: Daily, Weekdays, Weekends, Weekly, Monthly. Default is Daily. | Optional |
-| prompt | The prompt that the Flow sends to the Google Threat Intelligence agent.<br/><br/>Note: This argument is required when the 'nodes' argument is not provided, and it is ignored otherwise. | Optional |
-| reuse_session | Whether the prompt node reuses the existing agentic session instead of creating a new one.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. Possible values are: True, False. Default is False. | Optional |
-| notification_emails | A comma-separated list of the email addresses that receive the result of the Flow.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. | Optional |
-| email_subject | The subject of the notification email.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided, and it requires the 'notification_emails' argument. | Optional |
-| email_message | The body of the notification email.<br/><br/>Note: When this argument is not provided, the body of the email is the content that the GTI agent generates for the prompt.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided, and it requires the 'notification_emails' argument. | Optional |
+| nodes | The nodes of the Flow graph as a JSON-formatted list.<br/><br/>Example: [{"id": "n1", "type": "NODE_TYPE_SCHEDULE_TIME", "name": "Every morning", "schedule_node": {"cron_expression": "0 9 ** *", "timezone": "UTC"}}, {"id": "n2", "type": "NODE_TYPE_RUN_PROMPT", "name": "Summarise new detections", "run_prompt_node": {"prompt": "Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.", "reuse_session": false}}, {"id": "n3", "type": "NODE_TYPE_SEND_EMAIL", "name": "Email the SOC", "send_email_node": {"notification_emails": ["soc@example.com"], "email_subject": "Daily malicious-URL digest", "message": "See attached summary."}}].<br/><br/>Note: The graph requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.<br/><br/>Note: If you provide this argument, the command ignores the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments.<br/><br/>For more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/create-flow>. | Optional |
+| connections | The connections between the Flow nodes as a JSON-formatted list.<br/><br/>Example: [{"source_node_id": "n1", "target_node_id": "n2", "source_handle": ""}, {"source_node_id": "n2", "target_node_id": "n3", "source_handle": ""}].<br/><br/>Note: Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument.<br/><br/>Note: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.<br/><br/>Note: This argument is required if you provide the 'nodes' argument. Otherwise, the command ignores it.<br/><br/>For more information about the connection fields, see <https://gtidocs.virustotal.com/reference/create-flow>. | Optional |
+| schedule_time | The date or the time at which the Flow runs. The command builds the cron expression of the schedule node from this argument and the 'schedule_frequency' argument.<br/><br/>Format: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.<br/><br/>Example: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.<br/><br/>Note: The command converts the value into UTC, treats a value without a timezone as UTC, and ignores the seconds.<br/><br/>Note: The command treats a time without a date as today, so the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.<br/><br/>Note: This argument is required if you do not provide the 'nodes' argument. Otherwise, the command ignores it. | Optional |
+| schedule_frequency | The frequency at which the Flow runs at the time that the 'schedule_time' argument sets. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.<br/><br/>Note: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.<br/><br/>Note: The command uses this argument only along with the 'schedule_time' argument. Possible values are: Daily, Weekdays, Weekends, Weekly, Monthly. Default is Daily. | Optional |
+| prompt | The prompt that the Flow sends to the Google Threat Intelligence agent.<br/><br/>Note: This argument is required if you do not provide the 'nodes' argument. Otherwise, the command ignores it. | Optional |
+| reuse_session | Whether the prompt node reuses the existing agentic session instead of creating a new one.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. Possible values are: True, False. Default is False. | Optional |
+| notification_emails | A comma-separated list of the email addresses that receive the result of the Flow.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. | Optional |
+| email_subject | The subject of the notification email.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument, and it requires the 'notification_emails' argument. | Optional |
+| email_message | The body of the notification email.<br/><br/>Note: If you do not provide this argument, the body of the email is the content that the GTI agent generates for the prompt.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument, and it requires the 'notification_emails' argument. | Optional |
 
 #### Context Output
 
@@ -371,7 +371,7 @@ Creates a new GTI Agentic Flow with the provided node and connection graph.
 | GoogleThreatIntelligenceAgentic.Flow.enabled | Boolean | Whether the Flow is enabled and eligible to be triggered by its schedule. |
 | GoogleThreatIntelligenceAgentic.Flow.private | Boolean | Whether the Flow is private to the user that owns it. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.id | String | The unique identifier of the node inside the Flow graph. |
-| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.name | String | The display name of the node. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.cron_expression | String | The cron expression that defines when the Flow is triggered. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.timezone | String | The timezone in which the cron expression is evaluated. |
@@ -483,7 +483,7 @@ Creates a new GTI Agentic Flow with the provided node and connection graph.
 ### gti-agentic-flow-update
 
 ***
-Partially updates the name, the enabled state, the nodes or the connections of a GTI Agentic Flow. The 'nodes' and the 'connections' arguments replace the graph of the Flow, while the schedule, the prompt and the email arguments only change the provided fields of its existing nodes. Note: The schedule, the prompt and the email arguments retrieve the Flow first and send its complete list of nodes, hence the changes made to the Flow in the meantime are overwritten.
+Partially updates the name, the enabled state, the nodes or the connections of a GTI Agentic Flow. The 'nodes' and the 'connections' arguments replace the graph of the Flow, while the schedule, the prompt and the email arguments only change the provided fields of its existing nodes. Note: The schedule, the prompt and the email arguments retrieve the Flow first and send its complete list of nodes, so the command overwrites any changes made to the Flow in the meantime.
 
 #### Base Command
 
@@ -496,15 +496,15 @@ Partially updates the name, the enabled state, the nodes or the connections of a
 | flow_id | The ID of the Flow.<br/><br/>Note: Use the 'gti-agentic-flow-list' command to retrieve the Flow ID. | Required |
 | name | The new name of the Flow. | Optional |
 | enabled | Whether the Flow should be enabled. Possible values are: True, False. | Optional |
-| nodes | The new nodes of the Flow graph as a JSON formatted list.<br/><br/>Example: [{"id": "n1", "type": "NODE_TYPE_SCHEDULE_TIME", "name": "Every morning", "schedule_node": {"cron_expression": "0 9 \* \* \*", "timezone": "UTC"}}, {"id": "n2", "type": "NODE_TYPE_RUN_PROMPT", "name": "Summarise new detections", "run_prompt_node": {"prompt": "Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.", "reuse_session": false}}, {"id": "n3", "type": "NODE_TYPE_SEND_EMAIL", "name": "Email the SOC", "send_email_node": {"notification_emails": ["soc@example.com"], "email_subject": "Daily malicious-URL digest", "message": "See attached summary."}}].<br/><br/>Note: The provided list replaces the existing nodes of the Flow, hence it requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.<br/><br/>Note: When this argument is provided without the 'connections' argument, the existing connections of the Flow are kept, hence they are required to refer to the provided nodes.<br/><br/>Note: When this argument is provided, the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments are ignored.<br/><br/>For more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/update-flow>. | Optional |
-| connections | The new connections between the Flow nodes as a JSON formatted list.<br/><br/>Example: [{"source_node_id": "n1", "target_node_id": "n2", "source_handle": ""}, {"source_node_id": "n2", "target_node_id": "n3", "source_handle": ""}].<br/><br/>Note: The provided list replaces the existing connections of the Flow. Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument when it is provided, or to an existing node of the Flow otherwise.<br/><br/>Note: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.<br/><br/>For more information about the connection fields, see <https://gtidocs.virustotal.com/reference/update-flow>. | Optional |
-| schedule_time | The new date or time at which the Flow runs, which builds the cron expression of the schedule node along with the 'schedule_frequency' argument.<br/><br/>Format: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.<br/><br/>Example: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.<br/><br/>Note: The value is converted into UTC, a value without a timezone is considered to be in UTC, and the seconds are ignored.<br/><br/>Note: A time without a date is considered to be of today, hence the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.<br/><br/>Note: This argument requires the 'schedule_frequency' argument, as the cron expression is built from both of them.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only the cron expression of its existing schedule node is changed, along with its timezone, which is set to UTC. | Optional |
-| schedule_frequency | How often the Flow runs at the 'schedule_time' argument. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.<br/><br/>Note: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.<br/><br/>Note: This argument requires the 'schedule_time' argument, as the cron expression is built from both of them. Possible values are: Daily, Weekdays, Weekends, Weekly, Monthly. | Optional |
-| prompt | The new prompt that the Flow sends to the Google Threat Intelligence agent.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing prompt node is changed. | Optional |
-| reuse_session | Whether the prompt node reuses the existing agentic session instead of creating a new one.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing prompt node is changed. Possible values are: True, False. | Optional |
-| notification_emails | A comma-separated list of the email addresses that receive the result of the Flow.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, a new one is added after the prompt node. | Optional |
-| email_subject | The new subject of the notification email.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, the 'notification_emails' argument is required. | Optional |
-| email_message | The new body of the notification email.<br/><br/>Note: This argument is only used when the 'nodes' argument is not provided. The Flow is retrieved first, and only this field of its existing email node is changed. When the Flow has no email node, the 'notification_emails' argument is required. | Optional |
+| nodes | The new nodes of the Flow graph as a JSON-formatted list.<br/><br/>Example: [{"id": "n1", "type": "NODE_TYPE_SCHEDULE_TIME", "name": "Every morning", "schedule_node": {"cron_expression": "0 9 ** *", "timezone": "UTC"}}, {"id": "n2", "type": "NODE_TYPE_RUN_PROMPT", "name": "Summarise new detections", "run_prompt_node": {"prompt": "Summarise URLs first seen in the last 24h that are flagged malicious by 5+ engines.", "reuse_session": false}}, {"id": "n3", "type": "NODE_TYPE_SEND_EMAIL", "name": "Email the SOC", "send_email_node": {"notification_emails": ["soc@example.com"], "email_subject": "Daily malicious-URL digest", "message": "See attached summary."}}].<br/><br/>Note: The provided list replaces the existing nodes of the Flow, so it requires a node of the 'NODE_TYPE_SCHEDULE_TIME' type and a node of the 'NODE_TYPE_RUN_PROMPT' type, and every node requires the 'id', the 'type' and the field that its type requires, which is the 'cron_expression', the 'prompt' and the 'notification_emails' field respectively.<br/><br/>Note: If you provide this argument without the 'connections' argument, the command keeps the existing connections of the Flow, so they are required to refer to the provided nodes.<br/><br/>Note: If you provide this argument, the command ignores the 'schedule_time', the 'schedule_frequency', the 'prompt', the 'reuse_session', the 'notification_emails', the 'email_subject' and the 'email_message' arguments.<br/><br/>For more information about the node types and their fields, see <https://gtidocs.virustotal.com/reference/update-flow>. | Optional |
+| connections | The new connections between the Flow nodes as a JSON-formatted list.<br/><br/>Example: [{"source_node_id": "n1", "target_node_id": "n2", "source_handle": ""}, {"source_node_id": "n2", "target_node_id": "n3", "source_handle": ""}].<br/><br/>Note: The provided list replaces the existing connections of the Flow. Every connection requires the 'source_node_id' and the 'target_node_id' fields, and both of them are required to refer to a node of the 'nodes' argument when it is provided, or to an existing node of the Flow otherwise.<br/><br/>Note: The connections are required to connect the node of the 'NODE_TYPE_SCHEDULE_TIME' type to a node of the 'NODE_TYPE_RUN_PROMPT' type, directly or through other nodes.<br/><br/>For more information about the connection fields, see <https://gtidocs.virustotal.com/reference/update-flow>. | Optional |
+| schedule_time | The new date or time at which the Flow runs. The command builds the cron expression of the schedule node from this argument and the 'schedule_frequency' argument.<br/><br/>Format: An ISO 8601 date and time (YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM), a date and time (YYYY-MM-DD HH:MM), a time (HH:MM or H:MMam/pm), a relative time (tomorrow 9am) or an epoch timestamp in seconds.<br/><br/>Example: '2026-09-25T09:00:00Z', '2026-09-25T14:30:00+05:30', '2026-09-25 09:00', '09:00', '9:30pm', 'tomorrow 9am', '1789026769'.<br/><br/>Note: The command converts the value into UTC, treats a value without a timezone as UTC, and ignores the seconds.<br/><br/>Note: The command treats a time without a date as today, so the 'Weekly' and the 'Monthly' frequencies run on the weekday and the day of today.<br/><br/>Note: This argument requires the 'schedule_frequency' argument, because the command builds the cron expression from both of them.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only the cron expression of its existing schedule node, along with its timezone, which the command sets to UTC. | Optional |
+| schedule_frequency | The frequency at which the Flow runs at the time that the 'schedule_time' argument sets. 'Daily' runs at its time every day, 'Weekdays' every weekday from Monday to Friday, 'Weekends' every Saturday and Sunday, 'Weekly' on its weekday every week and 'Monthly' on its day every month.<br/><br/>Note: A 'Monthly' Flow on the 29th, the 30th or the 31st day does not run in the months without that day.<br/><br/>Note: This argument requires the 'schedule_time' argument, because the command builds the cron expression from both of them. Possible values are: Daily, Weekdays, Weekends, Weekly, Monthly. | Optional |
+| prompt | The new prompt that the Flow sends to the Google Threat Intelligence agent.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing prompt node. | Optional |
+| reuse_session | Whether the prompt node reuses the existing agentic session instead of creating a new one.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing prompt node. Possible values are: True, False. | Optional |
+| notification_emails | A comma-separated list of the email addresses that receive the result of the Flow.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. If the Flow has no email node, the command adds a new one after the prompt node. | Optional |
+| email_subject | The new subject of the notification email.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. When the Flow has no email node, the 'notification_emails' argument is required. | Optional |
+| email_message | The new body of the notification email.<br/><br/>Note: The command uses this argument only if you do not provide the 'nodes' argument. The command retrieves the Flow first and changes only this field of its existing email node. When the Flow has no email node, the 'notification_emails' argument is required. | Optional |
 
 #### Context Output
 
@@ -516,7 +516,7 @@ Partially updates the name, the enabled state, the nodes or the connections of a
 | GoogleThreatIntelligenceAgentic.Flow.enabled | Boolean | Whether the Flow is enabled and eligible to be triggered by its schedule. |
 | GoogleThreatIntelligenceAgentic.Flow.private | Boolean | Whether the Flow is private to the user that owns it. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.id | String | The unique identifier of the node inside the Flow graph. |
-| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.Flow.nodes.type | String | The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.name | String | The display name of the node. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.cron_expression | String | The cron expression that defines when the Flow is triggered. |
 | GoogleThreatIntelligenceAgentic.Flow.nodes.schedule_node.timezone | String | The timezone in which the cron expression is evaluated. |
@@ -685,12 +685,12 @@ Manually triggers an immediate run of a GTI Agentic Flow, bypassing the schedule
 | GoogleThreatIntelligenceAgentic.FlowExecution.id | String | The unique identifier of the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.type | String | The type of the object. The value is always 'flow_execution'. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.flow_id | String | The unique identifier of the Flow that the execution belongs to. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds | Number | The total duration of the Flow Execution, in seconds. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.step_id | String | The unique identifier of the step inside the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_id | String | The unique identifier of the Flow node that the step executed. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.started_at | Date | The date and time \(UTC\) when the step started. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.ended_at | Date | The date and time \(UTC\) when the step ended. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.duration_seconds | Number | The duration of the step, in seconds. |
@@ -791,19 +791,19 @@ Retrieves the full objects that are related to a GTI Agentic Flow, for the suppo
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.flow_id | String | The unique identifier of the Flow whose related objects were retrieved. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.type | String | The type of the related objects that were retrieved. Possible values are: flow_execution, group. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.type | String | The type of the related objects that were retrieved. Possible values are flow_execution or group. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.id | String | The unique identifier of the related object. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.type | String | The type of the related object. Possible values are: flow_execution, group. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.type | String | The type of the related object. Possible values are flow_execution or group. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.links.self | String | The link of the related object on the Google Threat Intelligence platform. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.status | String | The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.status | String | The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.flow_id | String | The unique identifier of the Flow that the execution belongs to. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.step_id | String | The unique identifier of the step inside the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.execution_id | String | The unique identifier of the Flow Execution that the step belongs to. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.node_id | String | The unique identifier of the Flow node that the step executed. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.node_type | String | The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.status | String | The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.input_json | String | The input of the step, as a JSON formatted string. |
-| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.output_json | String | The output of the step, as a JSON formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.node_type | String | The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.status | String | The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.input_json | String | The input of the step, as a JSON-formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.output_json | String | The output of the step, as a JSON-formatted string. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.enqueued_at | Date | The date and time \(UTC\) when the step was enqueued. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.started_at | Date | The date and time \(UTC\) when the step started. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.steps.ended_at | Date | The date and time \(UTC\) when the step ended. |
@@ -841,8 +841,8 @@ Retrieves the full objects that are related to a GTI Agentic Flow, for the suppo
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.industry | String | The industry of the group. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.attributes.quotas | Unknown | The quotas of the group, along with their allowed and used values. |
 | GoogleThreatIntelligenceAgentic.FlowRelationship.data.context_attributes.role | String | The role of the user of the configured API key in the group. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.next_cursor | String | The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.total_count | Number | The total number of the records that match the given argument\(s\). |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.next_cursor | String | The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results. |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationship.total_count | Number | The total number of records that match the given arguments. |
 
 #### Command example
 
@@ -1062,11 +1062,11 @@ Retrieves the descriptors, which contain the type and the ID only, of the object
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.flow_id | String | The unique identifier of the Flow whose related object descriptors were retrieved. |
-| GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.type | String | The type of the related objects whose descriptors were retrieved. Possible values are: flow_execution, group. |
-| GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.data.type | String | The type of the related object. Possible values are: flow_execution, group. |
+| GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.type | String | The type of the related objects whose descriptors were retrieved. Possible values are flow_execution or group. |
+| GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.data.type | String | The type of the related object. Possible values are flow_execution or group. |
 | GoogleThreatIntelligenceAgentic.FlowRelationshipDescriptor.data.id | String | The unique identifier of the related object. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.next_cursor | String | The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.total_count | Number | The total number of the records that match the given argument\(s\). |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.next_cursor | String | The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results. |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowRelationshipDescriptor.total_count | Number | The total number of records that match the given arguments. |
 
 #### Command example
 
@@ -1120,9 +1120,9 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| flow_id | Filter the Flow Executions by the ID of the Flow they belong to.<br/><br/>Note: Use the 'gti-agentic-flow-list' command to retrieve the Flow ID. | Optional |
-| status | Filter the Flow Executions by the status of the execution. Possible values are: Running, Completed, Failed, Cancelled. | Optional |
-| filter | Filter the Flow Executions by the provided search modifier expression, for example 'status:completed duration:10+'.<br/><br/>Note: When this argument is provided along with the 'flow_id' or the 'status' argument, the expression is wrapped in parentheses and combined with them using an AND operator. Hence, a 'flow_id' or a 'status' modifier in the expression that conflicts with the argument returns no results. | Optional |
+| flow_id | The ID of the Flow that the returned Flow Executions belong to.<br/><br/>Note: Use the 'gti-agentic-flow-list' command to retrieve the Flow ID. | Optional |
+| status | The status of the Flow Executions to return. Possible values are: Running, Completed, Failed, Cancelled. | Optional |
+| filter | The search modifier expression to filter the Flow Executions by, for example 'status:completed duration:10+'.<br/><br/>Note: If you provide this argument along with the 'flow_id' or the 'status' argument, the command wraps the expression in parentheses and combines it with them using an AND operator. Therefore, a 'flow_id' or a 'status' modifier in the expression that conflicts with the argument returns no results. | Optional |
 | sort_field | The field to sort the Flow Executions by. Possible values are: Creation Date, Last Modification Date. Default is Creation Date. | Optional |
 | sort_order | The sort order. Possible values are: Asc, Desc. Default is Desc. | Optional |
 | limit | The maximum number of Flow Executions to return in a single command run. The maximum allowed value is 40. Default is 10. | Optional |
@@ -1136,15 +1136,15 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
 | GoogleThreatIntelligenceAgentic.FlowExecution.type | String | The type of the object. The value is always 'flow_execution'. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.links.self | String | The link of the Flow Execution object on the Google Threat Intelligence platform. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.flow_id | String | The unique identifier of the Flow that the execution belongs to. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds | Number | The total duration of the Flow Execution, in seconds. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.step_id | String | The unique identifier of the step inside the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.execution_id | String | The unique identifier of the Flow Execution that the step belongs to. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_id | String | The unique identifier of the Flow node that the step executed. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON formatted string. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON-formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON-formatted string. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at | Date | The date and time \(UTC\) when the step was enqueued. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.started_at | Date | The date and time \(UTC\) when the step started. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.ended_at | Date | The date and time \(UTC\) when the step ended. |
@@ -1155,8 +1155,8 @@ Retrieves a list of the GTI Agentic Flow Executions that are owned by the config
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.send_email_output.dispatched | Boolean | Whether the notification email of the step was dispatched. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.creation_date | Date | The date and time \(UTC\) when the Flow Execution was created. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.last_modification_date | Date | The date and time \(UTC\) when the Flow Execution was last modified. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.next_cursor | String | The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results. |
-| GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.total_count | Number | The total number of the records that match the given argument\(s\). |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.next_cursor | String | The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results. |
+| GoogleThreatIntelligenceAgentic.PageToken.FlowExecution.total_count | Number | The total number of records that match the given arguments. |
 
 #### Command example
 
@@ -1304,15 +1304,15 @@ Retrieves the details of a specific GTI Agentic Flow Execution by its ID.
 | GoogleThreatIntelligenceAgentic.FlowExecution.type | String | The type of the object. The value is always 'flow_execution'. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.links.self | String | The link of the Flow Execution object on the Google Threat Intelligence platform. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.flow_id | String | The unique identifier of the Flow that the execution belongs to. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds | Number | The total duration of the Flow Execution, in seconds. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.step_id | String | The unique identifier of the step inside the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.execution_id | String | The unique identifier of the Flow Execution that the step belongs to. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_id | String | The unique identifier of the Flow node that the step executed. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON formatted string. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON-formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON-formatted string. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at | Date | The date and time \(UTC\) when the step was enqueued. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.started_at | Date | The date and time \(UTC\) when the step started. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.ended_at | Date | The date and time \(UTC\) when the step ended. |
@@ -1436,7 +1436,7 @@ Retrieves the full objects that are related to a GTI Agentic Flow Execution, for
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.execution_id | String | The unique identifier of the Flow Execution whose related object was retrieved. |
-| GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.relationship | String | The name of the relationship that was retrieved. Possible values are: flow, flow_snapshot, owner, group. |
+| GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.relationship | String | The name of the relationship that was retrieved. Possible values are flow, flow_snapshot, owner, or group. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.type | String | The type of the related object that was retrieved, for example flow or group. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.id | String | The unique identifier of the related object. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.type | String | The type of the related object, for example flow or group. |
@@ -1445,7 +1445,7 @@ Retrieves the full objects that are related to a GTI Agentic Flow Execution, for
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.enabled | Boolean | Whether the Flow is enabled and eligible to be triggered by its schedule. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.private | Boolean | Whether the Flow or the user is private. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.id | String | The unique identifier of the node inside the Flow graph. |
-| GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.type | String | The type of the node. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.type | String | The type of the node. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.name | String | The display name of the node. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.schedule_node.cron_expression | String | The cron expression that defines when the Flow is triggered. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationship.data.attributes.nodes.schedule_node.timezone | String | The timezone in which the cron expression is evaluated. |
@@ -1616,7 +1616,7 @@ Retrieves the descriptors, which contain the type and the ID only, of the object
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.execution_id | String | The unique identifier of the Flow Execution whose related object descriptors were retrieved. |
-| GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.relationship | String | The name of the relationship that was retrieved. Possible values are: flow, flow_snapshot, owner, group. |
+| GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.relationship | String | The name of the relationship that was retrieved. Possible values are flow, flow_snapshot, owner, or group. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.type | String | The type of the related objects whose descriptors were retrieved, for example flow, user or group. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.data.type | String | The type of the related object, for example flow, user or group. |
 | GoogleThreatIntelligenceAgentic.FlowExecutionRelationshipDescriptor.data.id | String | The unique identifier of the related object. |
@@ -1682,15 +1682,15 @@ Cancels a GTI Agentic Flow Execution that is in progress. Requires owner or edit
 | GoogleThreatIntelligenceAgentic.FlowExecution.type | String | The type of the object. The value is always 'flow_execution'. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.links.self | String | The link of the Flow Execution object on the Google Threat Intelligence platform. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.flow_id | String | The unique identifier of the Flow that the execution belongs to. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are: EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, EXECUTION_STATUS_CANCELLED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.status | String | The status of the Flow Execution. Possible values are EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_COMPLETED, EXECUTION_STATUS_FAILED, or EXECUTION_STATUS_CANCELLED. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.duration_seconds | Number | The total duration of the Flow Execution, in seconds. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.step_id | String | The unique identifier of the step inside the Flow Execution. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.execution_id | String | The unique identifier of the Flow Execution that the step belongs to. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_id | String | The unique identifier of the Flow node that the step executed. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are: NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, NODE_TYPE_SEND_EMAIL. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are: STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, STEP_STATUS_SKIPPED. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON formatted string. |
-| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.node_type | String | The type of the Flow node that the step executed. Possible values are NODE_TYPE_SCHEDULE_TIME, NODE_TYPE_RUN_PROMPT, or NODE_TYPE_SEND_EMAIL. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.status | String | The status of the step. Possible values are STEP_STATUS_PENDING, STEP_STATUS_RUNNING, STEP_STATUS_SUCCESS, STEP_STATUS_FAILED, or STEP_STATUS_SKIPPED. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.input_json | String | The input of the step, as a JSON-formatted string. |
+| GoogleThreatIntelligenceAgentic.FlowExecution.steps.output_json | String | The output of the step, as a JSON-formatted string. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.enqueued_at | Date | The date and time \(UTC\) when the step was enqueued. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.started_at | Date | The date and time \(UTC\) when the step started. |
 | GoogleThreatIntelligenceAgentic.FlowExecution.steps.ended_at | Date | The date and time \(UTC\) when the step ended. |
@@ -1782,7 +1782,7 @@ Cancels a GTI Agentic Flow Execution that is in progress. Requires owner or edit
 ### gti-agentic-session-list
 
 ***
-Retrieves a list of the GTI Agentic Sessions of the user that owns the configured API key, with cursor based pagination.
+Retrieves a list of the GTI Agentic Sessions of the user that owns the configured API key, with cursor-based pagination.
 
 #### Base Command
 
@@ -1803,7 +1803,7 @@ Retrieves a list of the GTI Agentic Sessions of the user that owns the configure
 | GoogleThreatIntelligenceAgentic.Session.type | String | The type of the object. The value is always 'agentic_session'. |
 | GoogleThreatIntelligenceAgentic.Session.title | String | The title of the agentic session. |
 | GoogleThreatIntelligenceAgentic.Session.last_modification_date | Date | The date and time \(UTC\) when the agentic session was last modified. |
-| GoogleThreatIntelligenceAgentic.PageToken.Session.next_cursor | String | The cursor to be used in the 'cursor' argument of the next command runs to retrieve the next page of results. |
+| GoogleThreatIntelligenceAgentic.PageToken.Session.next_cursor | String | The cursor to use in the 'cursor' argument of the next command run to retrieve the next page of results. |
 
 #### Command example
 
@@ -1853,7 +1853,7 @@ Retrieves a list of the GTI Agentic Sessions of the user that owns the configure
 ***
 Creates a new GTI Agentic Session by sending the first message to the Google Threat Intelligence agent, and returns the answer of the agent synchronously.
 
-Note: The agent can take several minutes to answer, hence the timeout of the command is set to 10 minutes. When the agent takes longer than 10 minutes to answer, the command returns a timeout error.
+Note: The agent can take several minutes to answer, so the command sets its timeout to 10 minutes. If the agent takes longer than 10 minutes to answer, the command returns a timeout error.
 
 #### Base Command
 
@@ -2112,7 +2112,7 @@ Retrieves the details of a specific GTI Agentic Session, along with its complete
 ***
 Continues the conversation with the Google Threat Intelligence agent in an existing GTI Agentic Session, and returns the updated state of the session synchronously.
 
-Note: The agent can take several minutes to answer, hence the timeout of the command is set to 10 minutes. When the agent takes longer than 10 minutes to answer, the command returns a timeout error.
+Note: The agent can take several minutes to answer, so the command sets its timeout to 10 minutes. If the agent takes longer than 10 minutes to answer, the command returns a timeout error.
 
 #### Base Command
 
@@ -2378,9 +2378,9 @@ There is no context output for this command.
 ### gti-agentic-session-token-get
 
 ***
-Retrieves a share token of a GTI Agentic Session, which allows the session to be imported by another user.
+Retrieves a share token of a GTI Agentic Session, so that another user can import the session.
 
-Note: Anyone who has the share token can import the session along with its conversation, hence share the token only with trusted users.
+Note: Anyone who has the share token can import the session along with its conversation. Share the token only with trusted users.
 
 #### Base Command
 
@@ -2427,9 +2427,9 @@ Note: Anyone who has the share token can import the session along with its conve
 ### gti-agentic-session-from-token-create
 
 ***
-Creates a new GTI Agentic Session by copying the content of the source session that is identified in the provided share token.
+Creates a new GTI Agentic Session by copying the content of the source session that the provided share token identifies.
 
-Note: Each execution creates a new session, hence re-running the command creates a duplicate. The source session is not changed.
+Note: Each execution creates a new session, so re-running the command creates a duplicate. The command does not change the source session.
 
 #### Base Command
 
