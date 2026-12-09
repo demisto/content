@@ -321,6 +321,11 @@
     "version": -1,
     "fromVersion": "6.8.0",
     "marketplaces": [
-        "xsoar"
+        "xsoar",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
     ]
 }
