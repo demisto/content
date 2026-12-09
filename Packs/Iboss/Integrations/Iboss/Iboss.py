@@ -259,29 +259,25 @@ class Client(BaseClient):
         self,
         url,
         current_policy_being_edited=1,
-        allow_keyword=0,
         direction=2,
         end_port=0,
         apply_global=0,
         is_regex=0,
-        is_timed_url=0,
         note="",
         priority=0,
         start_port=0,
-        time_url_expires_in_minutes=0,
+        override_zero_trust=0,
     ):
         params = {
             "url": url,
-            "allow_keyword": allow_keyword,
             "direction": direction,
             "endPort": end_port,
             "global": apply_global,
             "isRegex": is_regex,
-            "isTimedUrl": is_timed_url,
             "note": note,
             "priority": priority,
             "startPort": start_port,
-            "timedUrlExpiresInMinutes": time_url_expires_in_minutes,
+            "overrideZeroTrust": override_zero_trust,
         }
 
         result = self._http_request(
@@ -316,29 +312,37 @@ class Client(BaseClient):
         self,
         url,
         current_policy_being_edited=1,
-        allow_keyword=0,
+        apply_keyword=0,
         direction=2,
         end_port=0,
         apply_global=0,
         is_regex=0,
-        is_timed_url=0,
         note="",
         priority=0,
         start_port=0,
-        time_url_expires_in_minutes=0,
+        time_url_expires_in_seconds=0,
+        do_malware_scan=1,
+        do_dlp_scan=1,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
     ):
         params = {
             "url": url,
-            "allow_keyword": allow_keyword,
+            "applyKeyword": apply_keyword,
             "direction": direction,
             "endPort": end_port,
             "global": apply_global,
             "isRegex": is_regex,
-            "isTimedUrl": is_timed_url,
             "note": note,
             "priority": priority,
             "startPort": start_port,
-            "timedUrlExpiresInMinutes": time_url_expires_in_minutes,
+            "timedUrl": time_url_expires_in_seconds,
+            "doMalwareScan": do_malware_scan,
+            "doDlpScan": do_dlp_scan,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
         }
 
         result = self._http_request(
@@ -412,13 +416,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         json_data = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": 0,
-            "applyKeywordAndSafeSearch": 0,
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -428,6 +437,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
         }
 
         result = self._http_request(
@@ -453,13 +466,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         params = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": 0,
-            "applyKeywordAndSafeSearch": 0,
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -469,6 +487,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
         }
 
         result = self._http_request(
@@ -504,13 +526,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         new_entity = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": "0",
-            "applyKeywordAndSafeSearch": "0",
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -520,6 +547,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
             "isUpdate": 1,
         }
 
@@ -546,7 +577,13 @@ class Client(BaseClient):
 
 def _iboss_entity_lookup(client, entity):
     response = client.get_url_reputation(entity)
-    response["categories"] = [URL_CATEGORIES_DICT[i] for i in range(0, 81) if response.get("categories", "")[i] == "1"]
+    category_names = response.get("categoryNames")
+    if isinstance(category_names, list):
+        # Gateways from 2025 on return the category names, including categories added after this table.
+        response["categories"] = category_names
+    else:
+        bits = response.get("categories") or ""
+        response["categories"] = [name for i, name in URL_CATEGORIES_DICT.items() if i < len(bits) and bits[i] == "1"]
     return response
 
 
@@ -558,11 +595,16 @@ def _iboss_find_matching_policy_layer_list_entry(entries, url, start_port, end_p
 
 
 def reputation_calculate_dbot_score(reputation_data) -> int:
+    # Engine fields are 1 (safe), 0 (detected), or -1 (unknown, disabled, or failed).
+    if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+        return Common.DBotScore.BAD
     if any(reputation_data.get(field, -1) == 1 for field in REPUTATION_SAFE_FIELDS):
         return Common.DBotScore.GOOD
     elif any(reputation_data.get(field, -1) == 0 for field in REPUTATION_MALICIOUS_FIELDS):
         return Common.DBotScore.BAD
     elif any(reputation_data.get(field, -1) == 0 for field in REPUTATION_SUSPICIOUS_FIELDS):
+        return Common.DBotScore.SUSPICIOUS
+    elif reputation_data.get("newlyRegisteredDomainEnabled") == 1 and reputation_data.get("newlyRegisteredDomain") == 1:
         return Common.DBotScore.SUSPICIOUS
     else:
         return Common.DBotScore.NONE
@@ -571,6 +613,9 @@ def reputation_calculate_dbot_score(reputation_data) -> int:
 def reputation_get_malicious_message(reputation_data, score) -> str:
     if score == Common.DBotScore.BAD:
         messages = [reputation_data.get(x).strip(".") for x in REPUTATION_MESSAGE_FIELDS if reputation_data.get(x)]
+        if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+            feed = reputation_data.get("externalThreatFeedFriendlyName") or "unnamed feed"
+            messages.append(f"Listed in external threat feed: {feed}")
         return "; ".join(messages)
     return ""
 
@@ -591,10 +636,15 @@ def reputation_calculate_engines(reputation_data: dict) -> tuple[int, int]:
     num_engines = 0
     num_positive_engines = 0
     for key, value in reputation_data.items():
-        if key != "isSafeUrl" and key.endswith("IsSafeUrl"):
+        # Skip -1 (unknown, disabled, or failed): that engine gave no verdict.
+        if key != "isSafeUrl" and key.endswith("IsSafeUrl") and value in (0, 1):
             num_engines += 1
             if value == 0:
                 num_positive_engines += 1
+    if reputation_data.get("externalThreatFeedsEnabled") == 1:
+        num_engines += 1
+        if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+            num_positive_engines += 1
     return num_engines, num_positive_engines
 
 
@@ -610,6 +660,10 @@ def reputation_get_headers(reputation_data: dict) -> list[str]:
         headers.extend(REPUTATION_HEADERS_GOOGLE_SAFE_BROWSING)
     if reputation_data.get("realtimeCloudLookupEnabled", -1) == 1:
         headers.extend(REPUTATION_HEADERS_REALTIME_CLOUD)
+    if reputation_data.get("newlyRegisteredDomainEnabled", -1) == 1:
+        headers.append("newlyRegisteredDomain")
+    if reputation_data.get("externalThreatFeedsEnabled", -1) == 1:
+        headers.extend(["externalThreatFeedsLookupSuccess", "externalThreatFeedFriendlyName"])
 
     return headers
 
@@ -623,6 +677,16 @@ def _get_validate_argument(name, args, default=None, validator=None, message="in
         raise ValueError(f"{name} ({value}) - {message}")
 
     return value
+
+
+def _get_flag_argument(name, args, default):
+    """Read a 0/1 argument, using the default when it is not given."""
+    value = args.get(name)
+    if value is None or value == "":
+        value = default
+    return _get_validate_argument(
+        name, {name: value}, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
+    )
 
 
 class ZeroOneEnum(enum.Enum):
@@ -1499,7 +1563,6 @@ def url_lookup(client: Client, args: dict[str, Any]) -> List[CommandResults]:
             name="entity", description="Domains, IPs, and/or URLs to add to the block list.", required=True, is_array=True
         ),
         InputArgument(name="current_policy_being_edited", description="The group/policy number to update.", default="1"),
-        InputArgument(name="allow_keyword", description="Whether to enforce blocked keywords.", options=["0", "1"], default="0"),
         InputArgument(name="direction", description="Which direction(s) to match.", options=["0", "1", "2"], default="2"),
         InputArgument(name="start_port", description="Which start port(s) to match; 0 indicates all ports.", default="0"),
         InputArgument(name="end_port", description="Which end port(s) to match; 0 indicates all ports.", default="0"),
@@ -1513,8 +1576,9 @@ def url_lookup(client: Client, args: dict[str, Any]) -> List[CommandResults]:
             default="0",
         ),
         InputArgument(
-            name="time_url_expires_in_minutes",
-            description="The expiration time in minutes for the entry (0 indicates an entry that does not expire).",
+            name="override_zero_trust",
+            description="Whether the entry overrides zero trust policy.",
+            options=["0", "1"],
             default="0",
         ),
         InputArgument(name="note", description="Note added to the entry.", required=False),
@@ -1556,9 +1620,6 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
         message="value must be >= 0",
         return_type=int,
     )
-    allow_keyword = _get_validate_argument(
-        "allow_keyword", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
-    )
     direction = _get_validate_argument(
         "direction", args, validator=lambda x: x in [0, 1, 2], message="value must be 0, 1, or 2", return_type=int
     )
@@ -1577,16 +1638,7 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
     start_port = _get_validate_argument(
         "start_port", args, validator=lambda x: (x or x == 0) and x >= 0, message="value must be >= 0", return_type=int
     )
-    time_url_expires_in_minutes = _get_validate_argument(
-        "time_url_expires_in_minutes",
-        args,
-        validator=lambda x: (x or x == 0) and x >= 0,
-        message="value must be >= 0",
-        return_type=int,
-    )
-    is_timed_url = 0
-    if time_url_expires_in_minutes > 0:
-        is_timed_url = 1
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
 
     note = _get_validate_argument("note", args)
 
@@ -1596,16 +1648,14 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
         result = client.add_entity_to_block_list(
             url=entry,
             current_policy_being_edited=current_policy_being_edited,
-            allow_keyword=allow_keyword,
             direction=direction,
             end_port=end_port,
             apply_global=apply_global,
             is_regex=is_regex,
-            is_timed_url=is_timed_url,
             note=note,
             priority=priority,
             start_port=start_port,
-            time_url_expires_in_minutes=time_url_expires_in_minutes,
+            override_zero_trust=override_zero_trust,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -1703,7 +1753,12 @@ def remove_entity_from_block_list_command(client: Client, args: dict[str, Any]) 
             name="entity", description="Domains, IPs, and/or URLs to add to an allow list.", required=True, is_array=True
         ),
         InputArgument(name="current_policy_being_edited", description="The group/policy number to update.", default="1"),
-        InputArgument(name="allow_keyword", description="Whether to enforce blocked keywords.", options=["0", "1"], default="0"),
+        InputArgument(
+            name="allow_keyword",
+            description="Whether to apply keyword filtering to the allowed entry.",
+            options=["0", "1"],
+            default="0",
+        ),
         InputArgument(name="direction", description="Which direction(s) to match.", options=["0", "1", "2"], default="2"),
         InputArgument(name="start_port", description="Which start port(s) to match; 0 indicates all ports.", default="0"),
         InputArgument(name="end_port", description="Which end port(s) to match; 0 indicates all ports.", default="0"),
@@ -1720,6 +1775,27 @@ def remove_entity_from_block_list_command(client: Client, args: dict[str, Any]) 
             name="time_url_expires_in_minutes",
             description="The expiration time in minutes for the entry (0 indicates an entry that does not expire).",
             default="0",
+        ),
+        InputArgument(
+            name="do_malware_scan", description="Whether to scan allowed traffic for malware.", options=["0", "1"], default="1"
+        ),
+        InputArgument(
+            name="do_dlp_scan",
+            description="Whether to apply data loss prevention (DLP) scanning to allowed traffic.",
+            options=["0", "1"],
+            default="1",
+        ),
+        InputArgument(
+            name="do_file_checks", description="Whether to apply file checks to allowed traffic.", options=["0", "1"], default="1"
+        ),
+        InputArgument(
+            name="override_zero_trust",
+            description="Whether the entry overrides zero trust policy.",
+            options=["0", "1"],
+            default="0",
+        ),
+        InputArgument(
+            name="ssl_bypass", description="Whether to bypass SSL decryption for the entry.", options=["0", "1"], default="0"
         ),
         InputArgument(name="note", description="Note added to the entry.", required=False),
     ],
@@ -1760,9 +1836,7 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
         message="value must be >= 0",
         return_type=int,
     )
-    allow_keyword = _get_validate_argument(
-        "allow_keyword", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
-    )
+    apply_keyword = _get_flag_argument("allow_keyword", args, 0)
     direction = _get_validate_argument(
         "direction", args, validator=lambda x: x in [0, 1, 2], message="value must be 0, 1, or 2", return_type=int
     )
@@ -1785,13 +1859,16 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
     time_url_expires_in_minutes = _get_validate_argument(
         "time_url_expires_in_minutes",
         args,
+        default="0",
         validator=lambda x: (x or x == 0) and x >= 0,
         message="value must be >= 0",
         return_type=int,
     )
-    is_timed_url = 0
-    if time_url_expires_in_minutes > 0:
-        is_timed_url = 1
+    do_malware_scan = _get_flag_argument("do_malware_scan", args, 1)
+    do_dlp_scan = _get_flag_argument("do_dlp_scan", args, 1)
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
 
     command_results = []
 
@@ -1799,16 +1876,20 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
         result = client.add_entity_to_allow_list(
             url=entry,
             current_policy_being_edited=current_policy_being_edited,
-            allow_keyword=allow_keyword,
+            apply_keyword=apply_keyword,
             direction=direction,
             end_port=end_port,
             apply_global=apply_global,
             is_regex=is_regex,
-            is_timed_url=is_timed_url,
             note=note,
             priority=priority,
             start_port=start_port,
-            time_url_expires_in_minutes=time_url_expires_in_minutes,
+            time_url_expires_in_seconds=time_url_expires_in_minutes * 60,
+            do_malware_scan=do_malware_scan,
+            do_dlp_scan=do_dlp_scan,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -1948,6 +2029,12 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
         "is_regex", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
     )
 
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
+    exception = _get_flag_argument("exception", args, 0)
+    apply_keyword_and_safe_search = _get_flag_argument("apply_keyword_and_safe_search", args, 0)
+
     policy_layer = client.get_policy_layer_by_name(policy_layer_name)
     custom_category_id = policy_layer.get("customCategoryId", None)
     custom_category_number = policy_layer.get("customCategoryNumber", None)
@@ -1967,6 +2054,11 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
             priority=priority,
             time_url_expires_in_seconds=time_url_expires_in_seconds,
             is_regex=is_regex,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
+            exception=exception,
+            apply_keyword_and_safe_search=apply_keyword_and_safe_search,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -2002,6 +2094,11 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
                 priority=priority,
                 time_url_expires_in_seconds=time_url_expires_in_seconds,
                 is_regex=is_regex,
+                do_file_checks=do_file_checks,
+                override_zero_trust=override_zero_trust,
+                ssl_bypass=ssl_bypass,
+                exception=exception,
+                apply_keyword_and_safe_search=apply_keyword_and_safe_search,
             )
 
             if "Successfully" in result["message"]:
@@ -2062,6 +2159,12 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
         "is_regex", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
     )
 
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
+    exception = _get_flag_argument("exception", args, 0)
+    apply_keyword_and_safe_search = _get_flag_argument("apply_keyword_and_safe_search", args, 0)
+
     policy_layer = client.get_policy_layer_by_name(policy_layer_name)
     custom_category_id = policy_layer.get("customCategoryId", None)
     custom_category_number = policy_layer.get("customCategoryNumber", None)
@@ -2081,6 +2184,11 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
             priority=priority,
             time_url_expires_in_seconds=time_url_expires_in_seconds,
             is_regex=is_regex,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
+            exception=exception,
+            apply_keyword_and_safe_search=apply_keyword_and_safe_search,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -2095,7 +2203,7 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
 
     return CommandResults(
         readable_output=tableToMarkdown("Results", results, headers=["entity", "message"]),  # result["message"],
-        outputs_prefix="iboss.AddEntityToPolicyLayerList",
+        outputs_prefix="iboss.RemoveEntityFromPolicyLayerList",
         outputs_key_field="message",
         outputs=results,
     )

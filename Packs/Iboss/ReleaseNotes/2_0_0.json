@@ -1,4 +1,4 @@
 {
     "breakingChanges": true,
-    "breakingChangesNotes": "The integration now authenticates with an iboss API key. The Username and Password parameters were replaced by API Key, so existing instances must be reconfigured with an iboss API key."
+    "breakingChangesNotes": "The integration now authenticates with an iboss API key. The Username and Password parameters were replaced by API Key, so existing instances must be reconfigured with an iboss API key. Allow list entries now have malware scanning, DLP scanning, and file checks on by default. The allow_keyword and time_url_expires_in_minutes arguments were removed from iboss-add-entity-to-block-list. iboss-remove-entity-from-policy-layer-list now writes to iboss.RemoveEntityFromPolicyLayerList."
 }

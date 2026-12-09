@@ -784,3 +784,176 @@ def test_reputation_get_headers_malware_disabled():
         "realtimeCloudLookupRiskDescription",
     ]
     assert results == expected
+
+
+def test_add_entity_to_allow_list_request_body(requests_mock, mocker):
+    """
+    Given:
+        - An allow list entry with a 5-minute expiry, keyword filtering on, and no scanning arguments.
+    When:
+        - Adding the entry.
+    Then:
+        - The request uses the field names the gateway reads: applyKeyword, and timedUrl in seconds.
+        - Malware, DLP, and file scanning default to on, as in the iboss admin console.
+    """
+    from Iboss import add_entity_to_allow_list_command
+
+    client = get_mock_client(mocker)
+    requests_mock.put("https://pswg.com/json/controls/allowList", json={"message": "URL added successfully."})
+
+    args = {
+        "entity": "domain1.com",
+        "current_policy_being_edited": "2",
+        "allow_keyword": "1",
+        "direction": "2",
+        "start_port": "0",
+        "end_port": "0",
+        "global": "0",
+        "is_regex": "0",
+        "priority": "0",
+        "time_url_expires_in_minutes": "5",
+    }
+    add_entity_to_allow_list_command(client, args=args)
+
+    request = requests_mock.last_request
+    assert request.qs == {"currentpolicybeingedited": ["2"]}
+    assert request.json() == {
+        "url": "domain1.com",
+        "applyKeyword": 1,
+        "direction": 2,
+        "endPort": 0,
+        "global": 0,
+        "isRegex": 0,
+        "note": None,
+        "priority": 0,
+        "startPort": 0,
+        "timedUrl": 300,
+        "doMalwareScan": 1,
+        "doDlpScan": 1,
+        "doFileChecks": 1,
+        "overrideZeroTrust": 0,
+        "sslBypass": 0,
+    }
+
+
+def test_add_entity_to_block_list_request_body(requests_mock, mocker):
+    """
+    Given:
+        - A block list entry that overrides zero trust.
+    When:
+        - Adding the entry.
+    Then:
+        - The request contains only fields the gateway reads for the block list.
+    """
+    from Iboss import add_entity_to_block_list_command
+
+    client = get_mock_client(mocker)
+    requests_mock.put("https://pswg.com/json/controls/blockList", json={"message": "Successfully added URL to list."})
+
+    args = {
+        "entity": "domain1.com",
+        "current_policy_being_edited": "1",
+        "direction": "2",
+        "start_port": "0",
+        "end_port": "0",
+        "global": "0",
+        "is_regex": "0",
+        "priority": "3",
+        "override_zero_trust": "1",
+        "note": "n",
+    }
+    add_entity_to_block_list_command(client, args=args)
+
+    assert requests_mock.last_request.json() == {
+        "url": "domain1.com",
+        "direction": 2,
+        "endPort": 0,
+        "global": 0,
+        "isRegex": 0,
+        "note": "n",
+        "priority": 3,
+        "startPort": 0,
+        "overrideZeroTrust": 1,
+    }
+
+
+def test_reputation_unknown_engines_are_not_counted():
+    """
+    Given:
+        - A lookup where the overall verdict and several engines are -1 (unknown, disabled, or failed).
+    When:
+        - Scoring the result.
+    Then:
+        - The score is unknown, and engines without a verdict are not counted.
+    """
+    from CommonServerPython import Common
+    from Iboss import reputation_calculate_dbot_score, reputation_calculate_engines
+
+    data = {"isSafeUrl": -1, "malwareEngineIsSafeUrl": -1, "reputationDatabaseIsSafeUrl": 1, "googleSafeBrowsingIsSafeUrl": -1}
+
+    assert reputation_calculate_dbot_score(data) == Common.DBotScore.NONE
+    assert reputation_calculate_engines(data) == (1, 0)
+
+
+def test_reputation_external_threat_feed_match_is_malicious():
+    """
+    Given:
+        - A lookup that matched one of the customer's external threat feeds.
+    When:
+        - Scoring the result.
+    Then:
+        - The score is malicious, the description names the feed, and the feed counts as a positive engine.
+    """
+    from CommonServerPython import Common
+    from Iboss import reputation_calculate_dbot_score, reputation_calculate_engines, reputation_get_malicious_message
+
+    data = {
+        "isSafeUrl": 1,
+        "externalThreatFeedsEnabled": 1,
+        "externalThreatFeedsLookupSuccess": 1,
+        "externalThreatFeedFriendlyName": "SOC feed",
+    }
+
+    score = reputation_calculate_dbot_score(data)
+    assert score == Common.DBotScore.BAD
+    assert reputation_get_malicious_message(data, score) == "Listed in external threat feed: SOC feed"
+    assert reputation_calculate_engines(data) == (1, 1)
+
+
+def test_reputation_newly_registered_domain_is_suspicious():
+    """
+    Given:
+        - A lookup for a newly registered domain that no engine marked safe.
+    When:
+        - Scoring the result.
+    Then:
+        - The score is suspicious.
+    """
+    from CommonServerPython import Common
+    from Iboss import reputation_calculate_dbot_score
+
+    data = {"isSafeUrl": -1, "newlyRegisteredDomainEnabled": 1, "newlyRegisteredDomain": 1}
+
+    assert reputation_calculate_dbot_score(data) == Common.DBotScore.SUSPICIOUS
+
+
+def test_entity_lookup_categories(mocker):
+    """
+    Given:
+        - A gateway that returns categoryNames, and an older gateway that returns only the category bit string.
+    When:
+        - Looking up an entity.
+    Then:
+        - The gateway's category names are used when present, including categories newer than the built-in table.
+        - Otherwise the bit string is decoded, including the last category in the table ("Not Rated").
+    """
+    from Iboss import _iboss_entity_lookup
+
+    client = get_mock_client(mocker)
+    mocker.patch.object(client, "get_url_reputation", return_value={"categories": "0" * 400, "categoryNames": ["AI Services"]})
+    assert _iboss_entity_lookup(client, "a.com")["categories"] == ["AI Services"]
+
+    bits = ["0"] * 400
+    bits[29] = bits[81] = "1"
+    mocker.patch.object(client, "get_url_reputation", return_value={"categories": "".join(bits)})
+    assert _iboss_entity_lookup(client, "a.com")["categories"] == ["Search Engines", "Not Rated"]

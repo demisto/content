@@ -37,14 +37,19 @@ Adds domains, IPs, and/or URLs to an allow list.
 | --- | --- | --- |
 | entity | Domains, IPs, and/or URLs to add to an allow list. | Required |
 | current_policy_being_edited | The group/policy number to update. Default is 1. | Optional |
-| allow_keyword | Whether to enforce blocked keywords. Possible values are: 0, 1. Default is 0. | Optional |
+| allow_keyword | Whether to apply keyword filtering to the allowed entry. Possible values are: 0, 1. Default is 0. | Optional |
 | direction | Which direction(s) to match. Possible values are: 0, 1, 2. Default is 2. | Optional |
 | start_port | Which start port(s) to match; 0 indicates all ports. Default is 0. | Optional |
 | end_port | Which end port(s) to match; 0 indicates all ports. Default is 0. | Optional |
-| global | Whether to apply to all groups. Possible values are: 0, 1. Default is 0. | Optional |
+| global | Whether to apply to all groups. Applied only when the API user has full access. Possible values are: 0, 1. Default is 0. | Optional |
 | is_regex | Whether entity consists of a regex pattern. Possible values are: 0, 1. Default is 0. | Optional |
 | priority | Priority of entry (higher number takes precedence) when conflicting entry in allow list. Default is 0. | Optional |
 | time_url_expires_in_minutes | The expiration time in minutes for the entry (0 indicates an entry that does not expire). Default is 0. | Optional |
+| do_malware_scan | Whether to scan allowed traffic for malware. Possible values are: 0, 1. Default is 1. | Optional |
+| do_dlp_scan | Whether to apply data loss prevention (DLP) scanning to allowed traffic. Possible values are: 0, 1. Default is 1. | Optional |
+| do_file_checks | Whether to apply file checks to allowed traffic. Possible values are: 0, 1. Default is 1. | Optional |
+| override_zero_trust | Whether the entry overrides zero trust policy. Possible values are: 0, 1. Default is 0. | Optional |
+| ssl_bypass | Whether to bypass SSL decryption for the entry. Possible values are: 0, 1. Default is 0. | Optional |
 | note | Note added to the entry. | Optional |
 
 #### Context Output
@@ -88,14 +93,13 @@ Adds domains, IPs, and/or URLs to a block list.
 | --- | --- | --- |
 | entity | Domains, IPs, and/or URLs to add to the block list. | Required |
 | current_policy_being_edited | The group/policy number to update. Default is 1. | Optional |
-| allow_keyword | Whether to enforce blocked keywords. Possible values are: 0, 1. Default is 0. | Optional |
 | direction | Which direction(s) to match. Possible values are: 0, 1, 2. Default is 2. | Optional |
 | start_port | Which start port(s) to match; 0 indicates all ports. Default is 0. | Optional |
 | end_port | Which end port(s) to match; 0 indicates all ports. Default is 0. | Optional |
-| global | Whether to apply to all groups. Possible values are: 0, 1. Default is 0. | Optional |
+| global | Whether to apply to all groups. Applied only when the API user has full access. Possible values are: 0, 1. Default is 0. | Optional |
 | is_regex | Whether entity consists of a regex pattern. Possible values are: 0, 1. Default is 0. | Optional |
 | priority | Priority of entry (higher number takes precedence) when conflicting entry in the block list. Default is 0. | Optional |
-| time_url_expires_in_minutes | The expiration time in minutes for the entry (0 indicates an entry that does not expire). Default is 0. | Optional |
+| override_zero_trust | Whether the entry overrides zero trust policy. Possible values are: 0, 1. Default is 0. | Optional |
 | note | Note added to the entry. | Optional |
 
 #### Context Output
@@ -661,6 +665,11 @@ Add entity to policy layer list.
 | do_malware_scan | Whether to perform malware scanning. Possible values are: 0, 1. Default is 1. | Optional |
 | priority | Priority of entry (higher number takes precedence) when conflicting entry in the block list. Default is 0. | Optional |
 | time_url_expires_in_seconds | The expiration time in seconds for the entry (0 indicates an entry that does not expire). Default is 0. | Optional |
+| do_file_checks | Whether to apply file checks to allowed traffic. Possible values are: 0, 1. Default is 1. | Optional |
+| override_zero_trust | Whether the entry overrides zero trust policy. Possible values are: 0, 1. Default is 0. | Optional |
+| ssl_bypass | Whether to bypass SSL decryption for the entry. Possible values are: 0, 1. Default is 0. | Optional |
+| exception | Whether the entry is an exception. Possible values are: 0, 1. Default is 0. | Optional |
+| apply_keyword_and_safe_search | Whether to apply keyword filtering and safe search to the entry. Possible values are: 0, 1. Default is 0. | Optional |
 | note | Note added to the entry. | Optional |
 | is_regex | Whether entity consists of a regex pattern. Possible values are: 0, 1. Default is 0. | Optional |
 | upsert | Update entity if it already exists. Possible values are: 0, 1. Default is 0. | Optional |
@@ -713,6 +722,11 @@ Remove entity from policy layer list.
 | do_malware_scan | Whether to perform malware scanning. Possible values are: 0, 1. Default is 1. | Optional |
 | priority | Priority of entry (higher number takes precedence) when conflicting entry in the block list. Default is 0. | Optional |
 | time_url_expires_in_seconds | The expiration time in seconds for the entry (0 indicates an entry that does not expire). Default is 0. | Optional |
+| do_file_checks | Whether to apply file checks to allowed traffic. Possible values are: 0, 1. Default is 1. | Optional |
+| override_zero_trust | Whether the entry overrides zero trust policy. Possible values are: 0, 1. Default is 0. | Optional |
+| ssl_bypass | Whether to bypass SSL decryption for the entry. Possible values are: 0, 1. Default is 0. | Optional |
+| exception | Whether the entry is an exception. Possible values are: 0, 1. Default is 0. | Optional |
+| apply_keyword_and_safe_search | Whether to apply keyword filtering and safe search to the entry. Possible values are: 0, 1. Default is 0. | Optional |
 | note | Note added to the entry. | Optional |
 | is_regex | Whether entity consists of a regex pattern. Possible values are: 0, 1. Default is 0. | Optional |
 
