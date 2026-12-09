@@ -152,282 +152,282 @@ display: Recorded Future Alerts
 name: RecordedFutureAlerts
 script:
   commands:
-    - name: rf-alert-images
-      description: Fetch alert images.
-      arguments: []
-      outputs:
-        - contextPath: Files
-          description: Image files.
-          type: unknown
-    - name: rf-alert-rules
-      description: Search for alert rule IDs.
-      arguments:
-        - name: rule_name
-          description: Rule name to search. Can be a partial name.
-        - name: limit
-          description: 'Maximum number of rules to return. Default is 10.'
-          defaultValue: "10"
-      outputs:
-        - contextPath: RecordedFutureAlerts.AlertRule.id
-          description: Alert rule ID.
-          type: string
-        - contextPath: RecordedFutureAlerts.AlertRule.name
-          description: Alert rule name.
-          type: string
-    - name: rf-alert-update
-      description: Update an alert in the Recorded Future platform.
-      arguments:
-        - name: alert_id
-          required: true
-          description: ID of alert to update.
-        - name: status
-          description: New status to set for the alert.
-          required: false
-          auto: PREDEFINED
-          predefined:
-            - New
-            - InProgress
-            - Dismissed
-            - Resolved
-        - name: comment
-          description: Add comment / Replace note.
-          required: false
-        - name: reopen
-          description: 'Only for Playbook Alerts. Set the reopen strategy for the alert. Reopen on significant updates or keep the alert Resolved. Default: reopen on significant updates. Can only be used with status=Resolved.'
-          required: false
-          auto: PREDEFINED
-          predefined:
-            - never
-            - significant_updates
-      outputs:
-        - contextPath: RecordedFutureAlerts.Alert.id
-          description: Unique id of the alert in Recorded Future.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.type
-          description: Alert type (classic-alert / playbook-alert).
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.status
-          description: Status of alert in Recorded Future.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.comment
-          description: Note (Classic) or comment (Playbook) that was just applied.
-          type: string
-    - name: rf-alert-lookup
-      description: Look up a single Recorded Future alert by ID. Supports both Classic Alerts and Playbook Alerts. Returns full alert data including rule details, entities, AI insights, and Playbook Alert panel data.
-      arguments:
-        - name: alert_id
-          required: true
-          description: ID of the alert to look up.
-      outputs:
-        - contextPath: RecordedFutureAlerts.Alert.id
-          description: Unique ID of the alert in Recorded Future.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.title
-          description: Title of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.type
-          description: Alert type (classic-alert / playbook-alert).
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.subtype
-          description: Alert subtype / category.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.status
-          description: Current status of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.created
-          description: Timestamp when the alert was created (ex. "2025-05-17T16:06:00Z").
-          type: date
-        - contextPath: RecordedFutureAlerts.Alert.updated
-          description: Timestamp when the alert was last updated (ex. "2025-05-17T16:06:00Z"). For Classic Alerts this equals the created timestamp.
-          type: date
-        - contextPath: RecordedFutureAlerts.Alert.markdown
-          description: Markdown-formatted summary of the alert details.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.images
-          description: List of image IDs attached to the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_name
-          description: (Classic Alert) Name of the alert rule that triggered this alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_id
-          description: (Classic Alert) ID of the alert rule that triggered this alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.portal_url
-          description: (Classic Alert) URL to the alert in the Recorded Future portal.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.ai_insights
-          description: (Classic Alert) AI-generated insights summary for the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.review.status
-          description: (Classic Alert) Review status of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.review.assignee
-          description: (Classic Alert) User the alert is assigned to.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.review.note
-          description: (Classic Alert) Review note on the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.entities
-          description: (Classic Alert) List of entities referenced in the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.fragments
-          description: (Classic Alert) Text fragments from the alert hits.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.documents
-          description: (Classic Alert) Documents associated with alert hits.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.analyst_notes
-          description: (Classic Alert) URLs to analyst notes linked in the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.triggered_by
-          description: (Classic Alert) List of entities / paths that triggered the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.playbook_alert_category
-          description: (Playbook Alert) Category of the playbook alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.playbook_alert_priority
-          description: (Playbook Alert) Priority of the playbook alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.entity_name
-          description: (Playbook Alert) Name of the primary entity (e.g. domain, CVE).
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.targets
-          description: (Playbook Alert) List of target names associated with the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.log_entries
-          description: (Playbook Alert) Log entries associated with the alert.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.log_entries.created
-          description: (Playbook Alert) Timestamp when the log entry was created (ex. "2025-05-17T16:06:00Z").
-          type: date
-        - contextPath: RecordedFutureAlerts.Alert.log_entries.author_name
-          description: (Playbook Alert) Name of the log entry author.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.log_entries.author_id
-          description: (Playbook Alert) ID of the log entry author.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.log_entries.changes
-          description: (Playbook Alert) Raw log entry changes from the alert activity history.
-          type: unknown
-        - contextPath: RecordedFutureAlerts.Alert.details
-          description: (Playbook Alert) Detailed panel data for the alert. Structure depends on the alert category.
-          type: unknown
-    - name: rf-alerts
-      description: List Classic or Playbook alerts.
-      arguments:
-        - name: include_classic_alerts
-          description: Whether we should include classic alerts in the response. Defaults to true.
-          defaultValue: true
-          auto: PREDEFINED
-          predefined:
-            - 'true'
-            - 'false'
-        - name: include_playbook_alerts
-          description: Whether we should include playbook alerts in the response. Defaults to true.
-          defaultValue: true
-          auto: PREDEFINED
-          predefined:
-            - 'true'
-            - 'false'
-        - name: classic_alert_rule_ids
-          description: Comma-separated Classic Alert Rule IDs. Only applied to Classic Alert search.
-          isArray: true
-        - name: playbook_alert_categories
-          description: Comma-separated Playbook Alert categories (ex. 'domain_abuse,cyber_vulnerability,code_repo_leakage,third_party_risk,geopolitics_facility'). Only applied to Playbook Alert search.
-          isArray: true
-          auto: PREDEFINED
-          predefined:
-            - domain_abuse
-            - cyber_vulnerability
-            - code_repo_leakage
-            - third_party_risk
-            - geopolitics_facility
-            - dark_web
-            - identity_novel_exposures
-            - malicious_sites
-            - socmed_impersonation
-        - name: playbook_alert_priorities
-          description: Comma-separated Playbook Alert priorities (ex. 'Informational,Moderate,High'). Only applied to Playbook Alert search.
-          isArray: true
-          auto: PREDEFINED
-          predefined:
-            - Informational
-            - Moderate
-            - High
-        - name: statuses
-          description: Comma-separated list of statuses to include (ex. 'New,InProgress,Resolved,Dismissed').
-          isArray: true
-          auto: PREDEFINED
-          predefined:
-            - New
-            - InProgress
-            - Resolved
-            - Dismissed
-        - name: limit
-          description: Maximum number of alerts to return. Default 10, maximum 50.
-          defaultValue: "10"
-        - name: order_by
-          description: 'Field to sort by. Possible values are: created_at, updated_at. Default value is updated_at.'
-          auto: PREDEFINED
-          predefined:
-            - created_at
-            - updated_at
-        - name: order_direction
-          description: 'Direction to sort by. Possible values are: asc, desc. Default value is desc.'
-          auto: PREDEFINED
-          predefined:
-            - asc
-            - desc
-        - name: created_from
-          description: Return only alerts created on or after this datetime (ex. "2025-05-17T16:06:00Z").
-          required: false
-          type: string
-        - name: created_to
-          description: Return only alerts created on or before this datetime (ex. "2025-05-17T16:06:00Z").
-          required: false
-          type: string
-        - name: updated_from
-          description: Return only alerts updated on or after this datetime (ex. "2025-05-17T16:06:00Z").
-          required: false
-          type: string
-        - name: updated_to
-          description: Return only alerts updated on or before this datetime (ex. "2025-05-17T16:06:00Z").
-          required: false
-          type: string
-      outputs:
-        - contextPath: RecordedFutureAlerts.Alert.id
-          description: Unique id of the alert in Recorded Future.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.title
-          description: Title of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.type
-          description: Alert type (classic-alert / playbook-alert).
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.subtype
-          description: The alert subtype (domain_abuse / cyber_vulnerability / code_repo_leakage / third_party_risk / geopolitics_facility / dark_web / identity_novel_exposures / malicious_sites / socmed_impersonation).
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.status
-          description: Status of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.created
-          description: When the date was created as an ISO8601 string.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.updated
-          description: When the date was updated as an ISO8601 string.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_name
-          description: If alert is a classic alert, this is the name of the rule that triggered the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_id
-          description: If alert is a classic alert, this is the name of the rule that triggered the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.playbook_alert_category
-          description: If alert is a playbook alert, this is the category of the alert.
-          type: string
-        - contextPath: RecordedFutureAlerts.Alert.playbook_alert_priority
-          description: If alert is a playbook alert, this is the priority of the alert.
-          type: string
+  - name: rf-alert-images
+    description: Fetch alert images.
+    arguments: []
+    outputs:
+    - contextPath: Files
+      description: Image files.
+      type: unknown
+  - name: rf-alert-rules
+    description: Search for alert rule IDs.
+    arguments:
+    - name: rule_name
+      description: Rule name to search. Can be a partial name.
+    - name: limit
+      description: 'Maximum number of rules to return. Default is 10.'
+      defaultValue: "10"
+    outputs:
+    - contextPath: RecordedFutureAlerts.AlertRule.id
+      description: Alert rule ID.
+      type: string
+    - contextPath: RecordedFutureAlerts.AlertRule.name
+      description: Alert rule name.
+      type: string
+  - name: rf-alert-update
+    description: Update an alert in the Recorded Future platform.
+    arguments:
+    - name: alert_id
+      required: true
+      description: ID of alert to update.
+    - name: status
+      description: New status to set for the alert.
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - New
+      - InProgress
+      - Dismissed
+      - Resolved
+    - name: comment
+      description: Add comment / Replace note.
+      required: false
+    - name: reopen
+      description: 'Only for Playbook Alerts. Set the reopen strategy for the alert. Reopen on significant updates or keep the alert Resolved. Default: reopen on significant updates. Can only be used with status=Resolved.'
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - never
+      - significant_updates
+    outputs:
+    - contextPath: RecordedFutureAlerts.Alert.id
+      description: Unique id of the alert in Recorded Future.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.type
+      description: Alert type (classic-alert / playbook-alert).
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.status
+      description: Status of alert in Recorded Future.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.comment
+      description: Note (Classic) or comment (Playbook) that was just applied.
+      type: string
+  - name: rf-alert-lookup
+    description: Look up a single Recorded Future alert by ID. Supports both Classic Alerts and Playbook Alerts. Returns full alert data including rule details, entities, AI insights, and Playbook Alert panel data.
+    arguments:
+    - name: alert_id
+      required: true
+      description: ID of the alert to look up.
+    outputs:
+    - contextPath: RecordedFutureAlerts.Alert.id
+      description: Unique ID of the alert in Recorded Future.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.title
+      description: Title of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.type
+      description: Alert type (classic-alert / playbook-alert).
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.subtype
+      description: Alert subtype / category.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.status
+      description: Current status of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.created
+      description: Timestamp when the alert was created (ex. "2025-05-17T16:06:00Z").
+      type: date
+    - contextPath: RecordedFutureAlerts.Alert.updated
+      description: Timestamp when the alert was last updated (ex. "2025-05-17T16:06:00Z"). For Classic Alerts this equals the created timestamp.
+      type: date
+    - contextPath: RecordedFutureAlerts.Alert.markdown
+      description: Markdown-formatted summary of the alert details.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.images
+      description: List of image IDs attached to the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_name
+      description: (Classic Alert) Name of the alert rule that triggered this alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_id
+      description: (Classic Alert) ID of the alert rule that triggered this alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.portal_url
+      description: (Classic Alert) URL to the alert in the Recorded Future portal.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.ai_insights
+      description: (Classic Alert) AI-generated insights summary for the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.review.status
+      description: (Classic Alert) Review status of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.review.assignee
+      description: (Classic Alert) User the alert is assigned to.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.review.note
+      description: (Classic Alert) Review note on the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.entities
+      description: (Classic Alert) List of entities referenced in the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.fragments
+      description: (Classic Alert) Text fragments from the alert hits.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.documents
+      description: (Classic Alert) Documents associated with alert hits.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.analyst_notes
+      description: (Classic Alert) URLs to analyst notes linked in the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.triggered_by
+      description: (Classic Alert) List of entities / paths that triggered the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.playbook_alert_category
+      description: (Playbook Alert) Category of the playbook alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.playbook_alert_priority
+      description: (Playbook Alert) Priority of the playbook alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.entity_name
+      description: (Playbook Alert) Name of the primary entity (e.g. domain, CVE).
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.targets
+      description: (Playbook Alert) List of target names associated with the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.log_entries
+      description: (Playbook Alert) Log entries associated with the alert.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.log_entries.created
+      description: (Playbook Alert) Timestamp when the log entry was created (ex. "2025-05-17T16:06:00Z").
+      type: date
+    - contextPath: RecordedFutureAlerts.Alert.log_entries.author_name
+      description: (Playbook Alert) Name of the log entry author.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.log_entries.author_id
+      description: (Playbook Alert) ID of the log entry author.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.log_entries.changes
+      description: (Playbook Alert) Raw log entry changes from the alert activity history.
+      type: unknown
+    - contextPath: RecordedFutureAlerts.Alert.details
+      description: (Playbook Alert) Detailed panel data for the alert. Structure depends on the alert category.
+      type: unknown
+  - name: rf-alerts
+    description: List Classic or Playbook alerts.
+    arguments:
+    - name: include_classic_alerts
+      description: Whether we should include classic alerts in the response. Defaults to true.
+      defaultValue: true
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: include_playbook_alerts
+      description: Whether we should include playbook alerts in the response. Defaults to true.
+      defaultValue: true
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: classic_alert_rule_ids
+      description: Comma-separated Classic Alert Rule IDs. Only applied to Classic Alert search.
+      isArray: true
+    - name: playbook_alert_categories
+      description: Comma-separated Playbook Alert categories (ex. 'domain_abuse,cyber_vulnerability,code_repo_leakage,third_party_risk,geopolitics_facility'). Only applied to Playbook Alert search.
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - domain_abuse
+      - cyber_vulnerability
+      - code_repo_leakage
+      - third_party_risk
+      - geopolitics_facility
+      - dark_web
+      - identity_novel_exposures
+      - malicious_sites
+      - socmed_impersonation
+    - name: playbook_alert_priorities
+      description: Comma-separated Playbook Alert priorities (ex. 'Informational,Moderate,High'). Only applied to Playbook Alert search.
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - Informational
+      - Moderate
+      - High
+    - name: statuses
+      description: Comma-separated list of statuses to include (ex. 'New,InProgress,Resolved,Dismissed').
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - New
+      - InProgress
+      - Resolved
+      - Dismissed
+    - name: limit
+      description: Maximum number of alerts to return. Default 10, maximum 50.
+      defaultValue: "10"
+    - name: order_by
+      description: 'Field to sort by. Possible values are: created_at, updated_at. Default value is updated_at.'
+      auto: PREDEFINED
+      predefined:
+      - created_at
+      - updated_at
+    - name: order_direction
+      description: 'Direction to sort by. Possible values are: asc, desc. Default value is desc.'
+      auto: PREDEFINED
+      predefined:
+      - asc
+      - desc
+    - name: created_from
+      description: Return only alerts created on or after this datetime (ex. "2025-05-17T16:06:00Z").
+      required: false
+      type: string
+    - name: created_to
+      description: Return only alerts created on or before this datetime (ex. "2025-05-17T16:06:00Z").
+      required: false
+      type: string
+    - name: updated_from
+      description: Return only alerts updated on or after this datetime (ex. "2025-05-17T16:06:00Z").
+      required: false
+      type: string
+    - name: updated_to
+      description: Return only alerts updated on or before this datetime (ex. "2025-05-17T16:06:00Z").
+      required: false
+      type: string
+    outputs:
+    - contextPath: RecordedFutureAlerts.Alert.id
+      description: Unique id of the alert in Recorded Future.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.title
+      description: Title of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.type
+      description: Alert type (classic-alert / playbook-alert).
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.subtype
+      description: The alert subtype (domain_abuse / cyber_vulnerability / code_repo_leakage / third_party_risk / geopolitics_facility / dark_web / identity_novel_exposures / malicious_sites / socmed_impersonation).
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.status
+      description: Status of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.created
+      description: When the date was created as an ISO8601 string.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.updated
+      description: When the date was updated as an ISO8601 string.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_name
+      description: If alert is a classic alert, this is the name of the rule that triggered the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.classic_alert_rule_id
+      description: If alert is a classic alert, this is the name of the rule that triggered the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.playbook_alert_category
+      description: If alert is a playbook alert, this is the category of the alert.
+      type: string
+    - contextPath: RecordedFutureAlerts.Alert.playbook_alert_priority
+      description: If alert is a playbook alert, this is the priority of the alert.
+      type: string
   isfetch: true
   runonce: false
   script: '-'
