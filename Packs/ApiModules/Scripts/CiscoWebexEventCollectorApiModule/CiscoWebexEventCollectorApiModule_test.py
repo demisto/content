@@ -273,3 +273,15 @@ def test_get_audit_events_command_without_org_id(client_without_org):
     """
     with pytest.raises(Exception, match="Organization ID is required"):
         get_events_command(client_without_org, ADMIN_AUDIT_EVENTS, {})
+
+
+def test_test_module_includes_webex_message(client):
+    """
+    Given a 403 with a Webex error body, when running test-module, then Webex's message and tracking ID are shown.
+    """
+    with requests_mock.Mocker() as m:
+        m.get(
+            f"{BASE_URL}adminAudit/events", status_code=403, json={"message": "Not authorized for this org", "trackingId": "T1"}
+        )
+        with pytest.raises(Exception, match=r"\(Webex: Not authorized for this org, tracking ID T1\)"):
+            run_test_module(client, [ADMIN_AUDIT_EVENTS])

@@ -104,8 +104,20 @@ def describe_error(event_type: str, error: Exception) -> str:
     if status_code == 401:
         return UNAUTHORIZED_MESSAGE
     if status_code == 403:
-        return EVENT_TYPES[event_type]["forbidden_message"]
+        return f"{EVENT_TYPES[event_type]['forbidden_message']}{webex_message(error)}"
     return str(error)
+
+
+def webex_message(error: Exception) -> str:
+    """Returns Webex's own error message (and tracking ID) from the response, to explain an ambiguous 403."""
+    try:
+        body = error.res.json()  # type: ignore[attr-defined]
+    except Exception:
+        return ""
+    message = body.get("message") or "; ".join(e.get("description", "") for e in body.get("errors", []) if isinstance(e, dict))
+    tracking_id = body.get("trackingId")
+    details = ", ".join(part for part in (message, f"tracking ID {tracking_id}" if tracking_id else "") if part)
+    return f" (Webex: {details})" if details else ""
 
 
 """ CLIENT CLASS """
