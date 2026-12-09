@@ -1,5 +1,5 @@
 Manage block lists, manage allow lists, and perform domain, IP, and/or URL reputation and categorization lookups.
-This integration was integrated and tested with version 9.8.38.245 of iboss Zero Trust Secure Service Edge.
+This integration was integrated and tested with version 10.4.2.211 of iboss Zero Trust Secure Service Edge.
 
 ## Configure iboss on Cortex XSOAR
 
