@@ -124,6 +124,20 @@ def parse_download_url_prefixes(raw_value: str | None) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+class DownloadClient(BaseClient):
+    """HTTP client for pack ZIP downloads from hosts other than the tenant.
+
+    It is built without headers or auth, and UCP credential injection is
+    disabled, so no request it sends can carry tenant credentials. It must not
+    be given any.
+    """
+
+    _skip_ucp_auth = True
+
+    def __init__(self, verify: bool, proxy: bool):
+        super().__init__(base_url="", verify=verify, proxy=proxy)
+
+
 class ContentClient(BaseClient):
     """HTTP client for SOC Framework pack downloads and tenant connectivity.
 
@@ -162,6 +176,7 @@ class ContentClient(BaseClient):
         self._raw_base_url = base_url.rstrip("/")
         self._api_base_url = api_base
         self._allowed_download_prefixes = list(allowed_download_prefixes)
+        self._download_client = DownloadClient(verify=verify, proxy=proxy)
 
     # -- connectivity -------------------------------------------------------
 
@@ -304,10 +319,10 @@ class ContentClient(BaseClient):
     def _open_download(self, url: str) -> requests.Response:
         """Open a streaming GET for ``url``, following redirects one hop at a time.
 
-        The download is a plain request rather than ``_http_request``: the
-        BaseClient session headers carry the tenant API key, and the download
-        host is not the tenant. Every hop is checked against the allowed
-        download URLs before it is requested.
+        The download goes through ``self._download_client``, not this client:
+        this client's default headers carry the tenant API key, and the
+        download host is not the tenant. Every hop is checked against the
+        allowed download URLs before it is requested.
         """
         current_url = url
         for _ in range(MAX_DOWNLOAD_REDIRECTS + 1):
@@ -326,17 +341,14 @@ class ContentClient(BaseClient):
         raise DemistoException(f"Pack download exceeded {MAX_DOWNLOAD_REDIRECTS} redirects starting at {url}")
 
     def _fetch_unauthenticated(self, url: str) -> requests.Response:
-        """Single GET with no credentials and no automatic redirects.
-
-        The instance proxy setting still applies: BaseClient.__init__ sets or
-        clears the proxy environment variables (ensure_proxy_has_http_prefix /
-        skip_proxy), and requests reads them for this call.
-        """
-        return requests.get(
-            url,
+        """Single GET through the credential-free download client, without automatic redirects."""
+        return self._download_client._http_request(
+            method="GET",
+            full_url=url,
             headers={"Accept": "application/zip, application/octet-stream"},
-            verify=self._verify,
             timeout=DEFAULT_DOWNLOAD_TIMEOUT,
+            resp_type="response",
+            ok_codes=(200, *REDIRECT_STATUS_CODES),
             stream=True,
             allow_redirects=False,
         )

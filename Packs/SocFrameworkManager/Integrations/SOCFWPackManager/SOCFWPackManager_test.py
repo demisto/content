@@ -42,7 +42,7 @@ def _make_common_server_python_stub(captured_results, captured_errors):
         """Minimal BaseClient compatible with the integration's usage.
 
         Pack downloads bypass ``_http_request``; tests patch
-        ``ContentClient._fetch_unauthenticated`` or ``requests.get`` instead.
+        ``ContentClient._fetch_unauthenticated`` or ``DownloadClient._http_request`` instead.
         """
 
         def __init__(self, base_url, verify=True, proxy=False, headers=None, **kwargs):
@@ -331,15 +331,27 @@ ASSET_URL = "https://release-assets.githubusercontent.com/github-production-rele
 
 
 def _capture_requests_get(monkeypatch, mod, responses):
-    """Patch requests.get in the module; return the list of recorded calls."""
+    """Patch the download client's _http_request; return the list of recorded calls.
+
+    Each call records the request kwargs plus the state of the client that sent
+    it, so tests can assert that client holds no credentials.
+    """
     calls = []
     queue = list(responses)
 
-    def fake_get(url, **kwargs):
-        calls.append({"url": url, **kwargs})
+    def fake_http_request(self, **kwargs):
+        calls.append(
+            {
+                "url": kwargs.get("full_url"),
+                "verify": self._verify,
+                "client_headers": dict(self._headers),
+                "skip_ucp_auth": self._skip_ucp_auth,
+                **kwargs,
+            }
+        )
         return queue.pop(0)
 
-    monkeypatch.setattr(mod.requests, "get", fake_get)
+    monkeypatch.setattr(mod.DownloadClient, "_http_request", fake_http_request)
     return calls
 
 
@@ -384,6 +396,8 @@ def test_stream_download_does_not_send_tenant_credentials(tmp_path, monkeypatch)
         assert "x-xdr-auth-id" not in sent
         assert "authorization" not in sent
         assert call.get("auth") is None
+        assert call["client_headers"] == {}
+        assert call["skip_ucp_auth"] is True
     downloaded_zip = (tmp_path / "out.zip").read_bytes()
     assert downloaded_zip == b"zipdata"
 
