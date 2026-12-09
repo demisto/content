@@ -151,12 +151,14 @@ def _create_signature(tokens: tuple, query_uri: str, date: str, query_data: Dict
     ).hexdigest()
 
 
-def filter_events(events: List[Dict[str, Any]], last_fetched_pid: int, max_fetch: int) -> List[Dict[str, Any]]:
-    """Filters events by ascending pbid and max_fetch"""
-    for index, event in enumerate(events):
-        if event.get("pbid", 0) > last_fetched_pid:
-            return events[index : index + max_fetch]
-    return []
+def filter_events(events: List[Dict[str, Any]], last_fetched_pbids: Dict[str, int], max_fetch: int) -> List[Dict[str, Any]]:
+    """Keeps events newer than the last fetched pbid of their Darktrace instance, oldest first, up to max_fetch.
+    The API returns the newest breaches first and mixes instances, and pbids only increase within one instance."""
+    new_events = [
+        event for event in events if event.get("pbid", 0) > last_fetched_pbids.get(str(event.get("darktraceInstanceId")), 0)
+    ]
+    new_events.sort(key=lambda event: (event.get("creationTime", 0), event.get("pbid", 0)))
+    return new_events[:max_fetch]
 
 
 def add_time_field(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -200,23 +202,26 @@ def fetch_events(
 ) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Fetches events from Darktrace API.
+    The window starts at the newest fetched creationTime, and already fetched breaches are dropped by pbid per instance.
     """
+    # Empty on the first fetch, or for a last run saved by version 4.0.10 or older ({"last_fetch_time", "last_fetch_pid"}).
+    last_fetched_pbids: Dict[str, int] = last_run.get("last_fetched_pbids", {})
     start_time = last_run.get("last_fetch_time", start_time)
     demisto.debug(f"Getting events from: {timestamp_to_datestring(start_time)}, till: {timestamp_to_datestring(end_time)}")
     retrieve_events = client.get_events(start_time, end_time)
     demisto.debug(f"Fetched {len(retrieve_events)} events.")
 
-    # filtering events
-    retrieve_events = filter_events(retrieve_events, int(last_run.get("last_fetch_pid", 0)), max_fetch)
+    retrieve_events = filter_events(retrieve_events, last_fetched_pbids, max_fetch)
     demisto.debug(f"Limiting to {len(retrieve_events)} events.")
 
-    # setting last run object
     if retrieve_events:
-        # extracting last fetch time and last fetched events.
-        last_fetch_time = retrieve_events[-1].get("time")
-        last_fetched_pbid = retrieve_events[-1].get("pbid")
-        demisto.debug(f"Setting last run to pbid: {last_fetched_pbid} time:{timestamp_to_datestring(last_fetch_time)}")
-        last_run = {"last_fetch_time": retrieve_events[-1].get("creationTime"), "last_fetch_pid": last_fetched_pbid}
+        new_pbids = dict(last_fetched_pbids)
+        for event in retrieve_events:
+            instance_id = str(event.get("darktraceInstanceId"))
+            new_pbids[instance_id] = max(new_pbids.get(instance_id, 0), event.get("pbid", 0))
+        last_fetch_time = max(int(last_run.get("last_fetch_time", 0)), retrieve_events[-1].get("creationTime", 0))
+        demisto.debug(f"Setting last run to pbids: {new_pbids} time: {timestamp_to_datestring(last_fetch_time)}")
+        last_run = {"last_fetch_time": last_fetch_time, "last_fetched_pbids": new_pbids}
     return retrieve_events, last_run
 
 
