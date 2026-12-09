@@ -121,7 +121,7 @@ configuration:
   name: skip_unparsable_emails
   type: 8
   defaultvalue: 'false'
-  additionalinfo: When selected, an email that cannot be retrieved or parsed is skipped, and a warning with its message ID appears in the fetch history, instead of failing the whole fetch on every run. Only errors caused by the email itself (for example, a decompression or parsing error) are skipped. Network, authentication, quota and server errors still fail the fetch.
+  additionalinfo: When selected, an email that cannot be retrieved or parsed is skipped, and a message with its message ID appears in the Fetch History panel, instead of failing the whole fetch on every run. Only errors caused by the email itself (for example, a decompression or parsing error) are skipped. Network, authentication, quota and server errors still fail the fetch.
   section: Collect
   advanced: true
   required: false
