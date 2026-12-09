@@ -612,6 +612,39 @@ def search_file_instance_command():
     return_outputs(hr, files, raw_files)
 
 
+def approve_file_locally_command():
+    """
+    Approves a file locally on a computer.
+    """
+
+    args = demisto.args()
+
+    computer_id = args.get("computerId")
+    file_catalog_id = args.get("fileCatalogId")
+
+    result = approve_file_locally(
+        computer_id,
+        file_catalog_id
+    )
+
+    human_readable = tableToMarkdown(
+        "Local File Approval",
+        [{
+            "ComputerID": computer_id,
+            "FileCatalogID": file_catalog_id,
+            "Status": "Approved"
+        }]
+    )
+
+    return_results(
+        CommandResults(
+            readable_output=human_readable,
+            outputs_prefix="CBP.LocalApproval",
+            outputs=result
+        )
+    )
+
+
 @logger
 def search_file_instance(q=None, limit=None, offset=None, sort=None, group=None, computer_id=None, file_name=None):
     """
@@ -2193,6 +2226,8 @@ def main():
                 update_computer_command()
             elif command == "cbp-fileInstance-search":
                 search_file_instance_command()
+            elif command == "cbp-file-local-approve":
+                approve_file_locally_command() 
             elif command == "cbp-event-search":
                 search_event_command()
             elif command == "cbp-approvalRequest-search":
