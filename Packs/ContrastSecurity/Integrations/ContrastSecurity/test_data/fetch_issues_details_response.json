@@ -40,7 +40,7 @@
         "cwes": [
             {
                 "id": "CWE-78",
-                "url": "https://test.cwe.com/data/definitions/78.html"
+                "url": "https://cwe.example.com/data/definitions/78.html"
             }
         ],
         "description": "Contrast observed the following suspicious value accessed the application through the Unknown\n/bin/sh -c whoami",
@@ -54,7 +54,7 @@
         "repositoryId": null,
         "repositoryName": null,
         "risk": null,
-        "runbookUrl": "https://test.contrast.com/runbooks/command-injection.md",
+        "runbookUrl": "https://contrast.example.com/runbooks/command-injection.md",
         "score": 10.0,
         "title": "Command Injection on \"/dummy/login\""
     },
@@ -153,7 +153,7 @@
         "cwes": [
             {
                 "id": "CWE-89",
-                "url": "https://test.cwe.com/data/definitions/89.html"
+                "url": "https://cwe.example.com/data/definitions/89.html"
             }
         ],
         "description": "Contrast observed the following suspicious value accessed the application through the \"dummyParam\" Parameter\n' OR '1'='1",
@@ -167,7 +167,7 @@
         "repositoryId": null,
         "repositoryName": null,
         "risk": null,
-        "runbookUrl": "https://test.contrast.com/runbooks/sql-injection.md",
+        "runbookUrl": "https://contrast.example.com/runbooks/sql-injection.md",
         "score": 5.5,
         "title": "SQL Injection from \"dummyParam\" Parameter on \"/dummy/payments\" page"
     },
@@ -215,7 +215,7 @@
         "repositoryId": null,
         "repositoryName": null,
         "risk": null,
-        "runbookUrl": "https://test.contrast.com/runbooks/path-traversal.md",
+        "runbookUrl": "https://contrast.example.com/runbooks/path-traversal.md",
         "score": null,
         "title": null
     }

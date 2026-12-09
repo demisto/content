@@ -1,7 +1,7 @@
 {
     "observationId": "A-D-11111111-2222-3333-4444-555555555555-1234567890",
     "detectedTime": "2026-10-13T16:28:24.255Z",
-    "uiUrl": "https://test.contrast.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
+    "uiUrl": "https://contrast.example.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
     "mitreCapec": null,
     "agentVersion": "6.35.1",
     "application": {

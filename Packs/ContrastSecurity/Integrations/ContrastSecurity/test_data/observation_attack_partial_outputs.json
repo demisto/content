@@ -69,5 +69,5 @@
             "ruleUuid": "cmd-injection"
         }
     },
-    "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-22222222-3333-4444-5555-666666666666-1234567890"
+    "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-22222222-3333-4444-5555-666666666666-1234567890"
 }

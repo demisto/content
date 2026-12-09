@@ -124,7 +124,7 @@ Add a comment to a Contrast Security Incident.
 
 #### Human Readable Output
 
->### Comment added to Incident [INC-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001)
+>### Comment added to Incident [INC-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001)
 >
 >|Comment ID|User UID|Comment Text|Created At|
 >|---|---|---|---|
@@ -185,7 +185,7 @@ Update the status of a Contrast Security Incident.
             "closedReason": "TRUE_POSITIVE",
             "observationCount": 3,
             "organizationId": "test-org-id",
-            "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001"
+            "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001"
         }
     }
 }
@@ -197,7 +197,7 @@ Update the status of a Contrast Security Incident.
 >
 >|Incident ID|Status|Close Reason|
 >|---|---|---|
->| [INC-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001) | Closed | True Positive |
+>| [INC-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-001) | Closed | True Positive |
 
 ### contrastsecurity-ip-block
 
@@ -431,8 +431,8 @@ List Contrast Security Issues with provided filter parameters.
                 "repositoryId": "",
                 "score": 8.9,
                 "title": "CVEs in tomcat-embed-websocket 10.1.41",
-                "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-                "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+                "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+                "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
             },
             {
                 "issueId": "ISS-2026-002",
@@ -465,8 +465,8 @@ List Contrast Security Issues with provided filter parameters.
                 "repositoryId": "",
                 "score": 8.5,
                 "title": "CVEs in log4j-slf4j-impl 2.14.1",
-                "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
-                "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
+                "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
+                "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
             }
         ],
         "PageToken": {
@@ -486,8 +486,8 @@ List Contrast Security Issues with provided filter parameters.
 >
 >|Severity|Contrast Score|Issue|Issue ID|Status|Application Name|Application ID|Number of Observations|Last Detected|Environments|
 >|---|---|---|---|---|---|---|---|---|---|
->| High | 8.9 | CVEs in tomcat\-embed\-websocket 10.1.41 | [ISS-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Open | [sample-cargocats-dataservice](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | 40 | 2026\-10\-22T16:13:04.527Z | QA |
->| High | 8.5 | CVEs in log4j\-slf4j\-impl 2.14.1 | [ISS-2026-002](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002) | Open | [sample-cargocats-frontgateservice](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321) | 87654321\-4321\-4321\-4321\-cba987654321 | 52 | 2026\-10\-22T16:11:38.621Z | QA |
+>| High | 8.9 | CVEs in tomcat\-embed\-websocket 10.1.41 | [ISS-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Open | [sample-cargocats-dataservice](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | 40 | 2026\-10\-22T16:13:04.527Z | QA |
+>| High | 8.5 | CVEs in log4j\-slf4j\-impl 2.14.1 | [ISS-2026-002](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002) | Open | [sample-cargocats-frontgateservice](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321) | 87654321\-4321\-4321\-4321\-cba987654321 | 52 | 2026\-10\-22T16:11:38.621Z | QA |
 >
 >To retrieve the next set of results, run the command with the same filters and **next_page_cursor** = `test-next-page-cursor`.
 
@@ -607,8 +607,8 @@ Get a specific Contrast Security Issue by ID.
             "repositoryId": "",
             "score": 8.9,
             "title": "CVEs in tomcat-embed-websocket 10.1.41",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
         }
     }
 }
@@ -620,7 +620,7 @@ Get a specific Contrast Security Issue by ID.
 >
 >|Issue ID|Issue|Description|Recommendation|Status|Severity|Contrast Score|Rule ID|Rule|CVEs|Application Name|Application ID|Environments|Data Types|Targets|Sensors|Techniques|Incident Count|Number of Observations|Attack Count|Blocked Attack Count|Exploited Attack Count|Suspicious Attack Count|Created|Updated|Last Detected|
 >|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
->| [ISS-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | CVEs in tomcat\-embed\-websocket 10.1.41 | We analyzed the full library dependency tree from this root library and discovered 2 vulnerabilities.<br><br>CVE\-2026\-0001 \| MEDIUM \| Score: 6.6 \| tomcat\-embed\-core 10.1.41<br><br>CVE\-2026\-0002 \| HIGH \| Score: 7.6 \| tomcat\-embed\-core 10.1.41 | Please contact the library owner to fix this vulnerability. | Open | High | 8.9 | library\-vulnerability | Library CVEs | CVE\-2026\-0001, CVE\-2026\-0002 | [sample-cargocats-dataservice](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | QA | VULNERABILITY | LIBRARY | CONTRAST\_AGENT | RUNTIME | 0 | 40 | 0 | 0 | 0 | 0 | 2026\-07\-16T23:42:33.205Z | 2026\-10\-22T16:13:04.763Z | 2026\-10\-22T16:13:04.527Z |
+>| [ISS-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | CVEs in tomcat\-embed\-websocket 10.1.41 | We analyzed the full library dependency tree from this root library and discovered 2 vulnerabilities.<br><br>CVE\-2026\-0001 \| MEDIUM \| Score: 6.6 \| tomcat\-embed\-core 10.1.41<br><br>CVE\-2026\-0002 \| HIGH \| Score: 7.6 \| tomcat\-embed\-core 10.1.41 | Please contact the library owner to fix this vulnerability. | Open | High | 8.9 | library\-vulnerability | Library CVEs | CVE\-2026\-0001, CVE\-2026\-0002 | [sample-cargocats-dataservice](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | QA | VULNERABILITY | LIBRARY | CONTRAST\_AGENT | RUNTIME | 0 | 40 | 0 | 0 | 0 | 0 | 2026\-07\-16T23:42:33.205Z | 2026\-10\-22T16:13:04.763Z | 2026\-10\-22T16:13:04.527Z |
 
 ### contrastsecurity-issue-comment-add
 
@@ -673,7 +673,7 @@ Add a comment to a Contrast Security Issue.
 
 #### Human Readable Output
 
->### Comment added to Issue [ISS-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001)
+>### Comment added to Issue [ISS-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001)
 >
 >|Comment ID|User UID|Comment Text|Created At|
 >|---|---|---|---|
@@ -751,7 +751,7 @@ Update the status of a Contrast Security Issue.
 >
 >|Issue ID|Status|
 >|---|---|
->| [ISS-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Closed |
+>| [ISS-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Closed |
 
 ### contrastsecurity-observation-get
 
@@ -832,7 +832,7 @@ Get a specific Contrast Security Observation by ID.
         "Observation": {
             "observationId": "A-D-11111111-2222-3333-4444-555555555555-1234567890",
             "detectedTime": "2026-10-13T16:28:24.255Z",
-            "uiUrl": "https://test.contrast.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
+            "uiUrl": "https://contrast.example.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
             "agentVersion": "6.35.1",
             "application": {
                 "id": "app-12345678-aaaa-bbbb-cccc-1234567890ab",
@@ -941,9 +941,9 @@ Get a specific Contrast Security Observation by ID.
                     "ruleUuid": "cmd-injection"
                 }
             },
-            "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-0001",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=app-12345678-aaaa-bbbb-cccc-1234567890ab"
+            "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890",
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-0001",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=app-12345678-aaaa-bbbb-cccc-1234567890ab"
         }
     }
 }
@@ -955,7 +955,7 @@ Get a specific Contrast Security Observation by ID.
 >
 >|Observation ID|Issue ID|Type|Severity|Rule Name|Rule ID|Result|Application Name|Application ID|Application Language|Server|Server ID|Environment|HTTP Route|Target|Technique|MITRE Tactics|Agent Version|Detected|
 >|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
->| [A-D-11111111-2222-3333-4444-555555555555-1234567890](https://test.contrast.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890) | [ISS-2026-0001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-0001) | Attack | Critical | Command Injection | cmd\-injection | Suspicious | [sample-webhook-service](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=app-12345678-aaaa-bbbb-cccc-1234567890ab) | app\-12345678\-aaaa\-bbbb\-cccc\-1234567890ab | JAVA | sample\-server\-agent | 1001 | DEVELOPMENT | /login | Code | Runtime | Impact, Execution | 6.35.1 | 2026\-10\-13T16:28:24.255Z |
+>| [A-D-11111111-2222-3333-4444-555555555555-1234567890](https://contrast.example.com/Contrast/cs/index.html#/11111111-aaaa-bbbb-cccc-111111111111/observations/A-D-11111111-2222-3333-4444-555555555555-1234567890) | [ISS-2026-0001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-0001) | Attack | Critical | Command Injection | cmd\-injection | Suspicious | [sample-webhook-service](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=app-12345678-aaaa-bbbb-cccc-1234567890ab) | app\-12345678\-aaaa\-bbbb\-cccc\-1234567890ab | JAVA | sample\-server\-agent | 1001 | DEVELOPMENT | /login | Code | Runtime | Impact, Execution | 6.35.1 | 2026\-10\-13T16:28:24.255Z |
 >
 >### Attack Value
 >
@@ -1087,9 +1087,9 @@ List Contrast Security incident Observations with provided filters.
                     "url": "https://test-app.example.com/login",
                     "value": "/bin/sh -c : 10; id; whoami"
                 },
-                "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890",
-                "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-                "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+                "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890",
+                "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+                "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
             },
             {
                 "observationId": "A-D-66666666-7777-8888-9999-000000000000-1234567891",
@@ -1132,9 +1132,9 @@ List Contrast Security incident Observations with provided filters.
                     "url": "https://test-app.example.com/payments",
                     "value": "' OR '1'='1"
                 },
-                "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-66666666-7777-8888-9999-000000000000-1234567891",
-                "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
-                "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
+                "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-66666666-7777-8888-9999-000000000000-1234567891",
+                "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
+                "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
             }
         ],
         "PageToken": {
@@ -1154,7 +1154,7 @@ List Contrast Security incident Observations with provided filters.
 >
 >|Observation ID|Severity|Source IP|Associated Issue ID|Rule|Application Name|Application ID|Server|Environment|Result|Data Type|URL|Attack Value|Detected|
 >|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
->| [A-D-11111111-2222-3333-4444-555555555551-1234567890](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890) | Critical | 192.168.0.10 | [ISS-2026-001](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Command Injection | [sample-cargocats-frontgateservice](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | sample\-cargocats\-frontgateservice\-agent | DEVELOPMENT | Suspicious | Attack | /login | /bin/sh \-c : 10; id; whoami | 2026\-10\-13T16:28:24.255Z |
->| [A-D-66666666-7777-8888-9999-000000000000-1234567891](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-66666666-7777-8888-9999-000000000000-1234567891) | High | 192.168.0.20 | [ISS-2026-002](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002) | SQL Injection | [sample-cargocats-dataservice](https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321) | 87654321\-4321\-4321\-4321\-cba987654321 | sample\-cargocats\-dataservice\-agent | PRODUCTION | Exploited | Attack | /payments | ' OR '1'='1 | 2026\-10\-13T16:17:57.651Z |
+>| [A-D-11111111-2222-3333-4444-555555555551-1234567890](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890) | Critical | 192.168.0.10 | [ISS-2026-001](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001) | Command Injection | [sample-cargocats-frontgateservice](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc) | 12345678\-1234\-1234\-1234\-123456789abc | sample\-cargocats\-frontgateservice\-agent | DEVELOPMENT | Suspicious | Attack | /login | /bin/sh \-c : 10; id; whoami | 2026\-10\-13T16:28:24.255Z |
+>| [A-D-66666666-7777-8888-9999-000000000000-1234567891](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-66666666-7777-8888-9999-000000000000-1234567891) | High | 192.168.0.20 | [ISS-2026-002](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002) | SQL Injection | [sample-cargocats-dataservice](https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321) | 87654321\-4321\-4321\-4321\-cba987654321 | sample\-cargocats\-dataservice\-agent | PRODUCTION | Exploited | Attack | /payments | ' OR '1'='1 | 2026\-10\-13T16:17:57.651Z |
 >
 >To retrieve the next set of results, run the command with the same filters and **next_page_cursor** = `test-next-page-cursor`.

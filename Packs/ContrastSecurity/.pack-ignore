@@ -25,13 +25,7 @@ ignore=IF115
 [file:incidentfield-Contrast_Security_Close_Reason.json]
 ignore=IF115
 
-[file:incidentfield-Contrast_Security_Closed_At.json]
-ignore=IF115
-
 [file:incidentfield-Contrast_Security_Contrast_Score.json]
-ignore=IF115
-
-[file:incidentfield-Contrast_Security_Created_At.json]
 ignore=IF115
 
 [file:incidentfield-Contrast_Security_Data_Types.json]
@@ -62,9 +56,6 @@ ignore=IF115
 ignore=IF115
 
 [file:incidentfield-Contrast_Security_Last_Attacked_At.json]
-ignore=IF115
-
-[file:incidentfield-Contrast_Security_Last_Observed_At.json]
 ignore=IF115
 
 [file:incidentfield-Contrast_Security_Observation_Count.json]
@@ -101,9 +92,6 @@ ignore=IF115
 ignore=IF115
 
 [file:incidentfield-Contrast_Security_Techniques.json]
-ignore=IF115
-
-[file:incidentfield-Contrast_Security_Updated_At.json]
 ignore=IF115
 
 [file:ContrastSecurity.yml]

@@ -3,7 +3,7 @@
         {
             "incidentId": "INC-2026-1001",
             "organizationId": "test-org-id",
-            "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1001",
+            "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1001",
             "status": "CLOSED",
             "observationCount": 2,
             "createdTime": "2026-10-01T15:05:06.429Z",
@@ -17,7 +17,7 @@
         {
             "incidentId": "INC-2026-1002",
             "organizationId": "test-org-id",
-            "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1002",
+            "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1002",
             "status": "OPEN",
             "observationCount": 9,
             "createdTime": "2026-10-13T16:17:54.078Z",
@@ -31,7 +31,7 @@
         {
             "incidentId": "INC-2026-1003",
             "organizationId": "test-org-id",
-            "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1003",
+            "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1003",
             "status": "OPEN",
             "observationCount": 4,
             "createdTime": "2026-10-13T16:18:06.701Z",
@@ -45,7 +45,7 @@
         {
             "incidentId": "INC-2026-1004",
             "organizationId": "test-org-id",
-            "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1004",
+            "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-1004",
             "status": "OPEN",
             "observationCount": 1,
             "createdTime": "2026-10-14T09:30:12.512Z",

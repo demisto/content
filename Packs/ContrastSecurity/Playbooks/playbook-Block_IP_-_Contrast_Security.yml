@@ -348,8 +348,29 @@ tasks:
     scriptarguments:
       value:
         complex:
-          root: ip_data
+          root: inputs.ip_addresses
           transformers:
+          - operator: splitAndTrim
+            args:
+              delimiter:
+                value:
+                  simple: ','
+          - operator: RemoveEmpty
+            args:
+              empty_values: {}
+              remove_keys: {}
+          - operator: SetIfEmpty
+            args:
+              applyIfEmpty: {}
+              defaultValue:
+                value:
+                  simple: incident.contrastsecuritysourceip.ipAddress
+                iscontext: true
+          - operator: trim
+          - operator: RemoveEmpty
+            args:
+              empty_values: {}
+              remove_keys: {}
           - operator: join
             args:
               separator:
@@ -366,11 +387,14 @@ tasks:
               keep_symbol_to_null: {}
               prefix:
                 value:
-                  simple: "${.=val.ip_data && val.ip_data.length ? 'Blocked IP Addresses\\n\\nIP Addresses: ' : 'No IP addresses were blocked.'}"
-              suffix:
-                value:
-                  simple: "${.=val.ip_data && val.ip_data.length ? '\\nExpiration Date: ' + ([].concat(val.ip_expiration || [])[0] || 'Forever') : ''}"
+                  simple: "${.=[].concat(val.ip_data || []).join(',')}|${.=[].concat(val.ip_expiration || [])[0] || 'Forever'}|"
+              suffix: {}
               variable_markers: {}
+          - operator: DT
+            args:
+              dt:
+                value:
+                  simple: ".=(function(parts) { var blocked = parts[0] ? parts[0].split(',') : []; var failed = parts.slice(2).join('|').split(',').filter(function(ip) { return ip && blocked.indexOf(ip) === -1; }); var blockedSuffix = blocked.length > 1 ? 'es' : ''; var failedSuffix = failed.length > 1 ? 'es' : ''; var message = blocked.length ? 'Blocked IP address' + blockedSuffix + '\\n\\nIP address' + blockedSuffix + ': ' + blocked.join(',') + '\\nExpiration date: ' + parts[1] : 'No IP addresses were blocked.'; return failed.length ? message + '\\n\\nFailed to block IP address' + failedSuffix + ': ' + failed.join(', ') : message; })(val.split('|'))"
     separatecontext: false
     continueonerrortype: ""
     view: |-

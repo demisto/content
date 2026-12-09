@@ -114,7 +114,7 @@ tasks:
       - "3"
     scriptarguments:
       key:
-        simple: Selection of Application and ADR Rules,Selection of ADR Rule Blocking Mode
+        simple: Selection of Application and ADR Rules,Selection of ADR Rule Blocking Mode,adr_rule_data
       subplaybook:
         simple: auto
     separatecontext: false
@@ -563,7 +563,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "10"
+      - "11"
     scriptarguments:
       application_id:
         complex:
@@ -596,6 +596,8 @@ tasks:
                 value:
                   simple: Selection of ADR Rule Blocking Mode.Answers.0
                 iscontext: true
+      extend-context:
+        simple: adr_rule_data=ruleId
       prod_mode:
         complex:
           root: inputs.prod_mode
@@ -711,10 +713,93 @@ tasks:
       {
         "position": {
           "x": -180,
-          "y": 1620
+          "y": 1795
         }
       }
     note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "11":
+    id: "11"
+    taskid: b1e6b38f-69cc-4895-968d-1ac7210216e3
+    type: regular
+    task:
+      id: b1e6b38f-69cc-4895-968d-1ac7210216e3
+      version: -1
+      name: War Room Entry for Updated ADR Rules
+      description: Prints text to war room (Markdown supported)
+      tags:
+      - note
+      scriptName: Print
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "10"
+    scriptarguments:
+      value:
+        complex:
+          root: inputs.rule_ids
+          transformers:
+          - operator: splitAndTrim
+            args:
+              delimiter:
+                value:
+                  simple: ','
+          - operator: RemoveEmpty
+            args:
+              empty_values: {}
+              remove_keys: {}
+          - operator: SetIfEmpty
+            args:
+              applyIfEmpty: {}
+              defaultValue:
+                value:
+                  simple: Selection of Application and ADR Rules.Answers.1
+                iscontext: true
+          - operator: trim
+          - operator: join
+            args:
+              separator:
+                value:
+                  simple: ','
+          - operator: ConcatFormat
+            args:
+              ctx_data:
+                value:
+                  simple: .
+                iscontext: true
+              ctx_inc: {}
+              ctx_inputs:
+                value:
+                  simple: inputs
+                iscontext: true
+              keep_symbol_to_null: {}
+              prefix:
+                value:
+                  simple: "${.=[].concat(val.adr_rule_data || []).join(',')}|${inputs.application_id}|${.=String(((val['Selection of Application and ADR Rules'] || {}).Answers || {})['0'] || '').split(' (')[0]}|"
+              suffix: {}
+              variable_markers: {}
+          - operator: DT
+            args:
+              dt:
+                value:
+                  simple: ".=(function(parts) { var updated = parts[0] ? parts[0].split(',') : []; var applicationId = String(parts[1] || parts[2]).split(' (')[0].trim(); var failed = parts.slice(3).join('|').split(',').filter(function(ruleId) { return ruleId && updated.indexOf(ruleId) === -1; }); var updatedSuffix = updated.length > 1 ? 's' : ''; var failedSuffix = failed.length > 1 ? 's' : ''; var message = updated.length ? 'Updated ADR rule' + updatedSuffix + '\\n\\nApplication ID: ' + applicationId + '\\nRule ID' + updatedSuffix + ': ' + updated.join(',') : 'No ADR rules were updated for application ID: ' + applicationId + '.'; return failed.length ? message + '\\n\\nFailed to update ADR rule' + failedSuffix + ': ' + failed.join(', ') : message; })(val.split('|'))"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 265,
+          "y": 1620
+        }
+      }
+    note: true
     timertriggers: []
     ignoreworker: false
     skipunavailable: false
@@ -735,7 +820,7 @@ view: |-
     },
     "paper": {
       "dimensions": {
-        "height": 1635,
+        "height": 1810,
         "width": 1260,
         "x": -180,
         "y": 50

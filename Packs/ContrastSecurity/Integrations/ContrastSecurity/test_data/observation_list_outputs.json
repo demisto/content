@@ -41,9 +41,9 @@
                 "url": "https://test-app.example.com/login",
                 "value": "/bin/sh -c : 10; id; whoami"
             },
-            "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+            "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555551-1234567890",
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
         },
         {
             "observationId": "A-D-11111111-2222-3333-4444-555555555552-1234567890",
@@ -82,9 +82,9 @@
             "sourceIp": "192.168.0.10",
             "target": "CODE",
             "technique": "RUNTIME",
-            "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555552-1234567890",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+            "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555552-1234567890",
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
         },
         {
             "observationId": "A-D-11111111-2222-3333-4444-555555555553-1234567890",
@@ -122,8 +122,8 @@
             "sourceIp": "192.168.0.10",
             "target": "CODE",
             "technique": "RUNTIME",
-            "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555553-1234567890",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+            "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555553-1234567890",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
         },
         {
             "observationId": "A-D-11111111-2222-3333-4444-555555555554-1234567890",
@@ -141,8 +141,8 @@
             },
             "target": "LIBRARY",
             "technique": "RUNTIME",
-            "observationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555554-1234567890",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002"
+            "observationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/observations/A-D-11111111-2222-3333-4444-555555555554-1234567890",
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002"
         }
     ],
     "ContrastSecurity.PageToken.Observation(val.name == obj.name)": {

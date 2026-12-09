@@ -28,7 +28,7 @@ from ContrastSecurity import (
     test_module as contrast_test_module,
 )
 
-DUMMAY_SERVER_URL = "https://test.contrast.com"
+DUMMAY_SERVER_URL = "https://contrast.example.com"
 INVALID_NUMBER = 'Invalid number: "{}"="{}"'
 
 # Load schema files from test_data directory
@@ -907,7 +907,7 @@ def test_test_module_invalid_api_key(mock_client, requests_mock, mocker):
     When: test_module is called
     Then: DemistoException is raised with authentication failure message
     """
-    url = f"https://test.contrast.com{ENDPOINTS['issue_list'].format('test-org-id')}"
+    url = f"https://contrast.example.com{ENDPOINTS['issue_list'].format('test-org-id')}"
     requests_mock.get(url, json={"error": "Unauthorized"}, status_code=401)
 
     with pytest.raises(DemistoException) as exc_info:
@@ -940,7 +940,7 @@ def test_main_test_module_success(mocker, requests_mock):
     mock_return_results = mocker.patch("ContrastSecurity.return_results")
     mock_return_error = mocker.patch("ContrastSecurity.return_error")
 
-    url = f"https://test.contrast.com{ENDPOINTS['issue_list'].format('test-org-id')}"
+    url = f"https://contrast.example.com{ENDPOINTS['issue_list'].format('test-org-id')}"
     requests_mock.get(url, json={"content": [], "hasMore": False})
 
     main()

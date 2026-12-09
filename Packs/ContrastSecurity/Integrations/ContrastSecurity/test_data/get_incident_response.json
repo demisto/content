@@ -1,13 +1,13 @@
 {
     "incidentId": "INC-2026-252",
     "organizationId": "test-org-id",
-    "url": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-252",
+    "url": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/incidents/INC-2026-252",
     "status": "OPEN",
     "observationCount": 3,
     "createdTime": "2026-10-20T08:15:30.125Z",
     "recommendedActions": "Configure Protect Rule.",
     "recommendedRunbooks": [
-        "https://test.contrast.com/runbooks/sql-injection.md"
+        "https://contrast.example.com/runbooks/sql-injection.md"
     ],
     "relatedRules": [
         "sql-injection"

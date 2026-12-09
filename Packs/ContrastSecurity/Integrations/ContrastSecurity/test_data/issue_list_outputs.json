@@ -30,8 +30,8 @@
             "repositoryId": "",
             "score": 8.9,
             "title": "CVEs in tomcat-embed-websocket 10.1.41",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-001",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=12345678-1234-1234-1234-123456789abc"
         },
         {
             "issueId": "ISS-2026-002",
@@ -64,8 +64,8 @@
             "repositoryId": "",
             "score": 8.5,
             "title": "CVEs in log4j-slf4j-impl 2.14.1",
-            "issueLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
-            "applicationLink": "https://test.contrast.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
+            "issueLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/issues/ISS-2026-002",
+            "applicationLink": "https://contrast.example.com/Contrast/cs/index.html#/test-org-id/explorer?applicationId=87654321-4321-4321-4321-cba987654321"
         }
     ],
     "ContrastSecurity.PageToken.Issue(val.name == obj.name)": {
