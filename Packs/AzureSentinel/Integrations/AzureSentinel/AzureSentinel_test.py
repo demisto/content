@@ -57,7 +57,7 @@ from AzureSentinel import (
     update_threat_indicator_command,
     validate_required_arguments_for_alert_rule,
 )
-from CommonServerPython import CommandResults, IncidentStatus, pascalToSpace, tableToMarkdown
+from CommonServerPython import CommandResults, DemistoException, IncidentStatus, pascalToSpace, tableToMarkdown
 
 TEST_ITEM_ID = "test_watchlist_item_id_1"
 
@@ -1000,7 +1000,7 @@ class TestHappyPath:
         "args, expected_next_link, client",
         [  # disable-secrets-detection
             ({"limit": "50"}, "https://test.com", mock_client()),
-            ({"next_link": "https://test.com"}, None, mock_client()),
+            ({"next_link": "https://management.azure.com/next_page?$skiptoken=1"}, None, mock_client()),
         ],
     )
     def test_threat_indicator_list_command(self, args, expected_next_link, client, requests_mock):
@@ -1027,7 +1027,7 @@ class TestHappyPath:
                 json=mocked_indicators,
             )
         else:
-            requests_mock.get("https://test.com", json=mocked_indicators)
+            requests_mock.get("https://management.azure.com/next_page?$skiptoken=1", json=mocked_indicators)
 
         requests_mock.post("https://login.microsoftonline.com/tenant_id/oauth2/v2.0/token", json={})
 
@@ -1050,7 +1050,7 @@ class TestHappyPath:
         "args, expected_next_link, client",
         [  # disable-secrets-detection
             ({"limit": "1", "min_confidence": 0, "indicator_types": ["url", "domain"]}, "https://test.com", mock_client()),
-            ({"next_link": "https://test.com"}, None, mock_client()),
+            ({"next_link": "https://management.azure.com/next_page?$skiptoken=1"}, None, mock_client()),
         ],
     )
     def test_query_threat_indicators_command(self, args, expected_next_link, client, requests_mock):
@@ -1076,7 +1076,7 @@ class TestHappyPath:
                 json=mocked_indicators,
             )
         else:
-            requests_mock.post("https://test.com", json=mocked_indicators)
+            requests_mock.post("https://management.azure.com/next_page?$skiptoken=1", json=mocked_indicators)
 
         requests_mock.post("https://login.microsoftonline.com/tenant_id/oauth2/v2.0/token", json={})
 
@@ -2903,3 +2903,28 @@ def test_fetch_incidents_e2e_with_lookback(mocker):
     assert len(incidents) == 2
     assert incidents[0]["name"] == "[Azure Sentinel] Regular Incident"
     assert incidents[1]["name"] == "[Azure Sentinel] Lookback Incident"
+
+
+@pytest.mark.parametrize(
+    "command, extra_args",
+    [
+        (list_incidents_command, {}),
+        (list_threat_indicator_command, {}),
+        (query_threat_indicators_command, {}),
+    ],
+)
+def test_next_link_on_other_host_is_rejected(requests_mock, command, extra_args):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Azure management endpoint.
+    When:
+        - Running a list command with the next_link argument.
+    Then:
+        - A DemistoException is raised and no request is sent to the other host.
+    """
+    other_get = requests_mock.get("https://other.example/x", json={})
+    other_post = requests_mock.post("https://other.example/x", json={})
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        command(mock_client(), {"next_link": "https://other.example/x", "limit": "1", **extra_args})
+    assert not other_get.called
+    assert not other_post.called

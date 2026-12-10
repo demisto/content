@@ -239,3 +239,43 @@ def test_parse_date_to_isoformat_on_free_text(date_input):
     except ValueError:
         its_not_isoformat = True
     assert its_not_isoformat
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://other.example/x",
+        "http://test.com/v1/siem/security_events?next=1",
+        "https://other.example\\@test.com/v1/siem/security_events?next=1",
+        "https://user:pass@test.com/v1/siem/security_events?next=1",
+    ],
+)
+def test_next_link_rejects_unexpected_link(requests_mock, link):
+    """
+    Given:
+        - A next_link that is not HTTPS or points at a host other than the configured service URL.
+    When:
+        - Calling client.next_link.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    from CommonServerPython import DemistoException
+
+    sent = requests_mock.get(link, json={})
+    with pytest.raises(DemistoException, match="Invalid next_link"):
+        client.next_link(link)
+    assert not sent.called
+
+
+def test_next_link_accepts_link_on_configured_host(requests_mock):
+    """
+    Given:
+        - A next_link on the configured service host.
+    When:
+        - Calling client.next_link.
+    Then:
+        - The request is sent to the link.
+    """
+    link = "https://test.com/v1/siem/security_events?next=1"
+    requests_mock.get(link, json={"value": []})
+    assert client.next_link(link) == {"value": []}
