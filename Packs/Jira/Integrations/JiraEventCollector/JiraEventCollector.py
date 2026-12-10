@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from enum import Enum
 
@@ -14,6 +15,10 @@ from AtlassianApiModule import *  # type: ignore[import,assignment] # noqa: F401
 urllib3.disable_warnings()
 
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%f"
+# Format of the `from` query parameter. Jira Data Center rejects a value without milliseconds and zone (HTTP 400).
+FROM_PARAM_FORMAT = "%Y-%m-%dT%H:%M:%S.000Z"
+# Shape saved in last_run by versions 3.3.25-3.3.50, which Jira Data Center rejects.
+LEGACY_FROM_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 VENDOR = "atlassian"
 PRODUCT = "jira"
 
@@ -45,7 +50,7 @@ class ReqParams(BaseModel):
         datetime.strftime(
             dateparser.parse(demisto.params().get("first_fetch", "3 days"), settings={"TIMEZONE": "UTC"})
             or datetime.now() - timedelta(days=3),
-            "%Y-%m-%dT%H:%M:%S.000Z",
+            FROM_PARAM_FORMAT,
         ),
         alias="from",
     )
@@ -244,8 +249,8 @@ class GetEvents:
             # Add 1 second to ensure we don't fetch duplicates (since we truncate milliseconds)
             last_datetime_with_delta = last_datetime_obj + timedelta(seconds=1)
 
-            # Use format without milliseconds for compatibility with Data Center
-            next_time = datetime.strftime(last_datetime_with_delta, "%Y-%m-%dT%H:%M:%S")
+            # Same format as the first-fetch default; Jira Data Center rejects a value without milliseconds and zone.
+            next_time = datetime.strftime(last_datetime_with_delta, FROM_PARAM_FORMAT)
 
             if last_run.get("offset"):
                 last_run["next_time"] = next_time
@@ -257,6 +262,22 @@ class GetEvents:
                 last_run["from"] = last_run.pop("next_time")
 
         return last_run
+
+
+def normalize_from_param(from_value: str) -> str:
+    """Repair a `from` cursor saved by versions 3.3.25-3.3.50 without milliseconds and zone.
+
+    Args:
+        from_value: The `from` value read from last_run.
+
+    Returns:
+        The value in FROM_PARAM_FORMAT if it has the legacy shape, otherwise the value unchanged.
+    """
+    if not LEGACY_FROM_PATTERN.match(from_value):
+        return from_value
+    repaired = f"{from_value}.000Z"
+    demisto.debug(f"[Fetch] Repairing legacy from cursor {from_value} -> {repaired}")
+    return repaired
 
 
 def oauth_start_command(oauth_client) -> CommandResults:
@@ -360,7 +381,12 @@ def main():
             # Jira Server/Data Center
             demisto_params["url"] = f"{base_url}/rest/auditing/1.0/events"
 
-    demisto_params["params"] = ReqParams.model_validate(demisto_params)  # type: ignore[attr-defined]
+    if demisto_params.get("from"):
+        demisto_params["from"] = normalize_from_param(demisto_params["from"])
+
+    req_params = ReqParams.model_validate(demisto_params)  # type: ignore[attr-defined]
+    demisto.debug(f"[Fetch] from={req_params.from_} offset={req_params.offset}")
+    demisto_params["params"] = req_params
 
     request = Request.model_validate(demisto_params)  # type: ignore[attr-defined]
     client = Client(request, oauth_client=oauth_client)
