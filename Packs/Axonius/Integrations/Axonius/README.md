@@ -31,7 +31,7 @@ Gather device info by saved query
 | --- | --- | --- |
 | saved_query_name | The name of the devices saved query within Axonius. See https://docs.axonius.com/docs/saved-queries-devices. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -123,7 +123,7 @@ Gather devices info by AQL query
 | --- | --- | --- |
 | query | The AQL query to filter devices by. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -215,7 +215,7 @@ Gather users info by AQL query
 | --- | --- | --- |
 | query | The AQL query to filter users by. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -277,7 +277,7 @@ Gather user info by saved query
 | --- | --- | --- |
 | saved_query_name | The name of the users saved query within Axonius. See https://docs.axonius.com/docs/saved-queries-users. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -339,7 +339,7 @@ Gather user info by email address
 | --- | --- | --- |
 | value | The user email address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -403,7 +403,7 @@ Gather user info by email address using regex
 | --- | --- | --- |
 | value | The user email address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -467,7 +467,7 @@ Gather user info by username
 | --- | --- | --- |
 | value | The username to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -526,7 +526,7 @@ Gather user info by username using regex
 | --- | --- | --- |
 | value | The username to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -585,7 +585,7 @@ Gather device info by hostname
 | --- | --- | --- |
 | value | The hostname to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -670,7 +670,7 @@ Gather device info by hostname using regex
 | --- | --- | --- |
 | value | The hostname to search for within Axonius using regex. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -755,7 +755,7 @@ Gather device info by IP address
 | --- | --- | --- |
 | value | The IP address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -840,7 +840,7 @@ Gather device info by IP address using regex
 | --- | --- | --- |
 | value | The IP address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -925,7 +925,7 @@ Gather device info by MAC address
 | --- | --- | --- |
 | value | The MAC address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
@@ -1010,7 +1010,7 @@ Gather device info by MAC address using regex
 | --- | --- | --- |
 | value | The MAC address to search for within Axonius. | Required |
 | max_results | The maximum number of results to return. Default is 50. | Optional |
-| fields | Comma separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname) or an adapter field (aws:aws_device_type). | Optional |
+| fields | A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type). | Optional |
 
 #### Context Output
 
