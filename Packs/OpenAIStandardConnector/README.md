@@ -1,6 +1,6 @@
 # OpenAI (Standard Connector)
 
-Satellite pack used by the OpenAI standard connector. It shares its logic with the OpenAI pack through the OpenAiChatGPTApiModule. Do not install it standalone.
+The OpenAI Standard Connector uses this satellite pack. The pack shares its logic with the OpenAI pack through the **OpenAiChatGPTApiModule**. Do not install it as a standalone pack.
 
 The connector offers two services, each with its own credentials:
 

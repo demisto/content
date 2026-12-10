@@ -7,10 +7,12 @@ Collect ChatGPT Compliance logs from a ChatGPT workspace. This integration is co
 | ChatGPT Server URL | The base URL for the ChatGPT Platform Compliance APIs. | False |
 | Compliance API Key | The Compliance API key used to collect ChatGPT Compliance logs. | False |
 | Workspace ID | The Compliance workspace UUID. | False |
-| Trust any certificate (not secure) | Bypass TLS certificate validation. Not recommended for production use. | False |
-| Use system proxy settings | Route requests through the system HTTPS proxy configured on the server. | False |
+| Trust any certificate (not secure) | Whether to bypass TLS certificate validation. Not recommended for production use. | False |
+| Use system proxy settings | Whether to route requests through the system HTTPS proxy configured on the server. | False |
 | Events types to fetch | The ChatGPT Compliance event types to fetch. | False |
 | Maximum number of Compliance events per fetch | The maximum number of Compliance events to return per fetch. | False |
+| Fetch events |  | False |
+| Events Fetch Interval |  | False |
 
 ## Commands
 
@@ -40,6 +42,6 @@ Manually retrieves ChatGPT Compliance log events from OpenAI. Use this command f
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | OpenAI.Event.id | String | The unique identifier of the event. |
-| OpenAI.Event._event_type | String | The upstream event_type for Compliance events. Left empty for Audit events. |
+| OpenAI.Event._event_type | String | The upstream event_type for Compliance events. This value is empty for Audit events. |
 | OpenAI.Event.source_log_type | String | The source log type used by downstream parsing rules. |
 | OpenAI.Event._time | Date | The event timestamp in ISO 8601 format. |

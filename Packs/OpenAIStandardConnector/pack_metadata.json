@@ -1,6 +1,6 @@
 {
     "name": "OpenAI (Standard Connector)",
-    "description": "Satellite pack of OpenAI used for the OpenAI Standard Connector deployment. Shares core logic with the OpenAI pack via the OpenAiChatGPTApiModule.",
+    "description": "Supports the OpenAI Standard Connector deployment and shares core logic with the OpenAI pack through the OpenAiChatGPTApiModule.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "serverMinVersion": "8.15.0",

@@ -2,7 +2,7 @@
 
 This integration is configured automatically by the **OpenAI** standard connector (service **OpenAI API Platform**). Set it up from the connector page.
 
-Each capability uses its own credential. Automation and Remediation can be enabled alone. Selecting Log Collection also selects Automation and Remediation, so Audit log collection needs both keys:
+Each capability uses its own credential. You can enable Automation and Remediation alone. When you select Log Collection, Automation and Remediation is also selected, so Audit log collection requires both keys:
 
 | Capability | Credential | Required role |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The GPT commands use the Chat Completions, Responses, Models and Moderations end
 ### Log Collection - Admin API Key (OpenAI Audit logs)
 
 - Only **Organization Owners** can create and use Admin API keys: <https://platform.openai.com/settings/organization/admin-keys>
-- Audit logging must be enabled from **Organization settings > Data controls > Data retention**. Once enabled it **cannot be self-disabled**. See OpenAI's [Audit logging documentation](https://platform.openai.com/docs/guides/audit-logs).
+- Audit logging must be enabled from **Organization settings > Data controls > Data retention**. After you enable audit logging, **you cannot disable it**. See OpenAI's [Audit logging documentation](https://platform.openai.com/docs/guides/audit-logs).
 
 Audit events are ingested into the `openai_admin_audit_raw` dataset.
 

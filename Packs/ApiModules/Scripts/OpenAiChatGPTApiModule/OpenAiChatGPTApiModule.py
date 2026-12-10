@@ -783,12 +783,17 @@ def validate_model(client: OpenAiClient, args: dict[str, Any]) -> None:
     The model is the command's `model` argument, else the instance Model. A missing model, or
     one GET /v1/models does not return (retired, misspelled, or not enabled for the project),
     raises a clear error before any model request is sent. Without an API Key the check is
-    skipped, so the command raises its own API Key error.
+    skipped, so the command raises its own API Key error. If GET /v1/models itself fails, the
+    check is skipped and the command runs, so the pre-check never blocks a working model.
     """
     if not client.has_credential(CredentialScope.CHAT):
         return
     model = _resolve_model(args, client)
-    available = {m.get("id") for m in client.list_models().get("data") or [] if isinstance(m, dict)}
+    try:
+        available = {m.get("id") for m in client.list_models().get("data") or [] if isinstance(m, dict)}
+    except DemistoException as e:
+        demisto.debug(f"[Model] Could not list models, skipping pre-check: {e}")
+        return
     if model not in available:
         raise DemistoException(
             f"The model '{model}' is not available for this API Key: it may be retired, misspelled or not "
@@ -1076,6 +1081,11 @@ def test_module(client: OpenAiClient, params: dict) -> str:
     ]
     if not streams_to_probe:
         if not client.has_credential(CredentialScope.CHAT):
+            if client.service == Service.WORKSPACE:
+                raise DemistoException(
+                    "No capability is configured: provide the 'Compliance API Key' and 'Workspace ID' "
+                    "to collect ChatGPT Compliance logs."
+                )
             raise DemistoException(
                 "No capability is configured: provide either the 'OpenAI API Key' (for chat-completion commands) "
                 "or an 'Admin API Key' / 'Compliance API Key' + 'Workspace ID' (for the event collector). "

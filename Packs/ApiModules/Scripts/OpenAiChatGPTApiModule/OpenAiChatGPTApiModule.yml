@@ -13,7 +13,7 @@ system: true
 scripttarget: 0
 dependson: {}
 timeout: 0s
-dockerimage: demisto/parse-emails:0.2.0.12624354
+dockerimage: demisto/parse-emails:0.2.2.15302493
 fromversion: 6.10.0
 tests:
 - No tests

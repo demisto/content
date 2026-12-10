@@ -10,8 +10,8 @@ Required role: a ChatGPT workspace Owner (Enterprise or Edu workspace with Compl
 
 Owners generate the Compliance API key in the **OpenAI API Platform Portal**. Select the organization that corresponds to the workspace being administered, not the owner's personal organization. Create the key with **Default Project** and **All Permissions**.
 
-- It must be a **new** key. Once Compliance API scopes are granted, all other scopes on the key are revoked.
-- The key value can only be viewed once, at creation time.
+- It must be a **new** key. After OpenAI grants the Compliance API scopes, it revokes all other scopes on the key.
+- You can view the key value only once, when you create the key.
 
 To enable Compliance API access, email **[support@openai.com](mailto:support@openai.com)** with the last 4 digits of the key, the key name, the creator name and the requested scope (`read`). OpenAI then grants the Compliance scopes.
 

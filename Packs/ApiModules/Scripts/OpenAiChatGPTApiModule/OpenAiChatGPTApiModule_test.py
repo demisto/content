@@ -1893,6 +1893,32 @@ def test_test_module_no_capability_configured_raises():
     assert "API Key" in msg
 
 
+def test_test_module_workspace_no_capability_names_only_workspace_fields():
+    """
+    Given: A ChatGPT Workspace instance with no Workspace ID (so no Compliance stream can run).
+    When: Running test-module.
+    Then: The error names only the Compliance API Key and Workspace ID, not the API Platform keys
+          that the Workspace integration does not have.
+    """
+    client = OpenAiClient(
+        url="https://api.openai.com/",
+        api_key="",
+        model="",
+        proxy=False,
+        verify=False,
+        admin_api_key="",
+        compliance_api_key="COMPLIANCE_KEY",
+        service=module.Service.WORKSPACE,
+    )
+    with pytest.raises(DemistoException) as exc_info:
+        module.test_module(client=client, params={})
+    msg = str(exc_info.value)
+    assert "No capability is configured" in msg
+    assert "'Compliance API Key' and 'Workspace ID'" in msg
+    assert "OpenAI API Key" not in msg
+    assert "Admin API Key" not in msg
+
+
 # endregion
 
 
@@ -2133,6 +2159,18 @@ def test_validate_model_skips_check_without_api_key(mocker):
     module.validate_model(client, {})
 
     list_models.assert_not_called()
+
+
+def test_validate_model_skips_check_when_listing_models_fails(mocker):
+    """
+    Given: GET /v1/models fails (for example, the API Key lacks permission to list models).
+    When: Validating the model before a GPT command.
+    Then: No error is raised, so the command still runs with the configured model.
+    """
+    client = _make_client(model="gpt-5.5")
+    mocker.patch.object(client, "list_models", side_effect=DemistoException("Error in API call [403] - Forbidden"))
+
+    module.validate_model(client, {})
 
 
 def test_validate_model_requires_a_model(mocker):
