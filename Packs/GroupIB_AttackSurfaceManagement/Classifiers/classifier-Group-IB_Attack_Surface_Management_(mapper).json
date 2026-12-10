@@ -254,9 +254,6 @@
                 "GIB ASM Owner": {
                     "simple": "owner"
                 },
-                "GIB ASM Registration Email": {
-                    "simple": "email"
-                },
                 "GIB ASM Redirecting": {
                     "simple": "redirecting"
                 },
@@ -329,9 +326,6 @@
                 "GIB ASM Cloud Asset": {
                     "simple": "is_cloud"
                 },
-                "GIB ASM ASN": {
-                    "simple": "asn"
-                },
                 "GIB ASM Netname": {
                     "simple": "netname"
                 },
@@ -394,6 +388,12 @@
                 },
                 "Device External IPs": {
                     "simple": "asset_ips"
+                },
+                "ASN": {
+                    "simple": "asn"
+                },
+                "Registration Email": {
+                    "simple": "email"
                 },
                 "CVE ID": {
                     "simple": "cve_id"

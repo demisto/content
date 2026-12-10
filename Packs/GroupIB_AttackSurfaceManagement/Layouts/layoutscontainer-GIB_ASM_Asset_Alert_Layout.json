@@ -634,9 +634,9 @@
                         "items": [
                             {
                                 "endCol": 2,
-                                "fieldId": "gibasmasn",
+                                "fieldId": "asn",
                                 "height": 22,
-                                "id": "fld-gibasmasn-0",
+                                "id": "fld-asn-0",
                                 "index": 0,
                                 "sectionItemType": "field",
                                 "startCol": 0
@@ -786,7 +786,7 @@
                             },
                             {
                                 "endCol": 2,
-                                "fieldId": "gibasmregistrationemail",
+                                "fieldId": "registrationemail",
                                 "height": 22,
                                 "id": "fld-asset-ownership-2",
                                 "index": 2,

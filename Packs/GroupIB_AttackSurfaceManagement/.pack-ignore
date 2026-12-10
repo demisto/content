@@ -18,6 +18,7 @@ ignore=SC106
 
 [known_words]
 ASM
+ASN
 ciaops
 gibasmid
 typosq

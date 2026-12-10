@@ -52,6 +52,17 @@ For each incoming Group-IB ASM incident (issue, asset or leak), the script:
 A failure of the script itself is written to the error log with its traceback, and the incoming
 incident is kept, so a failure does not cost a record.
 
+## Outside a pre-processing rule
+
+The script works only as the script of a pre-processing rule. A rule runs before its incident is
+created, so the script first looks up the ID of the incident it was given, when the incident carries
+one. An incident that exists already was not passed by a rule: someone ran `!GIBASMIncidentUpdate`
+in its War Room, or a playbook task did. The script then updates and closes nothing and answers
+`GIBASMIncidentUpdate works only as the script of a pre-processing rule, on an incident that is not created yet. Incident ID already exists, so the script changed nothing.`
+So a run by hand does not reach the other incidents of the record, which the script's role can
+read and the analyst may not. When the search cannot tell whether the incident exists, the script
+writes nothing either, and the error log has the failure.
+
 ## Inputs / Outputs
 
 | Argument | Description |
@@ -84,6 +95,8 @@ other lines that can appear:
 - `[GIB-ASM-dedup] gibasmid=ID has no incident the script can read; a new incident is created. ...`
   (info) - the record opens a new incident. When the record already has an open incident, or a
   closed one that step 6 would refresh, the script's Run as role cannot read it (see Permissions).
+- `[GIB-ASM-dedup] incident ID already exists, so no rule ran the script; nothing is changed`
+  (info) - the script was run on an incident that exists (see Outside a pre-processing rule).
 - `[GIB-ASM-dedup] skip_unchanged_updates='VALUE' is not a boolean; the default (True) applies` -
   the argument was read for a record without the instance's stamp and could not be read as a
   boolean.
@@ -95,8 +108,9 @@ other lines that can appear:
 
 Runs as DBotRole, and needs `getIncidents`, `setIncident` and `closeInvestigation`. Under Limited
 User (DBotWeakRole) `getIncidents` does not return incidents that carry roles, so the records of
-such incidents would open duplicates. A Run as changed by hand must stay a role that can read every
-Group-IB ASM incident; the connection test and `gibasm-check-preprocessing-rule` fail while the
+such incidents would open duplicates. The role serves the rule only: outside a rule the script
+changes nothing. A Run as changed by hand must stay a role that can read every Group-IB ASM
+incident; the connection test and `gibasm-check-preprocessing-rule` fail while the
 script runs as Limited User. An update of the pack does not change the Run as of an installed
 script: detach the script on the **Scripts** page, set **Run as** and save it (Cortex XSOAR 6
 changes **Run as** without detaching), then check that the rule `GIB ASM Rule All Types` still names

@@ -14,6 +14,7 @@ from GIBASMIncidentUpdate import (
     _ASM_FIELD_PREFIX,
     _PROPAGATED_NATIVE_FIELDS,
     MAX_INCIDENTS,
+    NOT_RUN_BY_A_RULE,
     PAGE_SIZE,
     CloseReason,
     ExistingIncident,
@@ -27,8 +28,8 @@ from GIBASMIncidentUpdate import (
 
 GIBASMID = "asm-issue-9f3aabbb-1111-2222-3333-444455556666"
 
+# As a pre-processing rule passes it: not created yet, so without an ID.
 INCOMING_INCIDENT = {
-    "id": "302",
     "name": "Test GIB ASM Issue",
     "type": "GIB ASM Issue",
     "status": 1,
@@ -614,6 +615,101 @@ def test_main_keeps_the_incoming_incident_when_the_rule_fails_on_it(mocker):
     results.assert_called_once_with(True)
     assert "the incoming incident is kept: search broke" in logged.call_args.args[0]
     assert "RuntimeError: search broke" in logged.call_args.args[0]
+
+
+def _existing(incident_id="302", **custom_fields):
+    """An incident that exists already, as `demisto.incident()` returns it to a script run in its War Room."""
+    incident = deepcopy(INCOMING_INCIDENT)
+    incident["id"] = incident_id
+    incident["CustomFields"].update(custom_fields)
+    return incident
+
+
+def _answering_by_query(by_id, by_record):
+    """`executeCommand` answering the search by incident ID with `by_id` and the searches by record with `by_record`."""
+
+    def execute(command, args):
+        if command != "getIncidents":
+            return OK_ENTRY
+        return by_id if "id" in args else by_record
+
+    return execute
+
+
+@pytest.mark.parametrize("stored_id", ["302", 302], ids=["text", "number"])
+def test_run_on_an_incident_that_exists_already_the_script_changes_nothing_and_says_so(mocker, stored_id):
+    """A rule runs before its incident is created, so an existing incident means a run by hand, as DBotRole: the open
+    incidents of the record, the analyst's own and those they cannot see, stay as they are."""
+    incident = _existing(gibasmclosereason="Resolved")
+    mocker.patch.object(demisto, "incident", return_value=incident)
+    execute = _answering_by_query(
+        _wrap_page([{"id": stored_id, "CustomFields": incident["CustomFields"]}]), GET_INCIDENTS_MULTIPLE
+    )
+    executed = mocker.patch.object(demisto, "executeCommand", side_effect=execute)
+    info = mocker.patch.object(demisto, "info")
+    results = mocker.patch("GIBASMIncidentUpdate.return_results")
+    main()
+    assert [call.args for call in executed.call_args_list] == [("getIncidents", {"id": "302", "size": 1})]
+    results.assert_called_once_with(
+        "GIBASMIncidentUpdate works only as the script of a pre-processing rule, on an incident that is not created yet. "
+        "Incident 302 already exists, so the script changed nothing."
+    )
+    assert results.call_args.args[0] == NOT_RUN_BY_A_RULE.format(incident_id="302")
+    info.assert_called_once_with("[GIB-ASM-dedup] incident 302 already exists, so no rule ran the script; nothing is changed")
+
+
+@pytest.mark.parametrize(
+    "found",
+    [[], [{"id": "100"}], [{"CustomFields": {}}], ["302"]],
+    ids=["nothing", "another-incident", "no-id", "not-an-incident"],
+)
+def test_an_incoming_incident_whose_id_no_incident_has_yet_is_the_rule_s(mocker, found):
+    """Only a search result with the same ID makes the incident an existing one."""
+    mocker.patch.object(demisto, "incident", return_value=_existing())
+    executed = mocker.patch.object(
+        demisto, "executeCommand", side_effect=_answering_by_query(_wrap_page(found), GET_INCIDENTS_FOUND)
+    )
+    results = mocker.patch("GIBASMIncidentUpdate.return_results")
+    main()
+    results.assert_called_once_with(False)
+    assert [call.args[1]["id"] for call in executed.call_args_list if call.args[0] == "setIncident"] == ["100"]
+
+
+@pytest.mark.parametrize("incident_id", [None, "", "  "], ids=["none", "empty", "blank"])
+def test_an_incoming_incident_without_an_id_is_not_looked_up(mocker, incident_id):
+    mocker.patch.object(demisto, "incident", return_value=_existing(incident_id))
+    executed = mocker.patch.object(demisto, "executeCommand", return_value=GET_INCIDENTS_EMPTY)
+    results = mocker.patch("GIBASMIncidentUpdate.return_results")
+    main()
+    results.assert_called_once_with(True)
+    searches = [call.args[1] for call in executed.call_args_list]
+    assert searches
+    assert all("id" not in search and search["query"].startswith("gibasmid:") for search in searches)
+
+
+@pytest.mark.parametrize(
+    "answer,reason",
+    [
+        (None, "no result object"),
+        ([], "no result object"),
+        (OK_ENTRY, "no result object"),
+        (_error_entry("search is down"), "search is down"),
+    ],
+    ids=["none", "empty", "no-result-object", "error"],
+)
+def test_a_search_that_cannot_tell_whether_the_incident_exists_writes_nothing_and_keeps_it(mocker, answer, reason):
+    """Without the answer the run may be one by hand, so nothing is written on a guess."""
+    mocker.patch.object(demisto, "incident", return_value=_existing(gibasmclosereason="Resolved"))
+    executed = mocker.patch.object(demisto, "executeCommand", side_effect=_answering_by_query(answer, GET_INCIDENTS_MULTIPLE))
+    logged = mocker.patch.object(demisto, "error")
+    results = mocker.patch("GIBASMIncidentUpdate.return_results")
+    main()
+    assert [call.args[0] for call in executed.call_args_list] == ["getIncidents"]
+    results.assert_called_once_with(True)
+    assert logged.call_args.args[0].startswith(
+        "[GIB-ASM-dedup] failed, the incoming incident is kept: "
+        f"getIncidents could not tell whether incident 302 exists: {reason}\nTraceback"
+    )
 
 
 def test_main_duplicate_found_calls_setincident_and_returns_false(mocker):

@@ -2,7 +2,9 @@
 
 It writes an incoming record onto the open incidents of the same record and company, closes them when the record
 carries a close reason, and tells XSOAR whether to create the incoming incident. A pre-processing script reads no
-instance parameter, so the integration stamps the settings it needs on the record.
+instance parameter, so the integration stamps the settings it needs on the record. A pre-processing rule runs before
+the incident is created (Palo Alto, *Pre-process rules*), so on an incident that already exists the script was run
+some other way, and it changes nothing.
 """
 
 import json
@@ -31,6 +33,8 @@ _PROPAGATED_NATIVE_FIELDS: frozenset[str] = frozenset(
         "assetname",
         "domainname",
         "deviceexternalips",
+        "asn",
+        "registrationemail",
         "affectedhosts",
         "mitretechniqueid",
         "mitretechniquename",
@@ -56,6 +60,11 @@ PAGE_SIZE: int = 200
 # For a record without the instance's stamp. A write of unchanged fields costs an audit entry per duplicate.
 _SKIP_UNCHANGED_DEFAULT: bool = True
 _SKIP_UNCHANGED_ARGUMENT = "skip_unchanged_updates"
+
+NOT_RUN_BY_A_RULE = (
+    "GIBASMIncidentUpdate works only as the script of a pre-processing rule, on an incident that is not created yet. "
+    "Incident {incident_id} already exists, so the script changed nothing."
+)
 
 
 class AsmField(StrEnum):
@@ -363,6 +372,16 @@ class IncidentStore:
         incidents = map(ExistingIncident.from_search_result, results)
         return next((incident for incident in incidents if incident is not None and incident.belongs_to(company_id)), None)
 
+    def holds(self, incident_id: str) -> bool:
+        """Whether an incident with this ID exists. A search that cannot tell raises, so nothing is written on a guess."""
+        res = demisto.executeCommand("getIncidents", {"id": incident_id, "size": 1})
+        failed = bool(res) and is_error(res)
+        contents = res[0].get("Contents") if res and not failed and isinstance(res[0], dict) else None
+        if not isinstance(contents, dict):
+            reason = get_error(res) if failed else "no result object"
+            raise DemistoException(f"getIncidents could not tell whether incident {incident_id} exists: {reason}")
+        return any(isinstance(row, dict) and _normalize(row.get("id")) == incident_id for row in contents.get("data") or [])
+
     def update(self, incident_id: str, fields: Mapping[str, Any]) -> bool:
         return self._run("setIncident", {"id": incident_id, **fields})
 
@@ -513,7 +532,13 @@ def main() -> None:
         incident = demisto.incident()
         if not isinstance(incident, dict):
             raise IncidentContextError(f"The pre-processing context carried no incident object; got {type(incident).__name__}.")
-        handler = IncomingRecordHandler(IncidentStore(), FieldComparator(), demisto.args() or {})
+        store = IncidentStore()
+        incident_id = _normalize(incident.get("id"))
+        if incident_id is not None and store.holds(incident_id):
+            demisto.info(f"[GIB-ASM-dedup] incident {incident_id} already exists, so no rule ran the script; nothing is changed")
+            return_results(NOT_RUN_BY_A_RULE.format(incident_id=incident_id))
+            return
+        handler = IncomingRecordHandler(store, FieldComparator(), demisto.args() or {})
         return_results(handler.evaluate(incident).keep)
     except Exception as exc:  # noqa: BLE001 - a failure of the rule must not cost the incoming incident
         demisto.error(f"[GIB-ASM-dedup] failed, the incoming incident is kept: {exc}\n{format_exc()}")

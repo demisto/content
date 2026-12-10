@@ -158,15 +158,15 @@ playbook enriches the CVEs of a software asset (see Indicators in the integratio
 5. Check the pre-processing rule. An installation or update of the pack can leave
    `GIB ASM Rule All Types` without its script; the rule then drops nothing, and a record fetched
    again opens a second incident.
-   - After every installation or update, press **Test** on an instance: with the default
-     **Pre-processing rule script** (`Fill in`), the test selects `GIBASMIncidentUpdate` in the
-     rule, and on an instance that fetches incidents it fails if it cannot.
+   - After every installation or update, press **Test** on an instance that fetches incidents:
+     it fails while the rule has no script and says how to select it. The integration only reads
+     the rule; with **Pre-processing rule script** at `Fill in`, the test selects
+     `GIBASMIncidentUpdate` in the rule for you.
+   - To select the script, open the rule under **Pre-Process Rules**, select
+     `GIBASMIncidentUpdate` and save it.
    - A fetch checks the rule on every run: it stops with an error while the rule has no script,
-     until **Test** selects it, and, where it cannot read the rules itself, until
-     `!gibasm-check-preprocessing-rule`, run in the War Room on the instance, has checked the rule
-     under the installed version of the pack.
-   - To check by hand, open the rule under **Pre-Process Rules**, select `GIBASMIncidentUpdate` if
-     no script is selected, and save it.
+     and, where it cannot read the rules itself, until `!gibasm-check-preprocessing-rule`, run in
+     the War Room on the instance, has checked the rule under the installed version of the pack.
    - `GIBASMIncidentUpdate` runs as DBotRole: under Limited User it does not see incidents that
      carry roles, and their records open duplicates. Keep a **Run as** role that can read every Group-IB ASM
      incident; the test fails while it is Limited User.

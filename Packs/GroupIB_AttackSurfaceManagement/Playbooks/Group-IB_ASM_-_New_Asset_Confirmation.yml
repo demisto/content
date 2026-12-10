@@ -531,11 +531,13 @@ tasks:
       verdict:
         simple: Malicious
     nexttasks:
+      '#error#':
+      - "29"
       '#none#':
       - "15"
     separatecontext: false
     continueonerror: true
-    continueonerrortype: ""
+    continueonerrortype: errorPath
     view: |-
       {
         "position": {
@@ -551,7 +553,7 @@ tasks:
       id: 7c1a5d22-0016-4b20-8e02-000000000000
       version: -1
       name: 'Close the incident: domain confirmed malicious'
-      description: Closes the incident as Resolved after the task that marks the look-alike domain's indicator Malicious.
+      description: Closes the incident as Resolved once the look-alike domain's indicator has the Malicious verdict.
       script: Builtin|||closeInvestigation
       type: regular
       iscommand: true
@@ -1019,6 +1021,31 @@ tasks:
           "y": 1420
         }
       }
+  "29":
+    id: "29"
+    taskid: 7c1a5d22-0030-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0030-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the look-alike domain: the verdict was not set'
+      description: The surface owner confirmed the look-alike domain malicious, but the task that sets the verdict of its indicator failed, so the indicator has no Malicious verdict and the incident stays open. The War Room entry of that task gives the reason. Set the verdict of the domain's indicator to Malicious, close the incident as Resolved, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 2450,
+          "y": 1070
+        }
+      }
 view: |-
   {
     "linkLabelsPosition": {
@@ -1038,6 +1065,7 @@ view: |-
       "12_20_#default#": 0.25,
       "13_14_yes": 0.4,
       "13_17_#default#": 0.25,
+      "14_29_#error#": 0.4,
       "26_7_yes": 0.4,
       "26_28_#default#": 0.25,
       "27_9_yes": 0.4,

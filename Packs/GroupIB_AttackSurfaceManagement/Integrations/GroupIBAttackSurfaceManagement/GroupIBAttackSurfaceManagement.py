@@ -5512,13 +5512,13 @@ class FetchCycle:
 class RuleScriptChoice(StrEnum):
     """What the connection test does when the pack's pre-processing rule has no script (`Pre-processing rule script`)."""
 
-    FILL_IN = "Fill in"
     REPORT = "Report"
+    FILL_IN = "Fill in"
     OFF = "Off"
 
     @classmethod
     def from_setting(cls, value: Any) -> "RuleScriptChoice":
-        return Vocabulary.option(cls, value, "`Pre-processing rule script`", cls.FILL_IN)
+        return Vocabulary.option(cls, value, "`Pre-processing rule script`", cls.REPORT)
 
 
 class RuleState(StrEnum):
@@ -5568,9 +5568,9 @@ class PreProcessRuleCheck:
         "The fetch could not read the pre-processing rules (GET /preprocess/rules{status}), and "
         f"`gibasm-check-preprocessing-rule` has not checked the rule `{RULE_NAME}` under this version of the pack; "
         "without its script the rule drops no duplicate. Run `!gibasm-check-preprocessing-rule` on this instance in the "
-        "War Room, as a user who may read the Pre-Process Rules settings: it checks the rule, selects its script and lets "
-        "the fetch go on. If it cannot read the rules either, check under Pre-Process Rules that the rule has its script, "
-        f"then set `Pre-processing rule script` to `Off`. {NOT_FETCHED}"
+        "War Room, as a user who may read the Pre-Process Rules settings: it checks the rule as the connection test does "
+        "and lets the fetch go on. If it cannot read the rules either, check under Pre-Process Rules that the rule has its "
+        f"script, then set `Pre-processing rule script` to `Off`. {NOT_FETCHED}"
     )
     NOT_APPLIED: ClassVar[str] = (
         f"The pre-processing rule `{RULE_NAME}` is not checked on this instance: `Pre-processing rule script` is `Off`, "
@@ -5640,7 +5640,7 @@ class PreProcessRuleCheck:
         return float(at) if isinstance(at, int | float) and not isinstance(at, bool) else None
 
     def run_quietly(self) -> None:
-        """The connection test's check for an instance that does not fetch: it fills the script in where it can.
+        """The connection test's check for an instance that does not fetch: under `Fill in` it selects the script where it can.
 
         Nothing fails the test: an instance that fetches later is checked again by its fetch.
         """

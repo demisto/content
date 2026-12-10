@@ -18,6 +18,10 @@ comment: |-
   The script runs as DBotRole: `getIncidents` under Limited User does not return incidents
   that carry roles, so their records would open duplicates. A role set in Run as must be able
   to read every Group-IB ASM incident.
+
+  The script works only as the script of a pre-processing rule, on an incident that is not
+  created yet. Run on an incident that already exists, from the War Room or a playbook, it
+  changes nothing and says so.
 args:
 - name: skip_unchanged_updates
   auto: PREDEFINED

@@ -74,9 +74,11 @@ Group-IB ASM.
    chat message that carries it, once an Ask-by method is set, holds no live link to a domain
    that may be hostile; the incident fields keep the domain as ASM serves it.
 3. On `Malicious`, sets the indicator's verdict to Malicious and closes the incident as
-   `Resolved`. When no indicator was created, the incident is closed the same way, and the
-   close note says that no verdict was set. On `Not malicious`, closes the incident as
-   `Resolved` and changes no verdict: the domain is kept for monitoring.
+   `Resolved`. When the verdict cannot be set, nothing is closed: the incident stays open with
+   the manual task *Decide on the look-alike domain: the verdict was not set*, and the War Room
+   entry of the verdict task gives the reason. When no indicator was created, the incident is
+   closed as `Resolved`, and the close note says that no verdict was set. On `Not malicious`,
+   closes the incident as `Resolved` and changes no verdict: the domain is kept for monitoring.
 
 A reply outside `Malicious` and `Not malicious` closes nothing and sets no verdict; the
 incident stays open with the manual task *Decide on the look-alike domain: the reply was

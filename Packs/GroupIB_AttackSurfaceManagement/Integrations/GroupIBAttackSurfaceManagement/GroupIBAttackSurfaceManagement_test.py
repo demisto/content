@@ -43,7 +43,8 @@ def _options(**overrides):
 DEFAULT_OPTIONS = _options()
 UNPACED = ASM.RequestLimits(request_delay=0.0)
 BUILTIN_MAPPING_TARGETS = {"occurred", "severity", "name", "details", "owner"}
-# Common Types fields the mapper fills, by display name; the pack defines none, and its layouts show them on Incident Info.
+# Common Types fields the mapper fills, by display name; the pack defines none, and its layouts show them on Incident
+# Info, except those of `COMMON_FIELDS_ON_THE_PACK_TAB`.
 NATIVE_MAPPING_TARGETS = {
     "External Link",
     "External Category Name",
@@ -51,6 +52,8 @@ NATIVE_MAPPING_TARGETS = {
     "Asset Name",
     "Domain Name",
     "Device External IPs",
+    "ASN",
+    "Registration Email",
     "Affected Hosts",
     "MITRE Technique ID",
     "MITRE Technique Name",
@@ -7111,6 +7114,11 @@ STANDARD_BLOCKS = {
 }
 
 
+# Common Types fields that stand on the pack's tab, by cliName, each with its section: beside the pack's fields of the
+# same subject.
+COMMON_FIELDS_ON_THE_PACK_TAB = {"asn": "Network", "registrationemail": "Registration & Ownership"}
+
+
 def _cli_name(display_name):
     """The cliName the server derives from a field's display name."""
     return re.sub(r"[^a-z0-9]", "", display_name.lower())
@@ -7145,6 +7153,28 @@ def test_every_mapped_field_is_placed_on_its_layout():
         assert not unmapped, f"{incident_type}: layout shows {unmapped}, which this type does not map"
 
 
+def test_an_asset_s_asn_and_registration_email_are_common_types_fields_in_the_sections_of_their_subject():
+    """A pack field would duplicate a field every incident type has."""
+    names = set(_incident_fields())
+    assert not {name for name in names if name.endswith((" ASN", " Registration Email"))}
+    tabs = _load_pack_json(os.path.join("Layouts", LAYOUTS["GIB ASM Asset"]))["detailsV2"]["tabs"]
+    [pack_tab] = [tab for tab in tabs if tab["id"] == "gibasmdata"]
+    shown = {
+        item["fieldId"]: section["name"]
+        for section in pack_tab["sections"]
+        for item in section.get("items", [])
+        if item["fieldId"] in COMMON_FIELDS_ON_THE_PACK_TAB
+    }
+    assert shown == COMMON_FIELDS_ON_THE_PACK_TAB
+    asset = _mapper()["mapping"]["GIB ASM Asset"]["internalMapping"]
+    assert (asset["ASN"], asset["Registration Email"]) == ({"simple": "asn"}, {"simple": "email"})
+    for incident_type in ("GIB ASM Issue", "GIB ASM Leak"):
+        placed = set().union(
+            *(_placed(tab) for tab in _load_pack_json(os.path.join("Layouts", LAYOUTS[incident_type]))["detailsV2"]["tabs"])
+        )
+        assert not placed & set(COMMON_FIELDS_ON_THE_PACK_TAB), incident_type
+
+
 def test_a_layout_has_the_tabs_of_the_group_ib_packs_and_the_standard_blocks_on_incident_info():
     """Incident Info holds the platform's standard blocks and the Cortex fields; the pack's own fields have tabs of their own."""
     pack_fields = {doc["cliName"] for doc in _incident_fields().values()}
@@ -7162,8 +7192,9 @@ def test_a_layout_has_the_tabs_of_the_group_ib_packs_and_the_standard_blocks_on_
             <= STANDARD_LAYOUT_FIELDS | {_cli_name(target) for target in NATIVE_MAPPING_TARGETS}
         ), incident_type
         assert not _placed(info) & pack_fields, incident_type
+        assert not _placed(info) & set(COMMON_FIELDS_ON_THE_PACK_TAB), incident_type
         for pack_tab in pack_tabs:
-            assert _placed(pack_tab) <= pack_fields, (incident_type, pack_tab["id"])
+            assert _placed(pack_tab) <= pack_fields | set(COMMON_FIELDS_ON_THE_PACK_TAB), (incident_type, pack_tab["id"])
             assert not {section["i"] for section in pack_tab["sections"]} & set(STANDARD_BLOCKS), (incident_type, pack_tab["id"])
     # The Leaks & Darkweb tab of an issue opens with the GIBASMLeaksSummary dynamic section, above its fields.
     issue = _load_pack_json(os.path.join("Layouts", LAYOUTS["GIB ASM Issue"]))
@@ -7758,6 +7789,49 @@ def test_the_look_alike_branch_closes_without_a_verdict_when_no_indicator_was_cr
     [close] = tasks[guard]["nexttasks"]["#default#"]
     assert tasks[close]["task"]["script"] == "Builtin|||closeInvestigation"
     assert "No indicator was created" in tasks[close]["scriptarguments"]["closeNotes"]["simple"]
+
+
+def test_the_look_alike_incident_is_closed_as_malicious_only_when_the_verdict_was_set():
+    """A verdict task that fails takes its error path to a manual task, and the incident stays open."""
+    tasks, _, _ = _asset_confirmation()
+    [verdict] = [task_id for task_id, task in tasks.items() if task["task"].get("script") == "Builtin|||setIndicator"]
+    assert (tasks[verdict]["continueonerror"], tasks[verdict]["continueonerrortype"]) == (True, "errorPath")
+    assert set(tasks[verdict]["nexttasks"]) == {"#none#", "#error#"}
+    [close] = tasks[verdict]["nexttasks"]["#none#"]
+    assert tasks[close]["task"]["script"] == "Builtin|||closeInvestigation"
+    assert "set its indicator's verdict to Malicious" in tasks[close]["scriptarguments"]["closeNotes"]["simple"]
+    leading_to_close = [
+        (task_id, branch)
+        for task_id, task in tasks.items()
+        for branch, following in (task.get("nexttasks") or {}).items()
+        if close in following
+    ]
+    assert leading_to_close == [(verdict, "#none#")]
+    [manual_id] = tasks[verdict]["nexttasks"]["#error#"]
+    manual = tasks[manual_id]
+    assert (manual["type"], manual["task"]["type"], manual["task"]["iscommand"]) == ("regular", "regular", False)
+    assert not {"script", "scriptName"} & set(manual["task"])
+    assert manual["task"]["name"] == "Decide on the look-alike domain: the verdict was not set"
+    assert "the incident stays open" in manual["task"]["description"]
+    assert [tasks[following]["type"] for following in _reachable(tasks, manual_id) - {manual_id}] == ["title"]
+
+
+def test_a_command_that_leads_straight_to_a_close_reaches_it_only_on_the_branch_it_succeeded_on():
+    """Without an error path, a command that continues on error would close the incident over its own failure."""
+    checked = []
+    for filename, playbook in _playbooks().items():
+        tasks = playbook["tasks"]
+        closes = {task_id for task_id, task in tasks.items() if task["task"].get("script") == "Builtin|||closeInvestigation"}
+        for task_id, task in tasks.items():
+            branches = task.get("nexttasks") or {}
+            to_a_close = {branch for branch, following in branches.items() if closes & set(following)}
+            if task_id in closes or not task["task"].get("iscommand") or not to_a_close:
+                continue
+            assert task.get("continueonerrortype") == "errorPath", (filename, task_id)
+            assert to_a_close == {"#none#"}, (filename, task_id)
+            assert branches["#error#"], (filename, task_id)
+            checked.append((filename, task["task"]["name"]))
+    assert checked == [(_ASSET_CONFIRMATION, "Mark the look-alike domain indicator Malicious")]
 
 
 def _input_defaults(playbook):
@@ -11221,7 +11295,7 @@ def test_the_connection_test_selects_the_script_of_the_rule_an_installation_left
         ),
     )
     debug = mocker.patch.object(ASM.demisto, "debug")
-    test, _ = _connection_test(client, mocker, _fetching())
+    test, _ = _connection_test(client, mocker, _fetching(preprocess_rule_script="Fill in"))
     assert test.run() == "ok"
     assert _requests(server) == [
         ("GET", "/preprocess/rules", None),
@@ -11233,11 +11307,12 @@ def test_the_connection_test_selects_the_script_of_the_rule_an_installation_left
     )
 
 
-def test_the_connection_test_only_reports_the_rule_without_its_script_when_asked_to(client, mocker):
+@pytest.mark.parametrize("params", [{}, {"preprocess_rule_script": "Report"}], ids=["default", "report"])
+def test_the_connection_test_only_reports_the_rule_without_its_script_unless_asked_to_fill_it_in(client, mocker, params):
     rules = {("GET", "/preprocess/rules"): _rules_answering(_installed_rule())}
     server = mocker.patch.object(ASM.demisto, "internalHttpRequest", new=_server(mocker, rules))
     mocker.patch.object(ASM.demisto, "demistoVersion", return_value=XSOAR_8)
-    test, _ = _connection_test(client, mocker, _fetching(preprocess_rule_script="Report"))
+    test, _ = _connection_test(client, mocker, _fetching(**params))
     with pytest.raises(ASM.ConfigurationError) as raised:
         test.run()
     assert str(raised.value) == (
@@ -11255,13 +11330,47 @@ def test_the_test_of_an_instance_that_does_not_fetch_fills_the_script_in_so_that
     }
     server = mocker.patch.object(ASM.demisto, "internalHttpRequest", new=_server(mocker, answers))
     mocker.patch.object(ASM.demisto, "demistoVersion", return_value=XSOAR_8)
-    test, _ = _connection_test(client, mocker, {})
+    test, _ = _connection_test(client, mocker, {"preprocess_rule_script": "Fill in"})
     assert test.run() == "ok"
     assert [(method, uri) for method, uri, _ in _requests(server)] == [
         ("GET", "/preprocess/rules"),
         ("POST", "/automation/search"),
         ("POST", "/preprocess/rule"),
     ]
+
+
+@pytest.mark.parametrize("fetches", [True, False], ids=["fetching", "commands-only"])
+@pytest.mark.parametrize("script_id", ["", RULE_SCRIPT_ID], ids=["no-script", "has-its-script"])
+def test_with_the_default_setting_nothing_writes_to_the_pre_processing_rule(
+    client, mocker, integration_context, fetches, script_id
+):
+    """The server would let every write through here; the connection test, the command and the fetch send none."""
+    answers = {
+        ("GET", "/preprocess/rules"): _rules_answering(_installed_rule(scriptID=script_id)),
+        ("POST", "/automation/search"): FOUND_SCRIPT,
+        ("POST", "/preprocess/rule"): SAVED,
+    }
+    server = mocker.patch.object(ASM.demisto, "internalHttpRequest", new=_server(mocker, answers))
+    mocker.patch.object(ASM.demisto, "demistoVersion", return_value=XSOAR_8)
+    mocker.patch.object(ASM.demisto, "debug")
+    mocker.patch.object(ASM.demisto, "error")
+    params = _fetching() if fetches else {}
+    test, _ = _connection_test(client, mocker, params)
+    if fetches and not script_id:
+        with pytest.raises(ASM.ConfigurationError):
+            test.run()
+    else:
+        assert test.run() == "ok"
+    _run_main(mocker, RULE_COMMAND, params=params)
+    check = ASM.PreProcessRuleCheck.from_params(params, log_tag=FETCH_TAG)
+    if script_id:
+        check.at_fetch({}, NOW)
+    else:
+        with pytest.raises(ASM.ConfigurationError):
+            check.at_fetch({}, NOW)
+    sent = [(method, uri) for method, uri, _ in _requests(server)]
+    assert sent.count(("GET", "/preprocess/rules")) == 3
+    assert ("POST", "/preprocess/rule") not in sent
 
 
 @pytest.mark.parametrize(
@@ -11388,9 +11497,9 @@ def test_a_fetch_that_cannot_read_the_rules_stops_until_the_rule_command_has_che
         f"The fetch could not read the pre-processing rules (GET /preprocess/rules{status}), and "
         "`gibasm-check-preprocessing-rule` has not checked the rule `GIB ASM Rule All Types` under this version of the "
         "pack; without its script the rule drops no duplicate. Run `!gibasm-check-preprocessing-rule` on this instance in "
-        "the War Room, as a user who may read the Pre-Process Rules settings: it checks the rule, selects its script and "
-        "lets the fetch go on. If it cannot read the rules either, check under Pre-Process Rules that the rule has its "
-        "script, then set `Pre-processing rule script` to `Off`. No incident is fetched until the rule has its script."
+        "the War Room, as a user who may read the Pre-Process Rules settings: it checks the rule as the connection test "
+        "does and lets the fetch go on. If it cannot read the rules either, check under Pre-Process Rules that the rule has "
+        "its script, then set `Pre-processing rule script` to `Off`. No incident is fetched until the rule has its script."
     )
     assert last_run == {}
     assert len(server.call_args_list) == 2
@@ -11498,7 +11607,7 @@ RULE_COMMAND = "gibasm-check-preprocessing-rule"
         ({}, {("GET", "/preprocess/rules"): _rules_answering(_installed_rule(scriptID=RULE_SCRIPT_ID))}, True),
         ({}, {("GET", "/preprocess/rules"): _rules_answering()}, True),
         (
-            {},
+            {"preprocess_rule_script": "Fill in"},
             {
                 ("GET", "/preprocess/rules"): _rules_answering(_installed_rule()),
                 ("POST", "/automation/search"): FOUND_SCRIPT,
@@ -11506,9 +11615,9 @@ RULE_COMMAND = "gibasm-check-preprocessing-rule"
             },
             True,
         ),
-        ({}, {("GET", "/preprocess/rules"): _rules_answering(_installed_rule())}, False),
+        ({"preprocess_rule_script": "Fill in"}, {("GET", "/preprocess/rules"): _rules_answering(_installed_rule())}, False),
         ({}, {}, False),
-        ({"preprocess_rule_script": "Report"}, {("GET", "/preprocess/rules"): _rules_answering(_installed_rule())}, False),
+        ({}, {("GET", "/preprocess/rules"): _rules_answering(_installed_rule())}, False),
     ],
     ids=["has-its-script", "no-such-rule", "script-selected", "script-not-found", "rules-not-read", "report"],
 )
@@ -11797,8 +11906,8 @@ def test_a_save_that_answers_an_unreadable_body_counts_as_saved(mocker):
     assert [uri for _, uri, _ in _requests(server)][-1] == "/preprocess/rule"
 
 
-@pytest.mark.parametrize("value,expected", [(None, "fill in"), ("", "fill in"), ("REPORT", "report"), ("Off", "off")])
-def test_the_rule_script_setting_reads_any_case_and_absent_as_fill_in(value, expected):
+@pytest.mark.parametrize("value,expected", [(None, "report"), ("", "report"), ("FILL IN", "fill in"), ("Off", "off")])
+def test_the_rule_script_setting_reads_any_case_and_absent_as_report(value, expected):
     assert ASM.RuleScriptChoice.from_setting(value).lower() == expected
 
 
@@ -11823,7 +11932,7 @@ def test_the_rule_script_setting_sits_with_the_settings_of_the_pre_processing_ru
         True,
     )
     assert setting["options"] == [choice.value for choice in ASM.RuleScriptChoice]
-    assert ASM.RuleScriptChoice.from_setting(setting["defaultvalue"]) is ASM.RuleScriptChoice.FILL_IN
+    assert ASM.RuleScriptChoice.from_setting(setting["defaultvalue"]) is ASM.RuleScriptChoice.REPORT
 
 
 SINGLE_COMPANY_COMMANDS = pytest.mark.parametrize(
@@ -12542,6 +12651,8 @@ NATIVE_MAPPING = {
         "Asset Name": "asset",
         "Domain Name": "asset_domains",
         "Device External IPs": "asset_ips",
+        "ASN": "asn",
+        "Registration Email": "email",
         "CVE ID": "cve_id",
         "Vulnerable Product": "vulnerable_product",
         "Alert tags": "alert_tags",
@@ -12610,7 +12721,12 @@ def test_a_native_field_is_filled_for_every_incident_type_that_maps_it():
         "GIB ASM Issue": [_fetched(ASM.IssueParser, record) for record in _live_shape_issue_records()],
         "GIB ASM Asset": [
             _fetched(ASM.AssetParser, record)
-            for record in [*ASSETS_FLAT_RESPONSE["items"], _software_asset_record("cve-2099-0001"), dict(_asset_record("ssl"))]
+            for record in [
+                *ASSETS_FLAT_RESPONSE["items"],
+                _software_asset_record("cve-2099-0001"),
+                dict(_asset_record("ssl")),
+                _registered_own_domain(),
+            ]
         ],
         "GIB ASM Leak": [_fetched(ASM.LeakParser, _leak_issue_record())],
     }

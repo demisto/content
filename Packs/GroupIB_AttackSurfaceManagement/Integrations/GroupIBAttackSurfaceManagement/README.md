@@ -79,7 +79,7 @@ full setup walkthrough.
 | **Leak incident name template** | Optimize | Advanced |  | The template that overrides the incident name for leaks, for example `{count} credentials leaked - {asset}`. Leave empty for the default `Leaked credentials: {leak_type} - {asset} - {count_text} - {leak_date} [{short_id}]`, which reads `Leaked credentials: Combolist - example.com - 12 accounts - 2026-07-17 [7b8c9d0e]`; `leak_type` lists the source types in sorted order, `count_text` counts the credential rows (`1 account`, `12 accounts`) and `leak_date` is the UTC day of the leak, from the first scanner observation or, without one, the first-seen date of the record. The built-in names end with the first eight characters of the record ID, `short_id`; the full ID is in **GIB ASM ID** and **External System ID**. An empty field drops the separator next to it; a template that names a field no leak carries, or that cannot be rendered, is refused by the connection test in the terms of this setting, for example `{asset.name} is not a placeholder`. |
 | **Leaked credential rows** | Optimize | Advanced | `signature` | The part of a leak's credential rows that is copied into Cortex - the incident, its raw evidence, and the output and raw response of every command that returns an issue or leak record. `signature` keeps the login as ASM serves it and writes each password as its length and the number of its masked characters, for example `<pwd:len=8,stars=6>`. `full` copies the password as ASM serves it; ASM masks passwords at the source, but its mask leaves some characters visible on part of the records. `redacted` drops the login and the password and keeps the domain, leak name and date; the login is personal data some organizations may not replicate into Cortex. `omit` keeps only the count. From the most to the least disclosed, the modes are `full`, `signature`, `redacted` and `omit`; `gibasm-list-leaks` can withhold more of the rows for one call, never less. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Maximum credential rows per record** | Optimize | Advanced | `1000` | The number of credential rows of one leak or leaked-credential issue that are copied into Cortex - the first rows, in the order ASM serves them, in the incident's **GIB ASM Leak Records** grid and **GIB ASM Evidence** field, in the output and raw response of `gibasm-list-leaks`, `gibasm-list-issues` and `gibasm-get-issue`, and in the raw response of `gibasm-extract-issue-iocs`. A lower value makes the incidents smaller and shows fewer rows in Cortex; a higher value shows more rows and makes them larger, and `0` copies every row. The rows copied follow **Leaked credential rows**, which under `omit` copies none. The count (**GIB ASM Leak Count**) and the accounts and domains the rows name (**GIB ASM Leak Accounts**, **GIB ASM Leak Domains**) cover every row, so the `Group-IB ASM - Leaked Credentials Response` playbook still names every account; an incident whose rows were cut says how many in its details, and the commands say so in the War Room. `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` are not cut by this setting; their `limit` argument bounds the rows in the context and the War Room, and their raw response keeps every row the API served, as **Leaked credential rows** discloses it. A whole number, 0 or greater. Where **Incident delivery** updates incidents, a change reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
-| **Mask registrant data** | Optimize | Advanced | `Look-alike domains` | The registrant data that reads `[masked]` wherever the integration writes it - incident fields, context, the raw evidence field and the raw responses of the commands. `Look-alike domains` masks the registrant of a look-alike domain (**GIB ASM Typosquat Owner**), which can name a person, a privacy service or a domain seller. `Own domains` masks the registrant name and email of the organization's own domains (**GIB ASM Owner**, **GIB ASM Registration Email**), which the ownership decision on a new asset can rest on; the registrar stays shown. `Issue evidence` masks the WHOIS data in the evidence rows of DNS & Domains issues that `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` return. An empty value, or the dash ASM writes for one, is never masked; the raw response keeps the dash and the incident field reads empty. A kind left out of the selection is copied as ASM serves it; select `None` alone to mask nothing. Where **Incident delivery** updates incidents, a change to `Look-alike domains` or `Own domains` reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
+| **Mask registrant data** | Optimize | Advanced | `Look-alike domains` | The registrant data that reads `[masked]` wherever the integration writes it - incident fields, context, the raw evidence field and the raw responses of the commands. `Look-alike domains` masks the registrant of a look-alike domain (**GIB ASM Typosquat Owner**), which can name a person, a privacy service or a domain seller. `Own domains` masks the registrant name and email of the organization's own domains (**GIB ASM Owner**, **Registration Email**), which the ownership decision on a new asset can rest on; the registrar stays shown. `Issue evidence` masks the WHOIS data in the evidence rows of DNS & Domains issues that `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` return. An empty value, or the dash ASM writes for one, is never masked; the raw response keeps the dash and the incident field reads empty. A kind left out of the selection is copied as ASM serves it; select `None` alone to mask nothing. Where **Incident delivery** updates incidents, a change to `Look-alike domains` or `Own domains` reaches the existing incidents by the next full re-walk at the latest (see *Changing a setting* in the integration README). |
 | **Mask account contacts** | Optimize | Advanced | `true` | Whether to mask the account manager's email (`managerEmail`) that `gibasm-list-partners`, `gibasm-list-clients` and `gibasm-get-client` return, and the API user's login (`userId`) and the address of each portal sign-in (`x_real_ip`) that `gibasm-get-user-logs` returns: they then read `[masked]` in the context, the War Room and the raw response. A value that says there is none, such as an empty one, is kept. Disable it to copy the account contacts and the sign-in addresses into Cortex as ASM serves them. |
 | **Include raw evidence in incidents** | Optimize | Advanced | `true` | Whether to copy the Group-IB record into the **GIB ASM Evidence** field as JSON, with the credential rows **Maximum credential rows per record** copies as **Leaked credential rows** discloses them, its registrant data as **Mask registrant data** masks it, and any text longer than 65,536 characters cut. Disable it to keep incidents small, or where the raw payload must not be stored in incidents - the structured fields stay populated either way. |
 | **Incident delivery** | Optimize | Advanced | `Automatic` | The way a record the fetch reads again reaches Cortex. `Automatic` follows the platform - incidents are updated on Cortex XSOAR, where the pre-processing rule installs, and each record raises one alert on Cortex XSIAM and Cortex Platform, where it does not. `Update incidents` emits a record again whenever what it carries changes, for the pre-processing rule to update or close its incident or drop it; on Cortex XSIAM or Cortex Platform, where the rule does not install, each change opens a new alert. `One alert per record` emits a record only while the deduplication cache does not hold it, and keeps the cache whatever **Skip updated incidents (prevent duplicates)** says. No incident is then updated or closed from ASM, and a record read in a status selected for closing raises no alert until it is active again. On Cortex XSOAR it suits an instance that runs without the pre-processing rule. With one alert per record, **Deduplication lookback (days)** must be 1 or greater. |
@@ -91,7 +91,7 @@ full setup walkthrough.
 | **Close the incident when the issue is** | Optimize |  | `solved,false positive,ignored` | The ASM statuses that close the incident of an issue or a leak. When a record arrives in a selected status, the pre-processing rule updates its open incident and then closes it with the matching close reason (the table is in the Pre-Processing Rule section of the integration README). A record in a selected status that has no incident opens none. ASM does not re-emit a record when its status changes, so the incident closes at the next full re-walk; shorten **Full re-walk interval (hours)** to close sooner. Changing the selection reaches the records already in a status it adds or removes when the fetch next reads them, at the latest at the next full re-walk; a record whose incident is closed refreshes the newest closed incident and opens no new one. Where **Incident delivery** gives each record one alert, as it does on Cortex XSIAM and Cortex Platform by default, no alert is closed; a record in a selected status opens none, and one that becomes active again afterward raises a new alert. Select `None` alone to close nothing and to open an incident for a record in any status. |
 | **Close the incident when the asset is** | Optimize |  | `confirmed,false` | The ASM statuses that close the incident of an asset, with the same rules as **Close the incident when the issue is** - a record in a selected status closes its open incident with the matching close reason and opens none; with both statuses selected, only assets that await a decision (`new`) open incidents. Changing the selection reaches the assets already in a status it adds or removes as it does for issues. Select `None` alone to close nothing and to open an incident for every asset. |
 | **Write only changed fields to an existing incident** | Optimize | Advanced | `true` | Whether the pre-processing rule leaves an existing incident untouched when every Group-IB ASM field on it already matches the incoming record, and writes only the fields that differ otherwise. A field that comes back from the incident in another shape than it was written - a Cortex multi-select field the mapper fills with one value (External Category Name, External Severity, External Status, External System ID) returned as a list, a timestamp that lost its offset, a number stored as text or a multi-select reordered - does not count as a change. Disable it to rewrite every field on each arrival; the incident's `modified` time then changes on every arrival. |
-| **Pre-processing rule script** | Optimize | Advanced | `Fill in` | The action the integration takes when the pack's pre-processing rule `GIB ASM Rule All Types` has no script, as an installation or an update of the pack can leave it. Without its script the rule drops nothing, so a record read again or fetched by a second instance opens another incident, and a record in a status selected for closing opens an active one. `Fill in` selects `GIBASMIncidentUpdate` in the rule when you press **Test**, and fails the test of an instance that fetches if it cannot. `Report` fails that test and says how to select the script by hand. With either, the test of an instance that fetches also fails when it cannot read the pre-processing rules, and names the HTTP status the server answered; press **Test** as a user who may read the **Pre-Process Rules** settings, check the rule by hand, or select `Off`. The test of an instance that does not fetch selects the script where it can under `Fill in` and never fails over the rule. A fetch looks at the rule too, on every run. Under `Fill in` it tries to select the script, which the server may not let a fetch do; while the rule has no script, under `Fill in` or `Report`, the fetch stops with an error that says what to do, and no incident is fetched until you press **Test** under `Fill in` or select the script by hand. A fetch that cannot read the pre-processing rules goes on only when `gibasm-check-preprocessing-rule` has checked the rule under this version of the pack; otherwise it stops and asks you to run that command, so no instance fetches with a rule nobody could check. Under `Fill in` and `Report` the test also fails while `GIBASMIncidentUpdate` runs as Limited User, which does not read incidents that carry roles; the error says how to set its Run as. `Off` leaves the rule unchecked. A rule that is disabled or runs another script is left as it is. The rule is checked only with **Incident delivery** at `Automatic` or `Update incidents`; an instance that gives each record one alert skips the check. Cortex XSOAR only; the rule does not install on Cortex XSIAM and Cortex Platform, and nothing looks for it there. |
+| **Pre-processing rule script** | Optimize | Advanced | `Report` | The action the integration takes when the pack's pre-processing rule `GIB ASM Rule All Types` has no script, as an installation or an update of the pack can leave it. Without its script the rule drops nothing, so a record read again or fetched by a second instance opens another incident, and a record in a status selected for closing opens an active one. `Report` reads the rule and never changes it; it fails the test of an instance that fetches and says how to select the script by hand. `Fill in` selects `GIBASMIncidentUpdate` in the rule when you press **Test**, and fails that test if it cannot. With either, the test of an instance that fetches also fails when it cannot read the pre-processing rules, and names the HTTP status the server answered; press **Test** as a user who may read the **Pre-Process Rules** settings, check the rule by hand, or select `Off`. The test of an instance that does not fetch never fails over the rule; under `Fill in` it selects the script where it can. A fetch looks at the rule too, on every run. Under `Fill in` it tries to select the script, which the server may not let a fetch do; while the rule has no script, under `Report` or `Fill in`, the fetch stops with an error that says what to do, and no incident is fetched until you select the script by hand or press **Test** under `Fill in`. A fetch that cannot read the pre-processing rules goes on only when `gibasm-check-preprocessing-rule` has checked the rule under this version of the pack; otherwise it stops and asks you to run that command, so no instance fetches with a rule nobody could check. Under `Report` and `Fill in` the test also fails while `GIBASMIncidentUpdate` runs as Limited User, which does not read incidents that carry roles; the error says how to set its Run as. `Off` leaves the rule unchecked. A rule that is disabled or runs another script is left as it is. The rule is checked only with **Incident delivery** at `Automatic` or `Update incidents`; an instance that gives each record one alert skips the check. Cortex XSOAR only; the rule does not install on Cortex XSIAM and Cortex Platform, and nothing looks for it there. |
 
 ### Company scope
 
@@ -173,7 +173,7 @@ leak as `PORTAL/issues?companyId=COMPANY&issueId=ID`, and an asset on the assets
 | Every record should open an incident, whatever its status | `None` alone in **Close the incident when the issue is** and **Close the incident when the asset is** |
 | An open incident should follow every observation of its record (Cortex XSOAR) | **Deduplication lookback (days)** `0`, since an unchanged record is suppressed before it reaches the rule; **Write only changed fields to an existing incident** off to rewrite fields that already match |
 | Each record should open one incident on Cortex XSOAR and never update it, or raise a new alert at every change on Cortex XSIAM and Cortex Platform | **Incident delivery** (`Automatic`, `Update incidents`, `One alert per record`) |
-| The connection test and the fetch should only report a pre-processing rule without its script, or leave the rule alone | **Pre-processing rule script** (`Fill in`, `Report`, `Off`) |
+| The connection test should select the script of a pre-processing rule left without it, or leave the rule unchecked | **Pre-processing rule script** (`Report`, `Fill in`, `Off`) |
 
 #### Look-alike domains and indicators
 
@@ -773,8 +773,8 @@ last field, **GIB ASM Typosquat Owner**, holds the registrant, which reads `[mas
 (see Registrant data).
 
 The **Registration & Ownership** section shows the registrar of a domain and its registrant (**GIB
-ASM Owner**, **GIB ASM Registration Email**), evidence for the ownership decision unless **Mask
-registrant data** masks them.
+ASM Owner**, **Registration Email**), evidence for the ownership decision unless **Mask registrant
+data** masks them.
 
 ### Fields no layout shows
 
@@ -796,6 +796,8 @@ Group-IB ASM incidents as well. The pre-processing rule keeps them current on an
 | **Asset Name** | The asset | The asset | The asset |
 | **Domain Name** | The asset when it is a domain | The asset when it is a domain, a look-alike domain included, and the domain a login form is served on | The asset when it is a domain |
 | **Device External IPs** | The asset when it is an IP address | The asset when it is an IP address | - |
+| **ASN** | - | The autonomous system of an IP or IP-range asset | - |
+| **Registration Email** | - | The registration contact email of a domain, unless **Mask registrant data** masks it | - |
 | **Affected Hosts** | The asset | - | - |
 | **MITRE Technique ID**, **MITRE Technique Name** | The techniques ASM gives the issue | - | The techniques ASM gives the leak |
 | **CVE ID** | The CVE IDs of a vulnerability issue | The CVE IDs of a software asset | - |
@@ -809,7 +811,8 @@ The hosts the credential rows name are not in **Domain Name**: they are the serv
 credentials were for, often a third party's. They are in **GIB ASM Leak Domains**, as **Leaked
 credential rows** discloses them. The pack's own fields keep the values of the table, on the
 **Group-IB ASM** tab and, for the leak and darkweb sections of an issue, on the **Leaks & Darkweb**
-tab.
+tab. **ASN** and **Registration Email** have no pack field: the asset layout shows the two Cortex
+fields on the **Group-IB ASM** tab, in its **Network** and **Registration & Ownership** sections.
 
 ### Details and labels
 
@@ -899,7 +902,7 @@ the dash, the incident field reads empty.
 | Selection | What reads `[masked]` | Where |
 | --- | --- | --- |
 | `Look-alike domains`, the default | The registrant of a look-alike domain, which can name a person, a privacy service or a domain seller | **GIB ASM Typosquat Owner**, `GIBASM.Asset.typosquat_owner`, the raw evidence field, and the raw response of `gibasm-list-issues`, `gibasm-get-issue`, `gibasm-extract-issue-iocs`, `gibasm-list-assets` and `gibasm-list-leaks` |
-| `Own domains` | The registrant name and email of the organization's own domains; the registrar stays shown | **GIB ASM Owner**, **GIB ASM Registration Email**, `GIBASM.Asset.owner` and `GIBASM.Asset.email`, the raw evidence field of an asset and the raw response of `gibasm-list-assets` |
+| `Own domains` | The registrant name and email of the organization's own domains; the registrar stays shown | **GIB ASM Owner**, **Registration Email**, `GIBASM.Asset.owner` and `GIBASM.Asset.email`, the raw evidence field of an asset and the raw response of `gibasm-list-assets` |
 | `Issue evidence` | The WHOIS data in the evidence rows of DNS & Domains issues | The context, the War Room entry and the raw response of `gibasm-get-issue-evidence` and `gibasm-get-issue-evidence-bulk` |
 
 A kind left out of the selection is copied as ASM serves it, and `None` alone masks nothing. With
@@ -930,7 +933,7 @@ serves them.
 `GIB ASM Rule All Types` runs the `GIBASMIncidentUpdate` script for every incoming record with a
 non-empty `gibasmid`. The script finds the open incidents with that identifier page by page, without
 a time bound (the rule's own 30-day period does not limit it), and writes each one's fields through
-a single `setIncident` call: the pack's fields, the Cortex fields of the **Overview** section, the
+a single `setIncident` call: the pack's fields, the Cortex fields the mapper fills, the
 name, severity, occurrence time and details, so a name or severity an analyst set by hand is
 replaced when the record next arrives changed. The fields Cortex XSOAR and the analyst own, the
 **Remediation SLA** among them, are left alone.
@@ -948,23 +951,24 @@ nothing: a record the integration fetches again, or that a second instance fetch
 incident, and a record in a closing status opens an active one. **Pre-processing rule script**
 decides what pressing **Test** on an instance that fetches incidents does about it:
 
-- `Fill in`, the default - the test selects `GIBASMIncidentUpdate` in the rule and saves it. If it
-  cannot, the test fails and asks you to select the script by hand.
-- `Report` - the test fails and says how to select the script.
+- `Report`, the default - the test fails and says how to select the script. The integration reads
+  the rule and never changes it.
+- `Fill in` - the test selects `GIBASMIncidentUpdate` in the rule and saves it. If it cannot, the
+  test fails and asks you to select the script by hand.
 - `Off` - the test leaves the rule unchecked.
 
-With `Fill in` or `Report`, the test also fails when it cannot read the pre-processing rules, and
+With `Report` or `Fill in`, the test also fails when it cannot read the pre-processing rules, and
 the message names the HTTP status the server answered: press **Test** as a user who may read the
 **Pre-Process Rules** settings, check the rule by hand, or select `Off`.
 
-The test of an instance that does not fetch selects the script where it can under `Fill in`, and
-never fails over the rule, so fetch can be enabled afterward.
+The test of an instance that does not fetch never fails over the rule, so fetch can be enabled
+afterward; under `Fill in` it selects the script where it can.
 
 A fetch looks at the rule too, on every run, since an installation of the pack, of the same version
 too, can empty the rule's script. Under `Fill in` it tries to select the script, which the server
-may not let a fetch do. While the rule has no script, under `Fill in` or `Report`, the fetch stops
-with an error on the instance that says what to do, and no incident is fetched until you press
-**Test** under `Fill in` or select the script by hand.
+may not let a fetch do. While the rule has no script, under `Report` or `Fill in`, the fetch stops
+with an error on the instance that says what to do, and no incident is fetched until you select the
+script by hand or press **Test** under `Fill in`.
 
 A fetch that cannot read the pre-processing rules relies on `gibasm-check-preprocessing-rule`. The
 command runs the connection test's check as the user who runs it and keeps a note of it with the
@@ -984,17 +988,21 @@ The rule is checked only with **Incident delivery** at `Automatic` or `Update in
 instance that gives each record one alert skips the check. A rule that is disabled, or that runs
 another script or action, is left as it is.
 
-Press **Test** on an instance after every installation or update of the pack. To check the rule by
-hand, open `GIB ASM Rule All Types` under **Pre-Process Rules** and, if no script is selected,
-select `GIBASMIncidentUpdate` and save the rule.
+Press **Test** on an instance after every installation or update of the pack: it says when the rule
+was left without its script. To select the script, open `GIB ASM Rule All Types` under
+**Pre-Process Rules**, select `GIBASMIncidentUpdate` and save the rule.
 
 ### The script's Run as
 
 The connection test and `gibasm-check-preprocessing-rule` also read the script's **Run as** and fail
-while it is Limited User (DBotWeakRole), under `Fill in` and `Report` alike. `GIBASMIncidentUpdate`
+while it is Limited User (DBotWeakRole), under `Report` and `Fill in` alike. `GIBASMIncidentUpdate`
 runs as DBotRole. Under Limited User (DBotWeakRole) `getIncidents` does not return incidents that
 carry roles, so a playbook or an administrator that gives Group-IB ASM incidents roles would make
 their records open duplicates.
+
+The role serves the rule only. The script works on an incident that is not created yet, as a rule
+passes it; run on an incident that already exists, from the War Room or a playbook, it changes
+nothing and says so.
 
 A Run as changed by hand must stay a role that can read every Group-IB ASM incident. An update of
 the pack does not change the Run as of a script that is already installed. To change it, detach the
