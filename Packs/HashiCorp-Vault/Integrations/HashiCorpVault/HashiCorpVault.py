@@ -163,7 +163,8 @@ def parse_structured_secret(secret_values: dict, secret_name: str, concat_userna
     Convert a secret that has the Cortex XSOAR credential structure into one credential object.
 
     Fields: username -> user, password -> password, certificate -> sshkey (stored by the server
-    in the Certificate field), workgroup -> workgroup. Missing fields are returned as empty strings.
+    in the Certificate field), workgroup -> workgroup. Values are converted to strings, and missing
+    (or null) fields are returned as empty strings.
 
     Args:
         secret_values: The secret key-value pairs.
@@ -173,7 +174,10 @@ def parse_structured_secret(secret_values: dict, secret_name: str, concat_userna
     Returns:
         A credential dictionary with name, user, password, sshkey and workgroup keys.
     """
-    credential = {cred_key: secret_values.get(field) or "" for field, cred_key in STRUCTURED_SECRET_FIELDS.items()}
+    credential = {
+        cred_key: "" if secret_values.get(field) is None else str(secret_values[field])
+        for field, cred_key in STRUCTURED_SECRET_FIELDS.items()
+    }
     username = credential["user"]
     credential["name"] = f"{secret_name}_{username}" if concat_username and username else secret_name
     return credential

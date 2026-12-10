@@ -215,6 +215,11 @@ SSH_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KE
             {"name": "prod-server", "user": "", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
             id="certificate only",
         ),
+        pytest.param(
+            {"username": "admin", "password": 0, "workgroup": None},
+            {"name": "prod-server", "user": "admin", "password": "0", "sshkey": "", "workgroup": ""},
+            id="non-string and null values",
+        ),
     ],
 )
 def test_secret_to_credentials_structured(secret_values, expected):

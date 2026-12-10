@@ -22,9 +22,9 @@ You are required to fill in only the *Username / Role ID* parameter with the rol
 
 By default, each key in a fetched secret is treated as a username and its value as the password, so a single secret can produce several credentials.
 
-When the **Use structured secrets (username/password/certificate/workgroup)** parameter is enabled, a secret that has at least one of the following fields is fetched as a single Cortex XSOAR credential:
+When the **Use structured secrets (username/password/certificate/workgroup)** parameter is enabled, a secret that has at least one of the following fields is fetched as a single Cortex credential:
 
-| **Vault secret field** | **Cortex XSOAR credential field** |
+| **Vault secret field** | **Cortex credential field** |
 | --- | --- |
 | *(secret name)* | Name (the username is appended when *Concat username to credential object name* is enabled) |
 | `username` | Username |

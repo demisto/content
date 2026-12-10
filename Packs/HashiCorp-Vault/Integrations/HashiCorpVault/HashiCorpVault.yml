@@ -86,7 +86,7 @@ configuration:
 - display: Use structured secrets (username/password/certificate/workgroup)
   name: use_structured_secrets
   type: 8
-  additionalinfo: When enabled, a secret that has at least one of the "username", "password", "certificate" or "workgroup" fields is fetched as a single Cortex XSOAR credential (the "certificate" field is mapped to the credential Certificate, for example an SSH private key). Secrets without any of these fields are fetched in the default format, where each key is a username and its value is the password.
+  additionalinfo: When enabled, a secret that has at least one of the "username", "password", "certificate" or "workgroup" fields is fetched as a single Cortex credential (the "certificate" field is mapped to the credential Certificate, for example an SSH private key). Secrets without any of these fields are fetched in the default format, where each key is a username and its value is the password.
   defaultvalue: "false"
   required: false
   section: Collect
