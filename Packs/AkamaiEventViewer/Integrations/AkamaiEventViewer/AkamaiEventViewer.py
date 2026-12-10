@@ -20,7 +20,6 @@ MAX_EVENTS_PER_FETCH = PAGE_SIZE * MAX_CALLS_PER_FETCH
 DEFAULT_GET_EVENTS_LIMIT = 50
 FIRST_FETCH_LOOKBACK = timedelta(minutes=1)
 ALL_EVENT_TYPES = "all"
-LOG_PREFIX = "[AkamaiEventViewer]"
 
 """ CLIENT CLASS """
 
@@ -175,23 +174,23 @@ def fetch_events(
     for key in keys:
         event_type_id = None if key == ALL_EVENT_TYPES else key
         type_events, windows[key] = fetch_event_type(client, event_type_id, previous_windows.get(key, {}), now, limit, max_calls)
-        demisto.debug(f"{LOG_PREFIX} Event type {key}: fetched {len(type_events)} events, window state {windows[key]}")
+        demisto.debug(f"[Fetch] Event type {key}: fetched {len(type_events)} events, window state {windows[key]}")
         events.extend(type_events)
     return events, last_run | {"windows": windows}
 
 
 def fetch_events_command(client: Client, event_type_names: list[str], max_events: int) -> None:
     last_run: dict = demisto.getLastRun() or {}
-    demisto.debug(f"{LOG_PREFIX} Starting fetch-events with last run: {last_run}")
+    demisto.debug(f"[Fetch] Starting fetch-events with last run: {last_run}")
     cached_ids: dict[str, str] = last_run.get("event_type_ids") or {}
     event_type_ids, cache = resolve_event_type_ids(client, event_type_names, cached_ids)
     events, next_run = fetch_events(client, last_run, event_type_ids, max_events, datetime.now(UTC))
     add_time_to_events(events)
-    demisto.debug(f"{LOG_PREFIX} Sending {len(events)} events to XSIAM.")
+    demisto.debug(f"[Fetch] Sending {len(events)} events to XSIAM.")
     send_events_to_xsiam(events, vendor=VENDOR, product=PRODUCT)
     next_run |= {"event_type_ids": cache}
     demisto.setLastRun(next_run)
-    demisto.debug(f"{LOG_PREFIX} Finished fetch-events. Next run: {next_run}")
+    demisto.info(f"[Fetch] Finished fetch-events. Fetched {len(events)} events. Next run: {next_run}")
 
 
 def get_events_command(client: Client, args: dict, event_type_names: list[str]) -> CommandResults:
@@ -246,9 +245,9 @@ def build_client(params: dict) -> Client:
         verify=not params.get("insecure", False),
         proxy=params.get("proxy", False),
         auth=EdgeGridAuth(
-            client_token=params.get("clienttoken_creds", {}).get("password"),
-            access_token=params.get("accesstoken_creds", {}).get("password"),
-            client_secret=params.get("clientsecret_creds", {}).get("password"),
+            client_token=(params.get("clienttoken_creds") or {}).get("password"),
+            access_token=(params.get("accesstoken_creds") or {}).get("password"),
+            client_secret=(params.get("clientsecret_creds") or {}).get("password"),
         ),
         account_switch_key=params.get("account_switch_key") or None,
     )
@@ -257,7 +256,7 @@ def build_client(params: dict) -> Client:
 def main() -> None:  # pragma: no cover
     params = demisto.params()
     command = demisto.command()
-    demisto.debug(f"{LOG_PREFIX} Command being called is {command}")
+    demisto.debug(f"[Main] Command being called is {command}")
     try:
         client = build_client(params)
         event_type_names = argToList(params.get("event_type_names"))

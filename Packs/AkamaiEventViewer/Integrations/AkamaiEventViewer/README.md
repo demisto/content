@@ -6,7 +6,7 @@ This integration uses version 1 of the Akamai Event Viewer API. For more informa
 Create Akamai EdgeGrid API credentials:
 
 1. In Akamai Control Center, go to **Identity & Access Management** > **API clients**.
-2. Create an API client with access to the **Event Viewer** API.
+2. Create an API client with access to the **Event Viewer APIs** service. The minimum required access level is **READ-ONLY**.
 3. Save the **host**, **client token**, **access token**, and **client secret**. Use them to configure the integration instance.
 
 ## Configure Akamai Event Viewer in Cortex
