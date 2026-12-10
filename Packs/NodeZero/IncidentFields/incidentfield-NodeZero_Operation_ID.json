@@ -3,7 +3,7 @@
     "version": -1,
     "name": "NodeZero Operation ID",
     "ownerOnly": false,
-    "description": "The NodeZero pentest operation ID where this weakness was discovered.",
+    "description": "The ID of the NodeZero pentest that most recently found the weakness.",
     "cliName": "nodezeroopid",
     "type": "shortText",
     "closeForm": false,

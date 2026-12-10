@@ -1,0 +1,44 @@
+{
+  "data": {
+    "weaknesses_page": {
+      "weaknesses": [
+        {
+          "uuid": "3e000000-0001-4000-8000-000000000001",
+          "created_at": "2026-11-03T09:30:00",
+          "vuln_id": "CVE-2021-44228",
+          "vuln_name": "Apache Log4j2 Remote Code Execution",
+          "vuln_short_name": "Log4Shell",
+          "vuln_category": "SECURITY_MISCONFIGURATION",
+          "vuln_cisa_kev": true,
+          "vuln_known_ransomware_campaign_use": true,
+          "ip": "192.0.2.8",
+          "has_proof": true,
+          "score": 10.0,
+          "severity": "CRITICAL",
+          "affected_asset_uuid": "a5000000-0001-4000-8000-000000000001",
+          "affected_asset_display_name": "dc01.corp.example.com",
+          "attack_paths_count": 2,
+          "op_id": "0b000000-0003-4000-8000-000000000003"
+        },
+        {
+          "uuid": "3e000000-0002-4000-8000-000000000002",
+          "created_at": "2026-11-04T23:59:59",
+          "vuln_id": "H3-2026-0040",
+          "vuln_name": "Default Credentials on Web Application",
+          "vuln_short_name": "Default Credentials",
+          "vuln_category": "CREDENTIALS",
+          "vuln_cisa_kev": false,
+          "vuln_known_ransomware_campaign_use": false,
+          "ip": "203.0.113.0",
+          "has_proof": false,
+          "score": 7.5,
+          "severity": "HIGH",
+          "affected_asset_uuid": "a5000000-0002-4000-8000-000000000002",
+          "affected_asset_display_name": "app.example.com",
+          "attack_paths_count": 0,
+          "op_id": "0b000000-0004-4000-8000-000000000004"
+        }
+      ]
+    }
+  }
+}
