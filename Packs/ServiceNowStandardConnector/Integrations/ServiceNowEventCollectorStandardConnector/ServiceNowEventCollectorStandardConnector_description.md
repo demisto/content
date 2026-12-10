@@ -1,0 +1,3 @@
+Use ServiceNow Event Collector (Standard Connector) on Cortex XSIAM with a ServiceNow user that has the `rest_api_explorer` and `web_service_admin` roles. To use the **Case** API endpoint, the user needs one of these roles: `csm_ws_integration`, `sn_customerservice.customer` or `sn_customerservice.consumer`. To collect **Login History**, the user needs read access to the `sys_user_login_history` table.
+
+This integration is configured from the ServiceNow connector, with the Username and Password or the OAuth 2.0 Client Credentials connection. The `service-now-oauth-login` command is not available: the connector does not use the OAuth 2.0 password grant.

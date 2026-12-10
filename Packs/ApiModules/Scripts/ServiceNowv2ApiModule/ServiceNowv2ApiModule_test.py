@@ -10,13 +10,13 @@ import pytest
 import requests
 import os
 
-import ServiceNowv2
+import ServiceNowv2ApiModule as ServiceNowv2
 
 from CommonServerPython import CommandResults, DemistoException, EntryType, QuickActionPreview, EntryFormat
 from freezegun import freeze_time
 from pytest_mock import MockerFixture
 from requests_mock import MockerCore
-from ServiceNowv2 import (
+from ServiceNowv2ApiModule import (
     DATE_FORMAT,
     DATE_FORMAT_OPTIONS,
     MAX_RETRY,
@@ -59,7 +59,7 @@ from ServiceNowv2 import (
     is_time_field,
     list_table_fields_command,
     login_command,
-    main,
+    run_servicenow_v2_integration as main,
     oauth_test_module,
     parse_dict_ticket_fields,
     query_computers_command,
@@ -74,7 +74,7 @@ from ServiceNowv2 import (
     update_ticket_command,
     upload_file_command,
 )
-from ServiceNowv2 import test_module as module
+from ServiceNowv2ApiModule import test_module as module
 from test_data.created_ticket_context import (
     CREATED_TICKET_CONTEXT_CREATE_CO_FROM_TEMPLATE_COMMAND,
     CREATED_TICKET_CONTEXT_GET_TASKS_FOR_CO_COMMAND,
@@ -1098,7 +1098,7 @@ def test_fetch_incidents(mocker):
     RESPONSE_FETCH["result"][0]["opened_at"] = (datetime.utcnow() - timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
     RESPONSE_FETCH["result"][1]["opened_at"] = (datetime.utcnow() - timedelta(minutes=8)).strftime("%Y-%m-%d %H:%M:%S")
     mocker.patch("CommonServerPython.get_fetch_run_time_range", return_value=("2022-05-01 01:05:07", "2022-05-01 12:08:29"))
-    mocker.patch("ServiceNowv2.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
+    mocker.patch("ServiceNowv2ApiModule.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
     mocker.patch.object(demisto, "params", return_value={"mirror_notes_for_new_incidents": True})
     client = Client(
         "server_url",
@@ -1139,7 +1139,7 @@ def test_fetch_incidents_with_changed_fetch_limit(mocker):
     RESPONSE_FETCH["result"][0]["opened_at"] = (datetime.utcnow() - timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
     RESPONSE_FETCH["result"][1]["opened_at"] = (datetime.utcnow() - timedelta(minutes=8)).strftime("%Y-%m-%d %H:%M:%S")
     mocker.patch("CommonServerPython.get_fetch_run_time_range", return_value=("2022-05-01 01:05:07", "2022-05-01 12:08:29"))
-    mocker.patch("ServiceNowv2.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
+    mocker.patch("ServiceNowv2ApiModule.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
     client = Client(
         "server_url",
         "sc_server_url",
@@ -1182,7 +1182,7 @@ def test_fetch_incidents_with_attachments(mocker):
         "%Y-%m-%d %H:%M:%S"
     )
     mocker.patch("CommonServerPython.get_fetch_run_time_range", return_value=("2022-05-01 01:05:07", "2022-05-01 12:08:29"))
-    mocker.patch("ServiceNowv2.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
+    mocker.patch("ServiceNowv2ApiModule.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
     client = Client(
         "server_url",
         "sc_server_url",
@@ -1224,7 +1224,7 @@ def test_fetch_incidents_with_incident_name(mocker):
     """
     RESPONSE_FETCH["result"][0]["opened_at"] = (datetime.utcnow() - timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
     RESPONSE_FETCH["result"][1]["opened_at"] = (datetime.utcnow() - timedelta(minutes=8)).strftime("%Y-%m-%d %H:%M:%S")
-    mocker.patch("ServiceNowv2.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
+    mocker.patch("ServiceNowv2ApiModule.parse_dict_ticket_fields", return_value=RESPONSE_FETCH["result"])
     mocker.patch("CommonServerPython.get_fetch_run_time_range", return_value=("2022-05-01 01:05:07", "2022-05-01 12:08:29"))
     client = Client(
         "server_url",
@@ -1628,7 +1628,7 @@ def test_incident_name_is_initialized(mocker, requests_mock):
     def return_error_mock(message, error):
         raise
 
-    mocker.patch("ServiceNowv2.return_error", side_effect=return_error_mock)
+    mocker.patch("ServiceNowv2ApiModule.return_error", side_effect=return_error_mock)
     requests_mock.get(f"{url}/api/now/table/incident?sysparm_limit=1", json={"result": [{"opened_at": "sometime"}]})
     with pytest.raises(ValueError) as e:
         main()
@@ -1646,7 +1646,7 @@ def test_file_tags_names_are_the_same_main_flow(mocker):
     Then:
      - make sure an exception is raised
     """
-    import ServiceNowv2
+    import ServiceNowv2ApiModule as ServiceNowv2
 
     mocker.patch.object(demisto, "params", return_value={"file_tag_from_service_now": "ServiceNow", "file_tag": "ServiceNow"})
     mocker.patch.object(ServiceNowv2, "get_server_url", return_value="test")
@@ -1846,7 +1846,7 @@ def test_test_module(mocker):
     (b)
         Validate that an error is returned, indicating that the `Test` button can't be used when using OAuth 2.0.
     """
-    mocker.patch("ServiceNowv2.parse_date_range", return_value=("2019-02-23 08:14:21", "never mind"))
+    mocker.patch("ServiceNowv2ApiModule.parse_date_range", return_value=("2019-02-23 08:14:21", "never mind"))
     client = Client(
         "server_url",
         "sc_server_url",
@@ -1900,7 +1900,7 @@ def test_oauth_test_module(mocker):
     - (a) validate that an error is returned, indicating that the function should be called when using OAuth only.
     - (b) Validate that the instance was configured successfully.
     """
-    mocker.patch("ServiceNowv2.parse_date_range", return_value=("2019-02-23 08:14:21", "never mind"))
+    mocker.patch("ServiceNowv2ApiModule.parse_date_range", return_value=("2019-02-23 08:14:21", "never mind"))
     client = Client(
         "server_url",
         "sc_server_url",
@@ -1954,7 +1954,7 @@ def test_oauth_login_command(mocker):
     - (a) validate that an error is returned, indicating that the function should be called when using OAuth only.
     - (b) Validate that the login was successful.
     """
-    mocker.patch("ServiceNowv2.ServiceNowClient.login")
+    mocker.patch("ServiceNowv2ApiModule.ServiceNowClient.login")
     client = Client(
         "server_url",
         "sc_server_url",
@@ -2535,7 +2535,7 @@ def ticket_fields(*args, **kwargs):
     if state == "7":
         assert args[0] == {
             "close_code": "Resolved by caller",
-            "close_notes": "This is the resolution note required by ServiceNow to move " "the incident to the Resolved state.",
+            "close_notes": "This is the resolution note required by ServiceNow to move the incident to the Resolved state.",
             "state": state,
         }
     else:
@@ -2581,7 +2581,7 @@ def test_update_remote_data_sc_task_sc_req_item(mocker, ticket_type):
     )
     params = {"ticket_type": ticket_type, "close_ticket_multiple_options": "None", "close_ticket": True}
     args = {"remoteId": "1234", "data": TICKET_FIELDS, "entries": [], "incidentChanged": True, "delta": {}, "status": 2}
-    mocker.patch("ServiceNowv2.get_ticket_fields", side_effect=ticket_fields)
+    mocker.patch("ServiceNowv2ApiModule.get_ticket_fields", side_effect=ticket_fields)
     mocker.patch.object(client, "update", side_effect=update_ticket)
     update_remote_system_command(client, args, params)
 
@@ -2792,7 +2792,7 @@ def test_add_default_closure_fields_to_delta_sets_defaults():
     When add_default_closure_fields_to_delta is called,
     Then it sets all defaults.
     """
-    from ServiceNowv2 import add_default_closure_fields_to_delta
+    from ServiceNowv2ApiModule import add_default_closure_fields_to_delta
 
     delta = {}
     result = add_default_closure_fields_to_delta(delta.copy())
@@ -2808,7 +2808,7 @@ def test_add_default_closure_fields_to_delta_preserves_existing():
     When add_default_closure_fields_to_delta is called,
     Then it does not overwrite existing fields.
     """
-    from ServiceNowv2 import add_default_closure_fields_to_delta
+    from ServiceNowv2ApiModule import add_default_closure_fields_to_delta
 
     delta = {"state": "6", "close_code": "Already closed"}
     result = add_default_closure_fields_to_delta(delta.copy(), close_code="Resolved", close_notes="Closed.")
@@ -2823,7 +2823,7 @@ def test_add_default_closure_fields_to_delta_custom_values():
     When add_default_closure_fields_to_delta is called,
     Then it sets the custom values if missing in delta.
     """
-    from ServiceNowv2 import add_default_closure_fields_to_delta
+    from ServiceNowv2ApiModule import add_default_closure_fields_to_delta
 
     delta = {}
     result = add_default_closure_fields_to_delta(delta.copy(), close_code="CustomCode", close_notes="CustomNotes")
@@ -2837,7 +2837,7 @@ def test_add_default_closure_fields_to_delta_partial():
     When add_default_closure_fields_to_delta is called,
     Then it only sets missing fields.
     """
-    from ServiceNowv2 import add_default_closure_fields_to_delta
+    from ServiceNowv2ApiModule import add_default_closure_fields_to_delta
 
     delta = {"close_code": "Manual"}
     result = add_default_closure_fields_to_delta(delta.copy(), close_code="CustomCode", close_notes="CustomNotes")
@@ -3349,7 +3349,7 @@ def ticket_fields_mocker(*args, **kwargs):
     if state == "88":
         fields = {
             "close_code": "Resolved by caller",
-            "close_notes": "This is the resolution note required by ServiceNow to move " "the incident to the Resolved state.",
+            "close_notes": "This is the resolution note required by ServiceNow to move the incident to the Resolved state.",
             "state": state,
         }
     else:
@@ -3460,7 +3460,7 @@ def test_update_remote_data_custom_state(
             }
         }
 
-    mocker.patch("ServiceNowv2.get_ticket_fields", side_effect=ticket_fields_mocker)
+    mocker.patch("ServiceNowv2ApiModule.get_ticket_fields", side_effect=ticket_fields_mocker)
     mocker_update = mocker.patch.object(client, "update", side_effect=update_ticket_mocker)
     update_remote_system_command(client, args, params)
     # assert the state argument in the last call to client.update
@@ -3517,8 +3517,7 @@ def test_update_remote_data_upload_file_exception(mocker):
     res = update_remote_system_command(client, args, params)
 
     assert (
-        demisto_mocker.call_args[0][0] == "An attempt to mirror a file has failed. entry_id=entry-id, "
-        "file_name='test'\nERROR!!!"
+        demisto_mocker.call_args[0][0] == "An attempt to mirror a file has failed. entry_id=entry-id, file_name='test'\nERROR!!!"
     )
     assert res == "1234"
 
@@ -3902,7 +3901,7 @@ def test_get_remote_data_ticket_not_found(mock_client: MagicMock, mock_params) -
     mock_client.get.assert_called_once_with(mock_client.ticket_type, ticket_id, use_display_value=False)
 
 
-@patch("ServiceNowv2.is_new_incident", return_value=False)
+@patch("ServiceNowv2ApiModule.is_new_incident", return_value=False)
 def test_get_remote_data_no_updates(mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params) -> None:
     """
     Tests that the function returns an empty dictionary if the ticket has not been updated
@@ -3931,7 +3930,7 @@ def test_get_remote_data_no_updates(mock_is_new_incident: MagicMock, mock_client
     }
     mock_client.get.return_value = ticket_data
 
-    with patch("ServiceNowv2.demisto") as mock_demisto:
+    with patch("ServiceNowv2ApiModule.demisto") as mock_demisto:
         # isFetch is a parameter of the integration, so we mock it here
         mock_demisto.params.return_value = {"isFetch": True}
 
@@ -3942,7 +3941,7 @@ def test_get_remote_data_no_updates(mock_is_new_incident: MagicMock, mock_client
         assert result == [{}]  # An empty dict inside a list indicates no incident update
 
 
-@patch("ServiceNowv2.is_new_incident", return_value=False)
+@patch("ServiceNowv2ApiModule.is_new_incident", return_value=False)
 def test_get_remote_data_with_new_comments(mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params) -> None:
     """
     Tests that new comments are correctly fetched and formatted into entries when a ticket is updated.
@@ -3984,7 +3983,7 @@ def test_get_remote_data_with_new_comments(mock_is_new_incident: MagicMock, mock
     mock_client.get_ticket_attachment_entries.return_value = []
     mock_client.query.return_value = comments_data
 
-    with patch("ServiceNowv2.demisto") as mock_demisto:
+    with patch("ServiceNowv2ApiModule.demisto") as mock_demisto:
         mock_demisto.params.return_value = {"isFetch": True}
 
         # Act
@@ -4005,7 +4004,7 @@ def test_get_remote_data_with_new_comments(mock_is_new_incident: MagicMock, mock
         assert comment_entry["Note"] is True
 
 
-@patch("ServiceNowv2.is_new_incident", return_value=False)
+@patch("ServiceNowv2ApiModule.is_new_incident", return_value=False)
 def test_get_remote_data_with_new_attachment(mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params) -> None:
     """
     Tests that new file attachments are fetched and formatted correctly.
@@ -4037,7 +4036,7 @@ def test_get_remote_data_with_new_attachment(mock_is_new_incident: MagicMock, mo
     mock_client.get_ticket_attachment_entries.return_value = [attachment_entry]
     mock_client.query.return_value = {"result": []}  # No new comments
 
-    with patch("ServiceNowv2.demisto") as mock_demisto:
+    with patch("ServiceNowv2ApiModule.demisto") as mock_demisto:
         mock_demisto.params.return_value = {"isFetch": True}
 
         # Act
@@ -4052,7 +4051,7 @@ def test_get_remote_data_with_new_attachment(mock_is_new_incident: MagicMock, mo
         assert "Note" not in result[1]
 
 
-@patch("ServiceNowv2.is_new_incident", return_value=False)
+@patch("ServiceNowv2ApiModule.is_new_incident", return_value=False)
 def test_get_remote_data_with_new_attachment_attachment_is_note(
     mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params
 ) -> None:
@@ -4088,7 +4087,7 @@ def test_get_remote_data_with_new_attachment_attachment_is_note(
     mock_client.get_ticket_attachment_entries.return_value = [attachment_entry]
     mock_client.query.return_value = {"result": []}  # No new comments
 
-    with patch("ServiceNowv2.demisto") as mock_demisto:
+    with patch("ServiceNowv2ApiModule.demisto") as mock_demisto:
         mock_demisto.params.return_value = {"isFetch": True}
 
         # Act
@@ -4102,7 +4101,7 @@ def test_get_remote_data_with_new_attachment_attachment_is_note(
         assert result[1]["Tags"] == [mock_params["file_tag_from_service_now"]]
 
 
-@patch("ServiceNowv2.is_new_incident", return_value=False)
+@patch("ServiceNowv2ApiModule.is_new_incident", return_value=False)
 def test_get_remote_data_incident_closed(mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params) -> None:
     """
     Tests that a closing entry is created when a ticket is found to be closed in ServiceNow.
@@ -4135,7 +4134,7 @@ def test_get_remote_data_incident_closed(mock_is_new_incident: MagicMock, mock_c
     mock_client.get_ticket_attachment_entries.return_value = []
     mock_client.query.return_value = {"result": []}
 
-    with patch("ServiceNowv2.demisto") as mock_demisto:
+    with patch("ServiceNowv2ApiModule.demisto") as mock_demisto:
         mock_demisto.params.return_value = {"isFetch": True}
 
         # Act
@@ -4180,7 +4179,7 @@ def test_get_remote_data_preview_missing_id(mock_client: MagicMock) -> None:
         ServiceNowv2.get_remote_data_preview_command(mock_client, args)
 
 
-@patch("ServiceNowv2.DemistoException", DemistoException)  # Use the real exception for checking
+@patch("ServiceNowv2ApiModule.DemistoException", DemistoException)  # Use the real exception for checking
 def test_get_remote_data_preview_api_error(mock_client: MagicMock) -> None:
     """
     Tests that the function raises a DemistoException when the client API call fails.
@@ -4197,8 +4196,8 @@ def test_get_remote_data_preview_api_error(mock_client: MagicMock) -> None:
         ServiceNowv2.get_remote_data_preview_command(mock_client, args)
 
 
-@patch("ServiceNowv2.CommandResults", CommandResults)  # Use the real class to build the object
-@patch("ServiceNowv2.QuickActionPreview", QuickActionPreview)  # Use the real class to build the object
+@patch("ServiceNowv2ApiModule.CommandResults", CommandResults)  # Use the real class to build the object
+@patch("ServiceNowv2ApiModule.QuickActionPreview", QuickActionPreview)  # Use the real class to build the object
 def test_get_remote_data_preview_success(mock_client: MagicMock) -> None:
     """
     Tests the successful generation of a ticket preview.
@@ -4252,8 +4251,8 @@ def test_get_remote_data_preview_success(mock_client: MagicMock) -> None:
     assert result.raw_response == mock_api_response
 
 
-@patch("ServiceNowv2.CommandResults", CommandResults)
-@patch("ServiceNowv2.QuickActionPreview", QuickActionPreview)
+@patch("ServiceNowv2ApiModule.CommandResults", CommandResults)
+@patch("ServiceNowv2ApiModule.QuickActionPreview", QuickActionPreview)
 def test_get_remote_data_preview_success_with_list_response(mock_client: MagicMock) -> None:
     """
     Tests successful preview generation when the API returns a list with one item.
@@ -4308,7 +4307,7 @@ DEFAULT_DELTA = {"key": "value"}
         (None, "incident", None, False),  # Given missing state and no custom close state
     ],
 )
-@patch("ServiceNowv2.add_default_closure_fields_to_delta")
+@patch("ServiceNowv2ApiModule.add_default_closure_fields_to_delta")
 def test_set_default_fields_behavior(mock_add_defaults, state, ticket_type, custom_state, should_patch):
     """
     GIVEN: an UpdateRemoteSystemArgs object with a delta containing various 'state' values,
@@ -4454,7 +4453,7 @@ class TestCredentialFlowEndToEnd:
             f"{url}/api/now/table/incident",
             json={"result": [{"opened_at": "sometime", "number": "INC001"}]},
         )
-        return_outputs_mock = mocker.patch("ServiceNowv2.return_outputs")
+        return_outputs_mock = mocker.patch("ServiceNowv2ApiModule.return_outputs")
 
         main()
 
@@ -4489,7 +4488,7 @@ class TestCredentialFlowEndToEnd:
             f"{url}/api/now/table/incident",
             json={"result": [{"opened_at": "sometime", "number": "INC001"}]},
         )
-        return_outputs_mock = mocker.patch("ServiceNowv2.return_outputs")
+        return_outputs_mock = mocker.patch("ServiceNowv2ApiModule.return_outputs")
 
         main()
 
@@ -4577,7 +4576,7 @@ class TestCredentialFlowEndToEnd:
             f"{url}/api/now/table/incident",
             json={"result": [{"opened_at": "sometime", "number": "INC001"}]},
         )
-        mocker.patch("ServiceNowv2.return_outputs")
+        mocker.patch("ServiceNowv2ApiModule.return_outputs")
 
         main()
 

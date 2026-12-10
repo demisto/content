@@ -103,7 +103,7 @@ filter source_log_type = "outbound_http_log"
     xdm.target.host.hostname = hostname;
 
 // Audit Logs
-filter source_log_type not in ("syslog transactions", "case","outbound_http_log")
+filter source_log_type not in ("syslog transactions", "case","outbound_http_log", "login history")
 |alter // sys_audit: https://docs.servicenow.com/bundle/vancouver-platform-security/page/administer/time/concept/exploring-auditing.html#d227507e148
     xdm.database.tables = arraycreate(tablename), // Table that the audit record is for (for example, "incident")
     xdm.event.type = "AUDIT", 
@@ -171,3 +171,21 @@ filter source_log_type = "case"
     xdm.target.user.identifier = account -> number,
     xdm.target.identity.identifier = account -> number,
     xdm.target.url = account -> website;
+
+
+// Login History: sys_user_login_history (one record per login, logout or failed login).
+filter source_log_type = "login history"
+| alter
+    login_type = to_string(type)
+| alter
+    xdm.event.type = "Login History",
+    xdm.event.id = sys_id,
+    xdm.event.original_event_type = login_type,
+    xdm.event.outcome = if(lowercase(login_type) contains "fail", XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_SUCCESS),
+    xdm.source.user.username = to_string(user),
+    xdm.source.identity.username = to_string(user),
+    xdm.source.ipv4 = if(remote_ip ~= "\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", remote_ip, null),
+    xdm.source.ipv6 = if(remote_ip ~= ":", remote_ip, null),
+    xdm.source.user_agent = user_agent,
+    xdm.session_context_id = to_string(session_id);
+

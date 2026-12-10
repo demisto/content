@@ -3,9 +3,9 @@ from datetime import datetime, timedelta
 import pytest
 import copy
 
-import ServiceNowEventCollector
+import ServiceNowEventCollectorApiModule as ServiceNowEventCollector
 from CommonServerPython import DemistoException, CommandResults
-from ServiceNowEventCollector import (
+from ServiceNowEventCollectorApiModule import (
     DATE_FORMAT,
     LOGS_DATE_FORMAT,
     LogType,
@@ -239,7 +239,7 @@ class TestFetchActivity:
         last_run = {}
 
         search_events_mock = mocker.patch.object(Client, "search_events", return_value=[])
-        mocker.patch("ServiceNowEventCollector.enrich_events", return_value="")
+        mocker.patch("ServiceNowEventCollectorApiModule.enrich_events", return_value="")
 
         all_events, command_results = get_events_command(self.client, args, LogType.SYSLOG_TRANSACTIONS, last_run)
 
@@ -369,15 +369,16 @@ class TestFetchActivity:
         mock_case_events = [{"sys_id": 3, "sys_created_on": "2023-01-04 01:03:00"}]
 
         mocker.patch(
-            "ServiceNowEventCollector.get_from_date",
+            "ServiceNowEventCollectorApiModule.get_from_date",
             side_effect=["2023-01-01T00:00:00Z", "2023-01-01T00:00:00Z", "2023-01-01T00:00:00Z"],
         )
         mocker.patch.object(self.client, "search_events", side_effect=[mock_audit_events, mock_syslog_events, mock_case_events])
         mock_enrich = mocker.patch(
-            "ServiceNowEventCollector.enrich_events", side_effect=[mock_audit_events, mock_syslog_events, mock_case_events]
+            "ServiceNowEventCollectorApiModule.enrich_events",
+            side_effect=[mock_audit_events, mock_syslog_events, mock_case_events],
         )
         mock_deduplicate = mocker.patch(
-            "ServiceNowEventCollector.deduplicate_events",
+            "ServiceNowEventCollectorApiModule.deduplicate_events",
             side_effect=[(mock_audit_events, {"1"}), (mock_syslog_events, {"2"}), (mock_case_events, {"3"})],
         )
 
@@ -1080,7 +1081,7 @@ def test_fetch_events_outbound_http_advances_time_and_dedups_across_runs(mocker)
 
 @pytest.mark.parametrize(
     "log_type",
-    [LogType.AUDIT, LogType.SYSLOG_TRANSACTIONS, LogType.CASE],
+    [LogType.AUDIT, LogType.SYSLOG_TRANSACTIONS, LogType.CASE, LogType.LOGIN_HISTORY],
 )
 def test_search_events_standard_log_types_query_unchanged(mocker, log_type):
     """
@@ -1398,7 +1399,7 @@ def test_module_of_testing_success_and_failure(mocker):
         fetch_limit_outbound_http=10,
     )
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", return_value=([], {}))
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", return_value=([], {}))
     assert module_of_testing(client, [LogType.AUDIT]) == "ok"
 
 
@@ -1445,7 +1446,7 @@ def test_module_of_testing_caps_and_restores_fetch_limits(mocker):
         captured_limits.update(passed_client.fetch_limits)
         return [], {}
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", side_effect=fake_fetch)
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", side_effect=fake_fetch)
 
     assert module_of_testing(client, [LogType.AUDIT]) == "ok"
 
@@ -1492,7 +1493,7 @@ def test_module_of_testing_restores_fetch_limits_on_failure(mocker):
     )
     client.fetch_limits = dict(original_limits)
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", side_effect=DemistoException("boom"))
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", side_effect=DemistoException("boom"))
 
     with pytest.raises(DemistoException):
         module_of_testing(client, [LogType.AUDIT])
@@ -1515,7 +1516,7 @@ def test_login_command_oauth_not_enabled(mocker):
     client = mocker.Mock()
     client.sn_client.use_oauth = False
 
-    return_error_mock = mocker.patch("ServiceNowEventCollector.return_error")
+    return_error_mock = mocker.patch("ServiceNowEventCollectorApiModule.return_error")
 
     login_command(client, "user", "pass")
 
@@ -1563,7 +1564,7 @@ def test_login_command_failure(mocker):
     client.sn_client.use_oauth = True
     client.sn_client.login.side_effect = Exception("Invalid credentials")
 
-    return_error_mock = mocker.patch("ServiceNowEventCollector.return_error")
+    return_error_mock = mocker.patch("ServiceNowEventCollectorApiModule.return_error")
 
     login_command(client, "user", "pass")
 
@@ -1592,7 +1593,7 @@ def test_main_for_get_events_commands(mocker, command, expected_log_type):
         - Ensure 'get_events_command' is called with the correct log type.
         - Ensure results are returned and events are sent to XSIAM.
     """
-    from ServiceNowEventCollector import main
+    from ServiceNowEventCollectorApiModule import run_servicenow_event_collector_integration as main
     import demistomock as demisto
 
     # Mock external dependencies
@@ -1600,12 +1601,12 @@ def test_main_for_get_events_commands(mocker, command, expected_log_type):
     mocker.patch.object(demisto, "command", return_value=command)
     mocker.patch.object(demisto, "args", return_value={"should_push_events": "true"})
     mocker.patch.object(demisto, "getLastRun", return_value={})
-    mocker.patch("ServiceNowEventCollector.Client")
+    mocker.patch("ServiceNowEventCollectorApiModule.Client")
     mock_get_events = mocker.patch(
-        "ServiceNowEventCollector.get_events_command", return_value=([{"event": "1"}], "readable_output")
+        "ServiceNowEventCollectorApiModule.get_events_command", return_value=([{"event": "1"}], "readable_output")
     )
-    mock_return_results = mocker.patch("ServiceNowEventCollector.return_results")
-    mock_send_events = mocker.patch("ServiceNowEventCollector.send_events_to_xsiam")
+    mock_return_results = mocker.patch("ServiceNowEventCollectorApiModule.return_results")
+    mock_send_events = mocker.patch("ServiceNowEventCollectorApiModule.send_events_to_xsiam")
 
     main()
 
@@ -1627,7 +1628,7 @@ def test_main_for_fetch_event_command(mocker):
         - Ensure 'get_events_command' is called with the correct log type.
         - Ensure results are returned and events are sent to XSIAM.
     """
-    from ServiceNowEventCollector import main
+    from ServiceNowEventCollectorApiModule import run_servicenow_event_collector_integration as main
     import demistomock as demisto
 
     # Mock external dependencies
@@ -1635,12 +1636,12 @@ def test_main_for_fetch_event_command(mocker):
     mocker.patch.object(demisto, "command", return_value="fetch-events")
     mocker.patch.object(demisto, "args", return_value={"should_push_events": "true"})
     mocker.patch.object(demisto, "getLastRun", return_value={})
-    mocker.patch("ServiceNowEventCollector.Client")
+    mocker.patch("ServiceNowEventCollectorApiModule.Client")
     mock_fetch_events = mocker.patch(
-        "ServiceNowEventCollector.fetch_events_command", return_value=([{"event": "1"}], {"next run": ""})
+        "ServiceNowEventCollectorApiModule.fetch_events_command", return_value=([{"event": "1"}], {"next run": ""})
     )
 
-    mock_send_events = mocker.patch("ServiceNowEventCollector.send_events_to_xsiam")
+    mock_send_events = mocker.patch("ServiceNowEventCollectorApiModule.send_events_to_xsiam")
     mock_set_last_run = mocker.patch.object(demisto, "setLastRun")
 
     main()
@@ -1651,3 +1652,112 @@ def test_main_for_fetch_event_command(mocker):
     # Assert that results were handled correctly
     mock_send_events.assert_called_once_with([{"event": "1"}], vendor="servicenow", product="servicenow")
     mock_set_last_run.assert_called_once_with({"next run": ""})
+
+
+""" LOGIN HISTORY """
+
+LOGIN_HISTORY_EVENTS = [
+    {"sys_id": "lh1", "sys_created_on": "2026-11-30 10:00:00", "user": "alice", "type": "Login"},
+    {"sys_id": "lh2", "sys_created_on": "2026-11-30 10:00:00", "user": "bob", "type": "Login failed"},
+    {"sys_id": "lh3", "sys_created_on": "2026-11-30 10:05:00", "user": "carol", "type": "Logout"},
+]
+
+
+@pytest.fixture
+def login_history_client():
+    return Client(
+        use_oauth=False,
+        username="test",
+        password="test",
+        client_id="",
+        client_secret="",
+        server_url="https://test.com",
+        verify=False,
+        proxy=False,
+        api_version=None,
+        fetch_limit_audit=10,
+        fetch_limit_syslog=10,
+        fetch_limit_case=10,
+        fetch_limit_outbound_http=10,
+        fetch_limit_login_history=25,
+    )
+
+
+class TestLoginHistory:
+    def test_title_resolves_to_log_type(self):
+        assert get_log_types_from_titles(["Login History"]) == [LogType.LOGIN_HISTORY]
+
+    def test_uses_its_own_cursor_keys(self):
+        cursor_keys = {log_type.last_fetch_time_key for log_type in LogType}
+        id_keys = {log_type.previous_ids_key for log_type in LogType}
+        assert len(cursor_keys) == len(LogType)
+        assert len(id_keys) == len(LogType)
+
+    @pytest.mark.parametrize(
+        "api_version, expected_url",
+        [
+            (None, "https://test.com/api/now/table/sys_user_login_history"),
+            ("v2", "https://test.com/api/now/v2/table/sys_user_login_history"),
+        ],
+    )
+    def test_requests_login_history_table(self, login_history_client, mocker, api_version, expected_url):
+        login_history_client.api_version = api_version
+        http_mock = mocker.patch.object(login_history_client.sn_client, "http_request", return_value={"result": []})
+
+        login_history_client.search_events(from_time="2026-11-30 09:00:00", log_type=LogType.LOGIN_HISTORY)
+
+        assert http_mock.call_args.kwargs["full_url"] == expected_url
+        assert http_mock.call_args.kwargs["params"]["sysparm_limit"] == 25
+        assert http_mock.call_args.kwargs["params"]["sysparm_query"] == (
+            "ORDERBYsys_created_on^sys_created_on>2026-11-30 09:00:00"
+        )
+
+    def test_fetch_enriches_and_advances_cursor(self, login_history_client, mocker):
+        mocker.patch.object(
+            login_history_client.sn_client, "http_request", return_value={"result": copy.deepcopy(LOGIN_HISTORY_EVENTS)}
+        )
+
+        events, last_run = fetch_events_command(
+            login_history_client, {"last_fetch_time_login_history": "2026-11-30 09:00:00"}, [LogType.LOGIN_HISTORY]
+        )
+
+        assert [event["sys_id"] for event in events] == ["lh1", "lh2", "lh3"]
+        assert {event["source_log_type"] for event in events} == {"login history"}
+        assert events[0]["_time"] == "2026-11-30T10:00:00Z"
+        assert last_run["last_fetch_time_login_history"] == "2026-11-30 10:05:00"
+        assert last_run["previous_run_ids_login_history"] == ["lh3"]
+
+    def test_fetch_skips_events_seen_in_previous_run(self, login_history_client, mocker):
+        mocker.patch.object(
+            login_history_client.sn_client, "http_request", return_value={"result": copy.deepcopy(LOGIN_HISTORY_EVENTS)}
+        )
+        last_run = {
+            "last_fetch_time_login_history": "2026-11-30 10:00:00",
+            "previous_run_ids_login_history": ["lh1", "lh2"],
+        }
+
+        events, _ = fetch_events_command(login_history_client, last_run, [LogType.LOGIN_HISTORY])
+
+        assert [event["sys_id"] for event in events] == ["lh3"]
+
+    def test_fetch_keeps_other_cursors(self, login_history_client, mocker):
+        mocker.patch.object(login_history_client.sn_client, "http_request", return_value={"result": []})
+        last_run = {"last_fetch_time": "2026-11-29 08:00:00", "previous_run_ids": ["a1"]}
+
+        _, next_run = fetch_events_command(login_history_client, dict(last_run), [LogType.LOGIN_HISTORY])
+
+        assert next_run["last_fetch_time"] == "2026-11-29 08:00:00"
+        assert next_run["previous_run_ids"] == ["a1"]
+
+    def test_get_events_command_uses_given_limit(self, login_history_client, mocker):
+        http_mock = mocker.patch.object(
+            login_history_client.sn_client, "http_request", return_value={"result": copy.deepcopy(LOGIN_HISTORY_EVENTS)}
+        )
+
+        events, results = get_events_command(
+            login_history_client, {"limit": "2", "from_date": "2026-11-30 09:00:00"}, LogType.LOGIN_HISTORY, {}
+        )
+
+        assert http_mock.call_args.kwargs["params"]["sysparm_limit"] == 2
+        assert len(events) == 3
+        assert "Login History Events" in results.readable_output
