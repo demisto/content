@@ -175,3 +175,5 @@ tests:
 fromversion: 6.8.0
 supportedModules:
 - xsiam
+- cloud_posture
+- cloud_runtime_security
