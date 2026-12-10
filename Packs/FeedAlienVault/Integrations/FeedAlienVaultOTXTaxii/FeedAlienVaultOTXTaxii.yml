@@ -121,7 +121,7 @@ script:
       name: begin_date
     description: Gets the indicators from AlienVault OTX.
     name: alienvaultotx-get-indicators
-  dockerimage: demisto/taxii:1.0.0.10133006
+  dockerimage: demisto/taxii:1.0.0.15055034
   feed: true
   runonce: false
   script: '-'

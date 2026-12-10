@@ -13,6 +13,8 @@ For Cortex XSOAR 6.x only:
 #### Security
 - We recommend using the authorization header, as described below, to validate the requests sent from your app. If you do not use this header it might result in information leakage from unpermitted requests.
 
+- Requests are rejected unless the *Username*/*Password* parameters are set. To accept requests without authentication, you must explicitly select ***Allow unauthenticated access***.
+
 - To validate an incident request creation you can use the *Username/Password* integration parameters for one of the following:
      * Basic authentication
      * Verification token given in a request header, by setting the username to `_header:<HEADER-NAME>` and the password to be the header value. 
@@ -32,7 +34,7 @@ The base of the API path to interface with without a trailing slash. e.g `https:
 - Custom Header: Takes the username as the header field and password as the value. Example: `[UsernameField]: [PasswordField]`
 
 #### API Permission Definition
-This is the definition of allowed commands and methods that can be executed via this integration instance.  The permissions below would allow GET/POST against {target_base_url}/v1/users as well as /v1/users/* and /v1/users* as the permissions validate the clients request starts with a specific target.  Also allows the same type of wildcarding but only GET requests for /v1/groups.
+This is the definition of allowed commands and methods that can be executed via this integration instance.  The permissions below would allow GET/POST against {target_base_url}/v1/users as well as /v1/users/* and /v1/users* as the permissions validate the clients request starts with a specific target. The target must match up to a path segment boundary, meaning it ends there or continues with `/` or `?`. For example, `/v1/users` does not allow `/v1/users-export`.  Also allows the same type of wildcarding but only GET requests for /v1/groups.
 
 ##### Example
 `{
