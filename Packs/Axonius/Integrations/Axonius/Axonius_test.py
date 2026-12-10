@@ -370,6 +370,48 @@ def test_qualify_field(
     assert qualify_field(field) == expected
 
 
+@pytest.mark.parametrize("field", ["Host Name", "aws:Device Type", "aws:"])
+def test_qualify_field_refuses_a_name_that_is_not_a_field_name(
+    field: str,
+) -> None:
+    """
+    Given: a field title, or an adapter with no field name
+    When: qualifying it
+    Then: an error names the field and the accepted forms
+    """
+    with pytest.raises(ValueError, match="is not a field name"):
+        qualify_field(field)
+
+
+def test_default_fields() -> None:
+    """
+    Given: the devices and users commands
+    When: reading their default fields
+    Then: they are the default fields of the Axonius API client
+    """
+    assert DEFAULT_FIELDS == {
+        "devices": [
+            "adapters",
+            "specific_data.data.name",
+            "specific_data.data.hostname",
+            "specific_data.data.last_seen",
+            "specific_data.data.network_interfaces.ips",
+            "specific_data.data.network_interfaces.mac",
+            "specific_data.data.os.type",
+            "labels",
+        ],
+        "users": [
+            "adapters",
+            "specific_data.data.username",
+            "specific_data.data.domain",
+            "specific_data.data.mail",
+            "specific_data.data.is_admin",
+            "specific_data.data.last_seen",
+            "labels",
+        ],
+    }
+
+
 @pytest.mark.parametrize(
     "key, value, expected",
     [
@@ -734,3 +776,22 @@ def test_fetch_all_pages_pagination():
     assert len(all_assets) == len(DUMMY_VULNERABILITY_INSTANCES)
     assert api_call.call_args_list[0].kwargs["payload"] == {"page": {"limit": 100}}
     assert api_call.call_args_list[1].kwargs["payload"] == {"page": {"limit": 100}, "next_page": "page2"}
+
+
+def test_fetch_all_pages_warns_at_the_page_limit() -> None:
+    """
+    Given: an API that always answers a next page token
+    When: fetching all the pages
+    Then: the read stops at the page limit and a warning tells that the result is not complete
+    """
+    page: dict = _make_vi_page(DUMMY_VULNERABILITY_INSTANCES[:1], cursor="more")
+    with (
+        patch("Axonius.MAX_PAGES", 2),
+        patch("Axonius.make_api_call", return_value=_make_ok_response(page)) as api_call,
+        patch("Axonius.return_warning") as return_warning,
+    ):
+        all_assets = _fetch_all_pages("vulnerability_instances")
+
+    assert api_call.call_count == 2
+    assert len(all_assets) == 2
+    assert "first 2 vulnerability_instances only" in return_warning.call_args.args[0]

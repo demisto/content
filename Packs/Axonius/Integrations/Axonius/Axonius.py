@@ -158,6 +158,11 @@ def qualify_field(field: str) -> str:
     adapter, name = field.split(":", 1) if ":" in field else ("agg", field)
     adapter = adapter.strip().lower()
     name = name.strip()
+    if not name or " " in name:
+        raise ValueError(
+            f"{field!r} is not a field name. Use a fully qualified name ('specific_data.data.hostname'), the name "
+            "of an aggregated field ('hostname') or an adapter field ('aws:aws_device_type')."
+        )
     if adapter in AGGREGATED_ADAPTERS:
         return f"{AGGREGATED_PREFIX}{name}"
 
@@ -167,11 +172,10 @@ def qualify_field(field: str) -> str:
 
 
 def get_saved_queries(args: dict) -> CommandResults:  # noqa: F821, F405
-    """Get the saved queries of an asset type via GET /api/v2/queries."""
+    """Get the saved queries of an asset type via GET /api/v2/queries; one with no 'id' gets its 'uuid' as 'id'."""
     asset_type = get_asset_type(args)
     query = f'module in ["{asset_type}"]'
     saved_queries = _get_all_items(endpoint="api/v2/queries", key="queries", query_params={"query": query})
-    # API v2 names the ID of a saved query 'uuid'. The 'id' key stays for the playbooks that read it.
     saved_queries = [{"id": saved_query.get("uuid"), **saved_query} for saved_query in saved_queries]
     return parse_assets(
         assets=saved_queries,
@@ -193,7 +197,7 @@ def make_api_call(
     """Make an authenticated HTTP API call to the Axonius instance.
 
     Args:
-        endpoint: API endpoint path (appended to the base URL).
+        endpoint: API endpoint path, appended to the scheme (HTTPS when none), host and port of the server URL.
         payload: JSON body for POST/DELETE requests.
         method: HTTP method — GET, POST, or DELETE (default: POST).
         query_params: URL query parameters for GET requests.
@@ -211,7 +215,6 @@ def make_api_call(
     if not url:
         return None
 
-    # A URL with no scheme is HTTPS and only its host and port are used, as the Axonius API client did.
     parsed_url = urlparse(url if "://" in url else f"https://{url}")
     url = f"{parsed_url.scheme}://{parsed_url.netloc}/{endpoint}"
 
@@ -315,14 +318,13 @@ def get_tags(args: dict) -> CommandResults:  # noqa: F821, F405
 
 
 def update_tags(args: dict, method_name: str) -> CommandResults:  # noqa: F821, F405
-    """Add or remove a tag via POST /api/v2/assets/{asset_type}/add_tags or /remove_tags."""
+    """Add or remove a tag via POST /api/v2/assets/{asset_type}/add_tags or /remove_tags, and count the assets the API updated."""
     asset_type = get_asset_type(args)
     endpoint = f"api/v2/assets/{asset_type}/{method_name}_tags"
     payload: dict = {"tags": [args["tag_name"]], "entities": {"internal_axon_ids": argToList(args["ids"])}}
     response = make_api_call(endpoint=endpoint, payload=payload)
     data = _handle_api_response(response=response, endpoint=endpoint)
 
-    # res is the count of assets the API reports as updated.
     res: int = len(data.get("internal_axon_ids") or [])
     readable_output = f"{res} {ASSET_TYPE_NAMES[asset_type]}(s) updated."
     return CommandResults(
@@ -356,11 +358,11 @@ def fetch_assets(
     """Get the assets of an AQL query or of a saved query via POST /api/v2/assets/{asset_type}.
 
     An AQL query returns the default fields of the asset type and the fields the user asks for. A saved query
-    returns its own fields and the fields the user asks for.
+    returns its own fields and the fields the user asks for. The query cache is not read, so a playbook that changes
+    an asset reads the change back.
     """
     fields: List[str] = [qualify_field(field) for field in get_csv_arg(key="fields", required=False)]
     max_rows: int = get_int_arg(key="max_results", required=False, default=MAX_ROWS)
-    # The Axonius API client did not read the query cache: a playbook that changes an asset reads the change back.
     request: dict = {"include_details": False, "use_cache_entry": False}
 
     if saved_query_name:
@@ -784,9 +786,9 @@ def _fetch_all_pages(
             break
     else:
         if next_page:
-            demisto.debug(
-                f"_fetch_all_pages: reached MAX_PAGES ({MAX_PAGES}) for '{asset_type}'; "
-                f"stopping pagination early with {len(all_assets)} records collected."
+            return_warning(
+                f"The result has the first {len(all_assets)} {asset_type} only: "
+                f"the read stopped at the limit of {MAX_PAGES} pages."
             )
 
     return all_assets[:max_rows] if max_rows else all_assets
