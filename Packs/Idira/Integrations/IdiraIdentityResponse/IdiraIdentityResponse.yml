@@ -5,7 +5,7 @@ commonfields:
   version: -1
 category: Identity and Access Management
 provider: Idira
-description: Trigger response actions in the Idira Identity Security Platform as part of a detection-to-containment playbook - identity (workforce) actions (lock, disable, or unlock a user, force logout, expire a password, remove a privileged role), Privilege Cloud account, session, and credential actions, and Secure Infrastructure Access (SIA) access-policy actions.
+description: Use the Idira Identity Response integration to trigger response actions in the Idira Identity Security Platform as part of a detection-to-containment playbook. The integration supports identity (workforce) actions to lock, disable, or unlock a user, force a logout, expire a password, and remove a privileged role; Privilege Cloud account, session, and credential actions; and Secure Infrastructure Access (SIA) access-policy actions.
 sectionorder:
 - Connect
 configuration:
@@ -14,13 +14,13 @@ configuration:
   required: true
   type: 0
   section: Connect
-  additionalinfo: The Idira Identity tenant FQDN used for OAuth2 authentication and Identity workforce actions (e.g., https://abc1234.id.cyberark.cloud).
+  additionalinfo: The Idira Identity tenant FQDN used for OAuth2 authentication and Identity workforce actions (for example, https://abc1234.id.cyberark.cloud).
 - name: client_id
   display: Client ID
   required: true
   type: 0
   section: Connect
-  additionalinfo: Service username without domain (configured as an OAuth confidential client) with system-administrator or user-management rights.
+  additionalinfo: The username of the service user, without the domain. The service user is configured as an OAuth confidential client and has system-administrator or user-management rights.
 - name: credentials
   display: Client Secret (Service User Password)
   displaypassword: Client Secret
@@ -28,19 +28,19 @@ configuration:
   type: 9
   section: Connect
   hiddenusername: true
-  additionalinfo: Service user password for OAuth2 client_credentials authentication.
+  additionalinfo: The service user password for OAuth2 client_credentials authentication.
 - name: privilege_cloud_url
   display: Privilege Cloud URL
   required: false
   type: 0
   section: Connect
-  additionalinfo: The Idira Privilege Cloud PVWA host (e.g., https://abc1234.privilegecloud.cyberark.cloud). Required only for the account, session, and credential commands.
+  additionalinfo: The Idira Privilege Cloud PVWA host (for example, https://abc1234.privilegecloud.cyberark.cloud). Required only for the account, session, and credential commands.
 - name: sia_url
   display: Secure Infrastructure Access (SIA) URL
   required: false
   type: 0
   section: Connect
-  additionalinfo: The Idira Secure Infrastructure Access host (e.g., https://abc1234.dpa.cyberark.cloud). Required only for the disable-access-policy and enable-access-policy commands.
+  additionalinfo: The Idira Secure Infrastructure Access host (for example, https://abc1234.dpa.cyberark.cloud). Required only for the disable-access-policy and enable-access-policy commands.
 - name: proxy
   display: Use system proxy settings
   required: false
@@ -48,7 +48,7 @@ configuration:
   defaultvalue: "false"
   section: Connect
   advanced: true
-  additionalinfo: Use system proxy settings.
+  additionalinfo: Whether to use the system proxy settings.
 - name: insecure
   display: Trust any certificate (not secure)
   required: false
@@ -56,7 +56,7 @@ configuration:
   defaultvalue: "false"
   section: Connect
   advanced: true
-  additionalinfo: Trust any certificate (not secure).
+  additionalinfo: Whether to trust any certificate (not secure).
 - name: disable_usage_reporting
   display: Disable usage reporting
   required: false
@@ -64,11 +64,11 @@ configuration:
   defaultvalue: "false"
   section: Connect
   advanced: true
-  additionalinfo: When selected, the integration does not send usage events (command executed, integration version) to Palo Alto Networks.
+  additionalinfo: Whether to prevent the integration from sending usage events (command executed, integration version) to Palo Alto Networks.
 script:
   commands:
   - name: idira-identity-response-get-user-by-name
-    description: Resolves a username to its Idira Identity user unique ID. Run this first - the lock, disable, unlock, and force-logout actions target the user by unique ID, not username.
+    description: Resolves a username to its Idira Identity user unique ID. Run this command first, because the lock, disable, unlock, and force-logout actions target the user by unique ID, not by username.
     arguments:
     - name: username
       description: 'The username of the cloud user to resolve. Format: username@suffix if a suffix is required, otherwise username.'
@@ -81,7 +81,7 @@ script:
       description: The username that was resolved.
       type: String
   - name: idira-identity-response-lock-user
-    description: Locks a user, blocking them from authenticating. Reversible with idira-identity-response-unlock-user.
+    description: Locks a user, blocking them from authenticating. To reverse this action, run the idira-identity-response-unlock-user command.
     compliantpolicies:
     - User Soft Remediation
     arguments:
@@ -99,7 +99,7 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-disable-user
-    description: Disables a user, blocking them from authenticating. Reversible with idira-identity-response-unlock-user.
+    description: Disables a user, blocking them from authenticating. To reverse this action, run the idira-identity-response-unlock-user command.
     compliantpolicies:
     - User Soft Remediation
     arguments:
@@ -117,7 +117,7 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-unlock-user
-    description: Reverses a lock or disable by setting the user state back to None, restoring the ability to authenticate.
+    description: Reverses a lock or disable action by setting the user state back to None, restoring the user's ability to authenticate.
     compliantpolicies:
     - User Soft Remediation
     arguments:
@@ -150,7 +150,7 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-remove-role
-    description: Strips standing privilege by removing one or more users from a role. Reversible by re-adding the user to the role.
+    description: Strips standing privilege by removing one or more users from a role. To reverse this action, re-add the user to the role.
     compliantpolicies:
     - User Soft Remediation
     arguments:
@@ -190,21 +190,21 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-get-account
-    description: Resolves privileged accounts to their internal account IDs (Idira Privilege Cloud). Run this first - the rotate and verify actions target the account by internal ID. Requires the Privilege Cloud URL.
+    description: Resolves privileged accounts to their internal account IDs (Idira Privilege Cloud). Run this command first, because the rotate and verify actions target the account by internal ID. Requires the Privilege Cloud URL.
     arguments:
     - name: search
-      description: Keywords to search for (for example, account name or address).
+      description: The keywords to search for (for example, the account name or address).
     - name: search_type
-      description: Search mode.
+      description: The search mode.
       auto: PREDEFINED
       predefined:
       - contains
       - startswith
       defaultValue: contains
     - name: safe_name
-      description: Filter results to a specific Safe.
+      description: The Safe to filter the results by.
     - name: limit
-      description: Maximum number of accounts to return (max 1000).
+      description: The maximum number of accounts to return. The maximum value is 1000.
       defaultValue: "50"
     outputs:
     - contextPath: IdiraIdentityResponse.Account.id
@@ -257,18 +257,18 @@ script:
       description: The secret type of the account.
       type: String
   - name: idira-identity-response-list-sessions
-    description: Lists active privileged sessions (Idira Privilege Cloud) to resolve a SessionGuid. Check the CanTerminate/CanSuspend flags before acting. Requires the Privilege Cloud URL.
+    description: Lists active privileged sessions (Idira Privilege Cloud) to resolve a SessionGuid. Check the CanTerminate and CanSuspend flags before acting. Requires the Privilege Cloud URL.
     arguments:
     - name: search
-      description: Keywords to search for (for example, the username).
+      description: The keywords to search for (for example, the username).
     - name: safe
-      description: Filter results to a specific Safe.
+      description: The Safe to filter the results by.
     - name: limit
-      description: Maximum number of sessions to return.
+      description: The maximum number of sessions to return.
       defaultValue: "25"
     outputs:
     - contextPath: IdiraIdentityResponse.Session.SessionGuid
-      description: The session GUID (use to terminate/suspend, not the numeric SessionID).
+      description: The session GUID. Use this value, not the numeric SessionID, to terminate or suspend the session.
       type: String
     - contextPath: IdiraIdentityResponse.Session.User
       description: The user of the session.
@@ -314,7 +314,7 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-suspend-session
-    description: Suspends a live privileged session by GUID (Idira Privilege Cloud). Reversible with idira-identity-response-resume-session. Not supported for SSH/OPM sessions. Requires the Privilege Cloud URL.
+    description: Suspends a live privileged session by GUID (Idira Privilege Cloud). To reverse this action, run the idira-identity-response-resume-session command. This command does not support SSH or OPM sessions. Requires the Privilege Cloud URL.
     arguments:
     - name: session_guid
       description: The session GUID (from idira-identity-response-list-sessions).
@@ -435,7 +435,7 @@ script:
       description: Whether the account was vaulted.
       type: Boolean
   - name: idira-identity-response-disable-access-policy
-    description: Revokes standing or just-in-time access by disabling a Secure Infrastructure Access (SIA) policy. All other policy settings are preserved. Reversible with idira-identity-response-enable-access-policy. Requires the SIA URL.
+    description: Revokes standing or just-in-time access by disabling a Secure Infrastructure Access (SIA) policy. The command preserves all other policy settings. To reverse this action, run the idira-identity-response-enable-access-policy command. Requires the SIA URL.
     arguments:
     - name: policy_id
       description: The policy UUID (from the SIA access-policies list).
@@ -457,7 +457,7 @@ script:
       description: Whether the action succeeded.
       type: Boolean
   - name: idira-identity-response-enable-access-policy
-    description: Restores access by enabling a previously disabled Secure Infrastructure Access (SIA) policy. All other policy settings are preserved. Requires the SIA URL.
+    description: Restores access by enabling a previously disabled Secure Infrastructure Access (SIA) policy. The command preserves all other policy settings. Requires the SIA URL.
     arguments:
     - name: policy_id
       description: The policy UUID (from the SIA access-policies list).

@@ -8,7 +8,7 @@ alert_fields:
 alert_name: Idira - Multiple Failed Logins Detected
 crontab: '*/10 * * * *'
 dataset: alerts
-description: This rule triggers when 5 or more failed authentication events occur for a single user from the same source IP during a 10 minute timeframe. MFA summary events are excluded, as they are covered by the Idira - MFA Failure Detected rule.
+description: This rule triggers when 5 or more failed authentication events occur for a single user from the same source IP during a 10-minute timeframe. The rule excludes MFA summary events, because the Idira - MFA Failure Detected rule covers them.
 drilldown_query_timeframe: ALERT
 execution_mode: SCHEDULED
 global_rule_id: 0df92a8f-17c8-417f-a0ed-040569f84cf0
