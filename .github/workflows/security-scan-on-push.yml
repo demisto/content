@@ -1,0 +1,52 @@
+name: Request Security Scan
+on:
+  # pull_request_target runs on fork PRs without approval and with secrets. It is safe here because the job only
+  # makes API calls: it checks out the BASE branch (for the script) and never checks out or runs PR code.
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  request_security_scan:
+    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'demisto/content'
+      && contains(github.head_ref, 'xsoar-bot-contrib-ContributionTestPack') == false
+    concurrency:
+      group: security-scan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"  # The Python version set here is the minimum supported by content, if you change it here, please change all the places containing this comment.
+
+      - name: Setup Poetry
+        uses: Gr1N/setup-poetry@48b0f77c8c1b1b19cb962f0f00dff7b4be8f81ec # v9
+
+      - name: Install Python Dependencies
+        run: |
+          poetry install --with github-actions
+
+      - name: set pythonpath
+        run: |
+          echo "PYTHONPATH=$GITHUB_WORKSPACE" >> $GITHUB_ENV
+
+      - name: Request security scan
+        env:
+          CONTENTBOT_GH_ADMIN_TOKEN: ${{ secrets.CONTENTBOT_GH_ADMIN_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_PAYLOAD: ${{ toJson(github.event) }}
+          # Repository variable; anything other than "enforce" means shadow mode (no commit status).
+          SECURITY_GATE_MODE: ${{ vars.SECURITY_GATE_MODE }}
+        run: |
+          cd .github/github_workflow_scripts
+          poetry run ./security_gate_trigger.py

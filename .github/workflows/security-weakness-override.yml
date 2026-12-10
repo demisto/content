@@ -1,0 +1,50 @@
+name: Security Gate Override
+on:
+  # pull_request_target so the job has the tokens it needs on fork PRs too. It only makes API calls and never
+  # checks out or runs PR code.
+  pull_request_target:
+    types: [unlabeled]
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  security_gate_override:
+    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'demisto/content'
+      && github.event.label.name == 'security-weakness-detected'
+    concurrency:
+      group: security-gate-override-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"  # The Python version set here is the minimum supported by content, if you change it here, please change all the places containing this comment.
+
+      - name: Setup Poetry
+        uses: Gr1N/setup-poetry@48b0f77c8c1b1b19cb962f0f00dff7b4be8f81ec # v9
+
+      - name: Install Python Dependencies
+        run: |
+          poetry install --with github-actions
+
+      - name: set pythonpath
+        run: |
+          echo "PYTHONPATH=$GITHUB_WORKSPACE" >> $GITHUB_ENV
+
+      - name: Accept or revert the override
+        env:
+          CONTENTBOT_GH_ADMIN_TOKEN: ${{ secrets.CONTENTBOT_GH_ADMIN_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_PAYLOAD: ${{ toJson(github.event) }}
+        run: |
+          cd .github/github_workflow_scripts
+          poetry run ./security_gate_override.py
