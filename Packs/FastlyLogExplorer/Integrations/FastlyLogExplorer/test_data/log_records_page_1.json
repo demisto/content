@@ -1,0 +1,29 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T00:00:10Z",
+            "service_id": "example-service-id",
+            "customer_id": "example-customer-id",
+            "fastly_pop": "AMS",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/index.html",
+            "response_status": 200,
+            "response_time": 0.05,
+            "is_cache_hit": false
+        },
+        {
+            "timestamp": "2026-01-01T00:00:20Z",
+            "service_id": "example-service-id",
+            "customer_id": "example-customer-id",
+            "fastly_pop": "AMS",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/missing.html",
+            "response_status": 404,
+            "response_time": 0.1,
+            "is_cache_hit": true
+        }
+    ],
+    "next_cursor": "example-cursor-page-2"
+}
