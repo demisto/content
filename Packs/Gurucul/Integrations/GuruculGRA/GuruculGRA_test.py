@@ -1292,6 +1292,67 @@ def test_gra_search_events_pages_until_limit(requests_mock):
     assert "page=2" in requests_mock.request_history[1].text
 
 
+def test_gra_search_events_treats_trailing_400_no_data_as_eof(requests_mock):
+    """Exact multiples of max fetch an empty next page; GRA returns 400 instead of []."""
+    from GuruculGRA import Client, search_events_command
+
+    page1 = {
+        "Status": "OK",
+        "Result": [{"eventdate": "2026-07-12 08:00:00", "n": 1}, {"eventdate": "2026-07-12 08:01:00", "n": 2}],
+    }
+    page2 = {
+        "Status": "OK",
+        "Result": [{"eventdate": "2026-07-12 08:02:00", "n": 3}, {"eventdate": "2026-07-12 08:03:00", "n": 4}],
+    }
+    requests_mock.post(
+        "https://test.com/api/v1/searchBigDataEvents",
+        [
+            {"json": page1},
+            {"json": page2},
+            {"status_code": 400, "json": {"Status": "ERROR", "Message": "No data to display"}},
+        ],
+    )
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    result = search_events_command(
+        client,
+        {
+            "expression": 'datasourcename = "Okta"',
+            "from_date": "2026-07-12 00:00:00",
+            "to_date": "2026-07-12 23:59:59",
+            "max": "2",
+            "limit": "100",
+        },
+    )
+
+    assert [e["n"] for e in result.outputs] == [1, 2, 3, 4]
+    assert len(requests_mock.request_history) == 3
+    assert "page=3" in requests_mock.request_history[2].text
+
+
+def test_gra_search_events_first_page_400_no_data_returns_empty(requests_mock):
+    from GuruculGRA import Client, search_events_command
+
+    requests_mock.post(
+        "https://test.com/api/v1/searchBigDataEvents",
+        status_code=400,
+        json={"Status": "ERROR", "Message": "No data to display"},
+    )
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authorization": "Bearer some_api_key"})
+
+    result = search_events_command(
+        client,
+        {
+            "expression": 'datasourcename = "Okta"',
+            "from_date": "2026-07-12 00:00:00",
+            "to_date": "2026-07-12 23:59:59",
+        },
+    )
+
+    assert result.outputs == []
+    assert result.readable_output == "No events found."
+
+
 def test_gra_search_events_passes_max_through(requests_mock):
     from GuruculGRA import Client, search_events_command
 

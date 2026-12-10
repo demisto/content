@@ -179,6 +179,28 @@ def _extract_search_events(response: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _is_search_events_empty_page_error(exc: Exception) -> bool:
+    """True when GRA returns HTTP 400 because the requested search page has no rows.
+
+    searchBigDataEvents often answers an empty trailing page with 400 and
+    Message "No data to display" instead of an empty Result list. Treat that as
+    end-of-results so exact multiples of ``max`` do not fail the command.
+    """
+    if not isinstance(exc, DemistoException):
+        return False
+    status = getattr(getattr(exc, "res", None), "status_code", None)
+    body = ""
+    res = getattr(exc, "res", None)
+    if res is not None:
+        try:
+            body = res.text or ""
+        except Exception:
+            body = ""
+    combined = f"{exc} {body}".lower()
+    is_400 = status == 400 or "[400]" in str(exc)
+    return is_400 and "no data" in combined
+
+
 def _search_events_async_message(response: Any) -> str | None:
     """Return a message when the API deferred results (warm/cold async)."""
     if not isinstance(response, dict):
@@ -298,7 +320,16 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
             form_data["eventFromDate"] = from_date
             form_data["eventToDate"] = to_date
 
-        response = client.search_big_data_events(form_data)
+        try:
+            response = client.search_big_data_events(form_data)
+        except DemistoException as exc:
+            if _is_search_events_empty_page_error(exc):
+                demisto.debug(
+                    f"searchBigDataEvents page {current_page} returned no data; treating as end of results"
+                )
+                break
+            raise
+
         async_message = _search_events_async_message(response)
         if async_message:
             raise DemistoException(async_message)
