@@ -1220,7 +1220,7 @@ tasks:
     isautoswitchedtoquietmode: false
   '24':
     conditions:
-    - label: yes
+    - label: "yes"
       condition:
       - - left:
             iscontext: true
@@ -1240,7 +1240,7 @@ tasks:
     nexttasks:
       '#default#':
       - '2'
-      yes:
+      "yes":
       - '22'
     note: false
     quietmode: 0
