@@ -40,6 +40,7 @@ internally.
 | Trust any certificate (not secure) | Whether to disable TLS certificate validation. Off by default. | False |
 | Use system proxy settings | Whether to route HTTP traffic through the system proxy. Off by default. | False |
 | Pack catalog URL | The location of the SOC Framework pack_catalog.json. Override to point at a fork or branch. Leave empty to use the SOC Framework repository default. | False |
+| Additional allowed download URL prefixes | Comma- or newline-separated HTTPS URL prefixes that pack ZIPs may be downloaded from, in addition to `https://github.com/Palo-Cortex/secops-framework/releases/download/`. Add one only for a source you trust, such as the releases of a fork. Packs downloaded from these sources are installed as system content. | False |
 
 6. Click **Test** to validate the URL and credentials, then **Done**.
 
@@ -73,7 +74,7 @@ SOCFWPackManager script — do not invoke directly.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | URL of the pack ZIP to install (typically a GitHub release asset). | Required |
+| url | URL of the pack ZIP to install. Must be a SOC Framework GitHub release asset, or fall under a prefix in the `Additional allowed download URL prefixes` instance parameter. | Required |
 | filename | Asset filename, including the `.zip` extension. Derived from the URL when omitted. | Optional |
 | use_sdk | Whether to install through the demisto-sdk path, which builds the content graph and installs the pack's content items. Setting false uses a direct ZIP upload that registers the pack version WITHOUT installing its content -- it is not a faster install, it is a different and almost always wrong one. Possible values are: true, false. Default is true. | Optional |
 
