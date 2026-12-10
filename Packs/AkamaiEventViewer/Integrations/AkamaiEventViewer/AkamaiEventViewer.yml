@@ -1,5 +1,6 @@
 name: AkamaiEventViewer
-display: Akamai Event Viewer
+display: Akamai Event Viewer (Beta)
+beta: true
 category: Analytics & SIEM
 provider: Akamai Technologies
 description: Use the Akamai Event Viewer integration to collect Control Center portal-visible events (such as configuration changes, login attempts, alert activity, and log deliveries) stored in the Akamai Event Logger system.
@@ -67,7 +68,7 @@ configuration:
   display: Event Type Names
   type: 0
   defaultvalue: all
-  additionalinfo: The comma-separated list of event type names to fetch (for example, "All Logins,Alert Activity"). Use "all" to fetch all event types. Up to 10 event types can be selected.
+  additionalinfo: The comma-separated list of event type names to fetch (for example, "All Logins,Alert Activity"). Use "all" to fetch all event types. The limit of 10 event types applies only when event types are listed explicitly, not when "all" is used.
   required: false
   section: Collect
 - name: max_events_per_fetch

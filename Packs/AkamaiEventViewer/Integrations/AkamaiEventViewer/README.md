@@ -1,3 +1,5 @@
+This integration is currently in Beta, allowing you to test pre-release software. Note that it may contain bugs, and future updates could include changes that are not backward compatible. We welcome your feedback to help us identify issues and improve the integration.
+
 Use the Akamai Event Viewer integration to collect Control Center portal-visible events (such as configuration changes, login attempts, alert activity, and log deliveries) stored in the Akamai Event Logger system.
 This integration uses version 1 of the Akamai Event Viewer API. For more information, see the [Akamai Event Viewer API documentation](https://techdocs.akamai.com/event-viewer/reference/api-get-started).
 
@@ -9,7 +11,7 @@ Create Akamai EdgeGrid API credentials:
 2. Create an API client with access to the **Event Viewer APIs** service. The minimum required access level is **READ-ONLY**.
 3. Save the **host**, **client token**, **access token**, and **client secret**. Use them to configure the integration instance.
 
-## Configure Akamai Event Viewer in Cortex
+## Configure Akamai Event Viewer (Beta) in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
@@ -21,7 +23,7 @@ Create Akamai EdgeGrid API credentials:
 | Trust any certificate (not secure) |  | False |
 | Account switch key | The account switch key for customers who manage more than one account. Runs the operation from another account. | False |
 | Fetch events |  | False |
-| Event Type Names | The comma-separated list of event type names to fetch \(for example, "All Logins,Alert Activity"\). Use "all" to fetch all event types. Up to 10 event types can be selected. | False |
+| Event Type Names | The comma-separated list of event type names to fetch \(for example, "All Logins,Alert Activity"\). Use "all" to fetch all event types. The limit of 10 event types applies only when event types are listed explicitly, not when "all" is used. | False |
 | The maximum number of events per fetch | The maximum number of events to fetch per fetch cycle. The maximum is 500. When multiple event types are selected, the limit is shared between them. | False |
 | Events Fetch Interval | The interval, in minutes, between fetch cycles. | False |
 
