@@ -170,6 +170,7 @@ def test_get_device() -> None:
         "query": '(specific_data.data.hostname == "DESKTOP-Gary-Gaither")',
         "fields": DEFAULT_FIELDS["devices"],
         "include_details": False,
+        "use_cache_entry": False,
         "page": {"limit": 50},
     }
     assert api_call.call_args.kwargs["timeout"] == 300
@@ -249,6 +250,7 @@ def test_get_by_saved_query() -> None:
     assert api_call.call_args.kwargs["payload"] == {
         "saved_query_name": "My Query",
         "include_details": False,
+        "use_cache_entry": False,
         "page": {"limit": 10},
     }
 
@@ -332,6 +334,7 @@ def test_get_by_aql_follows_next_page_up_to_max_results() -> None:
         "query": "(x == 1)",
         "fields": DEFAULT_FIELDS["devices"],
         "include_details": False,
+        "use_cache_entry": False,
         "page": {"limit": 3},
         "next_page": "token-2",
     }
@@ -342,8 +345,11 @@ def test_get_by_aql_follows_next_page_up_to_max_results() -> None:
     [
         ("specific_data.data.hostname", "specific_data.data.hostname"),
         ("adapters_data.aws_adapter.aws_device_type", "adapters_data.aws_adapter.aws_device_type"),
+        ("specific_data.connection_label", "specific_data.connection_label"),
+        ("meta_data.client_used", "meta_data.client_used"),
         ("labels", "labels"),
         ("internal_axon_id", "internal_axon_id"),
+        ("unique_adapter_names", "unique_adapter_names"),
         ("hostname", "specific_data.data.hostname"),
         (" os.type ", "specific_data.data.os.type"),
         ("agg:hostname", "specific_data.data.hostname"),

@@ -29,8 +29,10 @@ ASSET_FETCH_TIMEOUT: int = 300
 """HTTP request timeout in seconds of the devices and users commands: the API waits for a query that is not cached."""
 ASSET_TYPE_NAMES: dict[str, str] = {"devices": "Devices", "users": "Users"}
 """Name of each asset type in the context path and in the human readable output."""
-ROOT_FIELDS: List[str] = [AXONIUS_ID, "adapters", "labels", "adapter_list_length"]
+ROOT_FIELDS: List[str] = [AXONIUS_ID, "adapters", "labels", "adapter_list_length", "unique_adapter_names"]
 """Fields of an asset that do not belong to an adapter."""
+QUALIFIED_PREFIXES: tuple[str, ...] = ("specific_data.", "adapters_data.", "meta_data.")
+"""Prefixes of a fully qualified field name."""
 AGGREGATED_ADAPTERS: List[str] = ["agg", "aggregated", "generic", "general", "specific"]
 """Adapter names a field can use to name an aggregated field ('agg:hostname')."""
 AGGREGATED_PREFIX: str = "specific_data.data."
@@ -150,7 +152,7 @@ def qualify_field(field: str) -> str:
     ('hostname' or 'agg:hostname') or the name of an adapter field ('aws:aws_device_type').
     """
     field = field.strip()
-    if field in ROOT_FIELDS or field.startswith((AGGREGATED_PREFIX, ADAPTER_PREFIX)):
+    if field in ROOT_FIELDS or field.startswith(QUALIFIED_PREFIXES):
         return field
 
     adapter, name = field.split(":", 1) if ":" in field else ("agg", field)
@@ -358,7 +360,8 @@ def fetch_assets(
     """
     fields: List[str] = [qualify_field(field) for field in get_csv_arg(key="fields", required=False)]
     max_rows: int = get_int_arg(key="max_results", required=False, default=MAX_ROWS)
-    request: dict = {"include_details": False}
+    # The Axonius API client did not read the query cache: a playbook that changes an asset reads the change back.
+    request: dict = {"include_details": False, "use_cache_entry": False}
 
     if saved_query_name:
         request["saved_query_name"] = saved_query_name
