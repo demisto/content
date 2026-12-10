@@ -12604,7 +12604,9 @@ def main():  # pragma: no cover
         ) is not None:
             return return_results(cspm_health_check_scenario_test_command(scenario_args))
 
-        is_all_commands_allowed = get_is_all_commands_allowed()
+        connector_id = get_connector_id()
+        # Without a connector (e.g. Cortex XSOAR / XSIAM instance) there are no capabilities, so it is Automation.
+        is_all_commands_allowed = get_is_all_commands_allowed() if connector_id else True
         validate_command_is_allowed(
             command,
             COMMAND_REQUIREMENTS.get(command, (None, []))[1],
@@ -12621,7 +12623,7 @@ def main():  # pragma: no cover
                     health_check,
                     get_health_check_capability(is_all_commands_allowed),
                 )
-                if (connector_id := get_connector_id())
+                if connector_id
                 else test_module(params)
             )
             demisto.info(f"[AWS] Health Check Results: {results}")

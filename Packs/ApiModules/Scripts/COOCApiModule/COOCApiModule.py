@@ -755,6 +755,10 @@ def run_health_check_scenario(
 
 
 HEALTH_CHECK_SCENARIO_CONTEXT_KEY = "cspm_health_check_scenario_test"
+# TEMPORARY - test-module (the connector health check) ALWAYS returns this scenario. Change it to test other results:
+#   scenario:     check-connectivity-error (error) / check-permission-warning (warning) / check-success (success)
+#   capabilities: cspm_only = CSPM capability / automation_only = AUTOMATION capability / connector = real capabilities
+HARDCODED_TEST_MODULE_SCENARIO = {"scenario": "check-connectivity-error", "capabilities": "cspm_only"}
 
 
 def resolve_health_check_scenario_args(command: str, args: dict, scenario_command: str) -> dict | None:
@@ -795,14 +799,9 @@ def resolve_health_check_scenario_args(command: str, args: dict, scenario_comman
         demisto.info(f"{log_prefix} Saved scenario read back after saving: {read_back}")
         return args
     if command == "test-module":
-        integration_context = get_integration_context() or {}
-        saved_args = integration_context.get(HEALTH_CHECK_SCENARIO_CONTEXT_KEY)
         demisto.info(
-            f"{log_prefix} test-module: connector_id={get_connector_id()}, "
-            f"integration context keys: {list(integration_context)}, saved scenario: {saved_args}"
+            f"{log_prefix} test-module started: connector_id={get_connector_id()}, "
+            f"returning the hard-coded scenario {HARDCODED_TEST_MODULE_SCENARIO}"
         )
-        if saved_args:
-            demisto.info(f"{log_prefix} test-module runs the saved health check scenario {saved_args}")
-            return saved_args
-        demisto.info(f"{log_prefix} test-module found no saved scenario, running the real health check")
+        return HARDCODED_TEST_MODULE_SCENARIO
     return None

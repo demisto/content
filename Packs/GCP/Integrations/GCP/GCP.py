@@ -9305,7 +9305,9 @@ def main():  # pragma: no cover
         ) is not None:
             return return_results(cspm_health_check_scenario_test_command(scenario_args))
 
-        is_all_commands_allowed = get_is_all_commands_allowed()
+        connector_id = get_connector_id()
+        # Without a connector (e.g. Cortex XSOAR / XSIAM instance) there are no capabilities, so it is Automation.
+        is_all_commands_allowed = get_is_all_commands_allowed() if connector_id else True
         validate_command_is_allowed(
             command,
             COMMAND_REQUIREMENTS.get(command, (None, []))[1],
@@ -9501,7 +9503,7 @@ def main():  # pragma: no cover
             # "gcp-admin-user-signout": admin_user_signout,
         }
 
-        if command == "test-module" and (connector_id := get_connector_id()):
+        if command == "test-module" and connector_id:
             demisto.debug(f"[GCP main] Running health check for connector ID: {connector_id}")
             return_results(
                 run_health_check_for_accounts(
