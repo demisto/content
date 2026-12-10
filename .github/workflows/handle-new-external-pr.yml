@@ -53,6 +53,17 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           LABEL: "Contribution Form Filled"
 
+      # PS Pipeline PRs get the AI review right away, like '[Marketplace Contribution]' PRs. The form check still
+      # gates the merge, and add_ready_for_ai_review_label.py won't add ready-for-ai-review again after the form.
+      - name: Add PS Pipeline labels
+        if: contains(github.event.pull_request.body, 'Generated with the Cortex Content Generator (PS Pipeline)')
+        run: gh pr edit "$PR_NUMBER" --add-label "$LABELS"
+        env:
+          GH_TOKEN: ${{ secrets.CONTENTBOT_GH_ADMIN_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LABELS: "generated-by-ps-pipeline,ready-for-ai-review"
+
       - name: Send Notification
         if: startsWith(github.event.pull_request.title, 'test') != true
         env:
