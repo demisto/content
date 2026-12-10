@@ -91,7 +91,7 @@ script:
   isfetchevents: true
   type: python
   subtype: python3
-  dockerimage: demisto/py3-tools:1.0.0.13712671
+  dockerimage: demisto/py3-tools:1.0.0.14648826
 marketplaces:
 - marketplacev2
 - platform

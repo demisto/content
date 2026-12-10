@@ -3014,7 +3014,7 @@ script:
   - description: Generate the login url used for Authorization code flow.
     name: azure-devops-generate-login-url
     arguments: []
-  dockerimage: demisto/crypto:1.0.0.10120494
+  dockerimage: demisto/crypto:1.0.0.14788468
   isremotesyncout: true
   ismappable: true
   isfetch: true
