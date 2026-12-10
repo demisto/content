@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse, urlencode, urlunparse
 from datetime import UTC
 import copy
 from pathlib import Path
+from fnmatch import fnmatchcase
 
 # Disable insecure warnings
 urllib3.disable_warnings()
@@ -75,10 +76,8 @@ PERMISSIONS_TO_COMMANDS = {
     "Microsoft.Network/networkSecurityGroups/read": ["azure-nsg-security-groups-list", "azure-vn-security-groups-list"],
     "Microsoft.Network/networkSecurityGroups/securityRules/read": [
         "azure-nsg-security-rule-update",
-        "azure-nsg-security-rule-create",
         "azure-nsg-security-rules-list",
         "azure-nsg-security-rule-get",
-        "azure-vn-security-rule-create",
         "azure-vn-security-rule-get",
         "azure-vn-security-rule-update",
         "azure-vn-security-rules-list",
@@ -96,12 +95,6 @@ PERMISSIONS_TO_COMMANDS = {
     ],
     "Microsoft.Storage/storageAccounts/read": [
         "azure-storage-accounts-list",
-        "azure-storage-account-update",
-        "azure-storage-allow-access-quick-action",
-        "azure-storage-disable-cross-tenant-replication-quick-action",
-        "azure-storage-disable-storage-account-public-access-quick-action",
-        "azure-network-disable-storage-account-access-quick-action",
-        "azure-set-storage-account-https-only-quick-action",
     ],
     "Microsoft.Storage/storageAccounts/write": [
         "azure-storage-account-update",
@@ -180,10 +173,6 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-storage-blob-service-property-set",
         "azure-storage-blob-soft-deletion-enable-quick-action",
     ],
-    "Microsoft.Authorization/policyAssignments/read": [
-        "azure-policy-assignment-create",
-        "azure-policy-assignment-create-quick-action",
-    ],
     "Microsoft.Authorization/policyAssignments/write": [
         "azure-policy-assignment-create",
         "azure-policy-assignment-create-quick-action",
@@ -214,22 +203,6 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-postgres-config-set-log-retention-period-quick-action",
         "azure-postgres-config-set-statement-logging-quick-action",
     ],
-    "Microsoft.Web/sites/config/read": [
-        "azure-webapp-config-set",
-        "azure-webapp-auth-update",
-        "azure-webapp-set-http2-quick-action",
-        "azure-set-function-app-http-version2-0-quick-action",
-        "azure-webapp-disable-remote-debugging-quick-action",
-        "azure-webapp-auth-update-quick-action",
-        "azure-webapp-set-min-tls-version-quick-action",
-        "azure-function-app-set-min-tls-version-quick-action",
-        "azure-appservice-webapp-auth-settings-update",
-        "azure-appservice-webapp-auth-settings-update-quick-action",
-        "azure-appservice-webapp-config-update",
-        "azure-appservice-webapp-config-update-http2-quick-action",
-        "azure-appservice-webapp-config-disable-remote-debugging-quick-action",
-        "azure-appservice-webapp-config-update-min-tls-version-quick-action",
-    ],
     "Microsoft.Web/sites/config/write": [
         "azure-webapp-config-set",
         "azure-webapp-auth-update",
@@ -245,15 +218,6 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-appservice-webapp-config-update-http2-quick-action",
         "azure-appservice-webapp-config-disable-remote-debugging-quick-action",
         "azure-appservice-webapp-config-update-min-tls-version-quick-action",
-    ],
-    "Microsoft.Web/sites/read": [
-        "azure-webapp-update",
-        "azure-webapp-assign-managed-identity-quick-action",
-        "azure-webapp-update-assign-managed-identity-quick-action",
-        "azure-webapp-set-webapp-to-https-only-quick-action",
-        "azure-webapp-enable-client-cert-quick-action",
-        "azure-appservice-webapp-update",
-        "azure-appservice-webapp-update-quick-action",
     ],
     "Microsoft.Web/sites/write": [
         "azure-webapp-update",
@@ -273,10 +237,6 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-postgres-flexible-server-set-log-retention-period-quick-action",
         "azure-postgres-flexible-server-set-statement-logging-quick-action",
         "azure-postgres-flexible-server-set-secure-transport-quick-action",
-    ],
-    "Microsoft.DBforMySQL/flexibleServers/configurations/read": [
-        "azure-mysql-flexible-server-param-set",
-        "azure-mysql-set-secure-transport-quick-action",
     ],
     "Microsoft.DBforMySQL/flexibleServers/configurations/write": [
         "azure-mysql-flexible-server-param-set",
@@ -354,7 +314,6 @@ PERMISSIONS_TO_COMMANDS = {
     "Microsoft.Sql/servers/databases/read": [
         "azure-sqldb-databases-list",
         "azure-sqldb-server-auditing-settings-list",
-        "azure-sqldb-security-alert-policy-create",
     ],
     "Microsoft.Sql/servers/databases/auditingSettings/read": [
         "azure-sqldb-server-auditing-settings-list",
@@ -384,19 +343,10 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-sql-db-threat-policy-update-quick-action",
         "azure-sqldb-security-alert-policy-update",
     ],
-    "Microsoft.DocumentDB/databaseAccounts/read": [
-        "azure-cosmos-db-update",
-        "azure-cosmos-db-disable-key-quick-action",
-        "azure-cosmosdb-db-account-update",
-    ],
     "Microsoft.DocumentDB/databaseAccounts/write": [
         "azure-cosmos-db-update",
         "azure-cosmos-db-disable-key-quick-action",
         "azure-cosmosdb-db-account-update",
-    ],
-    "Microsoft.Sql/servers/databases/transparentDataEncryption/read": [
-        "azure-sql-db-transparent-data-encryption-set",
-        "azure-sql-db-transparent-data-encryption-enable-tde-quick-action",
     ],
     "Microsoft.Sql/servers/databases/transparentDataEncryption/write": [
         "azure-sql-db-transparent-data-encryption-set",
@@ -533,6 +483,62 @@ PERMISSIONS_TO_COMMANDS = {
     "Microsoft.Network/dnszones/CNAME/read": ["azure-dns-cname-record-set-get"],
     "Microsoft.Network/dnszones/CNAME/delete": ["azure-dns-cname-record-set-delete"],
 }
+
+# Permissions granted by the CSPM Remediation permission set (the CSPM Remediation permissions policy).
+# A user granted only this permission set may run a command only if all of its required permissions are listed here.
+CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
+    {
+        "Microsoft.Storage/storageAccounts/write",
+        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/delete",
+        "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
+        "Microsoft.DBforMySQL/flexibleServers/configurations/write",
+        "Microsoft.DocumentDB/databaseAccounts/write",
+        "Microsoft.Web/sites/write",
+        "Microsoft.Web/sites/config/write",
+        "Microsoft.Insights/logprofiles/write",
+        "Microsoft.Authorization/policyAssignments/write",
+    }
+)
+
+# Commands allowed with the CSPM Remediation permission set although they require no cloud resource permissions.
+CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS: frozenset[str] = frozenset(
+    {
+        "azure-auth-start",
+        "azure-auth-complete",
+        "azure-auth-test",
+        "azure-auth-reset",
+        "azure-generate-login-url",
+    }
+)
+
+# Deprecated commands that are not allowed with the CSPM Remediation permission set,
+# although all their required permissions are granted by it. Use their replacement commands instead.
+CSPM_REMEDIATION_DEPRECATED_COMMANDS: frozenset[str] = frozenset(
+    {
+        "azure-cosmos-db-update",
+        "azure-function-app-set-min-tls-version-quick-action",
+        "azure-nsg-security-rule-create",
+        "azure-nsg-security-rule-delete",
+        "azure-nsg-security-rule-get",
+        "azure-nsg-security-rule-update",
+        "azure-nsg-security-rules-list",
+        "azure-set-function-app-http-version2-0-quick-action",
+        "azure-sql-db-threat-policy-update",
+        "azure-webapp-assign-managed-identity-quick-action",
+        "azure-webapp-auth-update",
+        "azure-webapp-auth-update-quick-action",
+        "azure-webapp-config-set",
+        "azure-webapp-disable-remote-debugging-quick-action",
+        "azure-webapp-set-http2-quick-action",
+        "azure-webapp-set-min-tls-version-quick-action",
+        "azure-webapp-update",
+        "azure-webapp-update-assign-managed-identity-quick-action",
+    }
+)
 
 API_FUNCTION_TO_PERMISSIONS = {
     "create_network_security_group": ["Microsoft.Network/networkSecurityGroups/write"],
@@ -14666,6 +14672,41 @@ def complete_auth(client: AzureClient) -> str:
     return "Authorization completed successfully."
 
 
+def build_azure_health_check_error(error: Exception, subscription_id: str, connector_id: str) -> HealthCheckError:
+    """Converts an exception raised during the Azure health check into a HealthCheckError.
+
+    An authorization failure (HTTP 403 / AuthorizationFailed) is reported as a permission error (WARNING),
+    with the denied action as the permission name. Any other failure is reported as a connectivity error (ERROR).
+
+    Args:
+        error (Exception): The exception raised during the health check.
+        subscription_id (str): The Azure subscription ID that was checked.
+        connector_id (str): The connector ID for the Cloud integration.
+
+    Returns:
+        HealthCheckError: The health check error matching the failure.
+    """
+    error_message = str(error)
+    if "[403]" in error_message or "AuthorizationFailed" in error_message:
+        action_match = re.search(r"perform action '([^']+)'", error_message)
+        permission_name = action_match.group(1) if action_match else "N/A"
+        return HealthCheckError(
+            account_id=subscription_id,
+            connector_id=connector_id,
+            message=f"Missing permission {permission_name}"
+            if action_match
+            else f"Missing permission for Azure. Error: {error_message}",
+            error_type=ErrorType.PERMISSION_ERROR,
+            name=permission_name,
+        )
+    return HealthCheckError(
+        account_id=subscription_id,
+        connector_id=connector_id,
+        message=f"Failed to connect to Azure: {error_message}",
+        error_type=ErrorType.CONNECTIVITY_ERROR,
+    )
+
+
 def health_check(shared_creds: dict, subscription_id: str, connector_id: str) -> HealthCheckError | None:  # pragma: no cover
     """
     Tests connectivity to Azure and checks for required permissions.
@@ -14676,7 +14717,8 @@ def health_check(shared_creds: dict, subscription_id: str, connector_id: str) ->
         subscription_id (str): The Azure subscription ID to check against.
         connector_id (str): The connector ID for the Cloud integration.
     Returns:
-        HealthCheckError or None: HealthCheckError if there's an issue, None if successful.
+        HealthCheckError or None: HealthCheckError if there's an issue (a permission error for an
+        authorization failure, a connectivity error otherwise), None if successful.
     """
     if not subscription_id:
         return HealthCheckError(
@@ -14701,14 +14743,139 @@ def health_check(shared_creds: dict, subscription_id: str, connector_id: str) ->
         test_module(client)
 
     except Exception as e:
+        return build_azure_health_check_error(e, subscription_id, connector_id)
+
+    return None
+
+
+def is_azure_permission_granted(permission: str, permission_entries: list[dict[str, Any]]) -> bool:
+    """Returns whether an Azure action is granted by the caller's effective permissions.
+
+    An action is granted if it matches an ``actions`` pattern of a permission entry and does not match a
+    ``notActions`` pattern of the same entry. Patterns may contain ``*`` wildcards, and matching is case-insensitive.
+
+    Args:
+        permission (str): The Azure action to check (e.g. ``Microsoft.Storage/storageAccounts/write``).
+        permission_entries (list[dict[str, Any]]): The ``value`` entries returned by the
+            ``Microsoft.Authorization/permissions`` API.
+
+    Returns:
+        bool: True if the action is granted, False otherwise.
+    """
+    permission = permission.lower()
+    return any(
+        any(fnmatchcase(permission, action.lower()) for action in entry.get("actions", []))
+        and not any(fnmatchcase(permission, not_action.lower()) for not_action in entry.get("notActions", []))
+        for entry in permission_entries
+    )
+
+
+def cspm_remediation_health_check(
+    shared_creds: dict, subscription_id: str, connector_id: str
+) -> HealthCheckError | list[HealthCheckError] | None:
+    """Checks that the CSPM Remediation permission set is granted on the Azure subscription.
+
+    Unlike ``health_check``, which validates the permissions used by the automation commands, this check only
+    verifies the permissions in ``CSPM_REMEDIATION_ALLOWED_PERMISSIONS``, so accounts granted only the
+    CSPM Remediation permission set are not reported as missing automation permissions.
+    The permissions are read with the ``Microsoft.Authorization/permissions`` API, which any caller may use
+    to list its own effective permissions on the subscription.
+
+    Args:
+        shared_creds (dict): Pre-fetched cloud credentials (format varies by provider).
+        subscription_id (str): The Azure subscription ID to check against.
+        connector_id (str): The connector ID for the Cloud integration.
+
+    Returns:
+        HealthCheckError | list[HealthCheckError] | None: A permission error (WARNING) per missing permission,
+        a connectivity or internal error (ERROR) if the check could not run, or None if all the permissions are granted.
+    """
+    if not subscription_id:
         return HealthCheckError(
             account_id=subscription_id,
             connector_id=connector_id,
-            message=f"Failed to connect to Azure: {str(e)}",
+            message="Missing Subscription ID for Azure integration",
+            error_type=ErrorType.INTERNAL_ERROR,
+        )
+    token = shared_creds.get("access_token")
+    if not token:
+        return HealthCheckError(
+            account_id=subscription_id,
+            connector_id=connector_id,
+            message="Failed to authenticate with Azure",
             error_type=ErrorType.CONNECTIVITY_ERROR,
         )
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json"}
+    client = AzureClient(subscription_id=subscription_id, headers=headers)
+    permission_entries: list[dict[str, Any]] = []
+    try:
+        next_url: str | None = f"{PREFIX_URL_AZURE}{subscription_id}/providers/Microsoft.Authorization/permissions"
+        while next_url:
+            response = client.http_request(method="GET", full_url=next_url, params={"api-version": PERMISSIONS_VERSION})
+            permission_entries.extend(response.get("value", []))  # type: ignore[union-attr]
+            next_url = response.get("nextLink")  # type: ignore[union-attr]
+    except Exception as e:
+        demisto.debug(f"[Azure CSPM Remediation Health Check] Failed to list the permissions of {subscription_id=}: {e}")
+        return build_azure_health_check_error(e, subscription_id, connector_id)
 
-    return None
+    missing_permissions = [
+        permission
+        for permission in sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS)
+        if not is_azure_permission_granted(permission, permission_entries)
+    ]
+    demisto.debug(f"[Azure CSPM Remediation Health Check] {subscription_id=}, {len(permission_entries)=}, {missing_permissions=}")
+    return [
+        HealthCheckError(
+            account_id=subscription_id,
+            connector_id=connector_id,
+            message=f"Missing permission {permission}",
+            error_type=ErrorType.PERMISSION_ERROR,
+            name=permission,
+        )
+        for permission in missing_permissions
+    ] or None
+
+
+# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+def cspm_health_check_scenario_test_command(args: dict) -> CommandResults:
+    """TEMPORARY - runs the test-module health check with a mocked scenario (see run_health_check_scenario).
+
+    The cloud-* scenarios replace only the Microsoft.Authorization/permissions response, so the real
+    cspm_remediation_health_check parses it and builds the errors.
+    """
+
+    def permissions_response(response: dict | Exception):
+        def fake_http_request(self, *a, **kw):
+            if isinstance(response, Exception):
+                raise response
+            return response
+
+        original = AzureClient.http_request
+
+        class _Patch:
+            def __enter__(self):
+                AzureClient.http_request = fake_http_request  # type: ignore[method-assign]
+
+            def __exit__(self, *exc_info):
+                AzureClient.http_request = original  # type: ignore[method-assign]
+
+        return _Patch()
+
+    one_missing = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - {"Microsoft.Insights/logprofiles/write"})
+    cloud_scenarios = {
+        "cloud-all-granted": lambda: permissions_response({"value": [{"actions": ["*"], "notActions": []}]}),
+        "cloud-one-missing": lambda: permissions_response({"value": [{"actions": one_missing}]}),
+        "cloud-not-actions": lambda: permissions_response({"value": [{"actions": ["*"], "notActions": ["Microsoft.Web/*"]}]}),
+        "cloud-nothing-granted": lambda: permissions_response({"value": []}),
+        "cloud-forbidden": lambda: permissions_response(
+            DemistoException(
+                "Error in API call [403] - AuthorizationFailed: Scenario test: the client does not have authorization to "
+                "perform action 'Microsoft.Authorization/permissions/read' over scope '/subscriptions/scenario'"
+            )
+        ),
+        "cloud-unreachable": lambda: permissions_response(DemistoException("Scenario test: connection timed out")),
+    }
+    return run_health_check_scenario(args, CloudTypes.AZURE.value, health_check, cspm_remediation_health_check, cloud_scenarios)
 
 
 # Auth-helper commands establish or reset authentication and therefore must not require the
@@ -14876,6 +15043,24 @@ def main():  # pragma: no cover
     demisto.debug(f"{connector_id=}")
     handle_proxy()
     try:
+        # TEMPORARY - tenant testing only. Do NOT merge.
+        if (
+            scenario_args := resolve_health_check_scenario_args(command, args, "azure-cspm-health-check-scenario-test")
+        ) is not None:
+            return return_results(cspm_health_check_scenario_test_command(scenario_args))
+
+        # Without a connector (e.g. Cortex XSOAR / XSIAM instance) there are no capabilities, so it is Automation.
+        is_all_commands_allowed = get_is_all_commands_allowed() if connector_id else True
+        validate_command_is_allowed(
+            command,
+            [permission for permission, commands in PERMISSIONS_TO_COMMANDS.items() if command in commands],
+            CSPM_REMEDIATION_ALLOWED_PERMISSIONS,
+            CloudTypes.AZURE.value,
+            is_all_commands_allowed,
+            CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS,
+            CSPM_REMEDIATION_DEPRECATED_COMMANDS,
+        )
+
         commands_with_params_and_args = {
             "azure-rg-list-operations": resource_graph_operations_list_command,
             "azure-rg-operations-list": resource_graph_operations_list_command,
@@ -15112,7 +15297,14 @@ def main():  # pragma: no cover
                 if is_gov_account(connector_id):  # type: ignore
                     switch_to_gov_account()
                 demisto.debug(f"Running health check for connector ID: {connector_id}")
-                return return_results(run_health_check_for_accounts(connector_id, CloudTypes.AZURE.value, health_check))
+                return return_results(
+                    run_health_check_for_accounts(
+                        connector_id,
+                        CloudTypes.AZURE.value,
+                        health_check if is_all_commands_allowed else cspm_remediation_health_check,
+                        get_health_check_capability(is_all_commands_allowed),
+                    )
+                )
 
             account_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
             if is_gov_account(connector_id, account_id):  # type: ignore

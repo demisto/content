@@ -241,24 +241,162 @@ def test_health_check_error_to_dict():
 
     # Verify classification for different error type
     assert connectivity_error_dict["classification"] == HealthStatus.ERROR
+    # The permission name is only reported when provided
+    assert "name" not in connectivity_error_dict
+
+
+def test_health_check_error_to_dict_with_permission_name():
+    """
+    Given: A permission HealthCheckError created with the name of the missing permission.
+    When: Calling to_dict().
+    Then: The dictionary is a WARNING permission error that includes the permission name.
+    """
+    error_dict = HealthCheckError(
+        account_id="test-account-id",
+        connector_id="test-connector-id",
+        message="Missing permission storage.buckets.list",
+        error_type=ErrorType.PERMISSION_ERROR,
+        name="storage.buckets.list",
+    ).to_dict()
+
+    assert error_dict == {
+        "account_id": "test-account-id",
+        "connector_id": "test-connector-id",
+        "message": "Missing permission storage.buckets.list",
+        "error": ErrorType.PERMISSION_ERROR,
+        "classification": HealthStatus.WARNING,
+        "capability": "AUTOMATION",
+        "name": "storage.buckets.list",
+    }
+
+
+def test_health_check_error_to_dict_capability():
+    """
+    Given: A HealthCheckError created with and without an explicit capability.
+    When: Calling to_dict().
+    Then: The dictionary contains the capability field, which defaults to AUTOMATION.
+    """
+    from COOCApiModule import Capability
+
+    default_error_dict = HealthCheckError(
+        account_id="test-account-id",
+        connector_id="test-connector-id",
+        message="Connection failed",
+        error_type=ErrorType.CONNECTIVITY_ERROR,
+    ).to_dict()
+
+    assert default_error_dict["capability"] == Capability.AUTOMATION
+
+    cspm_error_dict = HealthCheckError(
+        account_id="test-account-id",
+        connector_id="test-connector-id",
+        message="Missing permission",
+        error_type=ErrorType.PERMISSION_ERROR,
+        capability=Capability.CSPM_REMEDIATION,
+    ).to_dict()
+
+    assert cspm_error_dict["capability"] == Capability.CSPM_REMEDIATION
+
+
+@pytest.mark.parametrize(
+    "calling_context, expected",
+    [
+        ({"context": {"CloudIntegrationInfo": {"metadata": {"automation": True, "cspm_remediation": False}}}}, True),
+        ({"context": {"CloudIntegrationInfo": {"metadata": {"automation": "false", "cspm_remediation": "true"}}}}, False),
+        ({"context": {"CloudIntegrationInfo": {"metadata": {"cspm_remediation": True}}}}, False),
+        ({"context": {"CloudIntegrationInfo": {"metadata": {"automation": "True", "cspm_remediation": "True"}}}}, True),
+        ({"context": {"CloudIntegrationInfo": {"metadata": {}}}}, True),
+        ({"context": {"CloudIntegrationInfo": {"metadata": None}}}, True),
+        ({"context": {"CloudIntegrationInfo": None}}, True),
+        ({}, True),
+    ],
+)
+def test_get_is_all_commands_allowed(mocker, calling_context, expected):
+    """
+    Given: A calling context with the Automation and CSPM Remediation capabilities as booleans or strings,
+           or without capabilities.
+    When: get_is_all_commands_allowed is called.
+    Then: It returns False only when CSPM Remediation is selected and Automation is not, otherwise True.
+    """
+    from COOCApiModule import get_is_all_commands_allowed
+
+    mocker.patch.object(demisto, "callingContext", calling_context)
+
+    assert get_is_all_commands_allowed() is expected
+
+
+@pytest.mark.parametrize("is_all_commands_allowed, expected_capability", [(True, "AUTOMATION"), (False, "CSPM_REMEDIATION")])
+def test_get_health_check_capability(is_all_commands_allowed, expected_capability):
+    """
+    Given: An account granted either full permissions or only the CSPM Remediation permission set.
+    When: get_health_check_capability is called.
+    Then: It returns AUTOMATION for full permissions and CSPM for the CSPM Remediation permission set.
+    """
+    from COOCApiModule import get_health_check_capability
+
+    assert get_health_check_capability(is_all_commands_allowed) == expected_capability
+
+
+def test_health_check_error_stamps_capability():
+    """
+    Given: A HealthCheck created with the CSPM capability.
+    When: Single errors and lists of errors are added.
+    Then: Every added error is reported with the CSPM capability.
+    """
+    from COOCApiModule import Capability, HealthCheck
+
+    health_check = HealthCheck(connector_id="test-connector-id", capability=Capability.CSPM_REMEDIATION)
+    health_check.error(
+        HealthCheckError(
+            account_id="account-1",
+            connector_id="test-connector-id",
+            message="Error 1",
+            error_type=ErrorType.CONNECTIVITY_ERROR,
+        )
+    )
+    health_check.error(
+        [
+            HealthCheckError(
+                account_id="account-2",
+                connector_id="test-connector-id",
+                message="Error 2",
+                error_type=ErrorType.PERMISSION_ERROR,
+            )
+        ]
+    )
+
+    assert [error.to_dict()["capability"] for error in health_check.errors] == [
+        Capability.CSPM_REMEDIATION,
+        Capability.CSPM_REMEDIATION,
+    ]
 
 
 def test_health_check_summarize_no_errors():
     """
     Given: A HealthCheck instance with no errors.
-    When: The summarize method is called.
-    Then: It returns "ok".
+    When: The summarize method is called with an account ID.
+    Then: It returns a note CommandResults with a single SUCCESS classification entry.
     """
-    from COOCApiModule import HealthCheck
+    from COOCApiModule import Capability, HealthCheck
 
     # Create HealthCheck with no errors
     health_check = HealthCheck(connector_id="test-connector-id")
 
     # Call summarize
-    result = health_check.summarize()
+    result = health_check.summarize("test-account-id")
 
     # Verify result
-    assert result == HealthStatus.OK
+    assert isinstance(result, CommandResults)
+    assert result.entry_type == EntryType.NOTE
+    assert result.content_format == EntryFormat.JSON
+    assert result.raw_response == [
+        {
+            "account_id": "test-account-id",
+            "connector_id": "test-connector-id",
+            "classification": HealthStatus.SUCCESS,
+            "capability": Capability.AUTOMATION,
+        }
+    ]
 
 
 def test_health_check_summarize_with_errors():
@@ -338,20 +476,125 @@ def test_run_health_check_no_accounts(mocker):
     """
     Given: A connector_id with no associated accounts.
     When: run_health_check_for_accounts is called.
-    Then: It returns "ok" without running any permission checks.
+    Then: It returns a SUCCESS note entry without running any health checks.
     """
     from COOCApiModule import run_health_check_for_accounts
 
     # Mock get_accounts_by_connector_id to return empty list
     mocker.patch("COOCApiModule.get_accounts_by_connector_id", return_value=[])
     mocker.patch.object(demisto, "debug")
+    health_check_func = mocker.Mock()
 
     # Call function
-    result = run_health_check_for_accounts(connector_id="test-connector-id", cloud_type="AWS", health_check_func=mocker.Mock())
+    result = run_health_check_for_accounts(
+        connector_id="test-connector-id", cloud_type="AWS", health_check_func=health_check_func
+    )
 
     # Verify results
-    assert result == HealthStatus.OK
+    assert isinstance(result, CommandResults)
+    assert result.entry_type == EntryType.NOTE
+    assert result.raw_response == [
+        {
+            "account_id": "",
+            "connector_id": "test-connector-id",
+            "classification": HealthStatus.SUCCESS,
+            "capability": "AUTOMATION",
+        }
+    ]
+    health_check_func.assert_not_called()
     assert demisto.debug.called
+
+
+def test_run_health_check_credentials_failure_entry(mocker):
+    """
+    Given: A connector_id with an account but credential retrieval fails.
+    When: run_health_check_for_accounts is called.
+    Then: It returns an ERROR entry with a connectivity error that reports the account ID.
+    """
+    from COOCApiModule import run_health_check_for_accounts
+
+    mocker.patch("COOCApiModule.get_accounts_by_connector_id", return_value=[{"account_id": "account-1"}])
+    mocker.patch("COOCApiModule.get_cloud_credentials", side_effect=Exception("Credential error"))
+    mocker.patch.object(demisto, "error")
+
+    result = run_health_check_for_accounts(connector_id="test-connector-id", cloud_type="AWS", health_check_func=mocker.Mock())
+
+    assert isinstance(result, CommandResults)
+    assert result.entry_type == EntryType.ERROR
+    assert len(result.raw_response) == 1
+    error_entry = result.raw_response[0]
+    assert error_entry["account_id"] == "account-1"
+    assert error_entry["connector_id"] == "test-connector-id"
+    assert error_entry["classification"] == HealthStatus.ERROR
+    assert error_entry["error"] == ErrorType.CONNECTIVITY_ERROR
+    assert "Credential error" in error_entry["message"]
+
+
+def test_run_health_check_permission_warning(mocker):
+    """
+    Given: A connector whose account is missing a permission.
+    When: run_health_check_for_accounts is called and the health check function reports a permission error.
+    Then: It returns a WARNING entry with the missing permission name.
+    """
+    from COOCApiModule import run_health_check_for_accounts
+
+    mocker.patch("COOCApiModule.get_accounts_by_connector_id", return_value=[{"account_id": "account-1"}])
+    mocker.patch("COOCApiModule.get_cloud_credentials", return_value={"access_token": "test-token"})
+    health_check_func = mocker.Mock(
+        return_value=HealthCheckError(
+            account_id="account-1",
+            connector_id="test-connector-id",
+            message="Missing permission storage.buckets.list",
+            error_type=ErrorType.PERMISSION_ERROR,
+            name="storage.buckets.list",
+        )
+    )
+
+    result = run_health_check_for_accounts(
+        connector_id="test-connector-id", cloud_type="GCP", health_check_func=health_check_func
+    )
+
+    assert isinstance(result, CommandResults)
+    assert result.entry_type == EntryType.WARNING
+    assert result.raw_response == [
+        {
+            "account_id": "account-1",
+            "connector_id": "test-connector-id",
+            "message": "Missing permission storage.buckets.list",
+            "error": ErrorType.PERMISSION_ERROR,
+            "classification": HealthStatus.WARNING,
+            "capability": "AUTOMATION",
+            "name": "storage.buckets.list",
+        }
+    ]
+
+
+def test_run_health_check_success(mocker):
+    """
+    Given: A connector whose account passes the health check.
+    When: run_health_check_for_accounts is called.
+    Then: It returns a SUCCESS note entry for the account.
+    """
+    from COOCApiModule import run_health_check_for_accounts
+
+    mocker.patch("COOCApiModule.get_accounts_by_connector_id", return_value=[{"account_id": "account-1"}])
+    mocker.patch("COOCApiModule.get_cloud_credentials", return_value={"access_token": "test-token"})
+
+    result = run_health_check_for_accounts(
+        connector_id="test-connector-id", cloud_type="GCP", health_check_func=mocker.Mock(return_value=None)
+    )
+
+    assert isinstance(result, CommandResults)
+    assert result.entry_type == EntryType.NOTE
+    assert result.content_format == EntryFormat.JSON
+    assert result.raw_response == [
+        {
+            "account_id": "account-1",
+            "connector_id": "test-connector-id",
+            "classification": HealthStatus.SUCCESS,
+            "capability": "AUTOMATION",
+        }
+    ]
 
 
 def test_run_health_check_credentials_failure(mocker):
@@ -385,6 +628,39 @@ def test_run_health_check_credentials_failure(mocker):
     error_call_args = mock_health_check.error.call_args[0][0]
     assert isinstance(error_call_args, HealthCheckError)
     assert error_call_args.error_type == ErrorType.CONNECTIVITY_ERROR
+
+
+def test_run_health_check_reports_capability(mocker):
+    """
+    Given: A connector whose account is granted only the CSPM Remediation permission set,
+           and a health check function that returns an error.
+    When: run_health_check_for_accounts is called with the CSPM capability.
+    Then: The returned error entry reports the CSPM capability.
+    """
+    from COOCApiModule import Capability, run_health_check_for_accounts
+
+    mocker.patch("COOCApiModule.get_accounts_by_connector_id", return_value=[{"account_id": "account-1"}])
+    mocker.patch("COOCApiModule.get_cloud_credentials", return_value={"access_token": "test-token"})
+    mocker.patch.object(demisto, "debug")
+    health_check_func = mocker.Mock(
+        return_value=HealthCheckError(
+            account_id="account-1",
+            connector_id="test-connector-id",
+            message="Connection failed",
+            error_type=ErrorType.CONNECTIVITY_ERROR,
+        )
+    )
+
+    result = run_health_check_for_accounts(
+        connector_id="test-connector-id",
+        cloud_type="AWS",
+        health_check_func=health_check_func,
+        capability=Capability.CSPM_REMEDIATION,
+    )
+
+    assert isinstance(result, CommandResults)
+    assert result.raw_response[0]["capability"] == Capability.CSPM_REMEDIATION
+    assert result.raw_response[0]["account_id"] == "account-1"
 
 
 def test_get_connector_id_success(mocker):
@@ -1214,3 +1490,105 @@ def test_get_timeout_negative_raises(bad_timeout):
 
     with pytest.raises(DemistoException, match="Timeout values must not be negative."):
         get_timeout(bad_timeout)
+
+
+ALLOWED_PERMISSIONS = frozenset({"iam:GetAccountPasswordPolicy", "iam:UpdateAccountPasswordPolicy", "s3:PutBucketVersioning"})
+
+
+@pytest.mark.parametrize(
+    "command, command_permissions",
+    [
+        ("test-module", []),
+        ("aws-s3-bucket-versioning-put", ["s3:PutBucketVersioning"]),
+        ("aws-iam-account-password-policy-update", ["iam:GetAccountPasswordPolicy", "iam:UpdateAccountPasswordPolicy"]),
+        ("azure-auth-start", []),
+    ],
+)
+def test_validate_command_is_allowed_cspm_remediation_user_allowed_command(command, command_permissions):
+    """
+    Given: A user with the CSPM Remediation permission set, and a command that is test-module, always allowed,
+           or whose required permissions are all in the allowed permissions set.
+    When: validate_command_is_allowed is called with is_all_commands_allowed=False.
+    Then: No exception is raised.
+    """
+    from COOCApiModule import validate_command_is_allowed
+
+    validate_command_is_allowed(
+        command, command_permissions, ALLOWED_PERMISSIONS, CloudTypes.AWS.value, False, frozenset({"azure-auth-start"})
+    )
+
+
+@pytest.mark.parametrize(
+    "command, command_permissions",
+    [
+        ("aws-s3-bucket-delete", ["s3:DeleteBucket"]),
+        ("aws-iam-account-password-policy-update", ["iam:GetAccountPasswordPolicy", "iam:DeleteAccountPasswordPolicy"]),
+        ("aws-unknown-command", []),
+    ],
+)
+def test_validate_command_is_allowed_cspm_remediation_user_disallowed_command(command, command_permissions):
+    """
+    Given: A user with the CSPM Remediation permission set, and a command with a required permission that is not
+           in the allowed permissions set, or with no known required permissions.
+    When: validate_command_is_allowed is called with is_all_commands_allowed=False.
+    Then: A DemistoException with an informative message is raised.
+    """
+    from COOCApiModule import validate_command_is_allowed
+
+    with pytest.raises(
+        DemistoException,
+        match=f"The '{command}' command cannot be used while the CSPM Remediation AWS checkbox is selected.",
+    ):
+        validate_command_is_allowed(command, command_permissions, ALLOWED_PERMISSIONS, CloudTypes.AWS.value, False)
+
+
+def test_validate_command_is_allowed_cspm_remediation_user_blocked_command():
+    """
+    Given: A user with the CSPM Remediation permission set, and a blocked (e.g. deprecated) command
+           whose required permissions are all in the allowed permissions set.
+    When: validate_command_is_allowed is called with is_all_commands_allowed=False.
+    Then: A DemistoException with an informative message is raised.
+    """
+    from COOCApiModule import validate_command_is_allowed
+
+    with pytest.raises(
+        DemistoException,
+        match="The 'aws-s3-bucket-versioning-put' command cannot be used while the CSPM Remediation AWS checkbox is selected.",
+    ):
+        validate_command_is_allowed(
+            "aws-s3-bucket-versioning-put",
+            ["s3:PutBucketVersioning"],
+            ALLOWED_PERMISSIONS,
+            CloudTypes.AWS.value,
+            False,
+            blocked_commands=frozenset({"aws-s3-bucket-versioning-put"}),
+        )
+
+
+def test_validate_command_is_allowed_full_user_blocked_command():
+    """
+    Given: A user with full permissions, and a blocked (e.g. deprecated) command.
+    When: validate_command_is_allowed is called with is_all_commands_allowed=True.
+    Then: No exception is raised.
+    """
+    from COOCApiModule import validate_command_is_allowed
+
+    validate_command_is_allowed(
+        "aws-s3-bucket-versioning-put",
+        ["s3:PutBucketVersioning"],
+        ALLOWED_PERMISSIONS,
+        CloudTypes.AWS.value,
+        True,
+        blocked_commands=frozenset({"aws-s3-bucket-versioning-put"}),
+    )
+
+
+def test_validate_command_is_allowed_full_user_any_command():
+    """
+    Given: A user with full permissions, and a command whose permissions are not in the allowed permissions set.
+    When: validate_command_is_allowed is called with is_all_commands_allowed=True.
+    Then: No exception is raised.
+    """
+    from COOCApiModule import validate_command_is_allowed
+
+    validate_command_is_allowed("aws-s3-bucket-delete", ["s3:DeleteBucket"], frozenset(), CloudTypes.AWS.value, True)

@@ -155,6 +155,41 @@ configuration:
   required: false
 script:
   commands:
+  # TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
+  - name: aws-cspm-health-check-scenario-test
+    description: "TEMPORARY, for testing only. Runs the test-module health check flow with a mocked scenario and returns exactly what test-module returns."
+    arguments:
+    - name: scenario
+      description: "The scenario to mock. real runs the real health check. cts-* and no-accounts mock the platform. check-* replace the whole health check."
+      auto: PREDEFINED
+      defaultValue: real
+      predefined:
+      - real
+      - cts-failure
+      - cts-no-token
+      - no-accounts
+      - check-success
+      - check-permission-warning
+      - check-multiple-warnings
+      - check-connectivity-error
+      - check-crash
+    - name: capabilities
+      description: "The connector capabilities to use. connector uses the capabilities the platform sent. none removes the capability metadata."
+      auto: PREDEFINED
+      defaultValue: connector
+      predefined:
+      - connector
+      - cspm_only
+      - automation_only
+      - both
+      - none
+    - name: persist
+      description: "true saves the scenario so the connector's own health check (test-module) also returns it. Run scenario=real persist=true to go back to the real health check."
+      auto: PREDEFINED
+      defaultValue: "false"
+      predefined:
+      - "true"
+      - "false"
   - name: aws-s3-public-access-block-update
     description: "Creates or modifies the PublicAccessBlock configuration for an Amazon S3 bucket. Required IAM permission: s3:PutBucketPublicAccessBlock."
     arguments:
