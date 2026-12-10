@@ -9,8 +9,8 @@ commonfields:
 configuration:
 - name: creds_auth_id
   type: 9
-  displaypassword: Application ID or Client ID
-  hiddenusername: true
+  display: Application ID or Client ID
+  hiddenpassword: true
   section: Connect
   required: false
 - name: creds_refresh_token

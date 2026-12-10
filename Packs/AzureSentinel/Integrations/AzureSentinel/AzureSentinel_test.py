@@ -2903,3 +2903,53 @@ def test_fetch_incidents_e2e_with_lookback(mocker):
     assert len(incidents) == 2
     assert incidents[0]["name"] == "[Azure Sentinel] Regular Incident"
     assert incidents[1]["name"] == "[Azure Sentinel] Lookback Incident"
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_client_id",
+    [
+        ({"creds_client_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        (
+            {
+                "creds_client_id": {"password": "masked-id"},
+                "credentials": {"identifier": "legacy-id", "password": "client-secret"},
+            },
+            "masked-id",
+        ),
+        ({"credentials": {"identifier": "legacy-id", "password": "client-secret"}}, "legacy-id"),
+    ],
+)
+def test_main_client_id_precedence(mocker, id_params, expected_client_id):
+    """
+    Given
+    - Different combinations of the 'creds_client_id' credentials param (identifier and/or password)
+      and the legacy 'credentials.identifier' param.
+
+    When
+    - main() is called.
+
+    Then
+    - AzureSentinelClient is instantiated with the client_id by precedence:
+      'creds_client_id.identifier' > 'creds_client_id.password' > 'credentials.identifier'.
+    """
+    import AzureSentinel
+    from AzureSentinel import main
+
+    params = {
+        "credentials": {"password": "client-secret"},
+        "creds_tenant_id": {"password": "tenant-id"},
+        "azure_cloud": "Worldwide",
+        **id_params,
+    }
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("AzureSentinel.AzureSentinelClient", autospec=True)
+    mocker.patch.object(AzureSentinel, "return_results")
+    mocker.patch("AzureSentinel.test_module", return_value="ok")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["client_id"] == expected_client_id

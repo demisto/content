@@ -42,9 +42,9 @@ configuration:
   section: Connect
   required: false
   hidden: true
-- displaypassword: Client ID
+- display: Client ID
   name: creds_client_id
-  hiddenusername: true
+  hiddenpassword: true
   type: 9
   section: Connect
   required: false
@@ -2535,7 +2535,7 @@ script:
     - contextPath: AzureSentinel.Incident.Etag
       description: The Etag of the incident.
       type: String
-  dockerimage: demisto/crypto:1.0.0.10120494
+  dockerimage: demisto/crypto:1.0.0.14788468
   isfetch: true
   runonce: false
   script: '-'
