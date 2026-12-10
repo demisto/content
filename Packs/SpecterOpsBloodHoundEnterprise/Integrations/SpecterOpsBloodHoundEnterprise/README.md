@@ -14,9 +14,19 @@ This integration was integrated and tested with version 1.0.0 of SpecterOps Bloo
 | Finding Environment | The environment from which to fetch attack paths. Default is all. | False |
 | Finding Category | The category of attack paths to fetch. Default is all. | False |
 | Fetch incidents |  | False |
-| Create indicators | When enabled \(default\), each fetch creates or updates User, Computer, and Group indicators for principals on newly ingested attack paths. Previously fetched paths and existing indicators are not changed. | False |
+| Create indicators | When enabled, each fetch creates or updates SpecterOps User, SpecterOps Computer, and SpecterOps Group indicators for principals on newly ingested attack paths. Off by default; enable explicitly after upgrade. Previously fetched paths and existing indicators are not changed. | False |
 | Incidents Fetch Interval | The interval for fetching attack paths. | False |
 | Incident type |  | False |
+
+<~PLATFORM>
+
+## License Requirements
+
+The following configuration parameters require one of these licenses: **Cortex XSIAM** or **Agentix**:
+
+- Fetch incidents
+
+</~PLATFORM>
 
 ## Commands
 
@@ -126,16 +136,6 @@ Checks if a path exists between the two nodes.
 | **From Principal** | **To Principal** | **Status** | **Message** | **Path Exists** |
 | --- | --- | --- | --- | --- |
 | 12345678-1234-1234-1234-123456789abc | 87654321-4321-4321-4321-cba987654321 | success | Path exists between nodes. | True |
-
-<~PLATFORM>
-
-## License Requirements
-
-The following configuration parameters require one of these licenses: **Cortex XSIAM** or **Agentix**:
-
-- Fetch incidents
-
-</~PLATFORM>
 
 ### bloodhound-principal-impact-get
 

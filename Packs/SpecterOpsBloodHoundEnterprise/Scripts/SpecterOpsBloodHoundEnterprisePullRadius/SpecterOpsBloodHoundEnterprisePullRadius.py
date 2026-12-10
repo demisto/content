@@ -11,7 +11,7 @@ DISPLAY_TYPES = {
     "Computer": "Computer",
     "Group": "Group",
 }
-SOURCE_INSTANCE_FIELD = "sourceinstance"
+SOURCE_INSTANCE_FIELD = "bloodhoundsourceinstance"
 BHE_INTEGRATION_NAME = "SpecterOpsBloodHoundEnterprise"
 CATEGORY_HELP = {
     "Outbound Object Control": (
@@ -163,7 +163,7 @@ def _impact(value: str, indicator_type: str, using: str) -> dict:
     if not using:
         raise DemistoException(
             "Cannot determine which BloodHound Enterprise instance owns this indicator. "
-            "Re-run fetch with Create indicators on the correct instance so Source Instance is set."
+            "Re-run fetch with Create indicators on the correct instance so BloodHound Source Instance is set."
         )
     command_args = {
         "name": value,

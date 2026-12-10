@@ -1,4 +1,4 @@
-Refreshes the BloodHound Enterprise risk block on the open User, Computer, or Group indicator.
+Refreshes the BloodHound Enterprise risk block on the open SpecterOps User, SpecterOps Computer, or SpecterOps Group indicator.
 
 The script calls `bloodhound-principal-impact-get` with `view=risk` and writes the header, direct attack paths, and colored domain grid to the `bloodhoundriskdetails` indicator field. A failed lookup leaves the field unchanged. Graph links are rendered only when the URL uses `http` or `https`.
 

@@ -1740,14 +1740,14 @@ class TestCreatePrincipalIndicators:
         assert _param_enabled({"create_indicators": True}, "create_indicators") is True
         assert _param_enabled({"create_indicators": "true"}, "create_indicators") is True
 
-    def test_create_indicators_missing_param_defaults_on(self):
-        assert _create_indicators_enabled({}) is True
+    def test_create_indicators_missing_param_defaults_off(self):
+        assert _create_indicators_enabled({}) is False
 
-    def test_create_indicators_blank_param_defaults_on(self):
+    def test_create_indicators_blank_param_defaults_off(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
-            assert _create_indicators_enabled({"create_indicators": ""}) is True
+            assert _create_indicators_enabled({"create_indicators": ""}) is False
             _create_principal_indicators([_incident("alice@phantom.corp", "User")], {"create_indicators": ""})
-            mock_demisto.createIndicators.assert_called_once()
+            mock_demisto.createIndicators.assert_not_called()
 
     def test_maps_user_computer_and_group_and_skips_other_kinds(self):
         incidents = [
@@ -1776,10 +1776,10 @@ class TestCreatePrincipalIndicators:
             _create_principal_indicators([_incident("alice@phantom.corp", "User")], {"create_indicators": False})
             mock_demisto.createIndicators.assert_not_called()
 
-    def test_missing_create_indicators_param_still_creates(self):
+    def test_missing_create_indicators_param_does_not_create(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:
             _create_principal_indicators([_incident("alice@phantom.corp", "User")], {})
-            mock_demisto.createIndicators.assert_called_once()
+            mock_demisto.createIndicators.assert_not_called()
 
     def test_stamp_indicator_source_instance(self):
         with patch("SpecterOpsBloodHoundEnterprise.demisto") as mock_demisto:

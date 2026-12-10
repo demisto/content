@@ -9,7 +9,7 @@ display: SpecterOps BloodHound Enterprise
 category: Vulnerability Management
 provider: SpecterOps
 description: Use the SpecterOpsBloodHoundEnterprise integration to retrieve attack path findings from BloodHound Enterprise to streamline incident creation and investigation.
-detaileddescription: BloodHound Enterprise reduces risk in Active Directory and Microsoft Azure environments by continuously identifying and quantifying attack paths that attackers use to escalate privileges. The SpecterOpsBloodHoundEnterprise integration automatically ingests attack path findings from BloodHound Enterprise into Cortex XSOAR, streamlining incident creation and investigation. Configure the integration by providing your BloodHound Enterprise domain, API token ID and key, and optionally configure proxy settings and finding filters. Enable incident fetching to automatically retrieve attack paths at your specified interval. When Create indicators is enabled (default), principals on newly ingested attack paths are saved as User, Computer, or Group indicators.
+detaileddescription: BloodHound Enterprise reduces risk in Active Directory and Microsoft Azure environments by continuously identifying and quantifying attack paths that attackers use to escalate privileges. The SpecterOpsBloodHoundEnterprise integration automatically ingests attack path findings from BloodHound Enterprise into Cortex XSOAR, streamlining incident creation and investigation. Configure the integration by providing your BloodHound Enterprise domain, API token ID and key, and optionally configure proxy settings and finding filters. Enable incident fetching to automatically retrieve attack paths at your specified interval. When Create indicators is enabled, principals on newly ingested attack paths are saved as SpecterOps User, SpecterOps Computer, and SpecterOps Group indicators (off by default).
 configuration:
 - section: Connect
   display: BloodHound Enterprise Domain
@@ -64,10 +64,10 @@ configuration:
 - section: Collect
   display: Create indicators
   name: create_indicators
-  defaultvalue: 'true'
+  defaultvalue: 'false'
   type: 8
   required: false
-  additionalinfo: When enabled (default), each fetch creates or updates User, Computer, and Group indicators for principals on newly ingested attack paths. Previously fetched paths and existing indicators are not changed.
+  additionalinfo: When enabled, each fetch creates or updates SpecterOps User, SpecterOps Computer, and SpecterOps Group indicators for principals on newly ingested attack paths. Off by default; enable explicitly after upgrade. Previously fetched paths and existing indicators are not changed.
 - section: Collect
   display: Incidents Fetch Interval
   name: incidentFetchInterval

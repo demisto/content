@@ -58,7 +58,7 @@ INDICATOR_TYPES_BY_KIND = {
 }
 INDICATOR_CREATE_BATCH = 2000
 INDICATOR_SEARCH_CHUNK = 40
-SOURCE_INSTANCE_FIELD = "sourceinstance"
+SOURCE_INSTANCE_FIELD = "bloodhoundsourceinstance"
 PRINCIPAL_FAMILIES = {"User": "users", "Computer": "computers", "Group": "groups"}
 COUNT_COLUMNS = ["OOC", "AR", "RDP", "DCOM", "PS", "SQL", "CD", "Sess"]
 CONTROL_CATEGORIES = {
@@ -1321,8 +1321,7 @@ def create_incidents(
 def _param_enabled(params: dict, name: str) -> bool:
     """Return True when a checkbox integration param is explicitly enabled.
 
-    Missing, blank, or false-like values are off. create_indicators uses
-    _create_indicators_enabled() instead (missing or blank default to on).
+    Missing, blank, or false-like values are off.
     """
     value = (params or {}).get(name, False)
     if value in (None, False, ""):
@@ -1334,14 +1333,8 @@ def _param_enabled(params: dict, name: str) -> bool:
 
 
 def _create_indicators_enabled(params: dict) -> bool:
-    """YAML defaultvalue for create_indicators is true; some tenants omit the key on fetch."""
-    params = params or {}
-    if "create_indicators" not in params:
-        return True
-    value = params.get("create_indicators")
-    if value in (None, ""):
-        return True
-    return _param_enabled(params, "create_indicators")
+    """True only when create_indicators is explicitly enabled (opt-in; missing means off)."""
+    return _param_enabled(params or {}, "create_indicators")
 
 
 def _indicators_from_incidents(incidents: list[dict]) -> list[dict]:
@@ -1442,7 +1435,7 @@ def _stamp_indicator_source_instance(indicators: list[dict]) -> None:
         owner = stored if stored else instance
         if stored and stored != instance:
             demisto.info(
-                f"BloodHound Enterprise preserving sourceinstance {stored!r} for indicator {value!r} "
+                f"BloodHound Enterprise preserving bloodhoundsourceinstance {stored!r} for indicator {value!r} "
                 f"(current fetch instance {instance!r})."
             )
         fields = indicator.setdefault("fields", {})
