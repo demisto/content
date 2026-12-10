@@ -7364,7 +7364,7 @@ Retrieves a list of the public and private hosted zones that are associated with
 | --- | --- | --- |
 | account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
-| limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 100. | Optional |
+| limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
 | next_token | The token for the next page of hosted zones. Use the value of AWS.Route53.HostedZonesNextToken from the previous response. | Optional |
 | delegation_set_id | The ID of a reusable delegation set. If provided, only the hosted zones that are associated with this delegation set are returned. | Optional |
 | hosted_zone_type | The type of hosted zones to return. If not provided, all hosted zones are returned. Possible values are: PrivateHostedZone. | Optional |
@@ -7373,7 +7373,7 @@ Retrieves a list of the public and private hosted zones that are associated with
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created. |
+| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix. |
 | AWS.Route53.HostedZones.Name | String | The name of the domain. |
 | AWS.Route53.HostedZones.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
 | AWS.Route53.HostedZones.Config.Comment | String | The comment that was included about the hosted zone. |
@@ -7399,7 +7399,7 @@ Retrieves a list of the public and private hosted zones that are associated with
                         "Comment": "Example zone b",
                         "PrivateZone": false
                     },
-                    "Id": "/hostedzone/Z0000000EXAMPLEB",
+                    "Id": "Z0000000EXAMPLEB",
                     "Name": "example-b.com.",
                     "ResourceRecordSetCount": 2
                 }
@@ -7414,9 +7414,9 @@ Retrieves a list of the public and private hosted zones that are associated with
 
 >### AWS Route53 Hosted Zones
 >
->|Id|Name|Resource Record Set Count|Private Zone|Comment|
->|---|---|---|---|---|
->| /hostedzone/Z0000000EXAMPLEB | example-b.com. | 2 | false | Example zone b |
+>|Id|Name|Resource Record Set Count|Config|
+>|---|---|---|---|
+>| Z0000000EXAMPLEB | example-b.com. | 2 | **Comment**: Example zone b<br>**PrivateZone**: false |
 
 ### aws-route53-hosted-zones-by-name-list
 
@@ -7435,13 +7435,13 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
 | dns_name | The domain name to start listing hosted zones from, in ASCII order. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName. | Optional |
 | hosted_zone_id | The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument. | Optional |
-| limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 100. | Optional |
+| limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created. |
+| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix. |
 | AWS.Route53.HostedZones.Name | String | The name of the domain. |
 | AWS.Route53.HostedZones.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
 | AWS.Route53.HostedZones.Config.Comment | String | The comment that was included about the hosted zone. |
@@ -7449,6 +7449,7 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 | AWS.Route53.HostedZones.ResourceRecordSetCount | Number | The number of resource record sets in the hosted zone. |
 | AWS.Route53.HostedZones.LinkedService.ServicePrincipal | String | If the hosted zone was created by another service, the service that created it. |
 | AWS.Route53.HostedZones.LinkedService.Description | String | If the hosted zone was created by another service, an optional description provided by that service. |
+| AWS.Route53.HostedZonesDNSName | String | The DNS name that was specified in the dns_name argument, which the listing started from. |
 | AWS.Route53.HostedZonesNextDNSName | String | The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results. |
 | AWS.Route53.HostedZonesNextHostedZoneId | String | The hosted zone ID to use in the hosted_zone_id argument to retrieve the next page of hosted zones. Null when there are no more results. |
 
@@ -7468,11 +7469,12 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
                         "Comment": "Example zone a",
                         "PrivateZone": false
                     },
-                    "Id": "/hostedzone/Z0000000EXAMPLEA",
+                    "Id": "Z0000000EXAMPLEA",
                     "Name": "example-a.com.",
                     "ResourceRecordSetCount": 8
                 }
             ],
+            "HostedZonesDNSName": "example-a.com",
             "HostedZonesNextDNSName": "example-b.com.",
             "HostedZonesNextHostedZoneId": "Z0000000EXAMPLEB"
         }
@@ -7484,9 +7486,9 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 
 >### AWS Route53 Hosted Zones By Name
 >
->|Id|Name|Resource Record Set Count|Private Zone|Comment|
->|---|---|---|---|---|
->| /hostedzone/Z0000000EXAMPLEA | example-a.com. | 8 | false | Example zone a |
+>|Id|Name|Resource Record Set Count|Config|
+>|---|---|---|---|
+>| Z0000000EXAMPLEA | example-a.com. | 8 | **Comment**: Example zone a<br>**PrivateZone**: false |
 
 ### aws-route53-resource-record-sets-list
 
@@ -7503,23 +7505,25 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
 | --- | --- | --- |
 | account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
-| hosted_zone_id | The ID of the hosted zone that contains the resource record sets to list. | Required |
+| hosted_zone_id | The ID of the hosted zone that contains the resource record sets to list. The /hostedzone/ prefix is optional. | Required |
 | start_record_name | The first name in the lexicographic ordering of resource record sets to list. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordName. | Optional |
 | start_record_type | The type of resource record set to begin the listing from. Requires the start_record_name argument. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordType. Possible values are: A, AAAA, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SOA, SPF, SRV, SSHFP, SVCB, TLSA, TXT. | Optional |
 | start_record_identifier | For resource record sets that have a routing policy other than simple, the set identifier to begin the listing from. Requires the start_record_name and start_record_type arguments. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordIdentifier. | Optional |
-| limit | The maximum number of resource record sets to return. Valid range is 1-300. Default is 300. | Optional |
+| limit | The maximum number of resource record sets to return. Valid range is 1-300. Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | AWS.Route53.RecordSets.HostedZoneId | String | The ID of the hosted zone that contains the resource record set, without the /hostedzone/ prefix. |
-| AWS.Route53.RecordSets.Name | String | The name of the domain. |
+| AWS.Route53.RecordSets.Name | String | The name of the record set. |
 | AWS.Route53.RecordSets.Type | String | The DNS record type. |
 | AWS.Route53.RecordSets.SetIdentifier | String | An identifier that differentiates among multiple resource record sets that have the same combination of name and type. |
 | AWS.Route53.RecordSets.Weight | Number | Weighted resource record sets only. The weight of the resource record set. |
 | AWS.Route53.RecordSets.Region | String | Latency-based resource record sets only. The AWS region of the resource that this record set refers to. |
-| AWS.Route53.RecordSets.GeoLocation | Unknown | Geolocation resource record sets only. The geolocation of the record set, containing ContinentCode, CountryCode, and SubdivisionCode. |
+| AWS.Route53.RecordSets.GeoLocation.ContinentCode | String | Geolocation resource record sets only. The two-letter code for the continent. |
+| AWS.Route53.RecordSets.GeoLocation.CountryCode | String | Geolocation resource record sets only. The two-letter code for the country. |
+| AWS.Route53.RecordSets.GeoLocation.SubdivisionCode | String | Geolocation resource record sets only. The code for the subdivision, for example, a state of the United States. |
 | AWS.Route53.RecordSets.Failover | String | Failover resource record sets only. Whether this is the PRIMARY or SECONDARY resource record set. |
 | AWS.Route53.RecordSets.MultiValueAnswer | Boolean | Multivalue answer resource record sets only. |
 | AWS.Route53.RecordSets.TTL | Number | The resource record cache time to live \(TTL\), in seconds. |
@@ -7528,11 +7532,17 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
 | AWS.Route53.RecordSets.AliasTarget.DNSName | String | Alias resource record sets only. The DNS name of the alias target. |
 | AWS.Route53.RecordSets.AliasTarget.EvaluateTargetHealth | Boolean | Alias resource record sets only. Whether the alias record inherits the health of the referenced resource. |
 | AWS.Route53.RecordSets.HealthCheckId | String | The ID of the applicable health check. |
+| AWS.Route53.RecordSets.CidrRoutingConfig.CollectionId | String | IP-based routing resource record sets only. The ID of the CIDR collection that the record set uses. |
+| AWS.Route53.RecordSets.CidrRoutingConfig.LocationName | String | IP-based routing resource record sets only. The name of the CIDR location that the record set routes to. |
+| AWS.Route53.RecordSets.GeoProximityLocation.AWSRegion | String | Geoproximity resource record sets only. The AWS region of the resource that the record set routes to. |
+| AWS.Route53.RecordSets.GeoProximityLocation.LocalZoneGroup | String | Geoproximity resource record sets only. The AWS Local Zone group that the record set routes to. |
+| AWS.Route53.RecordSets.GeoProximityLocation.Coordinates.Latitude | String | Geoproximity resource record sets only. The latitude of the geoproximity location. |
+| AWS.Route53.RecordSets.GeoProximityLocation.Coordinates.Longitude | String | Geoproximity resource record sets only. The longitude of the geoproximity location. |
+| AWS.Route53.RecordSets.GeoProximityLocation.Bias | Number | Geoproximity resource record sets only. The bias that expands or shrinks the geographic region from which Route53 routes traffic to the resource. |
 | AWS.Route53.RecordSets.TrafficPolicyInstanceId | String | The ID of the traffic policy instance that Route53 created this resource record set for. |
 | AWS.Route53.RecordSetsNextRecordName | String | The name to use in the start_record_name argument to retrieve the next page. Null when there are no more results. |
 | AWS.Route53.RecordSetsNextRecordType | String | The type to use in the start_record_type argument to retrieve the next page. Null when there are no more results. |
 | AWS.Route53.RecordSetsNextRecordIdentifier | String | The set identifier to use in the start_record_identifier argument to retrieve the next page. Null when there are no more results or the next record has no set identifier. |
-| AWS.Route53.RecordSetsIsTruncated | Boolean | Whether more resource record sets are available. |
 
 #### Command example
 
@@ -7567,7 +7577,6 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
                     "Type": "SOA"
                 }
             ],
-            "RecordSetsIsTruncated": true,
             "RecordSetsNextRecordIdentifier": null,
             "RecordSetsNextRecordName": "alias.example-a.com.",
             "RecordSetsNextRecordType": "A"
@@ -7580,19 +7589,19 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
 
 >### AWS Route53 Record Sets in hosted zone Z0000000EXAMPLEA
 >
->|Name|Type|TTL|Values|
+>|Name|Type|TTL|Resource Records|
 >|---|---|---|---|
->| example-a.com. | NS | 172800 | ns-1.awsdns-example.org., ns-2.awsdns-example.co.uk., ns-3.awsdns-example.com., ns-4.awsdns-example.net. |
->| example-a.com. | SOA | 900 | ns-1.awsdns-example.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400 |
+>| example-a.com. | NS | 172800 | **Value**: ns-1.awsdns-example.org.<br>**Value**: ns-2.awsdns-example.co.uk.<br>**Value**: ns-3.awsdns-example.com.<br>**Value**: ns-4.awsdns-example.net. |
+>| example-a.com. | SOA | 900 | **Value**: ns-1.awsdns-example.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400 |
 
-### aws-route53-resource-record-sets-change
+### aws-route53-resource-record-set-change
 
 ***
-Creates, updates (UPSERT), or deletes a single resource record set in a hosted zone. Provide either the values and ttl arguments, or the alias target arguments. A DELETE request must exactly match the existing record, including the TTL and all the values, or the alias target. Route53 is a global service. Required IAM permission: route53:ChangeResourceRecordSets.
+Creates, updates (UPSERT), or deletes a single resource record set in a hosted zone. Provide either the resource_records and ttl arguments, or the alias target arguments. A DELETE request must exactly match the existing record, including the TTL, all the resource records or the alias target, and the routing policy. To use a routing policy, provide the set_identifier argument and the arguments of one routing policy. Route53 is a global service. Required IAM permission: route53:ChangeResourceRecordSets.
 
 #### Base Command
 
-`aws-route53-resource-record-sets-change`
+`aws-route53-resource-record-set-change`
 
 #### Input
 
@@ -7600,17 +7609,31 @@ Creates, updates (UPSERT), or deletes a single resource record set in a hosted z
 | --- | --- | --- |
 | account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
-| hosted_zone_id | The ID of the hosted zone that contains the resource record set. | Required |
+| hosted_zone_id | The ID of the hosted zone that contains the resource record set. The /hostedzone/ prefix is optional. | Required |
 | action | The action to perform. CREATE creates a new record set, UPSERT creates the record set or updates it if it exists, and DELETE deletes an existing record set. Possible values are: CREATE, UPSERT, DELETE. | Required |
 | name | The name of the record, for example, www.example.com. | Required |
 | type | The DNS record type. Possible values are: A, AAAA, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SOA, SPF, SRV, SSHFP, SVCB, TLSA, TXT. | Required |
-| ttl | The resource record cache time to live (TTL), in seconds. Required when the values argument is provided. Cannot be used with an alias record. | Optional |
-| values | The comma-separated list of record values. For a DELETE action, provide all the values of the existing record. Cannot be used with the alias target arguments. | Optional |
+| ttl | The resource record cache time to live (TTL), in seconds. Required when the resource_records argument is provided. Cannot be used with an alias record. | Optional |
+| resource_records | The JSON array of the record values (for example, ["1.1.1.1","2.2.2.2"]). Each item is a string, or an object with a Value key. Values can contain commas, such as a TXT record value. For a DELETE action, provide all the values of the existing record. Cannot be used with the alias target arguments. | Optional |
 | alias_target_hosted_zone_id | The hosted zone ID of the AWS resource that the alias record routes traffic to. Alias records only. Required together with alias_target_dns_name. | Optional |
 | alias_target_dns_name | The DNS name of the AWS resource that the alias record routes traffic to. Alias records only. Required together with alias_target_hosted_zone_id. | Optional |
 | alias_target_evaluate_target_health | Whether the alias record inherits the health of the referenced AWS resource. Alias records only. If not provided for an alias record, false is used. Possible values are: true, false. | Optional |
-| set_identifier | The identifier that differentiates among multiple resource record sets that have the same name and type. Weighted records only. Required together with the weight argument. | Optional |
-| weight | The weight of a weighted record, which determines the proportion of DNS queries that Route53 responds to with this record. Valid range is 0-255. Weighted records only. Required together with the set_identifier argument. | Optional |
+| set_identifier | The identifier that differentiates among multiple resource record sets that have the same name and type. Required for every routing policy (weighted, latency, failover, geolocation, multivalue answer, IP-based, and geoproximity). | Optional |
+| weight | Weighted routing only. The weight of the record, which determines the proportion of DNS queries that Route53 responds to with this record. Valid range is 0-255. | Optional |
+| record_region | Latency routing only. The AWS region of the resource that the record refers to. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| failover | Failover routing only. Whether this is the primary or the secondary record. Possible values are: PRIMARY, SECONDARY. | Optional |
+| geo_location_continent_code | Geolocation routing only. The two-letter code for the continent. Cannot be used together with geo_location_country_code. Possible values are: AF, AN, AS, EU, OC, NA, SA. | Optional |
+| geo_location_country_code | Geolocation routing only. The two-letter code for the country, or * to create a default record that applies to locations that have no other record. | Optional |
+| geo_location_subdivision_code | Geolocation routing only. The code for the subdivision, for example, a state of the United States. Requires geo_location_country_code. | Optional |
+| multi_value_answer | Whether to use multivalue answer routing, in which Route53 responds to DNS queries with up to eight healthy records selected at random. Possible values are: true, false. | Optional |
+| health_check_id | The ID of the health check that Route53 uses to determine whether the record is healthy. | Optional |
+| cidr_routing_collection_id | IP-based routing only. The ID of the CIDR collection. Requires cidr_routing_location_name. | Optional |
+| cidr_routing_location_name | IP-based routing only. The name of the CIDR location in the collection, or * for the default location. Requires cidr_routing_collection_id. | Optional |
+| geo_proximity_aws_region | Geoproximity routing only. The AWS region of the resource that the record routes to. | Optional |
+| geo_proximity_local_zone_group | Geoproximity routing only. The AWS Local Zone group that the record routes to, for example, usw2-lax1. | Optional |
+| geo_proximity_coordinates_latitude | Geoproximity routing only. The latitude of the geoproximity location, for example, 37.77. Requires geo_proximity_coordinates_longitude. | Optional |
+| geo_proximity_coordinates_longitude | Geoproximity routing only. The longitude of the geoproximity location, for example, -122.42. Requires geo_proximity_coordinates_latitude. | Optional |
+| geo_proximity_bias | Geoproximity routing only. The bias that expands or shrinks the geographic region from which Route53 routes traffic to the resource. Valid range is -99 to 99. | Optional |
 | comment | The comment about the change. | Optional |
 
 #### Context Output
@@ -7624,7 +7647,7 @@ Creates, updates (UPSERT), or deletes a single resource record set in a hosted z
 
 #### Command example
 
-```!aws-route53-resource-record-sets-change account_id=123456789012 region=us-east-1 hosted_zone_id=Z0000000EXAMPLEA action=CREATE name=new.example-a.com type=A ttl=300 values=192.0.2.30,192.0.2.31 comment="example create"```
+```!aws-route53-resource-record-set-change account_id=123456789012 region=us-east-1 hosted_zone_id=Z0000000EXAMPLEA action=CREATE name=new.example-a.com type=A ttl=300 resource_records="[\"192.0.2.30\",\"192.0.2.31\"]" comment="example create"```
 
 #### Context Example
 
@@ -7653,7 +7676,7 @@ Creates, updates (UPSERT), or deletes a single resource record set in a hosted z
 
 #### Command example
 
-```!aws-route53-resource-record-sets-change account_id=123456789012 region=us-east-1 hosted_zone_id=Z0000000EXAMPLEA action=CREATE name=www.example-a.com type=A ttl=60 values=192.0.2.20 set_identifier=blue weight=70 comment="example weighted create"```
+```!aws-route53-resource-record-set-change account_id=123456789012 region=us-east-1 hosted_zone_id=Z0000000EXAMPLEA action=CREATE name=www.example-a.com type=A ttl=60 resource_records="[\"192.0.2.20\"]" set_identifier=blue weight=70 comment="example weighted create"```
 
 #### Context Example
 

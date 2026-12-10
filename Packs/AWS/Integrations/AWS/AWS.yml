@@ -21270,7 +21270,7 @@ script:
     - name: limit
       description: The maximum number of hosted zones to return. Valid range is 1-100.
       required: false
-      defaultValue: '100'
+      defaultValue: '50'
     - name: next_token
       description: The token for the next page of hosted zones. Use the value of AWS.Route53.HostedZonesNextToken from the previous response.
       required: false
@@ -21285,7 +21285,7 @@ script:
       - PrivateHostedZone
     outputs:
     - contextPath: AWS.Route53.HostedZones.Id
-      description: The ID that Route53 assigned to the hosted zone when it was created.
+      description: The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix.
       type: String
     - contextPath: AWS.Route53.HostedZones.Name
       description: The name of the domain.
@@ -21367,10 +21367,10 @@ script:
     - name: limit
       description: The maximum number of hosted zones to return. Valid range is 1-100.
       required: false
-      defaultValue: '100'
+      defaultValue: '50'
     outputs:
     - contextPath: AWS.Route53.HostedZones.Id
-      description: The ID that Route53 assigned to the hosted zone when it was created.
+      description: The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix.
       type: String
     - contextPath: AWS.Route53.HostedZones.Name
       description: The name of the domain.
@@ -21392,6 +21392,9 @@ script:
       type: String
     - contextPath: AWS.Route53.HostedZones.LinkedService.Description
       description: If the hosted zone was created by another service, an optional description provided by that service.
+      type: String
+    - contextPath: AWS.Route53.HostedZonesDNSName
+      description: The DNS name that was specified in the dns_name argument, which the listing started from.
       type: String
     - contextPath: AWS.Route53.HostedZonesNextDNSName
       description: The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results.
@@ -21447,7 +21450,7 @@ script:
       - us-gov-east-1
       - us-gov-west-1
     - name: hosted_zone_id
-      description: The ID of the hosted zone that contains the resource record sets to list.
+      description: The ID of the hosted zone that contains the resource record sets to list. The /hostedzone/ prefix is optional.
       required: true
     - name: start_record_name
       description: The first name in the lexicographic ordering of resource record sets to list. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordName.
@@ -21480,13 +21483,13 @@ script:
     - name: limit
       description: The maximum number of resource record sets to return. Valid range is 1-300.
       required: false
-      defaultValue: '300'
+      defaultValue: '50'
     outputs:
     - contextPath: AWS.Route53.RecordSets.HostedZoneId
       description: The ID of the hosted zone that contains the resource record set, without the /hostedzone/ prefix.
       type: String
     - contextPath: AWS.Route53.RecordSets.Name
-      description: The name of the domain.
+      description: The name of the record set.
       type: String
     - contextPath: AWS.Route53.RecordSets.Type
       description: The DNS record type.
@@ -21500,9 +21503,15 @@ script:
     - contextPath: AWS.Route53.RecordSets.Region
       description: Latency-based resource record sets only. The AWS region of the resource that this record set refers to.
       type: String
-    - contextPath: AWS.Route53.RecordSets.GeoLocation
-      description: Geolocation resource record sets only. The geolocation of the record set, containing ContinentCode, CountryCode, and SubdivisionCode.
-      type: Unknown
+    - contextPath: AWS.Route53.RecordSets.GeoLocation.ContinentCode
+      description: Geolocation resource record sets only. The two-letter code for the continent.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoLocation.CountryCode
+      description: Geolocation resource record sets only. The two-letter code for the country.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoLocation.SubdivisionCode
+      description: Geolocation resource record sets only. The code for the subdivision, for example, a state of the United States.
+      type: String
     - contextPath: AWS.Route53.RecordSets.Failover
       description: Failover resource record sets only. Whether this is the PRIMARY or SECONDARY resource record set.
       type: String
@@ -21527,6 +21536,27 @@ script:
     - contextPath: AWS.Route53.RecordSets.HealthCheckId
       description: The ID of the applicable health check.
       type: String
+    - contextPath: AWS.Route53.RecordSets.CidrRoutingConfig.CollectionId
+      description: IP-based routing resource record sets only. The ID of the CIDR collection that the record set uses.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.CidrRoutingConfig.LocationName
+      description: IP-based routing resource record sets only. The name of the CIDR location that the record set routes to.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoProximityLocation.AWSRegion
+      description: Geoproximity resource record sets only. The AWS region of the resource that the record set routes to.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoProximityLocation.LocalZoneGroup
+      description: Geoproximity resource record sets only. The AWS Local Zone group that the record set routes to.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoProximityLocation.Coordinates.Latitude
+      description: Geoproximity resource record sets only. The latitude of the geoproximity location.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoProximityLocation.Coordinates.Longitude
+      description: Geoproximity resource record sets only. The longitude of the geoproximity location.
+      type: String
+    - contextPath: AWS.Route53.RecordSets.GeoProximityLocation.Bias
+      description: Geoproximity resource record sets only. The bias that expands or shrinks the geographic region from which Route53 routes traffic to the resource.
+      type: Number
     - contextPath: AWS.Route53.RecordSets.TrafficPolicyInstanceId
       description: The ID of the traffic policy instance that Route53 created this resource record set for.
       type: String
@@ -21539,11 +21569,8 @@ script:
     - contextPath: AWS.Route53.RecordSetsNextRecordIdentifier
       description: The set identifier to use in the start_record_identifier argument to retrieve the next page. Null when there are no more results or the next record has no set identifier.
       type: String
-    - contextPath: AWS.Route53.RecordSetsIsTruncated
-      description: Whether more resource record sets are available.
-      type: Boolean
-  - name: aws-route53-resource-record-sets-change
-    description: "Creates, updates (UPSERT), or deletes a single resource record set in a hosted zone. Provide either the values and ttl arguments, or the alias target arguments. A DELETE request must exactly match the existing record, including the TTL and all the values, or the alias target. Route53 is a global service. Required IAM permission: route53:ChangeResourceRecordSets."
+  - name: aws-route53-resource-record-set-change
+    description: "Creates, updates (UPSERT), or deletes a single resource record set in a hosted zone. Provide either the resource_records and ttl arguments, or the alias target arguments. A DELETE request must exactly match the existing record, including the TTL, all the resource records or the alias target, and the routing policy. To use a routing policy, provide the set_identifier argument and the arguments of one routing policy. Route53 is a global service. Required IAM permission: route53:ChangeResourceRecordSets."
     execution: true
     arguments:
     - name: account_id
@@ -21591,7 +21618,7 @@ script:
       - us-gov-east-1
       - us-gov-west-1
     - name: hosted_zone_id
-      description: The ID of the hosted zone that contains the resource record set.
+      description: The ID of the hosted zone that contains the resource record set. The /hostedzone/ prefix is optional.
       required: true
     - name: action
       description: The action to perform. CREATE creates a new record set, UPSERT creates the record set or updates it if it exists, and DELETE deletes an existing record set.
@@ -21627,12 +21654,11 @@ script:
       - TLSA
       - TXT
     - name: ttl
-      description: The resource record cache time to live (TTL), in seconds. Required when the values argument is provided. Cannot be used with an alias record.
+      description: The resource record cache time to live (TTL), in seconds. Required when the resource_records argument is provided. Cannot be used with an alias record.
       required: false
-    - name: values
-      description: The comma-separated list of record values. For a DELETE action, provide all the values of the existing record. Cannot be used with the alias target arguments.
+    - name: resource_records
+      description: 'The JSON array of the record values (for example, ["1.1.1.1","2.2.2.2"]). Each item is a string, or an object with a Value key. Values can contain commas, such as a TXT record value. For a DELETE action, provide all the values of the existing record. Cannot be used with the alias target arguments.'
       required: false
-      isArray: true
     - name: alias_target_hosted_zone_id
       description: The hosted zone ID of the AWS resource that the alias record routes traffic to. Alias records only. Required together with alias_target_dns_name.
       required: false
@@ -21647,10 +21673,105 @@ script:
       - 'true'
       - 'false'
     - name: set_identifier
-      description: The identifier that differentiates among multiple resource record sets that have the same name and type. Weighted records only. Required together with the weight argument.
+      description: The identifier that differentiates among multiple resource record sets that have the same name and type. Required for every routing policy (weighted, latency, failover, geolocation, multivalue answer, IP-based, and geoproximity).
       required: false
     - name: weight
-      description: The weight of a weighted record, which determines the proportion of DNS queries that Route53 responds to with this record. Valid range is 0-255. Weighted records only. Required together with the set_identifier argument.
+      description: Weighted routing only. The weight of the record, which determines the proportion of DNS queries that Route53 responds to with this record. Valid range is 0-255.
+      required: false
+    - name: record_region
+      description: Latency routing only. The AWS region of the resource that the record refers to.
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - us-east-1
+      - us-east-2
+      - us-west-1
+      - us-west-2
+      - af-south-1
+      - ap-east-1
+      - ap-south-2
+      - ap-southeast-3
+      - ap-southeast-5
+      - ap-southeast-4
+      - ap-south-1
+      - ap-northeast-3
+      - ap-northeast-2
+      - ap-southeast-1
+      - ap-southeast-2
+      - ap-southeast-7
+      - ap-northeast-1
+      - ca-central-1
+      - ca-west-1
+      - eu-central-1
+      - eu-west-1
+      - eu-west-2
+      - eu-south-1
+      - eu-west-3
+      - eu-south-2
+      - eu-north-1
+      - eu-central-2
+      - il-central-1
+      - mx-central-1
+      - me-south-1
+      - me-central-1
+      - sa-east-1
+      - us-gov-east-1
+      - us-gov-west-1
+    - name: failover
+      description: Failover routing only. Whether this is the primary or the secondary record.
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - PRIMARY
+      - SECONDARY
+    - name: geo_location_continent_code
+      description: Geolocation routing only. The two-letter code for the continent. Cannot be used together with geo_location_country_code.
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - AF
+      - AN
+      - AS
+      - EU
+      - OC
+      - NA
+      - SA
+    - name: geo_location_country_code
+      description: Geolocation routing only. The two-letter code for the country, or * to create a default record that applies to locations that have no other record.
+      required: false
+    - name: geo_location_subdivision_code
+      description: Geolocation routing only. The code for the subdivision, for example, a state of the United States. Requires geo_location_country_code.
+      required: false
+    - name: multi_value_answer
+      description: Whether to use multivalue answer routing, in which Route53 responds to DNS queries with up to eight healthy records selected at random.
+      required: false
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: health_check_id
+      description: The ID of the health check that Route53 uses to determine whether the record is healthy.
+      required: false
+    - name: cidr_routing_collection_id
+      description: IP-based routing only. The ID of the CIDR collection. Requires cidr_routing_location_name.
+      required: false
+    - name: cidr_routing_location_name
+      description: IP-based routing only. The name of the CIDR location in the collection, or * for the default location. Requires cidr_routing_collection_id.
+      required: false
+    - name: geo_proximity_aws_region
+      description: Geoproximity routing only. The AWS region of the resource that the record routes to.
+      required: false
+    - name: geo_proximity_local_zone_group
+      description: Geoproximity routing only. The AWS Local Zone group that the record routes to, for example, usw2-lax1.
+      required: false
+    - name: geo_proximity_coordinates_latitude
+      description: Geoproximity routing only. The latitude of the geoproximity location, for example, 37.77. Requires geo_proximity_coordinates_longitude.
+      required: false
+    - name: geo_proximity_coordinates_longitude
+      description: Geoproximity routing only. The longitude of the geoproximity location, for example, -122.42. Requires geo_proximity_coordinates_latitude.
+      required: false
+    - name: geo_proximity_bias
+      description: Geoproximity routing only. The bias that expands or shrinks the geographic region from which Route53 routes traffic to the resource. Valid range is -99 to 99.
       required: false
     - name: comment
       description: The comment about the change.
