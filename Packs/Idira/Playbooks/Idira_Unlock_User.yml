@@ -1,7 +1,7 @@
 id: Idira - Unlock User
 version: -1
 name: Idira - Unlock User
-description: Unlocks the user in the Idira Identity Security Platform, reversing a lock or disable and restoring their ability to authenticate.
+description: Unlocks the user in the Idira Identity Security Platform, reversing a lock or disable action and restoring their ability to authenticate.
 starttaskid: '0'
 tasks:
   '0':
@@ -42,7 +42,7 @@ tasks:
       id: d7cca18b-a376-4a6a-b039-8d052ee293de
       version: -1
       name: Unlock the user
-      description: Reverses a lock or disable by setting the user state back to None.
+      description: Reverses a lock or disable action by setting the user state back to None.
       script: IdiraIdentityResponse|||idira-identity-response-unlock-user
       type: regular
       iscommand: true

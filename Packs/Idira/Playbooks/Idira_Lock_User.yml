@@ -1,7 +1,7 @@
 id: Idira - Lock User
 version: -1
 name: Idira - Lock User
-description: Locks the user in the Idira Identity Security Platform, blocking them from authenticating. Reversible with the Idira - Unlock User playbook.
+description: Locks the user in the Idira Identity Security Platform, blocking them from authenticating. To reverse this action, run the Idira - Unlock User playbook.
 starttaskid: '0'
 tasks:
   '0':
