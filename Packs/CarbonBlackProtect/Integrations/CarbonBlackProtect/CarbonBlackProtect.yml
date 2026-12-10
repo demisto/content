@@ -1554,6 +1554,15 @@ script:
     - contextPath: CBP.UserDelete.Name
       description: The name of the user account.
     description: Sends request to delete user account.
+  - name: cbp-file-local-approve
+    arguments:
+    - name: computerId
+      required: true
+      description: Computer ID
+    - name: fileCatalogId
+      required: true
+      description: File Catalog ID
+    description: Approve a file locally on a specific computer.
   dockerimage: demisto/python3:3.12.16.15110613
   subtype: python3
   isfetch: true

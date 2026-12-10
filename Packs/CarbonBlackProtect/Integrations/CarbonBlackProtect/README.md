@@ -918,3 +918,28 @@ Retrieve all user account data.
 | CBP.UserDisable.Enabled | String | Whether the account is enabled or disabled. |
 | CBP.UserDisable.ID | String | The ID of the user in Carbon Black. |
 | CBP.UserDisable.Name | String | The name of the user account. |
+
+### cbp-file-local-approve
+
+***
+Approve a file locally on a specific computer.
+
+#### Base Command
+
+`cbp-file-local-approve`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| computerId | Computer ID to approve file locally on. | Required |
+| fileCatalogId | File Catalog ID of the file to approve locally. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| CBP.LocalApproval.ID | String | The ID of the approval request. |
+| CBP.LocalApproval.localState | String | The local state of the approved file. |
+| CBP.LocalApproval.pathName | String | The path of the file that was approved. |
+| CBP.LocalApproval.fileName | String | The name of the file that was approved. |
