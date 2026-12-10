@@ -536,14 +536,55 @@ def test_transport_adoption_report_is_single_attempt_and_never_raises(mocker, cl
 
 def test_expire_password_command(mocker, client):
     mocker.patch.object(client, "_get_access_token", return_value=MOCK_ACCESS_TOKEN)
-    resp = mocker.patch.object(client, "_http_request", return_value=_Resp(json_data={"success": True}))
+    resp = mocker.patch.object(
+        client,
+        "_http_request",
+        side_effect=[_Resp(json_data={"Result": {"Uuid": "u-1"}}), _Resp(json_data={"success": True})],
+    )
 
     result = expire_password_command(client, {"username": "jdoe"})
 
     assert result.outputs == {"Name": "jdoe", "ForcePasswordChangeNext": True, "Success": True}
-    _, kwargs = resp.call_args
-    assert kwargs["full_url"] == f"{IDENTITY_URL}/CDirectoryService/ChangeUser"
-    assert kwargs["json_data"] == {"Name": "jdoe", "ForcePasswordChangeNext": True}
+    assert "User jdoe required to change password" in result.readable_output
+    lookup_kwargs, change_kwargs = (call.kwargs for call in resp.call_args_list)
+    assert lookup_kwargs["full_url"] == f"{IDENTITY_URL}/CDirectoryService/GetUserByName"
+    assert lookup_kwargs["json_data"] == {"username": "jdoe"}
+    assert change_kwargs["full_url"] == f"{IDENTITY_URL}/CDirectoryService/ChangeUser"
+    assert change_kwargs["json_data"] == {"ID": "u-1", "ForcePasswordChangeNext": True}
+
+
+@pytest.mark.parametrize(
+    "command, args, expected_message",
+    [
+        (lock_user_command, {"user_id": "u-1"}, "u-1.*Locked.*User not authorized"),
+        (disable_user_command, {"user_id": "u-1"}, "u-1.*Disabled.*User not authorized"),
+        (unlock_user_command, {"user_id": "u-1"}, "u-1.*None.*User not authorized"),
+        (remove_role_command, {"role_id": "r-1", "user_ids": "u-1"}, "r-1.*User not authorized"),
+    ],
+)
+def test_identity_commands_raise_when_api_reports_failure(mocker, client, command, args, expected_message):
+    mocker.patch.object(client, "_get_access_token", return_value=MOCK_ACCESS_TOKEN)
+    mocker.patch.object(
+        client, "_http_request", return_value=_Resp(json_data={"success": False, "Message": "User not authorized."})
+    )
+
+    with pytest.raises(DemistoException, match=expected_message):
+        command(client, args)
+
+
+def test_expire_password_command_raises_when_change_user_fails(mocker, client):
+    mocker.patch.object(client, "_get_access_token", return_value=MOCK_ACCESS_TOKEN)
+    mocker.patch.object(
+        client,
+        "_http_request",
+        side_effect=[
+            _Resp(json_data={"Result": {"Uuid": "u-1"}}),
+            _Resp(json_data={"success": False, "Message": "User not authorized."}),
+        ],
+    )
+
+    with pytest.raises(DemistoException, match="jdoe.*User not authorized"):
+        expire_password_command(client, {"username": "jdoe"})
 
 
 # ========================================

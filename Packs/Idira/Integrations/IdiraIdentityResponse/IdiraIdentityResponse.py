@@ -147,6 +147,14 @@ def _identity_success(response: dict[str, Any]) -> bool:
     return bool(response.get("success"))
 
 
+def _raise_if_identity_failed(response: dict[str, Any], action: str) -> None:
+    """Raise a DemistoException (so the command and playbook task fail) when the API reports success=false."""
+    if _identity_success(response):
+        return
+    reason = response.get("Message") if isinstance(response, dict) else None
+    raise DemistoException(f"Failed to {action}: {reason or response}")
+
+
 # endregion
 
 # region Client
@@ -469,8 +477,8 @@ def _set_user_state(client: Client, user_id: str, state: str) -> CommandResults:
     """Set a user's account state via SetUserState."""
     response = client.identity_request("/CDirectoryService/SetUserState", {"ID": user_id, "state": state}, idempotent=True)
 
-    success = _identity_success(response)
-    outputs = {"ID": user_id, "State": state, "Success": success}
+    _raise_if_identity_failed(response, f"set user {user_id} state to {state}")
+    outputs = {"ID": user_id, "State": state, "Success": True}
     return CommandResults(
         outputs_prefix="IdiraIdentityResponse.UserState",
         outputs_key_field="ID",
@@ -509,14 +517,19 @@ def force_logout_command(client: Client, args: dict[str, Any]) -> CommandResults
 
 
 def expire_password_command(client: Client, args: dict[str, Any]) -> CommandResults:
-    """Require the user to set a new password at next login."""
+    """Require the user to set a new password at next login.
+
+    ChangeUser needs the user unique ID, so the username is resolved first; the output stays keyed by username.
+    """
     username = args["username"]
+    lookup = client.identity_request("/CDirectoryService/GetUserByName", {"username": username}, idempotent=True)
+    user_id = _extract_user_id(lookup)
     response = client.identity_request(
-        "/CDirectoryService/ChangeUser", {"Name": username, "ForcePasswordChangeNext": True}, idempotent=True
+        "/CDirectoryService/ChangeUser", {"ID": user_id, "ForcePasswordChangeNext": True}, idempotent=True
     )
 
-    success = _identity_success(response)
-    outputs = {"Name": username, "ForcePasswordChangeNext": True, "Success": success}
+    _raise_if_identity_failed(response, f"require a password change for user {username}")
+    outputs = {"Name": username, "ForcePasswordChangeNext": True, "Success": True}
     return CommandResults(
         outputs_prefix="IdiraIdentityResponse.PasswordExpiry",
         outputs_key_field="Name",
@@ -533,8 +546,8 @@ def remove_role_command(client: Client, args: dict[str, Any]) -> CommandResults:
     response = client.identity_request(
         "/SaasManage/RemoveUsersAndGroupsFromRole", {"Name": role_id, "Users": user_ids}, idempotent=True
     )
-    success = _identity_success(response)
-    outputs = {"RoleId": role_id, "Users": user_ids, "Success": success}
+    _raise_if_identity_failed(response, f"remove users from role {role_id}")
+    outputs = {"RoleId": role_id, "Users": user_ids, "Success": True}
     return CommandResults(
         outputs_prefix="IdiraIdentityResponse.RoleRemoval",
         outputs_key_field="RoleId",
