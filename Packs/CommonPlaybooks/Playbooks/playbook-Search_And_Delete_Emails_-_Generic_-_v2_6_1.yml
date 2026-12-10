@@ -498,7 +498,7 @@ tasks:
       '#default#':
       - "6"
       "yes":
-      - "19"
+      - '21'
     separatecontext: false
     conditions:
     - label: "yes"
@@ -574,7 +574,7 @@ tasks:
       scriptName: Set
     nexttasks:
       '#none#':
-      - "19"
+      - '21'
     scriptarguments:
       key:
         simple: MsgMailboxScope
@@ -611,7 +611,7 @@ tasks:
       scriptName: Set
     nexttasks:
       '#none#':
-      - "19"
+      - '21'
     scriptarguments:
       key:
         simple: MsgMailboxScope
@@ -685,7 +685,18 @@ tasks:
       mailbox_exclusion:
         simple: ${inputs.MsgMailboxExclusion}
       mailbox_scope:
-        simple: ${inputs.MsgMailboxScope}
+        complex:
+          root: inputs.MsgMailboxScope
+          transformers:
+          - operator: SetIfEmpty
+            args:
+              applyIfEmpty:
+                value:
+                  simple: 'true'
+              defaultValue:
+                value:
+                  simple: MsgMailboxScope
+                iscontext: true
       recipients:
         simple: ${inputs.MsgRecipients}
     loop:
@@ -932,7 +943,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "21"
+      - '18'
     note: false
     quietmode: 0
     scriptarguments:
@@ -963,7 +974,7 @@ tasks:
       {
         "position": {
           "x": 190,
-          "y": 1340
+          "y": 1880
         }
       }
   "18":
@@ -981,7 +992,7 @@ tasks:
       key:
         simple: KQLQuery
       value:
-        simple: (${inputs.MsgKQL}) AND Received>=${Time7DaysAgo}
+        simple: (${KQLQuery}) AND Received>=${Time7DaysAgo}
     separatecontext: false
     skipunavailable: false
     task:
@@ -989,7 +1000,7 @@ tasks:
       description: Set a value in context under the key you entered.
       id: a56e76ce-59af-4c25-8ced-de4a75525aa7
       iscommand: false
-      name: Create KQL query - provided query + search last 7 days
+      name: Add last 7 days to KQL query
       type: regular
       version: -1
       scriptName: Set
@@ -1000,7 +1011,7 @@ tasks:
       {
         "position": {
           "x": 190,
-          "y": 1680
+          "y": 2040
         }
       }
   "19":
@@ -1017,7 +1028,7 @@ tasks:
       - - left:
             iscontext: true
             value:
-              simple: inputs.MsgKQL
+              simple: KQLQuery
           operator: notContainsString
           right:
             value:
@@ -1030,7 +1041,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#default#':
-      - "20"
+      - '9'
       "yes":
       - "23"
     note: false
@@ -1039,7 +1050,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Check whether to modify KQL to search this week (the last 7 days) only. Only modify the KQL if the SearchThisWeek input is set to true AND the provided KQL query is not already time-bounded (it does not already contain Received).
+      description: Check whether to limit the KQL query to the last 7 days. Only modify the query if the SearchThisWeek input is set to true AND the query is not already time-bounded (it does not already contain Received).
       id: 0ba16dcb-d66f-49d8-8a0f-2a3dd9dfe3dc
       iscommand: false
       name: Search this week only and query not already time-bounded?
@@ -1052,7 +1063,7 @@ tasks:
       {
         "position": {
           "x": 500,
-          "y": 1050
+          "y": 1550
         }
       }
   "20":
@@ -1063,7 +1074,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "9"
+      - '19'
     note: false
     quietmode: 0
     scriptarguments:
@@ -1078,7 +1089,7 @@ tasks:
       description: Set a value in context under the key you entered.
       id: 0df0eb77-44e1-4694-8f06-4573ab19cf47
       iscommand: false
-      name: Set the non-modified KQL query
+      name: Set base KQL query from provided query
       type: regular
       version: -1
       scriptName: Set
@@ -1088,7 +1099,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 830,
+          "x": 190,
           "y": 1210
         }
       }
@@ -1110,9 +1121,9 @@ tasks:
     isoversize: false
     nexttasks:
       '#default#':
-      - "22"
+      - '24'
       "yes":
-      - "18"
+      - '20'
     note: false
     quietmode: 0
     separatecontext: false
@@ -1131,8 +1142,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 190,
-          "y": 1495
+          "x": 500,
+          "y": 1050
         }
       }
   "22":
@@ -1143,14 +1154,14 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "9"
+      - '19'
     note: false
     quietmode: 0
     scriptarguments:
       key:
         simple: KQLQuery
       value:
-        simple: Received>=${Time7DaysAgo}
+        simple: from:"${inputs.From}" AND subject:"${inputs.Subject}"
     separatecontext: false
     skipunavailable: false
     task:
@@ -1158,7 +1169,7 @@ tasks:
       description: Set a value in context under the key you entered.
       id: 858817e1-f175-4b51-8f0b-9635330c0898
       iscommand: false
-      name: Create KQL query - search last 7 days
+      name: Build base KQL query from From and Subject
       type: regular
       version: -1
       scriptName: Set
@@ -1169,7 +1180,7 @@ tasks:
       {
         "position": {
           "x": 830,
-          "y": 1680
+          "y": 1380
         }
       }
   "23":
@@ -1197,7 +1208,7 @@ tasks:
       {
         "position": {
           "x": 190,
-          "y": 1210
+          "y": 1720
         }
       }
     note: false
@@ -1207,6 +1218,52 @@ tasks:
     quietmode: 0
     isoversize: false
     isautoswitchedtoquietmode: false
+  '24':
+    conditions:
+    - label: "yes"
+      condition:
+      - - left:
+            iscontext: true
+            value:
+              simple: inputs.From
+          operator: isNotEmpty
+      - - left:
+            iscontext: true
+            value:
+              simple: inputs.Subject
+          operator: isNotEmpty
+    continueonerrortype: ""
+    id: "24"
+    ignoreworker: false
+    isautoswitchedtoquietmode: false
+    isoversize: false
+    nexttasks:
+      '#default#':
+      - '2'
+      "yes":
+      - '22'
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ""
+      id: 759e650d-d600-4e53-9710-71d3d681ec6d
+      iscommand: false
+      description: No KQL query was provided. Checks whether both From and Subject are available to build one. If not, the playbook ends without searching or deleting, to avoid a query that matches all emails.
+      name: Are From and Subject provided?
+      type: condition
+      version: -1
+    taskid: 759e650d-d600-4e53-9710-71d3d681ec6d
+    timertriggers: []
+    type: condition
+    view: |-
+      {
+        "position": {
+          "x": 830,
+          "y": 1210
+        }
+      }
 view: |-
   {
     "linkLabelsPosition": {

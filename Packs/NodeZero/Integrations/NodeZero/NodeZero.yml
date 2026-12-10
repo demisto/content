@@ -303,7 +303,7 @@ script:
     - name: lastUpdate
       description: The time of the last mirroring update. Used only on Cortex XSOAR versions before 6.6, which report the series found after this time.
       required: true
-  dockerimage: demisto/py3-tools:1.0.0.13712671
+  dockerimage: demisto/py3-tools:1.0.0.14648826
   isfetch: true
   isremotesyncin: true
   ismappable: false
