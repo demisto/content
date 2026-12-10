@@ -5,8 +5,8 @@ Intel 471's watcher alerts provide a mechanism by which customers can be notifie
 | **Parameter**                                                                    | **Description**                                                                             | **Required** |
 |----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|--------------|
 | Fetches incidents                                                                |                                                                                             | False        |
-| Username                                                                         | API username                                                                                | False        |
-| Password                                                                         | API key                                                                               | False        |
+| Username                                                                         | API credentials                                                                             | False        |
+| Password                                                                         | API credentials                                                                             | False        |
 | Intel 471 backend                                                                | Intel 471 backend selection                                                                 |  True        |
 | Maximum number of incidents per fetch                                            |                                                                                             | False        |
 | Traffic Light Protocol Color                                                     | The Traffic Light Protocol \(TLP\) designation to apply to indicators fetched from the feed | False        |
