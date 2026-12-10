@@ -1918,8 +1918,8 @@ def build_query_filter(args):
     filtering_args = {
         "minConfidence": args.get("min_confidence", ""),
         "maxConfidence": args.get("max_confidence", ""),
-        "minValidUntil": format_date(args.get("min_valid_from", "")),
-        "maxValidUntil": format_date(args.get("max_valid_from", "")),
+        "minValidUntil": format_date(args.get("min_valid_until", "")),
+        "maxValidUntil": format_date(args.get("max_valid_until", "")),
         "sources": argToList(args.get("sources")),
         "keywords": " ".join(argToList(args.get("keywords"))),
         "threatTypes": argToList(args.get("threat_types")),
@@ -1930,8 +1930,8 @@ def build_query_filter(args):
     if indicator_types:
         for ind_type in indicator_types:
             pattern_type = {
-                "ipv4": "{ind_type}-address",
-                "ipv6": "{ind_type}-address",
+                "ipv4": "{ind_type}-addr",
+                "ipv6": "{ind_type}-addr",
                 "domain": "{ind_type}-name",
             }.get(ind_type, "{ind_type}").format(ind_type=ind_type)
             filtering_args["patternTypes"].append(pattern_type)
