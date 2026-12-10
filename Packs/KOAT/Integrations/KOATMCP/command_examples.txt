@@ -1,0 +1,5 @@
+!koat-chatter-check query="\"CVE-2024-3400\"" lookback_days=3 baseline_days=14
+!koat-chatter-check query="\"Citrix\" AND (CVE OR zero-day OR exploit OR vulnerability OR patch)" lookback_days=1 baseline_days=14 spike_threshold=3
+!koat-context-summary query="\"CVE-2024-3400\"" lookback_days=3
+!koat-context-summary query="\"Salt Typhoon\"" question="Which sectors and victims are being reported?" lookback_days=7
+!koat-auth-test
