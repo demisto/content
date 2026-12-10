@@ -6555,6 +6555,802 @@ def test_acm_update_certificate_options_non_ok_calls_handler(mocker):
     handle_resp.assert_called_once_with(resp)
 
 
+ROUTE53_HOSTED_ZONE = {
+    "Id": "/hostedzone/Z111111QQQQQQQ",
+    "Name": "example.com.",
+    "CallerReference": "ref-1",
+    "Config": {"Comment": "test zone", "PrivateZone": False},
+    "ResourceRecordSetCount": 3,
+}
+ROUTE53_HOSTED_ZONE_PLAIN_ID = {**ROUTE53_HOSTED_ZONE, "Id": "Z111111QQQQQQQ"}
+
+
+def test_route53_hosted_zones_list_command_success(mocker):
+    """
+    Given: A mocked Route53 client returning one hosted zone and a NextMarker.
+    When: hosted_zones_list_command is called with limit, next_token, delegation_set_id and hosted_zone_type.
+    Then: It calls list_hosted_zones with MaxItems as a string and Marker, and outputs the zones with a plain ID
+          and the next token.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "HostedZones": [ROUTE53_HOSTED_ZONE],
+        "NextMarker": "Z222222",
+        "IsTruncated": True,
+    }
+    args = {
+        "limit": "10",
+        "next_token": "Z000000",
+        "delegation_set_id": "N123",
+        "hosted_zone_type": "PrivateHostedZone",
+    }
+
+    result = Route53.hosted_zones_list_command(mock_client, args)
+
+    mock_client.list_hosted_zones.assert_called_once_with(
+        Marker="Z000000", DelegationSetId="N123", HostedZoneType="PrivateHostedZone", MaxItems="10"
+    )
+    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_PLAIN_ID]
+    assert result.outputs["AWS.Route53(true)"] == {"HostedZonesNextToken": "Z222222"}
+    assert "example.com." in result.readable_output
+    assert "Z111111QQQQQQQ" in result.readable_output
+    assert ROUTE53_HOSTED_ZONE["Id"] == "/hostedzone/Z111111QQQQQQQ"
+
+
+def test_route53_hosted_zones_list_command_max_limit_last_page(mocker):
+    """
+    Given: A mocked Route53 client returning the last page, and a limit above the Route53 maximum of 100.
+    When: hosted_zones_list_command is called.
+    Then: MaxItems is capped at "100", no Marker is sent, and HostedZonesNextToken is written as None to clear a stale token.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "HostedZones": [ROUTE53_HOSTED_ZONE],
+    }
+
+    result = Route53.hosted_zones_list_command(mock_client, {"limit": "500"})
+
+    mock_client.list_hosted_zones.assert_called_once_with(MaxItems="100")
+    assert result.outputs["AWS.Route53(true)"] == {"HostedZonesNextToken": None}
+
+
+def test_route53_hosted_zones_list_command_empty(mocker):
+    """
+    Given: A mocked Route53 client returning no hosted zones.
+    When: hosted_zones_list_command is called without arguments.
+    Then: The default MaxItems of "50" is sent, it returns a readable message, and HostedZonesNextToken is
+          written as None to clear a stale token.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones.return_value = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK}, "HostedZones": []}
+
+    result = Route53.hosted_zones_list_command(mock_client, {})
+
+    mock_client.list_hosted_zones.assert_called_once_with(MaxItems="50")
+    assert result.readable_output == "No Route53 hosted zones were found."
+    assert result.outputs == {"AWS.Route53(true)": {"HostedZonesNextToken": None}}
+
+
+def test_route53_hosted_zones_list_command_error_response(mocker):
+    """
+    Given: A mocked Route53 client returning a non-OK HTTP status.
+    When: hosted_zones_list_command is called.
+    Then: AWSErrorHandler.handle_response_error is called with the response and the account ID.
+    """
+    from AWS import Route53, AWSErrorHandler
+
+    mock_client = mocker.Mock()
+    response = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.BAD_REQUEST}}
+    mock_client.list_hosted_zones.return_value = response
+    mock_handle_error = mocker.patch.object(AWSErrorHandler, "handle_response_error")
+
+    Route53.hosted_zones_list_command(mock_client, {"account_id": "123456789012"})
+
+    mock_handle_error.assert_called_once_with(response, "123456789012")
+
+
+def test_route53_hosted_zones_by_name_list_command_success(mocker):
+    """
+    Given: A mocked Route53 client returning one hosted zone, the requested DNSName and next-page values.
+    When: hosted_zones_by_name_list_command is called with dns_name, hosted_zone_id and limit.
+    Then: It calls list_hosted_zones_by_name with the right kwargs and outputs the DNSName, NextDNSName
+          and NextHostedZoneId, with the hosted zone ID without the prefix.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones_by_name.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "HostedZones": [ROUTE53_HOSTED_ZONE],
+        "DNSName": "example.com",
+        "NextDNSName": "next.example.com.",
+        "NextHostedZoneId": "Z333333",
+        "IsTruncated": True,
+    }
+    args = {"dns_name": "example.com", "hosted_zone_id": "Z111111QQQQQQQ", "limit": "1"}
+
+    result = Route53.hosted_zones_by_name_list_command(mock_client, args)
+
+    mock_client.list_hosted_zones_by_name.assert_called_once_with(
+        DNSName="example.com", HostedZoneId="Z111111QQQQQQQ", MaxItems="1"
+    )
+    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_PLAIN_ID]
+    assert result.outputs["AWS.Route53(true)"] == {
+        "HostedZonesDNSName": "example.com",
+        "HostedZonesNextDNSName": "next.example.com.",
+        "HostedZonesNextHostedZoneId": "Z333333",
+    }
+    assert "AWS Route53 Hosted Zones By Name" in result.readable_output
+
+
+def test_route53_hosted_zones_by_name_list_command_hosted_zone_id_without_dns_name(mocker):
+    """
+    Given: A hosted_zone_id argument without a dns_name argument.
+    When: hosted_zones_by_name_list_command is called.
+    Then: A DemistoException is raised before calling the API.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    with pytest.raises(DemistoException, match="dns_name argument is required"):
+        Route53.hosted_zones_by_name_list_command(mock_client, {"hosted_zone_id": "Z1"})
+    mock_client.list_hosted_zones_by_name.assert_not_called()
+
+
+def test_route53_hosted_zones_by_name_list_command_empty(mocker):
+    """
+    Given: A mocked Route53 client returning no hosted zones.
+    When: hosted_zones_by_name_list_command is called without arguments.
+    Then: It sends only the default MaxItems of "50", returns a readable message, and writes the DNS name and
+          next-page values as None to clear stale values.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones_by_name.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "HostedZones": [],
+    }
+
+    result = Route53.hosted_zones_by_name_list_command(mock_client, {})
+
+    mock_client.list_hosted_zones_by_name.assert_called_once_with(MaxItems="50")
+    assert result.readable_output == "No Route53 hosted zones were found."
+    assert result.outputs == {
+        "AWS.Route53(true)": {
+            "HostedZonesDNSName": None,
+            "HostedZonesNextDNSName": None,
+            "HostedZonesNextHostedZoneId": None,
+        }
+    }
+
+
+def test_route53_hosted_zones_by_name_list_command_error_response(mocker):
+    """
+    Given: A mocked Route53 client returning a non-OK HTTP status.
+    When: hosted_zones_by_name_list_command is called.
+    Then: AWSErrorHandler.handle_response_error is called.
+    """
+    from AWS import Route53, AWSErrorHandler
+
+    mock_client = mocker.Mock()
+    mock_client.list_hosted_zones_by_name.return_value = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.FORBIDDEN}}
+    mock_handle_error = mocker.patch.object(AWSErrorHandler, "handle_response_error")
+
+    Route53.hosted_zones_by_name_list_command(mock_client, {"dns_name": "example.com"})
+
+    mock_handle_error.assert_called_once()
+
+
+def test_route53_resource_record_sets_list_command_success(mocker):
+    """
+    Given: A mocked Route53 client returning a standard record with multiple values and an alias record.
+    When: resource_record_sets_list_command is called with start record arguments and a limit.
+    Then: It sends the right kwargs, outputs the full record sets with the plain hosted zone ID and the pagination
+          values, and the readable output shows the records and the alias target.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_resource_record_sets.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "ResourceRecordSets": [
+            {
+                "Name": "www.example.com.",
+                "Type": "A",
+                "TTL": 300,
+                "SetIdentifier": "weighted-1",
+                "Weight": 10,
+                "ResourceRecords": [{"Value": "1.1.1.1"}, {"Value": "2.2.2.2"}],
+            },
+            {
+                "Name": "app.example.com.",
+                "Type": "CNAME",
+                "AliasTarget": {
+                    "HostedZoneId": "Z0000000EXAMPLES3",
+                    "DNSName": "mybucket.s3-website-us-east-1.amazonaws.com.",
+                    "EvaluateTargetHealth": False,
+                },
+            },
+            {
+                "Name": "cidr.example.com.",
+                "Type": "A",
+                "SetIdentifier": "cidr-1",
+                "CidrRoutingConfig": {"CollectionId": "col-1", "LocationName": "loc-1"},
+            },
+        ],
+        "IsTruncated": True,
+        "NextRecordName": "z.example.com.",
+        "NextRecordType": "TXT",
+        "NextRecordIdentifier": "weighted-2",
+    }
+    args = {
+        "hosted_zone_id": "/hostedzone/Z111111QQQQQQQ",
+        "start_record_name": "a.example.com",
+        "start_record_type": "A",
+        "start_record_identifier": "weighted-0",
+        "limit": "3",
+    }
+
+    result = Route53.resource_record_sets_list_command(mock_client, args)
+
+    mock_client.list_resource_record_sets.assert_called_once_with(
+        HostedZoneId="/hostedzone/Z111111QQQQQQQ",
+        StartRecordName="a.example.com",
+        StartRecordType="A",
+        StartRecordIdentifier="weighted-0",
+        MaxItems="3",
+    )
+    record_sets_key = next(key for key in result.outputs if key.startswith("AWS.Route53.RecordSets("))
+    record_sets = result.outputs[record_sets_key]
+    assert len(record_sets) == 3
+    assert all(record["HostedZoneId"] == "Z111111QQQQQQQ" for record in record_sets)
+    assert record_sets[2]["CidrRoutingConfig"] == {"CollectionId": "col-1", "LocationName": "loc-1"}
+    assert result.outputs["AWS.Route53(true)"] == {
+        "RecordSetsNextRecordName": "z.example.com.",
+        "RecordSetsNextRecordType": "TXT",
+        "RecordSetsNextRecordIdentifier": "weighted-2",
+    }
+    assert "1.1.1.1" in result.readable_output
+    assert "mybucket.s3-website-us-east-1.amazonaws.com." in result.readable_output
+    assert "weighted-1" in result.readable_output
+
+
+def test_route53_resource_record_sets_list_command_last_page(mocker):
+    """
+    Given: A mocked Route53 client returning a non-truncated page, and a limit above the Route53 maximum of 300.
+    When: resource_record_sets_list_command is called.
+    Then: MaxItems is capped at "300", and the next-record values are written as None to clear stale values.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_resource_record_sets.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "ResourceRecordSets": [{"Name": "example.com.", "Type": "NS", "TTL": 172800, "ResourceRecords": [{"Value": "ns-1."}]}],
+        "IsTruncated": False,
+    }
+
+    result = Route53.resource_record_sets_list_command(mock_client, {"hosted_zone_id": "Z1", "limit": "1000"})
+
+    mock_client.list_resource_record_sets.assert_called_once_with(HostedZoneId="Z1", MaxItems="300")
+    assert result.outputs["AWS.Route53(true)"] == {
+        "RecordSetsNextRecordName": None,
+        "RecordSetsNextRecordType": None,
+        "RecordSetsNextRecordIdentifier": None,
+    }
+
+
+def test_route53_resource_record_sets_list_command_empty(mocker):
+    """
+    Given: A mocked Route53 client returning no record sets.
+    When: resource_record_sets_list_command is called without a limit.
+    Then: The default MaxItems of "50" is sent, it returns a readable message that names the hosted zone,
+          and the next-record values are written as None to clear stale values.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.list_resource_record_sets.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "ResourceRecordSets": [],
+        "IsTruncated": False,
+    }
+
+    result = Route53.resource_record_sets_list_command(mock_client, {"hosted_zone_id": "Z1"})
+
+    mock_client.list_resource_record_sets.assert_called_once_with(HostedZoneId="Z1", MaxItems="50")
+    assert result.readable_output == "No resource record sets were found in hosted zone Z1."
+    assert result.outputs == {
+        "AWS.Route53(true)": {
+            "RecordSetsNextRecordName": None,
+            "RecordSetsNextRecordType": None,
+            "RecordSetsNextRecordIdentifier": None,
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "args, error",
+    [
+        ({"hosted_zone_id": "Z1", "start_record_type": "A"}, "start_record_name argument is required"),
+        (
+            {"hosted_zone_id": "Z1", "start_record_name": "a.example.com", "start_record_identifier": "id"},
+            "start_record_name and start_record_type arguments are required",
+        ),
+    ],
+)
+def test_route53_resource_record_sets_list_command_invalid_start_args(mocker, args, error):
+    """
+    Given: start record arguments without the arguments they depend on.
+    When: resource_record_sets_list_command is called.
+    Then: A DemistoException is raised and the API is not called.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    with pytest.raises(DemistoException, match=error):
+        Route53.resource_record_sets_list_command(mock_client, args)
+    mock_client.list_resource_record_sets.assert_not_called()
+
+
+def test_route53_resource_record_sets_list_command_error_response(mocker):
+    """
+    Given: A mocked Route53 client returning a non-OK HTTP status.
+    When: resource_record_sets_list_command is called.
+    Then: AWSErrorHandler.handle_response_error is called.
+    """
+    from AWS import Route53, AWSErrorHandler
+
+    mock_client = mocker.Mock()
+    mock_client.list_resource_record_sets.return_value = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.BAD_REQUEST}}
+    mock_handle_error = mocker.patch.object(AWSErrorHandler, "handle_response_error")
+
+    Route53.resource_record_sets_list_command(mock_client, {"hosted_zone_id": "Z1", "account_id": "123456789012"})
+
+    mock_handle_error.assert_called_once()
+
+
+def _route53_change_response() -> dict:
+    return {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "ChangeInfo": {
+            "Id": "/change/C123",
+            "Status": "PENDING",
+            "SubmittedAt": datetime(2026, 1, 1, 12, 0, 0),
+            "Comment": "remove dangling record",
+        },
+    }
+
+
+def test_route53_resource_record_set_change_command_delete_values(mocker):
+    """
+    Given: A DELETE action with multiple resource records, a TTL, a set identifier, a weight and a comment.
+    When: resource_record_set_change_command is called.
+    Then: It sends one change with all the ResourceRecords, the SetIdentifier and the Weight,
+          and outputs the ChangeInfo with SubmittedAt as a string.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "DELETE",
+        "name": "app.example.com",
+        "type": "CNAME",
+        "ttl": "300",
+        "resource_records": '["old-bucket.s3.amazonaws.com", "other.example.com"]',
+        "set_identifier": "weighted-1",
+        "weight": "50",
+        "comment": "remove dangling record",
+    }
+
+    result = Route53.resource_record_set_change_command(mock_client, args)
+
+    mock_client.change_resource_record_sets.assert_called_once_with(
+        HostedZoneId="Z1",
+        ChangeBatch={
+            "Comment": "remove dangling record",
+            "Changes": [
+                {
+                    "Action": "DELETE",
+                    "ResourceRecordSet": {
+                        "Name": "app.example.com",
+                        "Type": "CNAME",
+                        "SetIdentifier": "weighted-1",
+                        "Weight": 50,
+                        "TTL": 300,
+                        "ResourceRecords": [{"Value": "old-bucket.s3.amazonaws.com"}, {"Value": "other.example.com"}],
+                    },
+                }
+            ],
+        },
+    )
+    assert result.outputs_prefix == "AWS.Route53.RecordSetsChange"
+    assert result.outputs_key_field == "Id"
+    assert result.outputs == {
+        "Id": "/change/C123",
+        "Status": "PENDING",
+        "SubmittedAt": "2026-01-01T12:00:00",
+        "Comment": "remove dangling record",
+    }
+    assert "DELETE" in result.readable_output
+    assert "PENDING" in result.readable_output
+
+
+def test_route53_resource_record_set_change_command_upsert_alias(mocker):
+    """
+    Given: An UPSERT action with alias target arguments, a health check ID and no comment.
+    When: resource_record_set_change_command is called.
+    Then: It sends an AliasTarget and the HealthCheckId without TTL or ResourceRecords, and without a Comment.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "UPSERT",
+        "name": "example.com",
+        "type": "A",
+        "alias_target_hosted_zone_id": "Z0000000EXAMPLELB",
+        "alias_target_dns_name": "my-lb.us-east-1.elb.amazonaws.com",
+        "alias_target_evaluate_target_health": "true",
+        "health_check_id": "hc-1",
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    change_batch = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]
+    assert "Comment" not in change_batch
+    assert change_batch["Changes"] == [
+        {
+            "Action": "UPSERT",
+            "ResourceRecordSet": {
+                "Name": "example.com",
+                "Type": "A",
+                "AliasTarget": {
+                    "HostedZoneId": "Z0000000EXAMPLELB",
+                    "DNSName": "my-lb.us-east-1.elb.amazonaws.com",
+                    "EvaluateTargetHealth": True,
+                },
+                "HealthCheckId": "hc-1",
+            },
+        }
+    ]
+
+
+def test_route53_resource_record_set_change_command_alias_default_evaluate_target_health(mocker):
+    """
+    Given: A CREATE action with alias target arguments but no alias_target_evaluate_target_health.
+    When: resource_record_set_change_command is called.
+    Then: EvaluateTargetHealth, which the API requires, is sent as False.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "CREATE",
+        "name": "example.com",
+        "type": "A",
+        "alias_target_hosted_zone_id": "Z0000000EXAMPLELB",
+        "alias_target_dns_name": "my-lb.us-east-1.elb.amazonaws.com",
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    record_set = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]["Changes"][0]["ResourceRecordSet"]
+    assert record_set["AliasTarget"]["EvaluateTargetHealth"] is False
+
+
+def test_route53_resource_record_set_change_command_value_with_comma(mocker):
+    """
+    Given: A TXT record whose single value contains commas, provided in the resource_records JSON argument.
+    When: resource_record_set_change_command is called.
+    Then: The value is sent as one ResourceRecord and is not split on the commas.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "CREATE",
+        "name": "example.com",
+        "type": "TXT",
+        "ttl": "300",
+        "resource_records": '[{"Value": "\\"v=spf1 include:a.com, include:b.com ~all\\""}]',
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    record_set = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]["Changes"][0]["ResourceRecordSet"]
+    assert record_set["ResourceRecords"] == [{"Value": '"v=spf1 include:a.com, include:b.com ~all"'}]
+
+
+@pytest.mark.parametrize(
+    "extra_args, expected_record_set_fields",
+    [
+        ({"record_region": "us-east-1", "set_identifier": "id-1"}, {"Region": "us-east-1", "SetIdentifier": "id-1"}),
+        ({"failover": "PRIMARY", "set_identifier": "id-1"}, {"Failover": "PRIMARY", "SetIdentifier": "id-1"}),
+        (
+            {"geo_location_country_code": "IL", "set_identifier": "id-1"},
+            {"GeoLocation": {"CountryCode": "IL"}, "SetIdentifier": "id-1"},
+        ),
+        (
+            {"geo_location_continent_code": "EU", "set_identifier": "id-1"},
+            {"GeoLocation": {"ContinentCode": "EU"}, "SetIdentifier": "id-1"},
+        ),
+        ({"multi_value_answer": "false", "set_identifier": "id-1"}, {"MultiValueAnswer": False, "SetIdentifier": "id-1"}),
+        (
+            {"cidr_routing_collection_id": "col-1", "cidr_routing_location_name": "loc-1", "set_identifier": "id-1"},
+            {"CidrRoutingConfig": {"CollectionId": "col-1", "LocationName": "loc-1"}, "SetIdentifier": "id-1"},
+        ),
+        (
+            {"geo_proximity_aws_region": "us-east-1", "geo_proximity_bias": "-20", "set_identifier": "id-1"},
+            {"GeoProximityLocation": {"AWSRegion": "us-east-1", "Bias": -20}, "SetIdentifier": "id-1"},
+        ),
+        (
+            {
+                "geo_proximity_coordinates_latitude": "12.5",
+                "geo_proximity_coordinates_longitude": "-45.1",
+                "set_identifier": "id-1",
+            },
+            {"GeoProximityLocation": {"Coordinates": {"Latitude": "12.5", "Longitude": "-45.1"}}, "SetIdentifier": "id-1"},
+        ),
+        ({"weight": "0", "set_identifier": "blue"}, {"Weight": 0, "SetIdentifier": "blue"}),
+    ],
+)
+def test_route53_resource_record_set_change_command_routing_policies(mocker, extra_args, expected_record_set_fields):
+    """
+    Given: A CREATE action with a set identifier and the arguments of one routing policy.
+    When: resource_record_set_change_command is called.
+    Then: The routing policy fields (including falsy values such as a weight of 0) are sent in the ResourceRecordSet.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "CREATE",
+        "name": "www.example.com",
+        "type": "A",
+        "ttl": "60",
+        "resource_records": '["1.1.1.1"]',
+        **extra_args,
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    record_set = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]["Changes"][0]["ResourceRecordSet"]
+    assert record_set == {
+        "Name": "www.example.com",
+        "Type": "A",
+        "TTL": 60,
+        "ResourceRecords": [{"Value": "1.1.1.1"}],
+        **expected_record_set_fields,
+    }
+
+
+@pytest.mark.parametrize(
+    "extra_args, error",
+    [
+        ({}, "Provide either the resource_records and ttl arguments"),
+        (
+            {
+                "resource_records": '["1.1.1.1"]',
+                "ttl": "300",
+                "alias_target_hosted_zone_id": "Z2",
+                "alias_target_dns_name": "a.b",
+            },
+            "not both",
+        ),
+        ({"resource_records": '["1.1.1.1"]'}, "ttl argument is required"),
+        ({"resource_records": "not json", "ttl": "60"}, "Invalid JSON in 'resource_records'"),
+        ({"resource_records": '{"Value": "1.1.1.1"}', "ttl": "60"}, "must be a JSON array"),
+        ({"resource_records": "[1]", "ttl": "60"}, "must be a non-empty string"),
+        ({"alias_target_dns_name": "a.b"}, "Both alias_target_hosted_zone_id and alias_target_dns_name are required"),
+        ({"alias_target_evaluate_target_health": "true"}, "Both alias_target_hosted_zone_id and alias_target_dns_name"),
+        (
+            {"alias_target_hosted_zone_id": "Z2", "alias_target_dns_name": "a.b", "ttl": "60"},
+            "ttl argument cannot be used with an alias record",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "weight": "10"},
+            "set_identifier argument is required when a routing policy is used",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "failover": "PRIMARY"},
+            "set_identifier argument is required when a routing policy is used",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "set_identifier": "blue", "weight": "256"},
+            "weight argument must be between 0 and 255",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "set_identifier": "blue", "weight": "-1"},
+            "weight argument must be between 0 and 255",
+        ),
+        (
+            {
+                "resource_records": '["1.1.1.1"]',
+                "ttl": "60",
+                "set_identifier": "blue",
+                "weight": "10",
+                "failover": "PRIMARY",
+            },
+            "only use one routing policy",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "set_identifier": "blue", "cidr_routing_collection_id": "c"},
+            "Both cidr_routing_collection_id and cidr_routing_location_name are required",
+        ),
+        (
+            {
+                "resource_records": '["1.1.1.1"]',
+                "ttl": "60",
+                "set_identifier": "blue",
+                "geo_proximity_coordinates_latitude": "1",
+            },
+            "Both geo_proximity_coordinates_latitude and geo_proximity_coordinates_longitude are required",
+        ),
+        (
+            {"resource_records": '["1.1.1.1"]', "ttl": "60", "set_identifier": "blue", "geo_proximity_bias": "10"},
+            "Geoproximity routing requires one of",
+        ),
+    ],
+)
+def test_route53_resource_record_set_change_command_validation_errors(mocker, extra_args, error):
+    """
+    Given: Invalid combinations of the resource_records, ttl, alias target and routing policy arguments.
+    When: resource_record_set_change_command is called.
+    Then: A DemistoException with a clear message is raised and the API is not called.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    args = {"hosted_zone_id": "Z1", "action": "CREATE", "name": "www.example.com", "type": "A", **extra_args}
+    with pytest.raises(DemistoException, match=error):
+        Route53.resource_record_set_change_command(mock_client, args)
+    mock_client.change_resource_record_sets.assert_not_called()
+
+
+def test_route53_resource_record_set_change_command_error_response(mocker):
+    """
+    Given: A mocked Route53 client returning a non-OK HTTP status.
+    When: resource_record_set_change_command is called with valid arguments.
+    Then: AWSErrorHandler.handle_response_error is called with the response and the account ID.
+    """
+    from AWS import Route53, AWSErrorHandler
+
+    mock_client = mocker.Mock()
+    response = {"ResponseMetadata": {"HTTPStatusCode": HTTPStatus.BAD_REQUEST}}
+    mock_client.change_resource_record_sets.return_value = response
+    mock_handle_error = mocker.patch.object(AWSErrorHandler, "handle_response_error")
+    args = {
+        "account_id": "123456789012",
+        "hosted_zone_id": "Z1",
+        "action": "CREATE",
+        "name": "www.example.com",
+        "type": "A",
+        "ttl": "300",
+        "resource_records": '["1.1.1.1"]',
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    mock_handle_error.assert_called_once_with(response, "123456789012")
+
+
+def test_route53_client_error_propagates(mocker):
+    """
+    Given: A mocked Route53 client raising a botocore ClientError (for example, a record that does not exist on DELETE).
+    When: resource_record_set_change_command is called.
+    Then: The ClientError propagates so that main() can handle it with AWSErrorHandler.handle_client_error.
+    """
+    from AWS import Route53
+    from botocore.exceptions import ClientError
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.side_effect = ClientError(
+        {"Error": {"Code": "InvalidChangeBatch", "Message": "record not found"}}, "ChangeResourceRecordSets"
+    )
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "DELETE",
+        "name": "www.example.com",
+        "type": "A",
+        "ttl": "300",
+        "resource_records": '["1.1.1.1"]',
+    }
+
+    with pytest.raises(ClientError):
+        Route53.resource_record_set_change_command(mock_client, args)
+
+
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        ({}, {"MaxItems": "50"}),
+        ({"limit": "10"}, {"MaxItems": "10"}),
+        ({"limit": "1000"}, {"MaxItems": "100"}),
+        ({"limit": "5", "next_token": "Z000000"}, {"MaxItems": "5", "Marker": "Z000000"}),
+    ],
+)
+def test_build_pagination_kwargs_limit_as_string(args, expected):
+    """
+    Given: Different limit and next_token arguments and a maximum limit of 100.
+    When: build_pagination_kwargs is called with limit_as_string=True.
+    Then: The limit is returned as a string that defaults to 50 and is capped at the maximum.
+    """
+    from AWS import build_pagination_kwargs
+
+    assert (
+        build_pagination_kwargs(args, max_limit=100, next_token_name="Marker", limit_name="MaxItems", limit_as_string=True)
+        == expected
+    )
+
+
+def test_build_pagination_kwargs_limit_is_a_number_by_default():
+    """
+    Given: A limit argument.
+    When: build_pagination_kwargs is called without limit_as_string.
+    Then: The limit is returned as a number, as before.
+    """
+    from AWS import build_pagination_kwargs
+
+    assert build_pagination_kwargs({"limit": "10"}) == {"MaxResults": 10}
+
+
+def test_route53_strip_hosted_zone_ids():
+    """
+    Given: Hosted zones with and without the /hostedzone/ prefix in their IDs.
+    When: Route53._strip_hosted_zone_ids is called.
+    Then: The prefix is removed from the returned zones, and the input zones are not modified.
+    """
+    from AWS import Route53
+
+    zones = [ROUTE53_HOSTED_ZONE, {"Id": "Z2", "Name": "b.com."}]
+
+    assert Route53._strip_hosted_zone_ids(zones) == [ROUTE53_HOSTED_ZONE_PLAIN_ID, {"Id": "Z2", "Name": "b.com."}]
+    assert zones[0]["Id"] == "/hostedzone/Z111111QQQQQQQ"
+
+
+def test_route53_commands_registered():
+    """
+    Given: The AWS integration module.
+    When: Inspecting COMMANDS_MAPPING, REQUIRED_ACTIONS and AWSServices.
+    Then: The Route53 commands, IAM actions and service are registered.
+    """
+    from AWS import COMMANDS_MAPPING, REQUIRED_ACTIONS, AWSServices, Route53
+
+    assert AWSServices("route53") == AWSServices.ROUTE53
+    assert COMMANDS_MAPPING["aws-route53-hosted-zones-list"] == Route53.hosted_zones_list_command
+    assert COMMANDS_MAPPING["aws-route53-hosted-zones-by-name-list"] == Route53.hosted_zones_by_name_list_command
+    assert COMMANDS_MAPPING["aws-route53-resource-record-sets-list"] == Route53.resource_record_sets_list_command
+    assert COMMANDS_MAPPING["aws-route53-resource-record-set-change"] == Route53.resource_record_set_change_command
+    assert "aws-route53-resource-record-sets-change" not in COMMANDS_MAPPING
+    for action in (
+        "route53:ListHostedZones",
+        "route53:ListHostedZonesByName",
+        "route53:ListResourceRecordSets",
+        "route53:ChangeResourceRecordSets",
+    ):
+        assert action in REQUIRED_ACTIONS
+
+
 def test_ec2_create_security_group_command_success(mocker):
     """
     Given: A mocked boto3 EC2 client and valid security group creation arguments.

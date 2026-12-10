@@ -141,6 +141,7 @@ def build_pagination_kwargs(
     max_limit: int = MAX_LIMIT_VALUE,
     next_token_name: str = "NextToken",
     limit_name: str = "MaxResults",
+    limit_as_string: bool = False,
 ) -> Dict[str, Any]:
     """
     Build pagination parameters for AWS API calls with proper validation and limits.
@@ -151,6 +152,8 @@ def build_pagination_kwargs(
         max_limit (int): The maximum possible limit for the pagination command.
         next_token_name (str): The name of the next token argument in AWS.
         limit_name (str): The name of the limit argument in AWS.
+        limit_as_string (bool): Whether to return the limit as a string, for APIs that expect it as a string
+            (for example, Route53 MaxItems). Defaults to False, which returns the limit as a number.
 
     Returns:
         Dict[str, Any]: Validated pagination parameters for AWS API
@@ -185,7 +188,10 @@ def build_pagination_kwargs(
         if (not isinstance(next_token, str)) or (len(next_token.strip()) == 0):
             raise ValueError("next_token must be a non-empty string")
         kwargs[next_token_name] = next_token.strip()
-    kwargs.update({limit_name: limit})
+    if limit_as_string and limit is not None:
+        kwargs[limit_name] = str(limit)
+    else:
+        kwargs[limit_name] = limit
     return kwargs
 
 
@@ -1295,6 +1301,7 @@ class AWSServices(str, Enum):
     CloudWatchLogs = "logs"
     NetworkFirewall = "network-firewall"
     STS = "sts"
+    ROUTE53 = "route53"
 
 
 class DatetimeEncoder(json.JSONEncoder):
@@ -11406,6 +11413,469 @@ class NetworkFirewall:
         )
 
 
+class Route53:
+    service = AWSServices.ROUTE53
+
+    HOSTED_ZONES_MAX_ITEMS = 100
+    RECORD_SETS_MAX_ITEMS = 300
+    MAX_RECORD_WEIGHT = 255
+    HOSTED_ZONE_ID_PREFIX = "/hostedzone/"
+    HOSTED_ZONES_HEADERS = ["Id", "Name", "ResourceRecordSetCount", "Config"]
+    ROUTING_POLICY_ARGS = {
+        "weight": ["weight"],
+        "latency": ["record_region"],
+        "failover": ["failover"],
+        "geolocation": ["geo_location_continent_code", "geo_location_country_code", "geo_location_subdivision_code"],
+        "multi_value_answer": ["multi_value_answer"],
+        "cidr_routing": ["cidr_routing_collection_id", "cidr_routing_location_name"],
+        "geo_proximity": [
+            "geo_proximity_aws_region",
+            "geo_proximity_local_zone_group",
+            "geo_proximity_coordinates_latitude",
+            "geo_proximity_coordinates_longitude",
+            "geo_proximity_bias",
+        ],
+    }
+    RECORD_SETS_HEADERS = ["Name", "Type", "TTL", "ResourceRecords", "AliasTarget", "SetIdentifier"]
+
+    @staticmethod
+    def _strip_hosted_zone_ids(hosted_zones: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
+        """
+        Returns copies of the hosted zones, with the /hostedzone/ prefix removed from their IDs, so that every hosted zone ID
+        in the context is a plain ID that can be used as is in the other Route53 commands.
+
+        Args:
+            hosted_zones (list[Dict[str, Any]]): The hosted zones returned by the API.
+
+        Returns:
+            list[Dict[str, Any]]: The hosted zones with plain IDs.
+        """
+        return [{**zone, "Id": zone.get("Id", "").removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)} for zone in hosted_zones]
+
+    @staticmethod
+    def hosted_zones_list_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
+        """
+        Retrieves the public and private hosted zones that are associated with the AWS account.
+
+        Args:
+            client (BotoClient): The boto3 client for Route53.
+            args (Dict[str, Any]): Command arguments including limit, next_token, delegation_set_id and hosted_zone_type.
+
+        Returns:
+            CommandResults: The hosted zones and the marker for the next page.
+        """
+        kwargs = remove_empty_elements(
+            {
+                "DelegationSetId": args.get("delegation_set_id"),
+                "HostedZoneType": args.get("hosted_zone_type"),
+            }
+        )
+        kwargs.update(
+            build_pagination_kwargs(
+                args,
+                max_limit=Route53.HOSTED_ZONES_MAX_ITEMS,
+                next_token_name="Marker",
+                limit_name="MaxItems",
+                limit_as_string=True,
+            )
+        )
+        print_debug_logs(client, f"Listing hosted zones with parameter keys: {list(kwargs.keys())} and {kwargs.get('MaxItems')=}")
+        response = client.list_hosted_zones(**kwargs)
+
+        if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != HTTPStatus.OK:
+            return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
+
+        response = serialize_response_with_datetime_encoding(response)
+        hosted_zones = Route53._strip_hosted_zone_ids(response.get("HostedZones", []))
+        next_marker = response.get("NextMarker")
+        print_debug_logs(client, f"{len(hosted_zones)=}, {bool(next_marker)=}")
+        # Outputs are intentionally not cleaned, so a missing NextMarker is written as null and clears a stale token.
+        next_page_outputs = {"AWS.Route53(true)": {"HostedZonesNextToken": next_marker}}
+        if not hosted_zones:
+            return CommandResults(readable_output="No Route53 hosted zones were found.", outputs=next_page_outputs)
+
+        outputs = {
+            "AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)": hosted_zones,
+            **next_page_outputs,
+        }
+        return CommandResults(
+            outputs=outputs,
+            readable_output=tableToMarkdown(
+                "AWS Route53 Hosted Zones",
+                hosted_zones,
+                headers=Route53.HOSTED_ZONES_HEADERS,
+                headerTransform=pascalToSpace,
+                removeNull=True,
+            ),
+            raw_response=response,
+        )
+
+    @staticmethod
+    def hosted_zones_by_name_list_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
+        """
+        Retrieves the hosted zones associated with the AWS account, in ASCII order by domain name.
+
+        Args:
+            client (BotoClient): The boto3 client for Route53.
+            args (Dict[str, Any]): Command arguments including dns_name, hosted_zone_id and limit.
+
+        Returns:
+            CommandResults: The hosted zones and the DNS name and hosted zone ID of the next page.
+        """
+        dns_name = args.get("dns_name")
+        hosted_zone_id = args.get("hosted_zone_id")
+        if hosted_zone_id and not dns_name:
+            raise DemistoException("The dns_name argument is required when hosted_zone_id is provided.")
+
+        kwargs = remove_empty_elements({"DNSName": dns_name, "HostedZoneId": hosted_zone_id})
+        kwargs.update(
+            build_pagination_kwargs(
+                {"limit": args.get("limit")},
+                max_limit=Route53.HOSTED_ZONES_MAX_ITEMS,
+                limit_name="MaxItems",
+                limit_as_string=True,
+            )
+        )
+        print_debug_logs(
+            client, f"Listing hosted zones by name with parameter keys: {list(kwargs.keys())} and {kwargs.get('MaxItems')=}"
+        )
+        response = client.list_hosted_zones_by_name(**kwargs)
+
+        if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != HTTPStatus.OK:
+            return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
+
+        response = serialize_response_with_datetime_encoding(response)
+        hosted_zones = Route53._strip_hosted_zone_ids(response.get("HostedZones", []))
+        print_debug_logs(client, f"{len(hosted_zones)=}, {response.get('IsTruncated')=}")
+        # Outputs are intentionally not cleaned, so missing next-page values are written as null and clear stale values.
+        next_page_outputs = {
+            "AWS.Route53(true)": {
+                "HostedZonesDNSName": response.get("DNSName"),
+                "HostedZonesNextDNSName": response.get("NextDNSName"),
+                "HostedZonesNextHostedZoneId": response.get("NextHostedZoneId"),
+            },
+        }
+        if not hosted_zones:
+            return CommandResults(readable_output="No Route53 hosted zones were found.", outputs=next_page_outputs)
+
+        outputs = {
+            "AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)": hosted_zones,
+            **next_page_outputs,
+        }
+        return CommandResults(
+            outputs=outputs,
+            readable_output=tableToMarkdown(
+                "AWS Route53 Hosted Zones By Name",
+                hosted_zones,
+                headers=Route53.HOSTED_ZONES_HEADERS,
+                headerTransform=pascalToSpace,
+                removeNull=True,
+            ),
+            raw_response=response,
+        )
+
+    @staticmethod
+    def resource_record_sets_list_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
+        """
+        Lists the resource record sets in a specified hosted zone.
+
+        Args:
+            client (BotoClient): The boto3 client for Route53.
+            args (Dict[str, Any]): Command arguments including hosted_zone_id, the start record arguments and limit.
+
+        Returns:
+            CommandResults: The resource record sets and the values for retrieving the next page.
+        """
+        hosted_zone_id = args["hosted_zone_id"]
+        start_record_name = args.get("start_record_name")
+        start_record_type = args.get("start_record_type")
+        start_record_identifier = args.get("start_record_identifier")
+        if start_record_type and not start_record_name:
+            raise DemistoException("The start_record_name argument is required when start_record_type is provided.")
+        if start_record_identifier and not (start_record_name and start_record_type):
+            raise DemistoException(
+                "The start_record_name and start_record_type arguments are required when start_record_identifier is provided."
+            )
+
+        kwargs = remove_empty_elements(
+            {
+                "HostedZoneId": hosted_zone_id,
+                "StartRecordName": start_record_name,
+                "StartRecordType": start_record_type,
+                "StartRecordIdentifier": start_record_identifier,
+            }
+        )
+        kwargs.update(
+            build_pagination_kwargs(
+                {"limit": args.get("limit")},
+                max_limit=Route53.RECORD_SETS_MAX_ITEMS,
+                limit_name="MaxItems",
+                limit_as_string=True,
+            )
+        )
+        print_debug_logs(
+            client,
+            f"Listing resource record sets with parameter keys: {list(kwargs.keys())} and {kwargs.get('MaxItems')=}",
+        )
+        response = client.list_resource_record_sets(**kwargs)
+
+        if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != HTTPStatus.OK:
+            return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
+
+        response = serialize_response_with_datetime_encoding(response)
+        record_sets = response.get("ResourceRecordSets", [])
+        print_debug_logs(client, f"{len(record_sets)=}, {response.get('IsTruncated')=}")
+        # Outputs are intentionally not cleaned, so missing next-record values are written as null and clear stale values.
+        next_page_outputs = {
+            "AWS.Route53(true)": {
+                "RecordSetsNextRecordName": response.get("NextRecordName"),
+                "RecordSetsNextRecordType": response.get("NextRecordType"),
+                "RecordSetsNextRecordIdentifier": response.get("NextRecordIdentifier"),
+            },
+        }
+        if not record_sets:
+            return CommandResults(
+                readable_output=f"No resource record sets were found in hosted zone {hosted_zone_id}.",
+                outputs=next_page_outputs,
+            )
+
+        plain_hosted_zone_id = hosted_zone_id.removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)
+        for record_set in record_sets:
+            record_set["HostedZoneId"] = plain_hosted_zone_id
+
+        outputs = {
+            "AWS.Route53.RecordSets(val.HostedZoneId == obj.HostedZoneId && val.Name == obj.Name"
+            " && val.Type == obj.Type && val.SetIdentifier == obj.SetIdentifier)": record_sets,
+            **next_page_outputs,
+        }
+        return CommandResults(
+            outputs=outputs,
+            readable_output=tableToMarkdown(
+                f"AWS Route53 Record Sets in hosted zone {hosted_zone_id}",
+                record_sets,
+                headers=Route53.RECORD_SETS_HEADERS,
+                headerTransform=pascalToSpace,
+                removeNull=True,
+            ),
+            raw_response=response,
+        )
+
+    @staticmethod
+    def _parse_resource_records(args: Dict[str, Any]) -> list[Dict[str, str]]:
+        """
+        Parses the resource_records JSON argument into the ResourceRecords structure of the API.
+
+        Args:
+            args (Dict[str, Any]): Command arguments including the resource_records JSON array, which is a list of
+                values, or a list of objects with a Value key.
+
+        Returns:
+            list[Dict[str, str]]: The ResourceRecords of the request, or an empty list if the argument was not provided.
+
+        Raises:
+            DemistoException: If the argument is not valid JSON, or is not a list of strings or objects with a Value key.
+        """
+        parsed_records = parse_json_arg(args, "resource_records")
+        if parsed_records is None:
+            return []
+        if not isinstance(parsed_records, list):
+            raise DemistoException("The resource_records argument must be a JSON array.")
+
+        resource_records = []
+        for record in parsed_records:
+            value = record.get("Value") if isinstance(record, dict) else record
+            if not isinstance(value, str) or not value:
+                raise DemistoException(
+                    "Each item of the resource_records argument must be a non-empty string, or an object with a Value key."
+                )
+            resource_records.append({"Value": value})
+        return resource_records
+
+    @staticmethod
+    def _build_routing_policy(args: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Builds the routing policy fields of a ResourceRecordSet, and validates that at most one routing policy is used.
+
+        Args:
+            args (Dict[str, Any]): Command arguments including the weight, record_region, failover, geolocation,
+                multi_value_answer, CIDR routing and geoproximity arguments.
+
+        Returns:
+            Dict[str, Any]: The routing policy fields of the ResourceRecordSet.
+
+        Raises:
+            DemistoException: If more than one routing policy is used, or a routing policy is incomplete or out of range.
+        """
+        used_policies = [
+            policy
+            for policy, arg_names in Route53.ROUTING_POLICY_ARGS.items()
+            if any(args.get(name) not in (None, "") for name in arg_names)
+        ]
+        if len(used_policies) > 1:
+            raise DemistoException(
+                f"A record can only use one routing policy, but the arguments of multiple policies were provided: "
+                f"{', '.join(used_policies)}."
+            )
+
+        weight = arg_to_number(args.get("weight"))
+        if weight is not None and not 0 <= weight <= Route53.MAX_RECORD_WEIGHT:
+            raise DemistoException(f"The weight argument must be between 0 and {Route53.MAX_RECORD_WEIGHT}.")
+        if bool(args.get("cidr_routing_collection_id")) != bool(args.get("cidr_routing_location_name")):
+            raise DemistoException(
+                "Both cidr_routing_collection_id and cidr_routing_location_name are required for CIDR routing."
+            )
+        latitude = args.get("geo_proximity_coordinates_latitude")
+        longitude = args.get("geo_proximity_coordinates_longitude")
+        if bool(latitude) != bool(longitude):
+            raise DemistoException(
+                "Both geo_proximity_coordinates_latitude and geo_proximity_coordinates_longitude are required for coordinates."
+            )
+        if "geo_proximity" in used_policies and not (
+            args.get("geo_proximity_aws_region") or args.get("geo_proximity_local_zone_group") or latitude
+        ):
+            raise DemistoException(
+                "Geoproximity routing requires one of geo_proximity_aws_region, geo_proximity_local_zone_group, "
+                "or the geo_proximity_coordinates_latitude and geo_proximity_coordinates_longitude arguments."
+            )
+
+        # A weight of 0 and a multi_value_answer of false are valid values, and remove_empty_elements keeps them.
+        return remove_empty_elements(
+            {
+                "Weight": weight,
+                "Region": args.get("record_region"),
+                "Failover": args.get("failover"),
+                "GeoLocation": {
+                    "ContinentCode": args.get("geo_location_continent_code"),
+                    "CountryCode": args.get("geo_location_country_code"),
+                    "SubdivisionCode": args.get("geo_location_subdivision_code"),
+                },
+                "MultiValueAnswer": arg_to_bool_or_none(args.get("multi_value_answer")),
+                "CidrRoutingConfig": {
+                    "CollectionId": args.get("cidr_routing_collection_id"),
+                    "LocationName": args.get("cidr_routing_location_name"),
+                },
+                "GeoProximityLocation": {
+                    "AWSRegion": args.get("geo_proximity_aws_region"),
+                    "LocalZoneGroup": args.get("geo_proximity_local_zone_group"),
+                    "Coordinates": {"Latitude": latitude, "Longitude": longitude},
+                    "Bias": arg_to_number(args.get("geo_proximity_bias")),
+                },
+            }
+        )
+
+    @staticmethod
+    def _build_resource_record_set(args: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Builds and validates the ResourceRecordSet of a single Route53 change.
+
+        Args:
+            args (Dict[str, Any]): Command arguments including name, type, ttl, resource_records, set_identifier,
+                health_check_id, the alias target arguments and the routing policy arguments.
+
+        Returns:
+            Dict[str, Any]: The ResourceRecordSet for the change request.
+
+        Raises:
+            DemistoException: If the resource records and alias target arguments are missing, combined, or incomplete,
+                or if the routing policy arguments are invalid, or the set_identifier is missing for a routing policy.
+        """
+        resource_records = Route53._parse_resource_records(args)
+        ttl = arg_to_number(args.get("ttl"))
+        set_identifier = args.get("set_identifier")
+        alias_hosted_zone_id = args.get("alias_target_hosted_zone_id")
+        alias_dns_name = args.get("alias_target_dns_name")
+        alias_evaluate_target_health = arg_to_bool_or_none(args.get("alias_target_evaluate_target_health"))
+        uses_alias = any(arg is not None for arg in (alias_hosted_zone_id, alias_dns_name, alias_evaluate_target_health))
+
+        if resource_records and uses_alias:
+            raise DemistoException("Provide either the resource_records argument or the alias target arguments, not both.")
+        if not resource_records and not uses_alias:
+            raise DemistoException(
+                "Provide either the resource_records and ttl arguments, or the alias_target_hosted_zone_id and "
+                "alias_target_dns_name arguments."
+            )
+        if resource_records and ttl is None:
+            raise DemistoException("The ttl argument is required when the resource_records argument is provided.")
+        if uses_alias and not (alias_hosted_zone_id and alias_dns_name):
+            raise DemistoException("Both alias_target_hosted_zone_id and alias_target_dns_name are required for an alias record.")
+        if uses_alias and ttl is not None:
+            raise DemistoException("The ttl argument cannot be used with an alias record.")
+
+        routing_policy = Route53._build_routing_policy(args)
+        if routing_policy and not set_identifier:
+            raise DemistoException("The set_identifier argument is required when a routing policy is used.")
+
+        alias_target = {
+            "HostedZoneId": alias_hosted_zone_id,
+            "DNSName": alias_dns_name,
+            "EvaluateTargetHealth": bool(alias_evaluate_target_health),
+        }
+        # Routing policy values such as a weight of 0 or a multi_value_answer of false are valid, so only empty
+        # containers are removed from the record set.
+        return remove_empty_elements(
+            {
+                "Name": args.get("name"),
+                "Type": args.get("type"),
+                "SetIdentifier": set_identifier,
+                "TTL": ttl,
+                "ResourceRecords": resource_records,
+                "AliasTarget": alias_target if uses_alias else None,
+                "HealthCheckId": args.get("health_check_id"),
+                **routing_policy,
+            }
+        )
+
+    @staticmethod
+    def resource_record_set_change_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
+        """
+        Creates, updates (upserts) or deletes a single resource record set in a hosted zone.
+
+        Args:
+            client (BotoClient): The boto3 client for Route53.
+            args (Dict[str, Any]): Command arguments including hosted_zone_id, action, comment and the record set arguments.
+
+        Returns:
+            CommandResults: The change information returned by Route53.
+        """
+        action = args.get("action")
+        record_set = Route53._build_resource_record_set(args)
+        kwargs = {
+            "HostedZoneId": args["hosted_zone_id"],
+            "ChangeBatch": remove_empty_elements(
+                {
+                    "Comment": args.get("comment"),
+                    "Changes": [{"Action": action, "ResourceRecordSet": record_set}],
+                }
+            ),
+        }
+        # Log only non-sensitive fields: record names and values can reveal customer domains and infrastructure.
+        print_debug_logs(
+            client,
+            f"Changing a resource record set with record keys: {list(record_set.keys())} and {action=}, "
+            f"{record_set.get('Type')=}, {len(record_set.get('ResourceRecords', []))=}",
+        )
+        response = client.change_resource_record_sets(**kwargs)
+
+        if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != HTTPStatus.OK:
+            return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
+
+        response = serialize_response_with_datetime_encoding(response)
+        change_info = response.get("ChangeInfo", {})
+        return CommandResults(
+            outputs_prefix="AWS.Route53.RecordSetsChange",
+            outputs_key_field="Id",
+            outputs=change_info,
+            readable_output=tableToMarkdown(
+                f"AWS Route53 {action} request submitted for record {record_set.get('Name')} ({record_set.get('Type')})",
+                change_info,
+                headers=["Id", "Status", "SubmittedAt", "Comment"],
+                headerTransform=pascalToSpace,
+                removeNull=True,
+            ),
+            raw_response=response,
+        )
+
+
 def get_file_path(file_id):
     filepath_result = demisto.getFilePath(file_id)
     return filepath_result
@@ -11644,6 +12114,10 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "aws-network-firewall-resource-untag": NetworkFirewall.untag_resource_command,
     "aws-network-firewall-logging-configuration-describe": NetworkFirewall.describe_logging_configuration_command,
     "aws-network-firewall-logging-configuration-update": NetworkFirewall.update_logging_configuration_command,
+    "aws-route53-hosted-zones-list": Route53.hosted_zones_list_command,
+    "aws-route53-hosted-zones-by-name-list": Route53.hosted_zones_by_name_list_command,
+    "aws-route53-resource-record-sets-list": Route53.resource_record_sets_list_command,
+    "aws-route53-resource-record-set-change": Route53.resource_record_set_change_command,
 }
 
 REQUIRED_ACTIONS: list[str] = [
@@ -11854,6 +12328,10 @@ REQUIRED_ACTIONS: list[str] = [
     "network-firewall:UntagResource",
     "network-firewall:DescribeLoggingConfiguration",
     "network-firewall:UpdateLoggingConfiguration",
+    "route53:ListHostedZones",
+    "route53:ListHostedZonesByName",
+    "route53:ListResourceRecordSets",
+    "route53:ChangeResourceRecordSets",
 ]
 
 COMMAND_SERVICE_MAP = {
