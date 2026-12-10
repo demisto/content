@@ -361,7 +361,16 @@ Retrieves alerts from the HelloWorld API. Use this command for development and d
 
 #### Context Output
 
-There is no context output for this command.
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| HelloWorld.Event.id | Number | The ID of the alert. |
+| HelloWorld.Event.severity | String | The severity of the alert. |
+| HelloWorld.Event.user | String | The user associated with the alert. |
+| HelloWorld.Event.action | String | The action that triggered the alert. |
+| HelloWorld.Event.date | Date | The date of the alert occurrence, as returned by the API. |
+| HelloWorld.Event.status | String | The status of the alert. |
+| HelloWorld.Event._time | Date | The event time in the format sent to Cortex XSIAM, in ISO 8601 format \(e.g., "2026-01-15T00:00:00Z"\). Set only when the alert has a date. |
+| HelloWorld.Event.source_log_type | String | The source log type of the event. |
 
 #### Command example
 
