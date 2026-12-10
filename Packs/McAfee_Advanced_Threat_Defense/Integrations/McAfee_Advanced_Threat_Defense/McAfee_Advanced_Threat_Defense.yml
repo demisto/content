@@ -1,5 +1,7 @@
 category: Forensics & Malware Analysis
 provider: Trellix
+sectionorder:
+- Connect
 commonfields:
   id: McAfee Advanced Threat Defense
   version: -1
@@ -8,29 +10,35 @@ configuration:
   name: baseUrl
   required: true
   type: 0
+  section: Connect
 - display: Username
   name: credentials
   defaultvalue: ""
   type: 9
   required: false
+  section: Connect
 - display: 'Trust any certificate (not secure)'
   name: unsecure
   type: 8
   required: false
+  section: Connect
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
+  section: Connect
 - display: Username (Deprecated)
   name: username
   hidden: true
   type: 0
   required: false
+  section: Connect
 - display: Password (Deprecated)
   name: password
   hidden: true
   type: 4
   required: false
+  section: Connect
 description: 'Integrated advanced threat detection: Enhancing protection from network edge to endpoint.'
 display: McAfee Advanced Threat Defense
 name: McAfee Advanced Threat Defense
