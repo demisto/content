@@ -1305,10 +1305,20 @@ class TestCommandArgumentHandling:
                 "uploads": ["tok"],
             }
 
-            def test_update_ticket_with_filename_without_file_id(self, zendesk_client):
-                msg = re.escape("You cannot specify 'filename' without providing 'file_id'.")
-                with pytest.raises(DemistoException, match=msg):
-                    zendesk_client.zendesk_ticket_update(ticket_id=1, filename="custom.txt")
+        def test_oauth_authorization_header_is_preserved_when_mirroring(self, requests_mock):
+            requests_mock.put(full_url("tickets/1"), json={"ticket": {"id": 1}})
+            oauth_client = ZendeskClient(BASE_URL, password="oauth-token")
+
+            oauth_client.zendesk_ticket_update(ticket_id=1, comment="mirrored comment", results=False, is_mirror=True)
+
+            request = requests_mock.last_request
+            assert request.headers["Authorization"] == "Bearer oauth-token"
+            assert request.headers["user-agent"] == MIRROR_USER_AGENT
+
+        def test_update_ticket_with_filename_without_file_id(self, zendesk_client):
+            msg = re.escape("You cannot specify 'filename' without providing 'file_id'.")
+            with pytest.raises(DemistoException, match=msg):
+                zendesk_client.zendesk_ticket_update(ticket_id=1, filename="custom.txt")
 
     class TestGetModifiedRemoteData:
         @staticmethod
