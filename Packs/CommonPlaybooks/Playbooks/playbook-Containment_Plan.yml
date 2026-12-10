@@ -1035,10 +1035,10 @@ tasks:
       version: -1
       name: Get endpoint info
       description: Gets a list of endpoints, according to the passed filters. If there are no filters, all endpoints are returned. Filtering by multiple fields is concatenated using the AND condition (OR is not supported). Maximum result set size is 100. Offset is the zero-based number of endpoints from the start of the result set (start by counting from 0).
-      script: '|||core-get-endpoints'
+      script: 'Builtin|||getEndpoints'
       type: regular
       iscommand: true
-      brand: ""
+      brand: "Builtin"
     nexttasks:
       '#none#':
       - "138"
@@ -1364,8 +1364,10 @@ outputs:
 - contextPath: QuarantinedFilesFromEndpoints
   description: The quarantined files from endpoint.
   type: unknown
-- contextPath: Core.blocklist.added_hashes
-  description: The file Hash that was added to the blocklist.
+- contextPath: Core.Blocklist.FileHash
+  description: The file hash that was added to the blocklist.
+- contextPath: Core.Blocklist.Status
+  description: The blocklist status of the file hash (e.g., Added).
 - contextPath: Core.Isolation.endpoint_id
   description: The isolated endpoint ID.
 tests:

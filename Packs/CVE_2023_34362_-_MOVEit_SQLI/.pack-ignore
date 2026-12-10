@@ -1,3 +1,5 @@
 [file:playbook-CVE-2023-34362_-_MOVEit_Transfer_SQL_Injection.yml]
 ignore=GR107
 
+[file:playbook-CVE-2023-34362_-_MOVEit_Transfer_SQL_Injection_builtins.yml]
+ignore=GR107

@@ -45,10 +45,10 @@ tasks:
       name: Get Issue Extended Fields
       description: Retrieves comprehensive recommendations for an issue, including remediation.
         steps, playbook suggestions, and recommended actions.
-      script: '|||core-get-issue-recommendations'
+      script: Builtin|||getIssueRecommendations
       type: regular
       iscommand: true
-      brand: ""
+      brand: Builtin
     nexttasks:
       '#none#':
       - "22"
@@ -508,4 +508,6 @@ outputs:
   type: boolean
 sourceplaybookid: AWS - EC2 Instance Security Group Remediation
 adopted: true
+marketplaces:
+- platform
 fromversion: 8.0.0

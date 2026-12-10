@@ -513,7 +513,7 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "38"
+      - "14"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -555,16 +555,16 @@ tasks:
       id: 803fca7c-4575-4230-89aa-f391384863fd
       version: -1
       name: '[XDR] Retrieve file from endpoint'
-      description: Starts a Cortex Core IR file retrieval action for the requested
-        Windows path. The task uses built-in polling arguments, so a separate core-action-status-get
-        task is not required.
-      script: '|||core-retrieve-files'
+      description: Starts a Cortex file retrieval action for the requested
+        Windows path. The task uses built-in polling and returns the retrieved archive
+        to the War Room as a file entry, so separate action status and file details tasks are not required.
+      script: Builtin|||retrieveFiles
       type: regular
       iscommand: true
-      brand: ""
+      brand: Builtin
     nexttasks:
       '#none#':
-      - "15"
+      - "26"
     scriptarguments:
       endpoint_ids:
         simple: ${inputs.endpoint_id}
@@ -581,41 +581,6 @@ tasks:
         "position": {
           "x": 275,
           "y": 1470
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 1
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  "15":
-    id: "15"
-    taskid: 2bba64ba-83e7-40ce-8788-89abba9cb2a9
-    type: regular
-    task:
-      id: 2bba64ba-83e7-40ce-8788-89abba9cb2a9
-      version: -1
-      name: '[XDR] Get retrieved file details'
-      description: Creates a War Room file entry for the archive retrieved from Cortex XDR, using the action ID returned by core-retrieve-files.
-      script: '|||core-retrieve-file-details'
-      type: regular
-      iscommand: true
-      brand: ""
-    nexttasks:
-      '#none#':
-      - "26"
-    scriptarguments:
-      action_id:
-        simple: ${Core.RetrievedFiles.action_id}
-    separatecontext: false
-    continueonerrortype: ""
-    view: |-
-      {
-        "position": {
-          "x": 275,
-          "y": 1655
         }
       }
     note: false
@@ -867,10 +832,10 @@ tasks:
       version: -1
       name: '[XDR] Add ANY.RUN IOCs to XDR IOC rules'
       description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined, disregard any other provided arguments, as the ioc_object takes precedence. Validates the indicator parameters when ioc_object is used. If `vendor_name`, `vendor_reputation`, and `vendor_reliability` are used, only a single vendor is supported. For multiple vendors, utilize an `ioc_object` in JSON format. Adding a rule with the same indicator, but with different parameters, will update the existing rule.
-      script: Cortex Core - IR|||core-add-indicator-rule
+      script: Builtin|||addIOCRule
       type: regular
       iscommand: true
-      brand: Cortex Core - IR
+      brand: Builtin
     nexttasks:
       '#none#':
       - "5"
@@ -904,7 +869,7 @@ tasks:
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
       description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling
-        core-add-indicator-rule.
+        addIOCRule.
       type: condition
       iscommand: false
       brand: ""
@@ -912,7 +877,7 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "39"
+      - "22"
     separatecontext: false
     conditions:
     - label: "yes"
@@ -1063,80 +1028,6 @@ tasks:
         "position": {
           "x": 705,
           "y": 2580
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 1
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  "38":
-    id: "38"
-    taskid: 545a9bf9-c17c-483c-8f48-135eaf6e7800
-    type: condition
-    task:
-      id: 545a9bf9-c17c-483c-8f48-135eaf6e7800
-      version: -1
-      name: Is Cortex Core - IR available?
-      description: Returns yes if Cortex Core - IR is available. Otherwise, returns no.
-      scriptName: IsIntegrationAvailable
-      type: condition
-      iscommand: false
-      brand: ""
-    nexttasks:
-      '#default#':
-      - "5"
-      "yes":
-      - "14"
-    scriptarguments:
-      brandname:
-        simple: Cortex Core - IR
-    separatecontext: false
-    continueonerrortype: ""
-    view: |-
-      {
-        "position": {
-          "x": 162.5,
-          "y": 1285
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 1
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  "39":
-    id: "39"
-    taskid: f66a4148-402c-442d-8042-f9e3b11d6796
-    type: condition
-    task:
-      id: f66a4148-402c-442d-8042-f9e3b11d6796
-      version: -1
-      name: Is Cortex Core - IR available?
-      description: Returns yes if Cortex Core - IR is available. Otherwise, returns no.
-      scriptName: IsIntegrationAvailable
-      type: condition
-      iscommand: false
-      brand: ""
-    nexttasks:
-      '#default#':
-      - "5"
-      "yes":
-      - "22"
-    scriptarguments:
-      brandname:
-        simple: Cortex Core - IR
-    separatecontext: false
-    continueonerrortype: ""
-    view: |-
-      {
-        "position": {
-          "x": 827.5,
-          "y": 4060
         }
       }
     note: false
@@ -1378,8 +1269,8 @@ outputs:
 quiet: true
 adopted: true
 marketplaces:
-- platform
 - marketplacev2
+- platform
 supportedModules:
 - edr
 - xsiam
