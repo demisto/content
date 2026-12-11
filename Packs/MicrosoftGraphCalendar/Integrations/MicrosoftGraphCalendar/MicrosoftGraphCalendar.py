@@ -436,13 +436,14 @@ def delete_event_command(client: MsGraphClient, args: dict) -> tuple[str, dict, 
     client.delete_event(**args)
 
     # get the event data from the context
-    event_data = demisto.dt(demisto.context(), f'{INTEGRATION_CONTEXT_NAME}.Event(val.ID === "{event_id}")')
-    if isinstance(event_data, list):
-        event_data = event_data[0]
+    context_events = argToList(demisto.get(demisto.context(), f"{INTEGRATION_CONTEXT_NAME}.Event"))
+    event_data: dict = next((event for event in context_events if isinstance(event, dict) and event.get("ID") == event_id), {})
 
     # add a field that indicates that the event was deleted
-    event_data["Deleted"] = True  # add a field with the members to the event
-    entry_context = {f"{INTEGRATION_CONTEXT_NAME}.Event(val.ID === obj.ID)": event_data}
+    entry_context: dict = {}
+    if event_data:
+        event_data["Deleted"] = True  # add a field with the members to the event
+        entry_context = {f"{INTEGRATION_CONTEXT_NAME}.Event(val.ID === obj.ID)": event_data}
 
     human_readable = "Event was deleted successfully."
     return human_readable, entry_context, NO_OUTPUTS

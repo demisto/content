@@ -1366,6 +1366,24 @@ def incident_do_command(client: Client, args: dict[str, Any], action: str) -> Co
     )
 
 
+def get_file_name_from_context(context_key: str, file_entry: str | None) -> str | list[str]:
+    """Get the name of the file with the given entry ID from the given context key.
+
+    Args:
+        context_key: The context key holding the files, e.g. File or InfoFile.
+        file_entry: The entry ID of the file.
+
+    Return a single name if one file matches, a list of names if several match, or an empty list if none match.
+    """
+    context_files = argToList((demisto.context() or {}).get(context_key))
+    file_names = [
+        file["Name"]
+        for file in context_files
+        if isinstance(file, dict) and file.get("EntryID") == file_entry and file.get("Name") is not None
+    ]
+    return file_names[0] if len(file_names) == 1 else file_names
+
+
 def attachment_upload_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Upload attachment to certain incident in TOPdesk.
 
@@ -1378,9 +1396,9 @@ def attachment_upload_command(client: Client, args: dict[str, Any]) -> CommandRe
     """
 
     file_entry = args.get("file")
-    file_name = demisto.dt(demisto.context(), f"File(val.EntryID=='{file_entry}').Name")
+    file_name: Any = get_file_name_from_context("File", file_entry)
     if not file_name:  # in case of info file
-        file_name = demisto.dt(demisto.context(), f"InfoFile(val.EntryID=='{file_entry}').Name")
+        file_name = get_file_name_from_context("InfoFile", file_entry)
 
     if not file_name:
         raise ValueError(f"Could not fine file in entry with entry_id: {file_entry}")

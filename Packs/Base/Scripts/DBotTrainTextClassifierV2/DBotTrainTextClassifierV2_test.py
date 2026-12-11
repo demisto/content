@@ -1,8 +1,10 @@
+import pytest
 from CommonServerPython import *
 from DBotTrainTextClassifierV2 import (
     ALL_LABELS,
     DBOT_TAG_FIELD,
     get_data_with_mapped_label,
+    get_file_entry_id,
     get_phishing_map_labels,
     read_file,
     read_files_by_name,
@@ -40,11 +42,107 @@ def test_read_file(mocker):
 
 def test_read_files_by_name(mocker):
     mocker.patch.object(demisto, "getFilePath", return_value={"path": "./TestData/input_json_file_test"})
-    mocker.patch.object(demisto, "dt", return_value={"EntryID": "ads@Asd2"})
+    mocker.patch.object(
+        demisto,
+        "context",
+        return_value={"File": [{"Name": "file1", "EntryID": "ads@Asd1"}, {"Name": "file2", "EntryID": "ads@Asd2"}]},
+    )
     data = read_files_by_name("file1,file2", "json")
     assert len(data) == 4
     data = read_files_by_name("file1,", "json")
     assert len(data) == 2
+
+
+def test_get_file_entry_id_match(mocker):
+    """
+    Given:
+        - A context with several files, two of them sharing the requested name.
+    When:
+        - Calling get_file_entry_id with the name (surrounded by whitespace).
+    Then:
+        - The entry ID of the first file with that exact name is returned.
+    """
+    context = {
+        "File": [
+            {"Name": "other.json", "EntryID": "1@1"},
+            {"Name": "train.json", "EntryID": "2@2"},
+            {"Name": "train.json", "EntryID": "3@3"},
+        ]
+    }
+    mocker.patch.object(demisto, "context", return_value=context)
+    assert get_file_entry_id(" train.json ") == "2@2"
+
+
+def test_get_file_entry_id_single_file_dict(mocker):
+    """
+    Given:
+        - A context where File is a single dict and not a list.
+    When:
+        - Calling get_file_entry_id with the name of that file.
+    Then:
+        - The entry ID of that file is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value={"File": {"Name": "train.json", "EntryID": "2@2"}})
+    assert get_file_entry_id("train.json") == "2@2"
+
+
+@pytest.mark.parametrize(
+    "file_name",
+    [
+        "x' || val.Name != '",
+        "train.json') || (true",
+        "' == '",
+        'train"json',
+        "train.json'",
+    ],
+)
+def test_get_file_entry_id_special_characters(mocker, file_name):
+    """
+    Given:
+        - A context with files whose names differ from the requested name.
+        - A requested name that contains quotes, parentheses, '||' or '=='.
+    When:
+        - Calling get_file_entry_id.
+    Then:
+        - No other file is matched and an error is returned.
+    """
+    context = {"File": [{"Name": "train.json", "EntryID": "1@1"}, {"Name": "other.json", "EntryID": "2@2"}]}
+    mocker.patch.object(demisto, "context", return_value=context)
+    return_error_mock = mocker.patch("DBotTrainTextClassifierV2.return_error", side_effect=Exception("not found"))
+    with pytest.raises(Exception, match="not found"):
+        get_file_entry_id(file_name)
+    assert file_name.strip() in return_error_mock.call_args[0][0]
+
+
+def test_get_file_entry_id_special_characters_exact_match(mocker):
+    """
+    Given:
+        - A context with a file whose name contains quotes, parentheses, '||' and '=='.
+    When:
+        - Calling get_file_entry_id with that exact name.
+    Then:
+        - The entry ID of that file is returned.
+    """
+    file_name = "a'b\"(c) || d == e.json"
+    context = {"File": [{"Name": "train.json", "EntryID": "1@1"}, {"Name": file_name, "EntryID": "2@2"}]}
+    mocker.patch.object(demisto, "context", return_value=context)
+    assert get_file_entry_id(file_name) == "2@2"
+
+
+@pytest.mark.parametrize("context", [{}, None, {"File": []}, {"File": [{"Name": "other.json", "EntryID": "1@1"}]}])
+def test_get_file_entry_id_no_match(mocker, context):
+    """
+    Given:
+        - A context with no File key, an empty context, or no file with the requested name.
+    When:
+        - Calling get_file_entry_id.
+    Then:
+        - An error is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=context)
+    mocker.patch("DBotTrainTextClassifierV2.return_error", side_effect=Exception("not found"))
+    with pytest.raises(Exception, match="not found"):
+        get_file_entry_id("train.json")
 
 
 def test_get_data_with_mapped_label():

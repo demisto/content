@@ -1,3 +1,6 @@
+from copy import deepcopy
+
+import pytest
 from CiscoUmbrellaEnforcement import prepare_suffix, Client
 
 
@@ -92,13 +95,75 @@ def test_domain_delete_command_with_name(mocker):
 
     client_mock = Mock(Client)
     client_mock.delete_domains.return_value = Mock(status_code=204)
-    mocker.patch.object(demisto, "dt", return_value={"name": "example.com", "IsDeleted": True})
+    mocker.patch.object(demisto, "context", return_value={"UmbrellaEnforcement": {"Domains": {"name": "example.com"}}})
     args = {"name": "example.com"}
     result = domain_delete_command(client_mock, args)
     assert result.readable_output == "example.com domain was removed from blacklist"
     assert result.outputs_prefix == "UmbrellaEnforcement.Domains"
     assert result.outputs_key_field == "id"
     assert result.outputs == {"name": "example.com", "IsDeleted": True}
+
+
+CONTEXT_DOMAINS = [
+    {"id": 1, "name": "example.com"},
+    {"id": 2, "name": "other.com"},
+    {"id": 3, "name": 'a" || val.name == "other.com'},
+]
+
+
+@pytest.mark.parametrize(
+    "args, expected_outputs",
+    [
+        ({"name": "other.com"}, {"id": 2, "name": "other.com", "IsDeleted": True}),
+        ({"id": "2"}, {"id": 2, "name": "other.com", "IsDeleted": True}),
+        ({"name": 'a" || val.name == "other.com'}, {"id": 3, "name": 'a" || val.name == "other.com', "IsDeleted": True}),
+        ({"name": 'x") || (val.name == "example.com'}, None),
+        ({"id": '1" || val.id == "2'}, None),
+        ({"name": "missing.com"}, None),
+    ],
+)
+def test_domain_delete_command_context_special_characters(mocker, args, expected_outputs):
+    """
+    Given:
+    - Several domains in the context, one of them with quotes and operators in its name.
+    - A domain name or id argument, some of them containing quotes, parentheses, '||' and '=='.
+    When:
+    - Calling the domain_delete_command function.
+    Then:
+    - Ensure only the context entry whose name or id equals the argument is marked as deleted.
+    - Ensure no other entry is returned when there is no exact match.
+    """
+    from CiscoUmbrellaEnforcement import domain_delete_command
+    import demistomock as demisto
+    from unittest.mock import Mock
+
+    client_mock = Mock(Client)
+    client_mock.delete_domains.return_value = Mock(status_code=204)
+    mocker.patch.object(demisto, "context", return_value={"UmbrellaEnforcement": {"Domains": deepcopy(CONTEXT_DOMAINS)}})
+    result = domain_delete_command(client_mock, args)
+    assert result.outputs == expected_outputs
+
+
+def test_domain_delete_command_no_context(mocker):
+    """
+    Given:
+    - A domain name to delete.
+    - No UmbrellaEnforcement.Domains key in the context.
+    When:
+    - Calling the domain_delete_command function.
+    Then:
+    - Ensure the command succeeds with no outputs.
+    """
+    from CiscoUmbrellaEnforcement import domain_delete_command
+    import demistomock as demisto
+    from unittest.mock import Mock
+
+    client_mock = Mock(Client)
+    client_mock.delete_domains.return_value = Mock(status_code=204)
+    mocker.patch.object(demisto, "context", return_value={})
+    result = domain_delete_command(client_mock, {"name": "example.com"})
+    assert result.readable_output == "example.com domain was removed from blacklist"
+    assert result.outputs is None
 
 
 def test_module_valid_api_key(mocker):

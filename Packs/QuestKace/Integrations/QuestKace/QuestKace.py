@@ -676,10 +676,12 @@ def delete_ticket_command(client, args) -> tuple[str, dict, dict]:
         raise DemistoException(e)
     if response.get("Result") == "Success":
         context = {}
-        old_context = demisto.dt(demisto.context(), f"QuestKace.Ticket(val.ID === {ticket_id})")
+        context_tickets = argToList(demisto.get(demisto.context(), "QuestKace.Ticket"))
+        old_context: dict = next(
+            (ticket for ticket in context_tickets if isinstance(ticket, dict) and str(ticket.get("ID")) == str(ticket_id)),
+            {},
+        )
         if old_context:
-            if isinstance(old_context, list):
-                old_context = old_context[0]
             old_context["IsDeleted"] = True
             context = {"QuestKace.Ticket(val.ID === obj.ID)": old_context}
         return f"Ticket was deleted successfully. Ticket number {ticket_id}", context, {}

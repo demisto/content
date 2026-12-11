@@ -348,12 +348,26 @@ def get_task_ids_command():
     )
 
 
+def get_file_name_from_context(file_entry_id: str) -> str | list[str]:
+    """Return the name of the file with the given entry ID in the context.
+
+    Returns a single name if one file matches, a list of names if several match, or an empty list if none match.
+    """
+    context_files = argToList((demisto.context() or {}).get("File"))
+    matching_names = [
+        file["Name"]
+        for file in context_files
+        if isinstance(file, dict) and file.get("EntryID") == file_entry_id and file.get("Name") is not None
+    ]
+    return matching_names[0] if len(matching_names) == 1 else matching_names
+
+
 @logger
 def file_upload_raw(body, file_entry_id, filename_to_upload):
     uri = "php/fileupload.php"
     if not filename_to_upload:  # first priority for the file name is user's argument
         # second priority for the file name is the file name in the context
-        filename_dq = demisto.dt(demisto.context(), 'File(val=val.EntryID=="' + file_entry_id + '")=val.Name')
+        filename_dq = get_file_name_from_context(file_entry_id)
         if filename_dq and filename_dq[0]:
             filename_to_upload = filename_dq
         else:
@@ -604,11 +618,10 @@ def build_report_context(report_summary, upload_data, status, threshold, task_id
 
         else:  # detonation did not return any data
             # retrieve submission url by the task ID, if exist
-            submission_dt = demisto.dt(demisto.context(), f'ATD.Task(val.taskId === "{task_id}")')
-            if isinstance(submission_dt, list):
-                submission = submission_dt[0]
-            else:
-                submission = submission_dt
+            context_tasks = argToList(demisto.get(demisto.context() or {}, "ATD.Task"))
+            submission: Any = next(
+                (task for task in context_tasks if isinstance(task, dict) and task.get("taskId") == task_id), None
+            )
             if isinstance(submission, dict):
                 if submission.get("url") and len(str(submission.get("url"))) > 0:
                     context["DBotScore"]["Type"] = "application/url"

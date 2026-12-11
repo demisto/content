@@ -1155,3 +1155,61 @@ def test_retrieve_dict_item_recursively():
     assert result == "c"
     result = retrieve_dict_item_recursively({"a": "b"}, "b")
     assert result is None
+
+
+CONTEXT_RULES = [
+    {"Name": "rule1", "IsDeleted": "previous rule1"},
+    {"Name": "rule2", "IsDeleted": "previous rule2"},
+    {"Name": "a' || val.Name == 'rule1", "IsDeleted": "previous special"},
+]
+
+
+@pytest.mark.parametrize(
+    "name, expected_is_deleted",
+    [
+        ("rule2", "previous rule2"),
+        ("a' || val.Name == 'rule1", "previous special"),
+        ("x') || (val.Name == 'rule1", True),
+        ("missing", True),
+    ],
+)
+def test_generic_delete_context_special_characters(mocker, requests_mock, name, expected_is_deleted):
+    """
+    Scenario: Delete an object when objects with the same tag already exist in the context.
+    Given:
+     - Several rules in the context, one of them with quotes and operators in its name.
+     - A name argument, some of them containing quotes, parentheses, '||' and '=='.
+    When:
+     - generic_delete is called.
+    Then:
+     - Ensure only the context entry whose name equals the argument is used for the IsDeleted value.
+     - Ensure the API result is used when there is no exact match.
+    """
+    import demistomock as demisto
+    from SophosXGFirewall import Client, generic_delete
+
+    mocker.patch.object(demisto, "context", return_value={"SophosFirewall": {"SecurityPolicy": CONTEXT_RULES}})
+    requests_mock.post(REQUEST_URL, text=load_mock_response("rule_set.xml"))
+    client = Client(base_url=BASE_URL, verify=False, auth=("uname", "passwd"), proxy=False)
+    result = generic_delete(client, name, "SecurityPolicy")
+    assert result.outputs == {"Name": name, "IsDeleted": expected_is_deleted}
+
+
+def test_generic_delete_no_context(mocker, requests_mock):
+    """
+    Scenario: Delete an object when the context has no objects with the same tag.
+    Given:
+     - No SophosFirewall key in the context.
+    When:
+     - generic_delete is called.
+    Then:
+     - Ensure the IsDeleted value is taken from the API response.
+    """
+    import demistomock as demisto
+    from SophosXGFirewall import Client, generic_delete
+
+    mocker.patch.object(demisto, "context", return_value={})
+    requests_mock.post(REQUEST_URL, text=load_mock_response("rule_set.xml"))
+    client = Client(base_url=BASE_URL, verify=False, auth=("uname", "passwd"), proxy=False)
+    result = generic_delete(client, "rule1", "SecurityPolicy")
+    assert result.outputs == {"Name": "rule1", "IsDeleted": True}
