@@ -272,6 +272,7 @@ def test_http_request_refreshes_cached_token(mocker, age, refresh):
     [
         {},
         {"accessToken": "None", "accessTokenGenerationTime": "2000000000"},
+        {"accessToken": "cached-token"},
         {"accessToken": "cached-token", "accessTokenGenerationTime": "invalid"},
     ],
 )
@@ -293,6 +294,7 @@ def test_http_request_generates_token_for_invalid_cache(mocker, token_details):
 @pytest.mark.parametrize("token_response", [{}, {"token": ""}, {"token": 123}])
 def test_http_request_stops_when_token_generation_fails(mocker, token_response):
     mocker.patch.object(demisto, "getIntegrationContext", return_value={})
+    log_error = mocker.patch.object(demisto, "error")
     persist = mocker.patch.object(demisto, "setIntegrationContext")
     client = Client(base_url="https://example.com/api", verify=True, proxy=False)
     client.current_api_token = "bootstrap-token"
@@ -306,10 +308,12 @@ def test_http_request_stops_when_token_generation_fails(mocker, token_response):
     request.assert_called_once()
     assert request.call_args.kwargs["url_suffix"] == "/ApiToken/User"
     persist.assert_not_called()
+    log_error.assert_called_once_with("Could not generate or persist Commvault access token.")
 
 
 def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
     mocker.patch.object(demisto, "getIntegrationContext", return_value={})
+    log_error = mocker.patch.object(demisto, "error")
     client = Client(base_url="https://example.com/api", verify=True, proxy=False)
     client.current_api_token = "bootstrap-token"
     request = mocker.patch.object(client, "_http_request", side_effect=DemistoException("Authentication failed"))
@@ -319,6 +323,7 @@ def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
 
     request.assert_called_once()
     assert request.call_args.kwargs["url_suffix"] == "/ApiToken/User"
+    log_error.assert_called_once_with("Could not generate or persist Commvault access token.")
 
 
 def test_long_lived_client_rechecks_expiry_before_next_request(mocker):

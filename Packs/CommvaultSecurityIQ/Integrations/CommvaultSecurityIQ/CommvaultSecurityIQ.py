@@ -458,9 +458,8 @@ class Client(BaseClient):
         """
         Function to make http calls
         """
-        if endpoint != "/ApiToken/User":
-            if not self.validate_session_or_generate_token(self.current_api_token):
-                raise DemistoException("Could not generate Commvault access token.")
+        if endpoint != "/ApiToken/User" and not self.validate_session_or_generate_token(self.current_api_token):
+            raise DemistoException("Could not generate Commvault access token.")
         request_headers = dict(headers or self.headers)
         request_headers["authtoken"] = self.qsdk_token
         try:
@@ -493,6 +492,8 @@ class Client(BaseClient):
             demisto.debug("Access token is missing or invalid; generating a new token.")
             return self.generate_access_token(api_token)
         try:
+            if self.access_token_last_generation is None:
+                raise ValueError("Access token generation time is missing.")
             generation_time = int(self.access_token_last_generation)
         except (TypeError, ValueError):
             demisto.debug("Access token generation time is invalid; generating a new token.")
