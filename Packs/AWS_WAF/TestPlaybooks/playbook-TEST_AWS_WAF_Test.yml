@@ -1602,9 +1602,9 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       name:
-        simple: ${AWS.Waf.WebACL.Name}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Name}
       web_acl_id:
-        simple: ${AWS.Waf.WebACL.Id}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Id}
   '45':
     id: '45'
     taskid: 42ed7903-6abc-4088-b7e3-9f21e74db2c2
@@ -1626,21 +1626,21 @@ tasks:
       - - operator: isNotEmpty
           left:
             value:
-              simple: AWS.Waf.WebACL.Id
+              simple: AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Id
             iscontext: true
           right:
             value: {}
       - - operator: isNotEmpty
           left:
             value:
-              simple: AWS.Waf.WebACL.DefaultAction
+              simple: AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').DefaultAction
             iscontext: true
           right:
             value: {}
       - - operator: isNotEmpty
           left:
             value:
-              simple: AWS.Waf.WebACL.ARN
+              simple: AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').ARN
             iscontext: true
           right:
             value: {}
@@ -1692,9 +1692,9 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       name:
-        simple: ${AWS.Waf.WebACL.Name}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Name}
       web_acl_id:
-        simple: ${AWS.Waf.WebACL.Id}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Id}
       default_action:
         simple: Block
   '47':
@@ -1730,7 +1730,7 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       resource_arn:
-        simple: ${AWS.Waf.WebACL.ARN}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').ARN}
       tag_key:
         simple: Environment,Team
       tag_value:
@@ -1768,7 +1768,7 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       resource_arn:
-        simple: ${AWS.Waf.WebACL.ARN}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').ARN}
   '49':
     id: '49'
     taskid: 91791b28-f718-49a6-81d0-50e29e85e8a0
@@ -1849,7 +1849,7 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       resource_arn:
-        simple: ${AWS.Waf.WebACL.ARN}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').ARN}
       tag_keys:
         simple: Environment,Team
   '51':
@@ -1885,7 +1885,7 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       web_acl_arn:
-        simple: ${AWS.Waf.WebACL.ARN}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').ARN}
       rule_metric_name:
         simple: TestPlaybookWebACL
       start_time:
@@ -1927,9 +1927,9 @@ tasks:
     isautoswitchedtoquietmode: false
     scriptarguments:
       name:
-        simple: ${AWS.Waf.WebACL.Name}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Name}
       web_acl_id:
-        simple: ${AWS.Waf.WebACL.Id}
+        simple: ${AWS.Waf.WebACL(val.Name === 'TestPlaybookWebACL').Id}
 view: |-
   {
     "linkLabelsPosition": {},
