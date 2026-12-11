@@ -244,7 +244,7 @@ class TestMapXsiamResolution:
         assert map_xsiam_resolution("False Positive") == "resolved_false_positive"
 
     def test_duplicate(self):
-        assert map_xsiam_resolution("Duplicate") == "resolved_duplicate_alert"
+        assert map_xsiam_resolution("Duplicate") == "resolved_duplicate"
 
     def test_other(self):
         assert map_xsiam_resolution("Other") == "resolved_other"
@@ -514,3 +514,265 @@ class TestSyncWarRoomCommand:
         result = sync_war_room_command(mock_xsiam, mock_xsoar, {"incident_id": "100", "xsiam_alert_id": "custom-alert-id"})
         assert result.outputs["XSIAMAlertID"] == "custom-alert-id"
         mock_xsiam.find_alert_by_xsoar_id.assert_not_called()
+
+
+# Documented update_data.status enum, mirrored from
+# Packs/CortexXDR/Integrations/CortexXDRIR/CortexXDRIR.yml.
+XDR_ALERT_STATUS_ENUM = {
+    "new",
+    "under_investigation",
+    "resolved_threat_handled",
+    "resolved_security_testing",
+    "resolved_auto",
+    "resolved_known_issue",
+    "resolved_duplicate",
+    "resolved_other",
+    "resolved_false_positive",
+    "resolved_true_positive",
+}
+
+
+class RecordingClientMixin:
+    """Captures _http_request kwargs so tests can assert on the actual wire payload."""
+
+    def __init__(self, *args, responses=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.calls = []
+        self._responses = list(responses or [])
+
+    def _http_request(self, *args, **kwargs):
+        self.calls.append(kwargs)
+        if self._responses:
+            return self._responses.pop(0)
+        return {}
+
+
+class RecordingXSIAMClient(RecordingClientMixin, XSOARIncidentExporter.XSIAMClient):
+    pass
+
+
+class RecordingXSOARClient(RecordingClientMixin, XSOARIncidentExporter.XSOARClient):
+    pass
+
+
+def make_xsiam_client(responses=None):
+    return RecordingXSIAMClient(
+        base_url="https://xsiam.example.com",
+        api_key="key",
+        api_key_id="1",
+        verify=False,
+        proxy=False,
+        responses=responses,
+    )
+
+
+def make_xsoar_client(responses=None, api_key_id=""):
+    return RecordingXSOARClient(
+        base_url="https://xsoar.example.com",
+        api_key="key",
+        verify=False,
+        proxy=False,
+        api_key_id=api_key_id,
+        responses=responses,
+    )
+
+
+class TestResolutionValuesAreValid:
+    def test_all_mapped_values_are_in_the_xdr_enum(self):
+        # Regression guard: "resolved_duplicate_alert" is not a real status and silently
+        # failed every close of an incident whose reason was "Duplicate".
+        for reason, status in XSOARIncidentExporter.XSIAM_RESOLUTION_MAP.items():
+            assert status in XDR_ALERT_STATUS_ENUM, f"{reason!r} maps to invalid status {status!r}"
+
+    def test_default_fallback_is_valid(self):
+        assert map_xsiam_resolution("something unmapped") in XDR_ALERT_STATUS_ENUM
+
+
+class TestUpdateAlertsWireFormat:
+    def test_sends_update_data_wrapper(self):
+        client = make_xsiam_client()
+        client.update_alerts(["a1", "a2"], "resolved_true_positive", "done")
+
+        assert len(client.calls) == 1
+        call = client.calls[0]
+        assert call["method"] == "POST"
+        assert call["url_suffix"] == "/public_api/v1/alerts/update_alerts"
+        assert call["json_data"] == {
+            "request_data": {
+                "alert_id_list": ["a1", "a2"],
+                "update_data": {"status": "resolved_true_positive", "comment": "done"},
+            }
+        }
+        # The pre-fix top-level format must not reappear.
+        assert "resolution_status" not in call["json_data"]["request_data"]
+
+    def test_comment_omitted_when_empty(self):
+        client = make_xsiam_client()
+        client.update_alerts(["a1"], "resolved_other")
+        assert client.calls[0]["json_data"]["request_data"]["update_data"] == {"status": "resolved_other"}
+
+    def test_retry_defaults_applied(self):
+        # _http_request is overridden in the recording mixin, so assert on the real class.
+        import inspect
+
+        source = inspect.getsource(XSOARIncidentExporter.XSIAMClient._http_request)
+        assert "status_list_to_retry" in source and "429" in source
+
+
+class TestWarRoomEntryWireFormat:
+    def test_insert_entry_payload(self):
+        client = make_xsiam_client()
+        client.insert_war_room_entry("alert-1", "hello")
+        call = client.calls[0]
+        assert call["url_suffix"] == "/xsoar/entry"
+        assert call["json_data"] == {"investigationId": "alert-1", "data": "hello"}
+
+    def test_get_entries_sends_page_size(self):
+        client = make_xsiam_client(responses=[{"entries": [{"id": "1"}]}])
+        entries = client.get_war_room_entries("alert-1")
+        call = client.calls[0]
+        assert call["json_data"]["pageSize"] == XSOARIncidentExporter.WAR_ROOM_PAGE_SIZE
+        assert entries == [{"id": "1"}]
+
+    def test_get_entries_does_not_page(self):
+        # Verified against XSOAR 8: POST /investigation/{id} ignores "page" and returns the
+        # same batch for every value, so looping would duplicate entries rather than page.
+        full_page = [{"id": str(i)} for i in range(XSOARIncidentExporter.WAR_ROOM_PAGE_SIZE)]
+        client = make_xsiam_client(responses=[{"entries": full_page}, {"entries": full_page}])
+        entries = client.get_war_room_entries("alert-1")
+        assert len(client.calls) == 1, "must issue exactly one request; page is not supported"
+        assert "page" not in client.calls[0]["json_data"]
+        assert len(entries) == XSOARIncidentExporter.WAR_ROOM_PAGE_SIZE
+
+    @pytest.mark.parametrize(
+        "api_key_id,expected",
+        [("", "/investigation/100"), ("1", "/xsoar/public/v1/investigation/100")],
+    )
+    def test_xsoar_path_depends_on_version(self, api_key_id, expected):
+        client = make_xsoar_client(responses=[{"entries": []}], api_key_id=api_key_id)
+        client.get_war_room_entries("100")
+        assert client.calls[0]["url_suffix"] == expected
+
+
+class TestFindAlertPaging:
+    def _alert(self, xsoar_id):
+        return {"description": f"XSOAR Incident ID: {xsoar_id}\nName: test", "external_id": f"ext-{xsoar_id}"}
+
+    def test_finds_alert_beyond_first_page(self):
+        page_size = XSOARIncidentExporter.ALERT_SEARCH_PAGE_SIZE
+        first_page = [self._alert(i) for i in range(page_size)]
+        second_page = [self._alert(999)]
+        client = make_xsiam_client(
+            responses=[
+                {"reply": {"alerts": first_page}},
+                {"reply": {"alerts": second_page}},
+            ]
+        )
+        alert = client.find_alert_by_xsoar_id("999")
+        assert alert is not None
+        assert alert["external_id"] == "ext-999"
+        assert [c["json_data"]["request_data"]["search_from"] for c in client.calls] == [0, page_size]
+
+    def test_stops_on_short_page(self):
+        client = make_xsiam_client(responses=[{"reply": {"alerts": [self._alert(1)]}}])
+        assert client.find_alert_by_xsoar_id("424242") is None
+        assert len(client.calls) == 1
+
+
+class TestDedupFailureDoesNotDuplicate:
+    def test_sync_for_incident_skips_push_when_dedup_read_fails(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsoar.get_war_room_entries.return_value = [{"id": "1", "contents": "note"}]
+        mock_xsiam.get_war_room_entries.side_effect = Exception("boom")
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "100")
+
+        assert result["status"] == "dedup_read_failed"
+        assert result["synced"] == 0
+        mock_xsiam.insert_war_room_entry.assert_not_called()
+
+    def test_command_raises_when_dedup_read_fails(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [{"id": "1", "contents": "note"}]
+        mock_xsiam.get_war_room_entries.side_effect = Exception("boom")
+
+        with pytest.raises(XSOARIncidentExporter.DemistoException, match="deduplicated"):
+            sync_war_room_command(mock_xsiam, mock_xsoar, {"incident_id": "100", "xsiam_alert_id": "alert-1"})
+        mock_xsiam.insert_war_room_entry.assert_not_called()
+
+
+class TestSyncWarRoomCommandGuards:
+    def test_raises_when_alert_has_no_external_id(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": ""}
+
+        with pytest.raises(XSOARIncidentExporter.DemistoException, match="no external_id"):
+            sync_war_room_command(mock_xsiam, mock_xsoar, {"incident_id": "100"})
+        mock_xsiam.insert_war_room_entry.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "entries,expected_total",
+        [([], 0), ([{"id": "1", "contents": "   "}], 1)],
+    )
+    def test_early_returns_emit_full_output_set(self, mocker, entries, expected_total):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = entries
+
+        result = sync_war_room_command(mock_xsiam, mock_xsoar, {"incident_id": "100", "xsiam_alert_id": "alert-1"})
+
+        assert set(result.outputs) == {
+            "IncidentID",
+            "XSIAMAlertID",
+            "SyncedCount",
+            "SkippedCount",
+            "ErrorCount",
+            "TotalEntries",
+            "FilteredEntries",
+        }
+        assert result.outputs["TotalEntries"] == expected_total
+        assert result.outputs["FilteredEntries"] == 0
+        assert result.outputs["XSIAMAlertID"] == "alert-1"
+
+
+class TestNoInvestigationIsEmptyWarRoom:
+    # Verified against XSOAR 8: 47 of 50 incidents had no investigation, and
+    # POST /investigation/{id} answers 400 {"id":"noInv","title":"Could not find investigations"}.
+    NO_INV_ERROR = (
+        'Error in API call [400] - Bad Request {"id":"noInv","status":400,'
+        '"title":"Could not find investigations","detail":"Could not find investigation"}'
+    )
+
+    def _client(self, exc):
+        client = make_xsoar_client()
+
+        def boom(*args, **kwargs):
+            raise exc
+
+        client._http_request = boom
+        return client
+
+    def test_no_investigation_returns_no_entries(self):
+        client = self._client(Exception(self.NO_INV_ERROR))
+        assert client.get_war_room_entries("103") == []
+
+    def test_other_errors_still_propagate(self):
+        client = self._client(Exception("Error in API call [500] - Internal Server Error"))
+        with pytest.raises(Exception, match="500"):
+            client.get_war_room_entries("103")
+
+    def test_incident_without_war_room_is_not_reported_as_failure(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsoar.get_war_room_entries.return_value = []
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "103")
+
+        assert result["status"] == "ok"
+        assert result["errors"] == 0
+        mock_xsiam.insert_war_room_entry.assert_not_called()

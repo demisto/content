@@ -6,6 +6,7 @@ import json
 import re
 import traceback
 import urllib3
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,6 +14,47 @@ urllib3.disable_warnings()
 
 MAX_RETRIES = 5
 BACKOFF_FACTOR = 1.0
+
+# POST /investigation/{id} honors pageSize but IGNORES page. Verified against XSOAR 6,
+# XSOAR 8 and XSIAM: at pageSize=2, page=0 and page=1 return the same two entries on all
+# three. Looping over page would re-read the same batch and duplicate entries, so this is a
+# single request. pageSize returns the NEWEST n entries (XSOAR 6 investigation 681618 has
+# 19 entries; pageSize=2 returned entries 18 and 19), so the value must stay high enough to
+# cover the whole War Room. An empty body returned every entry on all three, making this a
+# guard against a server-side default rather than a fix for observed truncation.
+WAR_ROOM_PAGE_SIZE = 1000
+
+# The XSOAR incident ID is only present in the alert description, which is not filterable,
+# so find_alert_by_xsoar_id has to page and match client-side. This is the XSIAM
+# get_alerts_multi_events API, which pages properly via search_from/search_to.
+ALERT_SEARCH_PAGE_SIZE = 100
+ALERT_SEARCH_MAX_PAGES = 20
+
+
+def fetch_investigation_entries(http_request: Callable, url_suffix: str) -> list:
+    """Read every entry from POST /investigation/{id}."""
+    try:
+        response = http_request(
+            method="POST",
+            url_suffix=url_suffix,
+            json_data={"pageSize": WAR_ROOM_PAGE_SIZE},
+        )
+    except Exception as e:
+        # An incident that was never investigated has no War Room at all, and the server
+        # answers 400 {"id":"noInv"}. That is an empty War Room, not a sync failure.
+        message = str(e)
+        if "noInv" in message or "Could not find investigation" in message:
+            demisto.debug(f"No investigation exists for {url_suffix}; treating as an empty War Room.")
+            return []
+        raise
+    entries = (response or {}).get("entries") or []
+    if len(entries) >= WAR_ROOM_PAGE_SIZE:
+        # page is not supported, so there is no way to fetch the remainder.
+        demisto.info(
+            f"{url_suffix} returned {len(entries)} entries, at or above the {WAR_ROOM_PAGE_SIZE} page size; the War Room may be truncated."
+        )
+    return entries
+
 
 SEVERITY_MAP = {
     0: "Low",
@@ -25,7 +67,7 @@ SEVERITY_MAP = {
 XSIAM_RESOLUTION_MAP = {
     "resolved": "resolved_true_positive",
     "false positive": "resolved_false_positive",
-    "duplicate": "resolved_duplicate_alert",
+    "duplicate": "resolved_duplicate",
     "other": "resolved_other",
 }
 
@@ -59,37 +101,45 @@ class XSIAMClient(BaseClient):
         )
 
     def find_alert_by_xsoar_id(self, xsoar_incident_id: str) -> dict | None:
-        body = {
-            "request_data": {
-                "filters": [
-                    {
-                        "field": "alert_source",
-                        "operator": "in",
-                        "value": ["Palo Alto Networks - XSOAR"],
+        # The XSOAR incident ID lives inside the alert description, which is not a filterable
+        # field, so the match has to happen client-side. Page rather than scanning only the
+        # newest ALERT_SEARCH_PAGE_SIZE alerts, or any older incident is unreachable.
+        for page in range(ALERT_SEARCH_MAX_PAGES):
+            search_from = page * ALERT_SEARCH_PAGE_SIZE
+            body = {
+                "request_data": {
+                    "filters": [
+                        {
+                            "field": "alert_source",
+                            "operator": "in",
+                            "value": ["Palo Alto Networks - XSOAR"],
+                        },
+                    ],
+                    "search_from": search_from,
+                    "search_to": search_from + ALERT_SEARCH_PAGE_SIZE,
+                    "sort": {
+                        "field": "creation_time",
+                        "keyword": "desc",
                     },
-                ],
-                "search_from": 0,
-                "search_to": 100,
-                "sort": {
-                    "field": "creation_time",
-                    "keyword": "desc",
-                },
+                }
             }
-        }
-        response = self._http_request(
-            method="POST",
-            url_suffix="/public_api/v1/alerts/get_alerts_multi_events",
-            json_data=body,
-        )
-        alerts = response.get("reply", {}).get("alerts", [])
-        for alert in alerts:
-            description = alert.get("description", "")
-            if not description:
-                events = alert.get("events", [])
-                if events:
-                    description = events[0].get("alert_description", "")
-            if extract_alert_field(description, "XSOAR Incident ID") == str(xsoar_incident_id):
-                return alert
+            response = self._http_request(
+                method="POST",
+                url_suffix="/public_api/v1/alerts/get_alerts_multi_events",
+                json_data=body,
+            )
+            alerts = response.get("reply", {}).get("alerts", [])
+            for alert in alerts:
+                description = alert.get("description", "")
+                if not description:
+                    events = alert.get("events", [])
+                    if events:
+                        description = events[0].get("alert_description", "")
+                if extract_alert_field(description, "XSOAR Incident ID") == str(xsoar_incident_id):
+                    return alert
+            if len(alerts) < ALERT_SEARCH_PAGE_SIZE:
+                return None
+        demisto.info(f"Reached the {ALERT_SEARCH_MAX_PAGES}-page cap searching for XSOAR incident {xsoar_incident_id}.")
         return None
 
     def insert_war_room_entry(self, investigation_id: str, data: str) -> dict:
@@ -100,12 +150,7 @@ class XSIAMClient(BaseClient):
         )
 
     def get_war_room_entries(self, investigation_id: str) -> list:
-        response = self._http_request(
-            method="POST",
-            url_suffix=f"/xsoar/investigation/{investigation_id}",
-            json_data={},
-        )
-        return response.get("entries") or []
+        return fetch_investigation_entries(self._http_request, f"/xsoar/investigation/{investigation_id}")
 
     def get_alerts(self, search_from: int = 0, search_to: int = 100) -> dict:
         body = {
@@ -178,15 +223,8 @@ class XSOARClient(BaseClient):
         return path
 
     def get_war_room_entries(self, incident_id: str) -> list:
-        url_suffix = f"/investigation/{incident_id}"
-        if self._is_xsoar8:
-            url_suffix = f"/xsoar/public/v1/investigation/{incident_id}"
-        response = self._http_request(
-            method="POST",
-            url_suffix=url_suffix,
-            json_data={},
-        )
-        return response.get("entries") or []
+        url_suffix = self._incident_url_suffix(f"/investigation/{incident_id}")
+        return fetch_investigation_entries(self._http_request, url_suffix)
 
     def search_incidents(
         self,
@@ -759,6 +797,7 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
         return result
 
     already_synced: set[str] = set()
+    dedup_available = True
     try:
         existing = xsiam_client.get_war_room_entries(xsiam_alert_id)
         marker = "**[XSOAR War Room]** "
@@ -770,9 +809,18 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
                 if entry_id_part:
                     already_synced.add(entry_id_part)
     except Exception as e:
-        demisto.debug(
-            f"Could not read existing XSIAM War Room entries for dedup for alert {xsiam_alert_id}: {e}\n{traceback.format_exc()}"
+        # Without this read we cannot tell which entries are already in XSIAM, so pushing would
+        # duplicate the whole War Room on every run. Skip the push and report it instead.
+        dedup_available = False
+        demisto.info(
+            f"War Room sync incomplete for incident {incident_id}: could not read existing XSIAM entries "
+            f"for dedup on alert {xsiam_alert_id}, skipping push to avoid duplicates: {e}"
         )
+        demisto.debug(traceback.format_exc())
+
+    if not dedup_available:
+        result["status"] = "dedup_read_failed"
+        return result
 
     for entry in meaningful:
         entry_id = str(entry.get("id", ""))
@@ -821,15 +869,33 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
                 "or provide the xsiam_alert_id argument."
             )
         xsiam_alert_id = alert.get("external_id", "")
+        if not xsiam_alert_id:
+            raise DemistoException(
+                f"XSIAM alert for XSOAR incident {incident_id} has no external_id, so War Room entries "
+                "cannot be addressed. Provide the xsiam_alert_id argument explicitly."
+            )
 
     categories = argToList(args.get("categories"))
+
+    def empty_summary(total: int, filtered: int) -> dict[str, Any]:
+        # Always emit the full documented output set so playbooks never read a stale value
+        # left in context by a previous run of this command.
+        return {
+            "IncidentID": incident_id,
+            "XSIAMAlertID": xsiam_alert_id,
+            "SyncedCount": 0,
+            "SkippedCount": 0,
+            "ErrorCount": 0,
+            "TotalEntries": total,
+            "FilteredEntries": filtered,
+        }
 
     entries = xsoar_client.get_war_room_entries(incident_id)
     if not entries:
         return CommandResults(
             readable_output=f"No War Room entries found for XSOAR incident {incident_id}.",
             outputs_prefix="XSOARExporter.WarRoom",
-            outputs={"SyncedCount": 0, "IncidentID": incident_id},
+            outputs=empty_summary(0, 0),
         )
 
     meaningful = []
@@ -844,7 +910,7 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
         return CommandResults(
             readable_output=f"No matching War Room entries to sync for XSOAR incident {incident_id}.",
             outputs_prefix="XSOARExporter.WarRoom",
-            outputs={"SyncedCount": 0, "IncidentID": incident_id},
+            outputs=empty_summary(len(entries), 0),
         )
 
     already_synced: set[str] = set()
@@ -859,9 +925,12 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
                 if entry_id_part:
                     already_synced.add(entry_id_part)
     except Exception as e:
-        demisto.debug(
-            f"Could not read existing XSIAM War Room entries for dedup for alert {xsiam_alert_id}: {e}\n{traceback.format_exc()}"
-        )
+        # Pushing without a dedup baseline would duplicate every entry already in XSIAM.
+        demisto.debug(traceback.format_exc())
+        raise DemistoException(
+            f"Could not read existing XSIAM War Room entries for alert {xsiam_alert_id}, so entries cannot be "
+            f"deduplicated. Refusing to push to avoid creating duplicates. Underlying error: {e}"
+        ) from e
 
     synced = 0
     skipped = 0
