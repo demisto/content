@@ -200,7 +200,7 @@ def api_call_command(client: Client):
         headers = parse_headers(headers)
     headers = create_headers(headers, request_content_type, response_content_type)
     save_as_file = argToBoolean(cmd_args.get("save_as_file", False))
-    file_name = cmd_args.get("filename", "http-file")
+    file_name = cmd_args.get("file_name", "http-file")
     timeout = arg_to_number(cmd_args.get("timeout", 10))
     timeout_between_retries = arg_to_number(cmd_args.get("timeout_between_retries", 5))
     retry_count = arg_to_number(cmd_args.get("retry_count", 3))
