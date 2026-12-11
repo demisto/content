@@ -393,6 +393,9 @@ class ZendeskClient(BaseClient):
         return_empty_response: bool = False,
         **kwargs,
     ):
+        if headers := kwargs.get("headers"):
+            kwargs["headers"] = {**(self._headers or {}), **headers}
+
         if params:
             final_params_list = []
             for k, v in params.items():
