@@ -19,7 +19,7 @@ EVENT_TYPES = ["Contrast Incident", "Contrast Issue"]
 MARKDOWN_LINK_PATTERN = re.compile(r"\[(?:\\.|[^\]\\])*\]\([^)]*\)")
 HR_MARKDOWN_CHARS = r"\*_{}[]()#+-!<>~"
 STATUS_CODE_TO_RETRY = [429, *(code for code in requests.status_codes._codes if code >= 500)]  # type: ignore
-MAX_RETRIES = 3
+MAX_RETRIES = 4
 BACKOFF_FACTOR = 7.5
 RULE_MODE_MAPPING = {
     "Off": "OFF",
