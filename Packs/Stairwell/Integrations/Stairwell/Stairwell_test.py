@@ -192,9 +192,11 @@ def test_ai_triage_summarize_command_success(requests_mock):
     assert "**TL;DR:** Malicious Zruner trojan dropper." in md
     assert "| 98% | 92% | Trojan Dropper |" in md
     assert "## Key Considerations\n* **Prevalence**: 1 asset" in md, "the report is passed through as markdown"
-    assert md.count("TL;DR") == 1 and "MALICIOUS LIKELIHOOD" not in md, "the report's own header lines are dropped"
+    assert md.count("TL;DR") == 1, "the report's own header lines are dropped"
+    assert "MALICIOUS LIKELIHOOD" not in md, "the report's own header lines are dropped"
     assert md.index("## IOCs") > md.index("| 98% |")
-    assert "summaryJson" not in md and "{" not in md, "no JSON in the War Room"
+    assert "summaryJson" not in md, "no JSON in the War Room"
+    assert "{" not in md, "no JSON in the War Room"
     assert results.outputs_key_field == "hash"
     assert results.outputs["hash"] == TEST_OBJECT_ID
     assert results.outputs["malicious_likelihood"] == 98
@@ -247,10 +249,13 @@ def test_ai_triage_summarize_command_renders_structured_form_without_report(requ
     order = [md.index(h) for h in headings + ("**Some new field:** Future content",)]
     assert order == sorted(order)
     assert "### URLs\n- http://evil.com" in md
-    assert "### File paths and filenames" in md and "- file24.exe" in md and "- file25.exe" not in md
+    assert "### File paths and filenames" in md
+    assert "- file24.exe" in md
+    assert "- file25.exe" not in md
     assert "- … and 5 more" in md
     assert "### IP addresses\n- 198.51.100.1\n- 203.0.113.1" in md
-    assert "Other" not in md and "Steganography" not in md, "empty values are not rendered"
+    assert "Other" not in md, "empty values are not rendered"
+    assert "Steganography" not in md, "empty values are not rendered"
     assert "**API analysis:** Uses suspicious Windows APIs" in md
     assert "### Persistence mechanisms\n- Registry run key\n- Scheduled task" in md
     assert "- **Technique id:** T1543.003; **Name:** Windows Service" in md
@@ -1409,16 +1414,20 @@ def test_resolve_file_source_entry_id_success(tmp_path):
 
 
 def test_resolve_file_source_entry_id_file_not_on_disk(tmp_path):
-    with patch("Stairwell.demisto.getFilePath", return_value={"path": str(tmp_path / "missing.exe"), "name": "f.exe"}):
-        with pytest.raises(DemistoException, match="file not found"):
-            _resolve_file_source(entry_id="123@4")
+    with (
+        patch("Stairwell.demisto.getFilePath", return_value={"path": str(tmp_path / "missing.exe"), "name": "f.exe"}),
+        pytest.raises(DemistoException, match="file not found"),
+    ):
+        _resolve_file_source(entry_id="123@4")
 
 
 @pytest.mark.parametrize("file_info", [{"name": "f.exe"}, "not a dict", None])
 def test_resolve_file_source_entry_id_bad_response(file_info):
-    with patch("Stairwell.demisto.getFilePath", return_value=file_info):
-        with pytest.raises(DemistoException, match="no file path in response"):
-            _resolve_file_source(entry_id="123@4")
+    with (
+        patch("Stairwell.demisto.getFilePath", return_value=file_info),
+        pytest.raises(DemistoException, match="no file path in response"),
+    ):
+        _resolve_file_source(entry_id="123@4")
 
 
 def test_resolve_file_source_url_invalid_scheme():
@@ -1441,22 +1450,28 @@ def _addrinfo(*addresses):
 )
 def test_resolve_file_source_url_private_host_refused(address):
     """A playbook argument must not make the engine fetch from its own network or the metadata service."""
-    with patch("Stairwell.socket.getaddrinfo", return_value=_addrinfo(address)):
-        with pytest.raises(DemistoException, match="not a public address"):
-            _resolve_file_source(url="https://files.example.com/file.exe")
+    with (
+        patch("Stairwell.socket.getaddrinfo", return_value=_addrinfo(address)),
+        pytest.raises(DemistoException, match="not a public address"),
+    ):
+        _resolve_file_source(url="https://files.example.com/file.exe")
 
 
 def test_resolve_file_source_url_mixed_resolution_refused():
     """One private address among public ones is enough to refuse."""
-    with patch("Stairwell.socket.getaddrinfo", return_value=_addrinfo("8.8.8.8", "10.0.0.1")):
-        with pytest.raises(DemistoException, match="not a public address"):
-            _resolve_file_source(url="https://files.example.com/file.exe")
+    with (
+        patch("Stairwell.socket.getaddrinfo", return_value=_addrinfo("8.8.8.8", "10.0.0.1")),
+        pytest.raises(DemistoException, match="not a public address"),
+    ):
+        _resolve_file_source(url="https://files.example.com/file.exe")
 
 
 def test_resolve_file_source_url_unresolvable():
-    with patch("Stairwell.socket.getaddrinfo", side_effect=socket.gaierror("no such host")):
-        with pytest.raises(DemistoException, match="Cannot resolve download host"):
-            _resolve_file_source(url="https://files.example.com/file.exe")
+    with (
+        patch("Stairwell.socket.getaddrinfo", side_effect=socket.gaierror("no such host")),
+        pytest.raises(DemistoException, match="Cannot resolve download host"),
+    ):
+        _resolve_file_source(url="https://files.example.com/file.exe")
 
 
 @pytest.fixture
@@ -1485,9 +1500,7 @@ def test_resolve_file_source_url_no_filename_in_path(requests_mock, public_host)
 
 
 def test_resolve_file_source_url_redirect_not_followed(requests_mock, public_host):
-    requests_mock.get(
-        "https://files.example.com/file.exe", status_code=302, headers={"Location": "http://169.254.169.254/"}
-    )
+    requests_mock.get("https://files.example.com/file.exe", status_code=302, headers={"Location": "http://169.254.169.254/"})
     with pytest.raises(DemistoException, match="redirect"):
         _resolve_file_source(url="https://files.example.com/file.exe")
     assert len(requests_mock.request_history) == 1
@@ -1500,9 +1513,7 @@ def test_resolve_file_source_url_error_status(requests_mock, public_host):
 
 
 def test_resolve_file_source_url_content_length_too_large(requests_mock, public_host):
-    requests_mock.get(
-        "https://files.example.com/file.exe", headers={"Content-Length": str(MAX_DOWNLOAD_BYTES + 1)}, content=b""
-    )
+    requests_mock.get("https://files.example.com/file.exe", headers={"Content-Length": str(MAX_DOWNLOAD_BYTES + 1)}, content=b"")
     with pytest.raises(DemistoException, match="the limit is"):
         _resolve_file_source(url="https://files.example.com/file.exe")
 
@@ -1518,10 +1529,14 @@ def test_resolve_file_source_url_body_exceeds_limit(requests_mock, public_host):
         return f
 
     requests_mock.get("https://files.example.com/file.exe", content=b"x" * 64)
-    with patch("Stairwell.MAX_DOWNLOAD_BYTES", 16), patch("Stairwell.tempfile.NamedTemporaryFile", tracking_tmp):
-        with pytest.raises(DemistoException, match="exceeded"):
-            _resolve_file_source(url="https://files.example.com/file.exe")
-    assert created and not os.path.exists(created[0])
+    with (
+        patch("Stairwell.MAX_DOWNLOAD_BYTES", 16),
+        patch("Stairwell.tempfile.NamedTemporaryFile", tracking_tmp),
+        pytest.raises(DemistoException, match="exceeded"),
+    ):
+        _resolve_file_source(url="https://files.example.com/file.exe")
+    assert created
+    assert not os.path.exists(created[0])
 
 
 def test_resolve_file_source_url_timeout(requests_mock, public_host):
@@ -1612,9 +1627,7 @@ def test_intake_preflight_and_upload_sends_filename_not_path(war_room_file):
     assert payload["asset"] == {"id": "test-asset"}
     assert file_obj["filePath"] == "sample.exe"
     assert str(war_room_file) not in json.dumps(payload)
-    assert file_obj["expected_attributes"] == {
-        "identifiers": [{"sha256": FAKE_CONTENT_SHA256}]
-    }
+    assert file_obj["expected_attributes"] == {"identifiers": [{"sha256": FAKE_CONTENT_SHA256}]}
     assert file_obj["origin"] == {
         "web": {"referrer-url": "https://example.com/referrer", "host-url": "https://example.com", "zone-id": 123}
     }
@@ -1659,9 +1672,8 @@ def test_intake_preflight_and_upload_removes_downloaded_file_on_failure(tmp_path
     client.intake_preflight.side_effect = DemistoException("500 Server Error")
     f = tmp_path / "downloaded.exe"
     f.write_bytes(b"fake content")
-    with patch("Stairwell._resolve_file_source", return_value=(str(f), "downloaded.exe", True)):
-        with pytest.raises(DemistoException):
-            intake_preflight_and_upload(client, asset_id="test-asset", url="https://files.example.com/downloaded.exe")
+    with patch("Stairwell._resolve_file_source", return_value=(str(f), "downloaded.exe", True)), pytest.raises(DemistoException):
+        intake_preflight_and_upload(client, asset_id="test-asset", url="https://files.example.com/downloaded.exe")
     assert not f.exists()
 
 
@@ -1724,9 +1736,11 @@ def test_intake_preflight_and_upload_preflight_errors(war_room_file, exc, messag
 
 
 def test_intake_preflight_and_upload_resolve_error():
-    with patch("Stairwell.demisto.getFilePath", return_value={"name": "f.exe"}):
-        with pytest.raises(DemistoException, match="Failed to resolve entry ID 1@2"):
-            intake_preflight_and_upload(test_client, asset_id="test-asset", entry_id="1@2")
+    with (
+        patch("Stairwell.demisto.getFilePath", return_value={"name": "f.exe"}),
+        pytest.raises(DemistoException, match="Failed to resolve entry ID 1@2"),
+    ):
+        intake_preflight_and_upload(test_client, asset_id="test-asset", entry_id="1@2")
 
 
 # ─────────────────────────────────────────────
@@ -1747,7 +1761,8 @@ def test_asset_create_command_success(requests_mock):
     assert "token-abc-123" not in results.readable_output
     qs = requests_mock.last_request.qs
     assert qs["os"] == ["linux"]
-    assert len(qs["idempotencykey"]) == 1 and qs["idempotencykey"][0], "a key is generated when none is given"
+    assert len(qs["idempotencykey"]) == 1, "a key is generated when none is given"
+    assert qs["idempotencykey"][0], "a key is generated when none is given"
 
 
 def test_asset_create_command_passes_idempotency_key(requests_mock):
@@ -2112,8 +2127,10 @@ def test_reliability_flows_into_dbotscore(requests_mock):
 @pytest.mark.parametrize(
     "mal_eval, expected",
     [
-        ({"probabilityBucket": "PROBABILITY_HIGH", "severity": "SEVERITY_HIGH", "labels": ["A", "B"]},
-         (3, "Stairwell MalEval verdict PROBABILITY_HIGH; severity SEVERITY_HIGH; labels A, B")),
+        (
+            {"probabilityBucket": "PROBABILITY_HIGH", "severity": "SEVERITY_HIGH", "labels": ["A", "B"]},
+            (3, "Stairwell MalEval verdict PROBABILITY_HIGH; severity SEVERITY_HIGH; labels A, B"),
+        ),
         ({"probabilityBucket": "PROBABILITY_VERY_HIGH"}, (3, "Stairwell MalEval verdict PROBABILITY_VERY_HIGH")),
         ({"probability_bucket": "PROBABILITY_MEDIUM"}, (2, None)),
         ({"probabilityBucket": "PROBABILITY_LOW", "severity": "SEVERITY_LOW"}, (1, None)),

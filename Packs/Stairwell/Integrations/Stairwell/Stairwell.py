@@ -5,7 +5,6 @@ from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa: F401
 
 import ipaddress
-import json
 import re
 import socket
 import urllib3
@@ -122,6 +121,12 @@ def _strip_asset_secrets(asset: Any) -> Any:
     return {k: v for k, v in asset.items() if k not in ASSET_SECRET_FIELDS}
 
 
+def _dict_field(container: dict[str, Any], key: str) -> dict[str, Any]:
+    """Return container[key] when it is a dict, else an empty dict."""
+    value = container.get(key)
+    return value if isinstance(value, dict) else {}
+
+
 def _check_download_host(hostname: str) -> None:
     """
     Refuse a download host that is not a public, globally routable address.
@@ -140,9 +145,7 @@ def _check_download_host(hostname: str) -> None:
     for raw in addresses:
         addr = ipaddress.ip_address(raw.split("%")[0])
         if not addr.is_global or addr.is_multicast:
-            raise DemistoException(
-                f"Refusing to download from {hostname}: it resolves to {raw}, which is not a public address."
-            )
+            raise DemistoException(f"Refusing to download from {hostname}: it resolves to {raw}, which is not a public address.")
 
 
 def _create_session_with_retries(
@@ -192,6 +195,8 @@ def _resolve_file_source(
             raise DemistoException(f"Failed to resolve entry ID {entry_id}: file not found")
         return resolved_path, file_info.get("name") or "unknown", False
 
+    if not url:
+        raise DemistoException("Missing file source: provide one of entry_id or url")
     parsed_url = urllib.parse.urlparse(url)
     if parsed_url.scheme not in ("http", "https"):
         raise DemistoException(f"Invalid URL scheme: only http and https are supported (got: {parsed_url.scheme})")
@@ -207,9 +212,7 @@ def _resolve_file_source(
     proxies = handle_proxy() if use_proxy else None
     try:
         # Redirects are not followed: a redirect target would skip the host check above.
-        response = session.get(
-            url, verify=verify, proxies=proxies, stream=True, timeout=HTTP_TIMEOUT, allow_redirects=False
-        )
+        response = session.get(url, verify=verify, proxies=proxies, stream=True, timeout=HTTP_TIMEOUT, allow_redirects=False)
     except requests.exceptions.Timeout as e:
         raise DemistoException(f"Timeout downloading from {url} after {HTTP_TIMEOUT}s. Check connectivity.") from e
     except requests.exceptions.ConnectionError as e:
@@ -219,8 +222,7 @@ def _resolve_file_source(
 
     if 300 <= response.status_code < 400:
         raise DemistoException(
-            f"Download from {url} returned a redirect ({response.status_code}), which is not followed. "
-            "Provide the final URL."
+            f"Download from {url} returned a redirect ({response.status_code}), which is not followed. Provide the final URL."
         )
     if response.status_code != 200:
         raise DemistoException(f"Download from {url} failed with status {response.status_code}.")
@@ -570,7 +572,7 @@ def file_enrichment_command(client: Client, file_hash: str) -> CommandResults:
         for occurrence in attributes.get("occurrences") or []:
             if not isinstance(occurrence, dict):
                 continue
-            environment = occurrence.get("environment") if isinstance(occurrence.get("environment"), dict) else {}
+            environment = _dict_field(occurrence, "environment")
             assets = [a for a in occurrence.get("assets") or [] if isinstance(a, dict)]
             seen_environments.append(
                 {
@@ -729,7 +731,7 @@ def ai_triage_summarize_command(client: Client, object_id: str) -> CommandResult
     if not isinstance(response, dict):
         raise DemistoException(f"Unexpected AI Triage response for {object_id}: {response}")
 
-    summary_json = response.get("summaryJson") if isinstance(response.get("summaryJson"), dict) else {}
+    summary_json = _dict_field(response, "summaryJson")
     tldr = response.get("tldr") or summary_json.get("tldr") or ""
     report = response.get("summary") if isinstance(response.get("summary"), str) else ""
     file_hash = response.get("hash") or object_id
@@ -1426,9 +1428,7 @@ def asset_create_command(
         response = client.create_asset(environment, label, idempotency_key, os_name, os_version, forwarder_version)
         asset = _strip_asset_secrets(response)
         readable = tableToMarkdown("Created Asset", asset) if isinstance(asset, dict) else str(asset)
-        return CommandResults(
-            readable_output=readable, outputs_prefix="Stairwell.Asset", outputs_key_field="name", outputs=asset
-        )
+        return CommandResults(readable_output=readable, outputs_prefix="Stairwell.Asset", outputs_key_field="name", outputs=asset)
     except DemistoException as err:
         if _status_code(err) == 400:
             return CommandResults(
@@ -1537,7 +1537,7 @@ def file_command(client: Client, file: str, reliability: str) -> list[CommandRes
         if not isinstance(metadata, dict):
             raise DemistoException(f"Unexpected object metadata response for {file_hash}: {metadata}")
 
-        mal_eval = metadata.get("malEval") if isinstance(metadata.get("malEval"), dict) else {}
+        mal_eval = _dict_field(metadata, "malEval")
         score, malicious_description = _mal_eval_score(mal_eval)
         yara_rules = [r for r in metadata.get("yaraRuleMatches") or [] if isinstance(r, str) and r]
         sha256 = metadata.get("sha256") or (file_hash if len(file_hash) == 64 else None)
@@ -1649,7 +1649,7 @@ def ip_command(client: Client, ip: str, reliability: str) -> list[CommandResults
         hosts = _optional_lookup("IP hostnames", client.get_hostnames_resolving_to_ip, ip_address)
 
         asns = [a for a in ip_data.get("asns") or [] if isinstance(a, int)]
-        geo = ip_data.get("geoLocation") if isinstance(ip_data.get("geoLocation"), dict) else {}
+        geo = _dict_field(ip_data, "geoLocation")
         hostnames: list[str] = []
         for entry in (hosts or {}).get("hostnames") or []:
             name = entry.get("canonicalHostname") or entry.get("hostname") if isinstance(entry, dict) else entry
