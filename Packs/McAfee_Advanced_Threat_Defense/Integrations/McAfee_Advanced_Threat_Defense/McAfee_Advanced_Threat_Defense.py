@@ -348,14 +348,16 @@ def get_task_ids_command():
     )
 
 
-def get_file_name_from_context(file_entry_id):
+def get_file_name_from_context(file_entry_id: str) -> str | list[str]:
     """Return the name of the file with the given entry ID in the context.
 
     Returns a single name if one file matches, a list of names if several match, or an empty list if none match.
     """
     context_files = argToList((demisto.context() or {}).get("File"))
     matching_names = [
-        file.get("Name") for file in context_files if isinstance(file, dict) and file.get("EntryID") == file_entry_id
+        file["Name"]
+        for file in context_files
+        if isinstance(file, dict) and file.get("EntryID") == file_entry_id and file.get("Name") is not None
     ]
     return matching_names[0] if len(matching_names) == 1 else matching_names
 

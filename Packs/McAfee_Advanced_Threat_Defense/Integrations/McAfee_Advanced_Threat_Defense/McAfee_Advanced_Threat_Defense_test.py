@@ -385,6 +385,7 @@ CONTEXT_FILES = [
         ({"File": CONTEXT_FILES}, "4@4", []),
         ({}, "1@1", []),
         (None, "1@1", []),
+        ({"File": [{"EntryID": "5@5"}, {"EntryID": "5@5", "Name": "named.exe"}]}, "5@5", "named.exe"),
     ],
 )
 def test_get_file_name_from_context(mocker, context, file_entry_id, expected_name):

@@ -2184,17 +2184,15 @@ def file_rescan_command(client: Client, args: dict) -> CommandResults:
     )
 
 
-def get_md5_by_entry_id(entry_id: str) -> str:
+def get_md5_by_entry_id(entry_id: str) -> str | list[str]:
     """Gets an MD5 from context using entry ID"""
     context_files = argToList((demisto.context() or {}).get("File"))
     md5_values = [
-        file.get("MD5")
-        for file in context_files
-        if isinstance(file, dict) and file.get("EntryID") == entry_id and file.get("MD5")
+        file["MD5"] for file in context_files if isinstance(file, dict) and file.get("EntryID") == entry_id and file.get("MD5")
     ]
     if not md5_values:
         raise DemistoException("Could not find MD5")
-    md5: Any = md5_values[0] if len(md5_values) == 1 else md5_values
+    md5 = md5_values[0] if len(md5_values) == 1 else md5_values
     return md5
 
 

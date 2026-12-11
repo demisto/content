@@ -1366,7 +1366,7 @@ def incident_do_command(client: Client, args: dict[str, Any], action: str) -> Co
     )
 
 
-def get_file_name_from_context(context_key: str, file_entry: Any) -> Any:
+def get_file_name_from_context(context_key: str, file_entry: str | None) -> str | list[str]:
     """Get the name of the file with the given entry ID from the given context key.
 
     Args:
@@ -1377,7 +1377,7 @@ def get_file_name_from_context(context_key: str, file_entry: Any) -> Any:
     """
     context_files = argToList((demisto.context() or {}).get(context_key))
     file_names = [
-        file.get("Name")
+        file["Name"]
         for file in context_files
         if isinstance(file, dict) and file.get("EntryID") == file_entry and file.get("Name") is not None
     ]
@@ -1396,7 +1396,7 @@ def attachment_upload_command(client: Client, args: dict[str, Any]) -> CommandRe
     """
 
     file_entry = args.get("file")
-    file_name = get_file_name_from_context("File", file_entry)
+    file_name: Any = get_file_name_from_context("File", file_entry)
     if not file_name:  # in case of info file
         file_name = get_file_name_from_context("InfoFile", file_entry)
 

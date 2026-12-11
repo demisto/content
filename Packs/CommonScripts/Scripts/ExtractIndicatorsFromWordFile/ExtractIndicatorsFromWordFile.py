@@ -27,7 +27,9 @@ class WordParser:
         self.file_path = file_path_data.get("path")
         self.file_name = file_path_data.get("name")
         context_files = argToList((self.get_context() or {}).get("File"))
-        file_entry: dict = next((file for file in context_files if file.get("EntryID") == entry_id), {})
+        file_entry: dict = next(
+            (file for file in context_files if isinstance(file, dict) and file.get("EntryID") == entry_id), {}
+        )
 
         self.file_type = file_entry.get("Type", "")
 
