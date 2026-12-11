@@ -1999,6 +1999,97 @@ def test_get_container_available_memory_bytes_unreadable(mocker):
 # endregion
 
 
+# region Chrome count settings tests
+
+
+@pytest.mark.parametrize(
+    "params, env, expected_chromes, expected_tabs",
+    [
+        ({"max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {"MAX_CHROME_TABS_COUNT": "7"}, 3, 2),  # params win
+        ({}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 5, 7),  # env vars when params are missing
+        ({"max_chromes_count": "", "max_chrome_tabs_count": "0"}, {}, 64, 10),  # defaults for empty / zero
+        ({"max_chromes_count": "abc", "max_chrome_tabs_count": "abc"}, {}, 64, 10),  # invalid values do not crash
+        # Lightweight mode always enforces one Chrome and one tab, whatever the settings say.
+        ({"lightweight": "true", "max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {}, 1, 1),
+        ({"lightweight": "true"}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 1, 1),
+    ],
+)
+def test_chrome_count_settings(mocker, monkeypatch, params, env, expected_chromes, expected_tabs):
+    """
+    Given: Different combinations of instance parameters, environment variables and lightweight mode.
+    When: The rasterize module is loaded (the settings are read at import time).
+    Then: The parameters take precedence over the env vars, invalid values fall back to the defaults,
+          and lightweight mode always enforces one Chrome instance and one tab.
+    """
+    import importlib
+
+    monkeypatch.delenv("MAX_CHROMES_COUNT", raising=False)
+    monkeypatch.delenv("MAX_CHROME_TABS_COUNT", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    mocker.patch.object(demisto, "params", return_value=params)
+    try:
+        importlib.reload(rasterize)
+        assert expected_chromes == rasterize.MAX_CHROMES_COUNT
+        assert expected_tabs == rasterize.MAX_CHROME_TABS_COUNT
+    finally:
+        # Restore the module state (default params, no env vars) for the other tests.
+        mocker.stopall()
+        monkeypatch.undo()
+        importlib.reload(rasterize)
+
+
+# endregion
+
+
+# region full-screen scale tests
+
+
+def test_compute_full_screen_capture_scale_small_page():
+    """
+    Given: A page within all full-screen limits.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned unchanged.
+    """
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 1) == 1
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 0.75) == 0.75
+
+
+@pytest.mark.parametrize(
+    "width, height",
+    [
+        (15461, 6874),  # 106 Mpx page that was OOM-killed on a 1 GiB Worker (XSUP-82427)
+        (11546, 5236),  # 60 Mpx
+        (5797, 7828),  # 45 Mpx, within the 8000px sides but above the pixel budget
+        (1200, 30000),  # very long page, above the height limit
+    ],
+)
+def test_compute_full_screen_capture_scale_large_page(width, height):
+    """
+    Given: A full-screen page above the side limits or the pixel budget.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The scale is reduced so the captured image is within 8000px per side and MAX_FULLSCREEN_PIXELS.
+    """
+    scale = rasterize.compute_full_screen_capture_scale(width, height, 1)
+
+    assert scale < 1
+    assert width * scale <= rasterize.MAX_FULLSCREEN_WIDTH + 1
+    assert height * scale <= rasterize.MAX_FULLSCREEN_HEIGHT + 1
+    assert (width * scale) * (height * scale) <= rasterize.MAX_FULLSCREEN_PIXELS * 1.001
+
+
+def test_compute_full_screen_capture_scale_empty_page():
+    """
+    Given: A page that reports a zero content size.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned without dividing by zero.
+    """
+    assert rasterize.compute_full_screen_capture_scale(0, 0, 1) == 1
+
+
+# endregion
+
+
 # region CDP / freeze tests
 
 
@@ -2346,3 +2437,86 @@ def test_extract_content_from_tab_uses_navigation_timeout(mocker):
     extract_content_from_tab(mock_tab, 145)
 
     assert mock_tab.Runtime.evaluate.call_args.kwargs["_timeout"] == 145
+
+
+def test_chrome_manager_one_port_stale_record_starts_new_chrome(mocker):
+    """
+    Given:
+        - A saved chrome_instances record for port 9301 whose Chrome options match the instance's,
+          while no Chrome is running on that port (it crashed in a previous execution).
+    When:
+        - Executing the chrome_manager_one_port function.
+    Then:
+        - The stale record is dropped (terminate_chrome on the saved port) and a new Chrome is started,
+          instead of returning no browser and failing with "Could not use local Chrome".
+    """
+    from rasterize import chrome_manager_one_port
+
+    instance_id = "33333333-3333-3333-3333-333333333333"
+    chrome_options = "--disable-gpu"
+    stale_record = {"9301": {"instance_id": instance_id, "chrome_options": chrome_options, "rasterization_count": 0}}
+
+    mocker.patch.object(demisto, "callingContext", {"context": {"IntegrationInstanceID": instance_id}})
+    mocker.patch.object(demisto, "params", return_value={"chrome_options": chrome_options})
+    mocker.patch.object(rasterize, "read_json_file", return_value=stale_record)
+    mocker.patch.object(rasterize, "get_chrome_browser", return_value=None)
+    terminate_chrome_mocker = mocker.patch.object(rasterize, "terminate_chrome", return_value=None)
+    generate_new_chrome_instance_mocker = mocker.patch.object(
+        rasterize, "generate_new_chrome_instance", return_value=("new_browser", "9301")
+    )
+
+    browser, chrome_port = chrome_manager_one_port()
+
+    terminate_chrome_mocker.assert_called_once_with(chrome_port="9301")
+    generate_new_chrome_instance_mocker.assert_called_once_with(instance_id, chrome_options)
+    assert browser == "new_browser"
+    assert chrome_port == "9301"
+
+
+def test_get_tabs_count_for_log_chrome_gone():
+    """
+    Given:
+        - A browser whose Chrome process is gone, so list_tab raises ConnectionError.
+    When:
+        - Calling get_tabs_count_for_log.
+    Then:
+        - "unavailable" is returned instead of raising.
+    """
+    from rasterize import get_tabs_count_for_log
+
+    browser = MagicMock()
+    browser.list_tab.side_effect = requests.exceptions.ConnectionError("Connection refused")
+    assert get_tabs_count_for_log(browser) == "unavailable"
+
+    browser.list_tab.side_effect = None
+    browser.list_tab.return_value = ["tab1", "tab2"]
+    assert get_tabs_count_for_log(browser) == 2
+
+
+def test_perform_rasterize_chrome_crashed_still_terminates_chrome(mocker, tmp_path):
+    """
+    Given:
+        - Lightweight mode, and Chrome crashed during the rasterization (the screenshot failed and
+          browser.list_tab now raises ConnectionError).
+    When:
+        - perform_rasterize finishes the rasterization threads.
+    Then:
+        - terminate_chrome is still called for the port, so the chrome_instances record is removed
+          and the next execution does not reuse a Chrome that is not running.
+    """
+    mocker.patch.object(rasterize, "IS_LIGHTWEIGHT", True)
+    mocker.patch.object(rasterize, "RASTERIZE_LOCK_FILE_PATH", str(tmp_path / "rasterize.lock"))
+    browser = MagicMock()
+    browser.list_tab.side_effect = requests.exceptions.ConnectionError("Connection refused")
+    mocker.patch.object(rasterize, "chrome_manager_one_port", return_value=(browser, "9301"))
+    mocker.patch.object(rasterize, "close_orphaned_tabs", return_value=0)
+    mocker.patch.object(rasterize, "support_multithreading")
+    mocker.patch.object(rasterize, "rasterize_thread", return_value=(None, "Failed to capture screenshot due to User abort"))
+    mocker.patch.object(rasterize, "read_json_file", return_value={})
+    mocker.patch.object(rasterize, "return_results")
+    terminate_chrome_mocker = mocker.patch.object(rasterize, "terminate_chrome", return_value=None)
+
+    results = perform_rasterize(path="https://www.example.com", rasterize_type=RasterizeType.PNG)
+
+    terminate_chrome_mocker.assert_called_once_with(chrome_port="9301")
+    assert results == []

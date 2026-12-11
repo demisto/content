@@ -11,7 +11,7 @@
         "kamalq97"
     ],
     "CONTRIBUTION_TL": "kamalq97",
-    "CONTRIBUTION_SECURITY_REVIEWER": ["Benimanela"],
+    "CONTRIBUTION_SECURITY_REVIEWER": ["jonathantauman"],
     "CONTRIBUTION_DOCKERFILES_REVIEWER": "shmuel44",
     "MAPPING_REVIEWER": ["OBavly"],
     "ON_CALL_DEVS": [
