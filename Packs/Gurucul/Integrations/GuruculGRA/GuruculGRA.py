@@ -297,9 +297,7 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
     expression = _normalize_search_expression(str(expression).strip())
 
     gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
-    from_date, to_date = _resolve_search_events_dates(
-        expression, args.get("from_date"), args.get("to_date"), gra_timezone
-    )
+    from_date, to_date = _resolve_search_events_dates(expression, args.get("from_date"), args.get("to_date"), gra_timezone)
 
     page = arg_to_int(args.get("page"), "page") or 1
     page_size = arg_to_int(args.get("max"), "max") or SEARCH_EVENTS_DEFAULT_MAX
@@ -324,9 +322,7 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
             response = client.search_big_data_events(form_data)
         except DemistoException as exc:
             if _is_search_events_empty_page_error(exc):
-                demisto.debug(
-                    f"searchBigDataEvents page {current_page} returned no data; treating as end of results"
-                )
+                demisto.debug(f"searchBigDataEvents page {current_page} returned no data; treating as end of results")
                 break
             raise
 
@@ -342,11 +338,7 @@ def search_events_command(client: Client, args: dict[str, Any]) -> CommandResult
             break
         current_page += 1
 
-    readable = (
-        tableToMarkdown(f"Gurucul.Event ({len(events)})", events, removeNull=True)
-        if events
-        else "No events found."
-    )
+    readable = tableToMarkdown(f"Gurucul.Event ({len(events)})", events, removeNull=True) if events else "No events found."
     return CommandResults(
         readable_output=readable,
         outputs_prefix="Gurucul.Event",

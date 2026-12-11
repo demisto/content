@@ -1138,15 +1138,14 @@ def test_normalize_search_expression_single_quotes():
 
 def test_resolve_search_events_dates_alert_omits_and_other_defaults_24h():
     from datetime import datetime, timedelta
-    from GuruculGRA import API_DATE_FORMAT, _default_search_events_last_24h, _resolve_search_events_dates
+    from GuruculGRA import API_DATE_FORMAT, _resolve_search_events_dates
 
     assert _resolve_search_events_dates('gra.alertid="AL-1"', None, None) == (None, None)
     assert _resolve_search_events_dates('gra.incidentid="IN-1"', None, None) == (None, None)
 
-    from_date, to_date = _resolve_search_events_dates(
-        'datasourcename="Okta"', None, None, "Asia/Kolkata"
-    )
-    assert from_date is not None and to_date is not None
+    from_date, to_date = _resolve_search_events_dates('datasourcename="Okta"', None, None, "Asia/Kolkata")
+    assert from_date is not None
+    assert to_date is not None
     start = datetime.strptime(from_date, API_DATE_FORMAT)
     end = datetime.strptime(to_date, API_DATE_FORMAT)
     assert end - start == timedelta(hours=24)
@@ -1159,14 +1158,15 @@ def test_resolve_search_events_dates_alert_omits_and_other_defaults_24h():
         _resolve_search_events_dates('datasourcename="Okta"', "2026-07-12 00:00:00", None)
         raise AssertionError("expected ValueError")
     except ValueError as exc:
-        assert "from_date" in str(exc) and "to_date" in str(exc)
+        assert "from_date" in str(exc)
+        assert "to_date" in str(exc)
 
 
 def test_default_search_events_last_24h_uses_gra_timezone(monkeypatch):
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
     import GuruculGRA as gra
 
-    fixed_utc = datetime(2026, 11, 27, 12, 0, 0, tzinfo=timezone.utc)
+    fixed_utc = datetime(2026, 11, 27, 12, 0, 0, tzinfo=UTC)
 
     class _FixedDateTime(datetime):
         @classmethod
@@ -1375,7 +1375,8 @@ def test_gra_search_events_requires_both_dates_or_neither():
         search_events_command(client, {"expression": 'gra.alertid = "AL-1"', "from_date": "2026-07-12 00:00:00"})
         raise AssertionError("expected ValueError")
     except ValueError as exc:
-        assert "from_date" in str(exc) and "to_date" in str(exc)
+        assert "from_date" in str(exc)
+        assert "to_date" in str(exc)
 
 
 def test_gra_search_events_async_raises(requests_mock):
