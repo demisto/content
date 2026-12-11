@@ -826,7 +826,7 @@ def run_to_ground_generate_command(client: Client, object_ids: str) -> CommandRe
     _require_args({"object_ids": object_ids})
 
     try:
-        object_list = [oid.strip() for oid in object_ids.split(",") if oid.strip()]
+        object_list = [oid for oid in argToList(object_ids) if oid]
         response = client.generate_run_to_ground(object_list)
         readable = tableToMarkdown("Run To Ground Results", response) if isinstance(response, dict) else str(response)
         return CommandResults(readable_output=readable, outputs_prefix="Stairwell.RunToGround", outputs=response)
@@ -926,12 +926,9 @@ def hostname_batch_get_resolutions_command(
     """Get resolution summaries for multiple hostnames."""
     _require_args({"hostnames": hostnames})
 
-    hostname_list = [h.strip() for h in hostnames.split(",") if h.strip()]
+    hostname_list = [h for h in argToList(hostnames) if h]
 
-    # Parse recordTypes if provided (comma-separated string to list)
-    record_types_list = None
-    if record_types:
-        record_types_list = [rt.strip() for rt in record_types.split(",") if rt.strip()]
+    record_types_list = [rt for rt in argToList(record_types) if rt] or None
 
     # Parse includeErrors boolean
     include_errors_bool = None
@@ -1092,7 +1089,7 @@ def utilities_batch_canonicalize_hostnames_command(client: Client, hostnames: st
     _require_args({"hostnames": hostnames})
 
     try:
-        hostname_list = [h.strip() for h in hostnames.split(",") if h.strip()]
+        hostname_list = [h for h in argToList(hostnames) if h]
         response = client.batch_canonicalize_hostnames(hostname_list)
         readable = tableToMarkdown("Canonicalized Hostnames", response) if isinstance(response, dict) else str(response)
         return CommandResults(
@@ -1112,7 +1109,7 @@ def utilities_batch_compute_etld_plus_one_command(client: Client, domains: str) 
     _require_args({"domains": domains})
 
     try:
-        domain_list = [d.strip() for d in domains.split(",") if d.strip()]
+        domain_list = [d for d in argToList(domains) if d]
         response = client.batch_compute_etld_plus_one(domain_list)
 
         # Extract results for display
@@ -1174,7 +1171,7 @@ def utilities_batch_canonicalize_urls_command(client: Client, urls: str) -> Comm
     _require_args({"urls": urls})
 
     try:
-        url_list = [u.strip() for u in urls.split(",") if u.strip()]
+        url_list = [u for u in argToList(urls) if u]
         response = client.batch_canonicalize_urls(url_list)
         readable = tableToMarkdown("Canonicalized URLs", response) if isinstance(response, dict) else str(response)
         return CommandResults(readable_output=readable, outputs_prefix="Stairwell.Utilities.CanonicalizedURLs", outputs=response)
@@ -1372,7 +1369,7 @@ def yara_query_matches_command(
     _require_args({"environment": environment, "yara_rule": yara_rule})
 
     try:
-        included_envs_list = [e.strip() for e in included_environments.split(",")] if included_environments else None
+        included_envs_list = [e for e in argToList(included_environments) if e] or None
         page_size_int = _parse_int_arg(page_size, "pageSize")
         response = client.query_yara_matches(environment, yara_rule, included_envs_list, page_size_int, page_token)
         matches = response.get("objects", []) if isinstance(response, dict) else []
@@ -1399,9 +1396,13 @@ def asset_list_command(
     try:
         page_size_int = _parse_int_arg(page_size, "pageSize")
         response = client.list_assets(environment, page_size_int, page_token)
-        assets = response.get("assets", []) if isinstance(response, dict) else []
+        outputs = dict(response) if isinstance(response, dict) else {}
+        # Upload tokens are credentials: keep them out of the War Room and the context.
+        assets = [_strip_asset_secrets(asset) for asset in outputs.get("assets") or []]
+        if "assets" in outputs:
+            outputs["assets"] = assets
         readable = tableToMarkdown("Assets", assets) if assets else "No assets found."
-        return CommandResults(readable_output=readable, outputs_prefix="Stairwell.Assets", outputs=response)
+        return CommandResults(readable_output=readable, outputs_prefix="Stairwell.Assets", outputs=outputs)
     except DemistoException as err:
         if _status_code(err) == 404:
             return CommandResults(readable_output=f"Environment not found: {environment}")
@@ -1916,7 +1917,7 @@ def main() -> None:  # pragma: no cover
     # Log exceptions and return errors
     except Exception as e:
         demisto.error(traceback.format_exc())  # print the traceback
-        return_error("\n".join((f"Failed to execute {command} command.", "Error:", str(e))))
+        return_error("\n".join((f"Failed to execute {command} command.", "Error:", str(e))), error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

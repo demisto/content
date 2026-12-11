@@ -1,5 +1,13 @@
 Use the Stairwell integration to enrich data in Cortex XSOAR using Stairwell's knowledge and perform automated variant discovery, file analysis, AI triage, network intelligence lookups, YARA hunting, and file intake. The generic ***file***, ***ip*** and ***domain*** commands return standard indicators with a DBotScore.
 
+Stairwell continuously collects, stores, and analyzes threat intelligence and artifacts in a private vault to accelerate security investigations. With this integration you can:
+
+- Reanalyze files continuously as new threat intelligence is identified.
+- Correlate threat and signal intelligence with your existing artifacts.
+- Perform retrospective analysis to investigate alerts regardless of when they occurred.
+- Identify file variants and hidden relationships across your environment.
+- Gain definitive visibility into the presence or absence of specific files within your enterprise.
+
 Not a customer and interested in signing up? You can request access [here](https://stairwell.com/contact/).
 
 This integration replaces the deprecated **Stairwell Inception** integration. All `inception-*` commands are available as `stairwell-*` commands, and context paths moved from `Inception.*` to `Stairwell.*`.
@@ -13,12 +21,12 @@ This integration replaces the deprecated **Stairwell Inception** integration. Al
 ## Configure Stairwell in Cortex
 
 
-| **Parameter** | **Required** |
-| --- | --- |
-| API Key | True |
-| Source Reliability | False |
-| Use system proxy settings | False |
-| Trust any certificate (not secure) | False |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| API Key | The Stairwell API/CLI token. Generate one in the Stairwell web UI under Settings > Auth tokens. | True |
+| Use system proxy settings | Route requests to Stairwell through the Cortex XSOAR system proxy. | False |
+| Trust any certificate (not secure) | Skip TLS certificate verification. Not recommended for production. | False |
+| Source Reliability | Reliability of the source providing the intelligence data. | False |
 
 ## Commands
 
@@ -33,9 +41,6 @@ Returns the Stairwell reputation of a file. The DBotScore comes from Stairwell's
 #### Base Command
 
 `file`
-
-#### Command example
-```!file file=e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 #### Input
 
@@ -74,6 +79,8 @@ Returns the Stairwell reputation of a file. The DBotScore comes from Stairwell's
 | Stairwell.File.yaraRuleMatches | Unknown | The names of the YARA rules the file matches. | 
 | Stairwell.File.stairwellFirstSeenTime | Date | When Stairwell first saw the file. | 
 | Stairwell.File.networkIndicators | Unknown | The IP addresses, hostnames and URLs extracted from the file. | 
+#### Command example
+```!file file=e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 ### ip
 
@@ -83,9 +90,6 @@ Returns Stairwell network intelligence for an IP address. Stairwell holds no ver
 #### Base Command
 
 `ip`
-
-#### Command example
-```!ip ip=8.8.8.8```
 
 #### Input
 
@@ -122,6 +126,8 @@ Returns Stairwell network intelligence for an IP address. Stairwell holds no ver
 | Stairwell.IP.subnetInfo.prefixLength | Number | The prefix length of the IP's subnet. | 
 | Stairwell.IP.whoisOrganization | String | The holder of the IP's address prefix from WHOIS. | 
 | Stairwell.IP.hostnames | Unknown | The hostnames that resolve to the IP address. | 
+#### Command example
+```!ip ip=8.8.8.8```
 
 ### domain
 
@@ -131,9 +137,6 @@ Returns Stairwell hostname intelligence for a domain. A hostname on Stairwell's 
 #### Base Command
 
 `domain`
-
-#### Command example
-```!domain domain=example.com```
 
 #### Input
 
@@ -161,6 +164,8 @@ Returns Stairwell hostname intelligence for a domain. A hostname on Stairwell's 
 | Stairwell.Domain.resolutions.firstSeen | Date | When the resolution was first seen. | 
 | Stairwell.Domain.resolutions.lastSeen | Date | When the resolution was last seen. | 
 | Stairwell.Domain.resolutions.observationCount | Number | How many times the resolution was observed. | 
+#### Command example
+```!domain domain=example.com```
 
 ### stairwell-variant-discovery
 
@@ -170,9 +175,6 @@ Discovers file variants using a SHA256 hash.
 #### Base Command
 
 `stairwell-variant-discovery`
-
-#### Command example
-```!stairwell-variant-discovery sha256=e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 #### Input
 
@@ -186,6 +188,8 @@ Discovers file variants using a SHA256 hash.
 | --- | --- | --- |
 | Stairwell.Variants.sha256 | String | The SHA256 hash that was queried. | 
 | Stairwell.Variants.variants | Unknown | The variant files discovered, each with a hash and similarity score. | 
+#### Command example
+```!stairwell-variant-discovery sha256=e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 ### stairwell-file-enrichment
 
@@ -195,9 +199,6 @@ Enriches file details using a file hash (MD5, SHA1, or SHA256).
 #### Base Command
 
 `stairwell-file-enrichment`
-
-#### Command example
-```!stairwell-file-enrichment file_hash=9fe1ac46f0cdebf03156a6232d771c14559f8daf```
 
 #### Input
 
@@ -220,6 +221,8 @@ Enriches file details using a file hash (MD5, SHA1, or SHA256).
 | Stairwell.File_Details.summary.seen_environments.assets.id | String | The ID of an asset on which the file was seen. | 
 | Stairwell.File_Details.summary.seen_environments.assets.name | String | The name of an asset on which the file was seen. | 
 | Stairwell.File_Details.raw | Unknown | The full file reputation response. | 
+#### Command example
+```!stairwell-file-enrichment file_hash=9fe1ac46f0cdebf03156a6232d771c14559f8daf```
 
 ### stairwell-intake-upload
 
@@ -229,9 +232,6 @@ Uploads a file from a War Room entry or a URL to Stairwell for analysis. The fil
 #### Base Command
 
 `stairwell-intake-upload`
-
-#### Command example
-```!stairwell-intake-upload asset_id=VPNB84-P9L3H4-QDTEFJ-JCJ2U8A6 entry_id=${File.EntryID}```
 
 #### Input
 
@@ -254,6 +254,8 @@ Uploads a file from a War Room entry or a URL to Stairwell for analysis. The fil
 | Stairwell.Intake.result | String | The intake outcome, either uploaded or already_exists. | 
 | Stairwell.Intake.upload_status | Number | The HTTP status code returned by the upload. Absent when the file already existed. | 
 | Stairwell.Intake.preflight | Unknown | The preflight response from the Stairwell Intake API. | 
+#### Command example
+```!stairwell-intake-upload asset_id=VPNB84-P9L3H4-QDTEFJ-JCJ2U8A6 url=https://raw.githubusercontent.com/demisto/content/master/README.md```
 
 ### stairwell-object-sightings
 
@@ -263,9 +265,6 @@ Lists all sightings for an object across the organization's assets.
 #### Base Command
 
 `stairwell-object-sightings`
-
-#### Command example
-```!stairwell-object-sightings object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 #### Input
 
@@ -279,6 +278,8 @@ Lists all sightings for an object across the organization's assets.
 | --- | --- | --- |
 | Stairwell.Sightings.objectId | String | The object ID that was queried. | 
 | Stairwell.Sightings.objectSightings | Unknown | The sightings of the object across assets. | 
+#### Command example
+```!stairwell-object-sightings object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 ### stairwell-object-opinions
 
@@ -288,9 +289,6 @@ Lists threat intelligence opinions for an object.
 #### Base Command
 
 `stairwell-object-opinions`
-
-#### Command example
-```!stairwell-object-opinions object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 #### Input
 
@@ -303,6 +301,8 @@ Lists threat intelligence opinions for an object.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Opinions | Dictionary | Opinions for the object. | 
+#### Command example
+```!stairwell-object-opinions object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 ### stairwell-run-to-ground-generate
 
@@ -312,9 +312,6 @@ Generates a run-to-ground analysis for one or more objects.
 #### Base Command
 
 `stairwell-run-to-ground-generate`
-
-#### Command example
-```!stairwell-run-to-ground-generate object_ids=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283,e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 #### Input
 
@@ -327,6 +324,8 @@ Generates a run-to-ground analysis for one or more objects.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.RunToGround | Dictionary | Run-to-ground analysis results. | 
+#### Command example
+```!stairwell-run-to-ground-generate object_ids=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283,e7762f90024c5366807c7c145d3456f0ac3be086c0ec3557427d3c2c10a2052d```
 
 ### stairwell-ai-triage-summarize
 
@@ -336,9 +335,6 @@ Gets an AI-generated summary for a file using Stairwell AI triage.
 #### Base Command
 
 `stairwell-ai-triage-summarize`
-
-#### Command example
-```!stairwell-ai-triage-summarize object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 #### Input
 
@@ -358,6 +354,8 @@ Gets an AI-generated summary for a file using Stairwell AI triage.
 | Stairwell.AI_Triage.summary_points | Unknown | The key findings of the analysis, one sentence each. | 
 | Stairwell.AI_Triage.iocs | Unknown | The indicators of compromise extracted from the file, grouped by kind \(URLs, file paths, registry keys, IP addresses, other\). | 
 | Stairwell.AI_Triage.raw | Unknown | The full AI triage response, with the report as markdown under summary and its structured form under summaryJson. | 
+#### Command example
+```!stairwell-ai-triage-summarize object_id=357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd6283```
 
 ### stairwell-asn-get-whois
 
@@ -367,9 +365,6 @@ Gets WHOIS information for an ASN.
 #### Base Command
 
 `stairwell-asn-get-whois`
-
-#### Command example
-```!stairwell-asn-get-whois asn=15169```
 
 #### Input
 
@@ -382,6 +377,8 @@ Gets WHOIS information for an ASN.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.ASN.WHOIS | Dictionary | ASN WHOIS information. | 
+#### Command example
+```!stairwell-asn-get-whois asn=15169```
 
 ### stairwell-hostname-get
 
@@ -391,9 +388,6 @@ Gets a hostname entity with DNS resolution data.
 #### Base Command
 
 `stairwell-hostname-get`
-
-#### Command example
-```!stairwell-hostname-get hostname=google.com record_type=A```
 
 #### Input
 
@@ -407,6 +401,8 @@ Gets a hostname entity with DNS resolution data.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Hostname | Dictionary | Hostname entity with DNS resolution data. | 
+#### Command example
+```!stairwell-hostname-get hostname=google.com record_type=A```
 
 ### stairwell-hostname-get-resolutions
 
@@ -416,9 +412,6 @@ Gets all IP addresses resolved to by a hostname over a time range.
 #### Base Command
 
 `stairwell-hostname-get-resolutions`
-
-#### Command example
-```!stairwell-hostname-get-resolutions hostname=www.google.com```
 
 #### Input
 
@@ -433,6 +426,8 @@ Gets all IP addresses resolved to by a hostname over a time range.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Hostname.Resolutions | Dictionary | Hostname resolution history. | 
+#### Command example
+```!stairwell-hostname-get-resolutions hostname=www.google.com```
 
 ### stairwell-hostname-batch-get-resolutions
 
@@ -442,9 +437,6 @@ Gets DNS resolution summaries for multiple hostnames.
 #### Base Command
 
 `stairwell-hostname-batch-get-resolutions`
-
-#### Command example
-```!stairwell-hostname-batch-get-resolutions hostnames=www.google.com,www.stairwell.com```
 
 #### Input
 
@@ -461,6 +453,8 @@ Gets DNS resolution summaries for multiple hostnames.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Hostname.BatchResolutions | Dictionary | Batch hostname resolution summaries. | 
+#### Command example
+```!stairwell-hostname-batch-get-resolutions hostnames=www.google.com,www.stairwell.com```
 
 ### stairwell-ipaddress-get
 
@@ -470,9 +464,6 @@ Gets an IP address entity with enrichment data.
 #### Base Command
 
 `stairwell-ipaddress-get`
-
-#### Command example
-```!stairwell-ipaddress-get ip_address=8.8.8.8```
 
 #### Input
 
@@ -485,6 +476,8 @@ Gets an IP address entity with enrichment data.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.IPAddress | Dictionary | IP address entity with enrichment data. | 
+#### Command example
+```!stairwell-ipaddress-get ip_address=8.8.8.8```
 
 ### stairwell-ipaddress-lookup-cloud-provider
 
@@ -494,9 +487,6 @@ Checks whether an IP address belongs to a known cloud provider.
 #### Base Command
 
 `stairwell-ipaddress-lookup-cloud-provider`
-
-#### Command example
-```!stairwell-ipaddress-lookup-cloud-provider ip_address=8.8.8.8```
 
 #### Input
 
@@ -509,6 +499,8 @@ Checks whether an IP address belongs to a known cloud provider.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.IPAddress.CloudProvider | Dictionary | Cloud provider lookup results. | 
+#### Command example
+```!stairwell-ipaddress-lookup-cloud-provider ip_address=8.8.8.8```
 
 ### stairwell-ipaddress-get-hostnames-resolving-to-ip
 
@@ -518,9 +510,6 @@ Gets all hostnames that resolved to an IP address over a time interval.
 #### Base Command
 
 `stairwell-ipaddress-get-hostnames-resolving-to-ip`
-
-#### Command example
-```!stairwell-ipaddress-get-hostnames-resolving-to-ip ip_address=104.26.12.236```
 
 #### Input
 
@@ -535,6 +524,8 @@ Gets all hostnames that resolved to an IP address over a time interval.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.IPAddress.Hostnames | Dictionary | Hostnames that resolved to the IP address. | 
+#### Command example
+```!stairwell-ipaddress-get-hostnames-resolving-to-ip ip_address=104.26.12.236```
 
 ### stairwell-ipaddress-get-whois
 
@@ -544,9 +535,6 @@ Gets WHOIS information for an IP address.
 #### Base Command
 
 `stairwell-ipaddress-get-whois`
-
-#### Command example
-```!stairwell-ipaddress-get-whois ip_address=8.8.8.8```
 
 #### Input
 
@@ -559,6 +547,8 @@ Gets WHOIS information for an IP address.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.IPAddress.WHOIS | Dictionary | IP address WHOIS information. | 
+#### Command example
+```!stairwell-ipaddress-get-whois ip_address=8.8.8.8```
 
 ### stairwell-utilities-get-cloud-ip-ranges
 
@@ -568,9 +558,6 @@ Gets IP address ranges for known cloud providers.
 #### Base Command
 
 `stairwell-utilities-get-cloud-ip-ranges`
-
-#### Command example
-```!stairwell-utilities-get-cloud-ip-ranges provider=AWS```
 
 #### Input
 
@@ -583,6 +570,8 @@ Gets IP address ranges for known cloud providers.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.CloudIPRanges | Dictionary | Cloud provider IP address ranges. | 
+#### Command example
+```!stairwell-utilities-get-cloud-ip-ranges provider=AWS```
 
 ### stairwell-utilities-batch-canonicalize-hostnames
 
@@ -592,9 +581,6 @@ Canonicalizes multiple hostnames in bulk.
 #### Base Command
 
 `stairwell-utilities-batch-canonicalize-hostnames`
-
-#### Command example
-```!stairwell-utilities-batch-canonicalize-hostnames hostnames=EXAMPLE.COM,WWW.TEST.COM```
 
 #### Input
 
@@ -607,6 +593,8 @@ Canonicalizes multiple hostnames in bulk.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.CanonicalizedHostnames | Dictionary | Canonicalized hostnames. | 
+#### Command example
+```!stairwell-utilities-batch-canonicalize-hostnames hostnames=EXAMPLE.COM,WWW.TEST.COM```
 
 ### stairwell-utilities-batch-compute-etld-plus-one
 
@@ -616,9 +604,6 @@ Computes the effective top-level domain plus one for multiple domains.
 #### Base Command
 
 `stairwell-utilities-batch-compute-etld-plus-one`
-
-#### Command example
-```!stairwell-utilities-batch-compute-etld-plus-one domains=subdomain.example.com,www.test.co.uk```
 
 #### Input
 
@@ -631,6 +616,8 @@ Computes the effective top-level domain plus one for multiple domains.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.ETLDPlusOne | Dictionary | eTLD\+1 results. | 
+#### Command example
+```!stairwell-utilities-batch-compute-etld-plus-one domains=subdomain.example.com,www.test.co.uk```
 
 ### stairwell-utilities-canonicalize-hostname
 
@@ -640,9 +627,6 @@ Canonicalizes a single hostname.
 #### Base Command
 
 `stairwell-utilities-canonicalize-hostname`
-
-#### Command example
-```!stairwell-utilities-canonicalize-hostname hostname=EXAMPLE.COM```
 
 #### Input
 
@@ -655,6 +639,8 @@ Canonicalizes a single hostname.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.CanonicalizedHostname | Dictionary | Canonicalized hostname. | 
+#### Command example
+```!stairwell-utilities-canonicalize-hostname hostname=EXAMPLE.COM```
 
 ### stairwell-utilities-compute-etld-plus-one
 
@@ -664,9 +650,6 @@ Computes the effective top-level domain plus one for a single domain.
 #### Base Command
 
 `stairwell-utilities-compute-etld-plus-one`
-
-#### Command example
-```!stairwell-utilities-compute-etld-plus-one domain=subdomain.example.com```
 
 #### Input
 
@@ -679,6 +662,8 @@ Computes the effective top-level domain plus one for a single domain.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.ETLDPlusOne | Dictionary | eTLD\+1 result. | 
+#### Command example
+```!stairwell-utilities-compute-etld-plus-one domain=subdomain.example.com```
 
 ### stairwell-utilities-batch-canonicalize-urls
 
@@ -688,9 +673,6 @@ Canonicalizes multiple URLs in bulk.
 #### Base Command
 
 `stairwell-utilities-batch-canonicalize-urls`
-
-#### Command example
-```!stairwell-utilities-batch-canonicalize-urls urls=https://EXAMPLE.COM/PATH,http://TEST.COM/```
 
 #### Input
 
@@ -703,6 +685,8 @@ Canonicalizes multiple URLs in bulk.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.CanonicalizedURLs | Dictionary | Canonicalized URLs. | 
+#### Command example
+```!stairwell-utilities-batch-canonicalize-urls urls=https://EXAMPLE.COM/PATH,http://TEST.COM/```
 
 ### stairwell-utilities-canonicalize-url
 
@@ -712,9 +696,6 @@ Canonicalizes a single URL.
 #### Base Command
 
 `stairwell-utilities-canonicalize-url`
-
-#### Command example
-```!stairwell-utilities-canonicalize-url url=https://EXAMPLE.COM/PATH```
 
 #### Input
 
@@ -727,6 +708,8 @@ Canonicalizes a single URL.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Utilities.CanonicalizedURL | Dictionary | Canonicalized URL. | 
+#### Command example
+```!stairwell-utilities-canonicalize-url url=https://EXAMPLE.COM/PATH```
 
 ### stairwell-yara-create-rule
 
@@ -736,9 +719,6 @@ Creates a new YARA rule in the specified environment. The rule is saved to your 
 #### Base Command
 
 `stairwell-yara-create-rule`
-
-#### Command example
-```!stairwell-yara-create-rule environment=YOUR_ENV_ID rule_definition="rule simple_rule { condition: true }"```
 
 #### Input
 
@@ -752,6 +732,8 @@ Creates a new YARA rule in the specified environment. The rule is saved to your 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.YaraRule | Dictionary | Created YARA rule. | 
+#### Command example
+```!stairwell-yara-create-rule environment=YOUR_ENV_ID rule_definition="rule simple_rule { condition: true }"```
 
 ### stairwell-yara-get-rule
 
@@ -761,9 +743,6 @@ Gets a YARA rule by ID.
 #### Base Command
 
 `stairwell-yara-get-rule`
-
-#### Command example
-```!stairwell-yara-get-rule environment=YOUR_ENV_ID yara_rule=YOUR_RULE_ID```
 
 #### Input
 
@@ -778,6 +757,8 @@ Gets a YARA rule by ID.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.YaraRule | Dictionary | YARA rule details. | 
+#### Command example
+```!stairwell-yara-get-rule environment=YOUR_ENV_ID yara_rule=YOUR_RULE_ID```
 
 ### stairwell-yara-query-matches
 
@@ -787,9 +768,6 @@ Queries objects that match a YARA rule.
 #### Base Command
 
 `stairwell-yara-query-matches`
-
-#### Command example
-```!stairwell-yara-query-matches environment=YOUR_ENV_ID yara_rule=YOUR_RULE_ID```
 
 #### Input
 
@@ -806,6 +784,8 @@ Queries objects that match a YARA rule.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.YaraRuleMatches | Dictionary | Objects matching the YARA rule. | 
+#### Command example
+```!stairwell-yara-query-matches environment=YOUR_ENV_ID yara_rule=YOUR_RULE_ID```
 
 ### stairwell-asset-list
 
@@ -815,9 +795,6 @@ Lists all assets in the specified environment.
 #### Base Command
 
 `stairwell-asset-list`
-
-#### Command example
-```!stairwell-asset-list environment=BJJKNH-MCGB8F-WAED6B-3ELG8CPJ```
 
 #### Input
 
@@ -832,6 +809,8 @@ Lists all assets in the specified environment.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | Stairwell.Assets | Dictionary | List of assets. | 
+#### Command example
+```!stairwell-asset-list environment=BJJKNH-MCGB8F-WAED6B-3ELG8CPJ```
 
 ### stairwell-asset-create
 
@@ -841,9 +820,6 @@ Creates a new asset in the specified environment. The asset's upload token is a 
 #### Base Command
 
 `stairwell-asset-create`
-
-#### Command example
-```!stairwell-asset-create environment=BJJKNH-MCGB8F-WAED6B-3ELG8CPJ label=xSOAR```
 
 #### Input
 
@@ -862,6 +838,8 @@ Creates a new asset in the specified environment. The asset's upload token is a 
 | --- | --- | --- |
 | Stairwell.Asset.name | String | The resource name of the created asset, in the form assets/ID. | 
 | Stairwell.Asset.label | String | The label of the created asset. | 
+#### Command example
+```!stairwell-asset-create environment=BJJKNH-MCGB8F-WAED6B-3ELG8CPJ label=xSOAR```
 
 ### stairwell-asset-get
 
@@ -871,9 +849,6 @@ Gets a specific asset by ID. The asset's upload token is a credential and is not
 #### Base Command
 
 `stairwell-asset-get`
-
-#### Command example
-```!stairwell-asset-get asset=VPNB84-P9L3H4-QDTEFJ-JCJ2U8A6```
 
 #### Input
 
@@ -889,6 +864,8 @@ Gets a specific asset by ID. The asset's upload token is a credential and is not
 | Stairwell.Asset.label | String | The label of the asset. | 
 
 ## Additional Information
+#### Command example
+```!stairwell-asset-get asset=VPNB84-P9L3H4-QDTEFJ-JCJ2U8A6```
 
 ### Integration Features
 
@@ -896,10 +873,16 @@ Gets a specific asset by ID. The asset's upload token is a credential and is not
 - **HTTP timeout management** (120s for API calls, 600s for uploads)
 - **Streaming downloads** for large files (1MB chunks)
 - **SSL/TLS verification** (configurable)
-- **Proxy support** (respects XSOAR system proxy settings)
+- **Proxy support** (respects Cortex XSOAR system proxy settings)
 - **Automatic temp file cleanup** prevents accumulation
 
 ### Common Workflows
+
+**Indicator Reputation Workflow:**
+
+1. Score file hashes → `file` (DBotScore from Stairwell's MalEval verdict)
+2. Enrich IP addresses → `ip` (ASN, geolocation, cloud provider, reverse DNS)
+3. Enrich domains → `domain` (whitelist status, DNS resolution history)
 
 **File Analysis Workflow:**
 

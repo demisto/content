@@ -55,7 +55,7 @@ TEST_OBJECT_ID = "357d2eac00ed810e597703ef2a4dfe7c57d528944e337d7f780c2d5d3ddd62
 
 
 def util_load_json(path):
-    with open(path, encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(__file__), path), encoding="utf-8") as f:
         return json.loads(f.read())
 
 
@@ -746,6 +746,29 @@ def test_asset_list_command_success(requests_mock):
     assert isinstance(results, CommandResults)
     assert results.readable_output
     assert results.outputs_prefix == "Stairwell.Assets"
+
+
+def test_asset_list_command_strips_upload_tokens(requests_mock):
+    """Asset upload tokens are credentials: the list command keeps them out of context and the War Room."""
+    TEST_ENV = "test-environment-id"
+    mock_response = {
+        "assets": [
+            {"name": "assets/VPNB84-P9L3H4-QDTEFJ-JCJ2U8A6", "label": "test-endpoint", "uploadToken": "token-abc-123"},
+            {"name": "assets/XXXX-YYYY-ZZZZ", "label": "another-endpoint", "upload_token": "token-def-456"},
+        ],
+        "nextPageToken": "page-2",
+    }
+    requests_mock.get(f"https://app.stairwell.com/v1/environments/{TEST_ENV}/assets", json=mock_response)
+
+    results = asset_list_command(test_client, TEST_ENV)
+
+    assert "token-abc-123" not in results.readable_output
+    assert "token-def-456" not in results.readable_output
+    assert results.outputs["nextPageToken"] == "page-2"
+    assert [a["name"] for a in results.outputs["assets"]] == [a["name"] for a in mock_response["assets"]]
+    for asset in results.outputs["assets"]:
+        assert "uploadToken" not in asset
+        assert "upload_token" not in asset
 
 
 def test_asset_list_command_missing_args():

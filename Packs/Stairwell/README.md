@@ -1,4 +1,4 @@
-## Stairwell
+## What does this pack do?
 
 Stairwell continuously collects, stores, and analyzes threat intelligence and artifacts in a private vault to accelerate security investigations. The Stairwell integration enables you to:
 
@@ -32,7 +32,7 @@ The results include any variant file hashes discovered, along with a similarity 
 
 ### File Intake Upload
 
-Upload files to Stairwell for analysis from Cortex XSOAR War Room entries or HTTP/HTTPS URLs. Features automatic preflight checks, SHA256 calculation, retry logic, and temp file cleanup. Perfect for automated playbook workflows.
+Upload files to Stairwell for analysis from Cortex War Room entries or HTTP/HTTPS URLs. Features automatic preflight checks, SHA256 calculation, retry logic, and temp file cleanup. Perfect for automated playbook workflows.
 
 ### AI Triage Summarize
 
@@ -52,7 +52,7 @@ Generate comprehensive run-to-ground analysis for one or more objects. Helps tra
 
 ### YARA Rule Management
 
-Create, retrieve, and query YARA rules for threat hunting. Create custom detection rules, get rule details, and query your environment for matching objects. Note: Multi-line YARA rules require backticks (`) for proper formatting.
+Create, retrieve, and query YARA rules for threat hunting. Create custom detection rules, get rule details, and query your environment for matching objects. Note: Multi-line YARA rules require backticks (`` ` ``) for proper formatting.
 
 ### Network Intelligence
 

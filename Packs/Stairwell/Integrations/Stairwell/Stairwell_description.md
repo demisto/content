@@ -1,42 +1,30 @@
-## Stairwell Integration for Cortex XSOAR
+## Stairwell
 
-Stairwell continuously collects, stores, and analyzes threat intelligence and artifacts in a private vault to accelerate security investigations.
+The Stairwell integration needs one API/CLI token from your Stairwell organization. The same token is used for the Stairwell API and the Stairwell reputation API.
 
-### Key Capabilities
-- Reanalyze files continuously as new threat intelligence is identified.
-- Correlate threat and signal intelligence with your existing artifacts.
-- Perform retrospective analysis to investigate alerts regardless of when they occurred.
-- Identify file variants and hidden relationships across your environment.
-- Gain definitive visibility into the presence or absence of specific files within your enterprise.
+### Prerequisites
 
-## Configuration
+- A Stairwell account with access to at least one environment.
+- Permission to generate an auth token for your organization. If **Auth tokens** is not in your Stairwell settings, ask someone with a higher role to generate one for you.
 
-### Prerequisite
-1. **API Key** — Obtain from Stairwell platform under Settings → API Keys.
+### Generate the API key
 
-### Optional Settings
+1. Sign in at [app.stairwell.com](https://app.stairwell.com).
+2. Open **Settings** from the left menu.
+3. Select **Auth tokens** under the **Organization** section.
+4. Click **Generate Token** and choose the **API/CLI token** type.
+5. Name the token after what will use it (for example `cortex-xsoar`), click **Generate**, and copy the token. It is shown once and cannot be retrieved later.
+6. Paste the token into the **API Key** field of the integration instance and click **Test**.
+
+### Optional settings
+
 - **Source Reliability** sets the reliability recorded on every DBotScore the ***file***, ***ip*** and ***domain*** commands return. The default is A - Completely reliable.
-- Select **Use system proxy settings** to leverage Cortex XSOAR proxy configuration.
-- Select **Trust any certificate (not secure)** to skip verification of SSL certificates. This is not recommended for production environments.
+- Select **Use system proxy settings** to route requests through the Cortex XSOAR system proxy.
+- Select **Trust any certificate (not secure)** to skip TLS certificate verification. This is not recommended for production environments.
 
-> **Note:** For multi-line YARA rule definitions, use backticks (`` ` ``) instead of quotes to prevent parsing errors in the Cortex XSOAR CLI.
+### Troubleshooting
 
-## Common Workflows
-
-### Indicator Reputation
-1. Score file hashes → `file` (DBotScore from Stairwell's MalEval verdict)
-2. Enrich IP addresses → `ip` (ASN, geolocation, cloud provider, reverse DNS)
-3. Enrich domains → `domain` (whitelist status, DNS resolution history)
-
-### File Analysis
-1. Enrich file → `stairwell-file-enrichment`
-2. Discover variants → `stairwell-variant-discovery`
-3. Get AI analysis → `stairwell-ai-triage-summarize`
-4. Check sightings → `stairwell-object-sightings`
-
-### Threat Hunting
-1. Create YARA rule → `stairwell-yara-create-rule`
-2. Query matches → `stairwell-yara-query-matches`
-3. Analyze matches → `stairwell-file-enrichment`
+- **Test** reports an **Authorization Error** when the token was refused by the Stairwell API or the reputation API. Generate a new token and paste it completely.
+- For multi-line YARA rule definitions, use backticks (`` ` ``) instead of quotes to prevent parsing errors in the Cortex XSOAR CLI.
 
 Not a customer? Request access at [stairwell.com/contact](https://stairwell.com/contact/).
