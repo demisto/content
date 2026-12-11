@@ -2,6 +2,7 @@ category: Analytics & SIEM
 sectionorder:
 - Connect
 - Collect
+- Forwarding
 provider: Commvault
 commonfields:
   id: CommvaultSecurityIQ
@@ -12,11 +13,12 @@ configuration:
   required: false
   type: 8
   section: Collect
-- display: Long running instance ( Only select it, if Fetch Incidents was not selected )
+- display: Enable inbound forwarding
+  additionalinfo: Enable for Syslog or Webhook forwarding. Do not enable when Fetch incidents is enabled.
   name: longRunning
   required: false
   type: 8
-  section: Collect
+  section: Forwarding
 - display: Commvault Webservice Url
   name: CVWebserviceUrl
   required: true
@@ -59,8 +61,8 @@ configuration:
   name: longRunningPort
   required: false
   type: 0
-  additionalinfo: Only for Long running Integration
-  section: Connect
+  additionalinfo: Required for inbound Syslog or Webhook forwarding
+  section: Forwarding
 - display: Incident type
   name: incidentType
   defaultvalue: Commvault Suspicious File Activity
@@ -75,14 +77,16 @@ configuration:
   type: 19
   section: Collect
 - display: Forwarding Rule
-  additionalinfo: Only for Long running Integration
+  additionalinfo: Select None for Fetch incidents mode. Select Syslog or Webhook for inbound forwarding.
   name: forwardingRule
+  defaultvalue: None
   options:
+  - None
   - Syslog
   - Webhook
   required: false
   type: 15
-  section: Collect
+  section: Forwarding
 - defaultvalue: 1 day
   display: First fetch timestamp (<number> <time unit>, e.g., 12 hours, 7 days)
   additionalinfo: Only for Fetch Incidents
@@ -90,8 +94,8 @@ configuration:
   required: false
   type: 0
   section: Collect
-- display: Max events to fetch
-  additionalinfo: Maximum events that can be fetch is 200 (Only for Fetch Incidents)
+- display: Max anomalies to fetch
+  additionalinfo: Maximum anomalies that can be fetched is 200 (Only for Fetch incidents)
   name: max_fetch
   required: false
   type: 0
@@ -100,7 +104,7 @@ configuration:
 - name: creds_certificate
   display: Certificate
   type: 9
-  section: Connect
+  section: Forwarding
   displaypassword: Private Key
   required: false
 - name: credentials
@@ -108,7 +112,7 @@ configuration:
   displaypassword: Webhook Listener Password
   additionalinfo: The username and password used to authenticate inbound webhook requests. Required when the Forwarding Rule is set to Webhook. Use `_header:<HeaderName>` as the username for custom-header API tokens.
   type: 9
-  section: Connect
+  section: Forwarding
   required: false
 description: Commvault Cloud provides pre-built integrations, automation workflows, and playbooks to streamline operations, enhance threat intelligence integration, and gain actionable insights through advanced reporting and analytics.
 display: Commvault Cloud

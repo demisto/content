@@ -42,6 +42,9 @@
                 "Commvault Job Id": {
                     "simple": "job_id"
                 },
+                "Commvault Anomaly Type": {
+                    "simple": "anomaly_type"
+                },
                 "Commvault Modified Files Count": {
                     "simple": "modified_files_count"
                 },
