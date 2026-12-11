@@ -50,7 +50,7 @@ configuration:
   required: false
 - name: fetch_uam_alert_type
   display: Fetch incidents from UAM Alert type
-  type: 15
+  type: 16
   section: Collect
   options:
   - ALL
@@ -61,6 +61,19 @@ configuration:
   - STAR
   - THIRD_PARTY
   required: false
+  additionalinfo: Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position.
+- name: fetch_uam_severity
+  display: Defines UAM Alert severity to fetch.
+  type: 16
+  section: Collect
+  options:
+  - Critical
+  - High
+  - Medium
+  - Low
+  - Info
+  required: false
+  additionalinfo: Leave empty to fetch UAM alerts of all severities.
 - name: fetch_time
   display: First fetch timestamp (<number> <time unit>, e.g., 12 hours, 7 days, 3 months, 1 year)
   defaultvalue: "3 days"
@@ -2756,6 +2769,133 @@ script:
       type: String
     - contextPath: SentinelOne.Alert.RuleId
       description: Rule ID.
+      type: String
+  - arguments:
+    - name: tags
+      description: 'The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules. Default is "emergingThreat".'
+      auto: PREDEFINED
+      predefined:
+      - emergingThreat
+      - autoDefault
+      - core
+      defaultValue: emergingThreat
+    - name: scope_level
+      required: true
+      description: The scope level to retrieve the rules for. The API rejects requests without it.
+      auto: PREDEFINED
+      predefined:
+      - global
+      - account
+      - site
+      - group
+    - name: scope_id
+      description: The account, site or group ID matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global".
+    - name: limit
+      description: Limit number of returned items (1-1000). Default is 50.
+      defaultValue: '50'
+    - name: cursor
+      description: 'Cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=".'
+    name: sentinelone-get-platform-rules
+    description: |-
+      Get the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
+    outputs:
+    - contextPath: SentinelOne.PlatformRule.ID
+      description: The platform rule ID.
+      type: String
+    - contextPath: SentinelOne.PlatformRule.Name
+      description: The platform rule name.
+      type: String
+    - contextPath: SentinelOne.PlatformRule.Severity
+      description: The platform rule severity.
+      type: String
+    - contextPath: SentinelOne.PlatformRule.Status
+      description: The platform rule status.
+      type: String
+    - contextPath: SentinelOne.PlatformRule.Tags
+      description: The tags of the platform rule.
+      type: Unknown
+    - contextPath: SentinelOne.PlatformRule.Sources
+      description: The data sources of the platform rule.
+      type: Unknown
+    - contextPath: SentinelOne.PlatformRule.AttackSurfaces
+      description: The attack surfaces covered by the platform rule.
+      type: Unknown
+    - contextPath: SentinelOne.PlatformRule.RuleInstanceIds
+      description: The IDs of the rule instances created from the platform rule, including deleted ones.
+      type: Unknown
+    - contextPath: SentinelOne.Cursor.PlatformRule
+      description: The cursor to use to get the next page of platform rules.
+      type: String
+  - arguments:
+    - name: rule_name
+      required: true
+      isArray: true
+      description: 'A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2".'
+    - name: created_from
+      defaultValue: 7 days
+      description: 'Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months".'
+    - name: created_until
+      description: 'Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time.'
+    - name: scope_level
+      auto: PREDEFINED
+      predefined:
+      - global
+      - account
+      - site
+      - group
+      defaultValue: global
+      description: The scope level to get the alerts from. With "global", the alerts are not limited to a scope.
+    - name: scope_id
+      isArray: true
+      description: A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global".
+    - name: limit
+      defaultValue: '50'
+      description: Maximum number of alerts to return in total, newest first.
+    - auto: PREDEFINED
+      defaultValue: "false"
+      description: Whether to return only alerts whose name exactly matches one of the rule_name values.
+      name: exact_rule_name_match
+      predefined:
+      - "false"
+      - "true"
+    name: sentinelone-get-uam-alerts-by-rule-name
+    description: Get the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
+    outputs:
+    - contextPath: SentinelOne.UAMAlert.ID
+      description: The UAM alert ID.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Name
+      description: The UAM alert name.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Severity
+      description: The UAM alert severity.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Status
+      description: The UAM alert status.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.AnalystVerdict
+      description: The UAM alert analyst verdict.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Classification
+      description: The UAM alert classification.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.CreatedAt
+      description: The time the UAM alert was created.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.UpdatedAt
+      description: The time the UAM alert was last updated.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.DetectionProduct
+      description: The product that detected the UAM alert.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.AnalyticsUid
+      description: The ID of the detection analytic (rule) that triggered the UAM alert.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.AssetName
+      description: The name of the asset the UAM alert was triggered on.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.AgentUuid
+      description: The UUID of the agent on the asset the UAM alert was triggered on.
       type: String
   - arguments:
     - name: agent_ids

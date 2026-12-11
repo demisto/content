@@ -14,7 +14,8 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | Fetch incidents from type |  | False |
-| Fetch incidents from UAM Alert type |  | False |
+| Fetch incidents from UAM Alert type | Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
+| Defines UAM Alert severity to fetch. | Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days, 3 months, 1 year) |  | False |
 | Minimum risk score for importing incidents (0-10), where 0 is low risk and 10 is high risk. Relevant for API version 2.0. |  | False |
 | Defines Alert severity to fetch. Supported values: Low, Medium, High, Critical. |  | False |
@@ -1536,6 +1537,85 @@ Get the list of alerts that matches the filter provided. Relevant for API versio
 | SentinelOne.Alert.AgentVersion | String | Agent version. |
 | SentinelOne.Alert.SiteId | String | Site ID. |
 | SentinelOne.Alert.RuleId | String | Rule ID. |
+
+### sentinelone-get-platform-rules
+
+***
+Get the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
+
+#### Base Command
+
+`sentinelone-get-platform-rules`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| tags | The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules. Default is "emergingThreat". Possible values are: emergingThreat, autoDefault, core. Default is emergingThreat. | Optional |
+| scope_level | The scope level to retrieve the rules for. The API rejects requests without it. Possible values are: global, account, site, group. | Required |
+| scope_id | The account, site or group ID matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |
+| limit | Limit number of returned items (1-1000). Default is 50. | Optional |
+| cursor | Cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=". | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SentinelOne.PlatformRule.ID | String | The platform rule ID. |
+| SentinelOne.PlatformRule.Name | String | The platform rule name. |
+| SentinelOne.PlatformRule.Severity | String | The platform rule severity. |
+| SentinelOne.PlatformRule.Status | String | The platform rule status. |
+| SentinelOne.PlatformRule.Tags | Unknown | The tags of the platform rule. |
+| SentinelOne.PlatformRule.Sources | Unknown | The data sources of the platform rule. |
+| SentinelOne.PlatformRule.AttackSurfaces | Unknown | The attack surfaces covered by the platform rule. |
+| SentinelOne.PlatformRule.RuleInstanceIds | Unknown | The IDs of the rule instances created from the platform rule, including deleted ones. |
+| SentinelOne.Cursor.PlatformRule | String | The cursor to use to get the next page of platform rules. |
+
+#### Command Example
+
+```!sentinelone-get-platform-rules tags=emergingThreat scope_level=account scope_id=1234567890```
+
+### sentinelone-get-uam-alerts-by-rule-name
+
+***
+Get the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
+
+#### Base Command
+
+`sentinelone-get-uam-alerts-by-rule-name`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| rule_name | A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2". | Required |
+| created_from | Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". Default is 7 days. | Optional |
+| created_until | Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time. | Optional |
+| scope_level | The scope level to get the alerts from. With "global", the alerts are not limited to a scope. Possible values are: global, account, site, group. Default is global. | Optional |
+| scope_id | A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |
+| limit | Maximum number of alerts to return in total, newest first. Default is 50. | Optional |
+| exact_rule_name_match | Whether to return only alerts whose name exactly matches one of the rule_name values. Possible values are: false, true. Default is false. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SentinelOne.UAMAlert.ID | String | The UAM alert ID. |
+| SentinelOne.UAMAlert.Name | String | The UAM alert name. |
+| SentinelOne.UAMAlert.Severity | String | The UAM alert severity. |
+| SentinelOne.UAMAlert.Status | String | The UAM alert status. |
+| SentinelOne.UAMAlert.AnalystVerdict | String | The UAM alert analyst verdict. |
+| SentinelOne.UAMAlert.Classification | String | The UAM alert classification. |
+| SentinelOne.UAMAlert.CreatedAt | String | The time the UAM alert was created. |
+| SentinelOne.UAMAlert.UpdatedAt | String | The time the UAM alert was last updated. |
+| SentinelOne.UAMAlert.DetectionProduct | String | The product that detected the UAM alert. |
+| SentinelOne.UAMAlert.AnalyticsUid | String | The ID of the detection analytic (rule) that triggered the UAM alert. |
+| SentinelOne.UAMAlert.AssetName | String | The name of the asset the UAM alert was triggered on. |
+| SentinelOne.UAMAlert.AgentUuid | String | The UUID of the agent on the asset the UAM alert was triggered on. |
+
+#### Command Example
+
+```!sentinelone-get-uam-alerts-by-rule-name rule_name="Emerging Threat - Webshell Dropped By IIS" scope_level=account scope_id=1234567890 created_from="7 days" exact_rule_name_match=true```
 
 ### sentinelone-get-installed-applications
 

@@ -1,0 +1,30 @@
+{
+    "data": [
+        {
+            "id": "11111111-aaaa-bbbb-cccc-000000000001",
+            "name": "Emerging Threat - Suspicious Rundll32 Child Process",
+            "severity": "HIGH",
+            "status": "Active",
+            "tags": ["emergingThreat"],
+            "sources": ["EDR"],
+            "attackSurfaces": ["Endpoint"],
+            "notDeletedRuleIds": ["900001", "900002"],
+            "deletedRuleIds": ["900003"]
+        },
+        {
+            "id": "11111111-aaaa-bbbb-cccc-000000000002",
+            "name": "Emerging Threat - Webshell Dropped By IIS",
+            "severity": "CRITICAL",
+            "status": "Active",
+            "tags": ["emergingThreat", "core"],
+            "sources": ["EDR"],
+            "attackSurfaces": ["Endpoint", "Server"],
+            "notDeletedRuleIds": ["900010"],
+            "deletedRuleIds": []
+        }
+    ],
+    "pagination": {
+        "nextCursor": "YWdlbnRfaWQ6NTgwMjkzODE=",
+        "totalItems": 3
+    }
+}

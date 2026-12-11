@@ -85,6 +85,189 @@ UAM_SEVERITY_MAPPING = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO":
 # Delay the UAM fetch window by this amount to allow S1 indexing to complete before querying.
 # UAM team confirmed alert indexing takes "a few seconds to a minute" after creation.
 UAM_FETCH_DELAY_MS = 5 * 60 * 1000  # 5 minutes in milliseconds
+PLATFORM_RULE_TAGS = ("emergingThreat", "autoDefault", "core")
+DEFAULT_PLATFORM_RULE_TAG = "emergingThreat"
+PLATFORM_RULE_SCOPE_LEVELS = ("global", "account", "site", "group")
+DEFAULT_PLATFORM_RULES_LIMIT = 50
+DEFAULT_UAM_ALERTS_LIMIT = 50
+UAM_ALERTS_MAX_PAGE_SIZE = 1000
+
+# Fields requested for every alert by the UAM GraphQL queries.
+UAM_ALERT_NODE_FIELDS = """
+id
+name
+description
+severity
+status
+result
+analystVerdict
+attackSurfaces
+classification
+confidenceLevel
+externalId
+createdAt
+updatedAt
+firstSeenAt
+lastSeenAt
+detectedAt
+noteExists
+dataSources
+storylineId
+ticketId
+fileName
+fileHash
+analytics {
+uid
+name
+type
+typeValue
+category
+}
+assignee {
+userId
+fullName
+email
+}
+detectionSource {
+product
+vendor
+engine
+}
+asset {
+id
+name
+agentUuid
+agentVersion
+assetTypeClassifier
+category
+subcategory
+type
+connectivityToConsole
+osType
+osVersion
+pendingReboot
+lastLoggedInUser
+policy
+}
+detectionTime {
+asset {
+    agentVersion
+    consoleIpAddress
+    domain
+    ipV4
+    ipV6
+    lastLoggedInUser
+    osName
+    osRevision
+    osType
+    policy
+    subscriptionTime
+}
+attacker {
+    host
+    ip
+}
+cloud {
+    accountId
+    cloudProvider
+    image
+    instanceId
+    instanceSize
+    location
+    network
+    providerDetails {
+    ... on DetectionAws {
+        accountId
+        imageId
+        instanceId
+        instanceType
+        region
+        role
+        securityGroups
+        subnetIds
+        tags
+        vpcId
+    }
+    ... on DetectionAzure {
+        imageId
+        instanceId
+        instanceType
+        region
+        resourceGroup
+        subscriptionId
+        tags
+    }
+    ... on DetectionGcp {
+        imageId
+        instanceId
+        instanceType
+        projectId
+        serviceAccount
+        tags
+        vpcId
+        zone
+    }
+    }
+    tags
+}
+kubernetes {
+    clusterName
+    namespaceName
+    nodeName
+    podName
+    containerId
+    containerImageName
+    containerLabels
+    containerName
+    containerNetworkStatus
+    controllerName
+    controllerType
+    controllerLabels
+    namespaceLabels
+    nodeLabels
+    podLabels
+}
+scope {
+    accountId
+    accountName
+    groupName
+    siteName
+}
+targetUser {
+    name
+    emailAddress
+    domain
+}
+}
+process {
+cmdLine
+parentName
+file {
+    certSubject
+    md5
+    name
+    path
+    sha1
+    sha256
+}
+}
+realTime {
+scope {
+    account {
+    id
+    name
+    }
+    group {
+    id
+    name
+    }
+    site {
+    id
+    name
+    }
+}
+}
+"""
 
 """ HELPER FUNCTIONS """
 
@@ -1180,8 +1363,13 @@ class Client(BaseClient):
         pagination = response.get("pagination")
         return alerts, pagination
 
+    def get_platform_rules_request(self, query_params: dict) -> tuple[list, dict | None]:
+        """Get the Detection Library platform rules that match the given filters."""
+        response = self._http_request(method="GET", url_suffix="detection-library/platform-rules", params=query_params)
+        return response.get("data") or [], response.get("pagination")
+
     def get_uam_alerts_graphql_req(
-        self, timestamp, view_type, limit, cursor=None, filter_by_updated_at=False, end_timestamp=None
+        self, timestamp, view_type, limit, cursor=None, filter_by_updated_at=False, end_timestamp=None, severities=None
     ):
         graphql_endpoint = "unifiedalerts/graphql"
 
@@ -1198,7 +1386,17 @@ class Client(BaseClient):
         else:
             date_time_range = f"{{ start: {timestamp} }}"
 
-        demisto.debug(f"Fetching UAM alerts for {use_case}, from: {timestamp}, to: {end_timestamp or 'now'}")
+        severity_filter = ""
+        if severities:
+            # Only the known severity names are inlined into the query, so no other value can reach it.
+            valid_severities = [severity.upper() for severity in severities if severity.upper() in UAM_SEVERITY_MAPPING]
+            if valid_severities:
+                severity_values = ", ".join(f'"{severity}"' for severity in valid_severities)
+                severity_filter = f'{{ fieldId: "severity" stringIn: {{ values: [{severity_values}] }} }}'
+
+        demisto.debug(
+            f"Fetching UAM alerts for {use_case}, from: {timestamp}, to: {end_timestamp or 'now'}, severities: {severities}"
+        )
 
         query = f"""
             query Alerts {{
@@ -1212,184 +1410,13 @@ class Client(BaseClient):
                     fieldId: "{filter_field}"
                     dateTimeRange: {date_time_range}
                 }}
+                {severity_filter}
                 ]
             ) {{
                 totalCount
                 edges {{
                 node {{
-                    id
-                    name
-                    description
-                    severity
-                    status
-                    result
-                    analystVerdict
-                    attackSurfaces
-                    classification
-                    confidenceLevel
-                    externalId
-                    createdAt
-                    updatedAt
-                    firstSeenAt
-                    lastSeenAt
-                    detectedAt
-                    noteExists
-                    dataSources
-                    storylineId
-                    ticketId
-                    fileName
-                    fileHash
-                    analytics {{
-                    uid
-                    name
-                    type
-                    typeValue
-                    category
-                    }}
-                    assignee {{
-                    userId
-                    fullName
-                    email
-                    }}
-                    detectionSource {{
-                    product
-                    vendor
-                    engine
-                    }}
-                    asset {{
-                    id
-                    name
-                    agentUuid
-                    agentVersion
-                    assetTypeClassifier
-                    category
-                    subcategory
-                    type
-                    connectivityToConsole
-                    osType
-                    osVersion
-                    pendingReboot
-                    lastLoggedInUser
-                    policy
-                    }}
-                    detectionTime {{
-                    asset {{
-                        agentVersion
-                        consoleIpAddress
-                        domain
-                        ipV4
-                        ipV6
-                        lastLoggedInUser
-                        osName
-                        osRevision
-                        osType
-                        policy
-                        subscriptionTime
-                    }}
-                    attacker {{
-                        host
-                        ip
-                    }}
-                    cloud {{
-                        accountId
-                        cloudProvider
-                        image
-                        instanceId
-                        instanceSize
-                        location
-                        network
-                        providerDetails {{
-                        ... on DetectionAws {{
-                            accountId
-                            imageId
-                            instanceId
-                            instanceType
-                            region
-                            role
-                            securityGroups
-                            subnetIds
-                            tags
-                            vpcId
-                        }}
-                        ... on DetectionAzure {{
-                            imageId
-                            instanceId
-                            instanceType
-                            region
-                            resourceGroup
-                            subscriptionId
-                            tags
-                        }}
-                        ... on DetectionGcp {{
-                            imageId
-                            instanceId
-                            instanceType
-                            projectId
-                            serviceAccount
-                            tags
-                            vpcId
-                            zone
-                        }}
-                        }}
-                        tags
-                    }}
-                    kubernetes {{
-                        clusterName
-                        namespaceName
-                        nodeName
-                        podName
-                        containerId
-                        containerImageName
-                        containerLabels
-                        containerName
-                        containerNetworkStatus
-                        controllerName
-                        controllerType
-                        controllerLabels
-                        namespaceLabels
-                        nodeLabels
-                        podLabels
-                    }}
-                    scope {{
-                        accountId
-                        accountName
-                        groupName
-                        siteName
-                    }}
-                    targetUser {{
-                        name
-                        emailAddress
-                        domain
-                    }}
-                    }}
-                    process {{
-                    cmdLine
-                    parentName
-                    file {{
-                        certSubject
-                        md5
-                        name
-                        path
-                        sha1
-                        sha256
-                    }}
-                    }}
-                    realTime {{
-                    scope {{
-                        account {{
-                        id
-                        name
-                        }}
-                        group {{
-                        id
-                        name
-                        }}
-                        site {{
-                        id
-                        name
-                        }}
-                    }}
-                    }}
+                    {UAM_ALERT_NODE_FIELDS}
                 }}
                 }}
                 pageInfo {{
@@ -1409,6 +1436,59 @@ class Client(BaseClient):
         page_info = alerts_data.get("pageInfo", {})
 
         return uam_alerts, page_info
+
+    def get_uam_alerts_by_name_graphql_req(
+        self,
+        alert_names: list[str],
+        created_from: int,
+        created_until: int | None,
+        limit: int,
+        scope: dict | None = None,
+        cursor: str | None = None,
+    ) -> tuple[list, dict]:
+        """
+        Get the UAM alerts whose name is one of `alert_names` (the names of the rules that triggered them) via
+        GraphQL, newest first, in a single request.
+        The user supplied values are sent as GraphQL variables, so they cannot alter the query.
+        """
+        query = f"""
+            query GetAlerts(
+                $filters: [FilterInput!], $scope: ScopeSelectorInput, $first: Int, $after: String, $sorts: [SortInput!]
+            ) {{
+                alerts(first: $first, after: $after, filters: $filters, scope: $scope, sorts: $sorts) {{
+                    totalCount
+                    edges {{
+                        node {{
+                            {UAM_ALERT_NODE_FIELDS}
+                        }}
+                    }}
+                    pageInfo {{
+                        hasNextPage
+                        endCursor
+                    }}
+                }}
+            }}
+        """
+        variables = {
+            "first": limit,
+            "after": cursor,
+            "scope": scope,
+            "sorts": [{"by": "createdAt", "order": "DESC"}],
+            "filters": [
+                {"fieldId": "createdAt", "dateTimeRange": {"start": created_from, "end": created_until, "startInclusive": True}},
+                {"fieldId": "alertName", "stringIn": {"values": alert_names}},
+            ],
+        }
+        response = self._http_request(
+            method="POST", url_suffix="unifiedalerts/graphql", json_data={"query": query, "variables": variables}
+        )
+
+        # GraphQL reports a rejected query with HTTP 200 and an "errors" list, which would otherwise look like no alerts.
+        if response.get("errors"):
+            raise DemistoException(f"The UAM alerts query for the rule names {alert_names} failed: {response['errors']}")
+
+        alerts_data = (response.get("data") or {}).get("alerts") or {}
+        return alerts_data.get("edges") or [], alerts_data.get("pageInfo") or {}
 
     def update_uam_alert_status_request(self, alert_id: str, status: str) -> dict:
         """
@@ -1903,10 +1983,11 @@ class Client(BaseClient):
 """ COMMANDS + REQUESTS FUNCTIONS """
 
 
-def test_module(client: Client, is_fetch: bool, first_fetch: str = None):
+def test_module(client: Client, is_fetch: bool, first_fetch: str = None, fetch_uam_alert_type=None):
     """
     Performs basic get request to verify connection and creds.
     """
+    resolve_uam_view_types(fetch_uam_alert_type)
     if is_fetch:
         first_fetch_date = dateparser.parse(first_fetch, settings={"TIMEZONE": "UTC"})  # type: ignore
         assert first_fetch_date is not None, f"could not parse {first_fetch}"
@@ -3495,6 +3576,200 @@ def get_alerts(client: Client, args: dict) -> CommandResults:
         ),
         outputs_prefix="SentinelOne.Alert",
         outputs_key_field="AlertId",
+        outputs=context_entries,
+        raw_response=alerts,
+    )
+
+
+def get_platform_rules(client: Client, args: dict) -> list[CommandResults]:
+    """
+    Get the Detection Library platform rules that carry a given tag (by default `emergingThreat`).
+    "Emerging Threat" is a property of the rule and not of the alert, so use the returned rule names
+    as the `rule_name` argument of sentinelone-get-uam-alerts-by-rule-name to retrieve the alerts they triggered.
+    Relevant to API Version 2.1.
+    """
+    tag = args.get("tags") or DEFAULT_PLATFORM_RULE_TAG
+    scope_level = args.get("scope_level", "")
+    scope_id = args.get("scope_id")
+
+    if scope_level not in PLATFORM_RULE_SCOPE_LEVELS:
+        raise DemistoException(f"scope_level must be one of: {', '.join(PLATFORM_RULE_SCOPE_LEVELS)}.")
+    if scope_level == "global" and scope_id:
+        raise DemistoException("scope_id must be omitted when scope_level is 'global'.")
+    if scope_level != "global" and not scope_id:
+        raise DemistoException(f"scope_id is required when scope_level is '{scope_level}'.")
+
+    query_params = assign_params(
+        tags=tag,
+        scopeLevel=scope_level,
+        scopeId=scope_id,
+        limit=arg_to_number(args.get("limit")) or DEFAULT_PLATFORM_RULES_LIMIT,
+        cursor=args.get("cursor"),
+    )
+
+    rules, pagination = client.get_platform_rules_request(query_params)
+
+    # Confirm the tag is really on each rule instead of trusting the server-side filter: a silently ignored
+    # filter would return the whole catalogue and look like a success.
+    tagged_rules = [rule for rule in rules if tag in (rule.get("tags") or [])]
+    if rules and not tagged_rules:
+        raise DemistoException(
+            f"The API returned {len(rules)} rules but none carry the tag '{tag}'. "
+            f"Check the tag spelling (valid values: {', '.join(PLATFORM_RULE_TAGS)})."
+        )
+
+    context_entries = [
+        {
+            "ID": rule.get("id"),
+            "Name": rule.get("name"),
+            "Severity": rule.get("severity"),
+            "Status": rule.get("status"),
+            "Tags": rule.get("tags"),
+            "Sources": rule.get("sources"),
+            "AttackSurfaces": rule.get("attackSurfaces"),
+            "RuleInstanceIds": (rule.get("notDeletedRuleIds") or []) + (rule.get("deletedRuleIds") or []),
+        }
+        for rule in tagged_rules
+    ]
+
+    results = [
+        CommandResults(
+            readable_output=tableToMarkdown(
+                f"Sentinel One - Platform Rules tagged '{tag}'",
+                context_entries,
+                headers=["ID", "Name", "Severity", "Status", "Tags", "Sources", "AttackSurfaces"],
+                removeNull=True,
+                headerTransform=pascalToSpace,
+            ),
+            outputs_prefix="SentinelOne.PlatformRule",
+            outputs_key_field="ID",
+            outputs=context_entries,
+            raw_response=rules,
+        )
+    ]
+
+    next_cursor = (pagination or {}).get("nextCursor")
+    if next_cursor:
+        results.append(
+            CommandResults(
+                readable_output=f"Use the below cursor value to get the next page of platform rules:\n{next_cursor}",
+                outputs_prefix="SentinelOne.Cursor.PlatformRule",
+                outputs=next_cursor,
+            )
+        )
+    return results
+
+
+def datetime_to_epoch_ms(value: datetime) -> int:
+    """
+    Epoch milliseconds of a datetime. A datetime without a timezone, which is what dateparser returns for
+    relative dates such as "7 days", is read as UTC instead of as the machine's local time.
+    """
+    utc_value = value.replace(tzinfo=None) - (value.utcoffset() or timedelta(0))
+    return int((utc_value - datetime(1970, 1, 1)).total_seconds() * 1000)
+
+
+def build_uam_scope(scope_level: str | None, scope_id: str | None) -> dict | None:
+    """
+    Build the GraphQL scope selector for a scope level. The global scope returns None, which leaves the
+    query on everything the API token can see.
+    """
+    scope_level = (scope_level or "global").lower()
+    scope_ids = argToList(scope_id)
+
+    if scope_level not in PLATFORM_RULE_SCOPE_LEVELS:
+        raise DemistoException(f"scope_level must be one of: {', '.join(PLATFORM_RULE_SCOPE_LEVELS)}.")
+    if scope_level == "global":
+        if scope_ids:
+            raise DemistoException("scope_id must be omitted when scope_level is 'global'.")
+        return None
+    if not scope_ids:
+        raise DemistoException(f"scope_id is required when scope_level is '{scope_level}'.")
+    return {"scopeType": scope_level.upper(), "scopeIds": scope_ids}
+
+
+def fetch_uam_alerts_by_rule_names(
+    client: Client,
+    rule_names: list[str],
+    created_from: int,
+    created_until: int | None,
+    scope: dict | None,
+    limit: int,
+    exact_match: bool,
+) -> list:
+    """
+    Fetch the newest UAM alerts of all the rule names together, following the cursor until `limit` alerts
+    were collected.
+    """
+    wanted_rule_names = set(rule_names)
+    alerts: list = []
+    cursor = None
+    while len(alerts) < limit:
+        page_size = min(limit - len(alerts), UAM_ALERTS_MAX_PAGE_SIZE)
+        page, page_info = client.get_uam_alerts_by_name_graphql_req(
+            rule_names, created_from, created_until, page_size, scope, cursor
+        )
+        for edge in page:
+            alert = edge.get("node") or {}
+            if not exact_match or alert.get("name") in wanted_rule_names:
+                alerts.append(alert)
+        cursor = page_info.get("endCursor") if page_info.get("hasNextPage") else None
+        if not cursor or not page:
+            break
+    return alerts[:limit]
+
+
+def get_uam_alerts_by_rule_name(client: Client, args: dict) -> CommandResults:
+    """
+    Get the UAM alerts triggered by the given rules, looked up by rule name through the UAM GraphQL API.
+    Use it with the rule names returned by sentinelone-get-platform-rules to get the alerts of Emerging Threats rules.
+    Relevant to API Version 2.1.
+    """
+    rule_names = [rule_name for rule_name in argToList(args.get("rule_name")) if rule_name.strip()]
+    if not rule_names:
+        raise DemistoException("rule_name is required: provide at least one rule name.")
+    created_from = arg_to_datetime(args.get("created_from") or "7 days", arg_name="created_from", required=True)
+    created_until = arg_to_datetime(args.get("created_until"), arg_name="created_until")
+    assert created_from is not None  # required=True raises instead of returning None
+
+    alerts = fetch_uam_alerts_by_rule_names(
+        client,
+        rule_names,
+        datetime_to_epoch_ms(created_from),
+        datetime_to_epoch_ms(created_until) if created_until else None,
+        build_uam_scope(args.get("scope_level"), args.get("scope_id")),
+        arg_to_number(args.get("limit")) or DEFAULT_UAM_ALERTS_LIMIT,
+        argToBoolean(args.get("exact_rule_name_match", False)),
+    )
+
+    context_entries = [
+        {
+            "ID": alert.get("id"),
+            "Name": alert.get("name"),
+            "Severity": alert.get("severity"),
+            "Status": alert.get("status"),
+            "AnalystVerdict": alert.get("analystVerdict"),
+            "Classification": alert.get("classification"),
+            "CreatedAt": alert.get("createdAt"),
+            "UpdatedAt": alert.get("updatedAt"),
+            "DetectionProduct": (alert.get("detectionSource") or {}).get("product"),
+            "AnalyticsUid": (alert.get("analytics") or {}).get("uid"),
+            "AssetName": (alert.get("asset") or {}).get("name"),
+            "AgentUuid": (alert.get("asset") or {}).get("agentUuid"),
+        }
+        for alert in alerts
+    ]
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            "Sentinel One - UAM Alerts By Rule Name",
+            context_entries,
+            headers=["ID", "Name", "Severity", "Status", "AnalystVerdict", "CreatedAt", "AssetName"],
+            removeNull=True,
+            headerTransform=pascalToSpace,
+        ),
+        outputs_prefix="SentinelOne.UAMAlert",
+        outputs_key_field="ID",
         outputs=context_entries,
         raw_response=alerts,
     )
@@ -6017,13 +6292,9 @@ def get_modified_remote_data_command(client: Client, args: dict):
         modified_ids_to_mirror.append(threat.get("id"))
         demisto.debug(f"THREAT modified: {threat.get('id')} (updatedAt: {threat.get('updatedAt', 'N/A')})")
 
-    # Fetch modified UAM_ALERT incidents if configured
-    fetch_uam_alert_type = demisto.params().get("fetch_uam_alert_type", "")
-    if fetch_uam_alert_type:
-        # Fetch UAM alerts for change detection using updatedAt timestamp
-        uam_alerts, _ = client.get_uam_alerts_graphql_req(
-            updated_at_timestamp, fetch_uam_alert_type, 1000, filter_by_updated_at=True
-        )
+    # Fetch modified UAM_ALERT incidents if configured, one request per view type (the API takes a single viewType)
+    for view_type in resolve_uam_view_types(demisto.params().get("fetch_uam_alert_type", "")):
+        uam_alerts, _ = client.get_uam_alerts_graphql_req(updated_at_timestamp, view_type, 1000, filter_by_updated_at=True)
         for alert in uam_alerts:
             alert_id = alert.get("node", {}).get("id")
             alert_updated_at = alert.get("node", {}).get("updatedAt", "N/A")
@@ -6109,55 +6380,93 @@ def fetch_alerts(client: Client, args):
     return incidents_alerts, current_fetch
 
 
-def fetch_uam_alerts(client: Client, args):
-    """
-    Fetch UAM alerts for polling/incident creation using createdAt filtering.
-    This ensures new alerts are discovered during regular polling cycles.
+def resolve_uam_view_types(fetch_uam_alert_type) -> list[str]:
+    """Normalize the configured UAM view types into a list, rejecting "ALL" combined with other view types."""
+    view_types = list(dict.fromkeys(view_type for view_type in argToList(fetch_uam_alert_type) if view_type))
+    if "ALL" in view_types and len(view_types) > 1:
+        raise DemistoException(
+            "Invalid 'Fetch incidents from UAM Alert type' configuration: 'ALL' cannot be combined with other "
+            f"view types. Got: {view_types}. Select either 'ALL' alone, or one or more specific view types."
+        )
+    return view_types
 
-    The query window ends at (now - UAM_FETCH_DELAY_MS) so that alerts have
-    enough time to be indexed by SentinelOne before we query them.
-    """
-    incidents = []
-    uam_last_fetch = args.get("uam_last_fetch")
-    uam_query_to = args.get("uam_query_to")
 
+def normalize_uam_watermarks(stored_uam_time, view_types: list[str], first_fetch_time: str) -> dict[str, int]:
+    """Build the per-view-type UAM fetch position map from the stored last run value."""
+    watermarks = dict(stored_uam_time) if isinstance(stored_uam_time, dict) else {}
+    # Before view types were tracked separately, last run held one timestamp shared by every view type.
+    legacy_timestamp = int(stored_uam_time) if stored_uam_time and not isinstance(stored_uam_time, dict) else None
+    first_fetch_timestamp = None
+
+    for view_type in view_types:
+        if view_type in watermarks:
+            continue
+        if legacy_timestamp is not None:
+            watermarks[view_type] = legacy_timestamp
+        elif "ALL" in watermarks:
+            # Switching from ALL to specific view types must not re-fetch what ALL already covered.
+            watermarks[view_type] = watermarks["ALL"]
+        else:
+            if first_fetch_timestamp is None:
+                first_fetch = dateparser.parse(first_fetch_time, settings={"TIMEZONE": "UTC"})
+                if not first_fetch:
+                    raise DemistoException("Please provide an initial First fetch timestamp")
+                first_fetch_timestamp = int(first_fetch.timestamp() * 1000)
+            watermarks[view_type] = first_fetch_timestamp
+    return watermarks
+
+
+def fetch_uam_alerts_for_view_type(client: Client, args: dict, view_type: str, uam_last_fetch: int) -> tuple[list, int]:
+    """Fetch one view type's new UAM alerts and return them with that view type's next fetch position."""
+    uam_query_to: int = args["uam_query_to"]
     fetch_limit = args.get("fetch_limit")
-    view_type = args.get("fetch_uam_alert_type")
-
-    if not view_type:
-        return [], uam_last_fetch
+    fetch_limit_int = int(fetch_limit) if fetch_limit else 1000
+    selected_severities = {severity.upper() for severity in args.get("fetch_uam_severity") or []}
 
     if uam_query_to <= uam_last_fetch:
-        # Window end is before window start — first_fetch_time is too recent.
-        # Wait until now-5min has passed first_fetch_time before querying.
-        demisto.debug(f"UAM fetch skipped: uam_query_to ({uam_query_to}) <= uam_last_fetch ({uam_last_fetch})")
+        # first_fetch_time is more recent than now - UAM_FETCH_DELAY_MS, so the window is still empty.
+        demisto.debug(f"UAM fetch skipped for {view_type}: uam_query_to ({uam_query_to}) <= uam_last_fetch ({uam_last_fetch})")
         return [], uam_last_fetch
 
-    # Use createdAt filtering for polling with a shifted end time to avoid missing
-    # alerts that have not yet been indexed at query time.
-    uam_alerts, page_info = client.get_uam_alerts_graphql_req(
-        uam_last_fetch, view_type, fetch_limit, filter_by_updated_at=False, end_timestamp=uam_query_to
+    uam_alerts, _ = client.get_uam_alerts_graphql_req(
+        uam_last_fetch,
+        view_type,
+        fetch_limit,
+        filter_by_updated_at=False,
+        end_timestamp=uam_query_to,
+        severities=sorted(selected_severities),
     )
 
+    incidents = []
     last_incident_date = uam_last_fetch
     for alert in uam_alerts:
-        alert.update(get_mirroring_fields(args))
-        incident = to_incident("UAM Alert", alert)
-        date_occurred_dt = parse(incident["occurred"])
-        incident_date = int(date_occurred_dt.timestamp() * 1000)
+        node = alert.get("node", {})
+        incident_date = int(parse(node.get("createdAt")).timestamp() * 1000)
+        # Alerts dropped by the severity filter still move the position, so they are never re-fetched.
+        last_incident_date = max(last_incident_date, incident_date)
+        if selected_severities and (node.get("severity") or "").upper() not in selected_severities:
+            continue
         if incident_date > uam_last_fetch:
-            incidents.append(incident)
-        if incident_date > last_incident_date:
-            last_incident_date = incident_date
+            alert.update(get_mirroring_fields(args))
+            incidents.append(to_incident("UAM Alert", alert))
 
-    # If we received a full page there may be more alerts in the window — advance to the
-    # last seen alert's date so the next run continues from there (handles backfill / catch-up).
-    # If the page was partial the window is exhausted — advance to uam_query_to so the
-    # window slides forward and we do not re-query the same period.
-    fetch_limit_int = int(fetch_limit) if fetch_limit else 1000
+    # A full page means alerts may remain in the window, so continue from the last alert next time.
+    # A partial page means the window is exhausted, so slide it forward to uam_query_to.
     if len(uam_alerts) >= fetch_limit_int and last_incident_date > uam_last_fetch:
         return incidents, last_incident_date
     return incidents, uam_query_to
+
+
+def fetch_uam_alerts(client: Client, args: dict) -> tuple[list, dict]:
+    """Fetch new UAM alerts for each selected view type, advancing each view type's own fetch position."""
+    incidents = []
+    watermarks = dict(args.get("uam_watermarks") or {})
+    for view_type in args.get("fetch_uam_alert_type") or []:
+        view_type_incidents, watermarks[view_type] = fetch_uam_alerts_for_view_type(
+            client, args, view_type, watermarks.get(view_type, 0)
+        )
+        incidents += view_type_incidents
+    return incidents, watermarks
 
 
 def get_alert_with_raw_indicators_command(client: Client, args: dict) -> CommandResults:
@@ -6350,10 +6659,10 @@ def get_alert_with_raw_indicators_command(client: Client, args: dict) -> Command
 def fetch_handler(client: Client, args):
     last_run = demisto.getLastRun()
     last_fetch = last_run.get("time")
-    uam_last_fetch = last_run.get("uam_time")
+    stored_uam_time = last_run.get("uam_time")
 
     fetch_type = args.get("fetch_type")
-    fetch_uam = args.get("fetch_uam_alert_type")
+    fetch_uam = resolve_uam_view_types(args.get("fetch_uam_alert_type"))
 
     # Only initialize time-based timestamps for active fetch types.
     # This avoids freezing a stale timestamp for a fetch type that isn't enabled yet.
@@ -6369,28 +6678,23 @@ def fetch_handler(client: Client, args):
         last_fetch = last_fetch or 0
 
     if fetch_uam:
-        if not uam_last_fetch:
-            uam_last_fetch = dateparser.parse(args.get("first_fetch_time"), settings={"TIMEZONE": "UTC"})
-            if not uam_last_fetch:
-                raise DemistoException("Please provide an initial First fetch timestamp")
-            uam_last_fetch = int(uam_last_fetch.timestamp() * 1000)
+        uam_watermarks = normalize_uam_watermarks(stored_uam_time, fetch_uam, args.get("first_fetch_time"))
     else:
-        # UAM not active — preserve existing timestamp or default to 0
-        uam_last_fetch = uam_last_fetch or 0
+        # UAM not active: keep the stored positions untouched so re-enabling it resumes from them.
+        uam_watermarks = stored_uam_time or {}
 
     current_fetch = last_fetch
-    uam_current_fetch = uam_last_fetch
     last_fetch_date_string = timestamp_to_datestring(last_fetch, "%Y-%m-%dT%H:%M:%S.%fZ")
 
     # Shift UAM query window into the past so alerts have time to be indexed by S1 before we query.
     uam_query_to = int(time.time() * 1000) - UAM_FETCH_DELAY_MS
 
     args["last_fetch"] = last_fetch
-    args["uam_last_fetch"] = uam_last_fetch
+    args["fetch_uam_alert_type"] = fetch_uam
+    args["uam_watermarks"] = uam_watermarks
     args["uam_query_to"] = uam_query_to
     args["last_fetch_date_string"] = last_fetch_date_string
     args["current_fetch"] = current_fetch
-    args["uam_current_fetch"] = uam_current_fetch
 
     incidents = []
     if fetch_type == "Both":
@@ -6408,13 +6712,13 @@ def fetch_handler(client: Client, args):
 
     # Fetch UAM alerts independently
     if fetch_uam:
-        uam_incidents, uam_current_fetch = fetch_uam_alerts(client, args)
+        uam_incidents, uam_watermarks = fetch_uam_alerts(client, args)
         incidents += uam_incidents
     # Debug log if no incidents
     if not incidents:
-        demisto.debug(f"[Fetch] {fetch_type=}, {fetch_uam=} -> " f"{incidents=} {current_fetch=} {uam_current_fetch=}")
+        demisto.debug(f"[Fetch] {fetch_type=}, {fetch_uam=} -> " f"{incidents=} {current_fetch=} {uam_watermarks=}")
 
-    demisto.setLastRun({"time": current_fetch, "uam_time": uam_current_fetch})
+    demisto.setLastRun({"time": current_fetch, "uam_time": uam_watermarks})
     demisto.incidents(incidents)
 
 
@@ -6513,7 +6817,8 @@ def main():
     fetch_type = params.get("fetch_type", "Threats")
     first_fetch_time = params.get("fetch_time", "3 days")
     fetch_severity = params.get("fetch_severity", [])
-    fetch_uam_alert_type = params.get("fetch_uam_alert_type", "")
+    fetch_uam_alert_type = argToList(params.get("fetch_uam_alert_type", ""))
+    fetch_uam_severity = argToList(params.get("fetch_uam_severity"))
     fetch_incidentStatus = params.get("fetch_incidentStatus", ["UNRESOLVED"])
     fetch_threat_incident_statuses = params.get("fetch_threat_incident_statuses", ["UNRESOLVED"])
     fetch_threat_rank = int(params.get("fetch_threat_rank", 0))
@@ -6596,6 +6901,7 @@ def main():
             "sentinelone-update-threats-status": update_threat_status,
             "sentinelone-update-alerts-status": update_alert_status,
             "sentinelone-get-alerts": get_alerts,
+            "sentinelone-get-platform-rules": get_platform_rules,
             "sentinelone-remove-item-from-whitelist": remove_item_from_whitelist,
             "sentinelone-run-remote-script": run_remote_script_command,
             "sentinelone-get-accounts": get_accounts,
@@ -6608,6 +6914,7 @@ def main():
             "sentinelone-threat-download-from-cloud": threat_download_from_cloud,
             "sentinelone-update-uam-alert-status": update_uam_alert_status,
             "sentinelone-update-uam-alert-verdict": update_uam_alert_analyst_verdict,
+            "sentinelone-get-uam-alerts-by-rule-name": get_uam_alerts_by_rule_name,
             "sentinelone-export-full-threat-timeline": export_full_threat_timeline,
             "sentinelone-export-threat-events": export_threat_events,
             "sentinelone-get-unified-exclusions": get_unified_exclusions_command,
@@ -6637,7 +6944,7 @@ def main():
         )
 
         if command == "test-module":
-            return_results(test_module(client, params.get("isFetch"), first_fetch_time))
+            return_results(test_module(client, params.get("isFetch"), first_fetch_time, fetch_uam_alert_type))
         elif command == "fetch-incidents":
             if fetch_type or fetch_uam_alert_type:
                 fetch_dict = {
@@ -6650,6 +6957,7 @@ def main():
                     "fetch_threat_incident_statuses": fetch_threat_incident_statuses,
                     "fetch_severity": fetch_severity,
                     "fetch_uam_alert_type": fetch_uam_alert_type,
+                    "fetch_uam_severity": fetch_uam_severity,
                     "mirror_direction": mirror_direction,
                 }
 

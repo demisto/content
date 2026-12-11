@@ -1,6 +1,10 @@
 import io
 import json
+import time
 import zipfile
+from datetime import datetime, UTC
+
+import dateparser
 import pytest
 import demistomock as demisto
 from importlib import import_module
@@ -163,7 +167,7 @@ def test_fetch_uam_alerts(mocker, requests_mock):
             "url": "https://usea1.sentinelone.net",
             "api_version": "2.1",
             "fetch_type": "None",  # Disable standard Threats/Alerts for this test
-            "fetch_uam_alert_type": "all",
+            "fetch_uam_alert_type": "ALL",
             "fetch_limit": "10",
         },
     )
@@ -217,7 +221,7 @@ def test_fetch_uam_alerts_shifted_window(mocker, requests_mock):
             "url": "https://usea1.sentinelone.net",
             "api_version": "2.1",
             "fetch_type": "None",
-            "fetch_uam_alert_type": "all",
+            "fetch_uam_alert_type": "ALL",
             "fetch_limit": "10",
         },
     )
@@ -237,7 +241,7 @@ def test_fetch_uam_alerts_shifted_window(mocker, requests_mock):
     assert "end:" in sent_query, "GQL query must include an end timestamp for the shifted window"
 
     # uam_time saved to lastRun must be the window end (uam_query_to), not the last alert's createdAt
-    saved_uam_time = mock_set_last_run.call_args[0][0]["uam_time"]
+    saved_uam_time = mock_set_last_run.call_args[0][0]["uam_time"]["ALL"]
     tolerance_ms = 5000  # 5 seconds to account for test execution time
     assert (
         abs(saved_uam_time - expected_query_to) < tolerance_ms
@@ -2905,3 +2909,544 @@ def test_get_alert_with_raw_indicators(mocker, requests_mock):
     assert outputs["Process"]["cmdLine"] == "testd --host=unix:///var/run/test.sock"
     assert requests_mock.last_request.method == "POST"
     assert "alertWithRawIndicators" in requests_mock.last_request.json()["query"]
+
+
+PLATFORM_RULES_URL = f"{BASE_URL}/web/api/v2.1/detection-library/platform-rules"
+
+
+def test_get_platform_rules(requests_mock):
+    """
+    Given:
+        - A Detection Library response with two rules tagged emergingThreat and a next page cursor.
+    When:
+        - Running sentinelone-get-platform-rules with an account scope.
+    Then:
+        - The scope and tag are sent to the API, the rules are parsed and the next cursor is returned.
+    """
+    requests_mock.get(PLATFORM_RULES_URL, json=util_load_json("test_data/get_platform_rules_raw_response.json"))
+
+    results = sentinelone_v2.get_platform_rules(
+        _make_client(), {"tags": "emergingThreat", "scope_level": "account", "scope_id": "123", "limit": "10"}
+    )
+
+    qs = requests_mock.last_request.qs
+    assert qs["tags"] == ["emergingthreat"]  # requests_mock lower-cases the query string
+    assert qs["scopelevel"] == ["account"]
+    assert qs["scopeid"] == ["123"]
+    assert qs["limit"] == ["10"]
+
+    rules = results[0].outputs
+    assert [rule["Name"] for rule in rules] == [
+        "Emerging Threat - Suspicious Rundll32 Child Process",
+        "Emerging Threat - Webshell Dropped By IIS",
+    ]
+    assert rules[0]["ID"] == "11111111-aaaa-bbbb-cccc-000000000001"
+    assert rules[0]["RuleInstanceIds"] == ["900001", "900002", "900003"]
+    assert results[0].outputs_prefix == "SentinelOne.PlatformRule"
+    assert results[1].outputs_prefix == "SentinelOne.Cursor.PlatformRule"
+    assert results[1].outputs == "YWdlbnRfaWQ6NTgwMjkzODE="
+
+
+GRAPHQL_ALERTS_URL = f"{BASE_URL}/web/api/v2.1/unifiedalerts/graphql"
+UAM_PARAMS = {"token": "token", "url": BASE_URL, "api_version": "2.1", "fetch_type": "None", "fetch_limit": "2"}
+
+
+def _epoch_ms(iso_time: str) -> int:
+    return int(datetime.fromisoformat(iso_time.replace("Z", "+00:00")).astimezone(UTC).timestamp() * 1000)
+
+
+def _uam_edge(alert_id: str, created_at: str, severity: str = "CRITICAL", name: str | None = None) -> dict:
+    node = {"id": alert_id, "name": name or f"Alert {alert_id}", "severity": severity, "createdAt": created_at}
+    return {"node": {**node, "realTime": {}, "detectionTime": {}, "asset": {}}}
+
+
+def _uam_response(edges: list, page_info: dict | None = None) -> dict:
+    return {"data": {"alerts": {"totalCount": len(edges), "edges": edges, "pageInfo": page_info or {}}}}
+
+
+def _run_uam_fetch(mocker, params: dict, last_run: dict) -> tuple[list, dict]:
+    mocker.patch.object(demisto, "params", return_value={**UAM_PARAMS, **params})
+    mocker.patch.object(demisto, "getLastRun", return_value=last_run)
+    mocker.patch.object(demisto, "command", return_value="fetch-incidents")
+    mock_incidents = mocker.patch.object(demisto, "incidents")
+    mock_set_last_run = mocker.patch.object(demisto, "setLastRun")
+    main()
+    return mock_incidents.call_args[0][0], mock_set_last_run.call_args[0][0]["uam_time"]
+
+
+@pytest.mark.parametrize(
+    "configured, expected",
+    [
+        ("ALL", ["ALL"]),
+        (["CLOUD", "ENDPOINT"], ["CLOUD", "ENDPOINT"]),
+        ("CLOUD,ENDPOINT,CLOUD", ["CLOUD", "ENDPOINT"]),
+        ("", []),
+        (None, []),
+    ],
+)
+def test_resolve_uam_view_types(configured, expected):
+    """
+    Given:
+        - The UAM view type param as a single value (as stored before it became multi-select), a list or a comma string.
+    When:
+        - Resolving the view types to fetch.
+    Then:
+        - A deduplicated list is returned.
+    """
+    assert sentinelone_v2.resolve_uam_view_types(configured) == expected
+
+
+def test_resolve_uam_view_types_all_with_other_type():
+    """
+    Given:
+        - "ALL" selected together with a specific view type.
+    When:
+        - Resolving the view types to fetch.
+    Then:
+        - A configuration error is raised.
+    """
+    with pytest.raises(sentinelone_v2.DemistoException, match="'ALL' cannot be combined"):
+        sentinelone_v2.resolve_uam_view_types(["ALL", "CLOUD"])
+
+
+@pytest.mark.parametrize("command", ["fetch-incidents", "test-module"])
+def test_uam_all_with_other_type_returns_error(mocker, command):
+    """
+    Given:
+        - An instance configured with "ALL" and "IDENTITY".
+    When:
+        - Running fetch-incidents or test-module.
+    Then:
+        - The configuration error is reported with return_error instead of escaping main().
+    """
+    mocker.patch.object(demisto, "params", return_value={**UAM_PARAMS, "fetch_uam_alert_type": ["ALL", "IDENTITY"]})
+    mocker.patch.object(demisto, "command", return_value=command)
+    mocker.patch.object(demisto, "getLastRun", return_value={})
+    mocker.patch.object(demisto, "error")
+    mock_return_error = mocker.patch.object(sentinelone_v2, "return_error")
+
+    main()
+
+    assert "'ALL' cannot be combined" in mock_return_error.call_args[0][0]
+
+
+def test_normalize_uam_watermarks_migrates_legacy_timestamp():
+    """
+    Given:
+        - A last run holding one UAM timestamp shared by every view type, as stored by earlier versions.
+    When:
+        - Two view types are selected.
+    Then:
+        - Both view types start from that exact timestamp, so nothing is skipped or fetched twice.
+    """
+    watermarks = sentinelone_v2.normalize_uam_watermarks(1735041600000, ["CLOUD", "ENDPOINT"], "3 days")
+
+    assert watermarks == {"CLOUD": 1735041600000, "ENDPOINT": 1735041600000}
+
+
+def test_normalize_uam_watermarks_new_type_starts_from_all():
+    """
+    Given:
+        - A stored position for "ALL" only.
+    When:
+        - The selection changes from "ALL" to specific view types.
+    Then:
+        - The new view types start from the "ALL" position, so alerts "ALL" already fetched are not fetched again.
+    """
+    watermarks = sentinelone_v2.normalize_uam_watermarks({"ALL": 123}, ["CLOUD", "STAR"], "3 days")
+
+    assert watermarks == {"ALL": 123, "CLOUD": 123, "STAR": 123}
+
+
+@pytest.mark.parametrize("stored_uam_time", [None, 0, {}])
+def test_normalize_uam_watermarks_without_stored_position(stored_uam_time):
+    """
+    Given:
+        - No stored UAM position: a new instance, a reset last run, or the 0 earlier versions stored while UAM was off.
+    When:
+        - Normalizing the positions.
+    Then:
+        - Every selected view type starts from the first fetch time.
+    """
+    first_fetch = int(dateparser.parse("3 days", settings={"TIMEZONE": "UTC"}).timestamp() * 1000)
+
+    watermarks = sentinelone_v2.normalize_uam_watermarks(stored_uam_time, ["CLOUD", "STAR"], "3 days")
+
+    assert abs(watermarks["CLOUD"] - first_fetch) < 60_000
+    assert watermarks["STAR"] == watermarks["CLOUD"]
+
+
+def test_normalize_uam_watermarks_keeps_deselected_view_type():
+    """
+    Given:
+        - A stored position for "CLOUD", which is no longer selected.
+    When:
+        - Only "STAR" is selected, and later "CLOUD" is selected again.
+    Then:
+        - The "CLOUD" position is kept unchanged, so re-enabling it resumes where it left off.
+    """
+    watermarks = sentinelone_v2.normalize_uam_watermarks({"CLOUD": 999}, ["STAR"], "3 days")
+    assert watermarks["CLOUD"] == 999
+
+    assert sentinelone_v2.normalize_uam_watermarks(watermarks, ["CLOUD", "STAR"], "3 days") == watermarks
+
+
+def test_fetch_uam_alerts_multiple_view_types_advance_independently(mocker, requests_mock):
+    """
+    Given:
+        - Two view types and a fetch limit of 2: CLOUD returns a full page, ENDPOINT returns a partial page.
+        - A last run holding one legacy UAM timestamp.
+    When:
+        - Running fetch-incidents.
+    Then:
+        - One GraphQL request is sent per view type.
+        - CLOUD continues from its last alert next time, while ENDPOINT slides to the end of the window.
+          A single shared position would have skipped CLOUD's remaining alerts.
+    """
+    cloud_page = _uam_response([_uam_edge("c1", "2025-12-23T12:00:00.000Z"), _uam_edge("c2", "2025-12-23T13:00:00.000Z")])
+    endpoint_page = _uam_response([_uam_edge("e1", "2025-12-24T10:00:00.000Z")])
+
+    def graphql_response(request, context):
+        return cloud_page if "viewType: CLOUD" in request.json()["query"] else endpoint_page
+
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=graphql_response)
+    expected_query_to = int(time.time() * 1000) - sentinelone_v2.UAM_FETCH_DELAY_MS
+
+    incidents, uam_time = _run_uam_fetch(mocker, {"fetch_uam_alert_type": ["CLOUD", "ENDPOINT"]}, {"uam_time": 1735041600000})
+
+    queries = [request.json()["query"] for request in requests_mock.request_history]
+    assert len(queries) == 2
+    assert any("viewType: CLOUD" in query for query in queries)
+    assert any("viewType: ENDPOINT" in query for query in queries)
+    assert len(incidents) == 3
+    assert uam_time["CLOUD"] == _epoch_ms("2025-12-23T13:00:00.000Z")
+    assert abs(uam_time["ENDPOINT"] - expected_query_to) < 5000
+
+
+@pytest.mark.parametrize(
+    "severities, expected_alert_ids",
+    [
+        (None, ["critical-alert", "low-alert"]),
+        (["Critical"], ["critical-alert"]),
+        (["critical"], ["critical-alert"]),
+    ],
+)
+def test_fetch_uam_alerts_severity_filter(mocker, requests_mock, severities, expected_alert_ids):
+    """
+    Given:
+        - A full page with a CRITICAL alert and a later LOW alert.
+    When:
+        - Running fetch-incidents with no severity filter, or with Critical in any casing.
+    Then:
+        - Only alerts of the selected severities become incidents, and all of them when no severity is selected.
+        - The position still moves past the filtered-out LOW alert, so it is not fetched again.
+    """
+    requests_mock.post(
+        GRAPHQL_ALERTS_URL,
+        json=_uam_response(
+            [
+                _uam_edge("critical-alert", "2025-12-23T12:00:00.000Z", "CRITICAL"),
+                _uam_edge("low-alert", "2025-12-23T13:00:00.000Z", "LOW"),
+            ]
+        ),
+    )
+    params = {"fetch_uam_alert_type": ["ALL"]}
+    if severities is not None:
+        params["fetch_uam_severity"] = severities
+
+    incidents, uam_time = _run_uam_fetch(mocker, params, {"uam_time": {"ALL": 1735041600000}})
+
+    assert [json.loads(incident["rawJSON"])["node"]["id"] for incident in incidents] == expected_alert_ids
+    assert uam_time["ALL"] == _epoch_ms("2025-12-23T13:00:00.000Z")
+
+
+@pytest.mark.parametrize(
+    "severities, expected_filter",
+    [
+        (None, None),
+        (["Critical"], 'fieldId: "severity" stringIn: { values: ["CRITICAL"] }'),
+        (["critical", "High", "bogus"], 'fieldId: "severity" stringIn: { values: ["CRITICAL", "HIGH"] }'),
+    ],
+)
+def test_fetch_uam_alerts_sends_severity_filter_in_query(mocker, requests_mock, severities, expected_filter):
+    """
+    Given:
+        - A configured UAM severity filter (or none).
+    When:
+        - Running fetch-incidents.
+    Then:
+        - The selected severities, and only known ones, are sent as a severity filter in the GraphQL query.
+        - No severity filter is sent when none is selected.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([]))
+    params = {"fetch_uam_alert_type": ["ALL"]}
+    if severities is not None:
+        params["fetch_uam_severity"] = severities
+
+    _run_uam_fetch(mocker, params, {"uam_time": {"ALL": 1735041600000}})
+
+    query = requests_mock.request_history[0].json()["query"]
+    if expected_filter:
+        assert expected_filter in query
+    else:
+        assert 'fieldId: "severity"' not in query
+
+
+def _uam_rule_alert(alert_id: str, name: str, created_at: str = "2025-12-23T12:00:00.000Z") -> dict:
+    edge = _uam_edge(alert_id, created_at, "HIGH", name)
+    edge["node"].update(
+        {
+            "status": "NEW",
+            "analytics": {"uid": f"uid-{alert_id}"},
+            "detectionSource": {"product": "EDR"},
+            "asset": {"name": f"host-{alert_id}", "agentUuid": f"agent-{alert_id}"},
+        }
+    )
+    return edge
+
+
+def _graphql_request_bodies(requests_mock) -> list:
+    return [request.json() for request in requests_mock.request_history]
+
+
+def test_get_uam_alerts_by_rule_name_request_and_outputs(requests_mock):
+    """
+    Given:
+        - An account scope, a time range, a limit, and a response with one alert of the requested rule.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - The rule name, time range, scope and limit are sent as GraphQL variables, newest first.
+        - The query asks for the same alert fields as the UAM fetch query.
+        - The alert is returned with its details.
+    """
+    raw_response = util_load_json("test_data/get_uam_alerts_by_rule_name_raw_response.json")
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=raw_response)
+
+    result = sentinelone_v2.get_uam_alerts_by_rule_name(
+        _make_client(),
+        {
+            "rule_name": "Potential Yurei Ransomware Execution",
+            "created_from": "2025-12-01T00:00:00Z",
+            "created_until": "2025-12-08T00:00:00Z",
+            "scope_level": "account",
+            "scope_id": "100000000000000001",
+            "limit": "5",
+        },
+    )
+
+    assert requests_mock.call_count == 1
+    body = _graphql_request_bodies(requests_mock)[0]
+    assert body["variables"] == {
+        "first": 5,
+        "after": None,
+        "scope": {"scopeType": "ACCOUNT", "scopeIds": ["100000000000000001"]},
+        "sorts": [{"by": "createdAt", "order": "DESC"}],
+        "filters": [
+            {
+                "fieldId": "createdAt",
+                "dateTimeRange": {
+                    "start": _epoch_ms("2025-12-01T00:00:00Z"),
+                    "end": _epoch_ms("2025-12-08T00:00:00Z"),
+                    "startInclusive": True,
+                },
+            },
+            {"fieldId": "alertName", "stringIn": {"values": ["Potential Yurei Ransomware Execution"]}},
+        ],
+    }
+    assert "".join(sentinelone_v2.UAM_ALERT_NODE_FIELDS.split()) in "".join(body["query"].split())
+    assert result.outputs_prefix == "SentinelOne.UAMAlert"
+    assert result.outputs == [
+        {
+            "ID": "00000000-0000-0000-0000-000000000001",
+            "Name": "Potential Yurei Ransomware Execution",
+            "Severity": "HIGH",
+            "Status": "NEW",
+            "AnalystVerdict": "UNDEFINED",
+            "Classification": "MANUAL",
+            "CreatedAt": "2026-11-30T10:41:29.274Z",
+            "UpdatedAt": "2026-11-30T10:41:29.274Z",
+            "DetectionProduct": "STAR",
+            "AnalyticsUid": "1000000000000000002",
+            "AssetName": "DUMMY-HOST-01",
+            "AgentUuid": "00000000000000000000000000000001",
+        }
+    ]
+    assert result.raw_response == [raw_response["data"]["alerts"]["edges"][0]["node"]]
+
+
+def test_get_uam_alerts_by_rule_name_defaults_to_global_scope_without_end_time(requests_mock):
+    """
+    Given:
+        - Only a rule name.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - No scope and no end time are sent, and the time range starts about 7 days ago.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([]))
+    seven_days_ago = int((time.time() - 7 * 24 * 3600) * 1000)
+
+    sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A"})
+
+    variables = _graphql_request_bodies(requests_mock)[0]["variables"]
+    assert variables["first"] == 50
+    assert variables["scope"] is None
+    time_range = variables["filters"][0]["dateTimeRange"]
+    assert time_range["end"] is None
+    assert abs(time_range["start"] - seven_days_ago) < 60_000
+
+
+def test_get_uam_alerts_by_rule_name_several_rule_names(requests_mock):
+    """
+    Given:
+        - Two rule names, and an API response with an alert of each.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - A single request is sent with both rule names, and the alerts of both are returned.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([_uam_rule_alert("1", "Rule A"), _uam_rule_alert("2", "Rule B")]))
+
+    result = sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A,Rule B"})
+
+    bodies = _graphql_request_bodies(requests_mock)
+    assert len(bodies) == 1
+    assert bodies[0]["variables"]["filters"][1] == {"fieldId": "alertName", "stringIn": {"values": ["Rule A", "Rule B"]}}
+    assert [alert["ID"] for alert in result.outputs] == ["1", "2"]
+
+
+def test_get_uam_alerts_by_rule_name_requires_a_rule_name():
+    """
+    Given:
+        - No rule name, or only separators.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - An error is raised before any request is sent.
+    """
+    with pytest.raises(sentinelone_v2.DemistoException, match="rule_name is required"):
+        sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": " , "})
+
+
+def test_get_uam_alerts_by_rule_name_follows_cursor_until_limit(requests_mock):
+    """
+    Given:
+        - A limit of 3, a first page of 2 alerts with a next page, and a second page with 2 more alerts.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - The second request continues from the cursor of the first page and asks only for the 1 alert still needed.
+        - 3 alerts are returned.
+    """
+    first_page = _uam_response(
+        [_uam_rule_alert("1", "Rule A"), _uam_rule_alert("2", "Rule A")], {"hasNextPage": True, "endCursor": "cursor-1"}
+    )
+    second_page = _uam_response(
+        [_uam_rule_alert("3", "Rule A"), _uam_rule_alert("4", "Rule A")], {"hasNextPage": True, "endCursor": "cursor-2"}
+    )
+    requests_mock.post(GRAPHQL_ALERTS_URL, [{"json": first_page}, {"json": second_page}])
+
+    result = sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A", "limit": "3"})
+
+    bodies = _graphql_request_bodies(requests_mock)
+    assert [(body["variables"]["first"], body["variables"]["after"]) for body in bodies] == [(3, None), (1, "cursor-1")]
+    assert [alert["ID"] for alert in result.outputs] == ["1", "2", "3"]
+
+
+@pytest.mark.parametrize("exact, expected_ids", [("false", ["1", "2", "3"]), ("true", ["1", "3"])])
+def test_get_uam_alerts_by_rule_name_exact_match(requests_mock, exact, expected_ids):
+    """
+    Given:
+        - Rule names "Rule A" and "Rule B", and a response with alerts named "Rule A", "Rule A Extra" and "Rule B".
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name, with and without exact_rule_name_match.
+    Then:
+        - All alerts are returned by default, and only those named exactly like one of the rule names with
+          exact_rule_name_match.
+    """
+    alerts = [_uam_rule_alert("1", "Rule A"), _uam_rule_alert("2", "Rule A Extra"), _uam_rule_alert("3", "Rule B")]
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response(alerts))
+
+    result = sentinelone_v2.get_uam_alerts_by_rule_name(
+        _make_client(), {"rule_name": "Rule A,Rule B", "exact_rule_name_match": exact}
+    )
+
+    assert [alert["ID"] for alert in result.outputs] == expected_ids
+
+
+def test_get_uam_alerts_by_rule_name_graphql_errors(requests_mock):
+    """
+    Given:
+        - A GraphQL response that rejects the query with an errors list, as the API does with HTTP 200.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - An error is raised instead of returning no alerts.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json={"data": None, "errors": [{"message": "Unknown field alertName"}]})
+
+    with pytest.raises(sentinelone_v2.DemistoException, match="Unknown field alertName"):
+        sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A"})
+
+
+@pytest.mark.parametrize(
+    "scope_level, scope_id, expected",
+    [
+        (None, None, None),
+        ("global", None, None),
+        ("SITE", "1, 2", {"scopeType": "SITE", "scopeIds": ["1", "2"]}),
+        ("group", "3", {"scopeType": "GROUP", "scopeIds": ["3"]}),
+    ],
+)
+def test_build_uam_scope(scope_level, scope_id, expected):
+    """
+    Given:
+        - A scope level and scope IDs.
+    When:
+        - Building the GraphQL scope selector.
+    Then:
+        - The global scope is left out, and other levels become an upper-case scope type with a list of IDs.
+    """
+    assert sentinelone_v2.build_uam_scope(scope_level, scope_id) == expected
+
+
+@pytest.mark.parametrize(
+    "scope_level, scope_id, message",
+    [
+        ("account", None, "scope_id is required"),
+        ("global", "1", "must be omitted"),
+        ("tenant", None, "scope_level must be one of"),
+    ],
+)
+def test_build_uam_scope_invalid(scope_level, scope_id, message):
+    """
+    Given:
+        - A scope level and scope ID that do not go together.
+    When:
+        - Building the GraphQL scope selector.
+    Then:
+        - An error explains what is wrong.
+    """
+    with pytest.raises(sentinelone_v2.DemistoException, match=message):
+        sentinelone_v2.build_uam_scope(scope_level, scope_id)
+
+
+def test_get_uam_alerts_by_rule_name_command_is_registered(mocker, requests_mock):
+    """
+    Given:
+        - The sentinelone-get-uam-alerts-by-rule-name command called through main().
+    When:
+        - Running main().
+    Then:
+        - The command runs and returns the alerts.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([_uam_rule_alert("1", "Rule A")]))
+    mocker.patch.object(demisto, "params", return_value={"token": "token", "url": BASE_URL, "api_version": "2.1"})
+    mocker.patch.object(demisto, "command", return_value="sentinelone-get-uam-alerts-by-rule-name")
+    mocker.patch.object(demisto, "args", return_value={"rule_name": "Rule A"})
+    mock_return_results = mocker.patch.object(sentinelone_v2, "return_results")
+
+    main()
+
+    assert [alert["ID"] for alert in mock_return_results.call_args[0][0].outputs] == ["1"]
