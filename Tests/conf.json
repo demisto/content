@@ -5947,6 +5947,11 @@
             "integrations": "Palo Alto Networks Prisma AIRS - AI Runtime Security",
             "playbookID": "PaloAltoNetworks_Prisma_AIRs_Runtime_Scan_Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "CertificateManagerSaaS",
+            "playbookID": "CertificateManagerSaaS - Test",
+            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {
@@ -6172,7 +6177,8 @@
         "playbook_TrendmicroCAS_Test": "Authentication token not found",
         "PaloAltoNetworks_DeviceSecurity-Test": "No instance",
         "Test_Bitbucket": "No instance",
-        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411"
+        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411",
+        "CertificateManagerSaaS - Test": "No instance"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
