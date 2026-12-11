@@ -1,0 +1,33 @@
+{
+    "name": "Discern Security MCP",
+    "description": "Connect Cortex agents to the Discern Security MCP server. The integration discovers Discern's read-only tools and turns them into agentic actions, so agents can query your devices, users, applications, vulnerabilities and security-control coverage.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "serverMinVersion": "8.13.0",
+    "author": "Discern Security",
+    "url": "https://www.discernsecurity.com",
+    "email": "support@discernsecurity.com",
+    "categories": [
+        "Vulnerability Management"
+    ],
+    "tags": [],
+    "useCases": [
+        "Asset Management",
+        "Vulnerability Management",
+        "Compliance"
+    ],
+    "keywords": [
+        "Discern",
+        "MCP",
+        "Exposure Management",
+        "CTEM",
+        "Security Posture",
+        "Security Controls",
+        "Control Coverage",
+        "Asset Inventory",
+        "Agentic"
+    ],
+    "marketplaces": [
+        "platform"
+    ]
+}
