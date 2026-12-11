@@ -7,14 +7,16 @@ commonfields:
 name: iboss
 display: iboss
 configuration:
-- display: Username
-  name: auth
+- displaypassword: API Key
+  name: api_key
   type: 9
+  hiddenusername: true
   required: true
 - display: Account Settings ID
   name: account_settings_id
   type: 0
   required: true
+  additionalinfo: The iboss account's Account Settings ID. The integration uses the account's primary gateway.
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
@@ -53,7 +55,7 @@ script:
       description: The group/policy number to update.
       defaultValue: '1'
     - name: allow_keyword
-      description: Whether to enforce blocked keywords.
+      description: Whether to apply keyword filtering to the allowed entry.
       defaultValue: '0'
       predefined:
       - '0'
@@ -74,7 +76,7 @@ script:
       description: Which end port(s) to match; 0 indicates all ports.
       defaultValue: '0'
     - name: global
-      description: Whether to apply to all groups.
+      description: Whether to apply to all groups. Applied only when the API user has full access.
       defaultValue: '0'
       predefined:
       - '0'
@@ -93,6 +95,41 @@ script:
     - name: time_url_expires_in_minutes
       description: The expiration time in minutes for the entry (0 indicates an entry that does not expire).
       defaultValue: '0'
+    - name: do_malware_scan
+      description: Whether to scan allowed traffic for malware.
+      defaultValue: '1'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: do_dlp_scan
+      description: Whether to apply data loss prevention (DLP) scanning to allowed traffic.
+      defaultValue: '1'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: do_file_checks
+      description: Whether to apply file checks to allowed traffic.
+      defaultValue: '1'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: override_zero_trust
+      description: Whether the entry overrides zero trust policy.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: ssl_bypass
+      description: Whether to bypass SSL decryption for the entry.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
     - name: note
       description: Note added to the entry.
     outputs:
@@ -110,13 +147,6 @@ script:
     - name: current_policy_being_edited
       description: The group/policy number to update.
       defaultValue: '1'
-    - name: allow_keyword
-      description: Whether to enforce blocked keywords.
-      defaultValue: '0'
-      predefined:
-      - '0'
-      - '1'
-      auto: PREDEFINED
     - name: direction
       description: Which direction(s) to match.
       defaultValue: '2'
@@ -132,7 +162,7 @@ script:
       description: Which end port(s) to match; 0 indicates all ports.
       defaultValue: '0'
     - name: global
-      description: Whether to apply to all groups.
+      description: Whether to apply to all groups. Applied only when the API user has full access.
       defaultValue: '0'
       predefined:
       - '0'
@@ -148,9 +178,13 @@ script:
     - name: priority
       description: Priority of entry (higher number takes precedence) when conflicting entry in the block list.
       defaultValue: '0'
-    - name: time_url_expires_in_minutes
-      description: The expiration time in minutes for the entry (0 indicates an entry that does not expire).
+    - name: override_zero_trust
+      description: Whether the entry overrides zero trust policy.
       defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
     - name: note
       description: Note added to the entry.
     outputs:
@@ -696,6 +730,41 @@ script:
     - name: time_url_expires_in_seconds
       description: The expiration time in seconds for the entry (0 indicates an entry that does not expire).
       defaultValue: '0'
+    - name: do_file_checks
+      description: Whether to apply file checks to allowed traffic.
+      defaultValue: '1'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: override_zero_trust
+      description: Whether the entry overrides zero trust policy.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: ssl_bypass
+      description: Whether to bypass SSL decryption for the entry.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: exception
+      description: Whether the entry is an exception.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: apply_keyword_and_safe_search
+      description: Whether to apply keyword filtering and safe search to the entry.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
     - name: note
       description: Note added to the entry.
     - name: is_regex
@@ -757,6 +826,41 @@ script:
     - name: time_url_expires_in_seconds
       description: The expiration time in seconds for the entry (0 indicates an entry that does not expire).
       defaultValue: '0'
+    - name: do_file_checks
+      description: Whether to apply file checks to allowed traffic.
+      defaultValue: '1'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: override_zero_trust
+      description: Whether the entry overrides zero trust policy.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: ssl_bypass
+      description: Whether to bypass SSL decryption for the entry.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: exception
+      description: Whether the entry is an exception.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
+    - name: apply_keyword_and_safe_search
+      description: Whether to apply keyword filtering and safe search to the entry.
+      defaultValue: '0'
+      predefined:
+      - '0'
+      - '1'
+      auto: PREDEFINED
     - name: note
       description: Note added to the entry.
     - name: is_regex

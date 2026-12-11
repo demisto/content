@@ -2,22 +2,24 @@
 from CommonServerPython import *
 # from CommonServerUserPython import *
 
-from dateutil.parser import parse
-
 import enum
 import urllib3
-import re
 from typing import Any
-from functools import wraps
 import copy
 
 COMMAND_PREFIX = "iboss"
 VENDOR_NAME = "iboss Zero Trust Secure Service Edge"
 CONTEXT_PREFIX = "iboss"
 
-CLOUD_TOKEN_URL = "https://accounts.iboss.com/ibossauth/web/tokens"
-CLOUD_ACCOUNT_SETTINGS_URL = "https://cloud.iboss.com/ibcloud/web/users/mySettings"
+# The iboss API expects this User-Agent from API clients.
+IBOSS_API_USER_AGENT = "ibossAPI"
 CLOUD_CLUSTERS_URL = "https://cloud.iboss.com/ibcloud/web/account/clusters"
+AUTH_ERROR_MESSAGE = (
+    "Authorization Error: make sure the API key is correct, the API user is enabled and its credential has not "
+    "expired, this engine's public IP address is in the API user's allowed IP ranges, and the API user has full "
+    "admin access on the gateway or access to the policy groups being edited."
+)
+ACCOUNT_ERROR_MESSAGE = "Account Error: make sure the Account Settings ID is correct and the API user belongs to that account."
 
 # Disable insecure warnings
 urllib3.disable_warnings()  # pylint: disable=no-member
@@ -165,7 +167,7 @@ metadata_collector = YMLMetadataCollector(
     integration_type="python",
     fromversion="6.2.0",
     conf=[
-        ConfKey(name="auth", display="Username", required=True, key_type=ParameterTypes.AUTH),
+        ConfKey(name="api_key", display="API Key", required=True, key_type=ParameterTypes.AUTH),
         ConfKey(name="account_settings_id", display="Account Settings ID", required=True, key_type=ParameterTypes.STRING),
         ConfKey(
             name="insecure",
@@ -187,151 +189,50 @@ metadata_collector = YMLMetadataCollector(
 """ CLIENT CLASS """
 
 
-def set_auth(method):
-    """Set the authentication for the iboss client.
-
-    This wrapper function is used to set the authentication for the iboss client if authentication has not yet been set
-    or if the session has been terminated due to an expired (whether that is from a standard expiration date or force
-    expired by the server.) The `_auth()` method is called to establish/re-establish a valid session.
-    This wrapper is applied to any functions that interact with the iboss API.
-    """
-
-    @wraps(method)
-    def _impl(self, *method_args, **method_kwargs):
-        if not self.expiration or self.expiration < datetime.utcnow().timestamp():
-            demisto.results(f"self.expiration = {self.expiration}. Re-authing")
-            self.auth()
-        try:
-            return method(self, *method_args, **method_kwargs)
-        except Exception as e:
-            if "Unauthorized" in str(e) or "Please login" in str(e):
-                self.auth()
-                return method(self, *method_args, **method_kwargs)
-            raise (e)
-
-    return _impl
-
-
 class Client(BaseClient):
-    """Client class to interact with the service API
+    """Client class to interact with the iboss gateway API.
 
-    This Client implements API calls, and does not contain any XSOAR logic.
-    Should only do requests and return data.
-    It inherits from BaseClient defined in CommonServer Python.
-    Most calls use _http_request() that handles proxy, SSL verification, etc.
-    For this  implementation, no special attributes defined
+    Every request carries the iboss API key in the Authorization header. The account's primary gateway is looked up
+    from the Account Settings ID on the first gateway request. The gateway validates the key, including the API
+    user's expiry and allowed IP ranges, and manages the session itself.
     """
 
-    def __init__(self, username, password, account_settings_id, proxy: bool, verify: bool):
-        super().__init__(base_url="cloud.iboss.com", proxy=proxy, verify=verify)
-        self.username = username
-        self.password = password
+    def __init__(self, api_key, account_settings_id, proxy: bool, verify: bool):
+        super().__init__(
+            base_url="",
+            proxy=proxy,
+            verify=verify,
+            headers={"Authorization": f"Token {api_key}", "User-Agent": IBOSS_API_USER_AGENT},
+        )
         self.account_settings_id = account_settings_id
-        self._init_cache_params()
+        self.gateway = None
 
-    def _init_cache_params(self):
-        context = get_integration_context()
+    def _http_request(self, *args, **kwargs):
+        if not kwargs.get("full_url") and not self._base_url:
+            self._resolve_primary_gateway()
+        return super()._http_request(*args, **kwargs)
 
-        self.primary_gateway = context.get("primary_gateway")
-        self.gateway_xsrf_token = context.get("gateway_xsrf_token")
-        self.expiration = int(context.get("expiration", -1))
-
-        if self.primary_gateway:
-            self._base_url = f"https://{self.primary_gateway}"
-        if self.gateway_xsrf_token:
-            self._headers = {"Cookie": self.gateway_xsrf_token}
-
-    def auth(self):
-        """Authenticate to the iboss API
-
-        This method performs the authentication steps with the iboss primary gateway.
-
-        First, it sends a request to the main cloud service to obtain an API token. Then, it fetches the primary
-        gateway for a givent AccountSettingsID. Finally, it obtains the XSRF token for the primary gateway. All values
-        are cached so that they can be utilized by subsequent calls to the API.
-        """
-        demisto.debug("Re-authenticating")
-
-        token = self._get_cloud_token()
-        xsrf_token, jsessionid, expiration = self._get_cloud_settings_tokens(token)
-        primary_gateway = self._get_primary_gateway(token, jsessionid, xsrf_token)
-        gateway_xsrf_token = self._get_swg_xsrf_token(primary_gateway, token)
-
-        context = get_integration_context()
-        context.update(
-            {
-                "cloud_token": token,
-                "xsrf_token": xsrf_token,
-                "jsessionid": jsessionid,
-                "primary_gateway": primary_gateway,
-                "gateway_xsrf_token": gateway_xsrf_token,
-                "expiration": str(int(parse(expiration).timestamp())),
-            }
-        )
-
-        self.cloud_token = context.get("cloud_token")
-        self.xsrf_token = context.get("xsrf_token")
-        self.primary_gateway = context.get("primary_gateway")
-        self.gateway_xsrf_token = context.get("gateway_xsrf_token")
-        self.expiration = int(context.get("expiration"))
-
-        self._base_url = f"https://{self.primary_gateway}"
-        self._headers = {"Cookie": self.gateway_xsrf_token}
-
-        set_integration_context(context)
-        return "ok"
-
-    def _get_cloud_token(self):
-        auth = (self.username, self.password)
-        params = {"ignoreAuthModule": "true"}
-        result = self._http_request(
-            full_url="https://accounts.iboss.com/ibossauth/web/tokens", method="get", timeout=60, auth=auth, params=params
-        )
-
-        token = result.get("token")
-
-        if not token:
-            raise ValueError("System returned `None` for cloud token auth")
-
-        return token
-
-    def _get_cloud_settings_tokens(self, auth_token):
-        headers = {"Authorization": f"Token {auth_token}"}
-        cookie_values = self._http_request(
-            full_url=CLOUD_ACCOUNT_SETTINGS_URL, method="get", headers=headers, resp_type="response"
-        ).headers.get("Set-Cookie")
-
-        xsrf_token = re.findall(r"(?<=XSRF-TOKEN=).*?(?=;)", cookie_values)[0]
-        jsessionid = re.findall(r"(?<=JSESSIONID=).*?(?=;)", cookie_values)[0]
-        expiration = re.findall(r"(?<=expires=).*?(?=;)", cookie_values)[0]
-
-        return xsrf_token, jsessionid, expiration
-
-    def _get_primary_gateway(self, token, jsessionid, xsrf_token):
-        headers = {
-            "Authorization": f"Token {token}",
-            "X-XSRF-TOKEN": "<cookie-list>",
-            "Cookie": f"JSESSIONID={jsessionid}; XSRF-TOKEN={xsrf_token}",
-        }
-
-        result = self._http_request(
-            full_url=CLOUD_CLUSTERS_URL + "?accountSettingsId=" + str(self.account_settings_id),
+    def _resolve_primary_gateway(self):
+        """Look up the admin hostname of the account's primary gateway."""
+        clusters = self._http_request(
             method="get",
+            full_url=CLOUD_CLUSTERS_URL,
+            params={"accountSettingsId": self.account_settings_id},
             timeout=60,
-            headers=headers,
         )
+        if not isinstance(clusters, list):
+            message = clusters.get("message") if isinstance(clusters, dict) else None
+            raise DemistoException(f"{ACCOUNT_ERROR_MESSAGE}\nDetails: {message or clusters}")
 
-        swg_cluster = next(filter(lambda x: x["productFamily"] == "swg", result))
-        primary_swg = next(filter(lambda x: x["primary"] == 1, swg_cluster["members"]))
-        primary_swg_dns = primary_swg["cloudNode"]["adminInterfaceDns"]
-        return primary_swg_dns
+        swg_cluster = next((c for c in clusters if c.get("productFamily") == "swg"), None) or {}
+        primary = next((m for m in swg_cluster.get("members") or [] if m.get("primary") == 1), None) or {}
+        gateway = (primary.get("cloudNode") or {}).get("adminInterfaceDns")
+        if not gateway:
+            raise DemistoException(f"No primary gateway was found for Account Settings ID {self.account_settings_id}.")
 
-    def _get_swg_xsrf_token(self, primary_swg_dns, auth_token):
-        url = f"https://{primary_swg_dns}/json/login"
-        data = {"userName": auth_token, "x": "", "ldapServer": ""}
-        result = self._http_request(method="post", full_url=url, json_data=data)
-        xsrf_token = f"XSRF-TOKEN={result['uid']}&{result['sessionId']}"
-        return xsrf_token
+        demisto.debug(f"Using primary gateway {gateway}")
+        self.gateway = gateway
+        self._base_url = f"https://{gateway}"
 
     def _list_error_handler(self, res):
         if res.status_code == 422:
@@ -346,7 +247,6 @@ class Client(BaseClient):
             # resp = {'message': 'URL not found in list.'}
         raise DemistoException(f"Bad request. Origin response from server: {res.text}")
 
-    @set_auth
     def get_block_list(self, current_policy_being_edited=0):
         result = self._http_request(
             method="get",
@@ -355,34 +255,29 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def add_entity_to_block_list(
         self,
         url,
         current_policy_being_edited=1,
-        allow_keyword=0,
         direction=2,
         end_port=0,
         apply_global=0,
         is_regex=0,
-        is_timed_url=0,
         note="",
         priority=0,
         start_port=0,
-        time_url_expires_in_minutes=0,
+        override_zero_trust=0,
     ):
         params = {
             "url": url,
-            "allow_keyword": allow_keyword,
             "direction": direction,
             "endPort": end_port,
             "global": apply_global,
             "isRegex": is_regex,
-            "isTimedUrl": is_timed_url,
             "note": note,
             "priority": priority,
             "startPort": start_port,
-            "timedUrlExpiresInMinutes": time_url_expires_in_minutes,
+            "overrideZeroTrust": override_zero_trust,
         }
 
         result = self._http_request(
@@ -395,7 +290,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_block_list(self, url, current_policy_being_edited=1, direction=2, end_port=0, start_port=0):
         params = {
             "url": url,
@@ -414,34 +308,41 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def add_entity_to_allow_list(
         self,
         url,
         current_policy_being_edited=1,
-        allow_keyword=0,
+        apply_keyword=0,
         direction=2,
         end_port=0,
         apply_global=0,
         is_regex=0,
-        is_timed_url=0,
         note="",
         priority=0,
         start_port=0,
-        time_url_expires_in_minutes=0,
+        time_url_expires_in_seconds=0,
+        do_malware_scan=1,
+        do_dlp_scan=1,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
     ):
         params = {
             "url": url,
-            "allow_keyword": allow_keyword,
+            "applyKeyword": apply_keyword,
             "direction": direction,
             "endPort": end_port,
             "global": apply_global,
             "isRegex": is_regex,
-            "isTimedUrl": is_timed_url,
             "note": note,
             "priority": priority,
             "startPort": start_port,
-            "timedUrlExpiresInMinutes": time_url_expires_in_minutes,
+            "timedUrl": time_url_expires_in_seconds,
+            "doMalwareScan": do_malware_scan,
+            "doDlpScan": do_dlp_scan,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
         }
 
         result = self._http_request(
@@ -454,7 +355,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_allow_list(self, url, current_policy_being_edited=1, direction=2, end_port=0, start_port=0):
         params = {
             "url": url,
@@ -473,7 +373,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def get_url_reputation(self, url):
         """
         Get the reputation of a domain, IP, or URL.
@@ -489,12 +388,10 @@ class Client(BaseClient):
         result = self._http_request(method="post", url_suffix="/json/controls/urlLookup", json_data=data)
         return result
 
-    @set_auth
     def get_policy_layers(self):
         result = self._http_request(method="get", url_suffix="/json/controls/policyLayers/all")
         return result
 
-    @set_auth
     def get_policy_layer_by_name(self, name):
         data = self.get_policy_layers()
         entries = data.get("entries", [])
@@ -505,7 +402,6 @@ class Client(BaseClient):
 
         return entry
 
-    @set_auth
     def add_entity_to_policy_layer_list(
         self,
         custom_category_id,
@@ -520,13 +416,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         json_data = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": 0,
-            "applyKeywordAndSafeSearch": 0,
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -536,6 +437,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
         }
 
         result = self._http_request(
@@ -547,7 +452,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def remove_entity_from_policy_layer_list(
         self,
         custom_category_id,
@@ -562,13 +466,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         params = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": 0,
-            "applyKeywordAndSafeSearch": 0,
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -578,6 +487,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
         }
 
         result = self._http_request(
@@ -589,7 +502,6 @@ class Client(BaseClient):
         )
         return result
 
-    @set_auth
     def get_policy_layer_list_entries(self, custom_category_id):
         params = {
             "customCategoryId": custom_category_id,
@@ -614,13 +526,18 @@ class Client(BaseClient):
         priority="",
         start_port=0,
         time_url_expires_in_seconds=0,
+        do_file_checks=1,
+        override_zero_trust=0,
+        ssl_bypass=0,
+        exception=0,
+        apply_keyword_and_safe_search=0,
     ):
         new_entity = {
             "customCategoryId": custom_category_id,
             "customCategoryNumber": custom_category_number,
             "url": url,
             "applyKeyword": "0",
-            "applyKeywordAndSafeSearch": "0",
+            "applyKeywordAndSafeSearch": apply_keyword_and_safe_search,
             "priority": priority,
             "direction": direction,
             "doDlpScan": do_dlp_scan,
@@ -630,6 +547,10 @@ class Client(BaseClient):
             "isRegex": is_regex,
             "timedUrl": time_url_expires_in_seconds,
             "note": note,
+            "doFileChecks": do_file_checks,
+            "overrideZeroTrust": override_zero_trust,
+            "sslBypass": ssl_bypass,
+            "exception": exception,
             "isUpdate": 1,
         }
 
@@ -656,7 +577,13 @@ class Client(BaseClient):
 
 def _iboss_entity_lookup(client, entity):
     response = client.get_url_reputation(entity)
-    response["categories"] = [URL_CATEGORIES_DICT[i] for i in range(0, 81) if response.get("categories", "")[i] == "1"]
+    category_names = response.get("categoryNames")
+    if isinstance(category_names, list):
+        # Gateways from 2025 on return the category names, including categories added after this table.
+        response["categories"] = category_names
+    else:
+        bits = response.get("categories") or ""
+        response["categories"] = [name for i, name in URL_CATEGORIES_DICT.items() if i < len(bits) and bits[i] == "1"]
     return response
 
 
@@ -668,11 +595,16 @@ def _iboss_find_matching_policy_layer_list_entry(entries, url, start_port, end_p
 
 
 def reputation_calculate_dbot_score(reputation_data) -> int:
+    # Engine fields are 1 (safe), 0 (detected), or -1 (unknown, disabled, or failed).
+    if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+        return Common.DBotScore.BAD
     if any(reputation_data.get(field, -1) == 1 for field in REPUTATION_SAFE_FIELDS):
         return Common.DBotScore.GOOD
     elif any(reputation_data.get(field, -1) == 0 for field in REPUTATION_MALICIOUS_FIELDS):
         return Common.DBotScore.BAD
     elif any(reputation_data.get(field, -1) == 0 for field in REPUTATION_SUSPICIOUS_FIELDS):
+        return Common.DBotScore.SUSPICIOUS
+    elif reputation_data.get("newlyRegisteredDomainEnabled") == 1 and reputation_data.get("newlyRegisteredDomain") == 1:
         return Common.DBotScore.SUSPICIOUS
     else:
         return Common.DBotScore.NONE
@@ -681,6 +613,9 @@ def reputation_calculate_dbot_score(reputation_data) -> int:
 def reputation_get_malicious_message(reputation_data, score) -> str:
     if score == Common.DBotScore.BAD:
         messages = [reputation_data.get(x).strip(".") for x in REPUTATION_MESSAGE_FIELDS if reputation_data.get(x)]
+        if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+            feed = reputation_data.get("externalThreatFeedFriendlyName") or "unnamed feed"
+            messages.append(f"Listed in external threat feed: {feed}")
         return "; ".join(messages)
     return ""
 
@@ -701,10 +636,15 @@ def reputation_calculate_engines(reputation_data: dict) -> tuple[int, int]:
     num_engines = 0
     num_positive_engines = 0
     for key, value in reputation_data.items():
-        if key != "isSafeUrl" and key.endswith("IsSafeUrl"):
+        # Skip -1 (unknown, disabled, or failed): that engine gave no verdict.
+        if key != "isSafeUrl" and key.endswith("IsSafeUrl") and value in (0, 1):
             num_engines += 1
             if value == 0:
                 num_positive_engines += 1
+    if reputation_data.get("externalThreatFeedsEnabled") == 1:
+        num_engines += 1
+        if reputation_data.get("externalThreatFeedsLookupSuccess") == 1:
+            num_positive_engines += 1
     return num_engines, num_positive_engines
 
 
@@ -720,6 +660,10 @@ def reputation_get_headers(reputation_data: dict) -> list[str]:
         headers.extend(REPUTATION_HEADERS_GOOGLE_SAFE_BROWSING)
     if reputation_data.get("realtimeCloudLookupEnabled", -1) == 1:
         headers.extend(REPUTATION_HEADERS_REALTIME_CLOUD)
+    if reputation_data.get("newlyRegisteredDomainEnabled", -1) == 1:
+        headers.append("newlyRegisteredDomain")
+    if reputation_data.get("externalThreatFeedsEnabled", -1) == 1:
+        headers.extend(["externalThreatFeedsLookupSuccess", "externalThreatFeedFriendlyName"])
 
     return headers
 
@@ -733,6 +677,16 @@ def _get_validate_argument(name, args, default=None, validator=None, message="in
         raise ValueError(f"{name} ({value}) - {message}")
 
     return value
+
+
+def _get_flag_argument(name, args, default):
+    """Read a 0/1 argument, using the default when it is not given."""
+    value = args.get(name)
+    if value is None or value == "":
+        value = default
+    return _get_validate_argument(
+        name, {name: value}, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
+    )
 
 
 class ZeroOneEnum(enum.Enum):
@@ -769,12 +723,14 @@ def test_module(client: Client) -> str:
     """
 
     try:
-        return client.auth()
+        client.get_policy_layers()
+        return "ok"
     except Exception as e:
-        if any(x in str(e) for x in ["401", "Forbidden", "Authorization"]):
-            return "Authorization Error: make sure username and password are correctly set"
-        else:
-            raise (e)
+        if ACCOUNT_ERROR_MESSAGE in str(e) or "access.denied" in str(e):
+            return f"{ACCOUNT_ERROR_MESSAGE}\nDetails: {e}"
+        if any(x in str(e) for x in ["401", "403", "Forbidden", "Unauthorized", "Please login", "Access denied"]):
+            return f"{AUTH_ERROR_MESSAGE}\nDetails: {e}"
+        raise
 
 
 @metadata_collector.command(
@@ -1607,7 +1563,6 @@ def url_lookup(client: Client, args: dict[str, Any]) -> List[CommandResults]:
             name="entity", description="Domains, IPs, and/or URLs to add to the block list.", required=True, is_array=True
         ),
         InputArgument(name="current_policy_being_edited", description="The group/policy number to update.", default="1"),
-        InputArgument(name="allow_keyword", description="Whether to enforce blocked keywords.", options=["0", "1"], default="0"),
         InputArgument(name="direction", description="Which direction(s) to match.", options=["0", "1", "2"], default="2"),
         InputArgument(name="start_port", description="Which start port(s) to match; 0 indicates all ports.", default="0"),
         InputArgument(name="end_port", description="Which end port(s) to match; 0 indicates all ports.", default="0"),
@@ -1621,8 +1576,9 @@ def url_lookup(client: Client, args: dict[str, Any]) -> List[CommandResults]:
             default="0",
         ),
         InputArgument(
-            name="time_url_expires_in_minutes",
-            description="The expiration time in minutes for the entry (0 indicates an entry that does not expire).",
+            name="override_zero_trust",
+            description="Whether the entry overrides zero trust policy.",
+            options=["0", "1"],
             default="0",
         ),
         InputArgument(name="note", description="Note added to the entry.", required=False),
@@ -1664,9 +1620,6 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
         message="value must be >= 0",
         return_type=int,
     )
-    allow_keyword = _get_validate_argument(
-        "allow_keyword", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
-    )
     direction = _get_validate_argument(
         "direction", args, validator=lambda x: x in [0, 1, 2], message="value must be 0, 1, or 2", return_type=int
     )
@@ -1685,16 +1638,7 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
     start_port = _get_validate_argument(
         "start_port", args, validator=lambda x: (x or x == 0) and x >= 0, message="value must be >= 0", return_type=int
     )
-    time_url_expires_in_minutes = _get_validate_argument(
-        "time_url_expires_in_minutes",
-        args,
-        validator=lambda x: (x or x == 0) and x >= 0,
-        message="value must be >= 0",
-        return_type=int,
-    )
-    is_timed_url = 0
-    if time_url_expires_in_minutes > 0:
-        is_timed_url = 1
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
 
     note = _get_validate_argument("note", args)
 
@@ -1704,16 +1648,14 @@ def add_entity_to_block_list_command(client: Client, args: dict[str, Any]) -> li
         result = client.add_entity_to_block_list(
             url=entry,
             current_policy_being_edited=current_policy_being_edited,
-            allow_keyword=allow_keyword,
             direction=direction,
             end_port=end_port,
             apply_global=apply_global,
             is_regex=is_regex,
-            is_timed_url=is_timed_url,
             note=note,
             priority=priority,
             start_port=start_port,
-            time_url_expires_in_minutes=time_url_expires_in_minutes,
+            override_zero_trust=override_zero_trust,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -1811,7 +1753,12 @@ def remove_entity_from_block_list_command(client: Client, args: dict[str, Any]) 
             name="entity", description="Domains, IPs, and/or URLs to add to an allow list.", required=True, is_array=True
         ),
         InputArgument(name="current_policy_being_edited", description="The group/policy number to update.", default="1"),
-        InputArgument(name="allow_keyword", description="Whether to enforce blocked keywords.", options=["0", "1"], default="0"),
+        InputArgument(
+            name="allow_keyword",
+            description="Whether to apply keyword filtering to the allowed entry.",
+            options=["0", "1"],
+            default="0",
+        ),
         InputArgument(name="direction", description="Which direction(s) to match.", options=["0", "1", "2"], default="2"),
         InputArgument(name="start_port", description="Which start port(s) to match; 0 indicates all ports.", default="0"),
         InputArgument(name="end_port", description="Which end port(s) to match; 0 indicates all ports.", default="0"),
@@ -1828,6 +1775,27 @@ def remove_entity_from_block_list_command(client: Client, args: dict[str, Any]) 
             name="time_url_expires_in_minutes",
             description="The expiration time in minutes for the entry (0 indicates an entry that does not expire).",
             default="0",
+        ),
+        InputArgument(
+            name="do_malware_scan", description="Whether to scan allowed traffic for malware.", options=["0", "1"], default="1"
+        ),
+        InputArgument(
+            name="do_dlp_scan",
+            description="Whether to apply data loss prevention (DLP) scanning to allowed traffic.",
+            options=["0", "1"],
+            default="1",
+        ),
+        InputArgument(
+            name="do_file_checks", description="Whether to apply file checks to allowed traffic.", options=["0", "1"], default="1"
+        ),
+        InputArgument(
+            name="override_zero_trust",
+            description="Whether the entry overrides zero trust policy.",
+            options=["0", "1"],
+            default="0",
+        ),
+        InputArgument(
+            name="ssl_bypass", description="Whether to bypass SSL decryption for the entry.", options=["0", "1"], default="0"
         ),
         InputArgument(name="note", description="Note added to the entry.", required=False),
     ],
@@ -1868,9 +1836,7 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
         message="value must be >= 0",
         return_type=int,
     )
-    allow_keyword = _get_validate_argument(
-        "allow_keyword", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
-    )
+    apply_keyword = _get_flag_argument("allow_keyword", args, 0)
     direction = _get_validate_argument(
         "direction", args, validator=lambda x: x in [0, 1, 2], message="value must be 0, 1, or 2", return_type=int
     )
@@ -1893,13 +1859,16 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
     time_url_expires_in_minutes = _get_validate_argument(
         "time_url_expires_in_minutes",
         args,
+        default="0",
         validator=lambda x: (x or x == 0) and x >= 0,
         message="value must be >= 0",
         return_type=int,
     )
-    is_timed_url = 0
-    if time_url_expires_in_minutes > 0:
-        is_timed_url = 1
+    do_malware_scan = _get_flag_argument("do_malware_scan", args, 1)
+    do_dlp_scan = _get_flag_argument("do_dlp_scan", args, 1)
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
 
     command_results = []
 
@@ -1907,16 +1876,20 @@ def add_entity_to_allow_list_command(client: Client, args: dict[str, Any]) -> li
         result = client.add_entity_to_allow_list(
             url=entry,
             current_policy_being_edited=current_policy_being_edited,
-            allow_keyword=allow_keyword,
+            apply_keyword=apply_keyword,
             direction=direction,
             end_port=end_port,
             apply_global=apply_global,
             is_regex=is_regex,
-            is_timed_url=is_timed_url,
             note=note,
             priority=priority,
             start_port=start_port,
-            time_url_expires_in_minutes=time_url_expires_in_minutes,
+            time_url_expires_in_seconds=time_url_expires_in_minutes * 60,
+            do_malware_scan=do_malware_scan,
+            do_dlp_scan=do_dlp_scan,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -2056,6 +2029,12 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
         "is_regex", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
     )
 
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
+    exception = _get_flag_argument("exception", args, 0)
+    apply_keyword_and_safe_search = _get_flag_argument("apply_keyword_and_safe_search", args, 0)
+
     policy_layer = client.get_policy_layer_by_name(policy_layer_name)
     custom_category_id = policy_layer.get("customCategoryId", None)
     custom_category_number = policy_layer.get("customCategoryNumber", None)
@@ -2075,6 +2054,11 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
             priority=priority,
             time_url_expires_in_seconds=time_url_expires_in_seconds,
             is_regex=is_regex,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
+            exception=exception,
+            apply_keyword_and_safe_search=apply_keyword_and_safe_search,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -2110,6 +2094,11 @@ def add_entity_to_policy_layer_list_command(client: Client, args: dict[str, Any]
                 priority=priority,
                 time_url_expires_in_seconds=time_url_expires_in_seconds,
                 is_regex=is_regex,
+                do_file_checks=do_file_checks,
+                override_zero_trust=override_zero_trust,
+                ssl_bypass=ssl_bypass,
+                exception=exception,
+                apply_keyword_and_safe_search=apply_keyword_and_safe_search,
             )
 
             if "Successfully" in result["message"]:
@@ -2170,6 +2159,12 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
         "is_regex", args, validator=lambda x: x in [0, 1], message="value must be 0 or 1", return_type=int
     )
 
+    do_file_checks = _get_flag_argument("do_file_checks", args, 1)
+    override_zero_trust = _get_flag_argument("override_zero_trust", args, 0)
+    ssl_bypass = _get_flag_argument("ssl_bypass", args, 0)
+    exception = _get_flag_argument("exception", args, 0)
+    apply_keyword_and_safe_search = _get_flag_argument("apply_keyword_and_safe_search", args, 0)
+
     policy_layer = client.get_policy_layer_by_name(policy_layer_name)
     custom_category_id = policy_layer.get("customCategoryId", None)
     custom_category_number = policy_layer.get("customCategoryNumber", None)
@@ -2189,6 +2184,11 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
             priority=priority,
             time_url_expires_in_seconds=time_url_expires_in_seconds,
             is_regex=is_regex,
+            do_file_checks=do_file_checks,
+            override_zero_trust=override_zero_trust,
+            ssl_bypass=ssl_bypass,
+            exception=exception,
+            apply_keyword_and_safe_search=apply_keyword_and_safe_search,
         )
 
         # Update with friendlier message when user attempts to remove entry that is not present on list
@@ -2203,7 +2203,7 @@ def remove_entity_from_policy_layer_list_command(client: Client, args: dict[str,
 
     return CommandResults(
         readable_output=tableToMarkdown("Results", results, headers=["entity", "message"]),  # result["message"],
-        outputs_prefix="iboss.AddEntityToPolicyLayerList",
+        outputs_prefix="iboss.RemoveEntityFromPolicyLayerList",
         outputs_key_field="message",
         outputs=results,
     )
@@ -2221,18 +2221,20 @@ def main() -> None:
     params = demisto.params()
     command = demisto.command()
 
-    username = params.get("auth", {}).get("identifier")
-    password = params.get("auth", {}).get("password")
-    account_settings_id = params.get("account_settings_id")
+    api_key = (params.get("api_key") or {}).get("password")
+    account_settings_id = str(params.get("account_settings_id") or "").strip()
 
     verify_certificate = not params.get("insecure", False)
     proxy = params.get("proxy", False)
 
     demisto.debug(f"Command being called is {command}")
     try:
-        client = Client(
-            username=username, password=password, account_settings_id=account_settings_id, verify=verify_certificate, proxy=proxy
-        )
+        if not api_key:
+            raise ValueError("API Key is required.")
+        if not account_settings_id.isdigit():
+            raise ValueError("Account Settings ID must be a number.")
+
+        client = Client(api_key=api_key, account_settings_id=account_settings_id, verify=verify_certificate, proxy=proxy)
 
         if command == "test-module":
             return_results(test_module(client))
