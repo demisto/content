@@ -388,7 +388,7 @@
 					},
 					{
 						"displayType": "CARD",
-						"h": 5,
+						"h": 6,
 						"hideName": false,
 						"i": "js3vpk9qph-fab95442-5b26-47f3-970d-4b89dbfd88b8",
 						"items": [
@@ -469,6 +469,24 @@
 								"index": 7,
 								"sectionItemType": "field",
 								"startCol": 0
+							},
+							{
+								"endCol": 2,
+								"fieldId": "vegaresolvedat",
+								"height": 53,
+								"id": "vega-incident-resolved-at-field",
+								"index": 8,
+								"sectionItemType": "field",
+								"startCol": 0
+							},
+							{
+								"endCol": 2,
+								"fieldId": "vegaverdictagreement",
+								"height": 53,
+								"id": "vega-incident-verdict-agreement-field",
+								"index": 9,
+								"sectionItemType": "field",
+								"startCol": 0
 							}
 						],
 						"maxW": 3,
@@ -500,7 +518,7 @@
 							{
 								"dropEffect": "move",
 								"endCol": 2,
-								"fieldId": "vegaobservables",
+								"fieldId": "vegatypedobservables",
 								"height": 106,
 								"id": "4856c4ca-8a04-4436-bb3b-42911de5dc6b",
 								"index": 1,
@@ -831,7 +849,7 @@
                         "isVisible": true
                     },
                     {
-                        "fieldId": "vegaobservables",
+                        "fieldId": "vegatypedobservables",
                         "isVisible": true
                     },
                     {
@@ -1029,7 +1047,7 @@
                         "isVisible": true
                     },
                     {
-                        "fieldId": "vegaobservables",
+                        "fieldId": "vegatypedobservables",
                         "isVisible": true
                     },
                     {
