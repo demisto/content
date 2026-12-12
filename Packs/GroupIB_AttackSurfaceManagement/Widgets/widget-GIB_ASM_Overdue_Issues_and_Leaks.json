@@ -1,0 +1,43 @@
+{
+    "id": "gib-asm-overdue-issues-and-leaks",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Overdue Issues and Leaks",
+    "dataType": "incidents",
+    "widgetType": "number",
+    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed and dueDate:\u003cnow",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "by": "",
+            "byFrom": "",
+            "byTo": "",
+            "field": "",
+            "fromValue": null,
+            "toValue": null
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed and dueDate:\u003cnow",
+        "colors": {
+            "isEnabled": true,
+            "type": "above",
+            "items": {
+                "#1DB846": {
+                    "value": 0
+                },
+                "#D13C3C": {
+                    "value": 1
+                }
+            }
+        },
+        "sort": [],
+        "timeFrame": "hours"
+    },
+    "size": 1,
+    "description": "Open Group-IB ASM issue and leak incidents past their due date, which the SLA of the incident type sets when the incident is created: three days for an issue, two days for a leak. The date range of the GIB ASM Overview dashboard does not apply. Green at zero, red from one."
+}

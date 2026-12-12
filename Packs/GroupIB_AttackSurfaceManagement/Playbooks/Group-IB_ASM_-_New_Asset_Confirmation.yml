@@ -1,0 +1,1084 @@
+description: |-
+  Confirmation playbook for newly attributed Group-IB Attack Surface Management assets.
+
+  Asks the surface owner whether the asset belongs to the organization and writes
+  that decision back to Group-IB ASM so future scans use the
+  corrected scope.
+
+  It asks only while the incident's GIB ASM Status is `new`, and checks it again after the reply,
+  before it writes. An asset the incident shows as confirmed or excluded gets a manual task
+  instead, so the playbook writes nothing over that decision and brings no such excluded asset
+  back into the license count. The status is the one the fetch last wrote, which can be behind
+  ASM; check the asset in the ASM portal before running the playbook by hand or answering a
+  question that has waited.
+
+  A look-alike domain (`typosq`) is someone else's registration, so its branch writes
+  nothing to Group-IB ASM: it asks the surface owner whether the domain is malicious,
+  closes the incident, and keeps the domain for monitoring unless it is confirmed
+  malicious. When the instance creates look-alike domain indicators, GIBASMCreateIndicators
+  creates the domain's indicator, tagged Group-IB ASM look-alike domain, and the branch marks
+  it Malicious on a confirmation.
+
+  The incident is closed only once ASM has taken the status. Where ASM refuses the status
+  change of a domain or an IP address with "You don't have an access to this asset", the
+  UseCompanyLists input, `false` by default, can write the decision through the company's
+  confirmed or excluded list instead; an asset that still has not taken the status stays open
+  with a manual task.
+
+  A reply outside the options of either question closes nothing and writes nothing: the
+  incident stays open with a manual task for the analyst.
+
+  The Group-IB ASM - Incident Postprocessing playbook runs it on a new `GIB ASM Asset`
+  incident when its RunTriagePlaybook input is `true`; an analyst can also run it on the
+  incident.
+id: Group-IB ASM - New Asset Confirmation
+name: Group-IB ASM - New Asset Confirmation
+version: -1
+fromversion: 6.10.0
+inputs:
+- key: SurfaceOwner
+  value:
+    simple: ""
+  required: false
+  description: Cortex user who decides whether a newly discovered asset is in scope, and whether a look-alike domain is malicious, named as the recipient of both questions. The ask tasks set no Ask-by method, so a question waits in the incident's work plan; to have it sent, add a method such as email on the tasks and set this input to the recipient's email address.
+  playbookInputQuery:
+- key: UseCompanyLists
+  value:
+    simple: "false"
+  required: false
+  description: With `true`, a decision ASM does not take as a status change, answering "You don't have an access to this asset", is written through the company's lists instead when the asset is a domain or an IP address that ASM lists under the asset's ID. A confirmed asset's value is added to the company's confirmed domains or IPs, a rejected one's to the excluded ones; ASM sets the status of the listed value's asset, and the value stays on the list. A value on the confirmed list can also become a starting point of ASM's discovery, so the subdomains and addresses found from it can join the company and count toward the license. With `false`, the default, the status change goes alone; an asset ASM refuses keeps its status, and its incident stays open with a manual task.
+  playbookInputQuery:
+outputs:
+- contextPath: GIBASM.AssetStatusChange.status
+  description: Status sent to Group-IB ASM (`confirmed` or `false`).
+  type: string
+- contextPath: GIBASM.AssetStatusChange.outcome
+  description: '`written` when ASM took the status; `refused` or `failed` otherwise, and the incident then stays open.'
+  type: string
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 7c1a5d22-0001-4b20-8e02-000000000000
+    type: start
+    task:
+      id: 7c1a5d22-0001-4b20-8e02-000000000000
+      version: -1
+      name: ""
+      iscommand: false
+      brand: ""
+      description: ''
+    nexttasks:
+      '#none#':
+      - "1"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+  "1":
+    id: "1"
+    taskid: 7c1a5d22-0002-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0002-4b20-8e02-000000000000
+      version: -1
+      name: Which asset type was discovered?
+      description: Sends a look-alike domain (`typosq`), a domain someone else registered that resembles the organization's own, to its own branch. Every other asset type goes on to the status check before the ownership decision.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: typosq
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmassettype
+            iscontext: true
+          right:
+            value:
+              simple: typosq
+    nexttasks:
+      '#default#':
+      - "21"
+      typosq:
+      - "18"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+  "4":
+    id: "4"
+    taskid: 7c1a5d22-0005-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0005-4b20-8e02-000000000000
+      version: -1
+      name: Does this asset belong to the organization?
+      description: The surface owner confirms or rejects the attribution. The attribution graph on the incident layout shows the path Group-IB followed from a root indicator to this asset.
+      type: condition
+      iscommand: false
+      brand: ""
+    message:
+      to:
+        complex:
+          root: inputs.SurfaceOwner
+      subject:
+        simple: Group-IB ASM discovered a new asset
+      body:
+        complex:
+          root: incident
+          accessor: gibasmasset
+          transformers:
+          - operator: concat
+            args:
+              prefix:
+                value:
+                  simple: 'Group-IB ASM attributed a new external asset to the organization: '
+              suffix:
+                value:
+                  simple: '. Confirm it is in scope, or reject it so ASM stops scanning it.'
+      methods: []
+      format: ""
+      bcc:
+      cc:
+      timings:
+        retriescount: 2
+        retriesinterval: 1440
+        completeafterreplies: 1
+      replyOptions:
+      - Confirm
+      - Reject
+    nexttasks:
+      '#default#':
+      - "19"
+      Confirm:
+      - "23"
+      Reject:
+      - "24"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 545
+        }
+      }
+  "5":
+    id: "5"
+    taskid: 7c1a5d22-0006-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0006-4b20-8e02-000000000000
+      version: -1
+      name: Confirm the asset in ASM
+      description: Marks the asset as confirmed so Group-IB ASM keeps scanning it. It passes acknowledge_license_impact=true, which the command requires for `confirmed`, a status that can bring an asset into the license count; the analyst answered that the asset belongs to the organization, and a confirmed asset of the organization's own is the license use the operator intends. Where ASM refuses the status change of a domain or an IP address with "You don't have an access to this asset", the UseCompanyLists input decides whether the decision goes through the company's confirmed list instead.
+      script: '|||gibasm-change-asset-status'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      asset_ids:
+        complex:
+          root: incident
+          accessor: gibasmid
+      status:
+        simple: confirmed
+      acknowledge_license_impact:
+        simple: "true"
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+      use_company_lists:
+        complex:
+          root: inputs.UseCompanyLists
+      company_id:
+        complex:
+          root: incident
+          accessor: gibasmcompanyid
+      asset:
+        complex:
+          root: incident
+          accessor: gibasmasset
+      asset_type:
+        complex:
+          root: incident
+          accessor: gibasmassettype
+    nexttasks:
+      '#none#':
+      - "26"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 895
+        }
+      }
+  "6":
+    id: "6"
+    taskid: 7c1a5d22-0007-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0007-4b20-8e02-000000000000
+      version: -1
+      name: Reject the asset in ASM
+      description: Marks the asset as not belonging to the organization, which takes it out of the scanned surface. Where ASM refuses the status change of a domain or an IP address with "You don't have an access to this asset", the UseCompanyLists input decides whether the decision goes through the company's excluded list instead.
+      script: '|||gibasm-change-asset-status'
+      type: regular
+      iscommand: true
+      brand: ""
+    scriptarguments:
+      asset_ids:
+        complex:
+          root: incident
+          accessor: gibasmid
+      status:
+        simple: "false"
+      using:
+        complex:
+          root: incident
+          accessor: sourceInstance
+      use_company_lists:
+        complex:
+          root: inputs.UseCompanyLists
+      company_id:
+        complex:
+          root: incident
+          accessor: gibasmcompanyid
+      asset:
+        complex:
+          root: incident
+          accessor: gibasmasset
+      asset_type:
+        complex:
+          root: incident
+          accessor: gibasmassettype
+    nexttasks:
+      '#none#':
+      - "27"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 895
+        }
+      }
+  "7":
+    id: "7"
+    taskid: 7c1a5d22-0008-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0008-4b20-8e02-000000000000
+      version: -1
+      name: Close the confirmation incident
+      description: Closes the incident as Resolved after Group-IB ASM took the `confirmed` status.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Resolved
+      closeNotes:
+        simple: The surface owner confirmed the asset; Group-IB ASM took the `confirmed` status.
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1245
+        }
+      }
+  "8":
+    id: "8"
+    taskid: 7c1a5d22-0009-4b20-8e02-000000000000
+    type: title
+    task:
+      id: 7c1a5d22-0009-4b20-8e02-000000000000
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ''
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 1595
+        }
+      }
+  "9":
+    id: "9"
+    taskid: 7c1a5d22-0010-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0010-4b20-8e02-000000000000
+      version: -1
+      name: Close the incident as a false positive
+      description: Closes the incident after Group-IB ASM took the `false` status. The asset is not the organization's, so the close reason is False Positive, the reason the pack gives an asset in status `false`.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: False Positive
+      closeNotes:
+        simple: The surface owner rejected the asset as not the organization's; Group-IB ASM took the `false` status.
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 1245
+        }
+      }
+  "12":
+    id: "12"
+    taskid: 7c1a5d22-0013-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0013-4b20-8e02-000000000000
+      version: -1
+      name: Is this look-alike domain malicious?
+      description: The surface owner decides whether the look-alike domain is malicious from its triage signals in the Look-alike Domain section of the incident layout - the HTTP status the domain answers with, where it redirects, its mail exchanger and the threats ASM reports. Unless it is confirmed malicious, the domain is kept for monitoring. The question names the domain defanged, with `[.]` for each dot, so a mail or chat message that carries it holds no live link; the incident fields keep the domain as ASM serves it.
+      type: condition
+      iscommand: false
+      brand: ""
+    message:
+      to:
+        complex:
+          root: inputs.SurfaceOwner
+      subject:
+        simple: Group-IB ASM found a look-alike domain
+      body:
+        complex:
+          root: incident
+          accessor: gibasmasset
+          transformers:
+          - operator: replace
+            args:
+              limit: {}
+              replaceWith:
+                value:
+                  simple: '[.]'
+              toReplace:
+                value:
+                  simple: .
+          - operator: concat
+            args:
+              prefix:
+                value:
+                  simple: 'Group-IB ASM found a registered domain that resembles the organization''s own: '
+              suffix:
+                value:
+                  simple: ' (incident '
+          - operator: concat
+            args:
+              suffix:
+                value:
+                  simple: incident.id
+                iscontext: true
+          - operator: concat
+            args:
+              suffix:
+                value:
+                  simple: '). Review its triage signals on the incident and answer whether the domain is malicious. Unless it is confirmed malicious, it is kept for monitoring.'
+      methods: []
+      format: ""
+      bcc:
+      cc:
+      timings:
+        retriescount: 2
+        retriesinterval: 1440
+        completeafterreplies: 1
+      replyOptions:
+      - Malicious
+      - Not malicious
+    nexttasks:
+      '#default#':
+      - "20"
+      Malicious:
+      - "13"
+      Not malicious:
+      - "16"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 1650,
+          "y": 545
+        }
+      }
+  "13":
+    id: "13"
+    taskid: 7c1a5d22-0014-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0014-4b20-8e02-000000000000
+      version: -1
+      name: Is there an indicator to mark?
+      description: Takes the yes branch when GIBASMCreateIndicators created the Domain indicator of the look-alike domain, the indicator the confirmation marks.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: GIBASM.Indicator
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.Indicator.type
+                      iscontext: true
+                    right:
+                      value:
+                        simple: Domain
+                - - operator: isTrue
+                    left:
+                      value:
+                        simple: GIBASM.Indicator.created
+                      iscontext: true
+                accessor: value
+            iscontext: true
+    nexttasks:
+      '#default#':
+      - "17"
+      "yes":
+      - "14"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 1650,
+          "y": 720
+        }
+      }
+  "14":
+    id: "14"
+    taskid: 7c1a5d22-0015-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0015-4b20-8e02-000000000000
+      version: -1
+      name: Mark the look-alike domain indicator Malicious
+      description: Sets the verdict of the look-alike domain's indicator to Malicious, as the surface owner confirmed.
+      script: Builtin|||setIndicator
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      value:
+        complex:
+          root: GIBASM.Indicator
+          filters:
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: GIBASM.Indicator.type
+                iscontext: true
+              right:
+                value:
+                  simple: Domain
+          - - operator: isTrue
+              left:
+                value:
+                  simple: GIBASM.Indicator.created
+                iscontext: true
+          accessor: value
+      verdict:
+        simple: Malicious
+    nexttasks:
+      '#error#':
+      - "29"
+      '#none#':
+      - "15"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 1650,
+          "y": 895
+        }
+      }
+  "15":
+    id: "15"
+    taskid: 7c1a5d22-0016-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0016-4b20-8e02-000000000000
+      version: -1
+      name: 'Close the incident: domain confirmed malicious'
+      description: Closes the incident as Resolved once the look-alike domain's indicator has the Malicious verdict.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Resolved
+      closeNotes:
+        simple: The look-alike domain was confirmed malicious; the playbook set its indicator's verdict to Malicious.
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 1650,
+          "y": 1245
+        }
+      }
+  "16":
+    id: "16"
+    taskid: 7c1a5d22-0017-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0017-4b20-8e02-000000000000
+      version: -1
+      name: Close the incident and keep the domain for monitoring
+      description: Closes the incident as Resolved when the surface owner answers that the look-alike domain is not malicious. The playbook sets no verdict on the domain's indicator.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Resolved
+      closeNotes:
+        simple: The look-alike domain was not confirmed malicious; it is kept for monitoring.
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 2050,
+          "y": 720
+        }
+      }
+  "17":
+    id: "17"
+    taskid: 7c1a5d22-0018-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0018-4b20-8e02-000000000000
+      version: -1
+      name: 'Close the incident: domain confirmed malicious, no indicator'
+      description: Closes the incident as Resolved after the surface owner confirmed the look-alike domain malicious when no indicator of the domain was created to mark.
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    scriptarguments:
+      closeReason:
+        simple: Resolved
+      closeNotes:
+        simple: The look-alike domain was confirmed malicious. No indicator was created for it, so no verdict was set; the integration instance creates one when its Create indicators setting includes Look-alike domain.
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 2050,
+          "y": 895
+        }
+      }
+  "18":
+    id: "18"
+    taskid: 7c1a5d22-0019-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0019-4b20-8e02-000000000000
+      version: -1
+      name: Create the look-alike domain indicator
+      description: Creates the indicators the integration instance wrote on the incident, the look-alike domain among them as a Domain indicator linked to the incident and tagged Group-IB ASM look-alike domain, when the instance's Create indicators includes Look-alike domain. The tasks that follow read the result.
+      scriptName: GIBASMCreateIndicators
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "12"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 1650,
+          "y": 370
+        }
+      }
+  "19":
+    id: "19"
+    taskid: 7c1a5d22-0020-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0020-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the asset: the reply was neither Confirm nor Reject'
+      description: The ownership question got a reply other than Confirm or Reject, so nothing was sent to Group-IB ASM and the incident stays open. Write the decision with gibasm-change-asset-status (`confirmed` with `acknowledge_license_impact=true`, or `false`), close the incident as Resolved or False Positive to match, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 720
+        }
+      }
+  "20":
+    id: "20"
+    taskid: 7c1a5d22-0021-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0021-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the look-alike domain: the reply was neither Malicious nor Not malicious'
+      description: The look-alike question got a reply other than Malicious or Not malicious, so the playbook set no verdict, nothing was sent to Group-IB ASM and the incident stays open. Set the verdict of the domain's indicator if the domain is malicious, close the incident as Resolved, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 2450,
+          "y": 720
+        }
+      }
+  "21":
+    id: "21"
+    taskid: 7c1a5d22-0022-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0022-4b20-8e02-000000000000
+      version: -1
+      name: Is the asset still new in ASM?
+      description: Takes the yes branch when the incident's GIB ASM Status is `new`, in any letter case. An asset that ASM lists as confirmed or excluded was decided in ASM, and the playbook writes no status over it. The status is the one the fetch last wrote, which can be behind ASM on an incident that is not new (see the playbook description).
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmstatus
+            iscontext: true
+          right:
+            value:
+              simple: new
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "22"
+      "yes":
+      - "4"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 370
+        }
+      }
+  "22":
+    id: "22"
+    taskid: 7c1a5d22-0023-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0023-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the asset: ASM no longer lists it as new'
+      description: The incident's GIB ASM Status is not `new`, so the asset was already confirmed or excluded in Group-IB ASM; the playbook asked nothing and sent nothing to Group-IB ASM, and the incident stays open. Check the asset in the ASM portal. To change its status, run gibasm-change-asset-status (`confirmed` or `new` with `acknowledge_license_impact=true`, or `false`). Close the incident as Resolved or False Positive to match, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 1250,
+          "y": 545
+        }
+      }
+  "23":
+    id: "23"
+    taskid: 7c1a5d22-0024-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0024-4b20-8e02-000000000000
+      version: -1
+      name: Is the asset still new before confirming it?
+      description: Takes the yes branch when the incident's GIB ASM Status is still `new`, in any letter case. A status set in ASM while the question waited, which a fetch has brought into the incident, stops the write, so the playbook writes nothing over a decision made in ASM.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmstatus
+            iscontext: true
+          right:
+            value:
+              simple: new
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "25"
+      "yes":
+      - "5"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 720
+        }
+      }
+  "24":
+    id: "24"
+    taskid: 7c1a5d22-0025-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0025-4b20-8e02-000000000000
+      version: -1
+      name: Is the asset still new before rejecting it?
+      description: Takes the yes branch when the incident's GIB ASM Status is still `new`, in any letter case. A status set in ASM while the question waited, which a fetch has brought into the incident, stops the write, so the playbook writes nothing over a decision made in ASM.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: incident
+                accessor: gibasmstatus
+            iscontext: true
+          right:
+            value:
+              simple: new
+          ignorecase: true
+    nexttasks:
+      '#default#':
+      - "25"
+      "yes":
+      - "6"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 720
+        }
+      }
+  "25":
+    id: "25"
+    taskid: 7c1a5d22-0026-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0026-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the asset: its status changed in ASM before the reply'
+      description: The incident's GIB ASM Status was `new` when the question was asked and is not `new` after the reply, so a status set in Group-IB ASM reached the incident while the question waited. The playbook sent nothing to Group-IB ASM, and the incident stays open. Check the asset in the ASM portal. To change its status, run gibasm-change-asset-status (`confirmed` or `new` with `acknowledge_license_impact=true`, or `false`). Close the incident as Resolved or False Positive to match, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1245
+        }
+      }
+  "26":
+    id: "26"
+    taskid: 7c1a5d22-0027-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0027-4b20-8e02-000000000000
+      version: -1
+      name: Did ASM take the confirmed status?
+      description: Takes the yes branch when the row gibasm-change-asset-status left in GIBASM.AssetStatusChange for this record and the status the playbook sent has the outcome `written`. Any other outcome, or no such row, means Group-IB ASM is not known to have taken the status, and the incident is not closed as decided.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: GIBASM.AssetStatusChange
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.AssetStatusChange.id
+                      iscontext: true
+                    right:
+                      value:
+                        simple: incident.gibasmid
+                      iscontext: true
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.AssetStatusChange.status
+                      iscontext: true
+                    right:
+                      value:
+                        simple: confirmed
+                    ignorecase: true
+                accessor: outcome
+            iscontext: true
+          right:
+            value:
+              simple: written
+    nexttasks:
+      '#default#':
+      - "28"
+      "yes":
+      - "7"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1070
+        }
+      }
+  "27":
+    id: "27"
+    taskid: 7c1a5d22-0028-4b20-8e02-000000000000
+    type: condition
+    task:
+      id: 7c1a5d22-0028-4b20-8e02-000000000000
+      version: -1
+      name: Did ASM take the false status?
+      description: Takes the yes branch when the row gibasm-change-asset-status left in GIBASM.AssetStatusChange for this record and the status the playbook sent has the outcome `written`. Any other outcome, or no such row, means Group-IB ASM is not known to have taken the status, and the incident is not closed as decided.
+      type: condition
+      iscommand: false
+      brand: ""
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: GIBASM.AssetStatusChange
+                filters:
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.AssetStatusChange.id
+                      iscontext: true
+                    right:
+                      value:
+                        simple: incident.gibasmid
+                      iscontext: true
+                - - operator: isEqualString
+                    left:
+                      value:
+                        simple: GIBASM.AssetStatusChange.status
+                      iscontext: true
+                    right:
+                      value:
+                        simple: false
+                    ignorecase: true
+                accessor: outcome
+            iscontext: true
+          right:
+            value:
+              simple: written
+    nexttasks:
+      '#default#':
+      - "28"
+      "yes":
+      - "9"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 1070
+        }
+      }
+  "28":
+    id: "28"
+    taskid: 7c1a5d22-0029-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0029-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the asset: ASM did not take the status'
+      description: Group-IB ASM is not known to have taken the status the playbook sent, so the incident stays open. The War Room entry of the status task gives ASM's reason. Check the asset in the ASM portal and set its status there, or run gibasm-change-asset-status again (`confirmed` or `new` with `acknowledge_license_impact=true`, or `false`). For a domain or an IP address that ASM answered with "You don't have an access to this asset", add `use_company_lists=true` with the incident's `company_id`, `asset` and `asset_type` to set the status through the company's lists. Close the incident as Resolved or False Positive to match, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1420
+        }
+      }
+  "29":
+    id: "29"
+    taskid: 7c1a5d22-0030-4b20-8e02-000000000000
+    type: regular
+    task:
+      id: 7c1a5d22-0030-4b20-8e02-000000000000
+      version: -1
+      name: 'Decide on the look-alike domain: the verdict was not set'
+      description: The surface owner confirmed the look-alike domain malicious, but the task that sets the verdict of its indicator failed, so the indicator has no Malicious verdict and the incident stays open. The War Room entry of that task gives the reason. Set the verdict of the domain's indicator to Malicious, close the incident as Resolved, then complete this task.
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "8"
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 2450,
+          "y": 1070
+        }
+      }
+view: |-
+  {
+    "linkLabelsPosition": {
+      "1_18_typosq": 0.4,
+      "1_21_#default#": 0.25,
+      "21_4_yes": 0.4,
+      "21_22_#default#": 0.25,
+      "4_23_Confirm": 0.4,
+      "4_24_Reject": 0.4,
+      "23_5_yes": 0.4,
+      "23_25_#default#": 0.25,
+      "24_6_yes": 0.4,
+      "24_25_#default#": 0.25,
+      "4_19_#default#": 0.25,
+      "12_13_Malicious": 0.4,
+      "12_16_Not malicious": 0.4,
+      "12_20_#default#": 0.25,
+      "13_14_yes": 0.4,
+      "13_17_#default#": 0.25,
+      "14_29_#error#": 0.4,
+      "26_7_yes": 0.4,
+      "26_28_#default#": 0.25,
+      "27_9_yes": 0.4,
+      "27_28_#default#": 0.25
+    },
+    "paper": {
+      "dimensions": {
+        "height": 1625,
+        "width": 2780,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+tests:
+- No tests (auto formatted)

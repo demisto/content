@@ -1,0 +1,95 @@
+{
+    "count": 17,
+    "items": [
+        {
+            "id": "anon-0001",
+            "name": "Company A",
+            "branch": [
+                "Information Technology"
+            ],
+            "website": "a.example.com",
+            "score": 4.2,
+            "footprint": {
+                "domains": 90,
+                "ip": 29
+            },
+            "reportValuesDates": [
+                {
+                    "date": "Apr 10",
+                    "value": 3.9
+                },
+                {
+                    "date": "Apr 11",
+                    "value": 3.8
+                },
+                {
+                    "date": "Apr 12",
+                    "value": 3.8
+                },
+                {
+                    "date": "Apr 13",
+                    "value": 3.8
+                },
+                {
+                    "date": "Apr 14",
+                    "value": 4.2
+                },
+                {
+                    "date": "Apr 15",
+                    "value": 4.2
+                },
+                {
+                    "date": "Apr 16",
+                    "value": 4.2
+                }
+            ],
+            "clientId": "anon-client-001",
+            "status": "active"
+        },
+        {
+            "id": "anon-0002",
+            "name": "Company B",
+            "branch": [
+                "Administrative Services"
+            ],
+            "website": "b.example.org",
+            "score": 5.1,
+            "footprint": {
+                "domains": 34,
+                "ip": 3
+            },
+            "reportValuesDates": [
+                {
+                    "date": "Apr 10",
+                    "value": 5.8
+                },
+                {
+                    "date": "Apr 11",
+                    "value": 5.6
+                },
+                {
+                    "date": "Apr 12",
+                    "value": 5.6
+                },
+                {
+                    "date": "Apr 13",
+                    "value": 5.5
+                },
+                {
+                    "date": "Apr 14",
+                    "value": 5.4
+                },
+                {
+                    "date": "Apr 15",
+                    "value": 5.3
+                },
+                {
+                    "date": "Apr 16",
+                    "value": 5.1
+                }
+            ],
+            "clientId": "anon-client-001",
+            "status": "active"
+        }
+    ]
+}

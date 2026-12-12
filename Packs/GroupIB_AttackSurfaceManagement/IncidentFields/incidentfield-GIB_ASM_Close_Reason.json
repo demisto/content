@@ -1,0 +1,38 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmclosereason",
+    "closeForm": true,
+    "content": true,
+    "description": "The Cortex XSOAR close reason (Resolved, False Positive or Other) for the record's ASM status, when the instance's 'Close the incident when the issue is' or 'Close the incident when the asset is' setting selects that status; empty otherwise. The integration writes it for the pre-processing rule; no layout shows it.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmclosereason",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Close Reason",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

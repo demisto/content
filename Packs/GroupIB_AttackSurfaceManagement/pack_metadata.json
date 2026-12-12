@@ -1,0 +1,49 @@
+{
+    "name": "Group-IB Attack Surface Management",
+    "description": "Ingest attack surface issues, new assets and credential leaks as incidents with CVE and look-alike domain indicators, and triage them with playbooks.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "author": "Group-IB",
+    "url": "https://www.group-ib.com/",
+    "email": "integration@group-ib.com",
+    "created": "2026-11-30T09:34:07Z",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "itemPrefix": [
+        "GIB"
+    ],
+    "tags": [
+        "Security",
+        "Threat Intelligence",
+        "Dark Web"
+    ],
+    "useCases": [
+        "Asset Management",
+        "Vulnerability Management",
+        "Threat Intelligence Management"
+    ],
+    "keywords": [
+        "Attack Surface Management",
+        "ASM",
+        "Group-IB",
+        "External Attack Surface",
+        "EASM",
+        "Asset Discovery",
+        "Shadow IT",
+        "Credential Leak",
+        "CSPM"
+    ],
+    "githubUser": [
+        "Kchekh"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}
