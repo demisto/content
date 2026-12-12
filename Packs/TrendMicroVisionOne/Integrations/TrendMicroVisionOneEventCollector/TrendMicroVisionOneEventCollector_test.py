@@ -1168,8 +1168,7 @@ class TestSearchDetectionsQueryLimit:
     def test_query_limit_error_restarts_with_smaller_window(self, mocker, client: Client):
         """
         Given:
-         - a last run without window state: a stored nextLink that crossed the API record
-           limit, and no window state yet
+         - a stored nextLink that crossed the API record limit, and no window state yet
         When:
          - fetching search detections
         Then:
@@ -1259,6 +1258,79 @@ class TestSearchDetectionsQueryLimit:
         assert updated_last_run["search_detection_window_minutes"] == 60
         assert updated_last_run["search_detection_window_fetched_count"] == 1
 
+    def test_query_limit_error_halves_the_range_the_failed_query_covered(self, mocker, client: Client):
+        """
+        Given:
+         - a stored window size of 1440 minutes, but the failed chain was cut short at "now" and covered only
+           600 minutes (from the checkpoint to its stored window end)
+        When:
+         - fetching search detections
+        Then:
+         - the new query covers half of the 600 minutes (300), not half of the stored 1440 (which would still reach
+           past the failed range and fail again)
+        """
+        from TrendMicroVisionOneEventCollector import get_search_detection_logs
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        requests: list[dict] = []
+
+        def _side_effect(**kwargs):
+            requests.append(kwargs)
+            if kwargs["full_url"] == self.DEAD_NEXT_LINK:
+                raise DemistoException(self.QUERY_LIMIT_ERROR)
+            return {"items": []}
+
+        mocker.patch.object(BaseClient, "_http_request", side_effect=_side_effect)
+
+        _, updated_last_run = get_search_detection_logs(
+            client=client,
+            first_fetch="3 days",
+            last_run={
+                "search_detection_start_time": "2026-12-03T02:00:00Z",
+                "search_detection_next_link": self.DEAD_NEXT_LINK,
+                "search_detection_window_end_time": "2026-12-03T12:00:00Z",
+                "search_detection_window_minutes": 1440,
+                "search_detection_window_fetched_count": 99000,
+            },
+            limit=1000,
+        )
+
+        assert requests[1]["params"]["startDateTime"] == "2026-12-03T02:00:00Z"
+        assert requests[1]["params"]["endDateTime"] == "2026-12-03T07:00:00Z"
+        assert updated_last_run["search_detection_start_time"] == "2026-12-03T07:00:00Z"
+
+    def test_new_query_does_not_page_past_the_query_limit(self, mocker, client: Client):
+        """
+        Given:
+         - a fetch limit above the API's 100,000 records per query, and a new query that always has another page
+        When:
+         - fetching search detections
+        Then:
+         - the fetch stops after 100,000 records (20 pages of 5000) instead of requesting the page past the limit
+        """
+        from TrendMicroVisionOneEventCollector import get_search_detection_logs
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        http_request_mocker = mocker.patch.object(
+            BaseClient,
+            "_http_request",
+            side_effect=lambda **kwargs: {
+                "items": [self._search_detection(str(i), "2026-12-03T12:30:00Z") for i in range(5000)],
+                "nextLink": f"{BASE_URL}/v3.0/search/detections?skipToken=more",
+            },
+        )
+
+        logs, _ = get_search_detection_logs(
+            client=client,
+            first_fetch="3 days",
+            last_run={"search_detection_start_time": "2026-12-03T12:00:00Z"},
+            limit=200_000,
+        )
+
+        assert http_request_mocker.call_count == 20
+        assert http_request_mocker.call_args_list[0].kwargs["params"]["top"] == 5000
+        assert len(logs) == 100_000
+
     def test_other_next_link_errors_are_raised(self, mocker, client: Client):
         """
         Given:
@@ -1284,7 +1356,7 @@ class TestSearchDetectionsQueryLimit:
                 limit=1000,
             )
 
-    def test_record_limit_error_without_next_link_is_raised(self, mocker, client: Client):
+    def test_query_limit_error_without_next_link_is_raised(self, mocker, client: Client):
         """
         Given:
          - no stored nextLink, and the new query itself fails with 6000408
