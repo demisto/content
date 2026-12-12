@@ -108,10 +108,9 @@ configuration:
   required: false
   section: Collect
   advanced: true
-- additionalinfo: Indicators from this integration instance will be marked with this reputation.
+- additionalinfo: Indicators from this integration instance will be marked with this reputation. Leave it empty to use the reputation set by the integration - Bad, or the reputation of the ThreatMon severity when Set Reputation by ThreatMon Severity is selected. Any selected value, including None, is applied to all indicators.
   display: Indicator Reputation
   name: feedReputation
-  defaultvalue: Bad
   type: 18
   options:
   - None
@@ -120,6 +119,16 @@ configuration:
   - Bad
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Set Reputation by ThreatMon Severity
+  additionalinfo: When selected, the reputation is set by the ThreatMon severity of each indicator (Critical and High - Bad, Medium and Low - Suspicious) Requires Indicator Reputation to be empty, because a selected Indicator Reputation is applied to all indicators. Indicators without a severity get the Bad reputation.
+  name: severity_reputation
+  type: 8
+  required: false
+  section: Collect
+  advanced: true
   supportedModules:
   - agentix
   - xsiam
