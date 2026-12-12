@@ -1,0 +1,8 @@
+{
+    "reply": {
+        "image_type": "OVA",
+        "download_url": "https://storage.example.com/OVA/broker-vm-33.0.60.ova?Expires=1797330992&Signature=EXAMPLESIGNATURE",
+        "file_name": "broker-vm-33.0.60.ova",
+        "version": "33.0.60"
+    }
+}

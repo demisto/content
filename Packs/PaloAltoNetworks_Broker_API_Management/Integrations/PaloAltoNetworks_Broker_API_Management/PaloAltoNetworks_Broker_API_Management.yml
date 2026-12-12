@@ -1,0 +1,856 @@
+name: PaloAltoNetworks_Broker_API_Management
+display: Palo Alto Networks Broker API Management
+category: IT Services
+description: Manages Cortex Broker VMs in bulk, through the Cortex tenant API (registered brokers, settings, lifecycle, applets, and log bundles) and each broker's on-appliance API (bootstrap, registration, and network configuration).
+provider: Palo Alto Networks
+sectionorder:
+- Connect
+commonfields:
+  id: PaloAltoNetworks_Broker_API_Management
+  version: -1
+configuration:
+- name: url
+  display: Tenant URL
+  type: 0
+  required: true
+  section: Connect
+  additionalinfo: The Cortex tenant API address, in the format `https://api-<tenant>`.
+- name: credentials
+  display: API Key ID
+  displaypassword: API Key
+  type: 9
+  required: true
+  section: Connect
+  additionalinfo: The Cortex API key ID and API key. The API key role must have the Data Broker > Broker Service > View/Edit permission.
+- name: broker_admin_password
+  displaypassword: Default Broker Admin Password
+  type: 9
+  hiddenusername: true
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: The broker admin password that broker-appliance commands use when their admin_password argument is not given.
+- name: insecure
+  display: Trust any certificate (not secure)
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- name: proxy
+  display: Use system proxy settings
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+script:
+  commands:
+  - name: broker-tenant-vm-list
+    description: Lists the Broker VMs registered with the tenant, optionally filtered by ID or name.
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of exact broker device IDs.
+      isArray: true
+    - name: device_names
+      description: A comma-separated list of broker names. The * and ? wildcards are supported.
+      isArray: true
+    - name: limit
+      description: The maximum number of brokers to return.
+      defaultValue: '50'
+    - name: all_results
+      description: Whether to return all brokers, ignoring the limit.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.VM.device_id
+      description: The unique identifier of the broker within the tenant.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.device_name
+      description: The display name of the broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.status
+      description: The connectivity status of the broker (for example, CONNECTED or DISCONNECTED).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.version
+      description: The Broker VM platform version.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.os_updates_status
+      description: The status of the broker operating system updates.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.os_updates_version
+      description: The installed operating system updates version.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.latest_os_updates_version
+      description: The latest available operating system updates version.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.external_interface
+      description: The IP address of the broker's externally facing interface.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.all_interfaces
+      description: The IP addresses of every configured interface.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.cluster_name
+      description: The cluster the broker belongs to, or null for a standalone broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.configuration_status
+      description: The configuration status of the broker (for example, UP_TO_DATE).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.cpu_usage
+      description: The recent CPU usage as a percentage (0-100).
+      type: Number
+    - contextPath: PaloAltoNetworksBroker.VM.memory_usage
+      description: The recent memory usage as a percentage (0-100).
+      type: Number
+    - contextPath: PaloAltoNetworksBroker.VM.disk_usage
+      description: The recent disk usage as a percentage (0-100).
+      type: Number
+    - contextPath: PaloAltoNetworksBroker.VM.last_seen
+      description: The time of the broker's last sync, in ISO 8601 format (for example, 2026-12-02T07:25:27.810000+00:00).
+      type: Date
+    - contextPath: PaloAltoNetworksBroker.VM.upgrade_time
+      description: The time of the broker's last upgrade, in ISO 8601 format (for example, 2026-12-01T15:08:35.979000+00:00).
+      type: Date
+    - contextPath: PaloAltoNetworksBroker.VM.fqdn
+      description: The fully qualified domain name of the broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.proxy_server.type
+      description: The protocol of the configured outbound proxy.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.proxy_server.address
+      description: The address of the configured outbound proxy.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.proxy_server.port
+      description: The port of the configured outbound proxy.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.proxy_server.username
+      description: The username of the configured outbound proxy.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.web_ui_listening_port
+      description: The port the broker web UI listens on.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.ntp_servers
+      description: The configured NTP servers.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.internal_network_subnet
+      description: The broker internal subnet CIDR.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.enabled
+      description: Whether auto-upgrade is enabled.
+      type: Boolean
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.days_in_week
+      description: The days of the week the upgrade window applies.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.schedule
+      description: The upgrade schedule type (any or specific).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.schedule_from
+      description: The start of the upgrade window, in HH:MM format.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.schedule_to
+      description: The end of the upgrade window, in HH:MM format.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.auto_upgrade.timezone
+      description: The time zone of the upgrade window.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.monitoring
+      description: Whether monitoring metric collection is enabled.
+      type: Boolean
+    - contextPath: PaloAltoNetworksBroker.VM.ssh_access.type
+      description: The SSH access state (enabled or disabled).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.ssh_access.welcome_message
+      description: The SSH login banner.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.ssh_access.ssh_public_keys
+      description: The authorized SSH public keys.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.ssl_server_certificates.server_certificate.name
+      description: The display name of the installed SSL server certificate.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.ssl_server_certificates.server_certificate.expires_on
+      description: The expiration time of the SSL server certificate, in ISO 8601 format (for example, 2028-09-30T14:24:23+00:00).
+      type: Date
+    - contextPath: PaloAltoNetworksBroker.VM.ssl_server_certificates.private_key
+      description: The display name of the private key file.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.trusted_ca_certificate.name
+      description: The display name of the custom trusted CA certificate.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.trusted_ca_certificate.expires_on
+      description: The expiration time of the custom trusted CA certificate, in ISO 8601 format (for example, 2031-10-02T13:30:00+00:00).
+      type: Date
+    - contextPath: PaloAltoNetworksBroker.VM.apps.name
+      description: The display name of a configured applet.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.apps.status
+      description: The runtime status of a configured applet.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.VM.apps.errors
+      description: The errors or warnings an applet reported.
+      type: Unknown
+  - name: broker-tenant-vm-update
+    description: Changes the settings of one or more brokers. Only the arguments that are given are changed. Returns the action ID right away.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs to update.
+      required: true
+      isArray: true
+    - name: name
+      description: The new display name of the broker.
+    - name: fqdn
+      description: The new fully qualified domain name of the broker.
+    - name: proxy_type
+      description: The outbound proxy protocol.
+      auto: PREDEFINED
+      predefined:
+      - none
+      - http
+      - socks4
+      - socks5
+    - name: proxy_host
+      description: The outbound proxy host.
+    - name: proxy_port
+      description: The outbound proxy port (1-65535).
+    - name: proxy_user
+      description: The outbound proxy username.
+    - name: proxy_password
+      description: The outbound proxy password.
+      secret: true
+    - name: webui_port
+      description: The port the broker web UI listens on (1-65535).
+    - name: ntp_servers
+      description: A comma-separated list of NTP server hostnames or IP addresses.
+      isArray: true
+    - name: internal_network
+      description: The internal network, as an IPv4 CIDR (for example, 172.16.0.0/24).
+    - name: auto_upgrade
+      description: Whether auto-upgrade is enabled.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: upgrade_days
+      description: A comma-separated list of the days of the week the upgrade window applies.
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - Monday
+      - Tuesday
+      - Wednesday
+      - Thursday
+      - Friday
+      - Saturday
+      - Sunday
+    - name: upgrade_start_time
+      description: The start of the upgrade window, in 24-hour HH:MM format.
+    - name: upgrade_end_time
+      description: The end of the upgrade window, in 24-hour HH:MM format. The window must be at least 4 hours long.
+    - name: upgrade_timezone
+      description: The IANA time zone of the upgrade window (for example, UTC or Europe/Berlin).
+    - name: upgrade_schedule
+      description: The upgrade schedule type. "any" applies any time on the upgrade days, "specific" uses the start and end times.
+      auto: PREDEFINED
+      predefined:
+      - any
+      - specific
+    - name: allow_monitoring
+      description: Whether the broker reports monitoring metrics.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: ssh_enabled
+      description: Whether SSH access to the broker is enabled.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: ssh_keys
+      description: A comma-separated list of authorized SSH public keys. Each key starts with ssh-rsa, ssh-ed25519, ssh-dss, or ecdsa-sha2-.
+      isArray: true
+    - name: welcome_message
+      description: The SSH login banner.
+    - name: ssl_certificate
+      description: The PEM-encoded SSL server certificate text.
+    - name: ssl_certificate_entry_id
+      description: The War Room file entry ID of the PEM-encoded SSL server certificate.
+    - name: ssl_key
+      description: The PEM-encoded SSL private key text.
+      secret: true
+    - name: ssl_key_entry_id
+      description: The War Room file entry ID of the PEM-encoded SSL private key.
+    - name: ssl_certificate_file_name
+      description: The display name of the SSL certificate file.
+    - name: ssl_key_file_name
+      description: The display name of the SSL key file.
+    - name: custom_ca_certificate
+      description: The PEM-encoded custom trusted CA certificate text.
+    - name: custom_ca_certificate_entry_id
+      description: The War Room file entry ID of the PEM-encoded custom trusted CA certificate.
+    - name: custom_ca_name
+      description: The display name of the custom trusted CA certificate.
+    - name: custom_ca_details
+      description: The free-form description of the custom trusted CA certificate.
+    - name: broker_ui_password
+      description: The new broker web UI admin password.
+      secret: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Action.device_id
+      description: The broker device ID the action was submitted for.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Action.action_id
+      description: The ID of the asynchronous action.
+      type: String
+  - name: broker-tenant-vm-delete
+    description: Removes one or more brokers from the tenant. The broker is not uninstalled from its host.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs to remove.
+      required: true
+      isArray: true
+  - name: broker-tenant-vm-reboot
+    description: Reboots one or more brokers. Returns the action ID right away.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs to reboot.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Action.device_id
+      description: The broker device ID the action was submitted for.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Action.action_id
+      description: The ID of the asynchronous action.
+      type: String
+  - name: broker-tenant-vm-shutdown
+    description: Shuts down one or more brokers. Returns the action ID right away.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs to shut down.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Action.device_id
+      description: The broker device ID the action was submitted for.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Action.action_id
+      description: The ID of the asynchronous action.
+      type: String
+  - name: broker-tenant-vm-upgrade
+    description: Upgrades one or more brokers to the latest available version. Returns the action ID right away.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs to upgrade.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Action.device_id
+      description: The broker device ID the action was submitted for.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Action.action_id
+      description: The ID of the asynchronous action.
+      type: String
+  - name: broker-tenant-registration-token-create
+    description: Creates a Broker VM registration token for a new broker installation.
+    execution: true
+    arguments: []
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.RegistrationToken.token
+      description: The registration token to pass to broker-appliance-register.
+      type: String
+  - name: broker-tenant-action-status-get
+    description: Gets the status of asynchronous broker actions.
+    arguments:
+    - name: action_ids
+      description: A comma-separated list of action IDs returned by the update, reboot, shutdown, or upgrade commands.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Action.action_id
+      description: The ID of the asynchronous action.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Action.status
+      description: The action status (SUBMITTED, IN_PROGRESS, COMPLETED, UP_TO_DATE, FAILED, or NOT_AVAILABLE).
+      type: String
+  - name: broker-tenant-install-image-get
+    description: Gets a signed download link for a Broker VM installation image.
+    arguments:
+    - name: image_type
+      description: The hypervisor format of the installation image.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - OVA
+      - QCOW2
+      - VHD
+      - VHD_AZURE
+      - VMDK
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.InstallImage.image_type
+      description: The hypervisor format of the installation image.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.InstallImage.download_url
+      description: The short-lived signed URL for downloading the image.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.InstallImage.file_name
+      description: The suggested file name for the download.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.InstallImage.version
+      description: The Broker VM platform version of the image.
+      type: String
+  - name: broker-tenant-log-bundle-generate
+    description: Requests a log bundle from one or more brokers.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.LogBundle.device_id
+      description: The broker device ID.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.LogBundle.code
+      description: The request result (LogRequestSubmitted or LogRequestAlreadyInProgress).
+      type: String
+  - name: broker-tenant-log-bundle-status-get
+    description: Gets the status of the latest log bundle request of one or more brokers.
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.LogBundle.device_id
+      description: The broker device ID.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.LogBundle.code
+      description: The log bundle status code (LogRequestInProgress, LogRequestSucceeded, LogRequestTimedout, or LogBundleCollectionInVMFailed).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.LogBundle.status
+      description: Whether the log bundle is ready for download.
+      type: Boolean
+    - contextPath: PaloAltoNetworksBroker.LogBundle.log_collection_time
+      description: The time the broker finished collecting the bundle, as epoch milliseconds (for example, 1779013268000).
+      type: Number
+    - contextPath: PaloAltoNetworksBroker.LogBundle.bundle_id
+      description: The identifier of the collected bundle.
+      type: String
+  - name: broker-tenant-log-bundle-download
+    description: Downloads the latest log bundle of one or more brokers to the War Room.
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+  - name: broker-tenant-applet-get
+    description: Gets the configuration and status of an applet on one or more brokers.
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    - name: applet_name
+      description: The applet name.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - syslog
+      - kafka
+      - db
+      - ftp
+      - file
+      - csv
+      - wec
+      - netflow
+      - network_mapper
+      - local_agent_settings
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Applet.device_id
+      description: The broker device ID.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Applet.applet
+      description: The applet name.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Applet.subscription_manager_url
+      description: The URL Windows hosts use to subscribe to the WEC collector (wec applet).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Applet.min_tls_ver
+      description: The minimum TLS version (wec applet).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Applet.collected_events
+      description: The collected Windows event subscriptions (wec applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.syslog_data_sources
+      description: The syslog data sources (syslog applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.kafka_connection
+      description: The Kafka connections (kafka applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.database_connection
+      description: The database connections (db applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.mssql_supported_authentication_methods
+      description: The MSSQL authentication methods the broker supports (db applet).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Applet.ftp_connection
+      description: The FTP, SFTP, and FTPS connections (ftp applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.shared_folder_connection
+      description: The shared folder connections (file applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.csv_parameters
+      description: The mounted folders and monitored CSV files (csv applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.netflow_data_sources
+      description: The NetFlow data sources (netflow applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.network_mapper_parameters
+      description: The scanner configuration (network_mapper applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.proxy
+      description: The local agent proxy configuration (local_agent_settings applet).
+      type: Unknown
+    - contextPath: PaloAltoNetworksBroker.Applet.caching
+      description: Whether local agent caching is enabled (local_agent_settings applet).
+      type: Boolean
+  - name: broker-tenant-applet-update
+    description: Replaces the configuration of an active applet on one or more brokers.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    - name: applet_name
+      description: The applet name.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - syslog
+      - kafka
+      - db
+      - ftp
+      - file
+      - csv
+      - wec
+      - netflow
+      - network_mapper
+      - local_agent_settings
+    - name: config_json
+      description: The applet configuration payload as JSON, in the format the Broker VM tenant-side API documents for this applet.
+      required: true
+  - name: broker-tenant-applet-activate
+    description: Activates an applet with a configuration on one or more brokers.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    - name: applet_name
+      description: The applet name.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - syslog
+      - kafka
+      - db
+      - ftp
+      - file
+      - csv
+      - wec
+      - netflow
+      - network_mapper
+      - local_agent_settings
+    - name: config_json
+      description: The applet configuration payload as JSON, in the format the Broker VM tenant-side API documents for this applet.
+      required: true
+  - name: broker-tenant-applet-deactivate
+    description: Deactivates an applet on one or more brokers.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    - name: applet_name
+      description: The applet name.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - syslog
+      - kafka
+      - db
+      - ftp
+      - file
+      - csv
+      - wec
+      - netflow
+      - network_mapper
+      - local_agent_settings
+    - name: save_config
+      description: Whether to keep the applet configuration for later reactivation.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+  - name: broker-tenant-wef-certificate-download
+    description: Downloads the WEF client certificate of one or more brokers to the War Room as a PFX file.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+    - name: password
+      description: The PFX export password. Must be at least 5 characters long and contain a special character.
+      required: true
+      secret: true
+  - name: broker-tenant-network-mapper-scan-run
+    description: Starts a Network Mapper scan now on one or more brokers.
+    execution: true
+    arguments:
+    - name: device_ids
+      description: A comma-separated list of broker device IDs.
+      required: true
+      isArray: true
+  - name: broker-appliance-initial-password-reset
+    description: Replaces the factory admin password of one or more brokers. Does not use the default admin password from the integration settings.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: current_password
+      description: The factory admin password.
+      required: true
+      secret: true
+    - name: new_password
+      description: The new admin password.
+      required: true
+      secret: true
+  - name: broker-appliance-token-create
+    description: Gets a 10-minute access token from one or more brokers. The token is shown in the War Room.
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.ApplianceToken.broker_address
+      description: The broker address.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.ApplianceToken.api_key
+      description: The 10-minute access token.
+      type: String
+  - name: broker-appliance-register
+    description: Registers one or more brokers to a Cortex tenant.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: registration_token
+      description: The registration token from broker-tenant-registration-token-create.
+      required: true
+      secret: true
+    - name: enforced
+      description: Whether to take over a broker registered to another tenant. This unregisters the broker and discards its cached logs unless keep_persistence is true.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+    - name: keep_persistence
+      description: Whether to keep the broker's cached logs during an enforced takeover.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.ApplianceRegistration.broker_address
+      description: The broker address.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.ApplianceRegistration.device_id
+      description: The device ID the broker is known by in the tenant inventory.
+      type: String
+  - name: broker-appliance-log-bundle-download
+    description: Downloads the local log bundle of one or more brokers to the War Room.
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+  - name: broker-appliance-network-interface-update
+    description: Configures or disables a network interface on one or more brokers.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: interface_name
+      description: The interface name (for example, eth1).
+      required: true
+    - name: interface_type
+      description: The interface mode. Static mode requires address and netmask.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - dhcp
+      - static
+      - disabled
+    - name: address
+      description: The IPv4 address of the interface.
+    - name: netmask
+      description: The IPv4 netmask of the interface.
+    - name: gateway
+      description: The default gateway of the interface.
+    - name: dns_servers
+      description: A comma-separated list of up to 8 DNS servers.
+      isArray: true
+    - name: is_admin
+      description: Whether this interface serves the broker admin UI.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+  - name: broker-appliance-internal-subnet-update
+    description: Sets the internal subnet of one or more brokers. The broker is unavailable for 30-60 seconds while its services restart.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: docker_subnet
+      description: The parent address pool CIDR (for example, 172.20.0.0/18).
+      required: true
+  - name: broker-appliance-proxy-update
+    description: Configures the outbound proxy of one or more brokers.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: proxy_type
+      description: The proxy protocol. "none" disables the proxy.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - http
+      - socks4
+      - socks5
+      - none
+    - name: proxy_host
+      description: The proxy host. Required when proxy_type is not none.
+    - name: proxy_port
+      description: The proxy port (1-65535). Required when proxy_type is not none.
+    - name: proxy_user
+      description: The proxy username.
+    - name: proxy_password
+      description: The proxy password. If empty and clear_proxy_password is false, the stored password is kept.
+      secret: true
+    - name: clear_proxy_password
+      description: Whether to clear the stored proxy password.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+  - name: broker-appliance-ntp-update
+    description: Replaces the NTP servers of one or more brokers.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: ntp_servers
+      description: A comma-separated list of 1 to 10 NTP server hostnames or IP addresses.
+      required: true
+      isArray: true
+  - name: broker-appliance-ssl-certificate-update
+    description: Installs a custom SSL serving certificate on one or more brokers. The certificate and the key are each required, as pasted text or as a War Room file entry ID.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: ssl_certificate
+      description: The PEM-encoded certificate chain text.
+    - name: ssl_certificate_entry_id
+      description: The War Room file entry ID of the PEM-encoded certificate chain.
+    - name: ssl_key
+      description: The PEM-encoded private key text.
+      secret: true
+    - name: ssl_key_entry_id
+      description: The War Room file entry ID of the PEM-encoded private key.
+    - name: ssl_key_name
+      description: The display name of the certificate (up to 128 characters).
+  - name: broker-appliance-trusted-ca-update
+    description: Installs a custom trusted CA bundle on one or more brokers. The CA bundle is required, as pasted text or as a War Room file entry ID.
+    execution: true
+    arguments:
+    - name: broker_addresses
+      description: A comma-separated list of broker hostnames or IP addresses.
+      required: true
+      isArray: true
+    - name: admin_password
+      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      secret: true
+    - name: ca_bundle
+      description: The PEM-encoded CA bundle text.
+    - name: ca_bundle_entry_id
+      description: The War Room file entry ID of the PEM-encoded CA bundle.
+  dockerimage: demisto/fastapi:0.163.1.14846051
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 8.4.0
+marketplaces:
+- marketplacev2
+- platform
+supportlevelheader: community
+tests:
+- No tests
