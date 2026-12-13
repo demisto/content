@@ -2945,7 +2945,7 @@ def test_reject_or_resolve_issue_sends_resolution_note(mock_get_entries, mock_re
             WizApiVariables.PATCH: {
                 WizApiVariables.STATUS: WizStatus.RESOLVED,
                 WizApiVariables.RESOLUTION_REASON: "ISSUE_FIXED",
-                "resolutionNote": "x" * (MAX_NOTE_LENGTH - 15) + "... [truncated]",
+                WizApiVariables.RESOLUTION_NOTE: "x" * (MAX_NOTE_LENGTH - 15) + "... [truncated]",
             },
         },
         WizApiResponse.UPDATE_ISSUE,
