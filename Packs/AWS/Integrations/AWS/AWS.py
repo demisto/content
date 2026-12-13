@@ -12246,11 +12246,16 @@ def test_module(params: dict) -> str:
     boto3 client construction alone is a local-only operation — no network call is made
     and invalid credentials pass silently without this call.
     """
+    demisto.info(
+        f"[COOC_HEALTHCHECK] [AWS] test-module: marketplace path, region={params.get('region') or DEFAULT_REGION}, "
+        f"role_arn_set={bool(params.get('role_arn'))}, endpoint_url={params.get('endpoint_url') or None}"
+    )
     sts_client, _ = get_service_client(
         params=params,
         service_name=AWSServices.STS,
         config=Config(connect_timeout=5, read_timeout=5, retries={"max_attempts": 1}),
     )
+    demisto.debug("[COOC_HEALTHCHECK] [AWS] test-module: calling sts.GetCallerIdentity")
     sts_client.get_caller_identity()
     demisto.info("[AWS] test-module: sts.GetCallerIdentity succeeded")
     return "ok"
@@ -12270,6 +12275,11 @@ def health_check(credentials: dict, account_id: str, connector_id: str) -> list[
     """
     # List to collect all connectivity errors
     failed_services: list[str] = []
+    demisto.info(
+        f"[COOC_HEALTHCHECK] [AWS Automation Health Check] Starting health check: {account_id=}, {connector_id=}, "
+        f"credentials_received={bool(credentials)}, credential_keys={sorted((credentials or {}).keys())}, "
+        f"expiration_time={(credentials or {}).get('expiration_time')}, services_count={len(AWSServices)}"
+    )
 
     try:
         # Connectivity check for services
@@ -12285,8 +12295,16 @@ def health_check(credentials: dict, account_id: str, connector_id: str) -> list[
                 demisto.info(f"[AWS Automation Health Check] Successfully created client for {service.value}")
 
             except Exception as service_error:
-                demisto.error(f"[AWS Automation Health Check] Failed to create client for {service.value}: {str(service_error)}")
+                demisto.error(
+                    f"[AWS Automation Health Check] Failed to create client for {service.value}: "
+                    f"{type(service_error).__name__}: {str(service_error)}"
+                )
                 failed_services.append(service.value)
+
+        demisto.debug(
+            f"[COOC_HEALTHCHECK] [AWS Automation Health Check] Client creation finished: "
+            f"{len(AWSServices) - len(failed_services)} succeeded, {len(failed_services)} failed"
+        )
 
         # If any services failed, create a single aggregated error
         if failed_services:
@@ -12338,6 +12356,10 @@ def register_proxydome_header(boto_client: BotoClient) -> None:
     """
     event_system = boto_client.meta.events
     proxydome_token: str = get_proxydome_token()
+    demisto.debug(
+        f"[COOC_HEALTHCHECK] [AWS] Registering ProxyDome header for {boto_client.meta.service_model.service_name}: "
+        f"token_received={bool(proxydome_token)}, token_length={len(proxydome_token or '')}"
+    )
 
     def _add_proxydome_header(request, **kwargs):
         request.headers["x-caller-id"] = proxydome_token
@@ -12412,6 +12434,10 @@ def get_service_client(
     """
     region: str = args.get("region") or params.get("region", "") or DEFAULT_REGION
     is_platform_path: bool = bool(credentials) or bool(get_connector_id())
+    demisto.debug(
+        f"[COOC_HEALTHCHECK] [AWS] get_service_client: {service_name=}, {command=}, {region=}, {is_platform_path=}, "
+        f"credentials_received={bool(credentials)}, session_reused={session is not None}"
+    )
 
     if is_platform_path:
         aws_session: Session = session or Session(
@@ -12486,6 +12512,11 @@ def get_service_client(
         verify_ssl = not argToBoolean(params.get("insecure", False))
     endpoint_url: str | None = (params.get("endpoint_url") or None) if params else None
 
+    demisto.debug(
+        f"[COOC_HEALTHCHECK] [AWS] get_service_client: creating {service.value} client, {endpoint_url=}, "
+        f"connect_timeout={client_config.connect_timeout}, read_timeout={client_config.read_timeout}, "
+        f"retries={client_config.retries}, proxydome={is_platform_path}"
+    )
     client = aws_session.client(service, verify=verify_ssl, config=client_config, endpoint_url=endpoint_url)
 
     if is_platform_path:
@@ -12616,6 +12647,11 @@ def main():  # pragma: no cover
         )
 
         if command == "test-module":
+            demisto.info(
+                f"[COOC_HEALTHCHECK] [AWS] test-module: {connector_id=}, {is_all_commands_allowed=}, "
+                f"capability={get_health_check_capability(is_all_commands_allowed)}, "
+                f"path={'platform health check' if connector_id else 'marketplace sts check'}"
+            )
             results = (
                 run_health_check_for_accounts(
                     connector_id,

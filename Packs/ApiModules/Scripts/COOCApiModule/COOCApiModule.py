@@ -118,6 +118,10 @@ class HealthCheck:
             """
             return EntryType.ERROR if HealthStatus.ERROR in [error.classification for error in self.errors] else EntryType.WARNING
 
+        demisto.debug(
+            f"[COOC_HEALTHCHECK] [COOC API] Summarizing health check: connector_id={self.connector_id}, {account_id=}, "
+            f"capability={self.capability}, errors_count={len(self.errors)}"
+        )
         if not self.errors:
             success_entry = {
                 "account_id": account_id,
@@ -128,6 +132,7 @@ class HealthCheck:
             return CommandResults(entry_type=EntryType.NOTE, content_format=EntryFormat.JSON, raw_response=[success_entry])
 
         error_list = [error.to_dict() for error in self.errors]
+        demisto.info(f"[COOC_HEALTHCHECK] [COOC API] Health check finished with errors: {error_list}")
         return CommandResults(entry_type=_calculate_severity(), content_format=EntryFormat.JSON, raw_response=error_list)
 
 
@@ -238,6 +243,7 @@ def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1)
     """
     all_accounts = []
     next_token = ""
+    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Fetching accounts for connector: {connector_id=}, {max_results=}")
     try:
         while True:
             params = {"entity_type": "connector", "entity_id": connector_id}
@@ -249,10 +255,20 @@ def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1)
             accounts = res_json.get("values", [])
             all_accounts.extend([a for a in accounts if a.get("account_type") == "ACCOUNT" and a.get("account_id")])
             next_token = res_json.get("next_token", "")
+            demisto.debug(
+                f"[COOC_HEALTHCHECK] [COOC API] Accounts page received: page_size={len(accounts)}, "
+                f"valid_accounts_so_far={len(all_accounts)}, has_next_token={bool(next_token)}"
+            )
             if not next_token or (max_results and len(all_accounts) >= max_results):
                 break
     except Exception as e:
+        demisto.error(
+            f"[COOC_HEALTHCHECK] [COOC API] Failed to fetch accounts for connector {connector_id}: "
+            f"{type(e).__name__}: {str(e)}"
+        )
         raise DemistoException(f"Failed to fetch accounts for connector: {str(e)}")
+
+    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Found {len(all_accounts)} valid accounts for connector {connector_id}")
 
     if max_results:
         return all_accounts[:max_results]
@@ -274,10 +290,19 @@ def _check_account(
         HealthCheckError | None: Result of the health check, or None if account has no ID.
     """
 
+    demisto.debug(
+        f"[COOC_HEALTHCHECK] [COOC API] Running health check function "
+        f"{getattr(health_check_func, '__name__', health_check_func)} for {account_id=}, {connector_id=}"
+    )
     try:
-        return health_check_func(shared_creds, account_id, connector_id)
+        result = health_check_func(shared_creds, account_id, connector_id)
+        demisto.debug(
+            f"[COOC_HEALTHCHECK] [COOC API] Health check function returned for {account_id}: "
+            f"{'no errors' if not result else (result.to_dict() if isinstance(result, HealthCheckError) else result)}"
+        )
+        return result
     except Exception as e:
-        demisto.error(f"[COOC API] Error checking account {account_id}: {str(e)}")
+        demisto.error(f"[COOC API] Error checking account {account_id}: {type(e).__name__}: {str(e)}")
         return HealthCheckError(
             account_id=account_id,
             connector_id=connector_id,
@@ -342,6 +367,7 @@ def run_health_check_for_accounts(
     Raises:
         DemistoException: If the account retrieval fails.
     """
+    demisto.info(f"[COOC_HEALTHCHECK] [COOC API] Starting health check: {connector_id=}, {cloud_type=}, {capability=}")
     health_check_result = HealthCheck(connector_id, capability)
     account_id = ""
     try:
@@ -351,6 +377,7 @@ def run_health_check_for_accounts(
             return health_check_result.summarize()
 
         account_id = accounts[0]["account_id"]
+        demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Selected account for health check: {account_id}")
         shared_creds = get_cloud_credentials(cloud_type, account_id)
         demisto.debug(f"[COOC API] Retrieved shared {cloud_type} credentials for all accounts")
 
@@ -394,7 +421,12 @@ def get_proxydome_token() -> str:
     headers = {"Metadata-Flavor": "Google"}
     proxies = {"http": "", "https": ""}
 
+    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Requesting ProxyDome token, audience_set={bool(params['audience'])}")
     response = requests.get(url, headers=headers, params=params, proxies=proxies)
+    demisto.debug(
+        f"[COOC_HEALTHCHECK] [COOC API] ProxyDome token response: status_code={response.status_code}, "
+        f"token_length={len(response.text or '')}"
+    )
     return response.text
 
 
