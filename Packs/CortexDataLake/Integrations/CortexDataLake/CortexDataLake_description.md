@@ -45,9 +45,10 @@ The integration supports two authentication methods. The method is selected by t
 | Cortex Gateway | **Registration ID**, **Encryption Key**, **Client Secret** | Recommended |
 | OProxy | **Registration ID**, **Encryption Key**, **Authentication Token** | Deprecated |
 
-* The authentication process in the HUB provides either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the value you received.
-* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new authentication items.
+* The authentication process in the HUB provides a set of credentials: a **Registration ID**, an **Encryption Key**, and either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the values you received.
+* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
 * Changing the authentication method of an existing instance (for example, replacing an **Authentication Token** with a **Client Secret**) triggers a new authentication. The previously cached access token is not reused.
+* Using the same set of **Client Secret** credentials in multiple integration instances is supported but not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches. Use each set of credentials in a single integration instance.
 
 ## CDL Server - API Calls Caching Mechanism
 

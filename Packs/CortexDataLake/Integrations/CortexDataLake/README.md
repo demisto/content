@@ -45,9 +45,10 @@ The integration supports two authentication methods. The method is selected by t
 | Cortex Gateway | **Registration ID**, **Encryption Key**, **Client Secret** | Recommended |
 | OProxy | **Registration ID**, **Encryption Key**, **Authentication Token** | Deprecated |
 
-* The authentication process in the HUB provides either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the value you received.
-* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new authentication items.
+* The authentication process in the HUB provides a set of credentials: a **Registration ID**, an **Encryption Key**, and either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the values you received.
+* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
 * Changing the authentication method of an existing instance (for example, replacing an **Authentication Token** with a **Client Secret**) triggers a new authentication. The previously cached access token is not reused.
+* Using the same set of **Client Secret** credentials in multiple integration instances is supported but not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches. Use each set of credentials in a single integration instance.
 
 In order for the integration to work, the following domains need to be accessible:
 
@@ -93,7 +94,7 @@ To try authenticating again, run the 'cdl-reset-authentication-timeout' command 
 
 The following applies to instances configured with a **Client Secret**:
 
-* **Rate limit exceeded (HTTP 429)**: The Cortex Gateway allows up to 60 token requests per minute for each **Registration ID**. Wait a minute and retry.
+* **Rate limit exceeded (HTTP 429)**: The Cortex Gateway allows up to 60 token requests per minute for each **Registration ID**. The limit is shared by all integration instances that use the same credentials. Wait a minute and retry.
 * **Authentication failed (HTTP 401)**: Make sure the **Registration ID**, **Encryption Key**, and **Client Secret** were copied correctly and come from the same authentication process.
 * **Clock skew**: Token requests are time-stamped. Make sure the clock of the machine running the integration is within 5 minutes of the current time.
 * **Invalid Encryption Key**: Use the **Encryption Key** exactly as provided by the authentication process, without modifying it.
@@ -2918,4 +2919,5 @@ against. That is, log types must be fully qualified and the instance ID is a par
 `<instanceID>.firewall.traffic`
 However in this integration the instance ID is added automatically to the query so the name `firewall.traffic` is a valid table name
 * The SQL syntax supported for queries is `csql`
-* The provided authentication items ([configuration step 3](#configure-strata-logging-service-xsoar-connector-on-cortex-xsoar)) can only be used once for each Strata Logging Service XSOAR Connector tenant (but can be shared for different Cortex XSOAR instances). Trying to re-generate those items will revoke any previously generated set of authentication items.
+* Each Strata Logging Service tenant has a single active set of credentials ([configuration step 3](#configure-strata-logging-service-xsoar-connector-on-cortex-xsoar)). Generating new credentials in the HUB revokes the previous set, including the **Client Secret**.
+* When using the **Client Secret** authentication method, the same set of credentials can be used by multiple integration instances, including instances on different tenants, but this is not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches.
