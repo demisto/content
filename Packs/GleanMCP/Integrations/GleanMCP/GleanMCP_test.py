@@ -1,13 +1,31 @@
+import copy
 from unittest.mock import AsyncMock
 
 import pytest
 from pytest_mock import MockerFixture
 
 import demistomock as demisto
-from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, main
+from CommonServerPython import CommandResults
+from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
 
 INSTANCE_URL = "https://acme-be.glean.com"
 BEARER_AUTH_TYPE = "Bearer"
+
+
+def search_tool() -> dict:
+    """A Glean-like tool with a required '_user_goal' and an optional '_debug' input property."""
+    return {
+        "name": "search",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}, "cursor": {"type": "string"}, "_user_goal": {}, "_debug": {}},
+            "required": ["query", "_user_goal"],
+        },
+    }
+
+
+def list_tools_result(tools: list[dict]) -> CommandResults:
+    return CommandResults(outputs_prefix="ListTools", outputs={"server_name": "Glean MCP", "Tools": tools})
 
 
 def patch_client(mocker: MockerFixture):
@@ -58,6 +76,82 @@ class TestBuildGleanMcpUrl:
             build_glean_mcp_url("", "default")
 
 
+class TestDropUnderscoreInputProperties:
+    def test_drops_required_and_optional_underscore_properties(self):
+        """
+        Given: A tool with a required and an optional '_'-prefixed input property.
+        When: drop_underscore_input_properties is called.
+        Then: Both are removed from the properties and from 'required', and the other properties are kept.
+        """
+        result = drop_underscore_input_properties(search_tool())
+
+        assert result["inputSchema"]["properties"] == {"query": {"type": "string"}, "cursor": {"type": "string"}}
+        assert result["inputSchema"]["required"] == ["query"]
+        assert result["name"] == "search"
+
+    def test_logs_tool_name_dropped_and_remaining_properties(self, mocker: MockerFixture):
+        """
+        Given: A tool with a required and an optional '_'-prefixed input property.
+        When: drop_underscore_input_properties is called.
+        Then: The debug log names the tool, the dropped properties and the remaining ones, split into required and optional.
+        """
+        debug_mock = mocker.patch.object(demisto, "debug")
+
+        drop_underscore_input_properties(search_tool())
+
+        debug_mock.assert_called_once_with(
+            "Tool 'search': dropped '_'-prefixed input properties. Required: ['_user_goal']. Optional: ['_debug']. "
+            "Remaining input properties: required ['query'], optional ['cursor']."
+        )
+
+    def test_leaves_tool_without_underscore_properties_unchanged(self, mocker: MockerFixture):
+        """
+        Given: A tool whose input properties do not start with '_'.
+        When: drop_underscore_input_properties is called.
+        Then: The tool is returned as is and nothing is logged.
+        """
+        debug_mock = mocker.patch.object(demisto, "debug")
+        tool = {"name": "plain", "inputSchema": {"properties": {"query": {}}, "required": ["query"]}}
+
+        assert drop_underscore_input_properties(tool) == tool
+        debug_mock.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "tool",
+        [{"name": "no_schema"}, {"name": "no_properties", "inputSchema": {"type": "object"}}, {"inputSchema": "invalid"}],
+    )
+    def test_unusual_shapes_are_returned_unchanged(self, tool: dict):
+        """
+        Given: A tool without an input schema, without properties, or with a non-dict schema.
+        When: drop_underscore_input_properties is called.
+        Then: The tool is returned unchanged.
+        """
+        assert drop_underscore_input_properties(tool) == tool
+
+    def test_does_not_modify_input(self):
+        """
+        Given: A tool with '_'-prefixed input properties.
+        When: drop_underscore_input_properties is called.
+        Then: The original tool dictionary is not modified.
+        """
+        tool = search_tool()
+        original = copy.deepcopy(tool)
+
+        drop_underscore_input_properties(tool)
+
+        assert tool == original
+
+    def test_output_schema_is_not_changed(self):
+        """
+        Given: A tool whose output schema has a '_'-prefixed property.
+        When: drop_underscore_input_properties is called.
+        Then: The output schema is kept as is.
+        """
+        tool = {**search_tool(), "outputSchema": {"properties": {"_meta": {}}}}
+
+        assert drop_underscore_input_properties(tool)["outputSchema"] == {"properties": {"_meta": {}}}
+
+
 class TestMain:
     @pytest.mark.asyncio
     async def test_default_auth_type_is_dcr_with_loopback_redirect(self, mocker: MockerFixture):
@@ -67,7 +161,7 @@ class TestMain:
         Then: The client uses Dynamic Client Registration and the loopback redirect URI.
         """
         client_cls = patch_client(mocker)
-        client_cls.return_value.list_tools = AsyncMock(return_value={"tools": []})
+        client_cls.return_value.list_tools = AsyncMock(return_value=list_tools_result([]))
         set_command(mocker, "list-tools", {"instance_url": INSTANCE_URL})
         mocker.patch("GleanMCP.return_results")
 
@@ -135,22 +229,26 @@ class TestMain:
         client_cls.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_list_tools_uses_server_name(self, mocker: MockerFixture):
+    async def test_list_tools_uses_server_name_and_drops_underscore_inputs(self, mocker: MockerFixture):
         """
-        Given: An instance using Dynamic Client Registration.
+        Given: An instance using Dynamic Client Registration, and a server tool with '_'-prefixed input properties.
         When: The list-tools command is run.
-        Then: list_tools is called with the Glean MCP server name.
+        Then: list_tools is called with the Glean MCP server name, and the returned tools have no '_'-prefixed inputs.
         """
         client_cls = patch_client(mocker)
         client = client_cls.return_value
-        client.list_tools = AsyncMock(return_value={"tools": []})
+        client.list_tools = AsyncMock(return_value=list_tools_result([search_tool()]))
         set_command(mocker, "list-tools", {"instance_url": INSTANCE_URL})
         mock_results = mocker.patch("GleanMCP.return_results")
 
         await main()
 
         client.list_tools.assert_awaited_once_with("Glean MCP")
-        mock_results.assert_called_once_with({"tools": []})
+        outputs = mock_results.call_args[0][0].outputs
+        assert outputs["server_name"] == "Glean MCP"
+        [tool] = outputs["Tools"]
+        assert set(tool["inputSchema"]["properties"]) == {"query", "cursor"}
+        assert tool["inputSchema"]["required"] == ["query"]
 
     @pytest.mark.asyncio
     async def test_call_tool_passes_name_and_arguments(self, mocker: MockerFixture):

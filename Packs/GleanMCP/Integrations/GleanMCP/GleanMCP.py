@@ -20,6 +20,44 @@ def build_glean_mcp_url(instance_url: str, server_name: str) -> str:
     return f"{instance_url.rstrip('/')}/mcp/{server_name or DEFAULT_SERVER_NAME}"
 
 
+# Temporary workaround: remove once the Agentix runtime fix that accepts '_'-prefixed field names is available to customers.
+def drop_underscore_input_properties(tool: dict[str, Any]) -> dict[str, Any]:
+    """Return the tool without input properties whose names start with '_', and without them in 'required'.
+
+    The Agentix runtime rejects field names that start with '_' (for example Glean's '_user_goal').
+    Glean marks '_user_goal' as required, but its tools run without it. The input is not modified.
+    """
+    schema = tool.get("inputSchema")
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(schema, dict) or not isinstance(properties, dict):
+        return tool
+    hidden = {name for name in properties if name.startswith("_")}
+    if not hidden:
+        return tool
+    required = schema.get("required")
+    required_names: list[Any] = required if isinstance(required, list) else []
+    kept = {name: prop for name, prop in properties.items() if name not in hidden}
+    new_schema = {**schema, "properties": kept}
+    if isinstance(required, list):
+        new_schema["required"] = [name for name in required if name not in hidden]
+    demisto.debug(
+        f"Tool '{tool.get('name', '')}': dropped '_'-prefixed input properties. "
+        f"Required: {sorted(name for name in hidden if name in required_names)}. "
+        f"Optional: {sorted(name for name in hidden if name not in required_names)}. "
+        f"Remaining input properties: required {[name for name in kept if name in required_names]}, "
+        f"optional {[name for name in kept if name not in required_names]}."
+    )
+    return {**tool, "inputSchema": new_schema}
+
+
+async def list_tools_command(client: Client) -> CommandResults:
+    """Runs list-tools and removes the '_'-prefixed input properties from every tool."""
+    result = await client.list_tools(SERVER_NAME)
+    if isinstance(result.outputs, dict) and isinstance(result.outputs.get("Tools"), list):
+        result.outputs = {**result.outputs, "Tools": [drop_underscore_input_properties(tool) for tool in result.outputs["Tools"]]}
+    return result
+
+
 async def main() -> None:  # pragma: no cover
     params = demisto.params()
     args = demisto.args()
@@ -52,7 +90,7 @@ async def main() -> None:  # pragma: no cover
             return_results(await client.test_connection())
 
         elif command == "list-tools":
-            return_results(await client.list_tools(SERVER_NAME))
+            return_results(await list_tools_command(client))
 
         elif command == "call-tool":
             return_results(await client.call_tool(args["name"], args.get("arguments", "")))
