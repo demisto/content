@@ -421,7 +421,7 @@ script:
       description: The action that triggered the alert.
       type: String
     - contextPath: HelloWorld.Event.date
-      description: The date of the alert occurrence, as returned by the API.
+      description: The date of the alert occurrence, as returned by the API, in ISO 8601 format (e.g., "2026-01-15T00:00:00").
       type: Date
     - contextPath: HelloWorld.Event.status
       description: The status of the alert.

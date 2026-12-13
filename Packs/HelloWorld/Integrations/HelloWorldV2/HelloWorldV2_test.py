@@ -2664,7 +2664,7 @@ def test_get_events_command(mocker: MockerFixture):
     # Assertions
     assert results.outputs_prefix == "HelloWorld.Event"
     assert results.raw_response == mock_events
-    assert results.outputs == [{**event, "_time": "2026-01-15T00:00:00Z", "source_log_type": "Alert"} for event in mock_events]
+    assert results.outputs == [{**event, "_time": f"{event['date']}Z", "source_log_type": "Alert"} for event in mock_events]
     assert mock_get_alert_list.call_count == 1
     # Verify the call was made with correct parameters
     assert mock_get_alert_list.call_args.kwargs == {
