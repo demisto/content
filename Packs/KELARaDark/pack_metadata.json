@@ -1,17 +1,25 @@
 {
-    "name": "KELA RaDark",
-    "description": "This content pack enables you to fetch incidents and manage your RaDark monitor from Cortex XSOAR.",
+    "name": "KELA RaDark (Deprecated)",
+    "description": "Deprecated. Use KELA Monitor instead.",
     "support": "partner",
-    "currentVersion": "1.1.14",
+    "currentVersion": "1.1.15",
     "author": "KELA",
-    "url": "ke-la.com",
+    "url": "https://www.kelacyber.com",
     "email": "support@ke-la.com",
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],
-    "tags": [],
-    "useCases": [],
+    "tags": [
+        "Threat Intelligence",
+        "Dark Web"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Breach Notification"
+    ],
     "keywords": [
+        "KELA",
+        "RaDark",
         "Darknet",
         "darkweb",
         "dark",
@@ -26,7 +34,9 @@
         "intel",
         "recon"
     ],
-    "githubUser": [],
+    "githubUser": [
+        "hadarsapan-max"
+    ],
     "marketplaces": [
         "xsoar",
         "marketplacev2",
