@@ -172,8 +172,8 @@ def test_tenant_client_headers(tenant_client):
         ("issue_log_bundle", (), {"method": "POST", "url_suffix": "/public_api/v1/logs", "resp_type": "response"}),
         ("set_network_interface", ({"name": "eth1"},), {"method": "POST",
          "url_suffix": "/public_api/v1/network/interface", "json_data": {"name": "eth1"}}),
-        ("set_internal_subnet", ("172.20.0.0/18",),
-         {"method": "POST", "url_suffix": "/public_api/v1/network/internal_subnet", "json_data": {"docker_subnet": "172.20.0.0/18"}}),
+        ("set_internal_subnet", ("192.0.2.0/24",),
+         {"method": "POST", "url_suffix": "/public_api/v1/network/internal_subnet", "json_data": {"docker_subnet": "192.0.2.0/24"}}),
         ("set_proxy", ({"proxy_type": ""},), {"method": "POST",
          "url_suffix": "/public_api/v1/network/proxy", "json_data": {"proxy_type": ""}}),
         ("set_ntp", (["pool.ntp.org"],), {"method": "POST",
@@ -832,8 +832,8 @@ def test_internal_subnet_update_command(mocker, params):
     """
     mocker.patch.object(ApplianceClient, "generate_token", return_value=load_fixture("appliance_token"))
     set_subnet = mocker.patch.object(ApplianceClient, "set_internal_subnet", return_value={"reply": None})
-    internal_subnet_update_command({"broker_addresses": "broker1.example.com", "docker_subnet": "172.20.0.0/18"}, params)
-    set_subnet.assert_called_once_with("172.20.0.0/18")
+    internal_subnet_update_command({"broker_addresses": "broker1.example.com", "docker_subnet": "192.0.2.0/24"}, params)
+    set_subnet.assert_called_once_with("192.0.2.0/24")
 
 
 @pytest.mark.parametrize(
