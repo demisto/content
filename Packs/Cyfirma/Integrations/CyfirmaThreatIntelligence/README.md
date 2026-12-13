@@ -69,6 +69,10 @@ There are no input arguments for this command.
 
 ```!cyfirma-get-ip```
 
+#### Human Readable Output
+>
+> CYFIRMA Indicators - Type: ip
+
 ### cyfirma-get-domain
 
 ***
@@ -97,6 +101,10 @@ There are no input arguments for this command.
 #### Command example
 
 ```!cyfirma-get-domain```
+
+#### Human Readable Output
+>
+> CYFIRMA Indicators - Type: domain
 
 ### cyfirma-get-url
 
@@ -127,6 +135,10 @@ There are no input arguments for this command.
 
 ```!cyfirma-get-url```
 
+#### Human Readable Output
+>
+> CYFIRMA Indicators - Type: url
+
 ### cyfirma-get-file
 
 ***
@@ -155,6 +167,10 @@ There are no input arguments for this command.
 #### Command example
 
 ```!cyfirma-get-file```
+
+#### Human Readable Output
+>
+> CYFIRMA Indicators - Type: file
 
 ### cyfirma-get-ioc-search
 
@@ -186,6 +202,10 @@ Searches CYFIRMA for an indicator by value.
 #### Command example
 
 ```!cyfirma-get-ioc-search value=<indicator_value>```
+
+#### Human Readable Output
+>
+> Search Results for Indicator with value
 
 ### cyfirma-get-threat-actor-search
 
@@ -221,6 +241,10 @@ Searches CYFIRMA for a threat actor by name.
 
 ```!cyfirma-get-threat-actor-search value=<threat_actor_name>```
 
+#### Human Readable Output
+>
+> Search Results for Threaat actor with value
+
 ### cyfirma-get-malware-search
 
 ***
@@ -252,6 +276,10 @@ Searches CYFIRMA for malware by name.
 #### Command example
 
 ```!cyfirma-get-malware-search value=<malware_name>```
+
+#### Human Readable Output
+>
+> Search Results for Malware with value
 
 ### cyfirma-get-vulnerability-search
 
@@ -294,6 +322,10 @@ Searches CYFIRMA for a vulnerability by CVE ID.
 #### Command example
 
 ```!cyfirma-get-vulnerability-search value=CVE-2024-12345```
+
+#### Human Readable Output
+>
+> Search Results for Vulnerabilitiy with value
 
 ## Troubleshooting
 

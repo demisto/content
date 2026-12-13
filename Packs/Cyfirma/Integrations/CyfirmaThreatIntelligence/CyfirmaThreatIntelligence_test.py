@@ -490,12 +490,6 @@ def test_test_module_lookback_too_long(client, ti, vul):
     assert "look-back period" in res
 
 
-@pytest.mark.parametrize("exc_msg", ["Forbidden", "Unauthorized"])
-def test_test_module_auth_error(client, mocker, exc_msg):
-    mocker.patch.object(client, "call_get_request", side_effect=DemistoException(exc_msg))
-    assert cf.test_module(client, True, True, 60).startswith("Authorization Error")
-
-
 def test_test_module_other_error_reraised(client, mocker):
     mocker.patch.object(client, "call_get_request", side_effect=DemistoException("Server exploded"))
     with pytest.raises(DemistoException):
@@ -660,37 +654,6 @@ def test_build_result_malware():
     assert out["target_technologies"] == ""
 
 
-# ----------------------------------------------------------------------------------------------
-# fetch_feeds_by_type / feed_search
-# ----------------------------------------------------------------------------------------------
-
-
-def test_fetch_feeds_by_type(client, mocker):
-    get = mocker.patch.object(
-        client,
-        "call_get_request",
-        return_value={"objects": [{"type": "indicator", "pattern": "[ipv4-addr:value = '1.1.1.1']", "confidence": 90}]},
-    )
-    res = cf.fetch_feeds_by_type(client, "ip")
-    get.assert_called_once_with(cf._IOC_API_PATHS, params={"types": ["ip"]})
-    assert isinstance(res.outputs, list)
-    assert res.outputs[0]["value"] == "1.1.1.1"
-    assert "Type: ip" in res.readable_output
-
-
-def test_fetch_feeds_by_type_no_objects(client, mocker):
-    mocker.patch.object(client, "call_get_request", return_value={})
-    assert cf.fetch_feeds_by_type(client, "ip").readable_output == "For current request no data found."
-
-
-def test_fetch_feeds_by_type_error(client, mocker):
-    mocker.patch.object(client, "call_get_request", side_effect=RuntimeError("boom"))
-    err = mocker.patch.object(demisto, "error")
-    with pytest.raises(RuntimeError):
-        cf.fetch_feeds_by_type(client, "ip")
-    err.assert_called_once()
-
-
 def test_feed_search_missing_value(client):
     with pytest.raises(ValueError, match="value"):
         cf.feed_search(client, cf.LABEL_INDICATOR, {})
@@ -730,6 +693,43 @@ def test_feed_search_success(client, mocker, search_type, param_name, path):
 # ----------------------------------------------------------------------------------------------
 
 BASE_PARAMS = {"url": "https://api.cyfirma.test/", "api_key": {"password": "k"}}
+
+
+@pytest.mark.parametrize("exc_msg", ["Forbidden", "Unauthorized"])
+def test_test_module_auth_error(client, mocker, exc_msg):
+    mocker.patch.object(client, "call_get_request", side_effect=DemistoException(exc_msg))
+    with pytest.raises(DemistoException, match="Authorization Error"):
+        cf.test_module(client, True, True, 60)
+
+
+@pytest.mark.parametrize("tailored, suffix", [(True, cf._TAILORED_PATHS), (False, cf._ALL_PATHS)])
+def test_fetch_feeds_by_type(client, mocker, tailored, suffix):
+    get = mocker.patch.object(
+        client,
+        "call_get_request",
+        return_value={"objects": [{"type": "indicator", "pattern": "[ipv4-addr:value = '1.1.1.1']", "confidence": 90}]},
+    )
+    res = cf.fetch_feeds_by_type(client, "ip", tailored)
+    get.assert_called_once_with(end_point=f"{cf._IOC_API_PATHS}{suffix}", params={"types": ["ip"]})
+    assert isinstance(res.outputs, list)
+    assert res.outputs
+    assert isinstance(res.outputs[0], dict)
+    assert res.outputs[0].get("value") == "1.1.1.1"
+    assert "Type: ip" in res.readable_output
+
+
+def test_fetch_feeds_by_type_no_objects(client, mocker):
+    mocker.patch.object(client, "call_get_request", return_value={})
+    res = cf.fetch_feeds_by_type(client, "ip", True)
+    assert res.readable_output == "For current request no data found."
+
+
+def test_fetch_feeds_by_type_error(client, mocker):
+    mocker.patch.object(client, "call_get_request", side_effect=RuntimeError("boom"))
+    err = mocker.patch.object(demisto, "error")
+    with pytest.raises(RuntimeError):
+        cf.fetch_feeds_by_type(client, "ip", True)
+    err.assert_called_once()
 
 
 @pytest.fixture
@@ -846,3 +846,61 @@ def test_main_generic_error(mocker, main_env):
     main_env["return_error"].side_effect = raise_return_error
     with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
         cf.main()
+
+
+def test_extract_json_dict_passthrough(client):
+    data = {"objects": []}
+    assert client._extract_json(data, (200,)) is data
+
+
+def test_extract_json_ok_response(client, mocker):
+    response = mocker.Mock(status_code=200, content=b"{}")
+    response.json.return_value = {"a": 1}
+    assert client._extract_json(response, (200,)) == {"a": 1}
+
+
+@pytest.mark.parametrize("status_code, content", [(204, b"x"), (200, b"")])
+def test_extract_json_unusable_response(client, mocker, status_code, content):
+    response = mocker.Mock(status_code=status_code, content=content)
+    assert client._extract_json(response, (200,)) == {}
+    response.json.assert_not_called()
+
+
+def test_call_get_request_default_headers(client, mocker):
+    http = mocker.patch.object(client, "_http_request", return_value={"ok": True})
+    assert client.call_get_request("/p", params={"a": 1}) == {"ok": True}
+    kwargs = http.call_args.kwargs
+    assert kwargs["method"] == "GET"
+    assert kwargs["url_suffix"] == "/p"
+    assert kwargs["params"] == {"a": 1}
+    assert "X-Request-ID" in kwargs["headers"]
+
+
+def test_call_get_request_custom_headers(client, mocker):
+    http = mocker.patch.object(client, "_http_request", return_value={})
+    client.call_get_request("/p", headers={"H": "v"})
+    assert http.call_args.kwargs["headers"] == {"H": "v"}
+
+
+def test_fetch_all_pages_stops_at_max_pages(client, mocker, monkeypatch):
+    monkeypatch.setattr(cf, "MAX_PAGES", 2)
+    get = mocker.patch.object(client, "call_get_request", return_value={"objects": [1]})
+    debug = mocker.patch.object(demisto, "debug")
+    feeds: list = []
+    client.fetch_all_pages({}, "/p", feeds)
+    assert feeds == [1, 1]
+    assert get.call_count == 2
+    assert "MAX_PAGES=2" in debug.call_args.args[0]
+
+
+def test_main_unknown_command(mocker):
+    mocker.patch.object(demisto, "params", return_value={"url": "https://x", "api_key": {"password": "k"}})
+    mocker.patch.object(demisto, "command", return_value="bogus")
+    mocker.patch.object(demisto, "args", return_value={})
+    for name in ("info", "debug", "error"):
+        mocker.patch.object(demisto, name)
+    mocker.patch.object(cf, "Client")
+    mocker.patch.object(cf, "APIKeyAuthHandler")
+    return_error = mocker.patch.object(cf, "return_error")
+    cf.main()
+    assert "Command bogus is not implemented" in return_error.call_args.args[0]

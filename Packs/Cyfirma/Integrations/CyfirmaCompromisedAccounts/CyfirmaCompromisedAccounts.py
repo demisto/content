@@ -9,8 +9,6 @@ import traceback
 from typing import Any
 from datetime import datetime, UTC
 
-# from urllib.parse import urljoin
-
 import dateparser
 import demistomock as demisto
 from CommonServerPython import *  # noqa # pylint: disable=unused-wildcard-import
@@ -70,14 +68,19 @@ def parse_date(value: str | None):
 class Client(ContentClient):
     """HTTP client for the CYFIRMA DeCYFIR compromised-accounts API."""
 
+    def _extract_json(self, response: Any, ok_statuses: tuple[int, ...]) -> dict:
+        if isinstance(response, dict):
+            return response
+        if getattr(response, "status_code", None) in ok_statuses and getattr(response, "content", None):
+            return response.json()
+        return {}
+
     def call_get_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """Call the API with a GET request and return the JSON response."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self._http_request(method="GET", url=end_point, params=params, headers=headers)
-        if response.status_code == 200 and response.content:
-            return response.json()
-        return {}
+        response = self._http_request(method="GET", url_suffix=end_point, params=params, headers=headers)
+        return self._extract_json(response, (200,))
 
     def populate_custom_fields(self, data: dict) -> dict:
         """Build the compromised-account grid custom field for an alert.
@@ -111,7 +114,7 @@ class Client(ContentClient):
         """
 
         occurred_date = parse_date(event.get("lastModifiedDate") or event.get("createdDate"))
-        breach_date = parse_date(event.get("compromisedDetails", {}).get("breachDate", ""))
+        breach_date = parse_date((event.get("compromisedDetails") or {}).get("breachDate", ""))
 
         return {
             "type": event.get("categoryLabel", ""),
@@ -184,13 +187,14 @@ def test_module(client: Client) -> str:
         res = client.call_get_request(_TEST_PATH)
     except DemistoException as e:
         if "Forbidden" in str(e) or "Unauthorized" in str(e):
-            return "Authorization Error: make sure API Key is correctly set"
+            raise DemistoException("Authorization Error: make sure API Key is correctly set") from e
         raise
 
     if not res or not res.get("isOrgActive", False):
-        return "Not Authorized"
+        raise DemistoException("Not Authorized")
     if "isCompanyActive" in res and not res.get("isCompanyActive", False):
-        return "Not Authorized"
+        raise DemistoException("Not Authorized")
+
     return "ok"
 
 
@@ -263,11 +267,13 @@ def main() -> None:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        tb = traceback.format_exc()
-        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
+        demisto.error(f"Exception occurred: {e}")
+        demisto.debug(traceback.format_exc())
         if "Forbidden" in str(e):
-            return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
+            msg = "Authorization Error: make sure API Key is correctly set"
+        else:
+            msg = f"Failed to execute {command} command.\nError:\n{e}"
+        return_error(msg)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

@@ -206,28 +206,30 @@ def test_get_incidents_zero_size(client, mocker):
 @pytest.mark.parametrize("exc_msg", ["Forbidden", "Unauthorized"])
 def test_test_module_auth_error(client, mocker, exc_msg):
     mocker.patch.object(client, "call_get_request", side_effect=DemistoException(exc_msg))
-    assert cf.test_module(client).startswith("Authorization Error")
+    with pytest.raises(DemistoException, match="Authorization Error"):
+        cf.test_module(client)
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{}, {"isOrgActive": False}, {"isOrgActive": True, "isCompanyActive": False}],
+)
+def test_test_module_not_authorized(client, mocker, response):
+    mocker.patch.object(client, "call_get_request", return_value=response)
+    with pytest.raises(DemistoException, match="Not Authorized"):
+        cf.test_module(client)
+
+
+@pytest.mark.parametrize("response", [{"isOrgActive": True, "isCompanyActive": True}, {"isOrgActive": True}])
+def test_test_module_ok(client, mocker, response):
+    mocker.patch.object(client, "call_get_request", return_value=response)
+    assert cf.test_module(client) == "ok"
 
 
 def test_test_module_other_error_reraised(client, mocker):
     mocker.patch.object(client, "call_get_request", side_effect=DemistoException("Server exploded"))
     with pytest.raises(DemistoException):
         cf.test_module(client)
-
-
-@pytest.mark.parametrize(
-    "response, expected",
-    [
-        ({}, "Not Authorized"),
-        ({"isOrgActive": False}, "Not Authorized"),
-        ({"isOrgActive": True, "isCompanyActive": False}, "Not Authorized"),
-        ({"isOrgActive": True, "isCompanyActive": True}, "ok"),
-        ({"isOrgActive": True}, "ok"),
-    ],
-)
-def test_test_module_responses(client, mocker, response, expected):
-    mocker.patch.object(client, "call_get_request", return_value=response)
-    assert cf.test_module(client) == expected
 
 
 def test_test_module_pings_test_path(client, mocker):
@@ -426,3 +428,88 @@ def test_main_generic_error(mocker, main_env):
     mocker.patch.object(cf, "return_error", side_effect=raise_return_error)
     with pytest.raises(ReturnErrorCalled, match=r"Failed to execute test-module command.[\s\S]*kaboom"):
         cf.main()
+
+
+def test_extract_json_dict_passthrough(client):
+    data = {"data": []}
+    assert client._extract_json(data, (200,)) is data
+
+
+def test_extract_json_ok_response(client, mocker):
+    response = mocker.Mock(status_code=200, content=b"{}")
+    response.json.return_value = {"a": 1}
+    assert client._extract_json(response, (200,)) == {"a": 1}
+
+
+@pytest.mark.parametrize("status_code, content", [(204, b"x"), (200, b"")])
+def test_extract_json_unusable_response(client, mocker, status_code, content):
+    response = mocker.Mock(status_code=status_code, content=content)
+    assert client._extract_json(response, (200,)) == {}
+    response.json.assert_not_called()
+
+
+def test_call_get_request_default_headers(client, mocker):
+    http = mocker.patch.object(client, "_http_request", return_value={"ok": True})
+    assert client.call_get_request("/p", params={"a": 1}) == {"ok": True}
+    kwargs = http.call_args.kwargs
+    assert kwargs["method"] == "GET"
+    assert kwargs["url_suffix"] == "/p"
+    assert kwargs["params"] == {"a": 1}
+    assert "X-Request-ID" in kwargs["headers"]
+
+
+def test_call_get_request_custom_headers(client, mocker):
+    http = mocker.patch.object(client, "_http_request", return_value={})
+    client.call_get_request("/p", headers={"H": "v"})
+    assert http.call_args.kwargs["headers"] == {"H": "v"}
+
+
+# ----------------------------------------------------------------------------------------------
+# Pagination
+# ----------------------------------------------------------------------------------------------
+
+
+def _run_pages(client, mocker, page_response):
+    """Run get_incidents on a single endpoint and return (incidents, requested pages)."""
+    mocker.patch.object(cf, "_API_PATHS", {"CUS": "/p"})
+    pages: list = []
+
+    def fake_get(path, params=None, headers=None):
+        assert params is not None
+        pages.append(params["page"])
+        return page_response(params["page"])
+
+    mocker.patch.object(client, "call_get_request", side_effect=fake_get)
+    return client.get_incidents({"size": 10}), pages
+
+
+def test_get_incidents_follows_total_pages(client, mocker):
+    incidents, pages = _run_pages(client, mocker, lambda page: {"data": [{"uid": str(page)}], "metaData": {"totalPages": 3}})
+    assert pages == [0, 1, 2]
+    assert [i["dbotMirrorId"] for i in incidents] == ["0", "1", "2"]
+
+
+def test_get_incidents_follows_has_next(client, mocker):
+    incidents, pages = _run_pages(
+        client,
+        mocker,
+        lambda page: {"data": [{"uid": str(page)}], "metaData": {"isLast": page == 1, "hasNext": page == 0}},
+    )
+    assert pages == [0, 1]
+    assert len(incidents) == 2
+
+
+def test_get_incidents_stops_on_empty_page(client, mocker):
+    incidents, pages = _run_pages(
+        client,
+        mocker,
+        lambda page: {"data": [{"uid": "1"}] if page == 0 else [], "metaData": {"totalPages": 99}},
+    )
+    assert pages == [0, 1]
+    assert len(incidents) == 1
+
+
+def test_build_incident_json_null_details(client):
+    incident = client.build_incident_json({"uid": "1", "compromisedDetails": None})
+    assert incident["datetimeofthebreach"] is None
+    assert incident["dbotMirrorId"] == "1"

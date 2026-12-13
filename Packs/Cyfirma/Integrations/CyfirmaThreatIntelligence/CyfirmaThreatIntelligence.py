@@ -9,7 +9,6 @@ import traceback
 import uuid
 from typing import Any
 
-# from urllib.parse import urljoin
 
 import demistomock as demisto
 
@@ -32,6 +31,7 @@ DEFAULT_FIRST_FETCH_DAYS = 15
 MAX_DAYS_WITHOUT_TAILORING = 2
 TA_SEARCH_CHUNK_SIZE = 10
 INDICATOR_BATCH_SIZE = 2500
+MAX_PAGES = 200
 
 _BASE_PREFIX_PATH = "/api/ex/v3/da"
 _TEST_PATH = "/foo/ping"
@@ -244,7 +244,6 @@ def confidence_to_score(confidence: Any) -> tuple[int, str]:
         value = int(confidence)
     except (TypeError, ValueError):
         return 1, "Benign"
-
     if value >= 80:
         return 3, "Malicious"
     if value >= 50:
@@ -350,14 +349,19 @@ def _parse_days(value: Any, default: int = DEFAULT_FIRST_FETCH_DAYS) -> int:
 class Client(ContentClient):
     """HTTP client for the CYFIRMA threat-intelligence API."""
 
+    def _extract_json(self, response: Any, ok_statuses: tuple[int, ...]) -> dict:
+        if isinstance(response, dict):
+            return response
+        if getattr(response, "status_code", None) in ok_statuses and getattr(response, "content", None):
+            return response.json()
+        return {}
+
     def call_get_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """GET request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self.get(end_point, params=params, headers=headers)
-        if response.status_code == 200 and response.content:
-            return response.json()
-        return {}
+        response = self._http_request(method="GET", url_suffix=end_point, params=params, headers=headers)
+        return self._extract_json(response, (200,))
 
     def identify_feed_type(self, obj: dict) -> tuple[str, str]:
         """Determine the XSOAR indicator value and type for a STIX object.
@@ -545,22 +549,27 @@ class Client(ContentClient):
         return ti_obj
 
     def fetch_all_pages(self, params: dict, path: str, feeds: list) -> None:
-        """Page through an endpoint (starting at page 0) until an empty page is returned.
+        """Page through an endpoint (starting at page 0) until an empty page or ``MAX_PAGES`` is reached.
 
         Args:
             params: Base query parameters; copied, so the caller's dict is not modified.
             path: Endpoint to query.
             feeds: List that the returned STIX objects are appended to.
         """
-        headers: dict = {"X-Request-ID": str(uuid.uuid4())}
         request_params = {**params, "page": 0}
-        while True:
-            response = self.call_get_request(path, params=request_params, headers=headers)
+        for _ in range(MAX_PAGES):
+            response = self.call_get_request(
+                path,
+                params=request_params,
+                headers={"X-Request-ID": str(uuid.uuid4())},
+            )
             objects = (response or {}).get("objects") or []
             if not objects:
-                break
+                return
             feeds.extend(objects)
             request_params["page"] += 1
+
+        demisto.debug(f"fetch_all_pages: reached MAX_PAGES={MAX_PAGES} for {path}; stopping to avoid an endless loop")
 
     def fetch_threat_actors_data(self, ta_names: list, feeds: list) -> None:
         """Enrich the feed with objects related to the given threat actors.
@@ -680,13 +689,14 @@ def test_module(
         res = client.call_get_request(_TEST_PATH)
     except DemistoException as e:
         if "Forbidden" in str(e) or "Unauthorized" in str(e):
-            return "Authorization Error: make sure API Key is correctly set"
-        raise e
+            raise DemistoException("Authorization Error: make sure API Key is correctly set") from e
+        raise
 
     if not res or not res.get("isOrgActive", False):
         raise DemistoException("Not Authorized")
     if "isCompanyActive" in res and not res.get("isCompanyActive", False):
         raise DemistoException("Not Authorized")
+
     return "ok"
 
 
@@ -879,7 +889,7 @@ def build_result(data: list[dict], data_type: str, title: str) -> CommandResults
     )
 
 
-def fetch_feeds_by_type(client: Client, feed_type: str) -> CommandResults:
+def fetch_feeds_by_type(client: Client, feed_type: str, fetch_tailored_indicators: bool) -> CommandResults:
     """Commands ``cyfirma-ip/domain/url/file-get``: list indicators of one observable type.
 
     The original returned the raw object list to ``return_results``; it now returns
@@ -888,6 +898,8 @@ def fetch_feeds_by_type(client: Client, feed_type: str) -> CommandResults:
     Args:
         client: Configured API client.
         feed_type: Indicator type to query ("ip", "domain", "url" or "file").
+        fetch_tailored_indicators: Whether to fetch tailored indicators.
+        fetch_tailored_vulnerabilities: Whether to fetch tailored vulnerabilities.
 
     Returns:
         CommandResults built by ``build_result``.
@@ -896,12 +908,15 @@ def fetch_feeds_by_type(client: Client, feed_type: str) -> CommandResults:
         Exception: Errors are logged (with traceback) and re-raised.
     """
     try:
-        response = client.call_get_request(_IOC_API_PATHS, params={"types": [feed_type]})
+        ioc_suffix = _TAILORED_PATHS if fetch_tailored_indicators else _ALL_PATHS
+        end_point = f"{_IOC_API_PATHS}{ioc_suffix}"
+        response = client.call_get_request(end_point=end_point, params={"types": [feed_type]})
         return build_result(
             data=response.get("objects", []),
             data_type=LABEL_INDICATOR,
             title=f"CYFIRMA Indicators - Type: {feed_type}",
         )
+
     except Exception as e:
         demisto.error(f"Error at fetch_feeds_by_type: {e}\nTraceback: {traceback.format_exc()}")
         raise
@@ -964,7 +979,7 @@ def main() -> None:
         fetch_tailored_indicators = argToBoolean(params.get("fetchTailoredIndicators", True))
         fetch_tailored_vulnerabilities = argToBoolean(params.get("fetchTailoredVulnerability", True))
 
-        api_path = urljoin(url=api_url, suffix=_BASE_PREFIX_PATH.lstrip("/"))
+        api_path = urljoin(url=f"{api_url}", suffix=_BASE_PREFIX_PATH)
 
         client = Client(
             base_url=api_path,
@@ -994,18 +1009,20 @@ def main() -> None:
                 fetch_tailored_vulnerabilities=fetch_tailored_vulnerabilities,
             )
         elif command in _TYPE_COMMANDS:
-            return_results(fetch_feeds_by_type(client, _TYPE_COMMANDS[command]))
+            return_results(fetch_feeds_by_type(client, _TYPE_COMMANDS[command], fetch_tailored_indicators))
         elif command in _SEARCH_COMMANDS:
             return_results(feed_search(client, _SEARCH_COMMANDS[command], args))
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        tb = traceback.format_exc()
-        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
+        demisto.error(f"Exception occurred: {e}")
+        demisto.debug(traceback.format_exc())
         if "Forbidden" in str(e):
-            return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
+            msg = "Authorization Error: make sure API Key is correctly set"
+        else:
+            msg = f"Failed to execute {command} command.\nError:\n{e}"
+        return_error(msg)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

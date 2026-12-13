@@ -86,6 +86,10 @@ There are no input arguments for this command.
 !cyfirma-alert-parser
 ```
 
+#### Human Readable Output
+>
+> Parsed alert
+
 ### cyfirma-takedown-initiate
 
 ***
@@ -114,6 +118,10 @@ Create a take-down request for a CYFIRMA alert.
 ```
 !cyfirma-takedown-initiate alert_id=<alert_id> comment="Please take this down"
 ```
+
+#### Human Readable Output
+>
+> Take Down Request Created Successfully - Ticket ID
 
 ### cyfirma-takedown-list
 
@@ -150,6 +158,10 @@ List existing CYFIRMA take-down tickets.
 ```
 !cyfirma-takedown-list domain=example.com size=50 page=0
 ```
+
+#### Human Readable Output
+>
+> CYFIRMA Take Down List
 
 ## Troubleshooting
 

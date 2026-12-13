@@ -12,7 +12,6 @@ import Cyfirma
 from Cyfirma import (
     Client,
     _parse_date,
-    command_alertdetailextraction,
     fetch_incidents,
     get_severity,
     get_take_down_list,
@@ -23,6 +22,8 @@ from Cyfirma import (
 )
 
 BASE_URL = "https://api.example.com/api/ex/v3/da"
+
+VALID_PARAMS = {"url": "https://api.example.com/", "api_key": {"password": "secret"}}
 
 
 class ReturnErrorCalled(Exception):
@@ -179,16 +180,6 @@ def test_extract_json_status_not_accepted_returns_empty(client, mocker, status):
 
 def test_extract_json_empty_content_returns_empty(client, mocker):
     assert client._extract_json(_response(mocker, content=b""), (200,)) == {}
-
-
-def test_call_get_request_builds_request(client, mocker):
-    http = mocker.patch.object(Client, "_http_request", return_value=_response(mocker))
-    assert client.call_get_request("/g", params={"p": 1}) == {"r": 1}
-    kwargs = http.call_args.kwargs
-    assert kwargs["method"] == "GET"
-    assert kwargs["end_point"] == "/g"
-    assert kwargs["params"] == {"p": 1}
-    assert "X-Request-ID" in kwargs["headers"]
 
 
 def test_call_get_request_keeps_custom_headers(client, mocker):
@@ -360,11 +351,6 @@ def test_build_incident_json_mirror_id_falls_back_to_uid(client):
     assert incident["dbotMirrorId"] == "U9"
 
 
-# ----------------------------------------------------------------------------
-# Client: get_incidents (pagination) / take down
-# ----------------------------------------------------------------------------
-
-
 def _paged(mocker, responses):
     """Patch call_get_request to serve responses by requested page; returns the list of pages asked for."""
     pages: list[int] = []
@@ -522,12 +508,6 @@ def test_test_module_ok_company_active(client, mocker):
         return_value={"isOrgActive": True, "isCompanyActive": True},
     )
     assert Cyfirma.test_module(client) == "ok"
-
-
-@pytest.mark.parametrize("msg", ["Forbidden", "Unauthorized"])
-def test_test_module_auth_errors(client, mocker, msg):
-    mocker.patch.object(Client, "call_get_request", side_effect=DemistoException(msg))
-    assert Cyfirma.test_module(client) == "Authorization Error: make sure API Key is correctly set"
 
 
 def test_test_module_other_error_is_raised(client, mocker):
@@ -736,33 +716,37 @@ def test_fetch_incidents_invalid_first_fetch(client, mocker):
     get.assert_not_called()
 
 
-# ----------------------------------------------------------------------------
-# cyfirma-alert-parser (returns CommandResults / raises, never prints)
-# ----------------------------------------------------------------------------
+def test_call_get_request_builds_request(client, mocker):
+    http = mocker.patch.object(client, "_http_request", return_value={"r": 1})
+    assert client.call_get_request("/g", params={"p": 1}) == {"r": 1}
+    kwargs = http.call_args.kwargs
+    assert kwargs["method"] == "GET"
+    assert kwargs["url_suffix"] == "/g"
+    assert kwargs["params"] == {"p": 1}
+    assert "X-Request-ID" in kwargs["headers"]
 
 
-def test_alert_parser_success(mocker):
-    mocker.patch.object(
-        demisto,
-        "incident",
-        return_value={
-            "CustomFields": {
-                "cyfirmaalertdetails": [
-                    {"fields": "Alertid", "values": "A1"},
-                    {"fields": "Category", "values": "AS"},
-                    {"fields": "", "values": "ignored"},
-                    {"fields": "NoValue"},
-                ]
-            }
-        },
-    )
-    result = command_alertdetailextraction()
-    assert result.outputs_prefix == "Cyfirma.Alert"
-    assert result.outputs == {
-        "Alertid": "A1",
-        "Category": "AS",
-        "NoValue": None,
+@pytest.mark.parametrize("msg", ["Forbidden", "Unauthorized"])
+def test_test_module_auth_errors(client, mocker, msg):
+    mocker.patch.object(client, "call_get_request", side_effect=DemistoException(msg))
+    with pytest.raises(DemistoException, match="Authorization Error"):
+        Cyfirma.test_module(client)
+
+
+def test_alert_parser_success():
+    incident = {
+        "CustomFields": {
+            "cyfirmaalertdetails": [
+                {"fields": "Alertid", "values": "A1"},
+                {"fields": "Category", "values": "AS"},
+                {"fields": "", "values": "ignored"},
+                {"fields": "NoValue"},
+            ]
+        }
     }
+    result = Cyfirma.command_alertdetailextraction(incident)
+    assert result.outputs_prefix == "Cyfirma.Alert"
+    assert result.outputs == {"Alertid": "A1", "Category": "AS", "NoValue": None}
     assert "Parsed alert" in result.readable_output
 
 
@@ -775,17 +759,37 @@ def test_alert_parser_success(mocker):
         {"CustomFields": {"cyfirmaalertdetails": []}},
     ],
 )
-def test_alert_parser_empty_grid(mocker, incident):
-    mocker.patch.object(demisto, "incident", return_value=incident)
+def test_alert_parser_empty_grid(incident):
     with pytest.raises(DemistoException, match="cyfirmaalertdetails is empty"):
-        command_alertdetailextraction()
+        Cyfirma.command_alertdetailextraction(incident)
 
 
-# ----------------------------------------------------------------------------
-# main
-# ----------------------------------------------------------------------------
+@pytest.mark.parametrize("method_name", ["call_post_request", "call_put_request"])
+def test_write_requests_keep_custom_headers(client, mocker, method_name):
+    http = mocker.patch.object(client, "_http_request", return_value={})
+    getattr(client, method_name)("/x", headers={"H": "v"})
+    assert http.call_args.kwargs["headers"] == {"H": "v"}
 
-VALID_PARAMS = {"url": "https://api.example.com/", "api_key": {"password": "secret"}}
+
+def test_main_passes_current_incident_to_alert_parser(mocker):
+    params = {"url": "https://api.example.com", "api_key": {"password": "k"}}
+    incident = {"id": "1"}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "command", return_value="cyfirma-alert-parser")
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "getLastRun", return_value={})
+    mocker.patch.object(demisto, "incident", return_value=incident)
+    mocker.patch.object(demisto, "info")
+    mocker.patch.object(Cyfirma, "Client")
+    mocker.patch.object(Cyfirma, "return_results")
+    parser = mocker.patch.object(Cyfirma, "command_alertdetailextraction")
+    Cyfirma.main()
+    parser.assert_called_once_with(incident=incident)
+
+
+def test_build_incident_json_null_alert_details(client):
+    incident = client._build_incident_json({"alertId": "A1", "alertDetails": None})
+    assert incident["dbotMirrorId"] == "A1"
 
 
 def _run_main(mocker, command, params=None, args=None):

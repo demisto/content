@@ -10,8 +10,6 @@ import traceback
 from typing import Any
 from datetime import datetime, UTC
 
-# from urllib.parse import urljoin
-
 import dateparser
 import demistomock as demisto
 from CommonServerPython import *  # noqa # pylint: disable=unused-wildcard-import
@@ -145,14 +143,14 @@ class Client(ContentClient):
         """GET request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self._http_request(method="GET", end_point=end_point, params=params, headers=headers)
+        response = self._http_request(method="GET", url_suffix=end_point, params=params, headers=headers)
         return self._extract_json(response, (200,))
 
     def call_post_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """POST request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self._http_request(method="POST", end_point=end_point, params=params, headers=headers)
+        response = self._http_request(method="POST", url_suffix=end_point, params=params, headers=headers)
         return self._extract_json(
             response,
             (
@@ -165,7 +163,7 @@ class Client(ContentClient):
         """PUT request; see ``_request``."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self._http_request(method="PUT", end_point=end_point, json_data=body, headers=headers)
+        response = self._http_request(method="PUT", url_suffix=end_point, json_data=body, headers=headers)
         return self._extract_json(response, (200,))
 
     # ---- incident building ----
@@ -181,7 +179,7 @@ class Client(ContentClient):
         Returns:
             A dict mapping custom-field names to grid rows.
         """
-        event_details = data.get("alertDetails", data)
+        event_details = data.get("alertDetails") or data
         base = [
             {"fields": "Subcategory", "values": data.get("subCategoryLabel", "")},
             {"fields": "Category", "values": data.get("categoryLabel", "")},
@@ -195,13 +193,13 @@ class Client(ContentClient):
                 {"fields": "Objectid", "values": event_details.get("uid", "")},
             ]
             + generic,
-            "cyfirmanetworkattributes": kv_fields(event_details.get("networkAttributes", {})),
+            "cyfirmanetworkattributes": kv_fields(event_details.get("networkAttributes") or {}),
             "cyfirmadigitalfootprints": self._build_sub_category_data_fields(event_details, sub_category),
         }
 
-        result["cyfirmavulnerabilities"] = self._vulnerability_fields(event_details.get("vulnerabilities", []))
+        result["cyfirmavulnerabilities"] = self._vulnerability_fields(event_details.get("vulnerabilities") or [])
 
-        deep_fake_details = event_details.get("deepFakeDetails", {})
+        deep_fake_details = event_details.get("deepFakeDetails") or {}
         if deep_fake_details:
             result["cyfirmadeepfakedetails"] = kv_fields(deep_fake_details)
         else:
@@ -221,26 +219,26 @@ class Client(ContentClient):
             A list of ``{"fields": ..., "values": ...}`` rows.
         """
         if sub_category == "OPEN_PORTS":
-            ports = [str(p["port"]) for p in alert_details.get("portDetails", []) if "port" in p]
+            ports = [str(p["port"]) for p in alert_details.get("portDetails") or [] if "port" in p]
             return [{"fields": "Open Ports", "values": ",".join(ports)}]
 
         if sub_category == "CERTIFICATES":
-            return self._details_fields(alert_details.get("certificateDetails", {}), join_keys={"issuer"})
+            return self._details_fields(alert_details.get("certificateDetails") or {}, join_keys={"issuer"})
 
         if sub_category == "CONFIGURATION":
             return self._details_fields(
-                alert_details.get("configurationDetails", {}),
+                alert_details.get("configurationDetails") or {},
                 join_keys={"missingEppCodes"},
             )
 
         if sub_category == "IP_DOMAIN_REPUTATION":
             return self._details_fields(
-                alert_details.get("ipDomainReputationDetails", {}),
+                alert_details.get("ipDomainReputationDetails") or {},
                 join_keys={"reportedCategories"},
                 only_keys={"reportedCategories"},
             )
 
-        return kv_fields(alert_details.get("assetDetails", {}))
+        return kv_fields(alert_details.get("assetDetails") or {})
 
     @staticmethod
     def _vulnerability_fields(vulnerabilities: list) -> list:
@@ -293,7 +291,7 @@ class Client(ContentClient):
             The incident dict (type, name, occurred, severity, rawJSON, custom fields, etc.).
         """
         occurred_date = _parse_date(event.get("alertCreatedDate") or event.get("lastModifiedDate"))
-        alert_details = event.get("alertDetails", event)
+        alert_details = event.get("alertDetails") or event
 
         return {
             "type": event.get("categoryLabel", ""),
@@ -393,16 +391,17 @@ def test_module(client: Client) -> str:
         client: Configured API client.
 
     Returns:
-        "ok" on success, otherwise a message describing the authorization problem.
+        "ok" on success.
 
     Raises:
-        DemistoException: For errors other than authorization failures.
+        DemistoException: On authorization failures, an inactive organization/company,
+            or any other request error.
     """
     try:
         res = client.call_get_request(end_point=TEST_PATH)
     except DemistoException as e:
         if "Forbidden" in str(e) or "Unauthorized" in str(e):
-            return "Authorization Error: make sure API Key is correctly set"
+            raise DemistoException("Authorization Error: make sure API Key is correctly set") from e
         raise
 
     if not res or not res.get("isOrgActive", False):
@@ -577,13 +576,13 @@ def fetch_incidents(client: Client, first_fetch: str, max_fetch: int, params: di
     demisto.setLastRun({"last_fetch": next_run_from.strftime(DATE_FORMAT)})
 
 
-def command_alertdetailextraction() -> CommandResults:
+def command_alertdetailextraction(incident: dict) -> CommandResults:
     """Command ``cyfirma-alert-parser``: flatten the incident's alert-details grid into context.
 
     Reads the ``cyfirmaalertdetails`` custom field of the current incident and writes it
     to ``Cyfirma.Alert`` as a ``{field: value}`` dict. Exits with an error if the grid is empty.
     """
-    rows = (demisto.incident().get("CustomFields") or {}).get("cyfirmaalertdetails") or []
+    rows = (incident.get("CustomFields") or {}).get("cyfirmaalertdetails") or []
     if not rows:
         raise DemistoException("cyfirmaalertdetails is empty on this incident")
 
@@ -634,16 +633,18 @@ def main() -> None:
         elif command == "cyfirma-takedown-list":
             return_results(get_take_down_list(client, args))
         elif command == "cyfirma-alert-parser":
-            return_results(command_alertdetailextraction())
+            return_results(command_alertdetailextraction(incident=demisto.incident()))
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as e:
-        tb = traceback.format_exc()
-        demisto.error("Exception occurred", {"error": str(e), "traceback": tb})
+        demisto.error(f"Exception occurred: {e}")
+        demisto.debug(traceback.format_exc())
         if "Forbidden" in str(e):
-            return_error("Authorization Error: make sure API Key is correctly set")
-        return_error(f"Failed to execute {command} command.\nTraceback:\n{tb}")
+            msg = "Authorization Error: make sure API Key is correctly set"
+        else:
+            msg = f"Failed to execute {command} command.\nError:\n{e}"
+        return_error(msg)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover
