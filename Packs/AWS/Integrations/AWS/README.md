@@ -7381,6 +7381,8 @@ Retrieves a list of the public and private hosted zones that are associated with
 | AWS.Route53.HostedZones.ResourceRecordSetCount | Number | The number of resource record sets in the hosted zone. |
 | AWS.Route53.HostedZones.LinkedService.ServicePrincipal | String | If the hosted zone was created by another service, the service that created it. |
 | AWS.Route53.HostedZones.LinkedService.Description | String | If the hosted zone was created by another service, an optional description provided by that service. |
+| AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus | String | The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED. |
+| AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery | String | The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable. |
 | AWS.Route53.HostedZonesNextToken | String | The token to use in the next_token argument to retrieve the next page of hosted zones. Null when there are no more results. |
 
 #### Command example
@@ -7449,6 +7451,8 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 | AWS.Route53.HostedZones.ResourceRecordSetCount | Number | The number of resource record sets in the hosted zone. |
 | AWS.Route53.HostedZones.LinkedService.ServicePrincipal | String | If the hosted zone was created by another service, the service that created it. |
 | AWS.Route53.HostedZones.LinkedService.Description | String | If the hosted zone was created by another service, an optional description provided by that service. |
+| AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus | String | The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED. |
+| AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery | String | The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable. |
 | AWS.Route53.HostedZonesDNSName | String | The DNS name that was specified in the dns_name argument, which the listing started from. |
 | AWS.Route53.HostedZonesNextDNSName | String | The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results. |
 | AWS.Route53.HostedZonesNextHostedZoneId | String | The hosted zone ID to use in the hosted_zone_id argument to retrieve the next page of hosted zones. Null when there are no more results. |

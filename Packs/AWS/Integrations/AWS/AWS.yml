@@ -21308,6 +21308,12 @@ script:
     - contextPath: AWS.Route53.HostedZones.LinkedService.Description
       description: If the hosted zone was created by another service, an optional description provided by that service.
       type: String
+    - contextPath: AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus
+      description: The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED.
+      type: String
+    - contextPath: AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery
+      description: The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable.
+      type: String
     - contextPath: AWS.Route53.HostedZonesNextToken
       description: The token to use in the next_token argument to retrieve the next page of hosted zones. Null when there are no more results.
       type: String
@@ -21392,6 +21398,12 @@ script:
       type: String
     - contextPath: AWS.Route53.HostedZones.LinkedService.Description
       description: If the hosted zone was created by another service, an optional description provided by that service.
+      type: String
+    - contextPath: AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus
+      description: The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED.
+      type: String
+    - contextPath: AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery
+      description: The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable.
       type: String
     - contextPath: AWS.Route53.HostedZonesDNSName
       description: The DNS name that was specified in the dns_name argument, which the listing started from.
