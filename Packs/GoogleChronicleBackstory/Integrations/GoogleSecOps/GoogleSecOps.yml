@@ -218,7 +218,7 @@ configuration:
   advanced: true
   required: false
 description: Use the Google SecOps integration to retrieve IOC Domain matches as Incidents. This integration also provides reputation and threat enrichment of indicators observed in the enterprise.
-display: Google SecOps v1 Alpha
+display: Google SecOps
 name: GoogleSecOps
 script:
   commands:

@@ -21,3 +21,7 @@ tests:
 - No tests (auto formatted)
 marketplaces:
 - xsoar
+- platform
+supportedModules:
+- agentix
+- xsiam
