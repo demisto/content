@@ -25,6 +25,7 @@ def search_tool() -> dict:
 
 
 def list_tools_result(tools: list[dict]) -> CommandResults:
+    """Builds a list-tools result shaped like the one MCPApiModule's Client.list_tools returns."""
     return CommandResults(outputs_prefix="ListTools", outputs={"server_name": "Glean MCP", "Tools": tools})
 
 

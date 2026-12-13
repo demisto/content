@@ -81,7 +81,7 @@ async def main() -> None:  # pragma: no cover
         demisto.debug(f"Command being called is {command}")
 
         if command == "test-module":
-            if auth_type == DEFAULT_AUTH_TYPE:
+            if auth_type == AuthMethods.DYNAMIC_CLIENT_REGISTRATION.value:
                 raise DemistoException(
                     "\nTest module is unavailable for OAuth 2.0 Dynamic Client Registration. "
                     f"Please use the **!{COMMAND_PREFIX}-auth-test** command to test connectivity "
