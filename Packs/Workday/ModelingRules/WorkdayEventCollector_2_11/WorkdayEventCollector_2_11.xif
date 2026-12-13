@@ -5,6 +5,7 @@ alter
 | alter 
     xdm.source.user.username = systemAccount,
     xdm.source.identity.username = systemAccount,
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
     xdm.observer.action = activityAction,
     xdm.source.user_agent = userAgent,
     xdm.event.id = taskId,
@@ -15,7 +16,6 @@ alter
     xdm.event.operation_sub_type = taskDisplayName
 | alter
     xdm.source.user.identifier = json_extract_scalar(`target`, "$.id"),
-    xdm.source.identity.identifier = json_extract_scalar(`target`, "$.id"),
     xdm.target.host.device_category = json_extract_scalar(`target`, "$.descriptor"),
     xdm.target.url = json_extract_scalar(`target`, "$.href")
 | alter
@@ -91,7 +91,7 @@ alter
     event_labels = arraycreate(sigon_successful_label, account_disabled_or_expired_label, device_trusted_label, failed_signon_label, invalid_credentials_label, invalid_auth_channel_label, invalid_auth_policy_label, mfa_required_label, mfa_has_grace_label, mfa_auth_exempt_label, mfa_enrollment_label, password_change_required_label, password_reset_label, password_changed_label, read_only_label)
 | alter
     // map fields
-    xdm.auth.auth_method = if(Authentication_Type ~= "(?i)password", "Username & Password", mfa_authentication_type_id != null, "Multi factor authentication", "Other"),
+    xdm.auth.auth_method = if(Authentication_Type ~= "(?i)password", "USERNAME_PASSWORD", mfa_authentication_type_id != null, "MFA", "OTHER"),
     xdm.auth.is_mfa_needed = is_mfa_needed,
     xdm.auth.mfa.method = mfa_authentication_type_id, 
     xdm.auth.mfa.provider = if(to_string(MFA_Enrollment) = "1", saml_identity_provider_id, lowercase(to_string(MFA_Enrollment)) = "true", saml_identity_provider_id),
@@ -104,6 +104,7 @@ alter
     xdm.target.user.username = to_string(User_Name),
     xdm.target.user.identifier = workday_account_wid,
     xdm.target.identity.asset.type_id = XDM_CONST.ASSET_TYPE_WORKDAY_USER,
+    xdm.target.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
     xdm.target.resource.name = "Workday",
     xdm.target.resource.id = API_Client_ID,
     xdm.auth.service = "SP",
@@ -124,9 +125,8 @@ alter
     xdm.source.ipv6 = src_ipv6, 
     xdm.source.user_agent = Browser_Type,
     xdm.source.user.is_disabled = is_account_disabled,
-    xdm.source.identity.is_disabled = is_account_disabled,
+    xdm.target.identity.is_disabled = is_account_disabled,
     xdm.source.user.is_password_expired = is_password_change_required,
-    xdm.source.identity.is_password_expired = is_password_change_required,
+    xdm.target.identity.is_password_expired = is_password_change_required,
     xdm.source.user.username = to_string(User_Name),
-    xdm.source.identity.username = to_string(User_Name),
     xdm.source.zone = Location;
