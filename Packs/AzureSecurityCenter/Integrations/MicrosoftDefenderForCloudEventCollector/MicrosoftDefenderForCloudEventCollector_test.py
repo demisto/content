@@ -10,7 +10,10 @@ from MicrosoftDefenderForCloudEventCollector import (
     find_next_run,
     get_events,
     handle_last_run,
+    main,
+    validate_auth_params,
 )
+from CommonServerPython import DemistoException
 
 ALERTS_API_RAW = "test_data/ListAlerts.json"
 ALERTS_TO_SORT = "test_data/AlertsToSort.json"
@@ -341,3 +344,133 @@ def test_handle_last_run(last_run, expected_res, mocker):
     """
     mocker.patch.object(demisto, "getLastRun", return_value=last_run)
     assert handle_last_run("fake_first_fetch_time") == expected_res
+
+
+@pytest.mark.parametrize(
+    "enc_key, certificate_thumbprint, private_key",
+    [
+        ("secret", None, None),
+        ("secret", "thumbprint", "private_key"),
+        (None, "thumbprint", "private_key"),
+        ("", "thumbprint", "private_key"),
+        ("secret", "thumbprint", None),
+        ("secret", None, "private_key"),
+    ],
+)
+def test_validate_auth_params_valid(enc_key, certificate_thumbprint, private_key):
+    """
+    Given:
+        - A Client Secret only, a certificate only (no Client Secret), or both.
+    When:
+        - Validating the authentication parameters.
+    Then:
+        - No exception is raised, so certificate-only authentication is allowed.
+    """
+    validate_auth_params(enc_key, certificate_thumbprint, private_key)
+
+
+@pytest.mark.parametrize(
+    "enc_key, certificate_thumbprint, private_key",
+    [
+        (None, None, None),
+        ("", "", ""),
+        (None, "thumbprint", None),
+        (None, None, "private_key"),
+    ],
+)
+def test_validate_auth_params_invalid(enc_key, certificate_thumbprint, private_key):
+    """
+    Given:
+        - No Client Secret and an incomplete certificate (missing thumbprint and/or private key).
+    When:
+        - Validating the authentication parameters.
+    Then:
+        - A DemistoException is raised.
+    """
+    with pytest.raises(DemistoException, match="must be provided"):
+        validate_auth_params(enc_key, certificate_thumbprint, private_key)
+
+
+def _main_params(**overrides) -> dict:
+    """Integration params with only the required fields; auth fields are added through `overrides`."""
+    params = {
+        "server_url": "https://management.azure.com/",
+        "tenant_id": {"password": "tenant"},
+        "client_id": {"password": "client_id"},
+        "sub_id": {"password": "subscription_id"},
+    }
+    params.update(overrides)
+    return params
+
+
+@pytest.mark.parametrize(
+    "auth_params, expected_auth",
+    [
+        pytest.param(
+            {"enc_key": {"password": "secret"}},
+            {"enc_key": "secret", "certificate_thumbprint": None, "private_key": None},
+            id="client secret only",
+        ),
+        pytest.param(
+            {"enc_key": None, "certificate_thumbprint": {"password": "thumbprint"}, "private_key": "private_key"},
+            {"enc_key": None, "certificate_thumbprint": "thumbprint", "private_key": "private_key"},
+            id="certificate only, null client secret",
+        ),
+        pytest.param(
+            {"certificate_thumbprint": {"password": "thumbprint"}, "private_key": "private_key"},
+            {"enc_key": None, "certificate_thumbprint": "thumbprint", "private_key": "private_key"},
+            id="certificate only, missing client secret",
+        ),
+        pytest.param(
+            {"enc_key": {"password": "secret"}, "certificate_thumbprint": None, "private_key": None},
+            {"enc_key": "secret", "certificate_thumbprint": None, "private_key": None},
+            id="client secret with null certificate thumbprint",
+        ),
+    ],
+)
+def test_main_auth_params_parsing(mocker, auth_params, expected_auth):
+    """
+    Given:
+        - Integration params where the optional Client Secret / Certificate Thumbprint are set, null, or missing.
+    When:
+        - Running the test-module command through main().
+    Then:
+        - main() does not fail on null/missing params, and passes the parsed values to the client.
+    """
+    mocker.patch.object(demisto, "params", return_value=_main_params(**auth_params))
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch("MicrosoftDefenderForCloudEventCollector.handle_last_run", return_value={})
+    mocker.patch("MicrosoftDefenderForCloudEventCollector.test_module")
+    ms_client = mocker.patch("MicrosoftDefenderForCloudEventCollector.MsClient")
+    return_error = mocker.patch("MicrosoftDefenderForCloudEventCollector.return_error")
+
+    main()
+
+    return_error.assert_not_called()
+    ms_client.assert_called_once()
+    for name, value in expected_auth.items():
+        assert ms_client.call_args.kwargs[name] == value
+
+
+def test_main_without_auth_params_returns_error(mocker):
+    """
+    Given:
+        - Integration params with no Client Secret and no certificate.
+    When:
+        - Running the test-module command through main().
+    Then:
+        - The validation error is reported through return_error (no raw traceback), and no client is created.
+    """
+    mocker.patch.object(demisto, "params", return_value=_main_params(enc_key=None))
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch("MicrosoftDefenderForCloudEventCollector.handle_last_run", return_value={})
+    ms_client = mocker.patch("MicrosoftDefenderForCloudEventCollector.MsClient")
+    return_error = mocker.patch("MicrosoftDefenderForCloudEventCollector.return_error")
+
+    main()
+
+    ms_client.assert_not_called()
+    return_error.assert_called_once()
+    assert "must be provided" in return_error.call_args.args[0]

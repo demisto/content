@@ -10,10 +10,17 @@ commonfields:
   version: -1
 configuration:
 - display: AWS Default Region
-  additionalinfo: The AWS region for this instance of the integration. For example, us-west-2
+  additionalinfo: The AWS region for this instance of the integration. For example, us-west-2. When 'Fetch from all regions' is selected, this is the region in which the account's enabled regions are discovered.
   name: defaultRegion
   required: true
   type: 0
+  section: Connect
+- display: Fetch from all regions
+  name: fetch_all_regions
+  additionalinfo: Whether to collect findings from every region enabled for the account. Requires the ec2:DescribeRegions permission. Use with caution, as it can significantly increase the number of API calls and fetched events.
+  type: 8
+  required: false
+  defaultvalue: 'false'
   section: Connect
 - display: Role ARN
   additionalinfo: The Amazon Resource Name (ARN) role used for EC2 instance authentication. If this is used, an access key and secret key are not required.
@@ -58,6 +65,7 @@ configuration:
   advanced: true
 - display: PrivateLink service URL.
   name: endpoint_url
+  additionalinfo: Not supported with 'Fetch from all regions'. To collect from all regions, leave empty and use private DNS for your VPC endpoints, or create one instance per region.
   type: 0
   section: Connect
   advanced: true
@@ -85,6 +93,7 @@ configuration:
   section: Collect
 - display: Number of events to fetch per fetch.
   name: limit
+  additionalinfo: When 'Fetch from all regions' is selected, the limit applies per region.
   type: 0
   defaultvalue: 1000
   required: false
@@ -164,7 +173,10 @@ script:
       name: limit
     description: Manual command used to fetch events and display them.
     name: aws-gd-get-events
-  dockerimage: demisto/boto3py3:1.0.0.14323108
+  - description: Re-discovers the regions enabled for the account now, instead of waiting for the daily refresh. Relevant when 'Fetch from all regions' is selected.
+    name: aws-gd-sync-regions
+    arguments: []
+  dockerimage: demisto/boto3py3:1.0.0.14606498
   isfetchevents: true
   subtype: python3
 marketplaces:

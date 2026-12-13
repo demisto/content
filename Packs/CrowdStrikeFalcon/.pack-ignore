@@ -50,3 +50,6 @@ ignore=GR103
 
 [file:playbook-CrowdStrike_Falcon_SIEM_ingestion_-_Get_Incident_Data.yml]
 ignore=GR103
+
+[file:playbook-CrowdStrike_Falcon_-_Search_Endpoints_By_Hash.yml]
+ignore=GR109
