@@ -20,7 +20,7 @@ This integration is a feed integration. It ingests CYFIRMA threat intelligence i
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| API URL (e.g. https://api.cyfirma.com) | The base URL of the CYFIRMA API. Default: `https://api.cyfirma.com`. | True |
+| API URL (e.g. <https://api.cyfirma.com>) | The base URL of the CYFIRMA API. Default: `https://api.cyfirma.com`. | True |
 | API Key | The API key used to authenticate with CYFIRMA. | True |
 | Trust any certificate (not secure) | Skip SSL certificate verification. Not recommended for production use. | False |
 | Use system proxy settings | Use the system proxy settings for requests to the CYFIRMA API. | False |

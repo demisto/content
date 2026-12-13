@@ -81,7 +81,9 @@ _CVSS_COMMON_METRICS = [
     "exploitability_score",
     "confidentiality_impact",
 ]
+
 _CVSS_VERSION_METRICS_2 = ["access_vector", "access_complexity", "authentication"]
+
 _CVSS_VERSION_METRICS_3 = [
     "attack_vector",
     "attack_complexity",
@@ -146,6 +148,7 @@ _HASH_FIELDS = {
     "sha512": "sha512",
     "ssdeep": "ssdeep",
 }
+
 _HASH_PREFERENCE = ("sha256", "sha1", "md5", "sha512", "ssdeep")
 
 _STIX_RELATIONSHIP_ALIASES = {"indicates": "indicator-of"}
@@ -166,6 +169,7 @@ _VUL_COLUMNS: list[tuple[str, str, str | None | list[str]]] = [
     ("Confidentiality Impact", "confidentiality_impact", ""),
     ("Vendors", "vendors", []),
 ]
+
 _TA_COLUMNS = [
     ("Origin of Country", "origin_of_country"),
     ("Target Countries", "target_countries"),
@@ -175,6 +179,7 @@ _TA_COLUMNS = [
     ("Associated Malware", "associated_malware"),
     ("Associated Campaigns", "associated_campaigns"),
 ]
+
 _MALWARE_COLUMNS = [
     ("Target Technologies", "target_technologies"),
     ("Target Industries", "target_industries"),
@@ -584,7 +589,7 @@ class Client(ContentClient):
         """
         headers: dict = {"X-Request-ID": str(uuid.uuid4())}
         for start in range(0, len(ta_names), TA_SEARCH_CHUNK_SIZE):
-            chunk = ta_names[start : start + TA_SEARCH_CHUNK_SIZE]  # noqa: E203
+            chunk = ta_names[start: start + TA_SEARCH_CHUNK_SIZE]  # noqa: E203
             try:
                 ta_res_data = self.call_get_request(_TA_SEARCH_API_PATHS, params={"values": chunk}, headers=headers)
             except Exception as e:

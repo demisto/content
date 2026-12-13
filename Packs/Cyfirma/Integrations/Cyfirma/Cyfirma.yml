@@ -167,10 +167,8 @@ script:
     - name: domain
       description: Filter the tickets by domain. By default, all domains are returned.
     - name: size
-      defaultvalue: "50"
       description: Number of records per page.
     - name: page
-      defaultvalue: "0"
       description: Zero-based page number.
     outputs:
     - contextPath: Cyfirma.TakeDownList.ticket_id

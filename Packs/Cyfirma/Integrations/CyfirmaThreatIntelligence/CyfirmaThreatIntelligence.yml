@@ -141,7 +141,7 @@ script:
     description: Retrieves IP indicators from CYFIRMA.
     outputs:
     - contextPath: Cyfirma.Indicator.value
-      description: The indicator value (IP, domain, URL, file hash, etc.).
+      description: The indicator value (IP, domain, URL, file, etc.).
       type: String
     - contextPath: Cyfirma.Indicator.type
       description: The indicator type, or Unknown if it could not be determined.
@@ -150,7 +150,7 @@ script:
       description: The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious).
       type: Number
     - contextPath: Cyfirma.Indicator.role
-      description: The role of the indicator (e.g. C2, Malware, Phishing)
+      description: The role of the indicator (e.g. C2, Malware, Phishing).
       type: String
     - contextPath: Cyfirma.Indicator.threat_actor
       description: Threat actor(s) associated with the indicator.
@@ -166,7 +166,7 @@ script:
     description: Retrieves domain indicators from CYFIRMA.
     outputs:
     - contextPath: Cyfirma.Indicator.value
-      description: The indicator value (IP, domain, URL, file hash, etc.).
+      description: The indicator value (IP, domain, URL, file, etc.).
       type: String
     - contextPath: Cyfirma.Indicator.type
       description: The indicator type, or Unknown if it could not be determined.
@@ -175,7 +175,7 @@ script:
       description: The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious).
       type: Number
     - contextPath: Cyfirma.Indicator.role
-      description: The role of the indicator (e.g. C2, Malware, Phishing)
+      description: The role of the indicator (e.g. C2, Malware, Phishing).
       type: String
     - contextPath: Cyfirma.Indicator.threat_actor
       description: Threat actor(s) associated with the indicator.
@@ -191,7 +191,7 @@ script:
     description: Retrieves URL indicators from CYFIRMA.
     outputs:
     - contextPath: Cyfirma.Indicator.value
-      description: The indicator value (IP, domain, URL, file hash, etc.).
+      description: The indicator value (IP, domain, URL, file, etc.).
       type: String
     - contextPath: Cyfirma.Indicator.type
       description: The indicator type, or Unknown if it could not be determined.
@@ -200,7 +200,7 @@ script:
       description: The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious).
       type: Number
     - contextPath: Cyfirma.Indicator.role
-      description: The role of the indicator (e.g. C2, Malware, Phishing)
+      description: The role of the indicator (e.g. C2, Malware, Phishing).
       type: String
     - contextPath: Cyfirma.Indicator.threat_actor
       description: Threat actor(s) associated with the indicator.
@@ -216,7 +216,7 @@ script:
     description: Retrieves file hash indicators from CYFIRMA.
     outputs:
     - contextPath: Cyfirma.Indicator.value
-      description: The indicator value (IP, domain, URL, file hash, etc.).
+      description: The indicator value (IP, domain, URL, file, etc.).
       type: String
     - contextPath: Cyfirma.Indicator.type
       description: The indicator type, or Unknown if it could not be determined.
@@ -225,7 +225,7 @@ script:
       description: The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious).
       type: Number
     - contextPath: Cyfirma.Indicator.role
-      description: The role of the indicator (e.g. C2, Malware, Phishing)
+      description: The role of the indicator (e.g. C2, Malware, Phishing).
       type: String
     - contextPath: Cyfirma.Indicator.threat_actor
       description: Threat actor(s) associated with the indicator.
@@ -245,7 +245,7 @@ script:
       description: The indicator value to search for (IP, domain, URL, file hash, etc.).
     outputs:
     - contextPath: Cyfirma.Indicator.value
-      description: The indicator value (IP, domain, URL, file hash, etc.).
+      description: The indicator value (IP, domain, URL, file, etc.).
       type: String
     - contextPath: Cyfirma.Indicator.type
       description: The indicator type, or Unknown if it could not be determined.
@@ -254,7 +254,7 @@ script:
       description: The XSOAR score derived from confidence (1 - Benign, 2 - Suspicious, 3 - Malicious).
       type: Number
     - contextPath: Cyfirma.Indicator.role
-      description: The role of the indicator (e.g. C2, Malware, Phishing)
+      description: The role of the indicator (e.g. C2, Malware, Phishing).
       type: String
     - contextPath: Cyfirma.Indicator.threat_actor
       description: Threat actor(s) associated with the indicator.
@@ -397,7 +397,7 @@ script:
     - contextPath: Cyfirma.Vulnerability.vendors
       description: Vendors affected by the vulnerability.
       type: Unknown
-  
+
   feed: true
   isfetch: false
   runonce: false
