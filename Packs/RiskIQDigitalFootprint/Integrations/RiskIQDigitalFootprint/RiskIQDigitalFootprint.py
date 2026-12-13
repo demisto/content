@@ -2155,7 +2155,7 @@ def check_task_status(client: Client, resp: dict[str, Any]) -> dict[str, Any]:
             break
         demisto.debug(f"Fetching the task status. Retry number: {retries}")
         wait = retries * 30
-        time.sleep(wait)  # pylint: disable=sleep-exists
+        time.sleep(wait)  # xsoar-lint: disable=sleep-exists
         retries += 1
     return task_resp
 

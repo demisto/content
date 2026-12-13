@@ -331,7 +331,7 @@ class Client(BaseClient):
             elapsed = time.time() - self._last_request_time
             if elapsed < self._request_delay:
                 sleep_time = self._request_delay - elapsed
-                time.sleep(sleep_time)  # pylint: disable=E9003
+                time.sleep(sleep_time)  # xsoar-lint: disable=E9003
             self._last_request_time = time.time()
 
     def search_ioc(self, param: dict) -> str:

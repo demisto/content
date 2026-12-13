@@ -122,7 +122,7 @@ class Client(GreyNoise):
             if attempt == PROVISIONING_MAX_ATTEMPTS or time.monotonic() + wait > deadline:
                 break
             demisto.debug(f"GreyNoise feed file is provisioning, retrying in {wait}s (attempt {attempt})")
-            time.sleep(wait)  # pylint: disable=E9003  # bounded wait while GreyNoise builds the feed file
+            time.sleep(wait)  # xsoar-lint: disable=E9003  # bounded wait while GreyNoise builds the feed file
 
         raise DemistoException(
             EXCEPTION_MESSAGES["FILE_PROVISIONING"].format(

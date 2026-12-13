@@ -245,7 +245,7 @@ def poll(
             demisto.results("The operation timed out. Please try again with a longer timeout period.")
             demisto.debug("The operation timed out.")
             return False
-        time.sleep(step)  # pylint: disable=sleep-exists
+        time.sleep(step)  # xsoar-lint: disable=sleep-exists
         step = step_function(step)
 
 

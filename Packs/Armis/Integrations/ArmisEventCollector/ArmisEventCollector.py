@@ -417,7 +417,7 @@ class Client(BaseClient):
             backoff = 2 ** (attempt - 1)  # 1s, 2s, 4s
             safe_debug(f"JSONDecodeError retry {attempt}/{JSONDECODE_MAX_RETRIES}, backing off {backoff}s")
             # Armis recommends a small backoff between retries.
-            time.sleep(backoff)  # pylint: disable=E9003
+            time.sleep(backoff)  # xsoar-lint: disable=E9003
             try:
                 raw_response = self._do_search_request(params)
                 safe_debug(f"JSONDecodeError retry {attempt}/{JSONDECODE_MAX_RETRIES} succeeded")

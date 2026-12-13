@@ -73,7 +73,7 @@ def associate_indicator_to_incident(indicator_value: Any) -> None:
             # else log and continue with retries after sleeping
             demisto.debug(f"Failed to find indicator {indicator_value} in the system.")
             if retry_num != MAX_FIND_INDICATOR_RETRIES:
-                time.sleep(SLEEP_TIME)  # pylint: disable=E9003
+                time.sleep(SLEEP_TIME)  # xsoar-lint: disable=E9003
             retry_num += 1
 
     if res != "done":

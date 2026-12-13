@@ -1972,7 +1972,7 @@ class IntegrationLogger(object):
         if self.messages:
             text = 'Full Integration Log:\n' + '\n'.join(self.messages)
             if verbose:
-                demisto.log(text)  # pylint: disable=E9012
+                demisto.log(text)  # xsoar-lint: disable=E9012
             if not self.debug_logging:  # we don't print out if in debug_logging as already all message where printed
                 demisto.info(text)
             self.messages = []
@@ -9451,7 +9451,7 @@ def is_demisto_version_ge(version, build_number=''):
         raise
     except ValueError:
         # dev editions are not comparable
-        demisto.log(  # pylint: disable=E9012
+        demisto.log(  # xsoar-lint: disable=E9012
             'is_demisto_version_ge: ValueError. \n '
             'input: server version: {} build number: {}\n'
             'server version: {}'.format(version, build_number, server_version)
@@ -11170,7 +11170,7 @@ def set_to_integration_context_with_retries(context, object_keys=None, sync=True
                           ''.format(version, str(ve), CONTEXT_UPDATE_RETRY_TIMES - attempt))
             # Sleep for a random time
             time_to_sleep = randint(1, 100) / 1000
-            time.sleep(time_to_sleep)  # pylint: disable=E9003
+            time.sleep(time_to_sleep)  # xsoar-lint: disable=E9003
 
 
 def get_integration_context_with_version(sync=True):
@@ -14077,7 +14077,7 @@ def retry(
                     )
                     if i == times:
                         raise
-                    time.sleep(delay)  # pylint: disable=sleep-exists
+                    time.sleep(delay)  # xsoar-lint: disable=sleep-exists
 
         return wrapper
 
@@ -14689,7 +14689,7 @@ def safe_sleep(duration_seconds):
                              .format(duration_seconds, run_duration))
     else:
         demisto.info('Safe sleep is not supported in this server version, sleeping for the requested time.')
-    time.sleep(duration_seconds)  # pylint: disable=E9003
+    time.sleep(duration_seconds)  # xsoar-lint: disable=E9003
 
 
 def is_time_sensitive():
@@ -14976,7 +14976,7 @@ def execute_polling_command(
 
         demisto.debug("Sleeping {polling_interval} seconds before next command execution.".format(
             polling_interval=polling_interval))
-        time.sleep(polling_interval)  # pylint: disable=E9003
+        time.sleep(polling_interval)  # xsoar-lint: disable=E9003
 
     raise DemistoException("Timed out waiting for command: {command_name}.".format(command_name=command_name))
 

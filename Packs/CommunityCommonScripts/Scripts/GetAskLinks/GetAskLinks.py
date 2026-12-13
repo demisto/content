@@ -100,7 +100,7 @@ def get_ask_links_command(args: dict[str, Any]) -> CommandResults:
     server = demisto.demistoUrls().get("server", "")
     email: str = "ask@xsoar"
     investigation = args.get("inc_id", demisto.investigation()["id"])
-    name = args["task_name"]  # pylint: disable=W9019
+    name = args["task_name"]  # xsoar-lint: disable=W9019
 
     available_tasks = get_ask_tasks(investigation)
     matching_task = None

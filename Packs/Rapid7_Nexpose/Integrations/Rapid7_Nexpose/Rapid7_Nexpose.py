@@ -557,7 +557,7 @@ class Client(BaseClient):
                 ) or _time == self.connection_error_retries:
                     raise
                 else:
-                    time.sleep(1)  # pylint: disable=sleep-exists
+                    time.sleep(1)  # xsoar-lint: disable=sleep-exists
 
         return None
 
@@ -3168,7 +3168,7 @@ def create_report(
     if download_immediately:
         try:
             # Wait for the report to be completed
-            time.sleep(REPORT_DOWNLOAD_WAIT_TIME)  # pylint: disable=E9003
+            time.sleep(REPORT_DOWNLOAD_WAIT_TIME)  # xsoar-lint: disable=E9003
 
             return download_report_command(
                 client=client,

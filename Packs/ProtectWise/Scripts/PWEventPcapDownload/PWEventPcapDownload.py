@@ -18,7 +18,7 @@ for eid in eventIDs:
     if remaining:
         remaining -= 1
     else:
-        sleep(waitSeconds)  # pylint: disable=sleep-exists
+        sleep(waitSeconds)  # xsoar-lint: disable=sleep-exists
         remaining = burstSize
     resCmd = demisto.executeCommand("protectwise-event-pcap-download", dArgs)
     try:

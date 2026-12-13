@@ -894,7 +894,7 @@ class Client(BaseClient):
             f"Vega API transient error ({context}). Waiting {self._rate_limit_wait_seconds}s before retry "
             f"{attempt + 1}/{RATE_LIMIT_MAX_RETRIES}."
         )
-        time.sleep(self._rate_limit_wait_seconds)  # pylint: disable=E9003
+        time.sleep(self._rate_limit_wait_seconds)  # xsoar-lint: disable=E9003
         self._rate_limit_wait_seconds += RATE_LIMIT_WAIT_INCREMENT_SECONDS
 
     def _http_request(self, *args, **kwargs):  # type: ignore[no-untyped-def]

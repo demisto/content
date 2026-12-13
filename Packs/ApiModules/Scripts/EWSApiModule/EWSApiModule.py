@@ -1431,7 +1431,7 @@ def mark_item_as_read(client: EWSClient, args: dict) -> CommandResults:
                 f"mark_item_as_read: change key conflict for {item.id=} | {item.changekey=}: {e}. "
                 f"Refreshing the item and retrying in {MARK_AS_READ_RETRY_DELAY} seconds.\n{traceback.format_exc()}"
             )
-            time.sleep(MARK_AS_READ_RETRY_DELAY)  # pylint: disable=sleep-exists
+            time.sleep(MARK_AS_READ_RETRY_DELAY)  # xsoar-lint: disable=sleep-exists
             try:
                 item.refresh()
                 item.is_read = is_read

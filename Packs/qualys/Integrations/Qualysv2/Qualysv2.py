@@ -1733,7 +1733,7 @@ class Client(BaseClient):
                 f"[HTTP Error] Hit Qualys rate limit (HTTP {RATE_LIMIT_STATUS_CODE}). "
                 f"Waiting {wait_seconds}s before retrying once."
             )
-            time.sleep(wait_seconds)  # pylint: disable=E9003
+            time.sleep(wait_seconds)  # xsoar-lint: disable=E9003
         # Single retry after waiting; let any error propagate to the caller.
         return self._http_request(**kwargs)
 
@@ -1936,7 +1936,7 @@ class Client(BaseClient):
                     f"Waiting {CONCURRENCY_LIMIT_WAIT_SEC}s before retry {attempt + 1}/{retries}. "
                     f"Error: {str(e)}\n{traceback.format_exc()}"
                 )
-                time.sleep(CONCURRENCY_LIMIT_WAIT_SEC)  # pylint: disable=E9003
+                time.sleep(CONCURRENCY_LIMIT_WAIT_SEC)  # xsoar-lint: disable=E9003
         # Unreachable: the loop either returns or raises, but keeps type checkers satisfied.
         raise DemistoException(f"Qualys concurrency limit (Error Code {CONCURRENCY_LIMIT_ERROR_CODE}) not resolved.")
 
@@ -3369,7 +3369,7 @@ def send_assets_and_vulnerabilities_to_xsiam_with_retry(data: list, **kwargs: An
                 f"[XSIAM Send] {label} attempt {attempt}/{max_attempts} failed with a retryable error "
                 f"({error_name}, {status_code=}). Retrying in {delay}s."
             )
-            time.sleep(delay)  # pylint: disable=E9003  # intentional backoff before retrying a transient XSIAM error
+            time.sleep(delay)  # xsoar-lint: disable=E9003  # intentional backoff before retrying a transient XSIAM error
             continue
 
         if attempt > 1:

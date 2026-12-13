@@ -557,7 +557,7 @@ def wait_for_page_load_with_memory_guard(
     if tolerance_bytes is None:
         tolerance_bytes = MEMORY_PRESSURE_TOLERANCE_BYTES
 
-    deadline = time.monotonic() + navigation_timeout  # pylint: disable=E9003
+    deadline = time.monotonic() + navigation_timeout  # xsoar-lint: disable=E9003
 
     # If there is no cgroup memory limit, the memory-pressure check is not applicable.
     # Fall back to a single blocking wait instead of busy-polling every poll_interval.
@@ -589,7 +589,7 @@ def wait_for_page_load_with_memory_guard(
             return True
 
         # Check for timeout.
-        if time.monotonic() >= deadline:  # pylint: disable=E9003
+        if time.monotonic() >= deadline:  # xsoar-lint: disable=E9003
             # Stop the still-loading tab so it cannot keep consuming memory after we return.
             _safe_call_cdp_with_args(tab=tab, method_path="Page.stopLoading", tab_id=tab_id, path=path)
             demisto.debug(
@@ -677,7 +677,7 @@ class TabLifecycleManager:
             threading.excepthook = excepthook_recv_loop
 
             try:
-                time.sleep(TAB_CLOSE_WAIT_TIME)  # pylint: disable=E9003
+                time.sleep(TAB_CLOSE_WAIT_TIME)  # xsoar-lint: disable=E9003
                 self.tab.Page.disable()
             except Exception as ex:
                 demisto.info(f"TabLifecycleManager, __exit__, {self.chrome_port=}, failed to disable page due to {ex}")
@@ -692,7 +692,7 @@ class TabLifecycleManager:
             except Exception as ex:
                 demisto.info(f"TabLifecycleManager, __exit__, {self.chrome_port=}, failed to close tab {tab_id} due to {ex}")
 
-            time.sleep(TAB_CLOSE_WAIT_TIME)  # pylint: disable=E9003
+            time.sleep(TAB_CLOSE_WAIT_TIME)  # xsoar-lint: disable=E9003
 
 
 class PychromeEventHandler:
@@ -837,7 +837,7 @@ class PychromeEventHandler:
         # stop retrying regardless of how many attempts or cycles have run, so the worker
         # thread can never outlive the engine's dispatch timeout.
         if self._retry_deadline is None:
-            self._retry_deadline = time.monotonic() + max_retry_budget_seconds  # pylint: disable=E9003
+            self._retry_deadline = time.monotonic() + max_retry_budget_seconds  # xsoar-lint: disable=E9003
 
         self._retry_in_progress = True
         # Reset before a new retry run so an earlier failure cannot mask a later success.
@@ -848,7 +848,7 @@ class PychromeEventHandler:
                 f"{self.tab.id=}, {self.path=}"
             )
             for retry_count in range(1, DEFAULT_RETRIES_COUNT + 1):
-                if time.monotonic() >= self._retry_deadline:  # pylint: disable=E9003
+                if time.monotonic() >= self._retry_deadline:  # xsoar-lint: disable=E9003
                     demisto.debug(
                         f"retry_loading: total retry budget of {max_retry_budget_seconds}s exhausted, giving up. "
                         f"{self.tab.id=}, {self.path=}"
@@ -870,7 +870,7 @@ class PychromeEventHandler:
                     )
 
                 # Never sleep past the overall deadline.
-                remaining = self._retry_deadline - time.monotonic()  # pylint: disable=E9003
+                remaining = self._retry_deadline - time.monotonic()  # xsoar-lint: disable=E9003
                 if remaining > 0:
                     safe_sleep(min(per_retry_sleep, remaining))
 
@@ -1267,7 +1267,7 @@ def get_chrome_browser(port: str) -> pychrome.Browser | None:
                 )
 
         # Mild backoff
-        time.sleep(DEFAULT_RETRY_WAIT_IN_SECONDS + i * 2)  # pylint: disable=E9003
+        time.sleep(DEFAULT_RETRY_WAIT_IN_SECONDS + i * 2)  # xsoar-lint: disable=E9003
 
     return None
 
@@ -1305,7 +1305,7 @@ def wait_for_started_chrome(port: str, process: subprocess.Popen) -> pychrome.Br
             return browser
         except requests.exceptions.RequestException as exp:
             demisto.debug(f"Chrome on port {port} not ready yet, {elapsed=:.1f}s, {attempt=}: {type(exp).__name__}")
-        time.sleep(CHROME_STARTUP_POLL_INTERVAL_SECONDS)  # pylint: disable=E9003
+        time.sleep(CHROME_STARTUP_POLL_INTERVAL_SECONDS)  # xsoar-lint: disable=E9003
 
     demisto.debug(
         f"Chrome on port {port} (pid {process.pid}) is still running but did not accept connections "
@@ -1868,7 +1868,7 @@ def navigate_to_path(
             demisto.info(f"Sleeping before capturing screenshot, {wait_time=}, {tab.id=}, {path=}")
         else:
             demisto.debug(f"Not sleeping before capturing screenshot, {wait_time=}. {tab.id=}, {path=}")
-        time.sleep(wait_time)  # pylint: disable=E9003
+        time.sleep(wait_time)  # xsoar-lint: disable=E9003
         demisto.debug(f"Navigated to {path=} on {tab.id=}")
 
         allTimeSamplingProfile = tab.Memory.getAllTimeSamplingProfile()
@@ -1887,7 +1887,7 @@ def navigate_to_path(
 def backoff(polled_item: Any, wait_time=DEFAULT_WAIT_TIME, polling_interval=DEFAULT_POLLING_INTERVAL) -> tuple[Any, float]:
     operation_time = 0
     while polled_item is None and operation_time < wait_time:
-        time.sleep(polling_interval)  # pylint: disable=E9003
+        time.sleep(polling_interval)  # xsoar-lint: disable=E9003
         operation_time += polling_interval
     return polled_item, operation_time
 
@@ -2399,14 +2399,14 @@ def perform_rasterize(
         # LOCK_EX | LOCK_NB: non-blocking first; if busy, fall back to blocking
         # with a timeout implemented via repeated short sleeps so we can log progress.
         _lock_acquired = False
-        _lock_wait_start = time.monotonic()  # pylint: disable=E9003
+        _lock_wait_start = time.monotonic()  # xsoar-lint: disable=E9003
         _lock_timeout = max(navigation_timeout * 2, 120)  # generous: 2× the page-load timeout
         while not _lock_acquired:
             try:
                 fcntl.flock(_rasterize_lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 _lock_acquired = True
             except BlockingIOError:
-                elapsed = time.monotonic() - _lock_wait_start  # pylint: disable=E9003
+                elapsed = time.monotonic() - _lock_wait_start  # xsoar-lint: disable=E9003
                 if elapsed >= _lock_timeout:
                     demisto.error(
                         f"perform_rasterize: could not acquire rasterize lock after {elapsed:.0f}s, "
@@ -2415,7 +2415,7 @@ def perform_rasterize(
                     break
                 if int(elapsed) % 30 == 0:
                     demisto.debug(f"perform_rasterize: waiting for rasterize lock ({elapsed:.0f}s elapsed). {path=}")
-                time.sleep(1)  # pylint: disable=E9003
+                time.sleep(1)  # xsoar-lint: disable=E9003
     except Exception as lock_ex:
         demisto.debug(
             f"perform_rasterize: could not open/acquire rasterize lock file: {lock_ex}. {path=}\n"

@@ -51,7 +51,7 @@ def upload_file(incident_id: str, entry_id: str, body: str = "", using: str = ""
             f"(attempt {attempt + 1}/{MAX_RETRIES + 1}). Retrying in {delay} seconds. "
             f"Error: {get_error(entry)}"
         )
-        time.sleep(delay)  # pylint: disable=E9003
+        time.sleep(delay)  # xsoar-lint: disable=E9003
         response = demisto.executeCommand("core-api-multipart", args)
 
     return response

@@ -47,7 +47,7 @@ PRIORITY_MAP = {
     "normal": IncidentSeverity.MEDIUM,
     "low": IncidentSeverity.LOW,
 }
-params = demisto.params()  # pylint: disable=W9016
+params = demisto.params()  # xsoar-lint: disable=W9016
 MIRROR_USER_AGENT = "XSOAR mirror"
 MIRROR_DIRECTION = {"Incoming": "In", "Outgoing": "Out", "Incoming And Outgoing": "Both"}.get(params.get("mirror_direction"))
 FIELDS_TO_REMOVE_FROM_MIROR_IN = ["url", "id", "created_at"]
@@ -224,7 +224,7 @@ class Validators:
 class TicketEvents:
     def __init__(self, zendesk_client, after_cursor: str = None, tickets_list: list = []):
         self._client = zendesk_client
-        self._demisto_params = demisto.params()  # pylint: disable=W9016
+        self._demisto_params = demisto.params()  # xsoar-lint: disable=W9016
         self._tickets_list = tickets_list
         self._after_cursor = after_cursor
         self._last_fetch: dict = {}

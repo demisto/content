@@ -313,7 +313,7 @@ class PrismaCloudComputeClient(BaseClient):
                         f"Rate limit exceeded, waiting 2 seconds before continuing.\n"
                         f"Current count: {current_count}, total count: {total_count}."
                     )
-                    time.sleep(2)  # pylint: disable=E9003
+                    time.sleep(2)  # xsoar-lint: disable=E9003
 
         return response
 

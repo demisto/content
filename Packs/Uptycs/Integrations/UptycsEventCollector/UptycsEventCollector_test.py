@@ -1,4 +1,4 @@
-# pylint: disable=E9010, E9011
+# xsoar-lint: disable=E9010, E9011
 """Uptycs Event Collector Integration - Unit Tests
 Pytest Unit Tests: all function names must start with "test_"
 
