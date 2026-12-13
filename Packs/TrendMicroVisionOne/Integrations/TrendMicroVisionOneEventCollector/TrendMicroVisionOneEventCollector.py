@@ -959,14 +959,34 @@ def get_observed_attack_techniques_logs(
     return observed_attack_techniques_logs, observed_attack_techniques_updated_last_run
 
 
+def get_failed_query_window_minutes(checkpoint: str | None, window_minutes: int, failed_window_end_time: str | None) -> int:
+    """
+    Get the time range, in minutes, that a failed Search Detections query covered. The stored window size is only a
+    maximum: a query that reached "now" covered less.
+
+    Args:
+        checkpoint (str | None): the start of the failed query (DATE_FORMAT).
+        window_minutes (int): the stored window size when the failed query started.
+        failed_window_end_time (str | None): the stored end of the failed query (DATE_FORMAT), if known.
+
+    Returns:
+        int: the minutes the failed query covered, or window_minutes when its end is not known.
+    """
+    if not (checkpoint and failed_window_end_time):
+        return window_minutes
+    failed_query_minutes = (
+        datetime.strptime(failed_window_end_time, DATE_FORMAT) - datetime.strptime(checkpoint, DATE_FORMAT)
+    ).total_seconds() / 60
+    return min(window_minutes, int(failed_query_minutes))
+
+
 def _restart_search_detection_query(
     client: Client,
     first_fetch: str,
     date_format: str,
     limit: int,
     checkpoint: str | None,
-    window_minutes: int,
-    failed_window_end_time: str | None,
+    failed_window_minutes: int,
 ) -> tuple[list[dict], str | None, str, str, int]:
     """
     Start a new Search Detections query from the checkpoint over half the time range of the failed query, after its
@@ -976,13 +996,6 @@ def _restart_search_detection_query(
     Returns:
         tuple: the logs and nextLink of the new query, its start and end time, and the new window size in minutes.
     """
-    # window_minutes is only a maximum: a query that reached "now" covered less, so halve what it actually covered
-    failed_window_minutes = window_minutes
-    if checkpoint and failed_window_end_time:
-        failed_query_minutes = (
-            datetime.strptime(failed_window_end_time, DATE_FORMAT) - datetime.strptime(checkpoint, DATE_FORMAT)
-        ).total_seconds() / 60
-        failed_window_minutes = min(window_minutes, int(failed_query_minutes))
     new_window_minutes = max(SEARCH_DETECTIONS_MIN_WINDOW_MINUTES, failed_window_minutes // 2)
     start_time, end_time = get_datetime_range(
         last_run_time=checkpoint,
@@ -1105,14 +1118,31 @@ def get_search_detection_logs(
             f"{search_detections_log_type} pagination hit the API limit of {SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY} records "
             f"per query after {window_fetched_count} records ({error}). Dropping the next link {last_run_next_link!r}."
         )
+        failed_window_minutes = get_failed_query_window_minutes(last_run_start_time, window_minutes, last_run_window_end_time)
+        if last_run_window_end_time and failed_window_minutes <= SEARCH_DETECTIONS_MIN_WINDOW_MINUTES:
+            # halving cannot shrink the window any further, so a restart would fetch the same newest records again
+            # forever and never advance the checkpoint
+            demisto.error(
+                f"{search_detections_log_type}: [{last_run_start_time}, {last_run_window_end_time}] holds more than "
+                f"{SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY} records in {failed_window_minutes} minute(s). Skipping its "
+                f"unfetched oldest part to keep the collector moving."
+            )
+            return [], {
+                search_detection_start_run_time: last_run_window_end_time,
+                search_detection_dedup: pagination_log_ids,
+                search_detection_pagination: [],
+                search_detection_next_link: "",
+                search_detection_window_end_time: "",
+                search_detection_window_minutes: SEARCH_DETECTIONS_MIN_WINDOW_MINUTES,
+                search_detection_window_fetched_count: 0,
+            }
         search_detection_logs, new_next_link, start_time, end_time, window_minutes = _restart_search_detection_query(
             client=client,
             first_fetch=first_fetch,
             date_format=date_format,
             limit=limit,
             checkpoint=last_run_start_time,
-            window_minutes=window_minutes,
-            failed_window_end_time=last_run_window_end_time,
+            failed_window_minutes=failed_window_minutes,
         )
         last_run_next_link = ""
         is_new_query = True

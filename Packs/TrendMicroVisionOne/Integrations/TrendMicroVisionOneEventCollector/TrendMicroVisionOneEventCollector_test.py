@@ -1320,7 +1320,7 @@ class TestSearchDetectionsQueryLimit:
             },
         )
 
-        logs, _ = get_search_detection_logs(
+        logs, updated_last_run = get_search_detection_logs(
             client=client,
             first_fetch="3 days",
             last_run={"search_detection_start_time": "2026-12-03T12:00:00Z"},
@@ -1330,6 +1330,182 @@ class TestSearchDetectionsQueryLimit:
         assert http_request_mocker.call_count == 20
         assert http_request_mocker.call_args_list[0].kwargs["params"]["top"] == 5000
         assert len(logs) == 100_000
+        # the chain is not finished: its next link is kept, and the window keeps its size until the chain finishes
+        assert updated_last_run["search_detection_next_link"] == f"{BASE_URL}/v3.0/search/detections?skipToken=more"
+        assert updated_last_run["search_detection_window_fetched_count"] == 100_000
+        assert updated_last_run["search_detection_window_minutes"] == 60
+        assert updated_last_run["search_detection_window_end_time"] == "2026-12-03T13:00:00Z"
+
+    def test_query_limit_error_then_restart_query_fails(self, mocker, client: Client):
+        """
+        Given:
+         - a stored nextLink that fails with 6000408, and a restart query that fails with a 500
+        When:
+         - running fetch_events for search detections
+        Then:
+         - the error does not escape fetch_events, and the search detections checkpoint and next link are kept
+        """
+        from TrendMicroVisionOneEventCollector import fetch_events
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        last_run = {
+            "search_detection_start_time": "2026-12-01T05:00:00Z",
+            "search_detection_next_link": self.DEAD_NEXT_LINK,
+            "search_detection_window_end_time": "2026-12-01T06:00:00Z",
+        }
+
+        def _side_effect(**kwargs):
+            if kwargs["full_url"] == self.DEAD_NEXT_LINK:
+                raise DemistoException(self.QUERY_LIMIT_ERROR)
+            raise DemistoException("Error in API call [500] - Internal Server Error")
+
+        mocker.patch.object(BaseClient, "_http_request", side_effect=_side_effect)
+        mocker.patch.object(demisto, "getLastRun", return_value=dict(last_run))
+        mocker.patch.object(demisto, "setLastRun")
+        send_events_mocker = mocker.patch("TrendMicroVisionOneEventCollector.send_events_to_xsiam")
+        error_mocker = mocker.patch.object(demisto, "error")
+
+        _, updated_last_run = fetch_events(client=client, first_fetch="3 days", limit=1000, log_types=["search_detection"])
+
+        assert "Error in API call [500]" in error_mocker.call_args.args[0]
+        assert not send_events_mocker.called
+        assert updated_last_run["search_detection_start_time"] == "2026-12-01T05:00:00Z"
+        assert updated_last_run["search_detection_next_link"] == self.DEAD_NEXT_LINK
+        assert updated_last_run["search_detection_window_end_time"] == "2026-12-01T06:00:00Z"
+
+    def test_query_limit_error_at_minimum_window_skips_ahead(self, mocker, client: Client):
+        """
+        Given:
+         - a stored nextLink over a 1 minute window (the minimum) that fails with 6000408
+        When:
+         - fetching search detections
+        Then:
+         - no restart query is sent (it would fetch the same newest records again forever)
+         - an error is logged and the checkpoint moves to the end of the window
+        """
+        from TrendMicroVisionOneEventCollector import get_search_detection_logs
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        http_request_mocker = mocker.patch.object(
+            BaseClient, "_http_request", side_effect=DemistoException(self.QUERY_LIMIT_ERROR)
+        )
+        error_mocker = mocker.patch.object(demisto, "error")
+
+        logs, updated_last_run = get_search_detection_logs(
+            client=client,
+            first_fetch="3 days",
+            last_run={
+                "search_detection_start_time": "2026-12-01T05:00:00Z",
+                "search_detection_next_link": self.DEAD_NEXT_LINK,
+                "search_detection_window_end_time": "2026-12-01T05:01:00Z",
+                "search_detection_window_minutes": 1,
+                "pagination_found_search_detection_logs": ["newest"],
+                "search_detection_window_fetched_count": 99000,
+            },
+            limit=1000,
+        )
+
+        assert http_request_mocker.call_count == 1
+        assert logs == []
+        assert "Skipping its unfetched oldest part" in error_mocker.call_args.args[0]
+        assert updated_last_run == {
+            "search_detection_start_time": "2026-12-01T05:01:00Z",
+            "dedup_found_search_detection_logs": ["newest"],
+            "pagination_found_search_detection_logs": [],
+            "search_detection_next_link": "",
+            "search_detection_window_end_time": "",
+            "search_detection_window_minutes": 1,
+            "search_detection_window_fetched_count": 0,
+        }
+
+    def test_query_limit_error_on_a_later_page_restarts_and_discards_partial_pages(self, mocker, client: Client):
+        """
+        Given:
+         - a stored nextLink that works, but the next page in the same fetch fails with 6000408
+        When:
+         - fetching search detections with room for more than one page
+        Then:
+         - a restart query is sent, and only its records are returned (the partial pages of the dead chain are dropped)
+        """
+        from TrendMicroVisionOneEventCollector import get_search_detection_logs
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        stored_next_link = f"{BASE_URL}/v3.0/search/detections?skipToken=stored"
+        requests: list[dict] = []
+
+        def _side_effect(**kwargs):
+            requests.append(kwargs)
+            if kwargs["full_url"] == stored_next_link:
+                return {"items": [self._search_detection("partial", "2026-12-01T05:50:00Z")], "nextLink": self.DEAD_NEXT_LINK}
+            if kwargs["full_url"] == self.DEAD_NEXT_LINK:
+                raise DemistoException(self.QUERY_LIMIT_ERROR)
+            return {"items": [self._search_detection("restarted", "2026-12-01T05:10:00Z")]}
+
+        mocker.patch.object(BaseClient, "_http_request", side_effect=_side_effect)
+
+        logs, updated_last_run = get_search_detection_logs(
+            client=client,
+            first_fetch="3 days",
+            last_run={
+                "search_detection_start_time": "2026-12-01T05:00:00Z",
+                "search_detection_next_link": stored_next_link,
+                "search_detection_window_end_time": "2026-12-01T06:00:00Z",
+                "search_detection_window_minutes": 60,
+            },
+            limit=2000,
+        )
+
+        assert [request["full_url"] for request in requests[:2]] == [stored_next_link, self.DEAD_NEXT_LINK]
+        assert requests[2]["params"]["startDateTime"] == "2026-12-01T05:00:00Z"
+        assert requests[2]["params"]["endDateTime"] == "2026-12-01T05:30:00Z"
+        assert [log["uuid"] for log in logs] == ["restarted"]
+        assert updated_last_run["search_detection_start_time"] == "2026-12-01T05:30:00Z"
+
+    def test_expired_token_restart_resets_count_and_anchors_window_end(self, mocker, client: Client):
+        """
+        Given:
+         - a stored nextLink whose token expired, a chain that already received 5000 records, and a 60 minute window
+        When:
+         - fetching search detections
+        Then:
+         - the new query is treated as a new chain: the record count restarts from its own records, and the window
+           end is anchored to the capped end time of the new query
+        """
+        from TrendMicroVisionOneEventCollector import get_search_detection_logs
+
+        start_freeze_time("2026-12-03T13:00:00Z")
+        stored_next_link = f"{BASE_URL}/v3.0/search/detections?skipToken=expired"
+        new_query_next_link = f"{BASE_URL}/v3.0/search/detections?skipToken=new"
+        requests: list[dict] = []
+
+        def _side_effect(**kwargs):
+            requests.append(kwargs)
+            if kwargs["full_url"] == stored_next_link:
+                raise DemistoException('Error in API call [400] - {"error": {"message": "Request token expired"}}')
+            return {
+                "items": [self._search_detection(str(i), "2026-12-01T05:30:00Z") for i in range(3)],
+                "nextLink": new_query_next_link,
+            }
+
+        mocker.patch.object(BaseClient, "_http_request", side_effect=_side_effect)
+
+        _, updated_last_run = get_search_detection_logs(
+            client=client,
+            first_fetch="3 days",
+            last_run={
+                "search_detection_start_time": "2026-12-01T05:00:00Z",
+                "search_detection_next_link": stored_next_link,
+                "search_detection_window_end_time": "2026-12-01T05:45:00Z",
+                "search_detection_window_minutes": 60,
+                "search_detection_window_fetched_count": 5000,
+            },
+            limit=3,
+        )
+
+        assert requests[1]["params"]["endDateTime"] == "2026-12-01T06:00:00Z"
+        assert updated_last_run["search_detection_window_fetched_count"] == 3
+        assert updated_last_run["search_detection_window_end_time"] == "2026-12-01T06:00:00Z"
+        assert updated_last_run["search_detection_next_link"] == new_query_next_link
 
     def test_other_next_link_errors_are_raised(self, mocker, client: Client):
         """
