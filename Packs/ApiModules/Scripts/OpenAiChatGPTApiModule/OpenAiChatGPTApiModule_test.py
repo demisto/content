@@ -3213,6 +3213,8 @@ PLATFORM_PROFILES = [
         "method_unique_id": UCP_API_KEY_PROFILE,
         "sub_capabilities": [],
     },
+]
+PLATFORM_COLLECTOR_PROFILES = [
     {"capability": "log-collection", "type": "api_key", "method_unique_id": UCP_ADMIN_PROFILE, "sub_capabilities": []},
 ]
 WORKSPACE_PROFILES = [
@@ -3270,23 +3272,49 @@ def _mock_session(mocker, client: OpenAiClient, body: str = '{"data": [], "has_m
 
 
 @pytest.mark.parametrize(
-    "command, scope, expected_key",
+    "service, profiles, command, scope, expected_key",
     [
-        pytest.param("gpt-send-message", CredentialScope.CHAT, "UCP_CHAT", id="command-uses-api-key-profile"),
-        pytest.param("fetch-events", CredentialScope.ADMIN, "UCP_ADMIN", id="fetch-audit-uses-admin-profile"),
-        pytest.param("test-module", CredentialScope.ADMIN, "UCP_ADMIN", id="test-module-audit-uses-admin-profile"),
-        pytest.param("openai-get-events", CredentialScope.ADMIN, "UCP_ADMIN", id="get-events-audit-uses-admin-profile"),
-        pytest.param("test-module", CredentialScope.CHAT, "UCP_CHAT", id="test-module-chat-uses-api-key-profile"),
+        pytest.param(
+            Service.API_PLATFORM, PLATFORM_PROFILES, "gpt-send-message", CredentialScope.CHAT, "UCP_CHAT", id="platform-command"
+        ),
+        pytest.param(
+            Service.API_PLATFORM, PLATFORM_PROFILES, "test-module", CredentialScope.CHAT, "UCP_CHAT", id="platform-test-module"
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            PLATFORM_COLLECTOR_PROFILES,
+            "fetch-events",
+            CredentialScope.ADMIN,
+            "UCP_ADMIN",
+            id="collector-fetch-events",
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            PLATFORM_COLLECTOR_PROFILES,
+            "test-module",
+            CredentialScope.ADMIN,
+            "UCP_ADMIN",
+            id="collector-test-module",
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            PLATFORM_COLLECTOR_PROFILES,
+            "openai-get-events",
+            CredentialScope.ADMIN,
+            "UCP_ADMIN",
+            id="collector-get-events",
+        ),
     ],
 )
-def test_platform_ucp_selects_profile_by_credential_scope(mocker, ucp, command, scope, expected_key):
+def test_platform_ucp_selects_profile_by_credential_scope(mocker, ucp, service, profiles, command, scope, expected_key):
     """
-    Given: The API Platform handler with an API key profile (automation) and an Admin key profile (log collection).
-    When: A request of a given credential scope runs under any command.
-    Then: The platform injects the key of the profile matching the scope, not the command's capability.
+    Given: The API Platform handler (API key profile, automation) or the API Platform event collector handler
+           (Admin key profile, log collection).
+    When: A request of the handler's credential scope runs under any of its commands.
+    Then: The platform injects the key of the profile matching the scope.
     """
-    ucp(PLATFORM_PROFILES, command)
-    client = _ucp_client(Service.API_PLATFORM)
+    ucp(profiles, command)
+    client = _ucp_client(service)
     session = _mock_session(mocker, client)
 
     client._scoped_http_request(scope, method="GET", url_suffix="v1/x", headers={"Accept": "application/json"})
@@ -3326,11 +3354,11 @@ def test_ucp_legacy_authorization_header_is_not_written(ucp):
 
 def test_ucp_ingestion_request_keeps_tenant_token(mocker, ucp):
     """
-    Given: UCP auth is active on the API Platform handler.
+    Given: UCP auth is active on the API Platform event collector handler.
     When: Events are sent to Cortex.
     Then: The ingestion request carries the tenant token, not a connector credential.
     """
-    ucp(PLATFORM_PROFILES, "fetch-events")
+    ucp(PLATFORM_COLLECTOR_PROFILES, "fetch-events")
     mocker.patch.object(
         demisto,
         "getLicenseCustomField",
@@ -3341,7 +3369,7 @@ def test_ucp_ingestion_request_keeps_tenant_token(mocker, ucp):
     response.json.return_value = {"error": "false"}
     request = mocker.patch("requests.Session.request", return_value=response)
 
-    _ucp_client(Service.API_PLATFORM).send_events([{"id": "e1"}], product=module.Config.PRODUCT_AUDIT)
+    _ucp_client(Service.API_PLATFORM_EVENT_COLLECTOR).send_events([{"id": "e1"}], product=module.Config.PRODUCT_AUDIT)
 
     headers = request.call_args.kwargs["headers"]
     assert headers["authorization"] == "TENANT_TOKEN"
@@ -3350,12 +3378,12 @@ def test_ucp_ingestion_request_keeps_tenant_token(mocker, ucp):
 
 def test_ucp_audit_request_without_admin_profile_raises(mocker, ucp):
     """
-    Given: The API Platform handler with only the API key profile (Log Collection not enabled).
+    Given: The API Platform event collector service with only the API key profile (no Admin key profile).
     When: An audit-log request is made.
     Then: A clear error is raised instead of silently sending the API key to the audit endpoint.
     """
-    ucp(PLATFORM_PROFILES[:1], "openai-get-events")
-    client = _ucp_client(Service.API_PLATFORM)
+    ucp(PLATFORM_PROFILES, "openai-get-events")
+    client = _ucp_client(Service.API_PLATFORM_EVENT_COLLECTOR)
     _mock_session(mocker, client)
 
     with pytest.raises(DemistoException, match="log-collection"):
@@ -3368,14 +3396,20 @@ def test_ucp_audit_request_without_admin_profile_raises(mocker, ucp):
         pytest.param(
             Service.API_PLATFORM,
             PLATFORM_PROFILES,
-            {CredentialScope.CHAT: True, CredentialScope.ADMIN: True, CredentialScope.COMPLIANCE: False},
-            id="platform-both-profiles",
+            {CredentialScope.CHAT: True, CredentialScope.ADMIN: False, CredentialScope.COMPLIANCE: False},
+            id="platform",
         ),
         pytest.param(
             Service.API_PLATFORM,
-            PLATFORM_PROFILES[:1],
+            PLATFORM_PROFILES + PLATFORM_COLLECTOR_PROFILES,
             {CredentialScope.CHAT: True, CredentialScope.ADMIN: False, CredentialScope.COMPLIANCE: False},
-            id="platform-automation-only",
+            id="platform-never-uses-admin-key",
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            PLATFORM_COLLECTOR_PROFILES,
+            {CredentialScope.CHAT: False, CredentialScope.ADMIN: True, CredentialScope.COMPLIANCE: False},
+            id="platform-event-collector",
         ),
         pytest.param(
             Service.WORKSPACE,
@@ -3397,11 +3431,11 @@ def test_has_credential_under_ucp(ucp, service, profiles, expected):
     assert {scope: client.has_credential(scope) for scope in expected} == expected
 
 
-def test_test_module_platform_under_ucp_probes_chat_and_audit(mocker, ucp):
+def test_test_module_platform_under_ucp_probes_chat_only(mocker, ucp):
     """
-    Given: The API Platform service with both profiles and default (unset) event types.
+    Given: The API Platform service (GPT commands only) under UCP.
     When: Running test-module.
-    Then: The API Key (models endpoint) and the Audit stream are probed; the Compliance stream is not.
+    Then: Only the API Key is probed (models endpoint); no event-collector stream is probed.
     """
     ucp(PLATFORM_PROFILES, "test-module")
     client = _ucp_client(Service.API_PLATFORM)
@@ -3410,7 +3444,72 @@ def test_test_module_platform_under_ucp_probes_chat_and_audit(mocker, ucp):
 
     assert module.test_module(client, {"workspace_id": "FAKE_WORKSPACE_ID"}) == "ok"
     models.assert_called_once()
+    probe.assert_not_called()
+
+
+def test_test_module_platform_event_collector_under_ucp_probes_audit_only(mocker, ucp):
+    """
+    Given: The API Platform event collector service under UCP with default (unset) event types.
+    When: Running test-module.
+    Then: Only the Audit stream is probed; no chat request is made and the Compliance stream is not probed.
+    """
+    ucp(PLATFORM_COLLECTOR_PROFILES, "test-module")
+    client = _ucp_client(Service.API_PLATFORM_EVENT_COLLECTOR)
+    models = mocker.patch.object(OpenAiClient, "list_models")
+    probe = mocker.patch("OpenAiChatGPTApiModule.fetch_stream")
+
+    assert module.test_module(client, {"workspace_id": "FAKE_WORKSPACE_ID"}) == "ok"
+    models.assert_not_called()
     assert [c.kwargs["stream"] for c in probe.call_args_list] == [module.Stream.AUDIT]
+
+
+@pytest.mark.parametrize(
+    "service, api_key, admin_api_key, expected_message, absent_messages",
+    [
+        pytest.param(
+            Service.API_PLATFORM,
+            "",
+            "ADMIN_KEY",
+            "'OpenAI API Key' to run the GPT commands",
+            ["Admin API Key", "Compliance API Key"],
+            id="platform",
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            "API_KEY",
+            "",
+            "'Admin API Key' to collect OpenAI Audit logs",
+            ["OpenAI API Key", "Compliance API Key"],
+            id="platform-event-collector",
+        ),
+    ],
+)
+def test_test_module_platform_services_no_capability_names_only_own_key(
+    service, api_key, admin_api_key, expected_message, absent_messages
+):
+    """
+    Given: An API Platform or API Platform event collector instance without its own credential
+           (only the other service's key is set).
+    When: Running test-module.
+    Then: The error names only the credential of that service.
+    """
+    client = OpenAiClient(
+        url="https://api.openai.com/",
+        api_key=api_key,
+        model="",
+        proxy=False,
+        verify=False,
+        admin_api_key=admin_api_key,
+        compliance_api_key="",
+        service=service,
+    )
+    with pytest.raises(DemistoException) as exc_info:
+        module.test_module(client=client, params={})
+    msg = str(exc_info.value)
+    assert "No capability is configured" in msg
+    assert expected_message in msg
+    for absent in absent_messages:
+        assert absent not in msg
 
 
 def test_test_module_workspace_under_ucp_probes_compliance_only(mocker, ucp):
@@ -3440,9 +3539,15 @@ def test_test_module_workspace_under_ucp_probes_compliance_only(mocker, ucp):
         ),
         pytest.param(
             Service.API_PLATFORM,
-            {"openai-get-events", "gpt-send-message", "gpt-create-response", "fetch-events", "test-module"},
-            {"openai-workspace-get-events"},
+            {"gpt-send-message", "gpt-create-response", "gpt-list-models", "test-module"},
+            {"openai-get-events", "openai-workspace-get-events", "fetch-events"},
             id="api-platform",
+        ),
+        pytest.param(
+            Service.API_PLATFORM_EVENT_COLLECTOR,
+            {"openai-get-events", "fetch-events", "test-module"},
+            {"openai-workspace-get-events", "gpt-send-message", "gpt-create-response"},
+            id="api-platform-event-collector",
         ),
         pytest.param(
             Service.WORKSPACE,
@@ -3467,7 +3572,8 @@ def test_get_command_map_per_service(service, expected_present, expected_absent)
 @pytest.mark.parametrize(
     "service, raw, expected",
     [
-        pytest.param(Service.API_PLATFORM, None, [EventType.AUDIT], id="platform-default-is-audit"),
+        pytest.param(Service.API_PLATFORM, None, [], id="platform-default-is-empty"),
+        pytest.param(Service.API_PLATFORM_EVENT_COLLECTOR, None, [EventType.AUDIT], id="platform-collector-default-is-audit"),
         pytest.param(Service.WORKSPACE, None, sorted(module.EVENT_TYPE_LABEL_TO_API), id="workspace-default-is-all-compliance"),
         pytest.param(Service.LEGACY, None, [], id="legacy-default-is-empty"),
         pytest.param(Service.WORKSPACE, "Auth,Codex", ["Auth", "Codex"], id="workspace-explicit"),
@@ -3485,7 +3591,8 @@ def test_parse_event_types_to_fetch_per_service(service, raw, expected):
 @pytest.mark.parametrize(
     "service, label",
     [
-        pytest.param(Service.API_PLATFORM, "Auth", id="platform-rejects-compliance"),
+        pytest.param(Service.API_PLATFORM, EventType.AUDIT, id="platform-rejects-audit"),
+        pytest.param(Service.API_PLATFORM_EVENT_COLLECTOR, "Auth", id="platform-collector-rejects-compliance"),
         pytest.param(Service.WORKSPACE, EventType.AUDIT, id="workspace-rejects-audit"),
     ],
 )
@@ -3538,9 +3645,9 @@ def test_parse_integration_params_skips_key_correlation_under_ucp(ucp):
     When: Parsing params.
     Then: The legacy key-correlation check does not raise.
     """
-    ucp(PLATFORM_PROFILES, "fetch-events")
+    ucp(PLATFORM_COLLECTOR_PROFILES, "fetch-events")
 
-    config = parse_integration_params({"event_types_to_fetch": [EventType.AUDIT]}, service=Service.API_PLATFORM)
+    config = parse_integration_params({"event_types_to_fetch": [EventType.AUDIT]}, service=Service.API_PLATFORM_EVENT_COLLECTOR)
 
     assert config["admin_api_key"] == ""
 

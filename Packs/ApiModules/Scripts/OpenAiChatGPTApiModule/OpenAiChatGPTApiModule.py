@@ -6,7 +6,9 @@ event collector, param parsing and dispatch). The integrations are thin shims th
 
 - ``OpenAi ChatGPT v3`` (OpenAI pack) - the legacy integration, every command and param.
 - ``OpenAIPlatformStandardConnector`` (OpenAIStandardConnector pack) - API Platform service:
-  the gpt-* commands and Audit log collection (``Service.API_PLATFORM``).
+  the gpt-* commands (``Service.API_PLATFORM``).
+- ``OpenAIPlatformEventCollectorStandardConnector`` (OpenAIStandardConnector pack) - API Platform
+  service: Audit log collection (``Service.API_PLATFORM_EVENT_COLLECTOR``).
 - ``OpenAIWorkspaceStandardConnector`` (OpenAIStandardConnector pack) - ChatGPT Workspace
   service: Compliance log collection (``Service.WORKSPACE``).
 """
@@ -277,7 +279,8 @@ class Service:
     """Which integration shim is running. Each standard-connector service exposes a subset of the API."""
 
     LEGACY = ""  # OpenAi ChatGPT v3: every command and both event streams.
-    API_PLATFORM = "api_platform"  # OpenAIPlatformStandardConnector: gpt-* commands + Audit logs.
+    API_PLATFORM = "api_platform"  # OpenAIPlatformStandardConnector: gpt-* commands.
+    API_PLATFORM_EVENT_COLLECTOR = "api_platform_event_collector"  # OpenAIPlatformEventCollectorStandardConnector: Audit logs.
     WORKSPACE = "workspace"  # OpenAIWorkspaceStandardConnector: Compliance logs.
 
 
@@ -289,9 +292,10 @@ class CredentialScope:
     COMPLIANCE = "compliance"  # Compliance API key (api.chatgpt.com compliance logs).
 
 
-# ConnectUs capability whose connection profile holds each credential. On the API Platform handler,
-# `automation-and-remediation` binds the API key profile and `log-collection` binds the Admin key profile.
-# The Workspace handler has only `log-collection`, bound to the Compliance key profile, so it has no entry here.
+# ConnectUs capability whose connection profile holds each credential. The API Platform handler has only
+# `automation-and-remediation`, bound to the API key profile. The API Platform event collector handler has only
+# `log-collection`, bound to the Admin key profile. The Workspace handler has only `log-collection`, bound to the
+# Compliance key profile, so it has no entry here.
 UCP_CAPABILITY_BY_SCOPE: dict[str, str] = {
     CredentialScope.CHAT: "automation-and-remediation",
     CredentialScope.ADMIN: "log-collection",
@@ -300,7 +304,8 @@ UCP_CAPABILITY_BY_SCOPE: dict[str, str] = {
 # Credential scopes each service may use.
 SERVICE_SCOPES: dict[str, set[str]] = {
     Service.LEGACY: {CredentialScope.CHAT, CredentialScope.ADMIN, CredentialScope.COMPLIANCE},
-    Service.API_PLATFORM: {CredentialScope.CHAT, CredentialScope.ADMIN},
+    Service.API_PLATFORM: {CredentialScope.CHAT},
+    Service.API_PLATFORM_EVENT_COLLECTOR: {CredentialScope.ADMIN},
     Service.WORKSPACE: {CredentialScope.COMPLIANCE},
 }
 
@@ -1086,6 +1091,10 @@ def test_module(client: OpenAiClient, params: dict) -> str:
                     "No capability is configured: provide the 'Compliance API Key' and 'Workspace ID' "
                     "to collect ChatGPT Compliance logs."
                 )
+            if client.service == Service.API_PLATFORM:
+                raise DemistoException("No capability is configured: provide the 'OpenAI API Key' to run the GPT commands.")
+            if client.service == Service.API_PLATFORM_EVENT_COLLECTOR:
+                raise DemistoException("No capability is configured: provide the 'Admin API Key' to collect OpenAI Audit logs.")
             raise DemistoException(
                 "No capability is configured: provide either the 'OpenAI API Key' (for chat-completion commands) "
                 "or an 'Admin API Key' / 'Compliance API Key' + 'Workspace ID' (for the event collector). "
@@ -1800,8 +1809,14 @@ def _extract_credential(raw: Any) -> str:
 
 
 def valid_event_type_labels(service: str = Service.LEGACY) -> set[str]:
-    """Return the event-type labels a service may fetch: Audit on API Platform, Compliance on Workspace."""
+    """Return the event-type labels a service may fetch.
+
+    Audit on the API Platform event collector, Compliance on Workspace, none on the API Platform
+    (GPT commands only).
+    """
     if service == Service.API_PLATFORM:
+        return set()
+    if service == Service.API_PLATFORM_EVENT_COLLECTOR:
         return {EventType.AUDIT}
     if service == Service.WORKSPACE:
         return set(EVENT_TYPE_LABEL_TO_API.keys())
@@ -2751,28 +2766,34 @@ COMMAND_MAP: dict[str, Callable[["OpenAiClient", dict[str, Any], dict[str, Any]]
     "openai-get-events": lambda client, args, params: get_events_command(client=client, args=args, params=params),
 }
 
-# The manual get-events command name per service. API Platform keeps the legacy `openai-get-events`
-# name (command parity), and Workspace gets its own name, because one connector cannot expose the
-# same command name from two integrations.
+# The manual get-events command name per collector service. The API Platform event collector keeps the
+# legacy `openai-get-events` name (command parity), and Workspace gets its own name, because one connector
+# cannot expose the same command name from two integrations. The API Platform service runs no collector.
 GET_EVENTS_COMMAND_BY_SERVICE: dict[str, str] = {
     Service.LEGACY: "openai-get-events",
-    Service.API_PLATFORM: "openai-get-events",
+    Service.API_PLATFORM_EVENT_COLLECTOR: "openai-get-events",
     Service.WORKSPACE: "openai-workspace-get-events",
 }
 
 # Commands each service exposes. The integration YML is the user-facing boundary; this map rejects
 # anything else so a service never reaches an API it has no credential for.
-WORKSPACE_COMMANDS = {"test-module", "fetch-events"}
-API_PLATFORM_COMMANDS = set(COMMAND_MAP)
+COLLECTOR_COMMANDS = {"test-module", "fetch-events"}
+API_PLATFORM_COMMANDS = set(COMMAND_MAP) - {"fetch-events", "openai-get-events"}
+COMMANDS_BY_SERVICE: dict[str, set[str]] = {
+    Service.API_PLATFORM: API_PLATFORM_COMMANDS,
+    Service.API_PLATFORM_EVENT_COLLECTOR: COLLECTOR_COMMANDS,
+    Service.WORKSPACE: COLLECTOR_COMMANDS,
+}
 
 
 def get_command_map(service: str = Service.LEGACY) -> dict[str, Callable[["OpenAiClient", dict[str, Any], dict[str, Any]], Any]]:
     """Return the command map for `service`, with the service-specific get-events command name."""
     if service == Service.LEGACY:
         return dict(COMMAND_MAP)
-    allowed = API_PLATFORM_COMMANDS if service == Service.API_PLATFORM else WORKSPACE_COMMANDS
+    allowed = COMMANDS_BY_SERVICE[service]
     command_map = {name: handler for name, handler in COMMAND_MAP.items() if name in allowed}
-    command_map[GET_EVENTS_COMMAND_BY_SERVICE[service]] = COMMAND_MAP["openai-get-events"]
+    if service in GET_EVENTS_COMMAND_BY_SERVICE:
+        command_map[GET_EVENTS_COMMAND_BY_SERVICE[service]] = COMMAND_MAP["openai-get-events"]
     return command_map
 
 
@@ -2784,8 +2805,9 @@ def run_openai_integration(service: str = Service.LEGACY) -> None:  # pragma: no
     Errors are logged with a full traceback and surfaced via `return_error`.
 
     Args:
-        service: `Service.LEGACY` for `OpenAi ChatGPT v3`, `Service.API_PLATFORM` or
-            `Service.WORKSPACE` for the OpenAI Standard Connector integrations.
+        service: `Service.LEGACY` for `OpenAi ChatGPT v3`, `Service.API_PLATFORM`,
+            `Service.API_PLATFORM_EVENT_COLLECTOR` or `Service.WORKSPACE` for the OpenAI Standard
+            Connector integrations.
     """
     # Make `demisto.*` runtime-bridge calls thread-safe for `fetch_events_command`'s
     # ThreadPoolExecutor workers. Official CommonServerPython helper, idempotent.

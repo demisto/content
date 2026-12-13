@@ -5,8 +5,7 @@ provider: OpenAI
 supportlevelheader: xsoar
 sectionorder:
 - Connect
-- Collect
-description: Use the OpenAI API Platform (Standard Connector) integration to work with OpenAI GPT models in security investigations and to collect OpenAI Audit logs. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
+description: Use the OpenAI API Platform (Standard Connector) integration to work with OpenAI GPT models in security investigations. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
 commonfields:
   id: OpenAIPlatformStandardConnector
   version: -1
@@ -17,7 +16,7 @@ configuration:
   defaultvalue: https://api.openai.com/
   section: Connect
   type: 0
-  additionalinfo: The base URL for the OpenAI API Platform (GPT commands and Audit logs).
+  additionalinfo: The base URL for the OpenAI API Platform.
 - displaypassword: OpenAI API Key
   name: apikey
   type: 9
@@ -25,12 +24,6 @@ configuration:
   section: Connect
   hiddenusername: true
   additionalinfo: The OpenAI API key used by the GPT commands. Required only for the GPT commands.
-- display: Admin API Key
-  name: admin_api_key
-  type: 14
-  required: false
-  section: Connect
-  additionalinfo: The OpenAI Admin API key used to collect OpenAI Audit logs. Required only for Audit log collection.
 - display: Model
   additionalinfo: 'The ID of the model that processes the inputs and generates the completion (for example, gpt-5.5). For available model IDs, see https://developers.openai.com/api/docs/models or run the gpt-list-models command. The integration checks the model before each GPT command runs.'
   name: model-freetext
@@ -70,33 +63,6 @@ configuration:
   required: false
   section: Connect
   additionalinfo: Whether to route requests through the system HTTPS proxy configured on the server.
-- display: Maximum number of OpenAI Audit events per fetch
-  name: audit_max_fetch
-  type: 0
-  required: false
-  defaultvalue: '1000'
-  section: Collect
-  additionalinfo: The maximum number of Audit events to return per fetch.
-- display: Fetch events
-  name: isFetchEvents
-  type: 8
-  required: false
-  section: Collect
-  hidden:
-  - xsoar
-  supportedModules:
-  - xsiam
-- display: Events Fetch Interval
-  name: eventFetchInterval
-  type: 19
-  required: false
-  defaultvalue: '1'
-  section: Collect
-  advanced: true
-  hidden:
-  - xsoar
-  supportedModules:
-  - xsiam
 script:
   commands:
   - name: gpt-send-message
@@ -258,40 +224,6 @@ script:
     - contextPath: OpenAiChatGPTV3.Conversation
       description: Entire conversation (if not reset) between the user and the GPT model.
       type: Dictionary
-  - name: openai-get-events
-    description: Manually retrieves OpenAI Audit log events from OpenAI. Use this command only for development and debugging, because it might produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
-    arguments:
-    - name: event_type
-      description: A comma-separated list of event types to retrieve. If you do not specify a value, the command uses OpenAI Audit logs.
-      auto: PREDEFINED
-      isArray: true
-      predefined:
-      - OpenAI Audit logs
-    - name: limit
-      description: The maximum number of events to return per stream.
-      defaultValue: '50'
-    - name: start_time
-      description: The lookback start time for the fetch, in ISO 8601 format or as a relative time (for example, 3 days ago or 2099-01-01T00:00:00Z).
-    - name: should_push_events
-      description: Whether Cortex also ingests the retrieved events.
-      auto: PREDEFINED
-      defaultValue: 'false'
-      predefined:
-      - 'true'
-      - 'false'
-    outputs:
-    - contextPath: OpenAI.Event.id
-      description: The unique identifier of the event.
-      type: String
-    - contextPath: OpenAI.Event._event_type
-      description: The upstream event_type for Compliance events. This value is empty for Audit events.
-      type: String
-    - contextPath: OpenAI.Event.source_log_type
-      description: The source log type used by downstream parsing rules.
-      type: String
-    - contextPath: OpenAI.Event._time
-      description: The event timestamp in ISO 8601 format.
-      type: Date
   - name: gpt-create-soc-email-template
     description: Create an email template out of the conversation context to be sent from the SOC.
     arguments:
@@ -495,7 +427,6 @@ script:
   type: python
   subtype: python3
   dockerimage: demisto/parse-emails:0.2.2.15302493
-  isfetchevents: true
 fromversion: 8.15.0
 tests:
 - No tests
