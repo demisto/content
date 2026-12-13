@@ -3713,7 +3713,6 @@ Returns descriptions for existing AWS Elastic Beanstalk environments. Required I
 | AWS.ElasticBeanstalk.Environments.Resources | Unknown | The description of the AWS resources used by this environment. |
 | AWS.ElasticBeanstalk.Environments.Tier.Name | String | The name of this environment tier. |
 | AWS.ElasticBeanstalk.Environments.Tier.Type | String | The type of this environment tier. |
-| AWS.ElasticBeanstalk.Environments.Tier.Version | String | The version of this environment tier. |
 | AWS.ElasticBeanstalk.Environments.EnvironmentLinks | Unknown | The list of links to other environments in the same group. |
 | AWS.ElasticBeanstalk.Environments.OperationsRole | String | The ARN of the environment's operations role. |
 | AWS.ElasticBeanstalk.EnvironmentsNextToken | String | The token used to request the next page of results. Provided when the number of remaining environments exceeds the requested limit. |

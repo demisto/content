@@ -7541,29 +7541,6 @@ class ElasticBeanstalk:
         return kwargs
 
     @staticmethod
-    def _format_environments_hr(title: str, environments: list[dict], next_token: str | None = None) -> str:
-        """
-        Formats Elastic Beanstalk environments as a markdown table.
-
-        Args:
-            title (str): The table title.
-            environments (list[dict]): The serialized environment descriptions.
-            next_token (str | None): The pagination token, if more results are available.
-
-        Returns:
-            str: The human-readable output.
-        """
-        metadata = f"EnvironmentsNextToken: {escape(next_token)}" if next_token else ""
-        return tableToMarkdown(
-            title,
-            environments,
-            headers=ElasticBeanstalk.ENVIRONMENTS_HR_HEADERS,
-            headerTransform=pascalToSpace,
-            removeNull=True,
-            metadata=metadata,
-        )
-
-    @staticmethod
     def describe_environments_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
         """
         Returns descriptions for existing AWS Elastic Beanstalk environments.
@@ -7600,8 +7577,13 @@ class ElasticBeanstalk:
 
         return CommandResults(
             outputs=outputs,
-            readable_output=ElasticBeanstalk._format_environments_hr(
-                "AWS Elastic Beanstalk Environments", environments, next_token
+            readable_output=tableToMarkdown(
+                "AWS Elastic Beanstalk Environments",
+                environments,
+                headers=ElasticBeanstalk.ENVIRONMENTS_HR_HEADERS,
+                headerTransform=pascalToSpace,
+                removeNull=True,
+                metadata=f"EnvironmentsNextToken: {escape(next_token)}" if next_token else "",
             ),
             raw_response=serialized_response,
         )

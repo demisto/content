@@ -6259,6 +6259,7 @@ def test_elasticbeanstalk_describe_environments_filters_and_pagination(mocker):
     assert environments[0]["DateCreated"] == "2024-01-15T10:30:00"
     assert result.outputs["AWS.ElasticBeanstalk(true)"]["EnvironmentsNextToken"] == "next-123"
     assert "EnvironmentsNextToken: next-123" in result.readable_output
+    assert result.readable_output.index("EnvironmentsNextToken: next-123") < result.readable_output.index("e-abc123")
 
 
 def test_elasticbeanstalk_describe_environments_empty(mocker):
@@ -6331,20 +6332,26 @@ def test_elasticbeanstalk_build_describe_environments_kwargs_limit_validation():
     assert ElasticBeanstalk._build_describe_environments_kwargs({"limit": ""})["MaxRecords"] == 50
 
 
-def test_elasticbeanstalk_format_environments_hr_next_token_placement():
+def test_elasticbeanstalk_describe_environments_without_next_token(mocker):
     """
-    Given: A list of environments, with and without a next token.
-    When: _format_environments_hr is called.
-    Then: The token is shown above the table when present, and is absent otherwise.
+    Given: Boto returns environments without a NextToken.
+    When: describe_environments_command is called.
+    Then: The environments table is returned without a next token line, and the next token output is None.
     """
     from AWS import ElasticBeanstalk
 
-    with_token = ElasticBeanstalk._format_environments_hr("Title", [{"EnvironmentId": "e-abc123"}], "tok-1")
-    without_token = ElasticBeanstalk._format_environments_hr("Title", [{"EnvironmentId": "e-abc123"}])
+    mock_client = mocker.Mock()
+    mock_client.describe_environments.return_value = {
+        "ResponseMetadata": {"HTTPStatusCode": HTTPStatus.OK},
+        "Environments": [{"EnvironmentId": "e-abc123", "EnvironmentName": "my-env"}],
+    }
+    mocker.patch("AWS.print_debug_logs")
 
-    assert "EnvironmentsNextToken: tok-1" in with_token
-    assert with_token.index("EnvironmentsNextToken: tok-1") < with_token.index("e-abc123")
-    assert "EnvironmentsNextToken" not in without_token
+    result = ElasticBeanstalk.describe_environments_command(mock_client, {})
+
+    assert "e-abc123" in result.readable_output
+    assert "EnvironmentsNextToken" not in result.readable_output
+    assert result.outputs["AWS.ElasticBeanstalk(true)"]["EnvironmentsNextToken"] is None
 
 
 def test_elasticbeanstalk_describe_environments_invalid_date(mocker):

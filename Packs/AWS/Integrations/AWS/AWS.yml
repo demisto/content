@@ -11077,9 +11077,6 @@ script:
     - contextPath: AWS.ElasticBeanstalk.Environments.Tier.Type
       description: The type of this environment tier.
       type: String
-    - contextPath: AWS.ElasticBeanstalk.Environments.Tier.Version
-      description: The version of this environment tier.
-      type: String
     - contextPath: AWS.ElasticBeanstalk.Environments.EnvironmentLinks
       description: The list of links to other environments in the same group.
       type: Unknown
