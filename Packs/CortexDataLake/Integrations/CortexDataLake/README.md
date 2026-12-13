@@ -22,10 +22,10 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 5. Search for Strata Logging Service.
 6. Click **Add instance** to create and configure a new integration instance.
     * **Name**: A textual name for the integration instance.
-    * **Registration ID**: From the authentication process.
-        * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
     * **Encryption Key**: From the authentication process.
     * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
+    * **Registration ID**: From the authentication process.
+        * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.

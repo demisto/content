@@ -40,13 +40,6 @@ configuration:
   required: false
   display: ""
   section: Connect
-- displaypassword: Registration ID
-  name: credentials_reg_id
-  type: 9
-  hiddenusername: true
-  section: Connect
-  required: false
-  display: ""
 - displaypassword: Client Secret
   additionalinfo: Recommended. The client secret used for Cortex Gateway authentication. Provide either a Client Secret or an Authentication Token, but not both.
   name: credentials_client_secret
@@ -55,6 +48,13 @@ configuration:
   required: false
   display: ""
   section: Connect
+- displaypassword: Registration ID
+  name: credentials_reg_id
+  type: 9
+  hiddenusername: true
+  section: Connect
+  required: false
+  display: ""
 - display: Fetch incidents
   name: isFetch
   type: 8
