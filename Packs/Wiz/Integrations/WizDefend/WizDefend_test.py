@@ -459,20 +459,19 @@ def test_validate_project(project, expected_valid, expected_value):
         assert result.value == expected_value
 
 
-@pytest.mark.parametrize(
-    "incident_type,expected_valid,expected_value",
-    [
-        (WIZ_DEFEND_INCIDENT_TYPE, True, WIZ_DEFEND_INCIDENT_TYPE),
-        ("Other Type", False, None),
-        (None, False, None),
-    ],
-)
-def test_validate_incident_type(incident_type, expected_valid, expected_value):
-    """Test validate_incident_type with various inputs"""
-    result = validate_incident_type(incident_type)
-    assert result.is_valid == expected_valid
-    if expected_valid:
-        assert result.value == expected_value
+@pytest.mark.parametrize("incident_type", ["WizDefend Detection", "Custom Detection", None])
+def test_check_advanced_params_accepts_any_incident_type(incident_type):
+    params = {
+        "isFetch": True,
+        "first_fetch": "2 days",
+        "incidentFetchInterval": 10,
+        "incidentType": incident_type,
+        "max_fetch": "100",
+    }
+
+    are_valid, error_message = check_advanced_params(params)
+    assert are_valid is True
+    assert error_message == ""
 
 
 @pytest.mark.parametrize(
@@ -1752,7 +1751,6 @@ def test_check_advanced_params_max_fetch(mocker, is_fetch, max_fetch, validation
 
     mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_first_fetch", return_value=validation_response_success)
     mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_fetch_interval", return_value=validation_response_success)
-    mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_incident_type", return_value=validation_response_success)
 
     # For failing cases, don't mock validate_max_fetch - let it run with real validation
     # This way we test against the actual error messages
@@ -1788,7 +1786,6 @@ def test_check_advanced_params(mocker):
 
     mocker.patch("WizDefend.validate_first_fetch", return_value=validation_response_success)
     mocker.patch("WizDefend.validate_fetch_interval", return_value=validation_response_success)
-    mocker.patch("WizDefend.validate_incident_type", return_value=validation_response_success)
 
     # Test with valid params
     params = {"isFetch": True, "first_fetch": "2 days", "incidentFetchInterval": 10, "incidentType": "WizDefend Detection"}

@@ -7,7 +7,6 @@ from urllib import parse
 
 WIZ_VERSION = "1.3.0"
 WIZ_DEFEND = "wiz_defend"
-WIZ_DEFEND_INCIDENT_TYPE = "WizDefend Detection"
 USER_AGENT_NAME = "xsoar_defend"
 INTEGRATION_GUID = "8864e131-72db-4928-1293-e292f0ed699f"
 WIZ_DOMAIN_URL = ""
@@ -1711,7 +1710,6 @@ def check_advanced_params(integration_settings_params):
     is_fetch = integration_settings_params.get(DemistoParams.IS_FETCH)
     first_fetch = integration_settings_params.get(DemistoParams.FIRST_FETCH)
     incident_fetch_interval = integration_settings_params.get(DemistoParams.INCIDENT_FETCH_INTERVAL)
-    incident_type = integration_settings_params.get(DemistoParams.INCIDENT_TYPE)
     max_fetch = integration_settings_params.get(DemistoParams.MAX_FETCH)
 
     if is_fetch:
@@ -1724,11 +1722,6 @@ def check_advanced_params(integration_settings_params):
         if not fetch_interval_validation.is_valid:
             are_params_valid = False
             error_message += f"{fetch_interval_validation.error_message}\n"
-
-        incident_type_validation = validate_incident_type(incident_type)
-        if not incident_type_validation.is_valid:
-            are_params_valid = False
-            error_message += f"{incident_type_validation.error_message}\n"
 
         max_fetch_validation = validate_max_fetch(max_fetch)
         if not max_fetch_validation.is_valid:
@@ -2144,24 +2137,6 @@ def validate_fetch_interval(fetch_interval):
             return ValidationResponse.create_error(error_msg)
 
     except (ValueError, TypeError):
-        return ValidationResponse.create_error(error_msg)
-
-
-def validate_incident_type(incident_type):
-    """
-    Validates if the incident type is set to WizDefend Detection
-
-    Args:
-        incident_type (str): The incident type to validate
-
-    Returns:
-        ValidationResponse: Response with validation results
-    """
-    if incident_type == WIZ_DEFEND_INCIDENT_TYPE:
-        return ValidationResponse.create_success(incident_type)
-    else:
-        error_msg = f"Invalid incident type: {incident_type}. Expected '{WIZ_DEFEND_INCIDENT_TYPE}'."
-        demisto.error(error_msg)
         return ValidationResponse.create_error(error_msg)
 
 
