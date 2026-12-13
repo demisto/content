@@ -27,6 +27,8 @@ Create Akamai EdgeGrid API credentials:
 | The maximum number of events per fetch | The maximum number of events to fetch per fetch cycle. The maximum is 500. When multiple event types are selected, the limit is shared between them. | False |
 | Events Fetch Interval | The interval, in minutes, between fetch cycles. | False |
 
+**Note:** The Akamai Event Viewer API doesn't specify a timezone for its `start` and `end` time parameters. The integration sends all times in UTC, including the `start_time` and `end_time` arguments of the `akamai-event-viewer-get-events` command.
+
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
