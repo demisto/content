@@ -41,7 +41,7 @@ configuration:
   display: ""
   section: Connect
 - displaypassword: Client Secret
-  additionalinfo: Recommended. The client secret used for Cortex Gateway authentication. Provide either a Client Secret or an Authentication Token, but not both.
+  additionalinfo: The client secret used for Cortex Gateway authentication. Provide either a Client Secret or an Authentication Token, but not both.
   name: credentials_client_secret
   hiddenusername: true
   type: 9

@@ -13,11 +13,9 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 
 1. Go to the [HUB](https://apps.paloaltonetworks.com/apps) and log in using your Palo Alto Networks credentials.
 2. Under the `Cortex XSOAR` app, select the relevant instance. If you don't have an active `Cortex XSOAR` app, check out the Hub [Docs site](https://docs.paloaltonetworks.com/hub/hub-getting-started/get-started) to learn about app activation.
-3. Get the credentials from the HUB authentication page (see [Authentication Methods](#authentication-methods)):
+3. Get the credentials from the HUB authentication page (see [Credentials](#credentials)):
     * **Cortex Gateway (recommended)**: Complete the authentication process to get the **Encryption Key**, **Client Secret**, and **Registration ID**.
-    * **OProxy (deprecated)**: Insert the `license ID` and the `Customer Name` in the required fields, then complete the authentication process to get the **Encryption Key**, **Authentication Token**, and **Registration ID**.
-        * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
-        * To get the `Customer Name`, Go to **Settings** \> **ABOUT** \> **License**.
+    * **OProxy (deprecated)**: See [Legacy OProxy Authentication (Deprecated)](#legacy-oproxy-authentication-deprecated).
 4. Depending on your tenant, navigate to either of the following:
     * Cortex Agentix: **Settings** > **Data Collection** > **Data Sources & Integrations**.
     * Cortex XSOAR: **Settings** > **Integrations** > **Instances**.
@@ -38,19 +36,22 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Subtype of events to fetch (Firewall)**: Select from all, attack, url, virus, spyware, vulnerability, file, scan, flood, packet, resource, data, url-content, wildfire, extpcap, wildfire-virus, http-hdr-insert, http-hdr, email-hdr, spyware-dns, spyware-wildfire-dns, spyware-wpc-dns, spyware-custom-dns, spyware-cloud-dns, spyware-raven, spyware-wildfire-raven, spyware-wpc-raven, wpc-virus, or sctp.
 7. Click **Test** to validate the credentials and connection.
 
-### Authentication Methods
+### Credentials
 
-The integration supports two authentication methods. The method is selected by the secret you configure: provide either a **Client Secret** or an **Authentication Token**, but not both.
+* The authentication process in the HUB provides a set of credentials: an **Encryption Key**, a **Client Secret**, and a **Registration ID**.
+* Using the same set of credentials in multiple integration instances, including instances on different tenants, is supported but not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches. Use each set of credentials in a single integration instance.
 
-| Method | Parameters | Status |
-|---|---|---|
-| Cortex Gateway | **Registration ID**, **Encryption Key**, **Client Secret** | Recommended |
-| OProxy | **Registration ID**, **Encryption Key**, **Authentication Token** | Deprecated |
+### Legacy OProxy Authentication (Deprecated)
 
-* The authentication process in the HUB provides a set of credentials: a **Registration ID**, an **Encryption Key**, and either a **Client Secret** or an **Authentication Token**, depending on your instance. Use the values you received.
+The legacy OProxy authentication uses an **Authentication Token** instead of a **Client Secret**.
+
+* To get the credentials, insert the `license ID` and the `Customer Name` in the required fields of the HUB authentication page, then complete the authentication process to get the **Encryption Key**, **Authentication Token**, and **Registration ID**.
+  * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
+  * To get the `Customer Name`, Go to **Settings** \> **ABOUT** \> **License**.
 * Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
-* Changing the authentication method of an existing instance (for example, replacing an **Authentication Token** with a **Client Secret**) triggers a new authentication.
-* Using the same set of **Client Secret** credentials in multiple integration instances, including instances on different tenants, is supported but not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches. Use each set of credentials in a single integration instance.
+* The integration selects the authentication method by the configured secret. Provide either a **Client Secret** or an **Authentication Token**, but not both.
+* Replacing an **Authentication Token** with a **Client Secret** in an existing instance triggers a new authentication.
+* The `oproxy.demisto.ninja` domain must be accessible.
 
 ## CDL Server - API Calls Caching Mechanism
 
