@@ -102,6 +102,12 @@ CHAT_SPECIAL_MARKDOWN_HEADERS: dict = {
 }
 
 USER_TYPE_TO_USER_ROLE = {"Guest": "guest", "Member": "owner"}
+# Role used when a user's userType can't be resolved. Graph returns 500 InternalServerError if a conversation
+# member is sent with "roles": [null] - each member must be assigned "owner" or "guest".
+DEFAULT_USER_ROLE = "owner"
+# User fields needed to resolve the userType of a user whose userType property is missing (null).
+USER_TYPE_SELECT_FIELDS = "id, userType, userPrincipalName, creationType, externalUserState"
+GUEST_UPN_MARKER = "#EXT#"
 
 GROUP_CHAT_ID_SUFFIX = "@thread.v2"
 ONEONONE_CHAT_ID_SUFFIX = "@unq.gbl.spaces"
@@ -1540,7 +1546,7 @@ def get_chat_id_and_type(chat: str, create_dm_chat: bool = True) -> tuple[str, s
     if create_dm_chat:
         # Find the chat_id in case of 'oneOnOne' chat by calling "create_chat"
         # If a one-on-one chat already exists, this operation will return the existing chat and not create a new one
-        chat_data: dict = create_chat("oneOnOne", [(user_data[0].get("id"), user_data[0].get("userType"))])
+        chat_data: dict = create_chat("oneOnOne", [(user_data[0].get("id"), get_user_type(user_data[0]))])
         chat_id = chat_data.get("id", "")
         chat_type = chat_data.get("chatType", "")
     else:
@@ -1553,7 +1559,7 @@ def get_chat_id_and_type(chat: str, create_dm_chat: bool = True) -> tuple[str, s
     return chat_id, chat_type
 
 
-def get_user(user: str, auth_type: str = AUTH_TYPE, select_fields: str = "id, userType") -> list:
+def get_user(user: str, auth_type: str = AUTH_TYPE, select_fields: str = USER_TYPE_SELECT_FIELDS) -> list:
     """Retrieves the AAD ID of requested user and the userType
 
     Args:
@@ -1604,6 +1610,51 @@ def add_user_to_channel_command():
     add_user_to_channel(team_aad_id, channel_id, user[0].get("id"), is_owner)
 
     demisto.results(f'The User "{member}" has been added to channel "{channel_name}" successfully.')
+
+
+def get_user_type(user_data: dict) -> str:
+    """
+    Returns the userType ("Member" or "Guest") of a user object returned by get_user.
+
+    Some accounts (e.g. legacy accounts or accounts modified by provisioning tools) have no userType set.
+    In that case, the type is inferred from documented B2B guest indicators:
+    creationType == "Invitation", a non-null externalUserState, or "#EXT#" in the userPrincipalName.
+    A user with none of these indicators is treated as a Member.
+
+    :param user_data: A user object containing userType, userPrincipalName, creationType and externalUserState
+    :return: "Member" or "Guest"
+    """
+    user_type = user_data.get("userType")
+    if user_type in USER_TYPE_TO_USER_ROLE:
+        return user_type
+
+    is_guest = (
+        user_data.get("creationType") == "Invitation"
+        or bool(user_data.get("externalUserState"))
+        or GUEST_UPN_MARKER.lower() in (user_data.get("userPrincipalName") or "").lower()
+    )
+    inferred_type = "Guest" if is_guest else "Member"
+    demisto.debug(
+        f"User {user_data.get('id')} has userType {user_type!r}, inferred userType {inferred_type!r} from "
+        f"creationType={user_data.get('creationType')!r}, externalUserState={user_data.get('externalUserState')!r}"
+    )
+    return inferred_type
+
+
+def get_user_role(user_type: str | None) -> str:
+    """
+    Maps a userType to a Teams conversation member role.
+    Falls back to DEFAULT_USER_ROLE when the userType is missing or unrecognized, since Graph
+    rejects a conversation member with "roles": [null].
+
+    :param user_type: The userType of the user ("Member", "Guest" or None)
+    :return: The conversation member role ("owner" or "guest")
+    """
+    role = USER_TYPE_TO_USER_ROLE.get(user_type or "")
+    if not role:
+        demisto.debug(f"Unrecognized userType {user_type!r}, defaulting conversation member role to {DEFAULT_USER_ROLE!r}")
+        return DEFAULT_USER_ROLE
+    return role
 
 
 def create_conversation_member(user_id: str, user_role: list) -> dict:
@@ -1705,7 +1756,7 @@ def add_user_to_chat(chat_id: str, user_type: str, user_id: str, share_history: 
 
     request_json = {
         "@odata.type": "#microsoft.graph.aadUserConversationMember",
-        "roles": [USER_TYPE_TO_USER_ROLE.get(user_type)],
+        "roles": [get_user_role(user_type)],
         "user@odata.bind": f"https://graph.microsoft.com/v1.0/users/{user_id}",
         "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z" if share_history else "",
     }
@@ -1833,7 +1884,7 @@ def create_chat(chat_type: str, users: list, chat_name: str = "") -> dict:
     caller_id: str = get_signed_in_user().get("id", "")
     members: list = [create_conversation_member(caller_id, ["owner"])]
 
-    members += [create_conversation_member(user_id, [USER_TYPE_TO_USER_ROLE.get(user_type)]) for user_id, user_type in users]
+    members += [create_conversation_member(user_id, [get_user_role(user_type)]) for user_id, user_type in users]
 
     request_json: dict = {
         "chatType": chat_type,
@@ -1996,7 +2047,7 @@ def chat_create_command():
         if not (user_data and user_data[0].get("id")):
             invalid_members.append(member)
         else:
-            users.append((user_data[0].get("id"), user_data[0].get("userType")))
+            users.append((user_data[0].get("id"), get_user_type(user_data[0])))
 
     if invalid_members:
         return_warning(f'The following members were not found: {", ".join(invalid_members)}')
@@ -2227,7 +2278,7 @@ def chat_add_user_command():
         if not (user_data and user_data[0].get("id")):
             invalid_members.append(member)
         else:
-            add_user_to_chat(chat_id, user_data[0].get("userType"), user_data[0].get("id"), share_history)
+            add_user_to_chat(chat_id, get_user_type(user_data[0]), user_data[0].get("id"), share_history)
             hr_members.append(member)
 
     if invalid_members:
