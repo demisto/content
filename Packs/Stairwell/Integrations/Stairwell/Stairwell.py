@@ -183,8 +183,6 @@ def _resolve_file_source(
     """
     if entry_id and url:
         raise DemistoException("Multiple file sources provided: provide only one of entry_id or url")
-    if not entry_id and not url:
-        raise DemistoException("Missing file source: provide one of entry_id or url")
 
     if entry_id:
         file_info = demisto.getFilePath(entry_id)
