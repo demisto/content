@@ -1862,7 +1862,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Get a specific web ACL.
+    description: Gets a specific web ACL.
     name: aws-waf-web-acl-get
     outputs:
     - contextPath: AWS.Waf.WebACL.Id
@@ -1887,7 +1887,7 @@ script:
       description: The web ACL Amazon Resource Name.
       type: String
     - contextPath: AWS.Waf.WebACL.VisibilityConfig
-      description: The web ACL visibility config.
+      description: The web ACL visibility configuration.
       type: Unknown
   - arguments:
     - name: name
@@ -1969,7 +1969,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Create a new web ACL.
+    description: Creates a new web ACL.
     name: aws-waf-web-acl-create
     outputs:
     - contextPath: AWS.Waf.WebACL.Id
@@ -2075,7 +2075,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Update a web ACL.
+    description: Updates a web ACL.
     name: aws-waf-web-acl-update
   - arguments:
     - name: name
@@ -2127,7 +2127,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Delete a specific web ACL.
+    description: Deletes a specific web ACL.
     name: aws-waf-web-acl-delete
   - arguments:
     - name: web_acl_arn
@@ -2172,7 +2172,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Associate a web ACL with a resource.
+    description: Associates a web ACL with a resource.
     name: aws-waf-web-acl-associate
   - arguments:
     - name: resource_arn
@@ -2214,7 +2214,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Disassociate a resource from its web ACL.
+    description: Disassociates a resource from its web ACL.
     name: aws-waf-web-acl-disassociate
   - arguments:
     - name: web_acl_arn
@@ -2271,7 +2271,7 @@ script:
     name: aws-waf-web-acl-resource-list
     outputs:
     - contextPath: AWS.Waf.WebACLResource.WebACLArn
-      description: The ARN of the web ACL the resources are associated with.
+      description: The ARN of the web ACL associated with the resources.
       type: String
     - contextPath: AWS.Waf.WebACLResource.ResourceArns
       description: The ARNs of the resources associated with the web ACL.
@@ -2316,7 +2316,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Get the web ACL associated with a resource.
+    description: Gets the web ACL associated with a resource.
     name: aws-waf-web-acl-for-resource-get
     outputs:
     - contextPath: AWS.Waf.WebACL.Id
@@ -2339,10 +2339,10 @@ script:
       type: String
   - arguments:
     - name: resource_arn
-      description: The ARN of the web ACL to configure logging for.
+      description: The ARN of the web ACL for which to configure logging.
       required: true
     - name: log_destination
-      description: A comma-separated list of log destination ARNs (e.g., Kinesis Firehose delivery stream ARNs).
+      description: A comma-separated list of log destination ARNs (for example, Kinesis Firehose delivery stream ARNs).
       isArray: true
       required: true
     - name: logging_filter
@@ -2383,7 +2383,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Put a logging configuration for a web ACL.
+    description: Puts a logging configuration for a web ACL.
     name: aws-waf-logging-configuration-put
     outputs:
     - contextPath: AWS.Waf.LoggingConfiguration.ResourceArn
@@ -2432,7 +2432,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Get the logging configuration for a web ACL.
+    description: Gets the logging configuration for a web ACL.
     name: aws-waf-logging-configuration-get
     outputs:
     - contextPath: AWS.Waf.LoggingConfiguration.ResourceArn
@@ -2481,7 +2481,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Delete the logging configuration for a web ACL.
+    description: Deletes the logging configuration for a web ACL.
     name: aws-waf-logging-configuration-delete
   - arguments:
     - name: scope
@@ -2592,11 +2592,11 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Tag a resource.
+    description: Tags a resource.
     name: aws-waf-resource-tag
   - arguments:
     - name: resource_arn
-      description: The ARN of the resource to remove tags from.
+      description: The ARN of the resource from which to remove tags.
       required: true
     - name: tag_keys
       description: A comma-separated list of the tag keys to remove.
@@ -2638,7 +2638,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Remove tags from a resource.
+    description: Removes tags from a resource.
     name: aws-waf-resource-untag
   - arguments:
     - name: resource_arn
@@ -2685,7 +2685,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: List tags for a resource.
+    description: Lists tags for a resource.
     name: aws-waf-tag-list
     outputs:
     - contextPath: AWS.Waf.TagInfoForResource.ResourceARN
@@ -2715,10 +2715,10 @@ script:
       - "Global"
       - "Regional"
     - name: start_time
-      description: 'The start of the time range (ISO 8601 format, e.g., 2024-01-01T00:00:00Z). Can be a relative time like "3 hours ago".'
+      description: 'The start of the time range (ISO 8601 format, for example, 2024-01-01T00:00:00Z). Can be a relative time like "3 hours ago".'
       required: true
     - name: end_time
-      description: 'The end of the time range (ISO 8601 format, e.g., 2024-01-01T01:00:00Z). Can be a relative time like "now".'
+      description: 'The end of the time range (ISO 8601 format, for example, 2024-01-01T01:00:00Z). Can be a relative time like "now".'
       required: true
     - name: max_items
       description: The number of requests to return (1-500).
@@ -2759,7 +2759,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Get sampled web requests for a web ACL.
+    description: Gets sampled web requests for a web ACL.
     name: aws-waf-sampled-requests-get
     outputs:
     - contextPath: AWS.Waf.SampledRequest.Action
@@ -2852,7 +2852,7 @@ script:
       type: String
   - arguments:
     - name: vendor_name
-      description: The vendor name (e.g., AWS).
+      description: The vendor name (for example, AWS).
       required: true
     - name: name
       description: The managed rule group name.
@@ -2902,7 +2902,7 @@ script:
       - eu-south-2
       - me-south-1
       - me-central-1
-    description: Describe a managed rule group.
+    description: Describes a managed rule group.
     name: aws-waf-managed-rule-group-describe
     outputs:
     - contextPath: AWS.Waf.ManagedRuleGroup.Capacity

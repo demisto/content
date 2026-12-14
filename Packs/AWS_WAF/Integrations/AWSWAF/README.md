@@ -1146,7 +1146,7 @@ Lists web ACLs.
 ### aws-waf-web-acl-get
 
 ***
-Get a specific web ACL.
+Gets a specific web ACL.
 
 #### Base Command
 
@@ -1172,7 +1172,7 @@ Get a specific web ACL.
 | AWS.Waf.WebACL.Rules | Unknown | The web ACL rules. |
 | AWS.Waf.WebACL.Capacity | Number | The web ACL capacity. |
 | AWS.Waf.WebACL.ARN | String | The web ACL Amazon Resource Name. |
-| AWS.Waf.WebACL.VisibilityConfig | Unknown | The web ACL visibility config. |
+| AWS.Waf.WebACL.VisibilityConfig | Unknown | The web ACL visibility configuration. |
 
 #### Command example
 
@@ -1214,7 +1214,7 @@ Get a specific web ACL.
 ### aws-waf-web-acl-create
 
 ***
-Create a new web ACL.
+Creates a new web ACL.
 
 #### Base Command
 
@@ -1279,7 +1279,7 @@ Create a new web ACL.
 ### aws-waf-web-acl-update
 
 ***
-Update a web ACL.
+Updates a web ACL.
 
 #### Base Command
 
@@ -1315,7 +1315,7 @@ There is no context output for this command.
 ### aws-waf-web-acl-delete
 
 ***
-Delete a specific web ACL.
+Deletes a specific web ACL.
 
 #### Base Command
 
@@ -1345,7 +1345,7 @@ There is no context output for this command.
 ### aws-waf-web-acl-associate
 
 ***
-Associate a web ACL with a resource.
+Associates a web ACL with a resource.
 
 #### Base Command
 
@@ -1374,7 +1374,7 @@ There is no context output for this command.
 ### aws-waf-web-acl-disassociate
 
 ***
-Disassociate a resource from its web ACL.
+Disassociates a resource from its web ACL.
 
 #### Base Command
 
@@ -1420,7 +1420,7 @@ Lists resources associated with a web ACL.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Waf.WebACLResource.WebACLArn | String | The ARN of the web ACL the resources are associated with. |
+| AWS.Waf.WebACLResource.WebACLArn | String | The ARN of the web ACL associated with the resources. |
 | AWS.Waf.WebACLResource.ResourceArns | Unknown | The ARNs of the resources associated with the web ACL. |
 
 #### Command example
@@ -1455,7 +1455,7 @@ Lists resources associated with a web ACL.
 ### aws-waf-web-acl-for-resource-get
 
 ***
-Get the web ACL associated with a resource.
+Gets the web ACL associated with a resource.
 
 #### Base Command
 
@@ -1514,7 +1514,7 @@ Get the web ACL associated with a resource.
 ### aws-waf-logging-configuration-put
 
 ***
-Put a logging configuration for a web ACL.
+Puts a logging configuration for a web ACL.
 
 #### Base Command
 
@@ -1524,8 +1524,8 @@ Put a logging configuration for a web ACL.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| resource_arn | The ARN of the web ACL to configure logging for. | Required |
-| log_destination | A comma-separated list of log destination ARNs (e.g., Kinesis Firehose delivery stream ARNs). | Required |
+| resource_arn | The ARN of the web ACL for which to configure logging. | Required |
+| log_destination | A comma-separated list of log destination ARNs (for example, Kinesis Firehose delivery stream ARNs). | Required |
 | region | The AWS Region. If not specified, the default region will be used. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, ca-central-1, eu-west-1, eu-central-1, eu-west-2, ap-northeast-1, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-south-1, sa-east-1, eu-north-1, eu-west-3, us-gov-east-1, us-gov-west-1, af-south-1, ap-east-1, ap-east-2, ap-northeast-3, ap-south-2, ap-southeast-3, ap-southeast-4, cn-north-1, cn-northwest-1, eu-central-2, eu-south-1, eu-south-2, me-south-1, me-central-1. | Optional |
 
 #### Context Output
@@ -1567,7 +1567,7 @@ Put a logging configuration for a web ACL.
 ### aws-waf-logging-configuration-get
 
 ***
-Get the logging configuration for a web ACL.
+Gets the logging configuration for a web ACL.
 
 #### Base Command
 
@@ -1619,7 +1619,7 @@ Get the logging configuration for a web ACL.
 ### aws-waf-logging-configuration-delete
 
 ***
-Delete the logging configuration for a web ACL.
+Deletes the logging configuration for a web ACL.
 
 #### Base Command
 
@@ -1704,7 +1704,7 @@ Lists logging configurations.
 ### aws-waf-resource-tag
 
 ***
-Tag a resource.
+Tags a resource.
 
 #### Base Command
 
@@ -1734,7 +1734,7 @@ There is no context output for this command.
 ### aws-waf-resource-untag
 
 ***
-Remove tags from a resource.
+Removes tags from a resource.
 
 #### Base Command
 
@@ -1744,7 +1744,7 @@ Remove tags from a resource.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| resource_arn | The ARN of the resource to remove tags from. | Required |
+| resource_arn | The ARN of the resource from which to remove tags. | Required |
 | tag_keys | A comma-separated list of the tag keys to remove. | Required |
 | region | The AWS Region. If not specified, the default region will be used. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, ca-central-1, eu-west-1, eu-central-1, eu-west-2, ap-northeast-1, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-south-1, sa-east-1, eu-north-1, eu-west-3, us-gov-east-1, us-gov-west-1, af-south-1, ap-east-1, ap-east-2, ap-northeast-3, ap-south-2, ap-southeast-3, ap-southeast-4, cn-north-1, cn-northwest-1, eu-central-2, eu-south-1, eu-south-2, me-south-1, me-central-1. | Optional |
 
@@ -1763,7 +1763,7 @@ There is no context output for this command.
 ### aws-waf-tag-list
 
 ***
-List tags for a resource.
+Lists tags for a resource.
 
 #### Base Command
 
@@ -1821,7 +1821,7 @@ List tags for a resource.
 ### aws-waf-sampled-requests-get
 
 ***
-Get sampled web requests for a web ACL.
+Gets sampled web requests for a web ACL.
 
 #### Base Command
 
@@ -1834,8 +1834,8 @@ Get sampled web requests for a web ACL.
 | web_acl_arn | The ARN of the web ACL. | Required |
 | rule_metric_name | The metric name assigned to the Rule or RuleGroup. | Required |
 | scope | The scope. Possible values are: Global, Regional. Default is Regional. | Optional |
-| start_time | The start of the time range (ISO 8601 format, e.g., 2024-01-01T00:00:00Z). Can be a relative time like "3 hours ago". | Required |
-| end_time | The end of the time range (ISO 8601 format, e.g., 2024-01-01T01:00:00Z). Can be a relative time like "now". | Required |
+| start_time | The start of the time range (ISO 8601 format, for example, 2024-01-01T00:00:00Z). Can be a relative time like "3 hours ago". | Required |
+| end_time | The end of the time range (ISO 8601 format, for example, 2024-01-01T01:00:00Z). Can be a relative time like "now". | Required |
 | max_items | The number of requests to return (1-500). Default is 100. | Optional |
 | region | The AWS Region. If not specified, the default region will be used. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, ca-central-1, eu-west-1, eu-central-1, eu-west-2, ap-northeast-1, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-south-1, sa-east-1, eu-north-1, eu-west-3, us-gov-east-1, us-gov-west-1, af-south-1, ap-east-1, ap-east-2, ap-northeast-3, ap-south-2, ap-southeast-3, ap-southeast-4, cn-north-1, cn-northwest-1, eu-central-2, eu-south-1, eu-south-2, me-south-1, me-central-1. | Optional |
 
@@ -1980,7 +1980,7 @@ Lists available managed rule groups.
 ### aws-waf-managed-rule-group-describe
 
 ***
-Describe a managed rule group.
+Describes a managed rule group.
 
 #### Base Command
 
@@ -1990,7 +1990,7 @@ Describe a managed rule group.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| vendor_name | The vendor name (e.g., AWS). | Required |
+| vendor_name | The vendor name (for example, AWS). | Required |
 | name | The managed rule group name. | Required |
 | scope | The scope. Possible values are: Global, Regional. Default is Regional. | Optional |
 | version_name | The version name. If not provided, the default version is used. | Optional |
