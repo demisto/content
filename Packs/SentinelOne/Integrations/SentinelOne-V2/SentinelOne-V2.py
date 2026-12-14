@@ -1453,7 +1453,7 @@ class Client(BaseClient):
     def get_uam_alerts_by_name_graphql_req(
         self,
         alert_names: list[str],
-        created_from: int,
+        created_from: int | None,
         created_until: int | None,
         limit: int,
         scope: dict | None = None,
@@ -1482,15 +1482,21 @@ class Client(BaseClient):
                 }}
             }}
         """
+        filters: list[dict] = [{"fieldId": "alertName", "stringIn": {"values": alert_names}}]
+        if created_from is not None or created_until is not None:
+            # Without a start or an end time the alerts are not limited by their creation time.
+            time_range: dict = {}
+            if created_from is not None:
+                time_range.update({"start": created_from, "startInclusive": True})
+            if created_until is not None:
+                time_range["end"] = created_until
+            filters.insert(0, {"fieldId": "createdAt", "dateTimeRange": time_range})
         variables = {
             "first": limit,
             "after": cursor,
             "scope": scope,
             "sorts": [{"by": "createdAt", "order": "DESC"}],
-            "filters": [
-                {"fieldId": "createdAt", "dateTimeRange": {"start": created_from, "end": created_until, "startInclusive": True}},
-                {"fieldId": "alertName", "stringIn": {"values": alert_names}},
-            ],
+            "filters": filters,
         }
         response = self._http_request(
             method="POST", url_suffix="unifiedalerts/graphql", json_data={"query": query, "variables": variables}
@@ -3704,7 +3710,7 @@ def build_uam_scope(scope_level: str | None, scope_id: str | None) -> dict | Non
 def fetch_uam_alerts_by_rule_names(
     client: Client,
     rule_names: list[str],
-    created_from: int,
+    created_from: int | None,
     created_until: int | None,
     scope: dict | None,
     limit: int,
@@ -3741,14 +3747,13 @@ def get_uam_alerts_by_rule_name(client: Client, args: dict) -> CommandResults:
     rule_names = [rule_name for rule_name in argToList(args.get("rule_name")) if rule_name.strip()]
     if not rule_names:
         raise DemistoException("rule_name is required: provide at least one rule name.")
-    created_from = arg_to_datetime(args.get("created_from") or "7 days", arg_name="created_from", required=True)
+    created_from = arg_to_datetime(args.get("created_from"), arg_name="created_from")
     created_until = arg_to_datetime(args.get("created_until"), arg_name="created_until")
-    assert created_from is not None  # required=True raises instead of returning None
 
     alerts = fetch_uam_alerts_by_rule_names(
         client,
         rule_names,
-        datetime_to_epoch_ms(created_from),
+        datetime_to_epoch_ms(created_from) if created_from else None,
         datetime_to_epoch_ms(created_until) if created_until else None,
         build_uam_scope(args.get("scope_level"), args.get("scope_id")),
         arg_to_number(args.get("limit")) or DEFAULT_UAM_ALERTS_LIMIT,

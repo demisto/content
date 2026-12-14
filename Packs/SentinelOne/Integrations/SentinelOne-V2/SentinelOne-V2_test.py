@@ -3300,26 +3300,47 @@ def test_get_uam_alerts_by_rule_name_request_and_outputs(requests_mock):
     assert result.raw_response == [raw_response["data"]["alerts"]["edges"][0]["node"]]
 
 
-def test_get_uam_alerts_by_rule_name_defaults_to_global_scope_without_end_time(requests_mock):
+def test_get_uam_alerts_by_rule_name_defaults_to_global_scope_without_time_range(requests_mock):
     """
     Given:
         - Only a rule name.
     When:
         - Running sentinelone-get-uam-alerts-by-rule-name.
     Then:
-        - No scope and no end time are sent, and the time range starts about 7 days ago.
+        - No scope and no creation time filter are sent, so the newest alerts of the rule are returned whatever their age.
     """
     requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([]))
-    seven_days_ago = int((time.time() - 7 * 24 * 3600) * 1000)
 
     sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A"})
 
     variables = _graphql_request_bodies(requests_mock)[0]["variables"]
     assert variables["first"] == 50
     assert variables["scope"] is None
-    time_range = variables["filters"][0]["dateTimeRange"]
-    assert time_range["end"] is None
-    assert abs(time_range["start"] - seven_days_ago) < 60_000
+    assert variables["filters"] == [{"fieldId": "alertName", "stringIn": {"values": ["Rule A"]}}]
+
+
+@pytest.mark.parametrize(
+    "args, expected_time_range",
+    [
+        ({"created_from": "2025-12-01T00:00:00Z"}, {"start": _epoch_ms("2025-12-01T00:00:00Z"), "startInclusive": True}),
+        ({"created_until": "2025-12-08T00:00:00Z"}, {"end": _epoch_ms("2025-12-08T00:00:00Z")}),
+    ],
+)
+def test_get_uam_alerts_by_rule_name_with_only_one_end_of_the_time_range(requests_mock, args, expected_time_range):
+    """
+    Given:
+        - Only a start time, or only an end time.
+    When:
+        - Running sentinelone-get-uam-alerts-by-rule-name.
+    Then:
+        - The creation time filter holds only the given end of the range.
+    """
+    requests_mock.post(GRAPHQL_ALERTS_URL, json=_uam_response([]))
+
+    sentinelone_v2.get_uam_alerts_by_rule_name(_make_client(), {"rule_name": "Rule A", **args})
+
+    filters = _graphql_request_bodies(requests_mock)[0]["variables"]["filters"]
+    assert filters[0] == {"fieldId": "createdAt", "dateTimeRange": expected_time_range}
 
 
 def test_get_uam_alerts_by_rule_name_several_rule_names(requests_mock):
@@ -3337,7 +3358,7 @@ def test_get_uam_alerts_by_rule_name_several_rule_names(requests_mock):
 
     bodies = _graphql_request_bodies(requests_mock)
     assert len(bodies) == 1
-    assert bodies[0]["variables"]["filters"][1] == {"fieldId": "alertName", "stringIn": {"values": ["Rule A", "Rule B"]}}
+    assert {"fieldId": "alertName", "stringIn": {"values": ["Rule A", "Rule B"]}} in bodies[0]["variables"]["filters"]
     assert [alert["ID"] for alert in result.outputs] == ["1", "2"]
 
 

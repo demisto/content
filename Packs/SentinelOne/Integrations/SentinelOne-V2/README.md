@@ -1589,7 +1589,7 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | rule_name | A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2". | Required |
-| created_from | Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". Default is 7 days. | Optional |
+| created_from | Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no start time. | Optional |
 | created_until | Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time. | Optional |
 | scope_level | The scope level to get the alerts from. With "global", the alerts are not limited to a scope. Possible values are: global, account, site, group. Default is global. | Optional |
 | scope_id | A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |

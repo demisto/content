@@ -3151,8 +3151,7 @@ script:
       isArray: true
       description: 'A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2".'
     - name: created_from
-      defaultValue: 7 days
-      description: 'Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months".'
+      description: 'Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no start time.'
     - name: created_until
       description: 'Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time.'
     - name: scope_level
