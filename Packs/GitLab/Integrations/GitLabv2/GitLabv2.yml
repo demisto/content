@@ -1,4 +1,4 @@
-category: Utilities
+category: CI/CD
 provider: GitLab Inc.
 commonfields:
   id: GitLabv2
