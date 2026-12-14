@@ -1,6 +1,6 @@
 The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
 
-This integration runs the Compliance actions enabled by **Automation and Remediation > Compliance actions** on the Claude connector, and collects the Activity Feed into the *anthropic_claude_raw* dataset when **Log Collection** is enabled. It authenticates with the Anthropic Compliance Access Key. The Claude model commands run in the **Anthropic Claude Messages (Standard Connector)** integration in the same pack.
+This integration runs the Compliance actions enabled by **Automation and Remediation > Compliance actions** on the Claude connector. It authenticates with the Anthropic Compliance Access Key. The Claude model commands run in the **Anthropic Claude Messages (Standard Connector)** integration, and **Log Collection** runs in the **Anthropic Claude Event Collector (Standard Connector)** integration, both in the same pack.
 
 It shares its code with the other Anthropic Claude integrations through the `AnthropicClaudeApiModule`.
 
@@ -9,40 +9,15 @@ It shares its code with the other Anthropic Claude integrations through the `Ant
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The Anthropic API base URL. Defaults to https://api.anthropic.com/. | True |
-| Compliance Access Key | The Anthropic Compliance Access Key \(sk-ant-api01-...\) used for event collection and the read-only compliance commands. Required to fetch events and to run the claude-list-\* and claude-get-\* commands. | False |
+| Compliance Access Key | The Anthropic Compliance Access Key \(sk-ant-api01-...\) used for the compliance commands. Required to run the claude-list-\*, claude-get-\* and delete commands. | False |
 | Use system proxy settings | Whether to route requests through the system HTTPS proxy configured on the server. | False |
 | Trust any certificate (not secure) | Bypass TLS certificate validation. Not recommended for production use. | False |
 | Organization UUID | The default Organization UUID to use for compliance commands that accept an org_uuid argument. The command argument overrides this value when you provide it. | False |
-| Activity types | A comma-separated list of Activity Feed types to narrow the feed \(for example, user.login,chat.created\). Leave empty to fetch all activity types. For the available activity types, see https://platform.claude.com/docs/en/api/compliance/activities/list. | False |
-| Maximum number of events per fetch | The maximum number of events to fetch per cycle. | False |
 
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
-
-### claude-get-events
-
-***
-Manually retrieves Activity Feed events from the Anthropic Compliance API for testing and troubleshooting. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
-
-#### Base Command
-
-`claude-get-events`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| limit | The maximum number of events to retrieve. Default is 50. | Optional |
-| should_push_events | Whether to push the events to Cortex XSIAM. Possible values are: true, false. Default is false. | Optional |
-| activity_types | A comma-separated list of Activity Feed types to narrow the feed. | Optional |
-| start_time | The RFC 3339 lower bound (inclusive) on event creation date and time (for example, 2025-06-07T08:09:10Z). | Optional |
-| end_time | The RFC 3339 upper bound (exclusive) on event creation date and time (for example, 2025-06-07T09:09:10Z). | Optional |
-
-#### Context Output
-
-There is no context output for this command.
 
 ### claude-list-organizations
 
@@ -447,13 +422,3 @@ Permanently deletes a Claude project document (a plain-text project_doc) via the
 >|id|type|Deleted|
 >|---|---|---|
 >| claude_proj_doc_011CbqYrHZoNLmjzW2AC53fK | claude_project_document_deleted | true |
-
-<~PLATFORM>
-
-## License Requirements
-
-The following configuration parameters require the **Cortex XSIAM** license:
-
-- Fetch events
-
-</~PLATFORM>

@@ -1033,6 +1033,38 @@ def test_compliance_client_resolves_compliance_profile(mocker, command, profiles
     assert client._resolve_ucp_capability() == expected
 
 
+@pytest.mark.parametrize("command", ["fetch-events", "claude-get-events", "test-module"])
+def test_log_collection_scope_pins_log_collection_profile(mocker, command):
+    """The event collector always uses the Log Collection profile, even when compliance actions are enabled."""
+    mock_ucp(mocker, [COMPLIANCE_PROFILE, LOG_COLLECTION_PROFILE, MODEL_PROFILE], command=command)
+    client = ComplianceClient(url=BASE_URL, api_key=None, proxy=False, verify=False, scope=IntegrationScope.LOG_COLLECTION)
+    assert client._resolve_ucp_capability() == (UcpIds.LOG_COLLECTION_CAPABILITY, None)
+
+
+@pytest.mark.parametrize("profiles", [[COMPLIANCE_PROFILE], [MODEL_PROFILE], [COMPLIANCE_PROFILE, MODEL_PROFILE]])
+def test_log_collection_scope_refuses_without_log_collection_profile(mocker, profiles):
+    mock_ucp(mocker, profiles, command="fetch-events")
+    client = ComplianceClient(url=BASE_URL, api_key=None, proxy=False, verify=False, scope=IntegrationScope.LOG_COLLECTION)
+    with pytest.raises(DemistoException, match="Log Collection is not enabled"):
+        client._resolve_ucp_capability()
+
+
+@pytest.mark.parametrize("command", ["claude-list-chats", "claude-chat-file-delete", "test-module"])
+def test_compliance_scope_pins_compliance_profile(mocker, command):
+    mock_ucp(mocker, [COMPLIANCE_PROFILE, LOG_COLLECTION_PROFILE, MODEL_PROFILE], command=command)
+    client = ComplianceClient(url=BASE_URL, api_key=None, proxy=False, verify=False, scope=IntegrationScope.COMPLIANCE)
+    assert client._resolve_ucp_capability() == (UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY)
+
+
+@pytest.mark.parametrize("profiles", [[LOG_COLLECTION_PROFILE], [MODEL_PROFILE], [LOG_COLLECTION_PROFILE, MODEL_PROFILE]])
+def test_compliance_scope_refuses_without_compliance_profile(mocker, profiles):
+    """Only Log Collection selected: the compliance integration no longer borrows the collection profile."""
+    mock_ucp(mocker, profiles, command="claude-list-chats")
+    client = ComplianceClient(url=BASE_URL, api_key=None, proxy=False, verify=False, scope=IntegrationScope.COMPLIANCE)
+    with pytest.raises(DemistoException, match="Compliance actions are not enabled"):
+        client._resolve_ucp_capability()
+
+
 @pytest.mark.parametrize(
     "profiles, expected",
     [
@@ -1045,6 +1077,21 @@ def test_compliance_client_resolves_compliance_profile(mocker, command, profiles
 def test_ucp_test_targets(mocker, profiles, expected):
     mocker.patch("AnthropicClaudeApiModule.demisto.unifiedConnectorMetadata", return_value={"connectionProfiles": profiles})
     assert ucp_test_targets() == expected
+
+
+@pytest.mark.parametrize(
+    "scope, profiles, expected",
+    [
+        (IntegrationScope.MODEL, [COMPLIANCE_PROFILE, MODEL_PROFILE, LOG_COLLECTION_PROFILE], (True, False)),
+        (IntegrationScope.COMPLIANCE, [COMPLIANCE_PROFILE, MODEL_PROFILE], (False, True)),
+        (IntegrationScope.COMPLIANCE, [LOG_COLLECTION_PROFILE, MODEL_PROFILE], (False, False)),
+        (IntegrationScope.LOG_COLLECTION, [LOG_COLLECTION_PROFILE, MODEL_PROFILE], (False, True)),
+        (IntegrationScope.LOG_COLLECTION, [COMPLIANCE_PROFILE, MODEL_PROFILE], (False, False)),
+    ],
+)
+def test_ucp_test_targets_by_scope(mocker, scope, profiles, expected):
+    mocker.patch("AnthropicClaudeApiModule.demisto.unifiedConnectorMetadata", return_value={"connectionProfiles": profiles})
+    assert ucp_test_targets(scope) == expected
 
 
 def test_test_module_on_ucp_tests_only_selected_keys(mocker):
@@ -1098,9 +1145,11 @@ def test_legacy_path_still_requires_keys(mocker):
 
 # ── Integration scope (one Standard Connector integration per sub-capability) ──
 
-COMPLIANCE_FAMILY = [
+LOG_COLLECTION_FAMILY = [
     ("fetch-events", "fetch_events_command"),
     ("claude-get-events", "get_events_command"),
+]
+COMPLIANCE_FAMILY = [
     ("claude-list-roles", "list_roles_command"),
     ("claude-list-chats", "list_chats_command"),
     ("claude-chat-file-delete", "chat_file_delete_command"),
@@ -1118,7 +1167,8 @@ def _run_scoped(mocker, scope, command, target):
     mock_ucp(mocker, ALL_PROFILES, command=command)
     handler = mocker.patch(
         f"AnthropicClaudeApiModule.{target}",
-        return_value=([], CommandResults(readable_output="x")) if target == "get_events_command" else CommandResults(readable_output="x"),
+        return_value=([], CommandResults(readable_output="x")
+                      ) if target == "get_events_command" else CommandResults(readable_output="x"),
     )
     if target == "send_message_command":
         handler.return_value = (CommandResults(readable_output="x"), {})
@@ -1128,7 +1178,7 @@ def _run_scoped(mocker, scope, command, target):
     return handler, error
 
 
-@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY + MODEL_FAMILY)
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + COMPLIANCE_FAMILY + MODEL_FAMILY)
 def test_scope_all_dispatches_every_family(mocker, command, target):
     """The default scope is the legacy behaviour: every command dispatches."""
     handler, error = _run_scoped(mocker, IntegrationScope.ALL, command, target)
@@ -1143,9 +1193,12 @@ def test_scope_compliance_dispatches_compliance_family(mocker, command, target):
     handler.assert_called_once()
 
 
-@pytest.mark.parametrize("command, target", MODEL_FAMILY)
-def test_scope_compliance_rejects_model_family(mocker, command, target):
-    """Out-of-scope commands are not implemented in this integration, even with the model key present."""
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + MODEL_FAMILY)
+def test_scope_compliance_rejects_other_families(mocker, command, target):
+    """Out-of-scope commands are not implemented in this integration, even with their key present.
+
+    Includes fetch-events: event collection lives in the event collector integration.
+    """
     handler, error = _run_scoped(mocker, IntegrationScope.COMPLIANCE, command, target)
     handler.assert_not_called()
     assert "is not implemented" in error.call_args.args[0]
@@ -1158,10 +1211,24 @@ def test_scope_model_dispatches_model_family(mocker, command, target):
     handler.assert_called_once()
 
 
-@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY)
-def test_scope_model_rejects_compliance_family(mocker, command, target):
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + COMPLIANCE_FAMILY)
+def test_scope_model_rejects_other_families(mocker, command, target):
     """Includes fetch-events: the model integration never collects events."""
     handler, error = _run_scoped(mocker, IntegrationScope.MODEL, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY)
+def test_scope_log_collection_dispatches_log_collection_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.LOG_COLLECTION, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY + MODEL_FAMILY)
+def test_scope_log_collection_rejects_other_families(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.LOG_COLLECTION, command, target)
     handler.assert_not_called()
     assert "is not implemented" in error.call_args.args[0]
 
@@ -1172,6 +1239,7 @@ def test_scope_model_rejects_compliance_family(mocker, command, target):
         (IntegrationScope.ALL, True, True),
         (IntegrationScope.COMPLIANCE, False, True),
         (IntegrationScope.MODEL, True, False),
+        (IntegrationScope.LOG_COLLECTION, False, True),
     ],
 )
 def test_test_module_tests_only_in_scope_keys(mocker, scope, expect_llm, expect_compliance):
@@ -1195,6 +1263,10 @@ def test_test_module_tests_only_in_scope_keys(mocker, scope, expect_llm, expect_
         (IntegrationScope.MODEL, [COMPLIANCE_PROFILE, LOG_COLLECTION_PROFILE], "'Claude model commands'", "Compliance actions"),
         # Compliance integration on an instance whose only key is the Messages key.
         (IntegrationScope.COMPLIANCE, [MODEL_PROFILE], "'Compliance actions'", "Claude model commands"),
+        # Compliance integration when only Log Collection is selected: the collection profile is not borrowed.
+        (IntegrationScope.COMPLIANCE, [LOG_COLLECTION_PROFILE, MODEL_PROFILE], "'Compliance actions'", "Log Collection"),
+        # Event collector on an instance without Log Collection.
+        (IntegrationScope.LOG_COLLECTION, [COMPLIANCE_PROFILE, MODEL_PROFILE], "Log Collection", "Compliance actions"),
     ],
 )
 def test_test_module_without_in_scope_profile_names_the_right_option(
@@ -1216,7 +1288,11 @@ def test_test_module_without_in_scope_profile_names_the_right_option(
 
 @pytest.mark.parametrize(
     "scope, expected_fragment",
-    [(IntegrationScope.COMPLIANCE, "'Compliance Access Key'"), (IntegrationScope.MODEL, "'Messages API Key'")],
+    [
+        (IntegrationScope.COMPLIANCE, "'Compliance Access Key'"),
+        (IntegrationScope.MODEL, "'Messages API Key'"),
+        (IntegrationScope.LOG_COLLECTION, "'Compliance Access Key'"),
+    ],
 )
 def test_legacy_test_module_without_keys_names_the_scoped_key(mocker, scope, expected_fragment):
     mocker.patch("AnthropicClaudeApiModule.should_use_ucp_auth", return_value=False)

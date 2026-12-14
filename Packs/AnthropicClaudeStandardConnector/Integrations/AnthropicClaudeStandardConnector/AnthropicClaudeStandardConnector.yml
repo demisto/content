@@ -21,7 +21,7 @@ configuration:
   required: false
   type: 9
   section: Connect
-  additionalinfo: The Anthropic Compliance Access Key (sk-ant-api01-...) used for event collection and the read-only compliance commands. Required to fetch events and to run the claude-list-* and claude-get-* commands.
+  additionalinfo: The Anthropic Compliance Access Key (sk-ant-api01-...) used for the compliance commands. Required to run the claude-list-*, claude-get-* and delete commands.
   displaypassword: Compliance Access Key
   hiddenusername: true
 - display: Use system proxy settings
@@ -44,67 +44,9 @@ configuration:
   type: 0
   section: Collect
   additionalinfo: The default Organization UUID to use for compliance commands that accept an org_uuid argument. The command argument overrides this value when you provide it.
-- display: Fetch events
-  name: isFetchEvents
-  required: false
-  type: 8
-  section: Collect
-  hidden:
-  - xsoar
-  supportedModules:
-  - xsiam
-- display: Activity types
-  name: activity_types
-  required: false
-  section: Collect
-  type: 0
-  additionalinfo: A comma-separated list of Activity Feed types to narrow the feed (for example, user.login,chat.created). Leave empty to fetch all activity types. For the available activity types, see https://platform.claude.com/docs/en/api/compliance/activities/list.
-  supportedModules:
-  - xsiam
-- display: Maximum number of events per fetch
-  name: max_events_per_fetch
-  required: false
-  section: Collect
-  type: 0
-  advanced: true
-  defaultvalue: '50000'
-  additionalinfo: The maximum number of events to fetch per cycle.
-  supportedModules:
-  - xsiam
-- defaultvalue: '1'
-  display: Events Fetch Interval
-  name: eventFetchInterval
-  type: 19
-  section: Collect
-  advanced: true
-  required: false
-  hidden:
-  - xsoar
-  supportedModules:
-  - xsiam
 description: The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
 script:
   commands:
-  - arguments:
-    - defaultValue: '50'
-      description: The maximum number of events to retrieve.
-      name: limit
-    - auto: PREDEFINED
-      defaultValue: 'false'
-      description: Whether to push the events to Cortex XSIAM.
-      name: should_push_events
-      predefined:
-      - 'true'
-      - 'false'
-    - description: A comma-separated list of Activity Feed types to narrow the feed.
-      isArray: true
-      name: activity_types
-    - description: The RFC 3339 lower bound (inclusive) on event creation date and time (for example, 2025-06-07T08:09:10Z).
-      name: start_time
-    - description: The RFC 3339 upper bound (exclusive) on event creation date and time (for example, 2025-06-07T09:09:10Z).
-      name: end_time
-    description: Manually retrieves Activity Feed events from the Anthropic Compliance API for testing and troubleshooting. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
-    name: claude-get-events
   - arguments:
     - defaultValue: '50'
       description: 'The client-side maximum number of organizations to return. Maximum: 1000.'
@@ -452,7 +394,7 @@ script:
       description: The deletion result for the project document (true when deleted).
       type: Boolean
   dockerimage: demisto/parse-emails:0.2.0.12624354
-  isfetchevents: true
+  isfetchevents: false
   runonce: false
   script: ''
   subtype: python3

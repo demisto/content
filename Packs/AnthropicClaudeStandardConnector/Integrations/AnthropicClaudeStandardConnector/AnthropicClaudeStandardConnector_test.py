@@ -1,10 +1,10 @@
 """Sanity tests for the AnthropicClaudeStandardConnector shim integration.
 
 Full behavioural coverage lives in the AnthropicClaudeApiModule tests; this file only
-confirms the shim dispatches the Compliance command family (Compliance actions and Log
-Collection). The Claude model commands live in AnthropicClaudeMessagesStandardConnector;
-the scope is what keeps this integration from serving them even though the shared module
-contains them.
+confirms the shim dispatches the Compliance actions command family. The Claude model
+commands live in AnthropicClaudeMessagesStandardConnector and Log Collection lives in
+AnthropicClaudeEventCollectorStandardConnector; the scope is what keeps this integration
+from serving them even though the shared module contains them.
 """
 
 import pytest
@@ -25,7 +25,7 @@ def test_shim_imports_delete_commands():
 
 
 def test_shim_imports_compliance_client():
-    """Compliance actions and Log Collection require the ComplianceClient (Compliance Access Key auth)."""
+    """Compliance actions require the ComplianceClient (Compliance Access Key auth)."""
     assert hasattr(integration_module, "ComplianceClient")
 
 
@@ -46,10 +46,17 @@ def test_main_propagates_exceptions(mocker):
 
 @pytest.mark.parametrize(
     "command",
-    ["claude-send-message", "claude-check-email-header", "claude-check-email-body", "claude-create-soc-email-template"],
+    [
+        "claude-send-message",
+        "claude-check-email-header",
+        "claude-check-email-body",
+        "claude-create-soc-email-template",
+        "fetch-events",
+        "claude-get-events",
+    ],
 )
-def test_model_commands_are_not_served(mocker, command):
-    """End to end through the real dispatcher: a Claude model command is out of scope here.
+def test_other_commands_are_not_served(mocker, command):
+    """End to end through the real dispatcher: Claude model and Log Collection commands are out of scope here.
 
     The dispatcher resolves its helpers in the ApiModule's namespace, so that is where they are patched.
     """

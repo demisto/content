@@ -1,6 +1,6 @@
 The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
 
-This integration runs the Claude model commands enabled by **Automation and Remediation > Claude model commands** on the Claude connector. It authenticates with an Anthropic Messages API key. Compliance actions and Log Collection run in the **Anthropic Claude Compliance (Standard Connector)** integration in the same pack.
+This integration runs the Claude model commands enabled by **Automation and Remediation > Claude model commands** on the Claude connector. It authenticates with an Anthropic Messages API key. Compliance actions run in the **Anthropic Claude Compliance (Standard Connector)** integration, and Log Collection runs in the **Anthropic Claude Event Collector (Standard Connector)** integration, both in the same pack.
 
 It shares its code with the other Anthropic Claude integrations through the `AnthropicClaudeApiModule`.
 
