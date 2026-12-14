@@ -22,6 +22,20 @@ configuration:
   required: true
   section: Connect
   additionalinfo: The Cortex API key ID and API key. The API key role must have the Data Broker > Broker Service > View/Edit permission.
+- name: insecure
+  display: Trust any certificate (not secure)
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Whether to skip SSL certificate verification for the tenant and broker connections.
+- name: proxy
+  display: Use system proxy settings
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Whether to use the system proxy settings for the tenant and broker connections.
 - name: broker_admin_password
   displaypassword: Default Broker Admin Password
   type: 9
@@ -30,18 +44,6 @@ configuration:
   section: Connect
   advanced: true
   additionalinfo: The broker admin password that broker-appliance commands use when their admin_password argument is not given.
-- name: insecure
-  display: Trust any certificate (not secure)
-  type: 8
-  required: false
-  section: Connect
-  advanced: true
-- name: proxy
-  display: Use system proxy settings
-  type: 8
-  required: false
-  section: Connect
-  advanced: true
 script:
   commands:
   - name: broker-tenant-vm-list

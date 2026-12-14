@@ -7,7 +7,7 @@ The integration uses two authentication methods, one per command family:
 
 ### Tenant API key
 
-1. Create a Cortex API key whose role has the **Data Broker** > **Broker Service** > **View/Edit** permission.
+1. In Cortex, navigate to **Settings** > **Configurations** > **Integrations** > **API Keys** and click **New Key**. Assign a role with the **Data Broker** > **Broker Service** > **View/Edit** permission.
 2. Copy the key into **API Key** and its ID into **API Key ID**.
 3. Enter the tenant API address (`https://api-[tenant]`) in **Tenant URL**.
 

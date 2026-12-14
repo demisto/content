@@ -112,35 +112,82 @@ def mock_file_result(mocker):
 @pytest.mark.parametrize(
     "method_name, call_args, expected",
     [
-        ("list_brokers", ({"id": ["A1B2C3D4"]},), {"method": "GET",
-         "url_suffix": "/public_api/v1/brokers/", "json_data": {"request_data": {"id": ["A1B2C3D4"]}}}),
+        (
+            "list_brokers",
+            ({"id": ["A1B2C3D4"]},),
+            {"method": "GET", "url_suffix": "/public_api/v1/brokers/", "json_data": {"request_data": {"id": ["A1B2C3D4"]}}},
+        ),
         ("list_brokers", ({},), {"method": "GET", "url_suffix": "/public_api/v1/brokers/", "json_data": {}}),
-        ("edit_broker", ("A1B2C3D4", {"name": "new"}), {
-         "method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/", "json_data": {"request_data": {"name": "new"}}}),
+        (
+            "edit_broker",
+            ("A1B2C3D4", {"name": "new"}),
+            {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/", "json_data": {"request_data": {"name": "new"}}},
+        ),
         ("remove_broker", ("A1B2C3D4",), {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/delete/"}),
         ("reboot_broker", ("A1B2C3D4",), {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/reboot/"}),
         ("shutdown_broker", ("A1B2C3D4",), {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/shutdown/"}),
         ("upgrade_broker", ("A1B2C3D4",), {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/upgrade/"}),
         ("generate_registration_token", (), {"method": "POST", "url_suffix": "/public_api/v1/brokers/registration_token/"}),
         ("get_action_status", ("act_1",), {"method": "GET", "url_suffix": "/public_api/v1/brokers/action_status/act_1/"}),
-        ("get_install_image", ("OVA",), {
-         "method": "GET", "url_suffix": "/public_api/v1/brokers/images/", "json_data": {"request_data": {"type": "OVA"}}}),
-        ("generate_log_bundle", ("A1B2C3D4",), {"method": "POST",
-         "url_suffix": "/public_api/v1/brokers/A1B2C3D4/logs/generate/"}),
+        (
+            "get_install_image",
+            ("OVA",),
+            {"method": "GET", "url_suffix": "/public_api/v1/brokers/images/", "json_data": {"request_data": {"type": "OVA"}}},
+        ),
+        (
+            "generate_log_bundle",
+            ("A1B2C3D4",),
+            {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/logs/generate/"},
+        ),
         ("get_log_bundle_status", ("A1B2C3D4",), {"method": "GET", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/logs/status/"}),
-        ("download_log_bundle", ("A1B2C3D4",), {
-         "method": "GET", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/logs/download/", "resp_type": "response"}),
+        (
+            "download_log_bundle",
+            ("A1B2C3D4",),
+            {"method": "GET", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/logs/download/", "resp_type": "response"},
+        ),
         ("get_applet", ("A1B2C3D4", "wec"), {"method": "GET", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/wec/"}),
-        ("edit_applet", ("A1B2C3D4", "syslog", {"request_data": {}}), {
-         "method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/config/", "json_data": {"request_data": {}}}),
-        ("activate_applet", ("A1B2C3D4", "syslog", {"request_data": {}}), {
-         "method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/activate/", "json_data": {"request_data": {}}}),
-        ("deactivate_applet", ("A1B2C3D4", "syslog", False), {
-         "method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/deactivate/", "json_data": {"save_config": False}}),
-        ("download_wef_cert", ("A1B2C3D4", "pass!"), {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/wec/wef_cert/", "json_data": {
-         "request_data": {"password": "pass!"}}, "resp_type": "response"}),
-        ("network_mapper_scan_now", ("A1B2C3D4",), {
-         "method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/network_mapper/scan_now/"}),
+        (
+            "edit_applet",
+            ("A1B2C3D4", "syslog", {"request_data": {}}),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/config/",
+                "json_data": {"request_data": {}},
+            },
+        ),
+        (
+            "activate_applet",
+            ("A1B2C3D4", "syslog", {"request_data": {}}),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/activate/",
+                "json_data": {"request_data": {}},
+            },
+        ),
+        (
+            "deactivate_applet",
+            ("A1B2C3D4", "syslog", False),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/syslog/deactivate/",
+                "json_data": {"save_config": False},
+            },
+        ),
+        (
+            "download_wef_cert",
+            ("A1B2C3D4", "pass!"),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/wec/wef_cert/",
+                "json_data": {"request_data": {"password": "pass!"}},
+                "resp_type": "response",
+            },
+        ),
+        (
+            "network_mapper_scan_now",
+            ("A1B2C3D4",),
+            {"method": "POST", "url_suffix": "/public_api/v1/brokers/A1B2C3D4/applets/network_mapper/scan_now/"},
+        ),
     ],
 )
 def test_tenant_client_requests(mocker, tenant_client, method_name, call_args, expected):
@@ -167,21 +214,50 @@ def test_tenant_client_headers(tenant_client):
 @pytest.mark.parametrize(
     "method_name, call_args, expected",
     [
-        ("register", ("tok", True, False), {"method": "POST", "url_suffix": "/public_api/v1/register",
-         "json_data": {"token": "tok", "enforced": True, "keep_persistence": False}}),
+        (
+            "register",
+            ("tok", True, False),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/register",
+                "json_data": {"token": "tok", "enforced": True, "keep_persistence": False},
+            },
+        ),
         ("issue_log_bundle", (), {"method": "POST", "url_suffix": "/public_api/v1/logs", "resp_type": "response"}),
-        ("set_network_interface", ({"name": "eth1"},), {"method": "POST",
-         "url_suffix": "/public_api/v1/network/interface", "json_data": {"name": "eth1"}}),
-        ("set_internal_subnet", ("192.0.2.0/24",),
-         {"method": "POST", "url_suffix": "/public_api/v1/network/internal_subnet", "json_data": {"docker_subnet": "192.0.2.0/24"}}),
-        ("set_proxy", ({"proxy_type": ""},), {"method": "POST",
-         "url_suffix": "/public_api/v1/network/proxy", "json_data": {"proxy_type": ""}}),
-        ("set_ntp", (["pool.ntp.org"],), {"method": "POST",
-         "url_suffix": "/public_api/v1/network/ntp", "json_data": {"ntp": ["pool.ntp.org"]}}),
-        ("set_ssl_certificate", ({"ssl_cert": "a"},), {"method": "POST",
-         "url_suffix": "/public_api/v1/network/ssl_certificate", "json_data": {"ssl_cert": "a"}}),
-        ("set_trusted_ca", ("YQ==",), {"method": "POST",
-         "url_suffix": "/public_api/v1/network/trusted_ca", "json_data": {"file": "YQ=="}}),
+        (
+            "set_network_interface",
+            ({"name": "eth1"},),
+            {"method": "POST", "url_suffix": "/public_api/v1/network/interface", "json_data": {"name": "eth1"}},
+        ),
+        (
+            "set_internal_subnet",
+            ("192.0.2.0/24",),
+            {
+                "method": "POST",
+                "url_suffix": "/public_api/v1/network/internal_subnet",
+                "json_data": {"docker_subnet": "192.0.2.0/24"},
+            },
+        ),
+        (
+            "set_proxy",
+            ({"proxy_type": ""},),
+            {"method": "POST", "url_suffix": "/public_api/v1/network/proxy", "json_data": {"proxy_type": ""}},
+        ),
+        (
+            "set_ntp",
+            (["pool.ntp.org"],),
+            {"method": "POST", "url_suffix": "/public_api/v1/network/ntp", "json_data": {"ntp": ["pool.ntp.org"]}},
+        ),
+        (
+            "set_ssl_certificate",
+            ({"ssl_cert": "a"},),
+            {"method": "POST", "url_suffix": "/public_api/v1/network/ssl_certificate", "json_data": {"ssl_cert": "a"}},
+        ),
+        (
+            "set_trusted_ca",
+            ("YQ==",),
+            {"method": "POST", "url_suffix": "/public_api/v1/network/trusted_ca", "json_data": {"file": "YQ=="}},
+        ),
     ],
 )
 def test_appliance_client_bearer_requests(mocker, method_name, call_args, expected):
@@ -198,6 +274,20 @@ def test_appliance_client_bearer_requests(mocker, method_name, call_args, expect
     getattr(client, method_name)(*call_args)
 
     http_request.assert_called_once_with(headers={"Authorization": "Bearer example-short-lived-token"}, **expected)
+
+
+@pytest.mark.parametrize(
+    "broker_address",
+    ["broker.example.com", "https://broker.example.com", "http://broker.example.com/", "broker.example.com/"],
+)
+def test_appliance_client_normalizes_broker_address(broker_address):
+    """
+    Given: a broker address with or without a scheme or trailing slash.
+    When: an appliance client is created.
+    Then: the base URL is https://<host> without a duplicated scheme.
+    """
+    client = ApplianceClient(broker_address, verify=False, proxy=False)
+    assert client._base_url == "https://broker.example.com"
 
 
 def test_appliance_client_bootstrap_requests(mocker):
@@ -299,8 +389,9 @@ def test_resolve_text_input_text_and_entry(mocker, tmp_path):
     )
     assert resolve_text_input({}, "ssl_certificate", "ssl_certificate_entry_id") is None
     with pytest.raises(DemistoException, match="not both"):
-        resolve_text_input({"ssl_certificate": "a", "ssl_certificate_entry_id": "1@2"},
-                           "ssl_certificate", "ssl_certificate_entry_id")
+        resolve_text_input(
+            {"ssl_certificate": "a", "ssl_certificate_entry_id": "1@2"}, "ssl_certificate", "ssl_certificate_entry_id"
+        )
 
 
 def test_read_war_room_file_errors(mocker):
@@ -400,6 +491,19 @@ def test_vm_list_command(mocker, tenant_client):
     assert "Syslog, Local Agent Settings" in result.readable_output
 
 
+def test_vm_list_command_skips_unnamed_applets(mocker, tenant_client):
+    """
+    Given: a broker whose applets list contains an applet without a name.
+    When: broker-tenant-vm-list runs.
+    Then: the unnamed applet is left out of the Applets column instead of showing "None".
+    """
+    response = {"reply": [{"device_id": "A1B2C3D4", "device_name": "broker-01", "apps": [{"name": "Syslog"}, {"id": "x"}]}]}
+    mocker.patch.object(tenant_client, "list_brokers", return_value=response)
+    result = vm_list_command(tenant_client, {})
+    assert "Syslog" in result.readable_output
+    assert "None" not in result.readable_output
+
+
 def test_vm_list_command_all_results(mocker, tenant_client):
     """
     Given: all_results true and limit 1.
@@ -477,7 +581,13 @@ def test_build_broker_update_fields():
         "ssl_crt": "cert-pem",
         "ssl_key": "key-pem",
         "proxy": {"type": "http", "host": "proxy.example.com", "port": "3128", "user": "svc", "pass": "example-proxy-password"},
-        "upgrade_window": {"days": ["Saturday", "Sunday"], "start_time": "22:00", "end_time": "02:00", "timezone": "UTC", "schedule": "specific"},
+        "upgrade_window": {
+            "days": ["Saturday", "Sunday"],
+            "start_time": "22:00",
+            "end_time": "02:00",
+            "timezone": "UTC",
+            "schedule": "specific",
+        },
         "custom_ca": {"cert": "ca-pem", "name": "Example CA"},
     }
 
@@ -646,8 +756,9 @@ def test_applet_update_and_activate_commands(mocker, tenant_client, command, cli
     Then: the body is wrapped in request_data and the acknowledgement is shown.
     """
     call = mocker.patch.object(tenant_client, client_method, return_value=load_fixture("applet_ack"))
-    result = command(tenant_client, {"device_ids": "A1B2C3D4", "applet_name": "syslog",
-                     "config_json": '{"syslog_data_sources": []}'})
+    result = command(
+        tenant_client, {"device_ids": "A1B2C3D4", "applet_name": "syslog", "config_json": '{"syslog_data_sources": []}'}
+    )
     call.assert_called_once_with("A1B2C3D4", "syslog", {"request_data": {"syslog_data_sources": []}})
     assert "activating" in result.readable_output
 
@@ -670,8 +781,9 @@ def test_wef_certificate_download_command(mocker, tenant_client, mock_file_resul
     When: broker-tenant-wef-certificate-download runs.
     Then: the PFX is returned as a War Room file with the server's name.
     """
-    download = mocker.patch.object(tenant_client, "download_wef_cert",
-                                   return_value=binary_response(b"pfx", "broker-example-01-wef-cert.pfx"))
+    download = mocker.patch.object(
+        tenant_client, "download_wef_cert", return_value=binary_response(b"pfx", "broker-example-01-wef-cert.pfx")
+    )
     wef_certificate_download_command(tenant_client, {"device_ids": "A1B2C3D4", "password": "pass!"})
     download.assert_called_once_with("A1B2C3D4", "pass!")
     mock_file_result.assert_called_once_with("broker-example-01-wef-cert.pfx", b"pfx")
@@ -716,7 +828,8 @@ def test_initial_password_reset_command(mocker, params):
     reset = mocker.patch.object(ApplianceClient, "reset_initial_password", return_value={"reply": None})
     authenticate = mocker.patch.object(ApplianceClient, "authenticate")
     result = initial_password_reset_command(
-        {"broker_addresses": "broker1.example.com,broker2.example.com", "current_password": "factory", "new_password": "new"}, params
+        {"broker_addresses": "broker1.example.com,broker2.example.com", "current_password": "factory", "new_password": "new"},
+        params,
     )
     assert reset.call_count == 2
     reset.assert_called_with("factory", "new")
@@ -745,7 +858,8 @@ def test_register_command(mocker, params):
     mocker.patch.object(ApplianceClient, "generate_token", return_value=load_fixture("appliance_token"))
     register = mocker.patch.object(ApplianceClient, "register", return_value=load_fixture("appliance_register"))
     result = register_command(
-        {"broker_addresses": "broker1.example.com", "registration_token": "tok", "enforced": "true", "keep_persistence": "true"}, params
+        {"broker_addresses": "broker1.example.com", "registration_token": "tok", "enforced": "true", "keep_persistence": "true"},
+        params,
     )
     register.assert_called_once_with("tok", True, True)
     assert result.outputs == [{"broker_address": "broker1.example.com", "device_id": "6f3a8c7e-1a9b-4c0d-9e21-7f5d3b1c8a02"}]
@@ -770,7 +884,9 @@ def test_appliance_log_bundle_download_command(mocker, params, mock_file_result)
     """
     mocker.patch.object(ApplianceClient, "generate_token", return_value=load_fixture("appliance_token"))
     mocker.patch.object(
-        ApplianceClient, "issue_log_bundle", return_value=binary_response(b"bundle", "broker_log_A1B2C3D4_May_17_2026_10_30_00.tar.gz")
+        ApplianceClient,
+        "issue_log_bundle",
+        return_value=binary_response(b"bundle", "broker_log_A1B2C3D4_May_17_2026_10_30_00.tar.gz"),
     )
     appliance_log_bundle_download_command({"broker_addresses": "broker1.example.com"}, params)
     mock_file_result.assert_called_once_with("broker_log_A1B2C3D4_May_17_2026_10_30_00.tar.gz", b"bundle")
@@ -849,8 +965,13 @@ def test_internal_subnet_update_command(mocker, params):
             {"proxy_type": "http", "host": "proxy.example.com", "port": 3128, "user": "", "pwd": ""},
         ),
         (
-            {"proxy_type": "socks5", "proxy_host": "proxy.example.com",
-                "proxy_port": "1080", "proxy_user": "svc", "proxy_password": "pw"},
+            {
+                "proxy_type": "socks5",
+                "proxy_host": "proxy.example.com",
+                "proxy_port": "1080",
+                "proxy_user": "svc",
+                "proxy_password": "pw",
+            },
             {"proxy_type": "socks5", "host": "proxy.example.com", "port": 1080, "user": "svc", "pwd": "pw"},
         ),
     ],
@@ -909,7 +1030,12 @@ def test_ssl_certificate_update_command(mocker, params):
     mocker.patch.object(ApplianceClient, "generate_token", return_value=load_fixture("appliance_token"))
     set_cert = mocker.patch.object(ApplianceClient, "set_ssl_certificate", return_value={"reply": None})
     ssl_certificate_update_command(
-        {"broker_addresses": "broker1.example.com", "ssl_certificate": "cert-pem", "ssl_key": "key-pem", "ssl_key_name": "custom"},
+        {
+            "broker_addresses": "broker1.example.com",
+            "ssl_certificate": "cert-pem",
+            "ssl_key": "key-pem",
+            "ssl_key_name": "custom",
+        },
         params,
     )
     set_cert.assert_called_once_with(

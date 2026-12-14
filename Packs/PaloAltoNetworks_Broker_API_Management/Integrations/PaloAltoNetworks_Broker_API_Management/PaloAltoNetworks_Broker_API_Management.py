@@ -187,9 +187,7 @@ class TenantClient(ContentClient):
 
     def network_mapper_scan_now(self, device_id: str) -> dict[str, Any]:
         """POST /brokers/{device_id}/applets/network_mapper/scan_now/."""
-        return self._http_request(
-            method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/applets/network_mapper/scan_now/"
-        )
+        return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/applets/network_mapper/scan_now/")
 
 
 class ApplianceClient(ContentClient):
@@ -197,7 +195,7 @@ class ApplianceClient(ContentClient):
 
     def __init__(self, broker_address: str, verify: bool, proxy: bool):
         super().__init__(
-            base_url=f"https://{broker_address}",
+            base_url=f"https://{broker_address.removeprefix('https://').removeprefix('http://').strip('/')}",
             verify=verify,
             proxy=proxy,
             headers={"Content-Type": "application/json"},
@@ -223,9 +221,7 @@ class ApplianceClient(ContentClient):
 
     def generate_token(self, password: str) -> dict[str, Any]:
         """POST /auth/token (no Bearer; the admin password is the credential)."""
-        return self._http_request(
-            method="POST", url_suffix=f"{APPLIANCE_API_PATH}/auth/token", json_data={"password": password}
-        )
+        return self._http_request(method="POST", url_suffix=f"{APPLIANCE_API_PATH}/auth/token", json_data={"password": password})
 
     def authenticate(self, password: str) -> None:
         """Get a 10-minute token and keep it for the following calls of this client."""
@@ -450,7 +446,7 @@ def vm_list_command(client: TenantClient, args: dict[str, Any]) -> CommandResult
             "Memory Usage": broker.get("memory_usage"),
             "Disk Usage": broker.get("disk_usage"),
             "Last Seen": broker.get("last_seen"),
-            "Applets": ", ".join(str(app.get("name")) for app in broker.get("apps") or []),
+            "Applets": ", ".join(str(app.get("name")) for app in broker.get("apps") or [] if app.get("name")),
         }
         for broker in brokers
     ]
@@ -669,8 +665,11 @@ def log_bundle_download_command(client: TenantClient, args: dict[str, Any]) -> l
             results.append(fileResult(file_name_from_response(response, f"{device_id}_log_bundle.tar.gz"), response.content))
         except Exception as error:
             demisto.debug(f"[Bulk] Log bundle download for {device_id} failed: {traceback.format_exc()}")
-            results.append(CommandResults(
-                readable_output=f"Could not download the log bundle of {device_id}: {extract_error_message(error)}"))
+            results.append(
+                CommandResults(
+                    readable_output=f"Could not download the log bundle of {device_id}: {extract_error_message(error)}"
+                )
+            )
     return results
 
 
@@ -755,7 +754,8 @@ def wef_certificate_download_command(client: TenantClient, args: dict[str, Any])
             demisto.debug(f"[Bulk] WEF certificate download for {device_id} failed: {traceback.format_exc()}")
             results.append(
                 CommandResults(
-                    readable_output=f"Could not download the WEF certificate of {device_id}: {extract_error_message(error)}")
+                    readable_output=f"Could not download the WEF certificate of {device_id}: {extract_error_message(error)}"
+                )
             )
     return results
 
@@ -856,7 +856,8 @@ def appliance_log_bundle_download_command(args: dict[str, Any], params: BrokerPa
             demisto.debug(f"[Bulk] Log bundle download from {broker_address} failed: {traceback.format_exc()}")
             results.append(
                 CommandResults(
-                    readable_output=f"Could not download the log bundle of {broker_address}: {extract_error_message(error)}")
+                    readable_output=f"Could not download the log bundle of {broker_address}: {extract_error_message(error)}"
+                )
             )
     return results
 

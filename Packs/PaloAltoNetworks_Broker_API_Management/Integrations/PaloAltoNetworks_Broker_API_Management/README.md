@@ -9,7 +9,7 @@ The integration uses two authentication methods, one per command family:
 
 ### Tenant API key
 
-1. Create a Cortex API key whose role has the **Data Broker** &gt; **Broker Service** &gt; **View/Edit** permission.
+1. In Cortex, navigate to **Settings** &gt; **Configurations** &gt; **Integrations** &gt; **API Keys** and click **New Key**. Assign a role with the **Data Broker** &gt; **Broker Service** &gt; **View/Edit** permission.
 2. Copy the key into **API Key** and its ID into **API Key ID**.
 3. Enter the tenant API address (`https://api-[tenant]`) in **Tenant URL**.
 
@@ -27,10 +27,10 @@ The integration uses two authentication methods, one per command family:
 | --- | --- | --- |
 | Tenant URL | The Cortex tenant API address, in the format `https://api-<tenant>`. | True |
 | API Key ID | The Cortex API key ID and API key. The API key role must have the Data Broker &gt; Broker Service &gt; View/Edit permission. | True |
-| API Key |  | True |
+| API Key | The Cortex API key. | True |
+| Trust any certificate (not secure) | Whether to skip SSL certificate verification for the tenant and broker connections. | False |
+| Use system proxy settings | Whether to use the system proxy settings for the tenant and broker connections. | False |
 | Default Broker Admin Password | The broker admin password that broker-appliance commands use when their admin_password argument is not given. | False |
-| Trust any certificate (not secure) |  | False |
-| Use system proxy settings |  | False |
 
 ## Commands
 
