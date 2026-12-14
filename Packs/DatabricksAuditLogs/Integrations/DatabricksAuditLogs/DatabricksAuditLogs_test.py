@@ -16,7 +16,7 @@ from DatabricksAuditLogs import (
     format_timestamp,
     get_events_command,
     normalize_base_url,
-    parse_json_string,
+    parse_json_column,
     row_to_event,
     run_audit_query,
 )
@@ -159,8 +159,8 @@ def test_build_query_parameters():
         (None, None),
     ],
 )
-def test_parse_json_string(value, expected):
-    assert parse_json_string(value) == expected
+def test_parse_json_column(value, expected):
+    assert parse_json_column(value) == expected
 
 
 def test_row_to_event_parses_struct_columns():

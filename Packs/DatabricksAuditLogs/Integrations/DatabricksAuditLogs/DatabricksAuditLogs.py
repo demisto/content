@@ -183,7 +183,7 @@ def run_audit_query(client: Client, warehouse_id: str, statement: str, parameter
             )
             cancel_statement(client, statement_id)
             return AuditQueryResult(completed=False)
-        time.sleep(POLL_INTERVAL_SECONDS)
+        time.sleep(POLL_INTERVAL_SECONDS)  # pylint: disable=E9003
         response = client.get_sql_statement_status(statement_id)
         calls += 1
         state = get_statement_state(response)
@@ -223,7 +223,7 @@ def run_audit_query(client: Client, warehouse_id: str, statement: str, parameter
     return AuditQueryResult(columns=columns, rows=rows, completed=True)
 
 
-def parse_json_string(value: Any) -> Any:
+def parse_json_column(value: Any) -> Any:
     """Parse a JSON object/array encoded as a string; return anything else unchanged."""
     if isinstance(value, str) and value.lstrip().startswith(("{", "[")):
         try:
@@ -238,11 +238,11 @@ def row_to_event(columns: list[str], row: list) -> dict:
     event = dict(zip(columns, row))
     for column in JSON_COLUMNS:
         if column in event:
-            event[column] = parse_json_string(event[column])
+            event[column] = parse_json_column(event[column])
     response = event.get("response")
     if isinstance(response, dict) and "result" in response:
         # response.result is itself a JSON-encoded string.
-        response["result"] = parse_json_string(response["result"])
+        response["result"] = parse_json_column(response["result"])
     return event
 
 

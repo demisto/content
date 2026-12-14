@@ -98,6 +98,7 @@ script:
   isfetchevents: true
   dockerimage: demisto/fastapi:0.163.1.14846051
 marketplaces:
+- marketplacev2
 - platform
 fromversion: 8.15.0
 tests:
