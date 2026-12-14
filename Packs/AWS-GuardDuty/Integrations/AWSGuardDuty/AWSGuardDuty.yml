@@ -1074,3 +1074,6 @@ tests:
 fromversion: 5.0.0
 defaultmapperin: AWSGuardDuty - Incoming Mapper
 defaultclassifier: AWSGuardDuty - Classifier
+supportedModules:
+- agentix
+- xsiam
