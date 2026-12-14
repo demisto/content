@@ -127,6 +127,20 @@ configuration:
   required: false
   section: Collect
   advanced: true
+- additionalinfo: The name of the CSV field that holds the source score of each indicator, for example "score". Use together with Score Mapping to set a verdict per indicator.
+  display: Score Field Name
+  name: score_field
+  type: 0
+  required: false
+  section: Collect
+  advanced: true
+- additionalinfo: 'Comma-separated "<source value>:<verdict>" pairs that map the Score Field Name value to a verdict (Unknown, Good, Suspicious, Bad). A source value can be a numeric range, a number, or text (case-insensitive). The first matching pair is used. Indicators with no match get the Indicator Reputation. For example: "0-4:Unknown,5-7:Suspicious,8-10:Bad".'
+  display: Score Mapping
+  name: score_mapping
+  type: 0
+  required: false
+  section: Collect
+  advanced: true
 - additionalinfo: A one-character string used to separate fields. For example, a comma ",".
   defaultvalue: ','
   display: Delimiter
