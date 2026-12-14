@@ -1,21 +1,17 @@
 The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
 
-It shares all of its code with the Anthropic Claude integration through the `AnthropicClaudeApiModule`, and exposes the full command set plus Activity Feed log collection into the *anthropic_claude_raw* dataset.
+This integration runs the Compliance actions enabled by **Automation and Remediation > Compliance actions** on the Claude connector, and collects the Activity Feed into the *anthropic_claude_raw* dataset when **Log Collection** is enabled. It authenticates with the Anthropic Compliance Access Key. The Claude model commands run in the **Anthropic Claude Messages (Standard Connector)** integration in the same pack.
 
-## Configure Anthropic Claude (Standard Connector) in Cortex
+It shares its code with the other Anthropic Claude integrations through the `AnthropicClaudeApiModule`.
+
+## Configure Anthropic Claude Compliance (Standard Connector) in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The Anthropic API base URL. Defaults to https://api.anthropic.com/. | True |
-| Messages API Key | The Anthropic Messages API key used for the model-assisted commands \(claude-send-message, claude-check-email-\*, and claude-create-soc-email-template\). Generate one at https://platform.claude.com/settings/keys. | False |
 | Compliance Access Key | The Anthropic Compliance Access Key \(sk-ant-api01-...\) used for event collection and the read-only compliance commands. Required to fetch events and to run the claude-list-\* and claude-get-\* commands. | False |
 | Use system proxy settings | Whether to route requests through the system HTTPS proxy configured on the server. | False |
 | Trust any certificate (not secure) | Bypass TLS certificate validation. Not recommended for production use. | False |
-| Model | The model that will process the inputs and generate the response. | False |
-| Model (Optional - overrides selected choice) | The model that will process the inputs and generate the response. | False |
-| Max tokens | The maximum number of tokens that can be generated for the response. Anthropic's API requires this value \(default is 1024\). | False |
-| Temperature | The degree of randomness in responses. Lower values \(closer to 0\) produce more deterministic and consistent outputs, while higher values \(up to 1\) increase randomness and variety. | False |
-| Top P | The value \(0 to 1\) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity. | False |
 | Organization UUID | The default Organization UUID to use for compliance commands that accept an org_uuid argument. The command argument overrides this value when you provide it. | False |
 | Activity types | A comma-separated list of Activity Feed types to narrow the feed \(for example, user.login,chat.created\). Leave empty to fetch all activity types. For the available activity types, see https://platform.claude.com/docs/en/api/compliance/activities/list. | False |
 | Maximum number of events per fetch | The maximum number of events to fetch per cycle. | False |
@@ -24,105 +20,6 @@ It shares all of its code with the Anthropic Claude integration through the `Ant
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
-
-### claude-send-message
-
-***
-Sends a plain message to the selected Claude model and receives the generated response.
-
-#### Base Command
-
-`claude-send-message`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| message | The message that the Claude model will respond to. | Required |
-| reset_conversation_history | Whether to start a new conversation instead of keeping previously sent messages in the conversation context. Possible values are: yes, no. | Optional |
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
-| temperature | The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. | Optional |
-| top_p | The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| AnthropicClaude.Conversation | Unknown | The entire conversation \(if not reset\) between the user and the Claude model. |
-
-### claude-check-email-header
-
-***
-Checks the email header for possible security issues. You can keep asking questions about the provided information by using the claude-send-message command. By default, the command resets the conversation context.
-
-#### Base Command
-
-`claude-check-email-header`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| entry_id | Entry ID of an uploaded '.eml' file. | Required |
-| additional_instructions | The additional instructions or security issue to focus on. | Optional |
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
-| temperature | The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. | Optional |
-| top_p | The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| AnthropicClaude.Conversation | Unknown | The entire conversation \(if not reset\) between the user and the Claude model. |
-
-### claude-check-email-body
-
-***
-Checks the email body for possible security issues. You can keep asking questions about the provided information by using the claude-send-message command. By default, the command resets the conversation context.
-
-#### Base Command
-
-`claude-check-email-body`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| entry_id | The entry ID of an uploaded .eml file. | Required |
-| additional_instructions | The additional instructions or security issue to focus on. | Optional |
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
-| temperature | The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. | Optional |
-| top_p | The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| AnthropicClaude.Conversation | Unknown | The entire conversation \(if not reset\) between the user and the Claude model. |
-
-### claude-create-soc-email-template
-
-***
-Creates an email template from the conversation context for the SOC to send.
-
-#### Base Command
-
-`claude-create-soc-email-template`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| additional_instructions | The additional instructions or security issue to focus on. | Optional |
-| max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
-| temperature | The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. | Optional |
-| top_p | The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| AnthropicClaude.Conversation | Unknown | The entire conversation \(if not reset\) between the user and the Claude model. |
 
 ### claude-get-events
 

@@ -1,0 +1,169 @@
+name: AnthropicClaudeMessagesStandardConnector
+display: Anthropic Claude Messages (Standard Connector)
+category: Analytics & SIEM
+provider: Anthropic
+supportlevelheader: xsoar
+sectionorder:
+- Connect
+commonfields:
+  id: AnthropicClaudeMessagesStandardConnector
+  version: -1
+configuration:
+- defaultvalue: https://api.anthropic.com/
+  display: Server URL
+  name: url
+  required: true
+  section: Connect
+  type: 0
+- display: ''
+  displaypassword: Messages API Key
+  hiddenusername: true
+  name: apikey
+  required: false
+  section: Connect
+  type: 9
+  additionalinfo: The Anthropic Messages API key used for the model-assisted commands (claude-send-message, claude-check-email-*, and claude-create-soc-email-template). Generate one at https://platform.claude.com/settings/keys.
+- display: Use system proxy settings
+  name: proxy
+  required: false
+  type: 8
+  section: Connect
+  advanced: true
+  additionalinfo: Whether to route requests through the system HTTPS proxy configured on the server.
+- display: Trust any certificate (not secure)
+  name: insecure
+  required: false
+  type: 8
+  section: Connect
+  advanced: true
+  additionalinfo: Bypass TLS certificate validation. Not recommended for production use.
+- additionalinfo: The model that will process the inputs and generate the response.
+  defaultvalue: claude-haiku-4-5
+  display: Model
+  name: model-select
+  options:
+  - claude-sonnet-4-5
+  - claude-sonnet-4-5-20250929
+  - claude-opus-4-1
+  - claude-opus-4-1-20250805
+  - claude-opus-4-20250514
+  - claude-sonnet-4-20250514
+  - claude-haiku-4-5
+  - claude-haiku-4-5-20251001
+  required: false
+  section: Connect
+  type: 15
+- additionalinfo: The model that will process the inputs and generate the response.
+  display: Model (Optional - overrides selected choice)
+  name: model-freetext
+  required: false
+  section: Connect
+  type: 0
+- additionalinfo: The maximum number of tokens that can be generated for the response. Anthropic's API requires this value (default is 1024).
+  defaultvalue: '1024'
+  display: Max tokens
+  name: max_tokens
+  required: false
+  section: Connect
+  type: 0
+- additionalinfo: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+  advanced: true
+  display: Temperature
+  name: temperature
+  required: false
+  section: Connect
+  type: 0
+- additionalinfo: The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity.
+  advanced: true
+  display: Top P
+  name: top_p
+  required: false
+  section: Connect
+  type: 0
+description: The Claude connector configures this integration automatically. Do not configure this integration directly. Set it up from the connector page instead.
+script:
+  commands:
+  - arguments:
+    - description: The message that the Claude model will respond to.
+      name: message
+      required: true
+    - auto: PREDEFINED
+      description: Whether to start a new conversation instead of keeping previously sent messages in the conversation context.
+      name: reset_conversation_history
+      predefined:
+      - 'yes'
+      - 'no'
+    - description: The maximum number of tokens that can be generated for the response.
+      name: max_tokens
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+      name: temperature
+    - description: The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity.
+      name: top_p
+    description: Sends a plain message to the selected Claude model and receives the generated response.
+    name: claude-send-message
+    outputs:
+    - contextPath: AnthropicClaude.Conversation
+      description: The entire conversation (if not reset) between the user and the Claude model.
+      type: Unknown
+  - arguments:
+    - description: Entry ID of an uploaded '.eml' file.
+      name: entry_id
+      required: true
+    - description: The additional instructions or security issue to focus on.
+      name: additional_instructions
+    - description: The maximum number of tokens that can be generated for the response.
+      name: max_tokens
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+      name: temperature
+    - description: The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity.
+      name: top_p
+    description: Checks the email header for possible security issues. You can keep asking questions about the provided information by using the claude-send-message command. By default, the command resets the conversation context.
+    name: claude-check-email-header
+    outputs:
+    - contextPath: AnthropicClaude.Conversation
+      description: The entire conversation (if not reset) between the user and the Claude model.
+      type: Unknown
+  - arguments:
+    - description: The entry ID of an uploaded .eml file.
+      name: entry_id
+      required: true
+    - description: The additional instructions or security issue to focus on.
+      name: additional_instructions
+    - description: The maximum number of tokens that can be generated for the response.
+      name: max_tokens
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+      name: temperature
+    - description: The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity.
+      name: top_p
+    description: Checks the email body for possible security issues. You can keep asking questions about the provided information by using the claude-send-message command. By default, the command resets the conversation context.
+    name: claude-check-email-body
+    outputs:
+    - contextPath: AnthropicClaude.Conversation
+      description: The entire conversation (if not reset) between the user and the Claude model.
+      type: Unknown
+  - arguments:
+    - description: The additional instructions or security issue to focus on.
+      name: additional_instructions
+    - description: The maximum number of tokens that can be generated for the response.
+      name: max_tokens
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+      name: temperature
+    - description: The value (0 to 1) for nucleus sampling, which considers only the top 'p' percent of probable tokens. Lower values result in more focused outputs, while higher values increase diversity.
+      name: top_p
+    description: Creates an email template from the conversation context for the SOC to send.
+    name: claude-create-soc-email-template
+    outputs:
+    - contextPath: AnthropicClaude.Conversation
+      description: The entire conversation (if not reset) between the user and the Claude model.
+      type: Unknown
+  dockerimage: demisto/parse-emails:0.2.0.12624354
+  runonce: false
+  script: ''
+  subtype: python3
+  type: python
+fromversion: 8.15.0
+tests:
+- No tests
+marketplaces:
+- marketplacev2
+- platform
