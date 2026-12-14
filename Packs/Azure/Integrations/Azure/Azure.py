@@ -14,7 +14,8 @@ import defusedxml.ElementTree as defused_ET
 import urllib.parse
 from urllib.parse import parse_qs, urlparse, urlencode, urlunparse
 from datetime import UTC
-
+import copy
+from pathlib import Path
 
 # Disable insecure warnings
 urllib3.disable_warnings()
@@ -31,6 +32,13 @@ TABLE_NAME_REGEX = "^[A-Za-z][A-Za-z0-9]{2,62}$"
 TABLE_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 # The Azure Table data-plane caps the number of results a single query can return via the $top parameter.
 TABLE_MAX_PAGE_SIZE = 1000
+FILE_SERVICE_PREFIX = "file.core.windows.net"
+FILESHARE_GENERAL_DATE_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+FILESHARE_STORAGE_API_VERSION = "2025-05-05"
+# Azure Files data-plane requests authorized with an OAuth token must declare the request intent.
+FILESHARE_OAUTH_HEADERS = {"x-ms-file-request-intent": "backup"}
+# Microsoft.Storage resource provider (ARM control plane) API version used for share-level operations.
+FILESHARE_ARM_API_VERSION = "2026-06-01"
 
 DEFAULT_LIMIT = "50"
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -43,6 +51,7 @@ NEW_API_VERSION_PARAMS = {"api-version": "2024-05-01"}
 BLOB_CONTAINERS_MAX_PAGE_SIZE = 5000
 RESOURCE_GRAPH_API_VERSION = "2024-04-01"
 RESOURCE_GRAPH_MAX_PAGE_SIZE = 1000
+DNS_ZONES_MAX_PAGE_SIZE = 1000
 
 GRANT_BY_CONNECTION = {
     "Device Code": DEVICE_CODE,
@@ -61,7 +70,7 @@ STORAGE_RESOURCE = "https://storage.azure.com/"
 DEFAULT_AZURE_AD_ENDPOINT = "https://login.microsoftonline.com"
 
 PERMISSIONS_TO_COMMANDS = {
-    "Microsoft.ResourceGraph/operations/read": ["azure-rg-list-operations"],
+    "Microsoft.ResourceGraph/operations/read": ["azure-rg-list-operations", "azure-rg-operations-list"],
     "Microsoft.ResourceGraph/resources/read": ["azure-rg-query"],
     "Microsoft.Network/networkSecurityGroups/read": ["azure-nsg-security-groups-list", "azure-vn-security-groups-list"],
     "Microsoft.Network/networkSecurityGroups/securityRules/read": [
@@ -255,6 +264,16 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-appservice-webapp-update",
         "azure-appservice-webapp-update-quick-action",
     ],
+    "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write": [
+        "azure-postgres-flexible-server-configuration-update",
+        "azure-postgres-flexible-server-set-disconnection-logging-quick-action",
+        "azure-postgres-flexible-server-set-checkpoint-logging-quick-action",
+        "azure-postgres-flexible-server-set-connection-throttling-quick-action",
+        "azure-postgres-flexible-server-set-session-connection-logging-quick-action",
+        "azure-postgres-flexible-server-set-log-retention-period-quick-action",
+        "azure-postgres-flexible-server-set-statement-logging-quick-action",
+        "azure-postgres-flexible-server-set-secure-transport-quick-action",
+    ],
     "Microsoft.DBforMySQL/flexibleServers/configurations/read": [
         "azure-mysql-flexible-server-param-set",
         "azure-mysql-set-secure-transport-quick-action",
@@ -328,12 +347,39 @@ PERMISSIONS_TO_COMMANDS = {
         "azure-key-vault-purge-and-soft-delete-enable-quick-action",
         "azure-keyvault-vault-update",
     ],
-    "Microsoft.Sql/servers/databases/securityAlertPolicies/read": [
+    "Microsoft.Sql/servers/read": [
+        "azure-sqldb-servers-list",
+        "azure-sqldb-databases-list",
+    ],
+    "Microsoft.Sql/servers/databases/read": [
+        "azure-sqldb-databases-list",
+        "azure-sqldb-server-auditing-settings-list",
+        "azure-sqldb-security-alert-policy-create",
+    ],
+    "Microsoft.Sql/servers/databases/auditingSettings/read": [
+        "azure-sqldb-server-auditing-settings-list",
+        "azure-sqldb-audit-policy-create-update",
+    ],
+    "Microsoft.Sql/servers/databases/auditingSettings/write": [
+        "azure-sqldb-audit-policy-create-update",
+    ],
+    "Microsoft.Sql/servers/databases/securityAlertPolicies/write": [
+        "azure-sqldb-security-alert-policy-create",
         "azure-sql-db-threat-policy-update",
         "azure-sql-db-threat-policy-update-quick-action",
         "azure-sqldb-security-alert-policy-update",
     ],
-    "Microsoft.Sql/servers/databases/securityAlertPolicies/write": [
+    "Microsoft.Sql/servers/firewallRules/read": [
+        "azure-sqldb-firewall-rules-list",
+    ],
+    "Microsoft.Sql/servers/firewallRules/write": [
+        "azure-sqldb-firewall-rule-create-update",
+        "azure-sqldb-firewall-rule-replace",
+    ],
+    "Microsoft.Sql/servers/firewallRules/delete": [
+        "azure-sqldb-firewall-rule-delete",
+    ],
+    "Microsoft.Sql/servers/databases/securityAlertPolicies/read": [
         "azure-sql-db-threat-policy-update",
         "azure-sql-db-threat-policy-update-quick-action",
         "azure-sqldb-security-alert-policy-update",
@@ -459,6 +505,33 @@ PERMISSIONS_TO_COMMANDS = {
     "Microsoft.Network/ipGroups/delete": ["azure-vn-ip-group-delete"],
     "Microsoft.Network/virtualNetworks/read": ["azure-vn-virtual-networks-list"],
     "Microsoft.Resources/subscriptions/read": ["azure-rm-subscriptions-list"],
+    "Microsoft.OperationalInsights/workspaces/savedSearches/read": [
+        "azure-log-analytics-saved-searches-list",
+        "azure-log-analytics-saved-search-get",
+    ],
+    "Microsoft.OperationalInsights/workspaces/savedSearches/write": [
+        "azure-log-analytics-saved-search-create-update",
+    ],
+    "Microsoft.OperationalInsights/workspaces/savedSearches/delete": [
+        "azure-log-analytics-saved-search-delete",
+    ],
+    "Microsoft.OperationalInsights/workspaces/read": [
+        "azure-log-analytics-workspaces-list",
+    ],
+    "Microsoft.OperationalInsights/workspaces/tables/read": [
+        "azure-log-analytics-table-get",
+    ],
+    "Microsoft.OperationalInsights/workspaces/tables/write": [
+        "azure-log-analytics-table-run",
+    ],
+    "Microsoft.OperationalInsights/workspaces/tables/delete": [
+        "azure-log-analytics-table-delete",
+    ],
+    "Microsoft.OperationalInsights/workspaces/searchJobs/write": ["azure-log-analytics-table-run"],
+    # Azure DNS authorizes record set operations per record type. Only CNAME record sets are supported.
+    "Microsoft.Network/dnszones/read": ["azure-dns-zones-list"],
+    "Microsoft.Network/dnszones/CNAME/read": ["azure-dns-cname-record-set-get"],
+    "Microsoft.Network/dnszones/CNAME/delete": ["azure-dns-cname-record-set-delete"],
 }
 
 API_FUNCTION_TO_PERMISSIONS = {
@@ -490,6 +563,25 @@ API_FUNCTION_TO_PERMISSIONS = {
         "Microsoft.DBforPostgreSQL/servers/configurations/write",
     ],
     "postgres_server_update": ["Microsoft.DBforPostgreSQL/servers/read", "Microsoft.DBforPostgreSQL/servers/write"],
+    "sql_servers_list": ["Microsoft.Sql/servers/read"],
+    "sql_db_list": ["Microsoft.Sql/servers/read", "Microsoft.Sql/servers/databases/read"],
+    "sql_db_server_auditing_settings_list": [
+        "Microsoft.Sql/servers/databases/read",
+        "Microsoft.Sql/servers/databases/auditingSettings/read",
+    ],
+    "sql_db_audit_policy_list": [
+        "Microsoft.Sql/servers/databases/read",
+        "Microsoft.Sql/servers/databases/auditingSettings/read",
+    ],
+    "sql_db_audit_policy_create_update": [
+        "Microsoft.Sql/servers/databases/auditingSettings/read",
+        "Microsoft.Sql/servers/databases/auditingSettings/write",
+    ],
+    "sql_firewall_rules_list": ["Microsoft.Sql/servers/firewallRules/read"],
+    "sql_firewall_rule_create_update": ["Microsoft.Sql/servers/firewallRules/write"],
+    "sql_firewall_rule_delete": ["Microsoft.Sql/servers/firewallRules/delete"],
+    "sql_firewall_rule_replace": ["Microsoft.Sql/servers/firewallRules/write"],
+    "postgres_flexible_server_configuration_update": ["Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"],
     "sql_db_threat_policy_update": [
         "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
         "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
@@ -606,6 +698,55 @@ API_FUNCTION_TO_PERMISSIONS = {
         "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
     ],
     "firewall_policy_rule_collection_group_delete": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/delete"],
+    "log_analytics_saved_searches_list": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
+    "log_analytics_saved_search_get": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
+    "log_analytics_saved_search_create_update": [
+        "Microsoft.OperationalInsights/workspaces/savedSearches/read",
+        "Microsoft.OperationalInsights/workspaces/savedSearches/write",
+    ],
+    "log_analytics_saved_search_delete": ["Microsoft.OperationalInsights/workspaces/savedSearches/delete"],
+    "log_analytics_workspaces_list": ["Microsoft.OperationalInsights/workspaces/read"],
+    "log_analytics_table_get": ["Microsoft.OperationalInsights/workspaces/tables/read"],
+    "log_analytics_table_run": [
+        "Microsoft.OperationalInsights/workspaces/tables/read",
+        "Microsoft.OperationalInsights/workspaces/tables/write",
+        "Microsoft.OperationalInsights/workspaces/searchJobs/write",
+    ],
+    "log_analytics_table_delete": ["Microsoft.OperationalInsights/workspaces/tables/delete"],
+    "create_share_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/write"],
+    "delete_share_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/delete"],
+    "list_shares_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/read"],
+    "list_directories_and_files_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
+        "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
+    ],
+    "create_directory_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
+        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    ],
+    "delete_directory_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
+        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    ],
+    "create_file_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
+        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    ],
+    "add_file_content_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
+        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    ],
+    "get_file_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
+        "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
+    ],
+    "delete_file_request": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
+        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    ],
+    "dns_zones_list": ["Microsoft.Network/dnszones/read"],
+    "dns_cname_record_set_get": ["Microsoft.Network/dnszones/CNAME/read"],
+    "dns_cname_record_set_delete": ["Microsoft.Network/dnszones/CNAME/delete"],
 }
 
 REQUIRED_ROLE_PERMISSIONS = [
@@ -635,6 +776,7 @@ REQUIRED_ROLE_PERMISSIONS = [
     "Microsoft.DBforPostgreSQL/servers/write",
     "Microsoft.DBforPostgreSQL/servers/configurations/read",
     "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write",
     "Microsoft.Web/sites/config/read",
     "Microsoft.Web/sites/config/write",
     "Microsoft.Web/sites/read",
@@ -699,6 +841,33 @@ REQUIRED_ROLE_PERMISSIONS = [
     "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
     "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
     "Microsoft.Network/firewallPolicies/ruleCollectionGroups/delete",
+    "Microsoft.OperationalInsights/workspaces/read",
+    "Microsoft.OperationalInsights/workspaces/query/read",
+    "Microsoft.OperationalInsights/workspaces/savedSearches/read",
+    "Microsoft.OperationalInsights/workspaces/savedSearches/write",
+    "Microsoft.OperationalInsights/workspaces/savedSearches/delete",
+    "Microsoft.OperationalInsights/workspaces/tables/read",
+    "Microsoft.OperationalInsights/workspaces/tables/write",
+    "Microsoft.OperationalInsights/workspaces/tables/delete",
+    "Microsoft.OperationalInsights/workspaces/searchJobs/write",
+    "Microsoft.Storage/storageAccounts/fileServices/shares/read",
+    "Microsoft.Storage/storageAccounts/fileServices/shares/write",
+    "Microsoft.Storage/storageAccounts/fileServices/shares/delete",
+    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
+    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
+    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
+    "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
+    "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    "Microsoft.Sql/servers/read",
+    "Microsoft.Sql/servers/databases/read",
+    "Microsoft.Sql/servers/databases/auditingSettings/read",
+    "Microsoft.Sql/servers/databases/auditingSettings/write",
+    "Microsoft.Sql/servers/firewallRules/read",
+    "Microsoft.Sql/servers/firewallRules/write",
+    "Microsoft.Sql/servers/firewallRules/delete",
+    "Microsoft.Network/dnszones/read",
+    "Microsoft.Network/dnszones/CNAME/read",
+    "Microsoft.Network/dnszones/CNAME/delete",
 ]
 REQUIRED_API_PERMISSIONS = ["GroupMember.ReadWrite.All", "RoleManagement.ReadWrite.Directory"]
 
@@ -706,18 +875,22 @@ PREFIX_URL_AZURE = "https://management.azure.com/subscriptions/"
 PREFIX_URL_MS_GRAPH = "https://graph.microsoft.com/v1.0"
 POLICY_ASSIGNMENT_API_VERSION = "2024-05-01"
 POSTGRES_API_VERSION = "2017-12-01"
+POSTGRES_FLEXIBLE_API_VERSION = "2025-08-01"
 WEBAPP_API_VERSION = "2024-04-01"
 FLEXIBLE_API_VERSION = "2023-12-30"
 MONITOR_API_VERSION = "2016-03-01"
 DISKS_API_VERSION = "2024-03-02"
 ACR_API_VERSION = "2023-07-01"
 KEY_VAULT_API_VERSION = "2022-07-01"
-SQL_DB_API_VERSION = "2021-11-01"
+SQL_DB_API_VERSION = "2025-01-01"
 COSMOS_DB_API_VERSION = "2024-11-15"
 PERMISSIONS_VERSION = "2022-04-01"
 VM_API_VERSION = "2023-03-01"
 NETWORK_INTERFACE_API_VERSION = "2026-01-01"
-NSG_API_VERSION = "2025-01-01"
+NSG_API_VERSION = "2026-01-01"
+PUBLIC_IP_API_VERSION = "2026-01-01"
+BLOB_SERVICE_API_VERSION = "2026-09-01"
+RESOURCE_GROUPS_API_VERSION = "2021-04-01"
 # Application Gateway and Front Door WAF policies are served by two separate resource providers,
 # each with its own independently released API version, so these two versions intentionally differ.
 WAF_POLICY_API_VERSION = "2025-09-01"
@@ -735,6 +908,20 @@ STORAGE_ACCOUNT_API_VERSION = "2026-06-01"
 AKS_API_VERSION = "2026-06-01"
 
 IP_GROUPS_API_VERSION = "2025-09-01"
+DNS_API_VERSION = "2018-05-01"
+# Only CNAME record sets are supported by the DNS record set commands.
+DNS_CNAME_RECORD_TYPE = "CNAME"
+# Substrings that would let a DNS zone or record set name escape its URL path segment.
+DNS_NAME_FORBIDDEN_SUBSTRINGS = ("/", "\\", "?", "#", "..")
+
+LOG_ANALYTICS_API_VERSION = "2026-03-01"
+LOG_ANALYTICS_TABLE_NAME_SUFFIX = "_SRCH"
+LOG_ANALYTICS_SAVED_SEARCH_HEADERS = [
+    "id",
+    "name",
+    "type",
+    "etag",
+]
 
 # Polling settings for the IP group and Azure Firewall polling commands.
 DEFAULT_INTERVAL_IN_SECONDS = 30  # Interval between polling attempts of the polling commands.
@@ -810,11 +997,12 @@ POLLING_COMMANDS = {
     "azure-vn-firewall-policy-network-rule-create",
     "azure-vn-firewall-policy-network-rule-update",
     "azure-vn-firewall-policy-network-rule-delete",
+    "azure-log-analytics-table-run",
 }
 
 # The following commands required a scope, token and resource update as part of the functions get_command_resource and
 # get_command_and_token_scopes.
-STORAGE_BLOB_SPECIAL_COMMANDS = [
+STORAGE_SPECIAL_COMMANDS = [
     "azure-storage-blob-property-get",
     "azure-storage-blob-property-set",
     "azure-storage-blob-tag-get",
@@ -832,6 +1020,15 @@ STORAGE_BLOB_SPECIAL_COMMANDS = [
     "azure-storage-blobs-list",
     "azure-storage-blob-update",
     "azure-storage-blob-delete",
+    # File share DATA-PLANE commands (file.core.windows.net) require the storage scope/resource.
+    # The share-level commands (create/delete/list) use the Microsoft.Storage ARM control plane
+    # and therefore stay on the default management scope, so they are intentionally excluded here.
+    "azure-storage-fileshare-content-list",
+    "azure-storage-fileshare-directory-create",
+    "azure-storage-fileshare-directory-delete",
+    "azure-storage-fileshare-file-create",
+    "azure-storage-fileshare-file-get",
+    "azure-storage-fileshare-file-delete",
 ]
 
 COMMANDS_TO_OUTPUTS_PREFIX = {
@@ -1038,6 +1235,7 @@ class AzureClient:
         resp_type: str = "json",
         json_data: dict | None = None,
         data: dict | bytes | None = None,
+        headers: dict[str, str] | None = None,
     ) -> requests.Response | dict[str, Any]:
         if not params:
             params = {}
@@ -1061,14 +1259,20 @@ class AzureClient:
                 json_data=json_data,
                 params=params,
                 resp_type=resp_type,
-                headers=self.headers,
+                headers=self.headers | (headers or {}),
                 ok_codes=(200, 201, 202, 204, 206),
                 proxies=proxies,
                 data=data,
             )
 
         return self.ms_client.http_request(
-            method=method, url_suffix=url_suffix, full_url=full_url, json_data=json_data, params=params, resp_type=resp_type
+            method=method,
+            url_suffix=url_suffix,
+            full_url=full_url,
+            json_data=json_data,
+            params=params,
+            resp_type=resp_type,
+            headers=headers,
         )
 
     def handle_azure_error(
@@ -1096,7 +1300,9 @@ class AzureClient:
             DemistoException: For permission errors and other API errors
         """
         error_msg = str(e).lower()
-        demisto.debug(f"Azure API error for {resource_type} '{resource_name}': {type(e).__name__}")
+        demisto.debug(
+            f"Azure API error for {subscription_id=} {error_msg=} {resource_type} '{resource_name}': {type(e).__name__}"
+        )
 
         if "404" in error_msg or "not found" in error_msg:
             error_details = f'{resource_type} "{resource_name}"'
@@ -1107,7 +1313,7 @@ class AzureClient:
             raise ValueError(f"{error_details} was not found. {str(e)}")
 
         elif ("403" in error_msg or "forbidden" in error_msg) or ("401" in error_msg or "unauthorized" in error_msg):
-            demisto.debug("Permission error, trying to find the missing permission.")
+            demisto.debug(f"Permission error, trying to find the missing permission. {e=}")
             found_permission = []
             # If we have api_function_name, use the reverse mapping for O(1) lookup
             if api_function_name in API_FUNCTION_TO_PERMISSIONS:
@@ -1155,8 +1361,9 @@ class AzureClient:
                 "PUT",
                 full_url=(
                     f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
-                    f"/providers/Microsoft.Network/networkSecurityGroups/{security_group}/securityRules/{rule_name}?"
+                    f"/providers/Microsoft.Network/networkSecurityGroups/{security_group}/securityRules/{rule_name}"
                 ),
+                params={"api-version": NSG_API_VERSION},
                 json_data={"properties": properties},
             )
         except Exception as e:
@@ -1191,6 +1398,7 @@ class AzureClient:
             return self.http_request(
                 "GET",
                 full_url=f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}/providers/Microsoft.Network/networkSecurityGroups/{security_group}/securityRules/{rule_name}",
+                params={"api-version": NSG_API_VERSION},
             )
         except Exception as e:
             self.handle_azure_error(
@@ -1221,7 +1429,8 @@ class AzureClient:
             demisto.debug("Retrieving security rules list.")
             return self.http_request(
                 "GET",
-                full_url=f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}/providers/Microsoft.Network/networkSecurityGroups/{network_security_group_name}/securityRules?{NSG_API_VERSION}",
+                full_url=f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}/providers/Microsoft.Network/networkSecurityGroups/{network_security_group_name}/securityRules",
+                params={"api-version": NSG_API_VERSION},
             )
         except Exception as e:
             self.handle_azure_error(
@@ -1651,14 +1860,14 @@ class AzureClient:
         Returns:
             The json response from the API call.
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/storagerp/blob-services/get-service-properties?view=rest-storagerp-2024-01-01&utm_source=chatgpt.com&tabs=HTTP
+            https://learn.microsoft.com/en-us/rest/api/storagerp/blob-services/get-service-properties?view=rest-storagerp-2026-09-01&tabs=HTTP
         """
         full_url = (
             f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
             f"/providers/Microsoft.Storage/storageAccounts/{account_name}/blobServices/default"
         )
         try:
-            return self.http_request(method="GET", full_url=full_url)
+            return self.http_request(method="GET", full_url=full_url, params={"api-version": BLOB_SERVICE_API_VERSION})
         except Exception as e:
             self.handle_azure_error(
                 e=e,
@@ -1715,6 +1924,7 @@ class AzureClient:
             return self.http_request(
                 method=method,
                 full_url=full_url,
+                params={"api-version": BLOB_SERVICE_API_VERSION},
                 json_data={"properties": properties},
             )
         except Exception as e:
@@ -1727,14 +1937,16 @@ class AzureClient:
                 resource_group_name=resource_group_name,
             )
 
-    def storage_container_set_headers(self, custom_headers: dict = {}):
+    def storage_container_set_headers(self, custom_headers: dict = {}, api_version: str = STORAGE_API_VERSION):
         """
         Set the headers for the storage container request.
         Args:
             custom_headers (dict, optional): Custom headers to be added to the request.
+            api_version (str, optional): The storage data-plane REST API version sent in the x-ms-version header.
+                Defaults to STORAGE_API_VERSION.
         """
         request_headers = {
-            "x-ms-version": STORAGE_API_VERSION,
+            "x-ms-version": api_version,
             "x-ms-date": dt.datetime.utcnow().strftime(STORAGE_DATE_FORMAT),
         }
         if self.headers:
@@ -2543,6 +2755,53 @@ class AzureClient:
                 resource_group_name=resource_group_name,
             )
 
+    def postgres_flexible_server_configuration_update(
+        self,
+        server_name: str,
+        configuration_name: str,
+        subscription_id: str,
+        resource_group_name: str,
+        source: str,
+        value: str,
+    ):
+        """
+        Updates a configuration of a PostgreSQL Flexible Server.
+
+        Args:
+            server_name (str): Name of the PostgreSQL Flexible Server.
+            configuration_name (str): Name of the configuration parameter to update.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group containing the server.
+            source (str): The source of the configuration value (e.g. "user-override").
+            value (str): The new value to set for the configuration parameter.
+
+        Returns:
+            dict: The response from the Azure REST API after applying the update.
+
+        Raises:
+            ValueError: If the PostgreSQL Flexible Server or configuration parameter is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.DBforPostgreSQL/flexibleServers/{server_name}/configurations/{configuration_name}"
+        )
+        params = {"api-version": POSTGRES_FLEXIBLE_API_VERSION}
+        data = {"properties": {"source": source, "value": value}}
+        data = remove_empty_elements(data)
+        demisto.debug(f'Updating configuration "{configuration_name}" of PostgreSQL Flexible Server "{server_name}".')
+        try:
+            return self.http_request(method="PUT", full_url=full_url, json_data=data, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{server_name}/{configuration_name}",
+                resource_type="PostgreSQL Flexible Server Configuration",
+                api_function_name="postgres_flexible_server_configuration_update",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
     def get_monitor_log_profile(self, subscription_id: str, log_profile_name: str):
         """
         Gets a monitor log profile.
@@ -2965,6 +3224,388 @@ class AzureClient:
                 resource_group_name=resource_group_name,
             )
 
+    def sql_servers_list(self, subscription_id: str, resource_group_name: str | None = None, next_link: str | None = None):
+        """
+        Lists all SQL servers, optionally filtered by resource group.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str | None): If provided, lists servers in this resource group only.
+            next_link (str | None): If provided, fetches the next page using this URL.
+
+        Returns:
+            dict: The API response containing the list of servers.
+
+        Raises:
+            ValueError: If the resource group is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        params: dict = {"api-version": SQL_DB_API_VERSION}
+        if next_link:
+            demisto.debug("Listing SQL servers (next page).")
+            full_url = validate_next_link(next_link, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params = {}
+        else:
+            if resource_group_name:
+                full_url = (
+                    f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+                    f"/providers/Microsoft.Sql/servers"
+                )
+            else:
+                full_url = f"{PREFIX_URL_AZURE}{subscription_id}/providers/Microsoft.Sql/servers"
+            demisto.debug("Listing SQL servers.")
+        try:
+            return self.http_request("GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=resource_group_name or subscription_id,
+                resource_type="SQL Servers",
+                api_function_name="sql_servers_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name or "",
+            )
+
+    def sql_db_list(self, server_name: str, subscription_id: str, resource_group_name: str, next_link: str | None = None):
+        """
+        Lists all databases for a given SQL server.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            next_link (str | None): If provided, fetches the next page using this URL.
+
+        Returns:
+            dict: The API response containing the list of databases.
+
+        Raises:
+            ValueError: If the server is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        params: dict = {"api-version": SQL_DB_API_VERSION}
+        if next_link:
+            demisto.debug(f"Listing SQL databases for server {server_name} (next page).")
+            full_url = validate_next_link(next_link, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params = {}
+        else:
+            full_url = (
+                f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+                f"/providers/Microsoft.Sql/servers/{server_name}/databases"
+            )
+            demisto.debug(f"Listing SQL databases for server {server_name}.")
+        try:
+            return self.http_request("GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=server_name,
+                resource_type="SQL Databases",
+                api_function_name="sql_db_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_db_server_auditing_settings_list(
+        self, server_name: str, db_name: str, subscription_id: str, resource_group_name: str, next_link: str | None = None
+    ):
+        """
+        Lists the auditing settings for a SQL database.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            db_name (str): Name of the database.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            next_link (str | None): If provided, fetches the next page using this URL.
+
+        Returns:
+            dict: The API response containing the database audit settings list.
+
+        Raises:
+            ValueError: If the database or server is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        params: dict = {"api-version": SQL_DB_API_VERSION}
+        if next_link:
+            demisto.debug(f"Listing SQL DB audit policies for {server_name}/{db_name} (next page).")
+            full_url = validate_next_link(next_link, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params = {}
+        else:
+            full_url = (
+                f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+                f"/providers/Microsoft.Sql/servers/{server_name}/databases/{db_name}/auditingSettings"
+            )
+            demisto.debug(f"Listing SQL DB audit policies for {server_name}/{db_name}.")
+        try:
+            return self.http_request("GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{server_name}/{db_name}",
+                resource_type="SQL Database Audit Policy",
+                api_function_name="sql_db_server_auditing_settings_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_db_audit_policy_create_update(
+        self,
+        server_name: str,
+        db_name: str,
+        subscription_id: str,
+        resource_group_name: str,
+        state: str,
+        audit_actions_groups: list | None = None,
+        is_azure_monitor_target_enabled: bool | None = None,
+        is_storage_secondary_key_in_use: bool | None = None,
+        queue_delay_ms: str | None = None,
+        retention_days: int | None = None,
+        storage_account_access_key: str | None = None,
+        storage_account_subscription_id: str | None = None,
+        storage_endpoint: str | None = None,
+        is_managed_identity_in_use: bool | None = None,
+    ):
+        """
+        Creates or updates the auditing policy for a SQL database.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            db_name (str): Name of the database.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            state (str): The state of the audit policy (Enabled/Disabled).
+            audit_actions_groups (list | None): Actions and groups to audit.
+            is_azure_monitor_target_enabled (bool | None): Whether to send events to Azure Monitor.
+            is_storage_secondary_key_in_use (bool | None): Whether to use the secondary storage key.
+            queue_delay_ms (str | None): Queue delay in milliseconds.
+            retention_days (int | None): Number of days to retain audit logs.
+            storage_account_access_key (str | None): Storage account access key.
+            storage_account_subscription_id (str | None): Storage account subscription ID.
+            storage_endpoint (str | None): Storage endpoint URL.
+            is_managed_identity_in_use (bool | None): Whether managed identity is used.
+
+        Returns:
+            dict: The API response after applying the update.
+
+        Raises:
+            ValueError: If the database or server is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        properties = assign_params(
+            state=state,
+            auditActionsAndGroups=audit_actions_groups,
+            isAzureMonitorTargetEnabled=is_azure_monitor_target_enabled,
+            isStorageSecondaryKeyInUse=is_storage_secondary_key_in_use,
+            queueDelayMs=queue_delay_ms,
+            retentionDays=retention_days,
+            storageAccountAccessKey=storage_account_access_key,
+            storageAccountSubscriptionId=storage_account_subscription_id,
+            storageEndpoint=storage_endpoint,
+            isManagedIdentityInUse=is_managed_identity_in_use,
+        )
+        data = {"properties": properties} if properties else {}
+        params = {"api-version": SQL_DB_API_VERSION}
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Sql/servers/{server_name}/databases/{db_name}/auditingSettings/default"
+        )
+        demisto.debug(f"Creating/updating SQL DB audit policy for {server_name}/{db_name}.")
+        try:
+            return self.http_request("PUT", full_url=full_url, json_data=data, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{server_name}/{db_name}",
+                resource_type="SQL Database Audit Policy",
+                api_function_name="sql_db_audit_policy_create_update",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_firewall_rules_list(
+        self,
+        server_name: str,
+        subscription_id: str,
+        resource_group_name: str,
+        firewall_rule_name: str | None = None,
+        next_link: str | None = None,
+    ):
+        """
+        Lists firewall rules for a SQL server, or retrieves a specific rule.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            firewall_rule_name (str | None): If provided, retrieves only this specific rule.
+            next_link (str | None): If provided, fetches the next page using this URL.
+
+        Returns:
+            dict: The API response containing the firewall rule(s).
+
+        Raises:
+            ValueError: If the server or rule is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        params: dict = {"api-version": SQL_DB_API_VERSION}
+        if next_link:
+            demisto.debug(f"Listing SQL firewall rules for server {server_name} (next page).")
+            full_url = validate_next_link(next_link, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params = {}
+        else:
+            full_url = (
+                f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+                f"/providers/Microsoft.Sql/servers/{server_name}/firewallRules"
+            )
+            if firewall_rule_name:
+                full_url += f"/{firewall_rule_name}"
+            demisto.debug(f"Listing SQL firewall rules for server {server_name}.")
+        try:
+            return self.http_request("GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=server_name,
+                resource_type="SQL Firewall Rule",
+                api_function_name="sql_firewall_rules_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_firewall_rule_create_update(
+        self,
+        server_name: str,
+        subscription_id: str,
+        resource_group_name: str,
+        firewall_rule_name: str,
+        start_ip_address: str,
+        end_ip_address: str,
+    ):
+        """
+        Creates or updates a firewall rule for a SQL server.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            firewall_rule_name (str): Name of the firewall rule.
+            start_ip_address (str): Start IP address of the firewall rule.
+            end_ip_address (str): End IP address of the firewall rule.
+
+        Returns:
+            dict: The API response after creating/updating the rule.
+
+        Raises:
+            ValueError: If the server is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        data = {"properties": {"startIpAddress": start_ip_address, "endIpAddress": end_ip_address}}
+        params = {"api-version": SQL_DB_API_VERSION}
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Sql/servers/{server_name}/firewallRules/{firewall_rule_name}"
+        )
+        demisto.debug(f"Creating/updating SQL firewall rule {firewall_rule_name} for server {server_name}.")
+        try:
+            return self.http_request("PUT", full_url=full_url, json_data=data, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{server_name}/{firewall_rule_name}",
+                resource_type="SQL Firewall Rule",
+                api_function_name="sql_firewall_rule_create_update",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_firewall_rule_delete(
+        self, server_name: str, subscription_id: str, resource_group_name: str, firewall_rule_name: str
+    ) -> None:
+        """
+        Deletes a firewall rule from a SQL server.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            firewall_rule_name (str): Name of the firewall rule to delete.
+
+        Raises:
+            ValueError: If the server or rule is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        params = {"api-version": SQL_DB_API_VERSION}
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Sql/servers/{server_name}/firewallRules/{firewall_rule_name}"
+        )
+        demisto.debug(f"Deleting SQL firewall rule {firewall_rule_name} from server {server_name}.")
+        try:
+            self.http_request("DELETE", full_url=full_url, params=params, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{server_name}/{firewall_rule_name}",
+                resource_type="SQL Firewall Rule",
+                api_function_name="sql_firewall_rule_delete",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def sql_firewall_rule_replace(
+        self,
+        server_name: str,
+        subscription_id: str,
+        resource_group_name: str,
+        firewall_rule_name: str | None = None,
+        start_ip_address: str | None = None,
+        end_ip_address: str | None = None,
+        request_body: dict | None = None,
+    ):
+        """
+        Replaces all firewall rules on a SQL server.
+
+        Args:
+            server_name (str): Name of the SQL server.
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Name of the resource group.
+            firewall_rule_name (str | None): Name of the firewall rule (used when request_body is None).
+            start_ip_address (str | None): Start IP address (used when request_body is None).
+            end_ip_address (str | None): End IP address (used when request_body is None).
+            request_body (dict | None): Pre-built request body in FirewallRuleList format.
+
+        Returns:
+            dict: The API response after replacing the rules.
+
+        Raises:
+            ValueError: If the server is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        if request_body is None:
+            properties = assign_params(startIpAddress=start_ip_address, endIpAddress=end_ip_address)
+            rule: dict = {"name": firewall_rule_name}
+            if properties:
+                rule["properties"] = properties
+            request_body = {"values": [rule]}
+        params = {"api-version": SQL_DB_API_VERSION}
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Sql/servers/{server_name}/firewallRules"
+        )
+        demisto.debug(f"Replacing SQL firewall rules for server {server_name}.")
+        try:
+            return self.http_request("PUT", full_url=full_url, json_data=request_body, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=server_name,
+                resource_type="SQL Firewall Rules",
+                api_function_name="sql_firewall_rule_replace",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
     def aks_clusters_list(self, subscription_id: str, next_token: str = ""):
         """
         Lists all managed AKS clusters in the specified subscription.
@@ -3208,7 +3849,7 @@ class AzureClient:
             A dictionary containing the network security group information.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/network-security-groups/create-or-update?view=rest-virtualnetwork-2024-05-01
+            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/network-security-groups/create-or-update?view=rest-virtualnetwork-2026-01-01
         """
         full_url = (
             f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
@@ -3217,7 +3858,7 @@ class AzureClient:
         json_data = {
             "location": location,
         }
-        params = {"api-version": "2025-05-01"}
+        params = {"api-version": NSG_API_VERSION}
         try:
             return self.http_request(method="PUT", full_url=full_url, json_data=remove_empty_elements(json_data), params=params)
         except Exception as e:
@@ -3242,14 +3883,14 @@ class AzureClient:
             A dictionary containing the list of network security groups.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/network-security-groups/list?view=rest-virtualnetwork-2024-05-01
+            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/network-security-groups/list?view=rest-virtualnetwork-2026-01-01
         """
         full_url = (
             f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
             f"/providers/Microsoft.Network/networkSecurityGroups"
         )
         try:
-            return self.http_request(method="GET", full_url=full_url)
+            return self.http_request(method="GET", full_url=full_url, params={"api-version": NSG_API_VERSION})
         except Exception as e:
             self.handle_azure_error(
                 e=e,
@@ -3274,7 +3915,7 @@ class AzureClient:
             The HTTP response object from the delete operation.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/security-rules/delete?view=rest-virtualnetwork-2024-05-01
+            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/security-rules/delete?view=rest-virtualnetwork-2026-01-01
         """
         full_url = (
             f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
@@ -3282,7 +3923,9 @@ class AzureClient:
             f"/securityRules/{security_rule_name}"
         )
         try:
-            response = self.http_request(method="DELETE", full_url=full_url, resp_type="response")
+            response = self.http_request(
+                method="DELETE", full_url=full_url, params={"api-version": NSG_API_VERSION}, resp_type="response"
+            )
             if response.status_code in (200, 202, 204):  # type: ignore[union-attr]
                 return response
             else:
@@ -3469,6 +4112,131 @@ class AzureClient:
                 resource_group_name=resource_group_name,
             )
 
+    def dns_zones_list(self, subscription_id: str, limit: int | None, next_token: str):
+        """
+        List the DNS zones in all resource groups in a subscription.
+
+        Args:
+            subscription_id: The Azure subscription ID.
+            limit: The maximum number of DNS zones to return.
+            next_token: The URL to fetch the next page of results.
+
+        Return:
+            A dictionary containing the list of DNS zones.
+
+        Docs:
+            https://learn.microsoft.com/en-us/rest/api/dns/zones/list?view=rest-dns-2018-05-01&tabs=HTTP
+        """
+        if next_token:
+            demisto.debug(f"[Azure] using {next_token=} for retrieving the next page of DNS zones.")
+            full_url = validate_next_link(next_token, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params: dict[str, Any] = {}
+        else:
+            full_url = f"{PREFIX_URL_AZURE}{subscription_id}/providers/Microsoft.Network/dnszones"
+            params = remove_empty_elements({"api-version": DNS_API_VERSION, "$top": limit})
+        try:
+            return self.http_request(method="GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=subscription_id,
+                resource_type="DNS Zones",
+                api_function_name="dns_zones_list",
+                subscription_id=subscription_id,
+            )
+
+    def dns_cname_record_set_get(
+        self,
+        subscription_id: str,
+        resource_group_name: str,
+        zone_name: str,
+        relative_record_set_name: str,
+    ):
+        """
+        Retrieve a DNS record set of type CNAME.
+
+        Args:
+            subscription_id: The Azure subscription ID.
+            resource_group_name: The resource group name.
+            zone_name: The name of the DNS zone (without a terminating dot).
+            relative_record_set_name: The name of the CNAME record set, relative to the name of the zone.
+
+        Return:
+            A dictionary containing the DNS record set information.
+
+        Docs:
+            https://learn.microsoft.com/en-us/rest/api/dns/record-sets/get?view=rest-dns-2018-05-01&tabs=HTTP
+        """
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Network/dnsZones/{zone_name}/{DNS_CNAME_RECORD_TYPE}/{relative_record_set_name}"
+        )
+        try:
+            return self.http_request(method="GET", full_url=full_url, params={"api-version": DNS_API_VERSION})
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{zone_name}/{DNS_CNAME_RECORD_TYPE}/{relative_record_set_name}",
+                resource_type="DNS Record Set",
+                api_function_name="dns_cname_record_set_get",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def dns_cname_record_set_delete(
+        self,
+        subscription_id: str,
+        resource_group_name: str,
+        zone_name: str,
+        relative_record_set_name: str,
+        etag: str | None = None,
+    ):
+        """
+        Delete a DNS record set of type CNAME from a DNS zone. This operation cannot be undone.
+
+        Args:
+            subscription_id: The Azure subscription ID.
+            resource_group_name: The resource group name.
+            zone_name: The name of the DNS zone (without a terminating dot).
+            relative_record_set_name: The name of the CNAME record set, relative to the name of the zone.
+            etag: Optional ETag of the record set. When given, it is sent as If-Match so that the record set
+                is deleted only if it has not changed since the ETag was retrieved.
+
+        Return:
+            The HTTP response object from the delete operation.
+
+        Docs:
+            https://learn.microsoft.com/en-us/rest/api/dns/record-sets/delete?view=rest-dns-2018-05-01&tabs=HTTP
+        """
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Network/dnsZones/{zone_name}/{DNS_CNAME_RECORD_TYPE}/{relative_record_set_name}"
+        )
+        try:
+            return self.http_request(
+                method="DELETE",
+                full_url=full_url,
+                params={"api-version": DNS_API_VERSION},
+                resp_type="response",
+                headers={"If-Match": etag} if etag else None,
+            )
+        except Exception as e:
+            error_msg = str(e).lower()
+            if etag and ("412" in error_msg or "precondition" in error_msg):
+                raise DemistoException(
+                    f"DNS record set {relative_record_set_name} of type {DNS_CNAME_RECORD_TYPE} in zone {zone_name} was not "
+                    f"deleted because it was modified after the ETag {etag} was retrieved. Get the record set again and "
+                    "retry with its current ETag."
+                )
+            self.handle_azure_error(
+                e=e,
+                resource_name=f"{zone_name}/{DNS_CNAME_RECORD_TYPE}/{relative_record_set_name}",
+                resource_type="DNS Record Set",
+                api_function_name="dns_cname_record_set_delete",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
     def list_resource_groups_request(self, subscription_id: str, filter_by_tag: str, limit: str):
         """
         List resource groups in a subscription, optionally filtered by tag and limited in number.
@@ -3482,11 +4250,15 @@ class AzureClient:
             A dictionary containing the list of resource groups.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/resources/resource-groups/list?view=rest-resources-2021-04-01
+            https://learn.microsoft.com/en-us/rest/api/resources/resource-groups/list?view=rest-resources-2022-09-01
         """
         full_url = f"{PREFIX_URL_AZURE}{subscription_id}/resourcegroups"
         try:
-            return self.http_request(method="GET", full_url=full_url, params={"$filter": filter_by_tag, "$top": limit})
+            return self.http_request(
+                method="GET",
+                full_url=full_url,
+                params={"api-version": RESOURCE_GROUPS_API_VERSION, "$filter": filter_by_tag, "$top": limit},
+            )
         except Exception as e:
             self.handle_azure_error(
                 e=e,
@@ -3539,14 +4311,14 @@ class AzureClient:
             A dictionary containing the list of public IP addresses.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/public-ip-addresses/list?view=rest-virtualnetwork-2024-05-01
+            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/public-ip-addresses/list?view=rest-virtualnetwork-2026-01-01
         """
         full_url = (
             f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}/"
             f"providers/Microsoft.Network/publicIPAddresses"
         )
         try:
-            return self.http_request(method="GET", full_url=full_url)
+            return self.http_request(method="GET", full_url=full_url, params={"api-version": PUBLIC_IP_API_VERSION})
         except Exception as e:
             self.handle_azure_error(
                 e=e,
@@ -3766,7 +4538,7 @@ class AzureClient:
             }
         else:
             demisto.debug(f"using {next_token=} for retrieving the next page of results.")
-            full_url = next_token
+            full_url = validate_next_link(next_token, urlparse(PREFIX_URL_AZURE).hostname or "")
             parameters = {}
         try:
             demisto.debug(f"[Azure] {parameters=}")
@@ -4082,11 +4854,11 @@ class AzureClient:
             List of PublicIPAddressListResult objects.
 
         Docs:
-            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/public-ip-addresses/list-all?tabs=HTTP
+            https://learn.microsoft.com/en-us/rest/api/virtualnetwork/public-ip-addresses/list-all?view=rest-virtualnetwork-2026-01-01
         """
         full_url = f"{PREFIX_URL_AZURE}{subscription_id}/providers/Microsoft.Network/publicIPAddresses"
         try:
-            return self.http_request(method="GET", full_url=full_url)
+            return self.http_request(method="GET", full_url=full_url, params={"api-version": PUBLIC_IP_API_VERSION})
         except Exception as e:
             self.handle_azure_error(
                 e=e,
@@ -4096,6 +4868,275 @@ class AzureClient:
                 subscription_id=subscription_id,
                 resource_group_name=None,
             )
+
+    def log_analytics_workspace_full_url(self, subscription_id: str, resource_group_name: str, workspace_name: str) -> str:
+        """Build the ARM base URL for a Log Analytics workspace."""
+        full_url = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.OperationalInsights/workspaces"
+        )
+        if workspace_name:
+            full_url += f"/{workspace_name}"
+        return full_url
+
+    def log_analytics_saved_searches_list(self, subscription_id: str, resource_group_name: str, workspace_name: str):
+        """
+        List all saved searches of a Log Analytics workspace.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+
+        Returns:
+            dict: The API response containing the saved searches.
+
+        Raises:
+            ValueError: If the workspace is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("GET", full_url=f"{base_url}/savedSearches", params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=workspace_name,
+                resource_type="Log Analytics Saved Search",
+                api_function_name="log_analytics_saved_searches_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_saved_search_get(
+        self, subscription_id: str, resource_group_name: str, workspace_name: str, saved_search_id: str
+    ):
+        """
+        Get a specified saved search from a Log Analytics workspace.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            saved_search_id (str): The ID of the saved search.
+
+        Returns:
+            dict: The API response containing the saved search.
+
+        Raises:
+            ValueError: If the saved search is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("GET", full_url=f"{base_url}/savedSearches/{saved_search_id}", params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=saved_search_id,
+                resource_type="Log Analytics Saved Search",
+                api_function_name="log_analytics_saved_search_get",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_saved_search_create_update(
+        self, subscription_id: str, resource_group_name: str, workspace_name: str, saved_search_id: str, data: dict
+    ):
+        """
+        Create or update a saved search in a Log Analytics workspace.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            saved_search_id (str): The ID of the saved search.
+            data (dict): The saved search request body.
+
+        Returns:
+            dict: The API response containing the created/updated saved search.
+
+        Raises:
+            ValueError: If the workspace is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("PUT", full_url=f"{base_url}/savedSearches/{saved_search_id}", json_data=data, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=saved_search_id,
+                resource_type="Log Analytics Saved Search",
+                api_function_name="log_analytics_saved_search_create_update",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_saved_search_delete(
+        self, subscription_id: str, resource_group_name: str, workspace_name: str, saved_search_id: str
+    ) -> None:
+        """
+        Delete a specified saved search from a Log Analytics workspace.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            saved_search_id (str): The ID of the saved search.
+
+        Raises:
+            ValueError: If the saved search is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            self.http_request(
+                "DELETE", full_url=f"{base_url}/savedSearches/{saved_search_id}", params=params, resp_type="response"
+            )
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=saved_search_id,
+                resource_type="Log Analytics Saved Search",
+                api_function_name="log_analytics_saved_search_delete",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def log_analytics_workspaces_list(self, subscription_id: str, resource_group_name: str):
+        """
+        List Log Analytics workspaces in a resource group.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+
+        Returns:
+            dict: The API response containing the workspaces.
+
+        Raises:
+            ValueError: If the resource group is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        full_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, "")
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=resource_group_name,
+                resource_type="Log Analytics Workspace",
+                api_function_name="log_analytics_workspaces_list",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_table_get(self, subscription_id: str, resource_group_name: str, workspace_name: str, table_name: str):
+        """
+        Get a Log Analytics workspace table (search job).
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            table_name (str): The name of the table.
+
+        Returns:
+            dict: The API response containing the table.
+
+        Raises:
+            ValueError: If the table is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("GET", full_url=f"{base_url}/tables/{table_name}", params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=table_name,
+                resource_type="Log Analytics Search Job",
+                api_function_name="log_analytics_table_get",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_table_run(
+        self, subscription_id: str, resource_group_name: str, workspace_name: str, table_name: str, data: dict
+    ):
+        """
+        Create a Log Analytics search job table. The API returns only a 202 status code.
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            table_name (str): The name of the table to create (must end with the _SRCH suffix).
+            data (dict): The search job request body.
+
+        Raises:
+            ValueError: If the workspace is not found.
+            DemistoException: If the search job already exists or on permission/other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request(
+                "PUT", full_url=f"{base_url}/tables/{table_name}", json_data=data, params=params, resp_type="response"
+            )
+        except Exception as e:
+            if "properties.searchResult is immutable" in str(e):
+                raise DemistoException(f"Search job {table_name} already exists - please choose another name.") from e
+            self.handle_azure_error(
+                e=e,
+                resource_name=table_name,
+                resource_type="Log Analytics Search Job",
+                api_function_name="log_analytics_table_run",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
+
+    def log_analytics_table_delete(self, subscription_id: str, resource_group_name: str, workspace_name: str, table_name: str):
+        """
+        Delete a Log Analytics workspace table (search job).
+
+        Args:
+            subscription_id (str): Azure subscription ID.
+            resource_group_name (str): Resource group name.
+            workspace_name (str): Log Analytics workspace name.
+            table_name (str): The name of the table to delete.
+
+        Raises:
+            ValueError: If the table is not found.
+            DemistoException: If there are permission or other API errors.
+        """
+        base_url = self.log_analytics_workspace_full_url(subscription_id, resource_group_name, workspace_name)
+        params = {"api-version": LOG_ANALYTICS_API_VERSION}
+        try:
+            return self.http_request("DELETE", full_url=f"{base_url}/tables/{table_name}", params=params, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=table_name,
+                resource_type="Log Analytics Search Job",
+                api_function_name="log_analytics_table_delete",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+            return {}
 
     def billing_usage_list(
         self,
@@ -4134,6 +5175,7 @@ class AzureClient:
 
         try:
             if next_page_token:
+                validate_next_link(next_page_token, urlparse(PREFIX_URL_AZURE).hostname or "")
                 new_url = remove_query_param_from_url(next_page_token, "api-version")
                 demisto.debug(f"Azure billing usage request (pagination): {new_url}")
                 return self.http_request("GET", full_url=new_url, params={"api-version": api_version})
@@ -4915,6 +5957,363 @@ class AzureClient:
                 api_function_name="resource_graph_query_resources",
             )
 
+    def _fileshare_arm_url(self, subscription_id: str, resource_group_name: str, account_name: str, share_name: str = "") -> str:
+        """
+        Build the Microsoft.Storage resource provider (ARM control plane) URL for file share operations.
+
+        Args:
+            subscription_id (str): The Azure subscription ID.
+            resource_group_name (str): The resource group name.
+            account_name (str): The storage account name.
+            share_name (str): The share name. If empty, returns the shares collection URL.
+
+        Returns:
+            str: The full ARM URL for the file share resource or collection.
+        """
+        base = (
+            f"{PREFIX_URL_AZURE}{subscription_id}/resourceGroups/{resource_group_name}"
+            f"/providers/Microsoft.Storage/storageAccounts/{account_name}/fileServices/default/shares"
+        )
+        return f"{base}/{share_name}" if share_name else base
+
+    def create_share_request(self, subscription_id: str, resource_group_name: str, account_name: str, share_name: str):
+        """
+        Create a new Azure file share via the Microsoft.Storage resource provider (ARM control plane).
+
+        Args:
+            subscription_id (str): The Azure subscription ID.
+            resource_group_name (str): The resource group name.
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+
+        Returns:
+            dict: API response from Azure.
+        """
+        full_url = self._fileshare_arm_url(subscription_id, resource_group_name, account_name, share_name)
+        params = {"api-version": FILESHARE_ARM_API_VERSION}
+        data: dict = {"properties": {}}
+        try:
+            return self.http_request(method="PUT", full_url=full_url, params=params, json_data=data)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=share_name,
+                resource_type="Storage File Share",
+                api_function_name="create_share_request",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def delete_share_request(self, subscription_id: str, resource_group_name: str, account_name: str, share_name: str):
+        """
+        Delete a file share via the Microsoft.Storage resource provider (ARM control plane).
+
+        Args:
+            subscription_id (str): The Azure subscription ID.
+            resource_group_name (str): The resource group name.
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        full_url = self._fileshare_arm_url(subscription_id, resource_group_name, account_name, share_name)
+        params = {"api-version": FILESHARE_ARM_API_VERSION}
+        try:
+            return self.http_request(method="DELETE", full_url=full_url, params=params, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=share_name,
+                resource_type="Storage File Share",
+                api_function_name="delete_share_request",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def list_shares_request(
+        self,
+        subscription_id: str,
+        resource_group_name: str,
+        account_name: str,
+        limit: str | None = None,
+        next_token: str | None = None,
+    ):
+        """
+        List Azure file shares via the Microsoft.Storage resource provider (ARM control plane).
+
+        Args:
+            subscription_id (str): The Azure subscription ID.
+            resource_group_name (str): The resource group name.
+            account_name (str): Storage account name.
+            limit (str): Maximum number of shares to retrieve per page.
+            next_token (str): The nextLink URI returned by a previous page. When provided, it is requested as-is,
+                since it already carries the api-version, $maxpagesize and $skipToken query parameters.
+
+        Returns:
+            dict: API response from Azure.
+        """
+        if next_token:
+            demisto.debug(f"[Azure] using {next_token=} for retrieving the next page of file shares.")
+            full_url = validate_next_link(next_token, urlparse(PREFIX_URL_AZURE).hostname or "")
+            params: dict = {}
+        else:
+            full_url = self._fileshare_arm_url(subscription_id, resource_group_name, account_name)
+            params = assign_params(**{"api-version": FILESHARE_ARM_API_VERSION, "$maxpagesize": limit})
+        try:
+            return self.http_request(method="GET", full_url=full_url, params=params)
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=account_name,
+                resource_type="Storage File Shares",
+                api_function_name="list_shares_request",
+                subscription_id=subscription_id,
+                resource_group_name=resource_group_name,
+            )
+
+    def list_directories_and_files_request(
+        self,
+        account_name: str,
+        share_name: str,
+        directory_path: str = None,
+        prefix: str = None,
+        limit: str = None,
+        marker: str = None,
+    ):
+        """
+        List files and directories under the specified share or directory.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            directory_path (str): The path to the directory.
+            prefix (str): Filters the results to return only entries whose name begins with the specified prefix.
+            limit (str): Number of directories and files to retrieve.
+            marker (str): Identifies the portion of the list to be returned.
+
+        Returns:
+            str: API response from Azure (XML text).
+        """
+        suffix = f"{share_name}/{directory_path}" if directory_path else f"{share_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        params = assign_params(
+            restype="directory", comp="list", include="Timestamps", prefix=prefix, maxresults=limit, marker=marker
+        )
+        self.storage_container_set_headers(FILESHARE_OAUTH_HEADERS, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="GET", full_url=full_url, params=params, resp_type="text")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=share_name,
+                resource_type="Storage File Share Content",
+                api_function_name="list_directories_and_files_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def create_directory_request(self, account_name: str, share_name: str, directory_name: str, directory_path: str = None):
+        """
+        Create a new directory under the specified share or parent directory.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            directory_name (str): New directory name.
+            directory_path (str): The path to the parent directory.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{directory_name}" if directory_path else f"{share_name}/{directory_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        params = assign_params(restype="directory")
+        headers = {
+            "x-ms-file-permission": "inherit",
+            "x-ms-file-attributes": "None",
+            "x-ms-file-creation-time": "now",
+            "x-ms-file-last-write-time": "now",
+            **FILESHARE_OAUTH_HEADERS,
+        }
+        self.storage_container_set_headers(headers, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="PUT", full_url=full_url, params=params, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=directory_name,
+                resource_type="Storage File Share Directory",
+                api_function_name="create_directory_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def delete_directory_request(self, account_name: str, share_name: str, directory_name: str, directory_path: str = None):
+        """
+        Delete the specified empty directory.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            directory_name (str): Directory name.
+            directory_path (str): The path to the parent directory.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{directory_name}" if directory_path else f"{share_name}/{directory_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        params = assign_params(restype="directory")
+        self.storage_container_set_headers(FILESHARE_OAUTH_HEADERS, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="DELETE", full_url=full_url, params=params, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=directory_name,
+                resource_type="Storage File Share Directory",
+                api_function_name="delete_directory_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def create_file_request(
+        self, account_name: str, share_name: str, file_name: str, content_length: int, directory_path: str = None
+    ):
+        """
+        Create a new empty file in a Share. Only initializes the file - content is added via add_file_content_request.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            file_name (str): File name.
+            content_length (int): The size in bytes of the file to create.
+            directory_path (str): The path to the directory where the file should be created.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{file_name}" if directory_path else f"{share_name}/{file_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        headers = {
+            "x-ms-type": "file",
+            "x-ms-file-permission": "inherit",
+            "x-ms-file-attributes": "None",
+            "x-ms-file-creation-time": "now",
+            "x-ms-file-last-write-time": "now",
+            "x-ms-content-length": str(content_length),
+            **FILESHARE_OAUTH_HEADERS,
+        }
+        self.storage_container_set_headers(headers, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="PUT", full_url=full_url, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=file_name,
+                resource_type="Storage File Share File",
+                api_function_name="create_file_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def add_file_content_request(
+        self, account_name: str, share_name: str, file_name: str, file_data, content_length: int, directory_path: str = None
+    ):
+        """
+        Write a range of bytes to a file (Put Range operation).
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            file_name (str): File name.
+            file_data: Open binary file object positioned at the start.
+            content_length (int): The size in bytes of the content.
+            directory_path (str): The path to the directory where the file resides.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{file_name}" if directory_path else f"{share_name}/{file_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        max_range = int(content_length) - 1
+        headers = {
+            "x-ms-write": "update",
+            "x-ms-range": f"bytes=0-{max_range}",
+            "Content-Length": str(content_length),
+            **FILESHARE_OAUTH_HEADERS,
+        }
+        params = {"comp": "range"}
+        self.storage_container_set_headers(headers, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="PUT", full_url=full_url, params=params, data=file_data, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=file_name,
+                resource_type="Storage File Share File",
+                api_function_name="add_file_content_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def get_file_request(self, account_name: str, share_name: str, file_name: str, directory_path: str = None):
+        """
+        Get a file from a Share.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            file_name (str): File name.
+            directory_path (str): The path to the file's directory.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{file_name}" if directory_path else f"{share_name}/{file_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        self.storage_container_set_headers(FILESHARE_OAUTH_HEADERS, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="GET", full_url=full_url, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=file_name,
+                resource_type="Storage File Share File",
+                api_function_name="get_file_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
+    def delete_file_request(self, account_name: str, share_name: str, file_name: str, directory_path: str = None):
+        """
+        Delete a file from a Share.
+
+        Args:
+            account_name (str): Storage account name.
+            share_name (str): Share name.
+            file_name (str): File name.
+            directory_path (str): The path to the file's directory.
+
+        Returns:
+            Response: API response from Azure.
+        """
+        suffix = f"{share_name}/{directory_path}/{file_name}" if directory_path else f"{share_name}/{file_name}"
+        full_url = f"https://{account_name}.{FILE_SERVICE_PREFIX}/{suffix}"
+        self.storage_container_set_headers(FILESHARE_OAUTH_HEADERS, FILESHARE_STORAGE_API_VERSION)
+        try:
+            return self.http_request(method="DELETE", full_url=full_url, resp_type="response")
+        except Exception as e:
+            self.handle_azure_error(
+                e=e,
+                resource_name=file_name,
+                resource_type="Storage File Share File",
+                api_function_name="delete_file_request",
+                subscription_id="",
+                resource_group_name="",
+            )
+
 
 """ HELPER FUNCTIONS """
 
@@ -4988,6 +6387,18 @@ def format_rule(rule_json: dict | list, security_rule_name: str):
     return CommandResults(outputs_prefix="Azure.NSGRule", outputs_key_field="id", outputs=rule_json, readable_output=hr)
 
 
+def set_etag_fields(resource: dict[str, Any]) -> None:
+    """
+    Keeps the original ETag of a resource under the "originalETag" key, and cleans up the "etag" key
+    by removing the weak validator prefix ("W/") and the surrounding quotes (kept for backward compatibility).
+    Args:
+        resource: The resource returned from the Azure API. Updated in place.
+    """
+    original_etag = resource.get("etag") or ""
+    resource["originalETag"] = original_etag
+    resource["etag"] = original_etag[3:-1]
+
+
 def extract_azure_resource_info(resource_id: str) -> tuple[str | None, str | None, str | None]:
     """Extract subscription ID, resource group, and account name from Azure resource ID.
 
@@ -5027,6 +6438,24 @@ def validate_limit(limit: int | None, min_limit: int = 1, max_limit: int = BLOB_
         raise DemistoException(
             f"The acceptable values of the argument limit are {min_limit} to {max_limit}, inclusive. "
             f"Currently the value is {limit}."
+        )
+
+
+def validate_dns_name(value: str, arg_name: str) -> None:
+    """
+    Validates that a DNS zone or record set name is safe to place in a URL path segment.
+
+    Args:
+        value (str): The name to validate.
+        arg_name (str): The argument name, used in the error message.
+
+    Raises:
+        DemistoException: If the name contains a character sequence that could alter the request path.
+    """
+    if any(forbidden in value for forbidden in DNS_NAME_FORBIDDEN_SUBSTRINGS):
+        raise DemistoException(
+            f"The argument {arg_name} must not contain any of {', '.join(DNS_NAME_FORBIDDEN_SUBSTRINGS)}. "
+            f"Currently the value is {value}."
         )
 
 
@@ -5807,6 +7236,154 @@ def poll_firewall_policy_collection_provisioning(
         resource_name=collection_name,
         args=args,
     )
+
+
+def log_analytics_tags_arg_to_request_format(tags: str | None) -> list[dict[str, str]] | None:
+    """Convert a 'name=value;name=value' tags argument into the API request format.
+
+    Args:
+        tags (str | None): The tags argument as a string in the format 'name=value;name=value'.
+            Multiple tags are separated by semicolons, and each tag's name and value are separated
+            by an equals sign. Can be None or empty.
+
+    Returns:
+        list[dict[str, str]] | None: A list of dictionaries, each with 'name' and 'value' keys
+            representing a single tag, or None if the input is empty or None.
+
+    Raises:
+        DemistoException: If any tag is not in the expected 'name=value' format.
+    """
+    bad_arg_msg = "The `tags` argument is malformed. Value should be in the following format: `name=value;name=value`"
+    if not tags:
+        return None
+    parsed_tags = [tag.split("=") for tag in tags.split(";")]
+    for tag in parsed_tags:
+        if len(tag) != 2:
+            raise DemistoException(bad_arg_msg)
+    return [{"name": tag[0], "value": tag[1]} for tag in parsed_tags]
+
+
+def fileshare_validate_characters(string: str, invalid_characters: str) -> bool:
+    """
+    Validate that a string does not contain any invalid characters.
+
+    Args:
+        string (str): String to validate.
+        invalid_characters (str): Characters that are not allowed.
+
+    Returns:
+        bool: True if the string is valid, otherwise False.
+    """
+    return all(character not in string for character in invalid_characters)
+
+
+def fileshare_handle_content_properties_information(element: object) -> dict:
+    """
+    Handle API response 'Properties' information for a file/directory element.
+
+    Args:
+        element (object): An XML element hierarchy data.
+
+    Returns:
+        dict: Transformed dictionary of the element's name and properties.
+    """
+    data = {"Name": element.findtext("Name")}  # type: ignore
+    properties: dict = {}
+    for element_property in element.findall("Properties"):  # type: ignore
+        for attribute in element_property:
+            properties[attribute.tag] = attribute.text
+    data["Properties"] = properties  # type: ignore
+    return data
+
+
+def fileshare_handle_directory_content_response(response: str) -> dict:
+    """
+    Convert an XML schema directory content response to a dictionary data structure.
+
+    Args:
+        response (str): XML schema string response.
+
+    Returns:
+        dict: Raw response with Directory, File, DirectoryId and NextToken keys.
+    """
+    root = defused_ET.fromstring(response)
+
+    # Azure returns an empty <NextMarker /> on the last page; normalize it to None so a stale token is overwritten.
+    raw_response: dict = {
+        "Directory": [],
+        "File": [],
+        "DirectoryId": root.findtext("DirectoryId"),
+        "NextToken": root.findtext("NextMarker") or None,
+    }
+
+    for path in ("Directory", "File"):
+        for element in root.iter(path):
+            data = fileshare_handle_content_properties_information(element)
+            data["FileId"] = element.findtext("FileId")
+            raw_response[path].append(data)
+
+    return raw_response
+
+
+def fileshare_create_directory_content_output(share_name: str, raw_response: dict, directory_path: str = "") -> dict:
+    """
+    Create an XSOAR context output for the list directory content command.
+
+    Args:
+        share_name (str): Share name.
+        raw_response (dict): Request raw response.
+        directory_path (str): Source directory path.
+
+    Returns:
+        dict: XSOAR command context output.
+    """
+    outputs: dict = {
+        "name": share_name,
+        # The token is a pagination value for the whole listing, so it is exposed next to the content rather than inside it.
+        "ContentNextToken": raw_response.pop("NextToken", None),
+        "Content": {"Path": directory_path, "DirectoryId": raw_response["DirectoryId"]},
+    }
+
+    time_headers = ["CreationTime", "LastAccessTime", "LastWriteTime", "ChangeTime"]
+
+    for path in ("Directory", "File"):
+        for element in raw_response.get(path, []):
+            for header in time_headers:
+                str_time = element["Properties"].get(header)
+                if str_time:
+                    str_time = str_time[:-2] + "Z"
+                    element["Properties"][header] = FormatIso8601(datetime.strptime(str_time, FILESHARE_GENERAL_DATE_FORMAT))
+            last_modified = element["Properties"].get("Last-Modified")
+            if last_modified:
+                element["Properties"]["Last-Modified"] = FormatIso8601(datetime.strptime(last_modified, STORAGE_DATE_FORMAT))
+            element["Property"] = element.pop("Properties")
+
+    outputs["Content"].update(raw_response)
+
+    return outputs
+
+
+def fileshare_create_content_readable_output(outputs: dict, prefix: str = "") -> str:
+    """
+    Create the readable output for the list directory content command.
+
+    Args:
+        outputs (dict): Command outputs.
+        prefix (str): Readable output prefix.
+
+    Returns:
+        str: Command readable output.
+    """
+    directories_outputs = tableToMarkdown(
+        "Directories:", outputs["Content"]["Directory"], headers=["Name", "FileId"], headerTransform=pascalToSpace
+    )
+    files_outputs = tableToMarkdown(
+        "Files:", outputs["Content"]["File"], headers=["Name", "FileId"], headerTransform=pascalToSpace
+    )
+    readable_output = prefix + "\n" + directories_outputs + "\n" + files_outputs
+    if outputs.get("ContentNextToken"):
+        readable_output += "\nMore pages are available - re-run the command with the next_token argument to continue."
+    return readable_output
 
 
 """ COMMAND FUNCTIONS """
@@ -7382,6 +8959,32 @@ def mysql_flexible_server_param_set_command(client: AzureClient, params: dict, a
     return CommandResults(readable_output=f"Updated the configuration {configuration_name} of the server {server_name}.")
 
 
+def postgres_flexible_server_configuration_update_command(client: AzureClient, params: dict, args: dict):
+    """
+    Updates a configuration of a PostgreSQL Flexible Server.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server name, configuration name, source, and value.
+
+    Returns:
+        CommandResults: A success message confirming the configuration was updated.
+    """
+    server_name = args.get("server_name", "")
+    configuration_name = args.get("configuration_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    source = args.get("source", "")
+    value = args.get("value", "")
+    client.postgres_flexible_server_configuration_update(
+        server_name, configuration_name, subscription_id, resource_group_name, source, value
+    )
+    return CommandResults(
+        readable_output=f"Updated the configuration {configuration_name} of the PostgreSQL Flexible Server {server_name}."
+    )
+
+
 def monitor_log_profile_update_command(client: AzureClient, params: dict, args: dict):
     """
         Updates a monitor log profile.
@@ -7879,8 +9482,7 @@ def nsg_security_group_create_command(client: AzureClient, params: dict[str, Any
     )
     demisto.debug(f"Created network security group {response=}")
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
-    response["etag"] = response.get("etag", "")[3:-1]
+    set_etag_fields(response)
 
     hr = tableToMarkdown(
         name=f"The network security group {security_group_name} was created successfully",
@@ -7915,11 +9517,10 @@ def nsg_security_groups_list_command(client: AzureClient, params: dict[str, Any]
     response = client.list_network_security_groups(subscription_id=subscription_id, resource_group_name=resource_group_name)
     network_groups = response.get("value", [])
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
     for group in network_groups:
-        group["etag"] = group.get("etag", "")[3:-1]
+        set_etag_fields(group)
         for rule in group.get("defaultSecurityRules", []):
-            rule["etag"] = rule.get("etag", "")[3:-1]
+            set_etag_fields(rule)
 
     hr = tableToMarkdown(
         name="Network Security Groups",
@@ -7965,8 +9566,7 @@ def nsg_security_rule_get_command(client: AzureClient, params: dict[str, Any], a
         resource_group_name=resource_group_name,
     )
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
-    rule["etag"] = rule.get("etag", "")[3:-1]
+    set_etag_fields(rule)
 
     hr = tableToMarkdown(
         name=f"Rule {security_rule_name}",
@@ -8101,8 +9701,7 @@ def nsg_security_rule_create_command(client: AzureClient, params: dict[str, Any]
         resource_group_name=resource_group_name,
     )
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
-    rule["etag"] = rule.get("etag", "")[3:-1]
+    set_etag_fields(rule)
 
     hr = tableToMarkdown(
         name=f"The security rule {security_rule_name} was created successfully",
@@ -8500,6 +10099,142 @@ def ip_group_delete_command(client: AzureClient, params: dict[str, Any], args: d
         )
     else:
         message = f"IP group {ip_group_name} was successfully deleted."
+
+    return CommandResults(readable_output=message)
+
+
+def dns_zones_list_command(client: AzureClient, params: dict[str, Any], args: dict[str, Any]) -> CommandResults:
+    """
+    Lists the DNS zones in all resource groups in a subscription.
+    Args:
+        client: The AzureClient
+        params: configuration parameters
+        args: args dictionary.
+    Returns:
+        CommandResults: The list of DNS zones.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    limit = arg_to_number(args.get("limit"))
+    validate_limit(limit, max_limit=DNS_ZONES_MAX_PAGE_SIZE)
+    next_token = args.get("next_token", "")
+
+    response = client.dns_zones_list(subscription_id=subscription_id, limit=limit, next_token=next_token)
+    zones = response.get("value", [])
+    next_link = response.get("nextLink")
+    demisto.debug(f"[Azure] listed DNS zones {len(zones)=} {bool(next_link)=}")
+
+    if not zones:
+        return CommandResults(
+            readable_output=f"No DNS zones were found in subscription '{subscription_id}'.",
+            outputs={"Azure.DNS(true)": {"ZonesNextToken": None}},
+        )
+
+    outputs = {
+        "Azure.DNS.Zones(val.id && val.id == obj.id)": zones,
+        "Azure.DNS(true)": {"ZonesNextToken": next_link},
+    }
+
+    hr = tableToMarkdown(
+        name="DNS Zones List",
+        t=zones,
+        removeNull=True,
+        headers=["name", "id", "location"],
+        headerTransform=pascalToSpace,
+    )
+
+    return CommandResults(
+        outputs=outputs,
+        readable_output=hr,
+        raw_response=response,
+    )
+
+
+def dns_cname_record_set_get_command(client: AzureClient, params: dict[str, Any], args: dict[str, Any]) -> CommandResults:
+    """
+    Retrieves a DNS record set of type CNAME.
+    Args:
+        client: The AzureClient
+        params: configuration parameters
+        args: args dictionary.
+    Returns:
+        CommandResults: The requested DNS record set.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    zone_name = args.get("zone_name", "")
+    relative_record_set_name = args.get("relative_record_set_name", "")
+    validate_dns_name(zone_name, "zone_name")
+    validate_dns_name(relative_record_set_name, "relative_record_set_name")
+
+    response = client.dns_cname_record_set_get(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        zone_name=zone_name,
+        relative_record_set_name=relative_record_set_name,
+    )
+    demisto.debug(f"[Azure] retrieved DNS record set {response.get('name')=} {response.get('id')=}")
+
+    properties = response.get("properties", {})
+    readable_record_set = {
+        "name": response.get("name"),
+        "type": response.get("type"),
+        "fqdn": properties.get("fqdn"),
+        "TTL": properties.get("TTL"),
+        "cname": (properties.get("CNAMERecord") or {}).get("cname"),
+        "provisioningState": properties.get("provisioningState"),
+        "targetResource": (properties.get("targetResource") or {}).get("id"),
+    }
+    hr = tableToMarkdown(
+        name=f"DNS Record Set {relative_record_set_name}",
+        t=readable_record_set,
+        removeNull=True,
+        headers=["name", "type", "fqdn", "TTL", "cname", "provisioningState", "targetResource"],
+        headerTransform=pascalToSpace,
+    )
+
+    return CommandResults(
+        outputs_prefix="Azure.DNS.RecordSets",
+        outputs_key_field="id",
+        outputs=response,
+        readable_output=hr,
+        raw_response=response,
+    )
+
+
+def dns_cname_record_set_delete_command(client: AzureClient, params: dict[str, Any], args: dict[str, Any]) -> CommandResults:
+    """
+    Deletes a DNS record set of type CNAME from a DNS zone.
+    Args:
+        client: The AzureClient
+        params: configuration parameters
+        args: args dictionary.
+    Returns:
+        CommandResults: Message that the DNS record set was deleted.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    zone_name = args.get("zone_name", "")
+    relative_record_set_name = args.get("relative_record_set_name", "")
+    validate_dns_name(zone_name, "zone_name")
+    validate_dns_name(relative_record_set_name, "relative_record_set_name")
+
+    response = client.dns_cname_record_set_delete(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        zone_name=zone_name,
+        relative_record_set_name=relative_record_set_name,
+        etag=args.get("etag"),
+    )
+    if response.status_code == 204:
+        message = (
+            f"DNS record set {relative_record_set_name} of type {DNS_CNAME_RECORD_TYPE} in zone {zone_name} with resource "
+            f"group {resource_group_name} and subscription ID {subscription_id} was not found."
+        )
+    else:
+        message = (
+            f"DNS record set {relative_record_set_name} of type {DNS_CNAME_RECORD_TYPE} in zone {zone_name} "
+            "was successfully deleted."
+        )
 
     return CommandResults(readable_output=message)
 
@@ -9459,9 +11194,8 @@ def nsg_network_interfaces_list_command(client: AzureClient, params: dict[str, A
     if not all_results:
         data_from_response = data_from_response[:limit]
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
     for data in data_from_response:
-        data["etag"] = data.get("etag", "")[3:-1]
+        set_etag_fields(data)
 
     readable_output = tableToMarkdown(
         name="Network Interfaces List",
@@ -9505,9 +11239,8 @@ def nsg_public_ip_addresses_list_command(client: AzureClient, params: dict[str, 
     if not all_results:
         data_from_response = data_from_response[:limit]
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
     for output in data_from_response:
-        output["etag"] = output.get("etag", "")[3:-1]
+        set_etag_fields(output)
 
     readable_output = tableToMarkdown(
         name="Public IP Addresses List",
@@ -9554,9 +11287,8 @@ def virtual_networks_list_command(client: AzureClient, params: dict[str, Any], a
     if not data_from_response:
         return CommandResults(readable_output=f"No virtual networks were found in resource group '{resource_group_name}'.")
 
-    # cleans up the tag, remove the "W/\" prefix and the "\" suffix.
     for data in data_from_response:
-        data["etag"] = data.get("etag", "")[3:-1]
+        set_etag_fields(data)
 
     # The token is always written, as null on the last page, so a stale token is cleared from the context.
     outputs = {
@@ -10164,9 +11896,9 @@ def get_network_interface_command(client: AzureClient, params: dict[str, Any], a
         name=title, t=human_readable_network_config, headers=table_headers, removeNull=True, headerTransform=pascalToSpace
     )
 
-    response["etag"] = response.get("etag", "")[3:-1]
+    set_etag_fields(response)
     for ip_configuration in response.get("properties", {}).get("ipConfigurations", []):
-        ip_configuration["etag"] = ip_configuration.get("etag", "")[3:-1]
+        set_etag_fields(ip_configuration)
 
     command = demisto.command()
     outputs_prefix = COMMANDS_TO_OUTPUTS_PREFIX.get(command, "Azure.VirtualNetworks.NetworkInterfaces")
@@ -10239,10 +11971,9 @@ def network_interface_update_command(client: AzureClient, params: dict[str, Any]
         network_interface_data=nic,
     )
 
-    # Clean up etag format
-    response["etag"] = response.get("etag", "")[3:-1]
+    set_etag_fields(response)
     for ip_configuration in response.get("properties", {}).get("ipConfigurations", []):
-        ip_configuration["etag"] = ip_configuration.get("etag", "")[3:-1]
+        set_etag_fields(ip_configuration)
 
     updated_properties = response.get("properties", {})
 
@@ -10333,7 +12064,7 @@ def get_public_ip_details_command(client: AzureClient, params: dict[str, Any], a
         address_id = response.get("id")
         resource_group_name = address_id.split("resourceGroups/")[1].split("/providers")[0]
 
-    response["etag"] = response.get("etag", "")[3:-1]
+    set_etag_fields(response)
     properties = response.get("properties")
 
     human_readable_ip_config = {
@@ -10523,6 +12254,434 @@ def azure_billing_forecast_list_command(client: AzureClient, params: dict, args:
     return CommandResults(
         readable_output=readable,
         outputs=context,
+        raw_response=response,
+    )
+
+
+def sql_servers_list_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Lists all SQL servers, optionally filtered by resource group.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including optional resource_group_name and next_link.
+
+    Returns:
+        CommandResults: The list of SQL servers formatted for display.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = args.get("resource_group_name") or params.get("resource_group_name")
+    next_token = args.get("next_token")
+
+    response = client.sql_servers_list(
+        subscription_id=subscription_id, resource_group_name=resource_group_name, next_link=next_token
+    )
+
+    servers = response.get("value", [])
+
+    name = f"SQL Servers in resource group: {resource_group_name}" if resource_group_name else "SQL Servers List"
+    if not servers:
+        return CommandResults(readable_output="No SQL servers found.")
+
+    outputs = remove_empty_elements(
+        {
+            "Azure.SqlDB.Servers(val.id && val.id == obj.id)": servers,
+            "Azure.SqlDB(true)": {"ServersNextToken": response.get("nextLink")},
+        }
+    )
+    readable_output = tableToMarkdown(name, servers, headerTransform=pascalToSpace, removeNull=True)
+    return CommandResults(
+        readable_output=readable_output,
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def sql_db_list_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Lists all databases for a SQL server.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name.
+
+    Returns:
+        CommandResults: The list of SQL databases formatted for display.
+    """
+    server_name = args.get("server_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    next_token = args.get("next_token")
+
+    response = client.sql_db_list(
+        server_name=server_name, subscription_id=subscription_id, resource_group_name=resource_group_name, next_link=next_token
+    )
+
+    databases = response.get("value", [])
+
+    if not databases:
+        return CommandResults(readable_output=f"No databases found for server {server_name}.")
+
+    outputs = remove_empty_elements(
+        {
+            "Azure.SqlDB.Databases(val.id && val.id == obj.id)": databases,
+            "Azure.SqlDB(true)": {"DatabasesNextToken": response.get("nextLink")},
+        }
+    )
+    readable_output = tableToMarkdown(
+        f"Databases for server {server_name}",
+        databases,
+        headers=["name", "location", "kind", "type"],
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def sql_db_server_auditing_settings_list_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Lists the auditing settings for a SQL database.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name and db_name.
+
+    Returns:
+        CommandResults: The list of database audit settings formatted for display.
+    """
+    server_name = args.get("server_name", "")
+    db_name = args.get("db_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    next_token = args.get("next_token")
+
+    response = client.sql_db_server_auditing_settings_list(
+        server_name=server_name,
+        db_name=db_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        next_link=next_token,
+    )
+
+    policies = response.get("value", [])
+
+    if not policies:
+        return CommandResults(readable_output=f"No audit policies found for database {db_name}.")
+
+    outputs = remove_empty_elements(
+        {
+            "Azure.SqlDB.ServerAuditingSettings(val.id && val.id == obj.id)": policies,
+            "Azure.SqlDB(true)": {"ServerAuditingSettingsNextToken": response.get("nextLink")},
+        }
+    )
+    readable_output = tableToMarkdown(
+        f"Database Audit Settings for {server_name}/{db_name}",
+        policies,
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def sql_db_audit_policy_create_update_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Creates or updates the auditing policy for a SQL database.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name, db_name, state, and optional audit settings.
+
+    Returns:
+        CommandResults: The updated audit policy formatted for display.
+    """
+    server_name = args.get("server_name", "")
+    db_name = args.get("db_name", "")
+    state = args.get("state", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    response = client.sql_db_audit_policy_create_update(
+        server_name=server_name,
+        db_name=db_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        state=state,
+        audit_actions_groups=argToList(args.get("audit_actions_groups")),
+        is_azure_monitor_target_enabled=arg_to_bool_or_none(args.get("is_azure_monitor_target_enabled")),
+        is_storage_secondary_key_in_use=arg_to_bool_or_none(args.get("is_storage_secondary_key_in_use")),
+        queue_delay_ms=args.get("queue_delay_ms"),
+        retention_days=arg_to_number(args.get("retention_days")),
+        storage_account_access_key=args.get("storage_account_access_key"),
+        storage_account_subscription_id=args.get("storage_account_subscription_id"),
+        storage_endpoint=args.get("storage_endpoint"),
+        is_managed_identity_in_use=arg_to_bool_or_none(args.get("is_managed_identity_in_use")),
+    )
+
+    readable_output = tableToMarkdown(
+        f"Create Or Update Database Auditing Settings for {server_name}/{db_name}",
+        response,
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.SqlDB.ServerAuditingSettings",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def sql_db_threat_policy_create_update_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Creates or updates the threat detection policy for a SQL database.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name, db_name, state, and optional threat settings.
+
+    Returns:
+        CommandResults: The updated threat detection policy formatted for display.
+    """
+    server_name = args.get("server_name", "")
+    db_name = args.get("db_name", "")
+    state = args.get("state", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    disabled_alerts_raw = argToList(args.get("disabled_alerts"))
+    disabled_alerts = [""] if "None" in disabled_alerts_raw else disabled_alerts_raw
+
+    properties = assign_params(
+        state=state,
+        retentionDays=arg_to_number(args.get("retention_days")),
+        storageAccountAccessKey=args.get("storage_account_access_key"),
+        storageEndpoint=args.get("storage_endpoint"),
+        disabledAlerts=disabled_alerts or None,
+        emailAccountAdmins=arg_to_bool_or_none(args.get("email_account_admins")),
+        emailAddresses=argToList(args.get("email_addresses")) or None,
+    )
+    current = {"properties": properties} if properties else {}
+
+    response = client.sql_db_threat_policy_update(
+        server_name=server_name,
+        db_name=db_name,
+        subscription_id=subscription_id,
+        current=current,
+        resource_group_name=resource_group_name,
+    )
+
+    readable_output = tableToMarkdown(
+        f"Create Or Update Database Threat Detection Policies for {server_name}/{db_name}",
+        response,
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.SqlDB.SecurityAlertPolicies",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def sql_firewall_rules_list_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Lists firewall rules for a SQL server, or retrieves a specific rule.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name and optional firewall_rule_name.
+
+    Returns:
+        CommandResults: The list of firewall rules formatted for display.
+    """
+    server_name = args.get("server_name", "")
+    firewall_rule_name = args.get("firewall_rule_name")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    next_token = args.get("next_token")
+
+    response = client.sql_firewall_rules_list(
+        server_name=server_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        firewall_rule_name=firewall_rule_name,
+        next_link=next_token,
+    )
+
+    if firewall_rule_name:
+        readable_output = tableToMarkdown(
+            "Firewall Rules",
+            [response],
+            headers=["id", "name", "type"],
+            headerTransform=pascalToSpace,
+            removeNull=True,
+        )
+        return CommandResults(
+            readable_output=readable_output,
+            outputs_prefix="Azure.SqlDB.FirewallRules",
+            outputs_key_field="id",
+            outputs=response,
+            raw_response=response,
+        )
+
+    rules = response.get("value", [])
+    if not rules:
+        return CommandResults(readable_output="No firewall rules were found.")
+
+    outputs = remove_empty_elements(
+        {
+            "Azure.SqlDB.FirewallRules(val.id && val.id == obj.id)": rules,
+            "Azure.SqlDB(true)": {"FirewallRulesNextToken": response.get("nextLink")},
+        }
+    )
+    readable_output = tableToMarkdown(
+        "Firewall Rules",
+        rules,
+        headers=["id", "name", "type"],
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def sql_firewall_rule_create_update_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Creates or updates a firewall rule for a SQL server.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name, firewall_rule_name, start_ip_address, end_ip_address.
+
+    Returns:
+        CommandResults: A success message with the updated firewall rule.
+    """
+    server_name = args.get("server_name", "")
+    firewall_rule_name = args.get("firewall_rule_name", "")
+    start_ip_address = args.get("start_ip_address", "")
+    end_ip_address = args.get("end_ip_address", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    response = client.sql_firewall_rule_create_update(
+        server_name=server_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        firewall_rule_name=firewall_rule_name,
+        start_ip_address=start_ip_address,
+        end_ip_address=end_ip_address,
+    )
+    return CommandResults(
+        readable_output=f"Successfully updated the firewall rule {firewall_rule_name}.",
+        outputs_prefix="Azure.SqlDB.FirewallRules",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def sql_firewall_rule_delete_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Deletes a firewall rule from a SQL server.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name and firewall_rule_name.
+
+    Returns:
+        CommandResults: A success message confirming deletion.
+    """
+    server_name = args.get("server_name", "")
+    firewall_rule_name = args.get("firewall_rule_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    client.sql_firewall_rule_delete(
+        server_name=server_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        firewall_rule_name=firewall_rule_name,
+    )
+    return CommandResults(readable_output=f"The firewall rule {firewall_rule_name} has been successfully deleted.")
+
+
+def sql_firewall_rule_replace_command(client: AzureClient, params: dict, args: Dict[str, Any]) -> CommandResults:
+    """
+    Replaces all firewall rules on a SQL server.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including server_name and either entry_id or rule IP arguments.
+
+    Returns:
+        CommandResults: A success message with the updated firewall rules.
+    """
+    server_name = args.get("server_name", "")
+    entry_id = args.get("entry_id")
+    firewall_rule_name = args.get("firewall_rule_name")
+    start_ip_address = args.get("start_ip_address")
+    end_ip_address = args.get("end_ip_address")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    request_body = None
+    if entry_id:
+        if firewall_rule_name or start_ip_address or end_ip_address:
+            raise DemistoException(
+                "When 'entry_id' is provided, the 'firewall_rule_name', 'start_ip_address', and "
+                "'end_ip_address' arguments must not be set, as the request body is taken entirely from the file."
+            )
+        file_path = demisto.getFilePath(entry_id).get("path")
+        if not file_path:
+            raise DemistoException(f"Could not find a file for entry_id '{entry_id}'. Verify the entry ID is correct.")
+        with open(file_path) as f:
+            try:
+                request_body = json.loads(f.read())
+            except json.JSONDecodeError as e:
+                raise DemistoException(f"Failed to parse the JSON file in entry_id '{entry_id}': {e}")
+    else:
+        if not (firewall_rule_name and start_ip_address and end_ip_address):
+            raise DemistoException(
+                "Either 'entry_id' must be provided, or all of 'firewall_rule_name', 'start_ip_address', "
+                "and 'end_ip_address' must be provided."
+            )
+
+    response = client.sql_firewall_rule_replace(
+        server_name=server_name,
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        firewall_rule_name=firewall_rule_name,
+        start_ip_address=start_ip_address,
+        end_ip_address=end_ip_address,
+        request_body=request_body,
+    )
+    return CommandResults(
+        readable_output="Successfully updated the firewall rules.",
+        outputs_prefix="Azure.SqlDB.FirewallRules",
+        outputs_key_field="id",
+        outputs=response,
         raw_response=response,
     )
 
@@ -10931,7 +13090,7 @@ def firewall_service_tag_list_command(client: AzureClient, params: dict[str, Any
     )
 
 
-def resource_graph_list_operations_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+def resource_graph_operations_list_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
     """
     Lists all available Azure Resource Graph operations and their descriptions.
 
@@ -11782,6 +13941,626 @@ def firewall_policy_detach_command(client: AzureClient, params: dict[str, Any], 
     )
 
 
+def log_analytics_saved_searches_list_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    List the saved searches of a Log Analytics workspace.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: The list of saved searches.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+
+    response = client.log_analytics_saved_searches_list(
+        subscription_id=subscription_id, resource_group_name=resource_group_name, workspace_name=workspace_name
+    )
+    output = response.get("value", [])
+
+    readable_output = tableToMarkdown(
+        "Saved Searches", output, headers=LOG_ANALYTICS_SAVED_SEARCH_HEADERS, headerTransform=pascalToSpace, removeNull=True
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.LogAnalytics.SavedSearches",
+        outputs_key_field="id",
+        outputs=output,
+        raw_response=response,
+    )
+
+
+def log_analytics_saved_search_get_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Get a specified saved search from a Log Analytics workspace.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including saved_search_id.
+
+    Returns:
+        CommandResults: The requested saved search.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    saved_search_id = args.get("saved_search_id", "")
+
+    response = client.log_analytics_saved_search_get(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        saved_search_id=saved_search_id,
+    )
+    readable_output = tableToMarkdown(
+        f"Saved search `{saved_search_id}` properties",
+        response,
+        headers=LOG_ANALYTICS_SAVED_SEARCH_HEADERS,
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.LogAnalytics.SavedSearches",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def log_analytics_saved_search_create_update_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Create or update a saved search in a Log Analytics workspace.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including saved_search_id, category, display_name, and query.
+
+    Returns:
+        CommandResults: The created or updated saved search.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    saved_search_id = args.get("saved_search_id", "")
+    display_name = args.get("display_name", "")
+    category = args.get("category", "")
+    query = args.get("query", "")
+    etag = args.get("etag")
+
+    if not etag and not (category and query and display_name):
+        raise DemistoException("You must specify category, display_name and query arguments for creating a new saved search.")
+
+    data: dict = {
+        "properties": remove_empty_elements(
+            {
+                "category": category,
+                "displayName": display_name,
+                "functionAlias": args.get("function_alias"),
+                "functionParameters": args.get("function_parameters"),
+                "query": query,
+                "tags": log_analytics_tags_arg_to_request_format(args.get("tags")),
+            }
+        )
+    }
+    if etag:
+        data["etag"] = etag
+
+    response = client.log_analytics_saved_search_create_update(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        saved_search_id=saved_search_id,
+        data=data,
+    )
+    readable_output = tableToMarkdown(
+        f"Saved search `{saved_search_id}` properties",
+        response,
+        headers=LOG_ANALYTICS_SAVED_SEARCH_HEADERS,
+        headerTransform=pascalToSpace,
+        removeNull=True,
+    )
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.LogAnalytics.SavedSearches",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def log_analytics_saved_search_delete_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Delete a specified saved search from a Log Analytics workspace.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including saved_search_id.
+
+    Returns:
+        CommandResults: A success message.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    saved_search_id = args.get("saved_search_id", "")
+
+    client.log_analytics_saved_search_delete(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        saved_search_id=saved_search_id,
+    )
+    return CommandResults(readable_output=f"Successfully deleted the saved search {saved_search_id}.")
+
+
+def log_analytics_workspaces_list_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    List Log Analytics workspaces in a resource group.
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including optional subscription_id and resource_group_name.
+
+    Returns:
+        CommandResults: The list of workspaces.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    response = client.log_analytics_workspaces_list(subscription_id=subscription_id, resource_group_name=resource_group_name)
+    value = response.get("value", [])
+
+    workspaces = [
+        {
+            "Name": workspace.get("name"),
+            "Location": workspace.get("location"),
+            "Tags": workspace.get("tags"),
+            "ProvisioningState": workspace.get("properties", {}).get("provisioningState"),
+        }
+        for workspace in value
+    ]
+    readable_output = tableToMarkdown("Workspaces List", workspaces, removeNull=True, headerTransform=pascalToSpace)
+
+    return CommandResults(
+        outputs_prefix="Azure.LogAnalytics.Workspaces",
+        outputs_key_field="id",
+        outputs=value,
+        raw_response=value,
+        readable_output=readable_output,
+    )
+
+
+def log_analytics_table_get_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Get a Log Analytics workspace table (search job).
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including table_name.
+
+    Returns:
+        CommandResults: The search job table.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    table_name = args.get("table_name", "")
+
+    response = client.log_analytics_table_get(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        table_name=table_name,
+    )
+    properties: dict = response.get("properties", {})
+    schema: dict = properties.get("schema", {})
+    # The response sometimes returns searchResults in schema and sometimes in properties.
+    # https://github.com/MicrosoftDocs/azure-docs/issues/116671
+    search_results: dict = schema.get("searchResults", {}) or properties.get("searchResults", {})
+
+    readable = {
+        "Name": schema.get("name"),
+        "Create Date": properties.get("createDate"),
+        "Plan": properties.get("plan"),
+        "Query": search_results.get("query"),
+        "Description": search_results.get("description"),
+        "startSearchTime": search_results.get("startSearchTime"),
+        "endSearchTime": search_results.get("endSearchTime"),
+        "provisioningState": properties.get("provisioningState"),
+    }
+    return CommandResults(
+        readable_output=tableToMarkdown("Search Job", readable, removeNull=True, headerTransform=pascalToSpace),
+        outputs=response,
+        outputs_prefix="Azure.LogAnalytics.Tables",
+        outputs_key_field="id",
+    )
+
+
+@polling_function(
+    name="azure-log-analytics-table-run",
+    interval=arg_to_number(demisto.args().get("interval", 60)),
+    timeout=arg_to_number(demisto.args().get("timeout", 600)),
+    requires_polling_arg=False,  # always polls
+)
+def log_analytics_table_run_command(args: dict, client: AzureClient, params: dict = {}) -> PollResult:
+    """
+    Run a Log Analytics search job and poll until the resulting table is provisioned.
+
+    Args:
+        args (dict): Command arguments including table_name, query, and polling state (first_run).
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+
+    Returns:
+        PollResult: The polling result.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    table_name = args.get("table_name", "")
+    if not table_name.endswith(LOG_ANALYTICS_TABLE_NAME_SUFFIX):
+        raise DemistoException(f"The table_name should end with '{LOG_ANALYTICS_TABLE_NAME_SUFFIX}' suffix.")
+
+    if argToBoolean(args.get("first_run", True)):
+        start_search_time = arg_to_datetime(args.get("start_search_time", "1 day ago"))
+        end_search_time = arg_to_datetime(args.get("end_search_time", "now"))
+        data = {
+            "properties": {
+                "searchResults": remove_empty_elements(
+                    {
+                        "query": args.get("query"),
+                        "limit": arg_to_number(args.get("limit")),
+                        "startSearchTime": start_search_time.isoformat() if start_search_time else None,
+                        "endSearchTime": end_search_time.isoformat() if end_search_time else None,
+                    }
+                )
+            }
+        }
+        demisto.debug(f"First execution {subscription_id} {resource_group_name} {workspace_name} {table_name} {data}")
+        res = client.log_analytics_table_run(
+            subscription_id=subscription_id,
+            resource_group_name=resource_group_name,
+            workspace_name=workspace_name,
+            table_name=table_name,
+            data=data,
+        )
+        demisto.debug(f"First execution {res=}")
+        args["first_run"] = False
+        return PollResult(
+            response=None,
+            args_for_next_run=args,
+            continue_to_poll=True,
+            partial_result=CommandResults(
+                readable_output=(
+                    "The command was sent successfully. "
+                    "You can check the status by running !azure-log-analytics-table-get or wait."
+                )
+            ),
+        )
+
+    demisto.debug(f"Second execution {subscription_id} {resource_group_name} {workspace_name} {table_name}")
+    response = client.log_analytics_table_get(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        table_name=table_name,
+    )
+    demisto.debug(f"Second execution {response=}")
+    status = response.get("properties", {}).get("provisioningState")
+    if status != "Succeeded":
+        return PollResult(continue_to_poll=True, args_for_next_run=args, response=None)
+
+    return PollResult(
+        continue_to_poll=False,
+        response=CommandResults(
+            outputs_prefix="Azure.LogAnalytics.Tables",
+            outputs_key_field="TableName",
+            outputs={"TableName": table_name, "Query": args.get("query")},
+            readable_output=(
+                f"The {table_name} table created successfully. "
+                f"The table can be inspected by running the following command !azure-log-analytics-table-get"
+            ),
+        ),
+    )
+
+
+def log_analytics_table_delete_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Delete a Log Analytics workspace table (search job).
+
+    Args:
+        client (AzureClient): The Azure client instance.
+        params (dict): Configuration parameters.
+        args (dict): Command arguments including table_name.
+
+    Returns:
+        CommandResults: A success message.
+    """
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    workspace_name = get_from_args_or_params(params=params, args=args, key="workspace_name")
+    table_name = args.get("table_name", "")
+    if not table_name.endswith(LOG_ANALYTICS_TABLE_NAME_SUFFIX):
+        raise DemistoException(f"Deleting tables without '{LOG_ANALYTICS_TABLE_NAME_SUFFIX}' suffix is not allowed.")
+
+    client.log_analytics_table_delete(
+        subscription_id=subscription_id,
+        resource_group_name=resource_group_name,
+        workspace_name=workspace_name,
+        table_name=table_name,
+    )
+    return CommandResults(readable_output=f"Search job {table_name} deleted successfully.")
+
+
+def storage_fileshare_create_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Create a new Azure file share under the specified account.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: a success readable output.
+    """
+    share_name = args["share_name"]
+    account_name = args.get("account_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    # Rules for naming shares:
+    # https://learn.microsoft.com/en-us/rest/api/storageservices/naming-and-referencing-shares--directories--files--and-metadata
+    share_name_regex = "^[a-z0-9](?!.*--)[a-z0-9-]{1,61}[a-z0-9]$"
+    if not re.search(share_name_regex, share_name):
+        raise DemistoException("The specified share name is invalid.")
+
+    client.create_share_request(subscription_id, resource_group_name, account_name, share_name)
+
+    return CommandResults(readable_output=f"Share {share_name} successfully created.")
+
+
+def storage_fileshare_delete_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Delete a file share under the specified account.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    share_name = args["share_name"]
+    account_name = args.get("account_name", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+
+    client.delete_share_request(subscription_id, resource_group_name, account_name, share_name)
+
+    return CommandResults(readable_output=f"Share {share_name} successfully deleted.")
+
+
+def storage_fileshare_list_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    List Azure file shares under the specified account.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    limit = args.get("limit") or DEFAULT_LIMIT
+    next_token = args.get("next_token", "")
+    subscription_id = get_from_args_or_params(params=params, args=args, key="subscription_id")
+    resource_group_name = get_from_args_or_params(params=params, args=args, key="resource_group_name")
+    validate_limit(arg_to_number(limit))
+
+    response = client.list_shares_request(subscription_id, resource_group_name, account_name, limit, next_token)
+
+    shares = response.get("value", [])
+    next_link = response.get("nextLink")
+    demisto.debug(f"[Azure] Retrieved {len(shares)} file shares, {bool(next_link)=}")
+
+    readable_output = (
+        "No Shares were found."
+        if not shares
+        else tableToMarkdown(
+            "Shares List", shares, headers=["name", "type", "etag"], headerTransform=pascalToSpace, removeNull=True
+        )
+    )
+
+    outputs = {
+        "Azure.Storage.FileShares(val.id && val.id == obj.id)": shares,
+        "Azure.Storage(true)": {"FileSharesNextToken": next_link},
+    }
+
+    return CommandResults(
+        readable_output=readable_output,
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def storage_fileshare_content_list_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    List files and directories under the specified share or directory.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    directory_path = args.get("directory_path", "")
+    prefix = args.get("prefix")
+    limit = args.get("limit") or DEFAULT_LIMIT
+    next_token = args.get("next_token")
+    validate_limit(arg_to_number(limit), max_limit=5000)
+
+    response = client.list_directories_and_files_request(account_name, share_name, directory_path, prefix, limit, next_token)
+
+    raw_response = fileshare_handle_directory_content_response(response)
+    outputs = fileshare_create_directory_content_output(share_name, copy.deepcopy(raw_response), directory_path)
+
+    readable_message = f"Directories and Files List (page size: {limit}):"
+    readable_output = fileshare_create_content_readable_output(outputs, readable_message)
+
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="Azure.Storage.FileShares",
+        outputs_key_field="name",
+        outputs=outputs,
+        raw_response=raw_response,
+    )
+
+
+def storage_fileshare_directory_create_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Create a new directory under the specified share or parent directory.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    directory_name = args["directory_name"]
+    directory_path = args.get("directory_path")
+
+    if not fileshare_validate_characters(directory_name, r'"\/:|<>*?'):
+        raise DemistoException("The specified directory name is invalid.")
+
+    client.create_directory_request(account_name, share_name, directory_name, directory_path)
+
+    return CommandResults(readable_output=f"{directory_name} Directory successfully created in {share_name}.")
+
+
+def storage_fileshare_directory_delete_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Delete the specified empty directory.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    directory_name = args["directory_name"]
+    directory_path = args.get("directory_path")
+
+    client.delete_directory_request(account_name, share_name, directory_name, directory_path)
+
+    return CommandResults(readable_output=f"{directory_name} Directory successfully deleted from {share_name}.")
+
+
+def storage_fileshare_file_create_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Create a file in a Share from a War Room file Entry ID.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    file_entry_id = args["file_entry_id"]
+    directory_path = args.get("directory_path")
+    file_name = args.get("file_name")
+
+    xsoar_file_data = demisto.getFilePath(file_entry_id)
+    if not xsoar_file_data:
+        raise ValueError(f"Could not find entry ID '{file_entry_id}' or it is not an uploaded file.")
+    system_file_path = Path(xsoar_file_data["path"])
+    new_file_name = file_name or xsoar_file_data["name"]
+
+    content_length = system_file_path.stat().st_size
+
+    if content_length > 0:
+        client.create_file_request(account_name, share_name, new_file_name, content_length, directory_path)
+        with system_file_path.open("rb") as file_data:
+            client.add_file_content_request(account_name, share_name, new_file_name, file_data, content_length, directory_path)
+
+        return CommandResults(readable_output=f"File successfully created in {share_name}.")
+    else:
+        return CommandResults(readable_output=f"The file {file_entry_id} is empty.")
+
+
+def storage_fileshare_file_get_command(client: AzureClient, params: dict, args: dict) -> Any:
+    """
+    Get a file from a Share.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        fileResult: XSOAR File Result.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    file_name = args["file_name"]
+    directory_path = args.get("directory_path")
+
+    response = client.get_file_request(account_name, share_name, file_name, directory_path)
+
+    return fileResult(filename=file_name, data=response.content)
+
+
+def storage_fileshare_file_delete_command(client: AzureClient, params: dict, args: dict) -> CommandResults:
+    """
+    Delete a file from a Share.
+
+    Args:
+        client (AzureClient): Azure Storage API client.
+        params (dict): Integration configuration parameters.
+        args (dict): Command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response.
+    """
+    account_name = args.get("account_name", "")
+    share_name = args["share_name"]
+    file_name = args["file_name"]
+    directory_path = args.get("directory_path")
+
+    client.delete_file_request(account_name, share_name, file_name, directory_path)
+
+    return CommandResults(readable_output=f"File {file_name} successfully deleted from {share_name}.")
+
+
 def test_module(client: AzureClient) -> str:
     """Tests API connectivity and authentication.
 
@@ -12054,7 +14833,7 @@ def get_azure_client(params: dict, args: dict, command: str, azure_ad_endpoint: 
 def get_command_and_token_scopes(command: str) -> tuple[str, list[str]]:
     """Get the command and token scopes for the command. Default is DEFAULT_SCOPE and [TokenScope.DEFAULT]."""
     # There are 'azure-storage-blob' commands (such as azure-storage-blob-service-properties-get) that don't need this update.
-    if "storage-container" in command or command in STORAGE_BLOB_SPECIAL_COMMANDS:
+    if "storage-container" in command or command in STORAGE_SPECIAL_COMMANDS:
         return STORAGE_SCOPE, [TokenScope.STORAGE]
     return DEFAULT_SCOPE, [TokenScope.DEFAULT]
 
@@ -12062,7 +14841,7 @@ def get_command_and_token_scopes(command: str) -> tuple[str, list[str]]:
 def get_command_resource(command: str) -> str:
     """Get the resource for the command. Default is management_azure."""
     # There are 'azure-storage-blob' commands (such as azure-storage-blob-service-properties-get) that don't need this update.
-    if "storage-container" in command or command in STORAGE_BLOB_SPECIAL_COMMANDS:
+    if "storage-container" in command or command in STORAGE_SPECIAL_COMMANDS:
         return STORAGE_RESOURCE
     return DEFAULT_RESOURCE
 
@@ -12098,7 +14877,8 @@ def main():  # pragma: no cover
     handle_proxy()
     try:
         commands_with_params_and_args = {
-            "azure-rg-list-operations": resource_graph_list_operations_command,
+            "azure-rg-list-operations": resource_graph_operations_list_command,
+            "azure-rg-operations-list": resource_graph_operations_list_command,
             "azure-rg-query": resource_graph_query_resources_command,
             "azure-nsg-security-rule-update": update_security_rule_command,
             "azure-vn-security-rule-update": update_security_rule_command,
@@ -12151,6 +14931,14 @@ def main():  # pragma: no cover
             "azure-webapp-auth-update": update_webapp_auth_command,
             "azure-appservice-webapp-auth-settings-update": update_webapp_auth_command,
             "azure-mysql-flexible-server-param-set": mysql_flexible_server_param_set_command,
+            "azure-postgres-flexible-server-configuration-update": postgres_flexible_server_configuration_update_command,
+            "azure-postgres-flexible-server-set-disconnection-logging-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-checkpoint-logging-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-connection-throttling-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-session-connection-logging-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-log-retention-period-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-statement-logging-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
+            "azure-postgres-flexible-server-set-secure-transport-quick-action": postgres_flexible_server_configuration_update_command,  # noqa: E501
             "azure-monitor-log-profile-update": monitor_log_profile_update_command,
             "azure-disk-update": disk_update_command,
             "azure-compute-disk-update": disk_update_command,
@@ -12162,6 +14950,15 @@ def main():  # pragma: no cover
             "azure-cr-registry-update": acr_update_command,
             "azure-key-vault-update": update_key_vault_command,
             "azure-key-vault-purge-and-soft-delete-enable-quick-action": update_key_vault_command,
+            "azure-sqldb-servers-list": sql_servers_list_command,
+            "azure-sqldb-databases-list": sql_db_list_command,
+            "azure-sqldb-server-auditing-settings-list": sql_db_server_auditing_settings_list_command,
+            "azure-sqldb-audit-policy-create-update": sql_db_audit_policy_create_update_command,
+            "azure-sqldb-security-alert-policy-create": sql_db_threat_policy_create_update_command,
+            "azure-sqldb-firewall-rules-list": sql_firewall_rules_list_command,
+            "azure-sqldb-firewall-rule-create-update": sql_firewall_rule_create_update_command,
+            "azure-sqldb-firewall-rule-delete": sql_firewall_rule_delete_command,
+            "azure-sqldb-firewall-rule-replace": sql_firewall_rule_replace_command,
             "azure-sql-db-threat-policy-update": sql_db_threat_policy_update_command,
             "azure-sql-db-threat-policy-update-quick-action": sql_db_threat_policy_update_command,
             "azure-keyvault-vault-update": update_key_vault_command,
@@ -12187,6 +14984,9 @@ def main():  # pragma: no cover
             "azure-vn-ip-group-get": ip_group_get_command,
             "azure-vn-ip-groups-list": ip_group_list_command,
             "azure-vn-ip-group-delete": ip_group_delete_command,
+            "azure-dns-zones-list": dns_zones_list_command,
+            "azure-dns-cname-record-set-get": dns_cname_record_set_get_command,
+            "azure-dns-cname-record-set-delete": dns_cname_record_set_delete_command,
             "azure-nsg-resource-group-list": nsg_resource_group_list_command,
             "azure-rm-resource-groups-list": nsg_resource_group_list_command,
             "azure-nsg-network-interfaces-list": nsg_network_interfaces_list_command,
@@ -12286,6 +15086,23 @@ def main():  # pragma: no cover
             "azure-vn-firewall-policy-network-rule-create": firewall_policy_network_rule_create_command,
             "azure-vn-firewall-policy-network-rule-update": firewall_policy_network_rule_update_command,
             "azure-vn-firewall-policy-network-rule-delete": firewall_policy_network_rule_delete_command,
+            "azure-log-analytics-saved-searches-list": log_analytics_saved_searches_list_command,
+            "azure-log-analytics-saved-search-get": log_analytics_saved_search_get_command,
+            "azure-log-analytics-saved-search-create-update": log_analytics_saved_search_create_update_command,
+            "azure-log-analytics-saved-search-delete": log_analytics_saved_search_delete_command,
+            "azure-log-analytics-workspaces-list": log_analytics_workspaces_list_command,
+            "azure-log-analytics-table-get": log_analytics_table_get_command,
+            "azure-log-analytics-table-delete": log_analytics_table_delete_command,
+            "azure-log-analytics-table-run": log_analytics_table_run_command,
+            "azure-storage-fileshare-create": storage_fileshare_create_command,
+            "azure-storage-fileshare-delete": storage_fileshare_delete_command,
+            "azure-storage-fileshares-list": storage_fileshare_list_command,
+            "azure-storage-fileshare-content-list": storage_fileshare_content_list_command,
+            "azure-storage-fileshare-directory-create": storage_fileshare_directory_create_command,
+            "azure-storage-fileshare-directory-delete": storage_fileshare_directory_delete_command,
+            "azure-storage-fileshare-file-create": storage_fileshare_file_create_command,
+            "azure-storage-fileshare-file-get": storage_fileshare_file_get_command,
+            "azure-storage-fileshare-file-delete": storage_fileshare_file_delete_command,
         }
 
         azure_ad_endpoint = params.get("azure_ad_endpoint") or DEFAULT_AZURE_AD_ENDPOINT

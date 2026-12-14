@@ -2067,6 +2067,147 @@ def test_content_error_retry_guidance_exposed_in_details():
     assert 'retryable' not in execution.details
 
 
+def test_permission_error_lists_missing_permissions_in_message():
+    """
+    Given
+    - A CortexPermissionError raised with a list of missing permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - Both messages list the missing permissions after the default message
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # given
+    not_retryable = RetryGuidance.hint(RetryGuidance.NOT_RETRYABLE)
+    expected = ("Permission denied. You do not have the required permissions to perform this action. "
+                "Missing: CSP, Tenant support entitlement. " + not_retryable)
+
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP', 'Tenant support entitlement'])
+
+    # then
+    assert error.build_message() == expected
+    assert error.auto_message() == expected
+    assert str(error) == expected
+
+
+def test_permission_error_exposes_missing_permissions_in_details():
+    """
+    Given
+    - A list of missing permissions
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - details carries missing_permissions alongside the not-retryable guidance
+    """
+    from CommonServerPython import CortexPermissionError, RetryGuidance
+    # when
+    error = CortexPermissionError(missing_permissions=['CSP'])
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert error.details['missing_permissions'] == ['CSP']
+    assert error.details['retry_guidance'] == RetryGuidance.NOT_RETRYABLE
+    assert error.details['retryable'] is False
+
+
+def test_permission_error_without_missing_permissions_omits_key():
+    """
+    Given
+    - No missing permissions
+    When
+    - A CortexPermissionError is constructed
+    Then
+    - details has no missing_permissions key and the message is the plain default
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError()
+
+    # then
+    assert error.missing_permissions == []
+    assert 'missing_permissions' not in error.details
+    assert 'Missing:' not in error.build_message()
+
+
+def test_permission_error_override_message_keeps_missing_permissions_in_auto_message_only():
+    """
+    Given
+    - A CortexPermissionError with both override_message and missing_permissions
+    When
+    - build_message and auto_message are called
+    Then
+    - build_message (playground/playbooks) returns the override verbatim,
+      while auto_message (Agentix) lists the missing permissions
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.', missing_permissions=['CSP'])
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+    assert str(error) == 'Custom denial.'
+    assert 'Missing: CSP.' in error.auto_message()
+
+
+def test_permission_error_override_message_without_missing_permissions_is_verbatim():
+    """
+    Given
+    - A CortexPermissionError with override_message only
+    When
+    - build_message is called
+    Then
+    - The override message is returned verbatim (backward compatible)
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(override_message='Custom denial.')
+
+    # then
+    assert error.build_message() == 'Custom denial.'
+
+
+def test_permission_error_accepts_single_permission_string():
+    """
+    Given
+    - A single missing permission passed as a string
+    When
+    - A CortexPermissionError is constructed with it
+    Then
+    - It is normalized to a one-item list and listed in the message
+    """
+    from CommonServerPython import CortexPermissionError
+    # when
+    error = CortexPermissionError(missing_permissions='CSP')
+
+    # then
+    assert error.missing_permissions == ['CSP']
+    assert 'Missing: CSP.' in error.build_message()
+
+
+def test_permission_error_keeps_base_class_details_and_error_code():
+    """
+    Given
+    - A CortexPermissionError built with the base-class details and error_code kwargs
+    When
+    - It is constructed together with missing_permissions
+    Then
+    - The caller's details and error_code are kept and missing_permissions is merged in
+    """
+    from CommonServerPython import CortexPermissionError
+    # given
+    details = {'scope': 'admin'}
+
+    # when
+    error = CortexPermissionError(details=details, error_code='CUSTOM', missing_permissions=['CSP'])
+
+    # then
+    assert error.error_code == 'CUSTOM'
+    assert error.details['scope'] == 'admin'
+    assert error.details['missing_permissions'] == ['CSP']
+    assert 'missing_permissions' not in details
+
+
 def test_content_error_api_auth_status_not_retryable():
     """
     Given
@@ -9942,6 +10083,76 @@ def _install_fake_ijson(mocker):
     return fake
 
 
+def _install_deferred_executor(mocker):
+    """
+    Thread-free stand-in for ThreadPoolExecutor/wait (real threads deadlocked on the nightly runner).
+    submit() only queues a task; it runs when concurrent.futures.wait() or run_all() is called.
+    A wait() that cannot be satisfied raises instead of blocking.
+    """
+    import concurrent.futures
+
+    created_executors = []
+    real_wait = concurrent.futures.wait
+
+    class DeferredExecutor:
+        def __init__(self, *args, **kwargs):
+            self.pending = []
+            self.max_pending = 0
+            self.shutdown_calls = []
+            created_executors.append(self)
+
+        def submit(self, fn, *args, **kwargs):
+            future = concurrent.futures.Future()
+            self.pending.append((future, fn, args, kwargs))
+            self.max_pending = max(self.max_pending, len(self.pending))
+            return future
+
+        def run_task_for(self, futures):
+            for index, (future, fn, args, kwargs) in enumerate(self.pending):
+                if future in futures:
+                    del self.pending[index]
+                    if future.set_running_or_notify_cancel():
+                        try:
+                            future.set_result(fn(*args, **kwargs))
+                        except Exception as exc:
+                            future.set_exception(exc)
+                    return True
+            return False
+
+        def run_all(self):
+            while self.pending:
+                self.run_task_for({self.pending[0][0]})
+
+        def shutdown(self, wait=True, cancel_futures=False):
+            self.shutdown_calls.append({'wait': wait, 'cancel_futures': cancel_futures})
+            if cancel_futures:
+                for future, _fn, _args, _kwargs in self.pending:
+                    future.cancel()
+                self.pending = []
+
+    def deferred_wait(futures, timeout=None, return_when=concurrent.futures.ALL_COMPLETED):
+        futures = set(futures)
+
+        def satisfied():
+            done_count = sum(1 for future in futures if future.done())
+            if return_when == concurrent.futures.FIRST_COMPLETED:
+                return done_count > 0
+            return done_count == len(futures)
+
+        while not satisfied():
+            if not any(executor.run_task_for(futures) for executor in created_executors):
+                raise AssertionError('concurrent.futures.wait() would block forever: no queued task for these futures')
+        return real_wait(futures, timeout=0, return_when=return_when)
+
+    mocker.patch.object(concurrent.futures, 'ThreadPoolExecutor', DeferredExecutor)
+    mocker.patch.object(concurrent.futures, 'wait', deferred_wait)
+    return created_executors
+
+
+def _completed_results(futures):
+    return [future.result(timeout=0) for future in futures]
+
+
 class TestSendEventsToXSIAMTest:
     with open('test_data/events.json') as f:
         test_data = json.load(f)
@@ -10056,112 +10267,118 @@ class TestSendEventsToXSIAMTest:
             assert arguments_called['headers']['snapshot-id'] == '123000'
             assert arguments_called['headers']['total-items-count'] == '2'
 
-    # === CIAC-18422 break-glass rollback (revert of #46208): 12 streaming/threaded tests temporarily disabled to restore the known-green nightly run-pre-commit state. Re-enable once the nightly timeout is resolved. ===
-#     @pytest.mark.parametrize('chunk_size', [2 ** 20, 50])
-#     def test_send_data_to_xsiam_streaming_matches_legacy(self, mocker, chunk_size):
-#         """
-#         Given: a list of dict events.
-#         When:  calling send_data_to_xsiam with use_streaming_send=False (legacy) and True (streaming),
-#                including a small chunk_size to force multiple chunks.
-#         Then:  the union of decompressed lines sent to XSIAM is identical between the two paths
-#                (same events, same JSON, same newline separation), and the reported count matches.
-#         """
-#         if not IS_PY3:
-#             return
-#         from CommonServerPython import BaseClient
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         events = [{'id': i, 'msg': 'event number {}'.format(i)} for i in range(25)]
-#
-#         # legacy path
-#         legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
-#                            data_type='events', use_streaming_send=False)
-#         legacy_lines = []
-#         for call in legacy_mock.call_args_list:
-#             legacy_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         # streaming path
-#         streaming_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
-#                            data_type='events', use_streaming_send=True)
-#         streaming_lines = []
-#         for call in streaming_mock.call_args_list:
-#             streaming_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         # same content (order-independent: same set of serialized events)
-#         assert sorted(streaming_lines) == sorted(legacy_lines)
-#         assert len(streaming_lines) == len(events)
-#         # streaming reports the same total count to the health module
-#         demisto.updateModuleHealth.assert_called_with({'eventsPulled': len(events)})
-#
-#     def test_send_data_to_xsiam_streaming_empty(self, mocker):
-#         """Streaming path with an empty list makes no HTTP call and reports 0."""
-#         if not IS_PY3:
-#             return
-#         from CommonServerPython import BaseClient
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         http_mock = mocker.patch.object(BaseClient, '_http_request')
-#         send_data_to_xsiam(data=[], vendor='v', product='p', data_type='events', use_streaming_send=True)
-#         assert http_mock.call_count == 0
-#
-#     def test_send_data_to_xsiam_streaming_skips_oversized_entry_like_legacy(self, mocker):
-#         """
-#         Given: a list of events where one single entry exceeds MAX_ALLOWED_ENTRY_SIZE.
-#         When:  calling send_data_to_xsiam with use_streaming_send=False (legacy) and True (streaming).
-#         Then:  both paths skip the oversized entry and send exactly the same remaining lines, so the
-#                streaming path is as safe/reliable as the legacy path for this edge case.
-#         """
-#         if not IS_PY3:
-#             return
-#         from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch.object(demisto, 'error')
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         # One oversized event (its serialized form exceeds MAX_ALLOWED_ENTRY_SIZE) between two normal events.
-#         events = [
-#             {'id': 0, 'msg': 'first'},
-#             {'id': 1, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)},
-#             {'id': 2, 'msg': 'second'},
-#         ]
-#
-#         legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         send_data_to_xsiam(data=list(events), vendor='v', product='p',
-#                            data_type='events', use_streaming_send=False)
-#         legacy_lines = []
-#         for call in legacy_mock.call_args_list:
-#             legacy_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         streaming_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         send_data_to_xsiam(data=list(events), vendor='v', product='p',
-#                            data_type='events', use_streaming_send=True)
-#         streaming_lines = []
-#         for call in streaming_mock.call_args_list:
-#             streaming_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         # Both paths drop the oversized event and keep the two normal events, identically.
-#         assert sorted(streaming_lines) == sorted(legacy_lines)
-#         assert len(streaming_lines) == 2
-#         assert all('blob' not in line for line in streaming_lines)
-#
+    @pytest.mark.parametrize('chunk_size', [2 ** 20, 50])
+    def test_send_data_to_xsiam_streaming_matches_legacy(self, mocker, chunk_size):
+        """
+        Given: a list of dict events.
+        When:  calling send_data_to_xsiam with use_streaming_send=False (legacy) and True (streaming),
+               including a small chunk_size to force multiple chunks.
+        Then:  the union of decompressed lines sent to XSIAM is identical between the two paths
+               (same events, same JSON, same newline separation), and the reported count matches.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+
+        events = [{'id': i, 'msg': 'event number {}'.format(i)} for i in range(25)]
+
+        # legacy path
+        legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
+                           data_type='events', use_streaming_send=False)
+        legacy_lines = []
+        for call in legacy_mock.call_args_list:
+            legacy_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
+
+        # streaming path
+        streaming_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
+                           data_type='events', use_streaming_send=True)
+        streaming_lines = []
+        for call in streaming_mock.call_args_list:
+            streaming_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
+
+        # same content (order-independent: same set of serialized events)
+        assert sorted(streaming_lines) == sorted(legacy_lines)
+        assert len(streaming_lines) == len(events)
+        # streaming reports the same total count to the health module
+        demisto.updateModuleHealth.assert_called_with({'eventsPulled': len(events)})
+
+    def test_send_data_to_xsiam_streaming_empty(self, mocker):
+        """
+        Given: an empty list and use_streaming_send=True.
+        When:  calling send_data_to_xsiam.
+        Then:  no HTTP call is made.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        http_mock = mocker.patch.object(BaseClient, '_http_request')
+
+        send_data_to_xsiam(data=[], vendor='v', product='p', data_type='events', use_streaming_send=True)
+
+        assert http_mock.call_count == 0
+
+    def test_send_data_to_xsiam_streaming_skips_oversized_entry_like_legacy(self, mocker):
+        """
+        Given: a list of events where one single entry exceeds MAX_ALLOWED_ENTRY_SIZE.
+        When:  calling send_data_to_xsiam with use_streaming_send=False (legacy) and True (streaming).
+        Then:  both paths skip the oversized entry and send exactly the same remaining lines, so the
+               streaming path is as safe/reliable as the legacy path for this edge case.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch.object(demisto, 'error')
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+
+        # One oversized event (its serialized form exceeds MAX_ALLOWED_ENTRY_SIZE) between two normal events.
+        events = [
+            {'id': 0, 'msg': 'first'},
+            {'id': 1, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)},
+            {'id': 2, 'msg': 'second'},
+        ]
+
+        legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        send_data_to_xsiam(data=list(events), vendor='v', product='p',
+                           data_type='events', use_streaming_send=False)
+        legacy_lines = []
+        for call in legacy_mock.call_args_list:
+            legacy_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
+
+        streaming_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        send_data_to_xsiam(data=list(events), vendor='v', product='p',
+                           data_type='events', use_streaming_send=True)
+        streaming_lines = []
+        for call in streaming_mock.call_args_list:
+            streaming_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
+
+        # Both paths drop the oversized event and keep the two normal events, identically.
+        assert sorted(streaming_lines) == sorted(legacy_lines)
+        assert len(streaming_lines) == 2
+        assert all('blob' not in line for line in streaming_lines)
+
     def test_send_assets_and_vulnerabilities_to_xsiam_defaults_to_streaming(self, mocker):
         """
         Given: a list of dict assets.
@@ -10305,6 +10522,7 @@ class TestSendEventsToXSIAMTest:
         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
         mocker.patch('CommonServerPython.support_multithreading')
         mocker.patch('time.time', return_value=123)
+        executors = _install_deferred_executor(mocker)
 
         info_mock = mocker.patch.object(demisto, 'info')
 
@@ -10318,11 +10536,9 @@ class TestSendEventsToXSIAMTest:
 
         # multiple_threads path returns a list of futures ...
         assert isinstance(futures, list)
-        import concurrent.futures
-        total = 0
-        for future in concurrent.futures.as_completed(futures):
-            total += future.result()
-        assert total == 2
+        assert len(executors) == 1
+        executors[0].run_all()
+        assert sum(_completed_results(futures)) == 2
 
         # ... and the streaming ("free-as-you-go") path WAS taken together with multiple threads.
         streaming_logged = any(
@@ -10672,388 +10888,228 @@ class TestSendEventsToXSIAMTest:
         # The first element was produced without reading the entire (large) document.
         assert stream.total_read < len(body)
 
-#     @pytest.mark.parametrize('chunk_size', [2 ** 20, 50])
-#     def test_send_data_to_xsiam_streaming_threaded_matches_legacy(self, mocker, chunk_size):
-#         """
-#         Given: a list of dict events and both use_streaming_send=True and multiple_threads=True (CIAC-17212).
-#         When:  calling send_data_to_xsiam, forcing several chunks with a small chunk_size.
-#         Then:  the union of decompressed lines POSTed matches the legacy path (byte-equivalent payload), the
-#                function returns a list of futures, and awaiting them yields the correct total event count.
-#         """
-#         if not IS_PY3:
-#             return
-#         import concurrent.futures
-#         from CommonServerPython import BaseClient
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         events = [{'id': i, 'msg': 'event number {}'.format(i)} for i in range(25)]
-#
-#         # legacy single-thread path (the reference payload)
-#         legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
-#                            data_type='events', use_streaming_send=False)
-#         legacy_lines = []
-#         for call in legacy_mock.call_args_list:
-#             legacy_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         # reset the health mock so the assertion below reflects only the threaded call
-#         demisto.updateModuleHealth.reset_mock()
-#
-#         # streaming + threaded path
-#         threaded_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         futures = send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=chunk_size,
-#                                      data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=False)
-#
-#         # contract: threaded path returns a list of futures (never None) and does NOT update health itself
-#         assert isinstance(futures, list)
-#         total = 0
-#         for future in concurrent.futures.as_completed(futures):
-#             total += future.result()
-#         assert total == len(events)
-#         demisto.updateModuleHealth.assert_not_called()
-#
-#         threaded_lines = []
-#         for call in threaded_mock.call_args_list:
-#             threaded_lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#
-#         assert sorted(threaded_lines) == sorted(legacy_lines)
-#         assert len(threaded_lines) == len(events)
-#
-#     def test_send_data_to_xsiam_streaming_threaded_skips_oversized_entry(self, mocker):
-#         """
-#         Given: a list with one entry exceeding MAX_ALLOWED_ENTRY_SIZE, streaming + multiple_threads.
-#         When:  calling send_data_to_xsiam.
-#         Then:  the oversized entry is dropped exactly like the legacy/streaming paths and the returned
-#                futures tally only the remaining events.
-#         """
-#         if not IS_PY3:
-#             return
-#         import concurrent.futures
-#         from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch.object(demisto, 'error')
-#         mocker.patch('CommonServerPython.support_multithreading')
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         events = [
-#             {'id': 0, 'msg': 'first'},
-#             {'id': 1, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)},
-#             {'id': 2, 'msg': 'second'},
-#         ]
-#
-#         http_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
-#         futures = send_data_to_xsiam(data=list(events), vendor='v', product='p',
-#                                      data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=False)
-#         total = 0
-#         for future in concurrent.futures.as_completed(futures):
-#             total += future.result()
-#         assert total == 2
-#
-#         lines = []
-#         for call in http_mock.call_args_list:
-#             lines.extend(gzip.decompress(call[1]['data']).decode('utf-8').split('\n'))
-#         assert len(lines) == 2
-#         assert all('blob' not in line for line in lines)
-#
-#     def test_send_data_to_xsiam_streaming_threaded_empty(self, mocker):
-#         """Streaming + threaded path with an empty list makes no HTTP call and returns an empty futures list."""
-#         if not IS_PY3:
-#             return
-#         from CommonServerPython import BaseClient
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#         http_mock = mocker.patch.object(BaseClient, '_http_request')
-#         result = send_data_to_xsiam(data=[], vendor='v', product='p', data_type='events',
-#                                     use_streaming_send=True, multiple_threads=True,
-#                                     should_update_health_module=False)
-#         assert http_mock.call_count == 0
-#         # empty list short-circuits before the streaming branch, so nothing is submitted
-#         assert result is None or result == []
-#
-#     def test_send_data_to_xsiam_streaming_threaded_bounds_inflight_chunks(self, mocker):
-#         """
-#         MAX_INFLIGHT_CHUNKS (patched below NUM_OF_WORKERS) - not the pool size - caps residency. Resident
-#         (submitted, not-yet-completed) chunks must never exceed the bound. Event-driven (no fixed sleeps) and
-#         the pool is fully drained, so the test cannot hang on py2.7 (no cancel_futures) or a loaded runner.
-#         """
-#         if not IS_PY3:
-#             return
-#         import threading
-#         import concurrent.futures
-#         import CommonServerPython as csp
-#         from CommonServerPython import BaseClient
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#
-#         # Keep the pool tiny and set the bound strictly below it, so a pass cannot be attributed to max_workers.
-#         pool_size = 4
-#         bound = 2
-#         assert bound < pool_size
-#         mocker.patch.object(csp, 'NUM_OF_WORKERS', pool_size)
-#         mocker.patch.object(csp, 'MAX_INFLIGHT_CHUNKS', bound)
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         # Residency = chunks handed to the pool whose future has not completed yet.
-#         resident = {'current': 0, 'max': 0}
-#         lock = threading.Lock()
-#         release = threading.Event()
-#
-#         def blocking_http_request(*args, **kwargs):
-#             with lock:
-#                 resident['current'] += 1
-#                 resident['max'] = max(resident['max'], resident['current'])
-#                 # Self-release once `bound` workers are concurrently resident: that is the most the back-pressure
-#                 # loop can allow, so peak residency is already recorded. Releasing from INSIDE the worker (rather
-#                 # than after send_data_to_xsiam returns) is essential - the producer blocks in the loop waiting
-#                 # for in-flight futures, so a post-return release.set() would deadlock. No fixed sleeps.
-#                 if resident['current'] >= bound:
-#                     release.set()
-#             release.wait(timeout=15)  # safety net only; normally set immediately by the line above
-#             with lock:
-#                 resident['current'] -= 1
-#             return api_response
-#
-#         mocker.patch.object(BaseClient, '_http_request', side_effect=blocking_http_request)
-#
-#         # tiny chunk_size => one event per chunk => far more chunks than the (patched) bound
-#         events = [{'id': i, 'msg': 'x'} for i in range(bound * 6)]
-#         futures = send_data_to_xsiam(data=events, vendor='v', product='p', chunk_size=1,
-#                                      data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=False)
-#         for future in concurrent.futures.as_completed(futures):
-#             future.result()
-#
-#         # residency must respect the (patched, sub-pool) bound - proving the loop, not the pool, does the capping
-#         assert resident['max'] <= bound
-#
-#     def test_send_data_to_xsiam_streaming_threaded_midstream_failure_preserves_delivered(self, mocker):
-#         """
-#         A chunk POST fails mid-stream after earlier chunks were delivered (bound patched low so the error
-#         surfaces via the back-pressure loop). The exception must propagate carrying exc.submitted_futures so
-#         the caller can still count delivered chunks. Small pool + full drain => cannot hang on py2.7.
-#         """
-#         if not IS_PY3:
-#             return
-#         import threading
-#         import concurrent.futures
-#         import CommonServerPython as csp
-#         from CommonServerPython import BaseClient
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#
-#         # Tiny pool + low bound => the producer must wait on in-flight futures via the back-pressure loop,
-#         # guaranteeing the failing chunk's error re-raises inside send_data_to_xsiam, not only when awaited.
-#         mocker.patch.object(csp, 'NUM_OF_WORKERS', 2)
-#         mocker.patch.object(csp, 'MAX_INFLIGHT_CHUNKS', 2)
-#
-#         ok_response = Response()
-#         ok_response.status_code = 200
-#         ok_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#
-#         call_lock = threading.Lock()
-#         state = {'calls': 0, 'delivered': 0}
-#         fail_on_call = 3  # let the first couple of chunks succeed, then blow up
-#
-#         def flaky_http_request(*args, **kwargs):
-#             with call_lock:
-#                 state['calls'] += 1
-#                 current = state['calls']
-#             if current == fail_on_call:
-#                 raise ValueError('boom on chunk {}'.format(current))
-#             with call_lock:
-#                 state['delivered'] += 1
-#             return ok_response
-#
-#         mocker.patch.object(BaseClient, '_http_request', side_effect=flaky_http_request)
-#
-#         events = [{'id': i, 'msg': 'x'} for i in range(8)]
-#         with pytest.raises(ValueError, match='boom on chunk') as exc_info:
-#             send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=1,
-#                                data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                should_update_health_module=False)
-#
-#         # the caller must be able to recover the count of chunks that DID reach XSIAM
-#         submitted = getattr(exc_info.value, 'submitted_futures', None)
-#         assert submitted is not None, 'exception must carry submitted_futures for count recovery'
-#         recovered = 0
-#         # drains every submitted future (delivered + the failing one) so no worker thread outlives the test
-#         for future in concurrent.futures.as_completed(submitted):
-#             try:
-#                 recovered += future.result()
-#             except Exception:
-#                 pass  # the failing chunk's future re-raises; delivered ones still tally
-#         # the pre-failure chunks that reached XSIAM are preserved and recoverable, not silently lost
-#         assert recovered >= 1
-#         assert recovered <= state['delivered']
-#
-#     def test_send_data_to_xsiam_streaming_threaded_backpressure_surfaces_worker_error(self, mocker):
-#         """
-#         With MAX_INFLIGHT_CHUNKS=1 a worker failure occurs while the producer waits in the back-pressure loop;
-#         finished.result() inside the loop must re-raise it promptly. Tiny pool + drain of any leftover future
-#         => no worker thread outlives the test (safe on py2.7 where shutdown has no cancel_futures).
-#         """
-#         if not IS_PY3:
-#             return
-#         import concurrent.futures
-#         import CommonServerPython as csp
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#
-#         # bound of 1 => the producer must wait for the single in-flight future before submitting the next chunk,
-#         # forcing the error to surface through the back-pressure loop's finished.result() rather than at the end.
-#         mocker.patch.object(csp, 'NUM_OF_WORKERS', 2)
-#         mocker.patch.object(csp, 'MAX_INFLIGHT_CHUNKS', 1)
-#
-#         def failing_http_request(*args, **kwargs):
-#             raise ValueError('worker exploded')
-#
-#         mocker.patch.object(csp.BaseClient, '_http_request', side_effect=failing_http_request)
-#
-#         events = [{'id': i, 'msg': 'x'} for i in range(6)]
-#         with pytest.raises(ValueError, match='worker exploded') as exc_info:
-#             send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=1,
-#                                data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                should_update_health_module=False)
-#
-#         # drain any already-submitted future so no worker thread lingers past the test (all raise; ignored)
-#         for future in concurrent.futures.as_completed(getattr(exc_info.value, 'submitted_futures', []) or []):
-#             try:
-#                 future.result()
-#             except Exception:
-#                 # Intentionally ignore errors from drained futures; the primary failure is asserted above.
-#                 continue
-#
-#     @pytest.mark.parametrize('chunk_size', [2 ** 20, 50])
-#     def test_send_data_to_xsiam_streaming_threaded_assets_snapshot_headers(self, mocker, chunk_size):
-#         """
-#         Assets over streaming + multiple_threads: every concurrent POST must carry the same correct snapshot-id
-#         and total-items-count headers (concurrency must not corrupt the asset-snapshot contract).
-#         """
-#         if not IS_PY3:
-#             return
-#         import concurrent.futures
-#         import CommonServerPython as csp
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#         mocker.patch.object(csp, 'NUM_OF_WORKERS', 3)  # tiny pool: fast + no lingering threads on py2.7
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#         http_mock = mocker.patch.object(csp.BaseClient, '_http_request', return_value=api_response)
-#
-#         assets = [{'id': i, 'msg': 'asset {}'.format(i)} for i in range(9)]
-#         futures = send_data_to_xsiam(data=list(assets), vendor='v', product='p', chunk_size=chunk_size,
-#                                      data_type='assets', snapshot_id='snap-999', items_count=len(assets),
-#                                      use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=False)
-#         for future in concurrent.futures.as_completed(futures):
-#             future.result()
-#
-#         assert http_mock.call_count >= 1
-#         for call in http_mock.call_args_list:
-#             headers = call[1]['headers']
-#             assert headers.get('snapshot-id') == 'snap-999'
-#             assert headers.get('total-items-count') == str(len(assets))
-#
-#     def test_send_data_to_xsiam_streaming_threaded_dispatch_return_contract(self, mocker):
-#         """
-#         Threaded path: _dispatch returns 0, so even with should_update_health_module=True the callee does not
-#         update health; the tally comes only from the returned futures.
-#         """
-#         if not IS_PY3:
-#             return
-#         import concurrent.futures
-#         import CommonServerPython as csp
-#         from requests import Response
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         health_mock = mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch('CommonServerPython.support_multithreading')
-#         mocker.patch.object(csp, 'NUM_OF_WORKERS', 3)  # tiny pool: fast + no lingering threads on py2.7
-#
-#         api_response = Response()
-#         api_response.status_code = 200
-#         api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
-#         mocker.patch.object(csp.BaseClient, '_http_request', return_value=api_response)
-#
-#         events = [{'id': i, 'msg': 'x'} for i in range(6)]
-#         futures = send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=1,
-#                                      data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=True)
-#
-#         # threaded path never updates health itself, even with should_update_health_module=True
-#         health_mock.assert_not_called()
-#         # the tally is available ONLY from the futures, and it is complete
-#         total = 0
-#         for future in concurrent.futures.as_completed(futures):
-#             total += future.result()
-#         assert total == len(events)
-#
-#     def test_send_data_to_xsiam_streaming_threaded_all_oversized_returns_empty_list(self, mocker):
-#         """
-#         All entries oversized (all skipped): no POST is made and the caller gets an empty list ([]), never None,
-#         so the standard 'for future in futures' tally loop stays safe.
-#         """
-#         if not IS_PY3:
-#             return
-#         from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
-#
-#         mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
-#         mocker.patch.object(demisto, 'updateModuleHealth')
-#         mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
-#         mocker.patch.object(demisto, 'error')
-#         mocker.patch('CommonServerPython.support_multithreading')
-#         http_mock = mocker.patch.object(BaseClient, '_http_request')
-#
-#         events = [{'id': i, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)} for i in range(3)]
-#         futures = send_data_to_xsiam(data=list(events), vendor='v', product='p',
-#                                      data_type='events', use_streaming_send=True, multiple_threads=True,
-#                                      should_update_health_module=False)
-#
-#         assert http_mock.call_count == 0
-#         assert futures == []
-#         assert futures is not None
+    def test_send_data_to_xsiam_streaming_threaded_matches_legacy(self, mocker):
+        """
+        Given: events, streaming + multiple_threads, and a small chunk_size (several chunks).
+        When:  calling send_data_to_xsiam.
+        Then:  the POSTed lines match the legacy path, the returned futures sum to the event count, and the
+               callee does not update health itself (even with should_update_health_module=True).
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        health_mock = mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch('CommonServerPython.support_multithreading')
+        executors = _install_deferred_executor(mocker)
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+        events = [{'id': i, 'msg': 'event number {}'.format(i)} for i in range(25)]
+
+        legacy_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=50,
+                           data_type='events', use_streaming_send=False)
+        legacy_lines = [line for call in legacy_mock.call_args_list
+                        for line in gzip.decompress(call[1]['data']).decode('utf-8').split('\n')]
+        health_mock.reset_mock()
+
+        threaded_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+        futures = send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=50,
+                                     data_type='events', use_streaming_send=True, multiple_threads=True,
+                                     should_update_health_module=True)
+        executors[0].run_all()
+
+        assert sum(_completed_results(futures)) == len(events)
+        health_mock.assert_not_called()
+        assert threaded_mock.call_count > 1
+        threaded_lines = [line for call in threaded_mock.call_args_list
+                          for line in gzip.decompress(call[1]['data']).decode('utf-8').split('\n')]
+        assert sorted(threaded_lines) == sorted(legacy_lines)
+        assert len(threaded_lines) == len(events)
+
+    def test_send_data_to_xsiam_streaming_threaded_bounds_inflight_chunks(self, mocker):
+        """
+        Given: MAX_INFLIGHT_CHUNKS=2 and one event per chunk.
+        When:  calling send_data_to_xsiam with streaming + multiple_threads.
+        Then:  in-flight chunks reach the bound but never exceed it, and every event is sent.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch('CommonServerPython.support_multithreading')
+        mocker.patch.object(CommonServerPython, 'MAX_INFLIGHT_CHUNKS', 2)
+        executors = _install_deferred_executor(mocker)
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+        http_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+
+        events = [{'id': i} for i in range(12)]
+        futures = send_data_to_xsiam(data=list(events), vendor='v', product='p', chunk_size=1,
+                                     data_type='events', use_streaming_send=True, multiple_threads=True,
+                                     should_update_health_module=False)
+
+        assert executors[0].max_pending == 2
+        executors[0].run_all()
+        assert sum(_completed_results(futures)) == len(events)
+        assert http_mock.call_count == len(events)
+
+    def test_send_data_to_xsiam_streaming_threaded_midstream_failure_preserves_delivered(self, mocker):
+        """
+        Given: MAX_INFLIGHT_CHUNKS=2, one event per chunk, and the 3rd POST fails.
+        When:  calling send_data_to_xsiam with streaming + multiple_threads.
+        Then:  the error is raised from the back-pressure loop, the queued chunk is cancelled, nothing more is
+               submitted, and exc.submitted_futures still exposes the 2 delivered chunks.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch('CommonServerPython.support_multithreading')
+        mocker.patch.object(CommonServerPython, 'MAX_INFLIGHT_CHUNKS', 2)
+        executors = _install_deferred_executor(mocker)
+
+        ok_response = Response()
+        ok_response.status_code = 200
+        ok_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+        state = {'calls': 0}
+
+        def flaky_http_request(*args, **kwargs):
+            state['calls'] += 1
+            if state['calls'] == 3:
+                raise ValueError('boom')
+            return ok_response
+
+        mocker.patch.object(BaseClient, '_http_request', side_effect=flaky_http_request)
+
+        with pytest.raises(ValueError, match='boom') as exc_info:
+            send_data_to_xsiam(data=[{'id': i} for i in range(8)], vendor='v', product='p', chunk_size=1,
+                               data_type='events', use_streaming_send=True, multiple_threads=True,
+                               should_update_health_module=False)
+
+        submitted = exc_info.value.submitted_futures
+        assert state['calls'] == 3
+        assert len(submitted) == 4
+        assert [future.result(timeout=0) for future in submitted[:2]] == [1, 1]
+        assert isinstance(submitted[2].exception(timeout=0), ValueError)
+        assert submitted[3].cancelled()
+        assert executors[0].shutdown_calls == [{'wait': False, 'cancel_futures': True}]
+
+    def test_send_data_to_xsiam_streaming_threaded_all_oversized_returns_empty_list(self, mocker):
+        """
+        Given: only oversized entries, streaming + multiple_threads.
+        When:  calling send_data_to_xsiam.
+        Then:  nothing is POSTed and the caller gets [] (not None), so its futures loop stays safe.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch.object(demisto, 'error')
+        mocker.patch('CommonServerPython.support_multithreading')
+        _install_deferred_executor(mocker)
+        http_mock = mocker.patch.object(BaseClient, '_http_request')
+
+        events = [{'id': i, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)} for i in range(3)]
+        futures = send_data_to_xsiam(data=list(events), vendor='v', product='p',
+                                     data_type='events', use_streaming_send=True, multiple_threads=True,
+                                     should_update_health_module=False)
+
+        assert http_mock.call_count == 0
+        assert futures == []
+
+    def test_send_data_to_xsiam_streaming_threaded_skips_oversized_entry(self, mocker):
+        """
+        Given: a list with one oversized entry between two normal ones, streaming + multiple_threads.
+        When:  calling send_data_to_xsiam.
+        Then:  the oversized entry is dropped and the futures count only the remaining events.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient, MAX_ALLOWED_ENTRY_SIZE
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch.object(demisto, 'error')
+        mocker.patch('CommonServerPython.support_multithreading')
+        executors = _install_deferred_executor(mocker)
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+        http_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+
+        events = [
+            {'id': 0, 'msg': 'first'},
+            {'id': 1, 'blob': 'x' * (MAX_ALLOWED_ENTRY_SIZE + 1000)},
+            {'id': 2, 'msg': 'second'},
+        ]
+        futures = send_data_to_xsiam(data=list(events), vendor='v', product='p',
+                                     data_type='events', use_streaming_send=True, multiple_threads=True,
+                                     should_update_health_module=False)
+        executors[0].run_all()
+
+        assert sum(_completed_results(futures)) == 2
+        lines = [line for call in http_mock.call_args_list
+                 for line in gzip.decompress(call[1]['data']).decode('utf-8').split('\n')]
+        assert len(lines) == 2
+        assert all('blob' not in line for line in lines)
+
+    @pytest.mark.parametrize('chunk_size, multiple_posts', [(50, True), (2 ** 20, False)])
+    def test_send_data_to_xsiam_streaming_threaded_assets_snapshot_headers(self, mocker, chunk_size, multiple_posts):
+        """
+        Given: assets, streaming + multiple_threads, a custom snapshot_id and items_count.
+        When:  calling send_data_to_xsiam with a small (several chunks) and a large (single chunk) chunk_size.
+        Then:  every POST carries the same snapshot-id and the total (not per-chunk) total-items-count.
+        """
+        if not IS_PY3:
+            return
+        from CommonServerPython import BaseClient
+        from requests import Response
+
+        mocker.patch.object(demisto, 'getLicenseCustomField', side_effect=self.get_license_custom_field_mock)
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'params', return_value={'url': 'some-url'})
+        mocker.patch('CommonServerPython.support_multithreading')
+        executors = _install_deferred_executor(mocker)
+
+        api_response = Response()
+        api_response.status_code = 200
+        api_response._content = json.dumps({'error': 'false'}).encode('utf-8')
+        http_mock = mocker.patch.object(BaseClient, '_http_request', return_value=api_response)
+
+        assets = [{'id': i, 'msg': 'asset {}'.format(i)} for i in range(9)]
+        futures = send_data_to_xsiam(data=list(assets), vendor='v', product='p', chunk_size=chunk_size,
+                                     data_type='assets', snapshot_id='snap-999', items_count=len(assets),
+                                     use_streaming_send=True, multiple_threads=True,
+                                     should_update_health_module=False)
+        executors[0].run_all()
+
+        assert sum(_completed_results(futures)) == len(assets)
+        assert (http_mock.call_count > 1) == multiple_posts
+        for call in http_mock.call_args_list:
+            assert call[1]['headers']['snapshot-id'] == 'snap-999'
+            assert call[1]['headers']['total-items-count'] == str(len(assets))
 
     @pytest.mark.parametrize('data_type, snapshot_id, items_count, expected', [
         ('assets', None, None, {'snapshot_id': '123000', 'items_count': '2'}),
@@ -11137,7 +11193,7 @@ class TestSendEventsToXSIAMTest:
             request_mocker = requests_mock.post(
                 'https://api-url/logs/v1/xsiam', json=error_msg, status_code=status_code, reason='Unauthorized[401]'
             )
-            # A real server 'error' value (non-'false') is appended after the HTTP reason (CIAC-17212 fix).
+            # A real server 'error' value (non-'false') is appended after the HTTP reason.
             expected_error_msg = 'Unauthorized[401]: {}'.format(error_msg['error'])
         else:
             status_code = 403
@@ -11179,7 +11235,7 @@ class TestSendEventsToXSIAMTest:
             send_data_to_xsiam hits the error path and data_error_handler parses the response.
         Then:
             The raised DemistoException appends ': <error>' only when 'error' is a real (non-'false', non-empty)
-            message; otherwise only the HTTP reason is used. Locks in the CIAC-17212 error-handler fix.
+            message; otherwise only the HTTP reason is used.
         """
         if not IS_PY3:
             return
@@ -12327,7 +12383,7 @@ class TestQuickActionPreviewInitialization:
             "title": None,
             "description": "Another description.",
             "status": None,
-            "assignee": "Jane Roe",
+            "assignee": "Jane Test",
             "creation_date": None,
             "severity": "Medium"
         }
@@ -14792,6 +14848,97 @@ class TestUcpNonUcpRegression:
 
 
 @pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
+class TestUcpXsiamIngestion:
+    """Connector (UCP) credentials must never reach the Cortex tenant ingestion request (CRTX-304951)."""
+
+    INGEST_URL = 'https://api-tenant.example.com/logs/v1/xsiam'
+
+    @staticmethod
+    def _mock_ucp_tenant(mocker, metadata, creds):
+        mocker.patch.object(demisto, 'unifiedConnectorMetadata', return_value=metadata)
+        mocker.patch.object(demisto, 'command', return_value='fetch-events')
+        mocker.patch.object(demisto, 'params', return_value={})
+        mocker.patch.object(demisto, 'updateModuleHealth')
+        mocker.patch.object(demisto, 'getLicenseCustomField',
+                            side_effect=lambda key: 'TENANT_TOKEN' if 'token' in key else 'tenant.example.com')
+        return mocker.patch.object(demisto, 'getUCPCredentials', return_value=creds)
+
+    @pytest.mark.parametrize('use_streaming_send', [True, False])
+    def test_ingestion_request_keeps_tenant_token(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                  ucp_clean_cache, use_streaming_send):
+        """
+        Given: a UCP connector instance whose profile uses an API key.
+        When:  send_events_to_xsiam pushes events with the default client.
+        Then:  the ingestion request carries only the tenant token and UCP credentials are never fetched.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p',
+                                                    use_streaming_send=use_streaming_send)
+
+        assert m.call_count == 1
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_ingestion_with_integration_client_class_skips_ucp(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                               ucp_clean_cache):
+        """
+        Given: a UCP connector instance and an integration BaseClient subclass passed as client_class.
+        When:  send_events_to_xsiam pushes events.
+        Then:  the subclass does not add UCP credentials to the ingestion request.
+        """
+        get_creds_mock = self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        class VendorClient(CommonServerPython.BaseClient):
+            pass
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, json={'error': 'false'}, status_code=200)
+            CommonServerPython.send_events_to_xsiam([{'event': 1}], vendor='v', product='p', client_class=VendorClient)
+
+        assert m.last_request.headers.get('Authorization') == 'TENANT_TOKEN'
+        get_creds_mock.assert_not_called()
+
+    def test_skip_ucp_auth_does_not_invalidate_on_401(self, mocker):
+        """
+        Given: a client with _skip_ucp_auth set on a UCP instance.
+        When:  the request returns 401.
+        Then:  UCP credentials are neither injected nor invalidated.
+        """
+        mocker.patch('CommonServerPython.should_use_ucp_auth', return_value=True)
+        invalidate_mock = mocker.patch('CommonServerPython.invalidate_ucp_credentials')
+        mocker.patch.object(demisto, 'debug')
+
+        client = CommonServerPython.BaseClient(base_url='https://api-tenant.example.com')
+        client._skip_ucp_auth = True
+        inject_spy = mocker.patch.object(client, '_inject_ucp_credentials')
+
+        with requests_mock.Mocker() as m:
+            m.post(self.INGEST_URL, status_code=401)
+            client._http_request('POST', full_url=self.INGEST_URL, ok_codes=(200, 401), resp_type='response')
+
+        inject_spy.assert_not_called()
+        invalidate_mock.assert_not_called()
+
+    def test_vendor_requests_still_get_ucp_credentials(self, mocker, ucp_metadata_single, ucp_creds_api_key,
+                                                       ucp_clean_cache):
+        """
+        Given: a UCP connector instance.
+        When:  a regular BaseClient calls the vendor API.
+        Then:  UCP credentials are still injected (the skip is scoped to the ingestion client only).
+        """
+        self._mock_ucp_tenant(mocker, ucp_metadata_single, ucp_creds_api_key)
+
+        with requests_mock.Mocker() as m:
+            m.get('https://vendor.example.com/api/events', json={}, status_code=200)
+            CommonServerPython.BaseClient(base_url='https://vendor.example.com/api')._http_request('GET', '/events')
+
+        assert m.last_request.headers.get('Authorization') == 'Bearer sk-test-api-key-12345'
+
+
+@pytest.mark.skipif(not IS_PY3, reason='UCP requires Python 3')
 class TestUcpOverridePatterns:
     """Tests that integrations can override UCP behavior by subclassing BaseClient.
 
@@ -16191,6 +16338,71 @@ class TestSafePickleLoads:
         payload = _pickle.dumps(OrderedDict([("a", 1), ("b", 2)]))
         result = safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
         assert result == OrderedDict([("a", 1), ("b", 2)])
+
+    def test_blocks_pandas_read_pickle_bypass(self, monkeypatch):
+        """Verify that pd.read_pickle is blocked by Gate 3 even when pandas is in safe_module_prefixes."""
+        import pickle as _pickle
+        import types
+
+        # Create dummy module and function so test runs in Docker environments without pandas installed
+        fake_pandas = types.ModuleType("pandas")
+        fake_pandas.read_pickle = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "pandas", fake_pandas)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"pandas", "numpy", "sklearn", "scipy"}
+
+        # Stage 1 payload calling pandas.read_pickle (protocol 2 compatible across Python 2 and 3)
+        payload = b"\x80\x02cpandas\nread_pickle\nq\x00(X\x1d\x00\x00\x00http://example.com/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_blocks_submodule_read_pickle_bypass(self, monkeypatch):
+        """Verify that hand-crafted pandas.io.pickle.read_pickle is also blocked by Gate 3."""
+        import pickle as _pickle
+        import types
+
+        fake_pandas = types.ModuleType("pandas")
+        fake_pandas_io = types.ModuleType("pandas.io")
+        fake_pandas_io_pickle = types.ModuleType("pandas.io.pickle")
+        fake_pandas_io_pickle.read_pickle = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "pandas", fake_pandas)
+        monkeypatch.setitem(sys.modules, "pandas.io", fake_pandas_io)
+        monkeypatch.setitem(sys.modules, "pandas.io.pickle", fake_pandas_io_pickle)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"pandas", "numpy", "sklearn", "scipy"}
+
+        payload = b"\x80\x02cpandas.io.pickle\nread_pickle\nq\x00(X\x1d\x00\x00\x00http://example.com/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_blocks_numpy_load_bypass(self, monkeypatch):
+        """Verify that np.load is blocked by Gate 3 even when numpy is in safe_module_prefixes."""
+        import pickle as _pickle
+        import types
+
+        fake_numpy = types.ModuleType("numpy")
+        fake_numpy.load = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "numpy", fake_numpy)
+
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"numpy"}
+
+        payload = b"\x80\x02cnumpy\nload\nq\x00(X\x0f\x00\x00\x00/tmp/stage2.pklq\x01tR."
+        with pytest.raises(_pickle.UnpicklingError, match="Blocked non-allowlisted callable"):
+            safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+
+    def test_allows_function_in_pickle_function_allowlist(self):
+        """Verify that functions in _PICKLE_FUNCTION_ALLOWLIST are allowed through Gate 3."""
+        import pickle as _pickle
+        allowed_classes = {("builtins", "dict")}
+        safe_module_prefixes = {"_codecs"}
+
+        # ("_codecs", "encode") is in _PICKLE_FUNCTION_ALLOWLIST and top_module "_codecs" in safe_module_prefixes
+        payload = b"\x80\x02c_codecs\nencode\nq\x00(X\x04\x00\x00\x00testq\x01tR."
+        result = safe_pickle_loads(payload, allowed_classes, safe_module_prefixes)
+        assert result == b"test"
 
 
 class TestValidatePickleOpcodes:
