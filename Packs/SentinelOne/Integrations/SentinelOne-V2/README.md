@@ -21,7 +21,7 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Defines Alert severity to fetch. Supported values: Low, Medium, High, Critical. |  | False |
 | Define which Alerts should be fetched. |  | False |
 | Define which Threats should be fetched. |  | False |
-| Fetch limit: The maximum number of threats or alerts to fetch | The maximum number of threats or alerts to fetch in each fetch cycle. For UAM alerts the limit applies to each selected view type separately, so the maximum per cycle is the limit multiplied by the number of selected view types. | False |
+| Fetch limit: The maximum number of threats or alerts to fetch (for UAM alerts, per selected view type) | The maximum number of threats or alerts to fetch in each fetch cycle. For UAM alerts the limit applies to each selected view type separately, so the maximum per cycle is the limit multiplied by the number of selected view types. | False |
 | Site IDs | Comma-separated list of site IDs to fetch incidents for. Leave blank to fetch all sites. | False |
 | Block Site IDs | Comma-separated list of site IDs for where hashes should be blocked. If left blank all hashes will be blocked globally. If filled out with site ids all hashes will be no longer be blocked globally, they will now be blocked in the scope of those sites. | False |
 | Trust any certificate (not secure) |  | False |

@@ -117,7 +117,7 @@ configuration:
   - UNRESOLVED
   - IN_PROGRESS
 - name: fetch_limit
-  display: 'Fetch limit: The maximum number of threats or alerts to fetch'
+  display: 'Fetch limit: The maximum number of threats or alerts to fetch (for UAM alerts, per selected view type)'
   type: 0
   section: Collect
   required: false
