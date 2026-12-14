@@ -5947,6 +5947,11 @@
             "integrations": "Palo Alto Networks Prisma AIRS - AI Runtime Security",
             "playbookID": "PaloAltoNetworks_Prisma_AIRs_Runtime_Scan_Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "CertificateManagerSaaS",
+            "playbookID": "CertificateManagerSaaS - Test",
+            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {
@@ -6179,6 +6184,7 @@
         "MSGraph_DeviceManagement_Test_self_deployed_prod": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
         "DisableUser - Test": "AD test server rejects the password used by ad-create-user (unwillingToPerform) and the created Graph user is not found in time",
         "ExpirePassword - Test": "Intermittent, the created Graph user is not always found in time"
+        "CertificateManagerSaaS - Test": "No instance"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
