@@ -112,9 +112,12 @@ call docusign_common_fields
     API: GET - /restapi/v2.1/accounts/{accountId}/users/{userId}
    References: https://developers.docusign.com/docs/esign-rest-api/reference/users/users/
    Gets the user information for a specified user using a userId (GUID). To find a user based on their email address, use the list endpoint.
-   This is a user inventory record (not an activity), so it is not tagged as an XDM story.
+   User inventory records are mapped to the saas audit XDM story.
 */
-    xdm.event.type = check_event_type,
+    xdm.event.type = "saas audit",
+    xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
+    xdm.event.original_event_type = check_event_type,
+    xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.target.user.username = userName,
     xdm.target.identity.username = userName,
     xdm.target.user.identifier = userId,
