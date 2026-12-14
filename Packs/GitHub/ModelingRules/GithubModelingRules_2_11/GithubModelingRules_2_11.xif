@@ -1,21 +1,114 @@
- [MODEL: dataset=github_github_audit_raw]
-filter
-    action in("oauth_application*","org_credential_authorization*")
+[MODEL: dataset=github_github_audit_raw]
+// GitHub Enterprise / Organization audit log -> XDM (XDM Story + SaaS identity enrichment)
+// Every action is mapped to exactly one story:
+//   * Authentication     -> *.sso_response (SAML SSO sign-in)
+//   * Entity Management  -> team.*, org member changes, enterprise admins/roles, credentials (PAT, keys, SSO credential
+//                           authorization), webhooks, branch protection, app installations / OAuth apps
+//   * File Hosting       -> git.clone / git.fetch / git.push / repo.download_zip
+//   * SaaS Audit         -> all other actions
+// The audit log only records completed actions, so the outcome is always success.
+alter
+    get_actor_id      = to_string(to_integer(actor_id)),
+    get_org_id        = to_string(to_integer(org_id)),
+    get_user_id       = if(to_integer(user_id) = 0, null, to_string(to_integer(user_id))),
+    get_token_id      = if(to_integer(token_id) = 0, null, to_string(to_integer(token_id))),
+    get_verb          = arrayindex(split(action, "."), -1),
+    get_prefix        = arrayindex(split(action, "."), 0),
+    get_is_auth       = if(action ~= "\.sso_response$", true, false),
+    get_is_file       = if(action in ("git.clone", "git.fetch", "git.push", "repo.download_zip"), true, false),
+    get_is_entity_management = if(
+        action ~= "^(team|enterprise_role|role|personal_access_token|public_key|org_credential_authorization|hook|protected_branch|integration_installation|oauth_application)\."
+        or action ~= "^org\.(add_member|remove_member|update_member|invite_member|cancel_invitation|oauth_app_access_)"
+        or action ~= "^business\.(add_admin|remove_admin|invite_admin|cancel_admin_invitation|invite_unaffiliated_member|remove_member|add_member)",
+        true, false),
+    get_actor_ip      = actor_ip
 | alter
-    //_time = timestamp_seconds(to_integer(divide(created_at, 1000))),
+    get_actor_ipv4    = if(is_ipv4(get_actor_ip), get_actor_ip, null),
+    get_actor_ipv6    = if(is_ipv6(get_actor_ip), get_actor_ip, null),
+    get_target_user_id = if(get_is_auth, get_actor_id, get_user_id),
+    get_target_user    = if(get_is_auth, actor, user)
+| alter
+    xdm.event.id = _document_id,
+    xdm.event.original_event_type = action,
+    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", get_is_file, "file hosting", "saas audit"),
+    xdm.event.tags = if(get_is_auth,
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
+    xdm.event.operation = if(
+        get_is_auth, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
+        action in ("git.clone", "git.fetch", "repo.download_zip"), XDM_CONST.OPERATION_TYPE_DOWNLOAD,
+        action = "git.push", XDM_CONST.OPERATION_TYPE_UPLOAD,
+        action in ("team.add_member", "org.add_member", "business.add_member"), XDM_CONST.OPERATION_TYPE_ADD_TO_GROUP,
+        action in ("team.remove_member", "org.remove_member", "business.remove_member"), XDM_CONST.OPERATION_TYPE_REMOVE_FROM_GROUP,
+        action in ("business.add_admin", "business.invite_admin"), XDM_CONST.OPERATION_TYPE_ASSIGN_ROLE,
+        action = "business.remove_admin", XDM_CONST.OPERATION_TYPE_REMOVE_ROLE,
+        action in ("public_key.create", "org_credential_authorization.grant", "personal_access_token.request_created", "personal_access_token.access_granted"), XDM_CONST.OPERATION_TYPE_ADD_PROGRAMMATIC_CREDENTIAL,
+        action in ("public_key.delete", "org_credential_authorization.deauthorize", "org_credential_authorization.revoke", "personal_access_token.access_revoked"), XDM_CONST.OPERATION_TYPE_REMOVE_PROGRAMMATIC_CREDENTIAL,
+        get_verb in ("create", "created", "add_to_organization"), XDM_CONST.OPERATION_TYPE_CREATE,
+        get_verb in ("destroy", "delete", "deleted"), XDM_CONST.OPERATION_TYPE_DELETE,
+        get_verb in ("enable", "unsuspend"), XDM_CONST.OPERATION_TYPE_ENABLE,
+        get_verb in ("disable", "suspend"), XDM_CONST.OPERATION_TYPE_DISABLE,
+        get_verb ~= "^(update|rename|change_|config_changed|events_changed|version_updated|repositories_added|repositories_removed)", XDM_CONST.OPERATION_TYPE_UPDATE,
+        operation_type = "create", XDM_CONST.OPERATION_TYPE_CREATE,
+        operation_type = "modify", XDM_CONST.OPERATION_TYPE_UPDATE,
+        operation_type = "remove", XDM_CONST.OPERATION_TYPE_DELETE,
+        operation_type = "access", XDM_CONST.OPERATION_TYPE_READ,
+        null),
+    xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
+    xdm.observer.type = "github",
+    xdm.source.ipv4 = get_actor_ipv4,
+    xdm.source.ipv6 = get_actor_ipv6,
+    xdm.source.host.ipv4_addresses = if(get_actor_ipv4 != null, arraycreate(get_actor_ipv4), null),
+    xdm.source.host.ipv6_addresses = if(get_actor_ipv6 != null, arraycreate(get_actor_ipv6), null),
+    xdm.source.user_agent = user_agent,
+    xdm.source.location.country = json_extract_scalar(actor_location, "$.country_code"),
+    // source.user.identifier falls back to the org / enterprise for system-generated events with no actor,
+    // so every event carries an initiator for the SaaS audit story.
+    xdm.source.user.identifier = coalesce(get_actor_id, actor, org, business),
     xdm.source.user.username = actor,
+    xdm.source.user.upn = external_identity_nameid,
+    xdm.source.user.user_type = if(actor_is_bot = true, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT, actor_is_bot = false, XDM_CONST.USER_TYPE_REGULAR, null),
+    xdm.source.identity.identifier = get_actor_id,
     xdm.source.identity.username = actor,
-    xdm.source.location.country = json_extract_scalar(actor_location, "$.country_code"),
-    xdm.event.operation = action;
-
-filter
-    action in("org*","role*","account*","advisory_credit*","billing*","business*","codespaces*","dependabot_alerts*","dependabot_alerts_new_repos*","dependabot_security_updates*","dependabot_security_updates_new_repos*","dependency_graph*","dependency_graph_new_repos*","discussion_post*","discussion_post_reply*","enterprise*","environment*","git*","hook*","integration_installation_request*","ip_allow_list*","ip_allow_list_entry*","issue*","marketplace_agreement_signature*","marketplace_listing*","members_can_create_pages*","org_secret_scanning_custom_pattern*","organization_label*","packages*","payment_method*","profile_picture*","project*","protected_branch*","pull_request*","pull_request_review*","pull_request_review_comment*","repo*","repository_advisory*","repository_content_analysis*","repository_dependency_graph*","repository_secret_scanning*","repository_secret_scanning_custom_pattern*","repository_secret_scanning_push_protection*","repository_vulnerability_alert*","repository_vulnerability_alerts*","secret_scanning*","secret_scanning_new_repos*","sponsors*","team*","team_discussions*","workflows*")
-| alter
-    //_time = timestamp_seconds(to_integer(divide(created_at, 1000))),
-    xdm.source.location.country = json_extract_scalar(actor_location, "$.country_code"),
-    xdm.target.user.username = org,
-    xdm.target.identity.username = org,
+    xdm.source.identity.upn = external_identity_nameid,
+    xdm.source.identity.user_type = if(actor_is_bot = true, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT, actor_is_bot = false, XDM_CONST.USER_TYPE_REGULAR, null),
+    xdm.source.identity.identity_type = if(actor_is_bot = true, XDM_CONST.IDENTITY_TYPE_SERVICE, actor_is_bot = false, XDM_CONST.IDENTITY_TYPE_USER, null),
+    xdm.source.identity.realm = get_org_id,
+    xdm.source.identity.asset.type_id = if(actor_is_bot = false, XDM_CONST.ASSET_TYPE_GITHUB_USER, null),
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_GITHUB,
+    xdm.target.user.identifier = get_target_user_id,
+    xdm.target.user.username = get_target_user,
+    xdm.target.user.upn = if(get_is_auth, external_identity_nameid, null),
+    xdm.target.identity.identifier = get_target_user_id,
+    xdm.target.identity.username = get_target_user,
+    xdm.target.identity.upn = if(get_is_auth, external_identity_nameid, null),
+    xdm.target.identity.identity_type = if(get_target_user != null, XDM_CONST.IDENTITY_TYPE_USER, null),
+    xdm.target.identity.realm = if(get_target_user_id != null, get_org_id, null),
+    xdm.target.identity.asset.type_id = if(get_target_user_id != null, XDM_CONST.ASSET_TYPE_GITHUB_USER, null),
+    xdm.target.asset.provider = if(get_target_user != null, XDM_CONST.PROVIDER_GITHUB, null),
     xdm.target.cloud.project = repo,
-    xdm.source.user.username = actor,
-    xdm.source.identity.username = actor,
-    xdm.event.operation = action;
+    xdm.target.resource.name = if(get_is_auth, "GitHub", coalesce(repo, team, org, business)),
+    xdm.target.resource.type = if(get_is_auth, null, repo != null, "repository", team != null, "team", org != null, "organization", business != null, "enterprise", null),
+    xdm.target.resource.parent_id = coalesce(org, business),
+    xdm.target.file.path = if(get_is_file, repo, null),
+    xdm.target.file.file_type = if(get_is_file, "FILE", null),
+    xdm.entity_management.target.type = if(
+        action ~= "^team\." or action ~= "^(org|business)\.(add|remove)_member", XDM_CONST.ENTITY_TYPE_GROUP,
+        action ~= "^(enterprise_role|role)\." or action ~= "^business\..*admin", XDM_CONST.ENTITY_TYPE_ROLE,
+        get_prefix in ("personal_access_token", "public_key", "org_credential_authorization"), XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS,
+        get_prefix = "protected_branch", XDM_CONST.ENTITY_TYPE_POLICY,
+        null),
+    xdm.entity_management.target.sub_type = if(
+        get_prefix = "personal_access_token", XDM_CONST.ENTITY_SUB_TYPE_PERSONAL_ACCESS_TOKEN,
+        get_prefix = "public_key" and repo != null, XDM_CONST.ENTITY_SUB_TYPE_DEPLOY_KEY,
+        get_prefix in ("integration_installation", "oauth_application") or action ~= "^org\.oauth_app_access_", XDM_CONST.ENTITY_SUB_TYPE_APPLICATION,
+        null),
+    xdm.entity_management.target.id = if(get_is_entity_management, coalesce(get_token_id, to_string(to_integer(hook_id))), null),
+    xdm.entity_management.target.name = if(get_is_entity_management,
+        coalesce(team, if(action ~= "^business\..*admin", "enterprise owner", null), integration, if(action ~= "^(enterprise_role|role)\.", name, null), repo), null),
+    xdm.entity_management.entity.id = if(get_is_entity_management, get_user_id, null),
+    xdm.entity_management.entity.sub_type = if(get_is_entity_management and user != null, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
+    xdm.auth.auth_method = if(get_is_auth, "OTHER", null),
+    xdm.auth.server = if(get_is_auth, issuer, null),
+    xdm.auth.service = if(get_is_auth, "SP", null),
+    xdm.auth.logon_type = if(get_is_auth, XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, null);
