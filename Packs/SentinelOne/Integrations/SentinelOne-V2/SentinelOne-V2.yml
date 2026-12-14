@@ -61,7 +61,7 @@ configuration:
   - STAR
   - THIRD_PARTY
   required: false
-  additionalinfo: Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position.
+  additionalinfo: Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
 - name: fetch_uam_severity
   display: Defines UAM Alert severity to fetch.
   type: 16
@@ -122,6 +122,7 @@ configuration:
   section: Collect
   required: false
   defaultvalue: '10'
+  additionalinfo: The maximum number of threats or alerts to fetch in each fetch cycle. For UAM alerts the limit applies to each selected view type separately, so the maximum per cycle is the limit multiplied by the number of selected view types.
 - name: fetch_site_ids
   display: Site IDs
   type: 0

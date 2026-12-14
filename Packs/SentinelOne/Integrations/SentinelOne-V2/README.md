@@ -14,14 +14,14 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | Fetch incidents from type |  | False |
-| Fetch incidents from UAM Alert type | Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
+| Fetch incidents from UAM Alert type | Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
 | Defines UAM Alert severity to fetch. | Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days, 3 months, 1 year) |  | False |
 | Minimum risk score for importing incidents (0-10), where 0 is low risk and 10 is high risk. Relevant for API version 2.0. |  | False |
 | Defines Alert severity to fetch. Supported values: Low, Medium, High, Critical. |  | False |
 | Define which Alerts should be fetched. |  | False |
 | Define which Threats should be fetched. |  | False |
-| Fetch limit: The maximum number of threats or alerts to fetch |  | False |
+| Fetch limit: The maximum number of threats or alerts to fetch | The maximum number of threats or alerts to fetch in each fetch cycle. For UAM alerts the limit applies to each selected view type separately, so the maximum per cycle is the limit multiplied by the number of selected view types. | False |
 | Site IDs | Comma-separated list of site IDs to fetch incidents for. Leave blank to fetch all sites. | False |
 | Block Site IDs | Comma-separated list of site IDs for where hashes should be blocked. If left blank all hashes will be blocked globally. If filled out with site ids all hashes will be no longer be blocked globally, they will now be blocked in the scope of those sites. | False |
 | Trust any certificate (not secure) |  | False |
