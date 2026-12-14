@@ -675,36 +675,40 @@ def apply_ai(plan, response, instance):
     ensure_fresh(plan.get("prepared_at"))
     if plan.get("core_instance") != instance:
         raise ValueError("Analysis plan targets another integration")
-    report = plan["baseline"]
+    report = dict(plan["baseline"])
+    report["findings"] = [dict(finding) for finding in report["findings"]]
     by_key = {f.get("key"): f for f in report["findings"] if f.get("key")}
+    items_by_key = {item["key"]: item for item in plan["items"]}
     decisions = normalize_analysis(plan, response) if plan.get("Required") else []
-    for item in plan["items"]:
-        by_key[item["key"]].update(status="unresolved", reason="Analysis result is missing or uncertain")
     for decision in decisions:
         finding = by_key.get(decision["key"])
-        item = next((entry for entry in plan["items"] if entry["key"] == decision["key"]), None)
+        item = items_by_key.get(decision["key"])
         if not finding or not item:
             raise ValueError("Analysis returned an unknown release")
         finding["analysis"] = decision
-        if decision["confidence"] < 0.8 or decision["probability"] < 0.8 or decision["status"] == "unknown":
+        # Jev may add positive evidence of impact, but cannot clear a deterministic hold.
+        if finding["status"] == "affected":
             continue
-        if decision["status"] == "nonbreaking":
-            finding.update(
-                status="not_flagged", reason="Jev reviewed the release as nonbreaking above the automated-update threshold."
-            )
-        elif decision["status"] == "affected":
+        confident = decision["confidence"] >= 0.8 and decision["probability"] >= 0.8
+        if confident and decision["status"] == "affected":
             components = [c for c in item["candidates"] if c.get("id") in decision["component_ids"]]
             if components:
                 finding.update(
                     status="affected", affected_components=components, reason="Jev identified an observed component as affected."
                 )
-            else:
-                finding.update(status="unresolved", reason="Jev marked impact but did not bind it to a known observed component.")
+                continue
+        if finding["status"] != "not_flagged":
+            continue
+        if not confident or decision["status"] == "unknown":
+            finding.update(status="unresolved", reason="Analysis result is missing or uncertain")
+        elif decision["status"] == "affected":
+            finding.update(status="unresolved", reason="Jev marked impact but did not bind it to a known observed component.")
         elif decision["status"] == "unaffected":
             finding.update(
                 status="unresolved",
                 reason="Negative impact judgment cannot establish absence across partial environment coverage.",
             )
+        # A confident nonbreaking judgment leaves the clean baseline unchanged.
     report.update(
         analysis_provider="TypeSafe Jev", ai_decision_count=len(decisions), expected_ai_decision_count=len(plan["items"])
     )
@@ -712,6 +716,8 @@ def apply_ai(plan, response, instance):
         key: sum(1 for f in report["findings"] if f.get("status") == key)
         for key in ("affected", "unresolved", "notice", "not_flagged")
     }
+    if report["counts"]["unresolved"]:
+        report["health"] = "incomplete"
     return report
 
 
@@ -792,6 +798,8 @@ def install_updates(snapshot, report, instance, dry_run):
             reason = "The updater cannot replace itself while running"
         elif pack.get("collection_issue") or not pack.get("releases"):
             reason = pack.get("collection_issue") or "Missing release evidence"
+        elif any(normalize_breaking(release.get("breaking")) is True for release in pack["releases"]):
+            reason = "Publisher marked a release as breaking"
         elif len(release_findings) != len(pack["releases"]) or any(
             f.get("status") != "not_flagged" or not (f.get("release_notes") or f.get("breaking_notes")) for f in release_findings
         ):

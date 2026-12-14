@@ -51,13 +51,25 @@ failed.
 2. Resolve newer releases and recursive mandatory dependencies.
 3. Send release evidence to Jev in bounded batches.
 4. Validate that each Jev judgment maps to the supplied release evidence.
-5. Hold uncertain, unsupported, or potentially affected updates for review.
+5. Hold uncertain, unsupported, or potentially affected updates for review. Jev can add a hold but cannot clear one.
 6. In non-dry-run mode, install approved updates and verify exact versions.
 7. Create or update one review case per held or failed pack version.
 
 The playbook does not treat a Jev answer as direct authorization. Installation
 and case handling are controlled by deterministic checks in the
 `TypeSafeJevMarketplaceAssessment` automation.
+
+## Data sent to TypeSafe Jev
+
+The playbook sends release notes, breaking-change notes, pack IDs and versions,
+publisher breaking-change flags, and coverage metadata to the configured
+TypeSafe Jev API. For each pack being assessed, the evidence includes mapped
+enabled integration instance names, IDs, brands, display labels, and pack
+mappings. It also includes the count of unmapped components.
+
+This data is sent when there are releases to assess, including with
+`DryRun=true`. Dry run prevents pack installations and case changes; it does
+not prevent requests to TypeSafe Jev.
 
 ## Test commands
 

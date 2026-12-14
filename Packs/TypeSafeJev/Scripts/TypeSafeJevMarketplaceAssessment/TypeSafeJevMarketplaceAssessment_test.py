@@ -426,12 +426,24 @@ def test_assessment_reports_metadata_gaps_and_all_status_counts():
 
 
 def test_prepare_ai_builds_evidence_bound_questions_and_empty_plan():
-    component = {"id": "instance-1", "pack_id": "ExamplePack", "enabled": True}
-    snapshot = _snapshot([_pack([{"version": "2.0.0", "breaking": True, "breaking_notes": "Removed API."}])], [component])
+    component = {
+        "id": "instance-1",
+        "name": "Enabled example",
+        "brand": "Example",
+        "display": "Example Integration",
+        "pack_id": "ExamplePack",
+        "enabled": True,
+    }
+    snapshot = _snapshot(
+        [_pack([{"version": "2.0.0", "breaking": True, "breaking_notes": "Removed API."}])],
+        [component, {**component, "id": "disabled", "enabled": False}, {**component, "pack_id": "OtherPack"}],
+    )
     plan = marketplace.prepare_ai(snapshot, "Core", "jev-1.13.0")
     assert plan["Required"] is True
     assert plan["items"][0]["candidates"] == [component]
-    assert json.loads(plan["QuestionsJSON"])["release_0_component"]["criteria"]["component_0"]
+    questions = json.loads(json.loads(plan["BatchJSON"][0])["QuestionsJSON"])
+    assert questions["release_0"]["instructions"]["evidence"]["observed_enabled_components"] == [component]
+    assert json.loads(questions["release_0_component"]["criteria"]["component_0"]) == component
     empty = marketplace.prepare_ai(_snapshot(), "Core", "")
     assert empty["Required"] is False
     assert empty["BatchJSON"] == []
@@ -469,6 +481,103 @@ def test_normalize_and_apply_ai_validate_evidence_and_impact_paths():
             marketplace.normalize_analysis(plan, bad)
     with pytest.raises(ValueError, match="another integration"):
         marketplace.apply_ai(plan, response, "OtherCore")
+
+
+@pytest.mark.parametrize(
+    ("breaking", "breaking_notes", "notes", "expected"),
+    [
+        (True, "The Example integration was removed.", "Changes.", "affected"),
+        (True, "Migration instructions apply to legacy mode.", "Changes.", "unresolved"),
+        (False, "", "Deprecated.", "notice"),
+    ],
+)
+def test_nonbreaking_jev_cannot_clear_a_baseline_hold(monkeypatch, breaking, breaking_notes, notes, expected):
+    component = {"id": "i1", "pack_id": "ExamplePack", "brand": "Example", "enabled": True}
+    snapshot = _snapshot(
+        [_pack([{"version": "2.0.0", "breaking": breaking, "breaking_notes": breaking_notes, "notes": notes}])],
+        [component],
+    )
+    plan = marketplace.prepare_ai(snapshot, "Core", "jev-1.13.0")
+    baseline = plan["baseline"]["findings"][0].copy()
+    response = {
+        "model": plan["model_alias"],
+        "answers": {"release_0": _answer("nonbreaking", list(marketplace.IMPACT_OPTIONS))},
+    }
+    output = {}
+    monkeypatch.setattr(marketplace, "CommandResults", lambda **kwargs: kwargs["outputs"], raising=False)
+    monkeypatch.setattr(marketplace, "return_results", lambda value: output.update(value), raising=False)
+    monkeypatch.setattr(marketplace, "core", lambda *_args: [{"id": "ExamplePack", "currentVersion": "1.0.0"}])
+    calls = []
+    monkeypatch.setattr(marketplace, "_command", lambda *args: calls.append(args))
+    marketplace.main(
+        {
+            "action": "apply_ai",
+            "core_instance": "Core",
+            "review_plan": json.dumps(plan),
+            "analysis_response": json.dumps(response),
+        }
+    )
+    finding = output["findings"][0]
+    assert finding["status"] == expected
+    assert finding["reason"] == baseline["reason"]
+    assert finding["affected_components"] == baseline["affected_components"]
+    assert finding["analysis"]["status"] == "nonbreaking"
+    assert output["counts"][expected] == 1
+    report = output.copy()
+    marketplace.main(
+        {
+            "action": "install",
+            "core_instance": "Core",
+            "snapshot": json.dumps(snapshot),
+            "assessment": json.dumps(report),
+            "dry_run": "false",
+        }
+    )
+    assert output["held"][0]["pack_id"] == "ExamplePack"
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected", "eligible"),
+    [
+        ("nonbreaking", "not_flagged", True),
+        ("affected", "affected", False),
+        ("unaffected", "unresolved", False),
+        (None, "unresolved", False),
+    ],
+)
+def test_jev_can_add_a_hold_to_a_clean_baseline(monkeypatch, answer, expected, eligible):
+    component = {"id": "i1", "pack_id": "ExamplePack", "enabled": True}
+    snapshot = _snapshot([_pack([{"version": "2.0.0", "breaking": False, "notes": "Routine maintenance."}])], [component])
+    plan = marketplace.prepare_ai(snapshot, "Core", "jev-1.13.0")
+    answers = {}
+    if answer:
+        answers = {
+            "release_0": _answer(answer, list(marketplace.IMPACT_OPTIONS)),
+            "release_0_component": _answer("component_0", ["none", "unobserved", "component_0"]),
+        }
+    report = marketplace.apply_ai(plan, {"model": plan["model_alias"], "answers": answers}, "Core")
+    assert report["findings"][0]["status"] == expected
+    assert report["counts"][expected] == 1
+    assert (report["health"] == "incomplete") == (expected == "unresolved")
+    assert plan["baseline"]["findings"][0]["status"] == "not_flagged"
+    monkeypatch.setattr(marketplace, "core", lambda *_args: [{"id": "ExamplePack", "currentVersion": "1.0.0"}])
+    installation = marketplace.install_updates(snapshot, report, "Core", True)
+    assert installation["held"][0]["reason"].startswith("Dry run: eligible") == eligible
+
+
+@pytest.mark.parametrize("breaking", [True, "true"])
+def test_installer_holds_publisher_breaking_release_even_with_nonbreaking_report(monkeypatch, breaking):
+    snapshot = _snapshot([_pack([{"version": "2.0.0", "breaking": breaking, "notes": "Changes."}])])
+    report = marketplace.assess(snapshot, "Core")
+    report.update(analysis_provider="TypeSafe Jev", ai_decision_count=1, expected_ai_decision_count=1)
+    report["findings"][0].update(status="not_flagged", publisher_breaking=False)
+    monkeypatch.setattr(marketplace, "core", lambda *_args: [{"id": "ExamplePack", "currentVersion": "1.0.0"}])
+    calls = []
+    monkeypatch.setattr(marketplace, "_command", lambda *args: calls.append(args))
+    result = marketplace.install_updates(snapshot, report, "Core", False)
+    assert result["held"][0]["reason"] == "Publisher marked a release as breaking"
+    assert not calls
 
 
 def test_review_payload_includes_decision_evidence_and_deduplication_key():
