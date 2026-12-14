@@ -980,7 +980,7 @@ def execute_with_retry(func: Callable, *args, **kwargs) -> Any:
             demisto.error(f"CTIX: RETRY_COUNT exceeded {RETRY_COUNT}. Error: {e}")
             raise e
         demisto.error(f"CTIX: Hit an error: {e}. Waiting 60 seconds before retrying... (Retry {RETRY_COUNT})")
-        time.sleep(60)  # pylint: disable=E9003
+        time.sleep(60)  # xsoar-lint: disable=E9003
         return func(*args, **kwargs)
 
 

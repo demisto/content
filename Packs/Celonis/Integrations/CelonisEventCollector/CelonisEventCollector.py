@@ -125,7 +125,7 @@ def fetch_events(client: Client, fetch_limit: int, get_events_args: dict = None)
             if e.res.status_code == 429:
                 retry_after = int(e.res.headers.get("x-ratelimit-reset", 2))
                 demisto.debug(f"Rate limit reached. Waiting {retry_after} seconds before retrying.")
-                time.sleep(retry_after)  # pylint: disable=E9003
+                time.sleep(retry_after)  # xsoar-lint: disable=E9003
                 continue
             if e.res.status_code == 401:
                 demisto.debug("Regenerates token for fetching audit logs.")

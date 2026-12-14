@@ -4882,7 +4882,7 @@ def get_xql_query_results_platform_polling(client: Client, execution_id: str, ti
         demisto.debug(
             f"Got status 'PENDING' for {execution_id}, next poll in {interval_in_secs} seconds. Timeout in {t_to_timeout}"
         )
-        time.sleep(interval_in_secs)  # pylint: disable=E9003
+        time.sleep(interval_in_secs)  # xsoar-lint: disable=E9003
 
     return outputs
 

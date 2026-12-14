@@ -1,4 +1,4 @@
-# pylint: disable=E9010
+# xsoar-lint: disable=E9010
 from CommonServerPython import *
 
 """ IMPORTS """

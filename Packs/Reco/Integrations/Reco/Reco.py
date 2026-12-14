@@ -279,7 +279,7 @@ class RecoClient(BaseClient):
                         f"Rate limited (429) on {url_suffix}, "
                         f"retrying in {retry_after}s (attempt {attempt + 1}/{RATE_LIMIT_MAX_RETRIES})"
                     )
-                    time.sleep(retry_after)  # pylint: disable=E9003
+                    time.sleep(retry_after)  # xsoar-lint: disable=E9003
                 else:
                     raise
         raise DemistoException(f"Max retries ({RATE_LIMIT_MAX_RETRIES}) exceeded for {url_suffix}")

@@ -277,7 +277,7 @@ def restart_all_failed_tasks(
             # to avoid overloading the engine queue when scanning many alerts.
             if total_restarted % group_size == 0:
                 demisto.debug(f"Reached group size {group_size}, sleeping for {sleep_time} seconds.")
-                time.sleep(sleep_time)  # pylint: disable=E9003
+                time.sleep(sleep_time)  # xsoar-lint: disable=E9003
 
     return restarted_tasks, failed_to_restart
 

@@ -520,7 +520,7 @@ class CapeSandboxClient(BaseClient):  # noqa: F405
                 f"Retrying after {wait_time} seconds."
             )
 
-            time.sleep(wait_time)  # pylint: disable=E9003
+            time.sleep(wait_time)  # xsoar-lint: disable=E9003
             return True
         else:
             # Max retries exceeded

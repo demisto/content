@@ -6,7 +6,7 @@ import traceback
 import types
 import uuid
 
-# pylint: disable=E9010, E9011
+# xsoar-lint: disable=E9010, E9011
 import demistomock as demisto  # noqa: F401
 import urllib3
 from CommonServerPython import *  # noqa: F401

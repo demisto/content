@@ -33,7 +33,7 @@ class RangeReplace(Replace):
         self._end_value = self.get_typed_value(end_value)
         self.replacement = self.get_typed_value(replacement)
 
-    def should_replace(self, value) -> bool:  # pylint: disable=W9014
+    def should_replace(self, value) -> bool:  # xsoar-lint: disable=W9014
         demisto.debug(f"MapRangeValues, RangeReplace class, should_replace {self._start_value=} {value=} {self._end_value=}")
         try:
             return self._start_value <= value <= self._end_value

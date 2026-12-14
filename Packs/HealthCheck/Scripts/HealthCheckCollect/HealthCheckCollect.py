@@ -90,7 +90,7 @@ def execute_xql_query(query, max_polls=30):
         elif reply["status"] == "FAILED":
             raise ValueError("Query failed")
 
-        time.sleep(3)  # pylint: disable=E9003
+        time.sleep(3)  # xsoar-lint: disable=E9003
 
     raise TimeoutError("Query timeout")
 
@@ -166,7 +166,7 @@ def query_center_history_with_retry(expected_results_count: int):
             demisto.debug(f">>> Iteration {iteration}: No results found")
             if iteration < MAX_RETRY_ITERATIONS:
                 # print(f">>> Waiting {RETRY_INTERVAL_SECONDS} seconds before retry...")
-                time.sleep(RETRY_INTERVAL_SECONDS)  # pylint: disable=E9003
+                time.sleep(RETRY_INTERVAL_SECONDS)  # xsoar-lint: disable=E9003
                 continue
             else:
                 demisto.debug(">>> Max iterations reached with no results")
@@ -184,7 +184,7 @@ def query_center_history_with_retry(expected_results_count: int):
             demisto.debug(f">>> Validation FAILED: Missing {expected_results_count - results_count} results")
             if iteration < MAX_RETRY_ITERATIONS:
                 # print(f">>> Waiting {RETRY_INTERVAL_SECONDS} seconds before retry...")
-                time.sleep(RETRY_INTERVAL_SECONDS)  # pylint: disable=E9003
+                time.sleep(RETRY_INTERVAL_SECONDS)  # xsoar-lint: disable=E9003
             else:
                 demisto.debug(f">>> Max iterations reached - returning {results_count} results")
                 return query_history_results

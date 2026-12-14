@@ -220,7 +220,7 @@ def handle_data_export_single_event_type(
         # Wait time between queries
         if wait_time:
             demisto.debug(f"Going to sleep between queries, wait_time is {wait_time} seconds")
-            time.sleep(wait_time)  # pylint: disable=E9003
+            time.sleep(wait_time)  # xsoar-lint: disable=E9003
         else:
             demisto.debug("No wait time received, going to sleep for 1 second")
             time.sleep(1)

@@ -250,7 +250,7 @@ class RateLimiter:
         while self.history and current - self.history[0] >= self.window:
             self.history.popleft()
         if len(self.history) >= self.calls:
-            time.sleep(max(0.0, self.window - (current - self.history[0])))  # pylint: disable=E9003
+            time.sleep(max(0.0, self.window - (current - self.history[0])))  # xsoar-lint: disable=E9003
             self.history.popleft()
         self.history.append(time.monotonic())
 
@@ -318,14 +318,14 @@ class Client(BaseClient):
             except DemistoException as error:
                 if is_connection_error(error) and can_retry(delay):
                     demisto.debug(f"ThreatMon request failed ({error}), retrying in {delay} s.")
-                    time.sleep(delay)  # pylint: disable=E9003
+                    time.sleep(delay)  # xsoar-lint: disable=E9003
                     delay *= 2
                     continue
                 raise
             permanent = response.status_code == 500 and "not whitelisted" in (response.text or "").lower()
             if response.status_code in RETRY_STATUSES and not permanent and can_retry(delay):
                 demisto.debug(f"ThreatMon returned {response.status_code}, retrying in {delay} s.")
-                time.sleep(delay)  # pylint: disable=E9003
+                time.sleep(delay)  # xsoar-lint: disable=E9003
                 delay *= 2
                 continue
             if (
@@ -338,7 +338,7 @@ class Client(BaseClient):
             ):
                 # ThreatMon occasionally rejects a valid key once. Retry a single time before reporting it.
                 auth_retried = True
-                time.sleep(5)  # pylint: disable=E9003
+                time.sleep(5)  # xsoar-lint: disable=E9003
                 continue
             return response
 
@@ -694,7 +694,7 @@ def update_mirror_state(apply: Any) -> dict[str, Any]:
         except ValueError as error:
             if attempt == MIRROR_SAVE_ATTEMPTS:
                 raise DemistoException(f"Could not save the ThreatMon mirroring state: {error}") from error
-            time.sleep(0.05 * attempt)  # pylint: disable=E9003
+            time.sleep(0.05 * attempt)  # xsoar-lint: disable=E9003
     return {}  # pragma: no cover
 
 

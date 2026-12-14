@@ -57,7 +57,7 @@ def main():
         # continue loop
         else:
             sec += interval
-            sleep(interval)  # pylint: disable=sleep-exists
+            sleep(interval)  # xsoar-lint: disable=sleep-exists
     # Get results ############
     if not atdDone:
         demisto.results(

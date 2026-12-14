@@ -1,4 +1,4 @@
-import demistomock as demisto  # pylint: disable=W9005
+import demistomock as demisto  # xsoar-lint: disable=W9005
 from CommonServerPython import *
 
 from contextlib import asynccontextmanager
@@ -331,7 +331,7 @@ class AuthMethods(str, Enum):
     DYNAMIC_CLIENT_REGISTRATION = "OAuth 2.0 Dynamic Client Registration"
 
     @classmethod
-    def list(cls) -> list[str]:  # pylint: disable=W9014
+    def list(cls) -> list[str]:  # xsoar-lint: disable=W9014
         """
         Returns a list of all string values defined in the Enum.
         """

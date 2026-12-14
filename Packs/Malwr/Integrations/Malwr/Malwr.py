@@ -304,7 +304,7 @@ def main():  # pragma: no cover
             if status == 'complete':
                 break
 
-            time.sleep(DETONATE_POLLING_INTERVAL)  # pylint: disable=sleep-exists
+            time.sleep(DETONATE_POLLING_INTERVAL)  # xsoar-lint: disable=sleep-exists
 
         if status == 'pending':
             demisto.results('File analysis timed out.')

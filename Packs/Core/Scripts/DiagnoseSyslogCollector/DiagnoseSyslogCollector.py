@@ -90,7 +90,7 @@ def run_xql_query(xql_args: dict) -> list:
             raise DemistoException(f"XQL query did not complete within {timeout} seconds (execution_id: {execution_id}).")
         # Bounded wait (capped by runXQLQuery's timeout_in_seconds): this non-polling script must block until
         # the built-in returns a final status, since runXQLQuery does not block when called from a script.
-        time.sleep(interval)  # pylint: disable=E9003
+        time.sleep(interval)  # xsoar-lint: disable=E9003
         waited += interval
 
 

@@ -78,7 +78,7 @@ def poll_stage(feDone, feSubmissionKeys, profiles, file):
             # find status
             if status in ["In Progress"]:
                 sec += INTERVAL
-                sleep(INTERVAL)  # pylint: disable=sleep-exists
+                sleep(INTERVAL)  # xsoar-lint: disable=sleep-exists
                 # continue loop
             else:
                 # loop done failed

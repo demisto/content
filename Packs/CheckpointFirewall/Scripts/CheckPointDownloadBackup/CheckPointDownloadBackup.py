@@ -62,7 +62,7 @@ def main():
                             "Contents": "Failed while checking the backup status! " + current_status})
                 return_results(res)
 
-            sleep(30)  # pylint: disable=sleep-exists
+            sleep(30)  # xsoar-lint: disable=sleep-exists
 
         demisto.info("Backup completed. Starting to download backup file to war room.")
         time_taken = re.findall(r'\d+:\d+', current_status)[0]

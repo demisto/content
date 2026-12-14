@@ -349,7 +349,7 @@ class Client(ContentClient):
                         f"Retryable error on attempt {attempt + 1}/{MAX_RETRIES + 1}. "
                         f"Waiting {delay} seconds before regenerating token and retrying..."
                     )
-                    time.sleep(delay)  # pylint: disable=E9003
+                    time.sleep(delay)  # xsoar-lint: disable=E9003
                     # Force new token on next iteration
                     continue
 
