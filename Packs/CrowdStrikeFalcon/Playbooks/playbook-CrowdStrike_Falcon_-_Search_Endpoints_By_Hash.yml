@@ -938,4 +938,8 @@ contentitemexportablefields:
 system: true
 marketplaces:
 - xsoar
-# Should not appear in marketplacev2
+- platform
+# Should not appear in marketplacev2 (XSIAM legacy); platform availability is controlled by supportedModules
+supportedModules:
+- agentix
+- xsiam

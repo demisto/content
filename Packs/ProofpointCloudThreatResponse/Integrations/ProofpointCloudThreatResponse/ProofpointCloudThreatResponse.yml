@@ -866,7 +866,7 @@ script:
       description: The value for the entry.
       required: true
     outputs: []
-  dockerimage: demisto/fastapi:0.125.0.12689358
+  dockerimage: demisto/fastapi:0.163.1.14846051
   isfetch: true
   runonce: false
   script: '-'
