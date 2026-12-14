@@ -296,7 +296,7 @@ script:
     - name: ip
       required: true
       default: true
-      description: IP address to investigate.
+      description: A comma-separated list of IP addresses to investigate.
       isArray: true
     outputs:
     - contextPath: IP.Address
@@ -327,40 +327,40 @@ script:
       description: The IP address value.
       type: String
     - contextPath: Brandefense.IP.verdict
-      description: 'Verdict returned by the Lookup API: malicious, suspicious, or unknown.'
+      description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
     - contextPath: Brandefense.IP.score
-      description: Risk score (0-100) returned by the Lookup API.
+      description: The risk score (0-100) returned by the Lookup API.
       type: Number
     - contextPath: Brandefense.IP.severity
-      description: Severity level (high/medium/low), present only when found.
+      description: The severity level (high/medium/low), present only when found.
       type: String
     - contextPath: Brandefense.IP.status
-      description: 'Record status: active, expired, not_found, or reserved.'
+      description: The record status (active, expired, not_found, or reserved).
       type: String
     - contextPath: Brandefense.IP.categories
-      description: Threat categories associated with the IP.
+      description: The threat categories associated with the IP.
       type: Unknown
     - contextPath: Brandefense.IP.tags
-      description: Tags associated with the IP.
+      description: The tags associated with the IP.
       type: Unknown
     - contextPath: Brandefense.IP.sources
-      description: Sources that reported this IP.
+      description: The sources that reported this IP.
       type: Unknown
     - contextPath: Brandefense.IP.first_seen
-      description: First seen date.
+      description: The date the IP was first seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.IP.last_seen
-      description: Last seen date.
+      description: The date the IP was last seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.IP.valid_until
-      description: Date until which the record is considered valid.
+      description: The date until which the record is considered valid, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.IP.threat
-      description: Linked malware, threat actors, and campaigns.
+      description: The linked malware, threat actors, and campaigns.
       type: Unknown
     - contextPath: Brandefense.IP.enrichment
-      description: IP enrichment data (ASN, owner, network, country).
+      description: The IP enrichment data (ASN, owner, network, country).
       type: Unknown
     description: Investigate an IP address against the Brandefense IOC Lookup API.
   - name: domain
@@ -368,7 +368,7 @@ script:
     - name: domain
       required: true
       default: true
-      description: Domain name to investigate.
+      description: A comma-separated list of domain names to investigate.
       isArray: true
     outputs:
     - contextPath: Domain.Name
@@ -399,47 +399,47 @@ script:
       description: The domain value.
       type: String
     - contextPath: Brandefense.Domain.verdict
-      description: 'Verdict returned by the Lookup API: malicious, suspicious, or unknown.'
+      description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
     - contextPath: Brandefense.Domain.score
-      description: Risk score (0-100) returned by the Lookup API.
+      description: The risk score (0-100) returned by the Lookup API.
       type: Number
     - contextPath: Brandefense.Domain.severity
-      description: Severity level (high/medium/low), present only when found.
+      description: The severity level (high/medium/low), present only when found.
       type: String
     - contextPath: Brandefense.Domain.status
-      description: 'Record status: active, expired, not_found, or reserved.'
+      description: The record status (active, expired, not_found, or reserved).
       type: String
     - contextPath: Brandefense.Domain.categories
-      description: Threat categories associated with the domain.
+      description: The threat categories associated with the domain.
       type: Unknown
     - contextPath: Brandefense.Domain.tags
-      description: Tags associated with the domain.
+      description: The tags associated with the domain.
       type: Unknown
     - contextPath: Brandefense.Domain.sources
-      description: Sources that reported this domain.
+      description: The sources that reported this domain.
       type: Unknown
     - contextPath: Brandefense.Domain.first_seen
-      description: First seen date.
+      description: The date the domain was first seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.Domain.last_seen
-      description: Last seen date.
+      description: The date the domain was last seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.Domain.valid_until
-      description: Date until which the record is considered valid.
+      description: The date until which the record is considered valid, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.Domain.threat
-      description: Linked malware, threat actors, and campaigns.
+      description: The linked malware, threat actors, and campaigns.
       type: Unknown
     - contextPath: Brandefense.Domain.enrichment
-      description: Domain enrichment data (WHOIS, hosting).
+      description: The domain enrichment data (WHOIS, hosting).
       type: Unknown
     description: Investigate a domain against the Brandefense IOC Lookup API.
   - name: url
     arguments:
     - name: url
       required: true
-      description: URL address to investigate.
+      description: A comma-separated list of URL addresses to investigate.
       isArray: true
     outputs:
     - contextPath: URL.Data
@@ -470,40 +470,40 @@ script:
       description: The URL value.
       type: String
     - contextPath: Brandefense.URL.verdict
-      description: 'Verdict returned by the Lookup API: malicious, suspicious, or unknown.'
+      description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
     - contextPath: Brandefense.URL.score
-      description: Risk score (0-100) returned by the Lookup API.
+      description: The risk score (0-100) returned by the Lookup API.
       type: Number
     - contextPath: Brandefense.URL.severity
-      description: Severity level (high/medium/low), present only when found.
+      description: The severity level (high/medium/low), present only when found.
       type: String
     - contextPath: Brandefense.URL.status
-      description: 'Record status: active, expired, not_found, or reserved.'
+      description: The record status (active, expired, not_found, or reserved).
       type: String
     - contextPath: Brandefense.URL.categories
-      description: Threat categories associated with the URL.
+      description: The threat categories associated with the URL.
       type: Unknown
     - contextPath: Brandefense.URL.tags
-      description: Tags associated with the URL.
+      description: The tags associated with the URL.
       type: Unknown
     - contextPath: Brandefense.URL.sources
-      description: Sources that reported this URL.
+      description: The sources that reported this URL.
       type: Unknown
     - contextPath: Brandefense.URL.first_seen
-      description: First seen date.
+      description: The date the URL was first seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.URL.last_seen
-      description: Last seen date.
+      description: The date the URL was last seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.URL.valid_until
-      description: Date until which the record is considered valid.
+      description: The date until which the record is considered valid, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.URL.threat
-      description: Linked malware, threat actors, and campaigns.
+      description: The linked malware, threat actors, and campaigns.
       type: Unknown
     - contextPath: Brandefense.URL.enrichment
-      description: URL enrichment data (host, registered domain, threat type).
+      description: The URL enrichment data (host, registered domain, threat type).
       type: Unknown
     description: Investigate a URL against the Brandefense IOC Lookup API.
   - name: file
@@ -511,7 +511,7 @@ script:
     - name: file
       required: true
       default: true
-      description: File hash to investigate (MD5, SHA1, SHA256, or SHA512).
+      description: A comma-separated list of file hashes to investigate (MD5, SHA1, SHA256, or SHA512).
       isArray: true
     outputs:
     - contextPath: File.MD5
@@ -551,46 +551,46 @@ script:
       description: The hash value.
       type: String
     - contextPath: Brandefense.File.verdict
-      description: 'Verdict returned by the Lookup API: malicious, suspicious, or unknown.'
+      description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
     - contextPath: Brandefense.File.score
-      description: Risk score (0-100) returned by the Lookup API.
+      description: The risk score (0-100) returned by the Lookup API.
       type: Number
     - contextPath: Brandefense.File.severity
-      description: Severity level (high/medium/low), present only when found.
+      description: The severity level (high/medium/low), present only when found.
       type: String
     - contextPath: Brandefense.File.status
-      description: 'Record status: active, expired, not_found, or reserved.'
+      description: The record status (active, expired, not_found, or reserved).
       type: String
     - contextPath: Brandefense.File.categories
-      description: Threat categories associated with the hash.
+      description: The threat categories associated with the hash.
       type: Unknown
     - contextPath: Brandefense.File.tags
-      description: Tags associated with the hash.
+      description: The tags associated with the hash.
       type: Unknown
     - contextPath: Brandefense.File.sources
-      description: Sources that reported this hash.
+      description: The sources that reported this hash.
       type: Unknown
     - contextPath: Brandefense.File.first_seen
-      description: First seen date.
+      description: The date the hash was first seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.File.last_seen
-      description: Last seen date.
+      description: The date the hash was last seen, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.File.valid_until
-      description: Date until which the record is considered valid.
+      description: The date until which the record is considered valid, in ISO 8601 format (e.g., 2026-01-15T10:00:00Z).
       type: Date
     - contextPath: Brandefense.File.threat
-      description: Linked malware, threat actors, and campaigns.
+      description: The linked malware, threat actors, and campaigns.
       type: Unknown
     - contextPath: Brandefense.File.enrichment
-      description: File enrichment data (platform).
+      description: The file enrichment data (platform).
       type: Unknown
     description: Investigate a file hash against the Brandefense IOC Lookup API.
   - name: email
     arguments:
     - name: email
-      description: E-mail address to investigate.
+      description: A comma-separated list of e-mail addresses to investigate.
       required: true
       default: true
       isArray: true
@@ -623,25 +623,25 @@ script:
       description: The e-mail address value.
       type: String
     - contextPath: Brandefense.Email.verdict
-      description: 'Verdict returned by the Lookup API: malicious, suspicious, or unknown.'
+      description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
     - contextPath: Brandefense.Email.score
-      description: Risk score (0-100) returned by the Lookup API.
+      description: The risk score (0-100) returned by the Lookup API.
       type: Number
     - contextPath: Brandefense.Email.severity
-      description: Severity level (high/medium/low), present only when found.
+      description: The severity level (high/medium/low), present only when found.
       type: String
     - contextPath: Brandefense.Email.status
-      description: 'Record status: active, expired, not_found, or reserved.'
+      description: The record status (active, expired, not_found, or reserved).
       type: String
     - contextPath: Brandefense.Email.categories
-      description: Threat categories associated with the e-mail address.
+      description: The threat categories associated with the e-mail address.
       type: Unknown
     - contextPath: Brandefense.Email.tags
-      description: Tags associated with the e-mail address.
+      description: The tags associated with the e-mail address.
       type: Unknown
     - contextPath: Brandefense.Email.sources
-      description: Sources that reported this e-mail address.
+      description: The sources that reported this e-mail address.
       type: Unknown
     description: Investigate an e-mail address against the Brandefense IOC Lookup API. Unlike ip/domain/url/file, an e-mail record has no dates and no threat block.
   - name: brandefense_get_incidents

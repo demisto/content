@@ -826,22 +826,22 @@ def common_lookup_fields(result: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Dict of display label to value.
     """
-    query = result.get("query", {})
+    query = result.get("query") or {}
     return {
         "Normalized Value": query.get("normalized"),
-        "Match Level": result.get("match", {}).get("level"),
+        "Match Level": (result.get("match") or {}).get("level"),
         "Found": result.get("found"),
         "Verdict": result.get("verdict"),
         "Score": result.get("score"),
         "Severity": result.get("severity"),
         "Status": result.get("status"),
-        "Categories": ", ".join(result.get("categories", [])),
-        "Tags": ", ".join(result.get("tags", [])),
-        "Sources": format_sources(result.get("sources", [])),
+        "Categories": ", ".join(result.get("categories") or []),
+        "Tags": ", ".join(result.get("tags") or []),
+        "Sources": format_sources(result.get("sources") or []),
         "First Seen": result.get("first_seen"),
         "Last Seen": result.get("last_seen"),
         "Valid Until": result.get("valid_until"),
-        "Threat": format_threat(result.get("threat", {})),
+        "Threat": format_threat(result.get("threat") or {}),
     }
 
 
@@ -854,7 +854,7 @@ def ip_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Dict of display label to value.
     """
-    enrichment = result.get("enrichment", {}).get("ip", {})
+    enrichment = (result.get("enrichment") or {}).get("ip") or {}
     if not enrichment:
         return {}
     return {
@@ -876,7 +876,7 @@ def domain_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Dict of display label to value.
     """
-    enrichment = result.get("enrichment", {}).get("domain", {})
+    enrichment = (result.get("enrichment") or {}).get("domain") or {}
     if not enrichment:
         return {}
     whois = enrichment.get("whois") or {}
@@ -889,7 +889,7 @@ def domain_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
         "WHOIS Expires": whois.get("expires_at"),
         "Age (Days)": enrichment.get("age_days"),
         "Newly Registered": enrichment.get("newly_registered"),
-        "Hosting IPs": ", ".join(hosting.get("ips", [])) if hosting.get("ips") else None,
+        "Hosting IPs": ", ".join(hosting.get("ips") or []) if hosting.get("ips") else None,
         "Hosting ASN": hosting.get("asn"),
         "Hosting Country": hosting.get("country"),
     }
@@ -904,7 +904,7 @@ def url_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Dict of display label to value.
     """
-    enrichment = result.get("enrichment", {}).get("url", {})
+    enrichment = (result.get("enrichment") or {}).get("url") or {}
     if not enrichment:
         return {}
     return {
@@ -925,10 +925,10 @@ def hash_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
         Dict of display label to value.
     """
     fields: dict[str, Any] = {}
-    hash_type = result.get("query", {}).get("hash_type")
+    hash_type = (result.get("query") or {}).get("hash_type")
     if hash_type:
         fields["Hash Type"] = hash_type
-    platform = result.get("enrichment", {}).get("file", {}).get("platform")
+    platform = ((result.get("enrichment") or {}).get("file") or {}).get("platform")
     if platform:
         fields["Platform"] = platform
     return fields
@@ -955,6 +955,7 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
         try:
             result = cached_ioc_lookup(client, "ip", ip_value)
         except DemistoException as e:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"Brandefense lookup failed for IP {ip_value}: {e}")
             command_results.append(
                 CommandResults(
@@ -965,7 +966,7 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
             continue
 
         score = verdict_to_dbot_score(result.get("verdict"))
-        message = ", ".join(result.get("categories", [])) or None
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=ip_value,
@@ -1022,6 +1023,7 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
         try:
             result = cached_ioc_lookup(client, "domain", domain_value)
         except DemistoException as e:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"Brandefense lookup failed for domain {domain_value}: {e}")
             command_results.append(
                 CommandResults(
@@ -1032,7 +1034,7 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
             continue
 
         score = verdict_to_dbot_score(result.get("verdict"))
-        message = ", ".join(result.get("categories", [])) or None
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=domain_value,
@@ -1089,6 +1091,7 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
         try:
             result = cached_ioc_lookup(client, "hash", file_hash)
         except DemistoException as e:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"Brandefense lookup failed for hash {file_hash}: {e}")
             command_results.append(
                 CommandResults(
@@ -1099,7 +1102,7 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
             continue
 
         score = verdict_to_dbot_score(result.get("verdict"))
-        message = ", ".join(result.get("categories", [])) or None
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=file_hash,
@@ -1113,8 +1116,8 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
         # The API names the hash type it detected; fall back to length if absent
         hash_type = result.get("query", {}).get("hash_type")
         hash_type_kwargs: dict[str, Any] = {"dbot_score": dbot_score}
-        if hash_type:
-            hash_type_kwargs[hash_type] = file_hash
+        if hash_type and hash_type.lower() in ("md5", "sha1", "sha256", "sha512"):
+            hash_type_kwargs[hash_type.lower()] = file_hash
         elif len(file_hash) == 32:
             hash_type_kwargs["md5"] = file_hash
         elif len(file_hash) == 40:
@@ -1167,6 +1170,7 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
         try:
             result = cached_ioc_lookup(client, "url", url_value)
         except DemistoException as e:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"Brandefense lookup failed for URL {url_value}: {e}")
             command_results.append(
                 CommandResults(
@@ -1177,7 +1181,7 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
             continue
 
         score = verdict_to_dbot_score(result.get("verdict"))
-        message = ", ".join(result.get("categories", [])) or None
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=url_value,
@@ -1235,6 +1239,7 @@ def search_email_command(client: Client, args: dict[str, Any]) -> list[CommandRe
         try:
             result = cached_ioc_lookup(client, "email", email_value)
         except DemistoException as e:
+            demisto.debug(traceback.format_exc())
             demisto.debug(f"Brandefense lookup failed for email {email_value}: {e}")
             command_results.append(
                 CommandResults(
@@ -1245,7 +1250,7 @@ def search_email_command(client: Client, args: dict[str, Any]) -> list[CommandRe
             continue
 
         score = verdict_to_dbot_score(result.get("verdict"))
-        message = ", ".join(result.get("categories", [])) or None
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=email_value,
