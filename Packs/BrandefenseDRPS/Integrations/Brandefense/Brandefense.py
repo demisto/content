@@ -745,6 +745,8 @@ def verdict_to_dbot_score(verdict: str | None) -> int:
     Returns:
         DBot score: 0 (Unknown), 2 (Suspicious), 3 (Malicious).
     """
+    if verdict is None:
+        return Common.DBotScore.NONE
     return VERDICT_DBOT_SCORE.get(verdict, Common.DBotScore.NONE)
 
 
