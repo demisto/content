@@ -11,6 +11,7 @@ PARAMS = {
     "api_credentials": {"identifier": "", "password": "UPSTREAM-SECRET"},
     "api_permissions": json.dumps({"Permissions": [{"target": "/api/v1/status", "allowed_methods": ["GET"]}]}),
     "longRunningPort": "8000",
+    "allow_unauthenticated": True,
 }
 
 
@@ -162,3 +163,137 @@ def test_handle_post_method_not_allowed(client, requests_mock):
     assert response.status_code == 400
     assert response.text == "Method not allowed."
     assert not requests_mock.called
+
+
+@pytest.mark.parametrize(
+    "allowed_target, target, expected",
+    [
+        ("/api/status", "/api/status", True),
+        ("/api/status", "/api/status/123", True),
+        ("/api/status", "/api/status?x=1", True),
+        ("/api/status", "/api/status#top", True),
+        ("/api/status", "/api/status-admin", False),
+        ("/api/status", "/api/statusX/secret", False),
+        ("/api/status", "/api", False),
+        ("/api/status/", "/api/status/123", True),
+        ("/api/status/", "/api/status", False),
+        ("/api/(status|health)", "/api/health/1", True),
+        ("/api/(status|health)", "/api/healthz", False),
+    ],
+)
+def test_is_target_allowed(mocker, allowed_target, target, expected):
+    """
+    Given: An allowlist entry and a client-supplied target.
+    When: Matching the target against the entry.
+    Then: The target is allowed only when the entry matches up to a path segment boundary.
+    """
+    mocker.patch.object(demisto, "params", return_value=PARAMS)
+    import SimpleAPIProxy
+
+    assert SimpleAPIProxy.is_target_allowed(allowed_target, target) is expected
+
+
+@pytest.mark.parametrize("target", ["/api/v1/status-admin", "/api/v1/statusX/secret"])
+def test_handle_post_segment_boundary_blocked(client, requests_mock, target):
+    """
+    Given: A target that starts with an allowlisted entry but continues the last path segment.
+    When: Posting a proxy request.
+    Then: The request is rejected with "Target not found." and never forwarded to the upstream API.
+    """
+    response = client.post("/", json={"target": target, "method": "GET"})
+
+    assert response.status_code == 400
+    assert response.text == "Target not found."
+    assert not requests_mock.called
+
+
+@pytest.mark.parametrize("credentials", [None, {}, {"identifier": "", "password": ""}])
+def test_handle_post_unauthenticated_rejected_by_default(mocker, requests_mock, credentials):
+    """
+    Given: An instance without credentials that did not enable "Allow unauthenticated access".
+    When: Posting a proxy request without authentication.
+    Then: The request is rejected with HTTP 401 and never forwarded to the upstream API.
+    """
+    import importlib
+
+    import SimpleAPIProxy
+    from fastapi.testclient import TestClient
+
+    params = {**PARAMS, "credentials": credentials, "allow_unauthenticated": False}
+    mocker.patch.object(demisto, "params", return_value=params)
+    importlib.reload(SimpleAPIProxy)
+
+    response = TestClient(SimpleAPIProxy.app).post("/", json={"target": "/api/v1/status", "method": "GET"})
+
+    assert response.status_code == 401
+    assert response.text == "Authorization failed."
+    assert not requests_mock.called
+
+
+def test_handle_post_unauthenticated_allowed_with_opt_in(client, requests_mock):
+    """
+    Given: An instance without credentials that explicitly enabled "Allow unauthenticated access".
+    When: Posting a proxy request without authentication.
+    Then: The request is forwarded to the upstream API.
+    """
+    requests_mock.get(f"{API_PATH}/api/v1/status", json={"status": "ok"})
+
+    response = client.post("/", json={"target": "/api/v1/status", "method": "GET"})
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("credentials", [None, {"identifier": "", "password": ""}])
+def test_report_authentication_status_rejecting_requests(mocker, credentials):
+    """
+    Given: An instance without listener credentials that did not enable "Allow unauthenticated access".
+    When: Reporting the authentication status on startup.
+    Then: The instance health shows an error explaining that all requests are rejected.
+    """
+    params = {**PARAMS, "credentials": credentials, "allow_unauthenticated": False}
+    mocker.patch.object(demisto, "params", return_value=params)
+    health = mocker.patch.object(demisto, "updateModuleHealth")
+    import SimpleAPIProxy
+
+    SimpleAPIProxy.report_authentication_status()
+
+    health.assert_called_once()
+    assert "all requests are rejected" in health.call_args.args[0]
+    assert health.call_args.kwargs["is_error"] is True
+
+
+def test_report_authentication_status_with_credentials(mocker):
+    """
+    Given: An instance with listener credentials.
+    When: Reporting the authentication status on startup.
+    Then: Nothing is reported.
+    """
+    params = {**PARAMS, "credentials": {"identifier": "user", "password": "pass"}}
+    mocker.patch.object(demisto, "params", return_value=params)
+    health = mocker.patch.object(demisto, "updateModuleHealth")
+    import SimpleAPIProxy
+
+    SimpleAPIProxy.report_authentication_status()
+
+    health.assert_not_called()
+
+
+def test_test_module_fails_without_authentication_configured(mocker):
+    """
+    Given: An instance without listener credentials that did not enable "Allow unauthenticated access".
+    When: Running test-module.
+    Then: The test fails with a message explaining how to configure authentication.
+    """
+    params = {**PARAMS, "credentials": None, "allow_unauthenticated": False}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "error")
+    import SimpleAPIProxy
+
+    return_error = mocker.patch.object(SimpleAPIProxy, "return_error")
+    run = mocker.patch.object(SimpleAPIProxy, "run_log_running")
+
+    SimpleAPIProxy.main()
+
+    run.assert_not_called()
+    assert "Allow unauthenticated access" in return_error.call_args.args[0]

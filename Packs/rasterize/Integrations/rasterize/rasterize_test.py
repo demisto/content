@@ -1999,6 +1999,97 @@ def test_get_container_available_memory_bytes_unreadable(mocker):
 # endregion
 
 
+# region Chrome count settings tests
+
+
+@pytest.mark.parametrize(
+    "params, env, expected_chromes, expected_tabs",
+    [
+        ({"max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {"MAX_CHROME_TABS_COUNT": "7"}, 3, 2),  # params win
+        ({}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 5, 7),  # env vars when params are missing
+        ({"max_chromes_count": "", "max_chrome_tabs_count": "0"}, {}, 64, 10),  # defaults for empty / zero
+        ({"max_chromes_count": "abc", "max_chrome_tabs_count": "abc"}, {}, 64, 10),  # invalid values do not crash
+        # Lightweight mode always enforces one Chrome and one tab, whatever the settings say.
+        ({"lightweight": "true", "max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {}, 1, 1),
+        ({"lightweight": "true"}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 1, 1),
+    ],
+)
+def test_chrome_count_settings(mocker, monkeypatch, params, env, expected_chromes, expected_tabs):
+    """
+    Given: Different combinations of instance parameters, environment variables and lightweight mode.
+    When: The rasterize module is loaded (the settings are read at import time).
+    Then: The parameters take precedence over the env vars, invalid values fall back to the defaults,
+          and lightweight mode always enforces one Chrome instance and one tab.
+    """
+    import importlib
+
+    monkeypatch.delenv("MAX_CHROMES_COUNT", raising=False)
+    monkeypatch.delenv("MAX_CHROME_TABS_COUNT", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    mocker.patch.object(demisto, "params", return_value=params)
+    try:
+        importlib.reload(rasterize)
+        assert expected_chromes == rasterize.MAX_CHROMES_COUNT
+        assert expected_tabs == rasterize.MAX_CHROME_TABS_COUNT
+    finally:
+        # Restore the module state (default params, no env vars) for the other tests.
+        mocker.stopall()
+        monkeypatch.undo()
+        importlib.reload(rasterize)
+
+
+# endregion
+
+
+# region full-screen scale tests
+
+
+def test_compute_full_screen_capture_scale_small_page():
+    """
+    Given: A page within all full-screen limits.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned unchanged.
+    """
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 1) == 1
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 0.75) == 0.75
+
+
+@pytest.mark.parametrize(
+    "width, height",
+    [
+        (15461, 6874),  # 106 Mpx page that was OOM-killed on a 1 GiB Worker (XSUP-82427)
+        (11546, 5236),  # 60 Mpx
+        (5797, 7828),  # 45 Mpx, within the 8000px sides but above the pixel budget
+        (1200, 30000),  # very long page, above the height limit
+    ],
+)
+def test_compute_full_screen_capture_scale_large_page(width, height):
+    """
+    Given: A full-screen page above the side limits or the pixel budget.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The scale is reduced so the captured image is within 8000px per side and MAX_FULLSCREEN_PIXELS.
+    """
+    scale = rasterize.compute_full_screen_capture_scale(width, height, 1)
+
+    assert scale < 1
+    assert width * scale <= rasterize.MAX_FULLSCREEN_WIDTH + 1
+    assert height * scale <= rasterize.MAX_FULLSCREEN_HEIGHT + 1
+    assert (width * scale) * (height * scale) <= rasterize.MAX_FULLSCREEN_PIXELS * 1.001
+
+
+def test_compute_full_screen_capture_scale_empty_page():
+    """
+    Given: A page that reports a zero content size.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned without dividing by zero.
+    """
+    assert rasterize.compute_full_screen_capture_scale(0, 0, 1) == 1
+
+
+# endregion
+
+
 # region CDP / freeze tests
 
 

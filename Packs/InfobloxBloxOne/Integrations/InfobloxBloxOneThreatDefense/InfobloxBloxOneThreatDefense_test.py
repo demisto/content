@@ -948,6 +948,7 @@ class TestFetchIncidents:
         incidents = mock_demisto_methods["incidents"].call_args[0][0]
         assert len(incidents) == 3  # All 3 test insights should be processed
 
+    @freeze_time("2026-12-02T00:00:00Z")
     def test_fetch_incidents_empty_string_ingestion_type_uses_default(self, blox_client, requests_mock, mock_demisto_methods):
         """Test fetch_incidents falls back to the default ingestion type when ingestion_type is an empty string"""
         requests_mock.get(f"{BASE_URL}/api/v2/insights", text=load_json_file("iq-for-td-insight-list"))
@@ -1479,6 +1480,7 @@ class TestFetchIQForTDInsights:
         assert incident_data["insight_id"] == "insight-v2-after-floor"
         assert "insight-v2-before-floor" not in updated_last_run["iq_for_td_insight_ids"]
 
+    @freeze_time("2026-12-02T00:00:00Z")
     def test_fetch_iq_for_td_insights_max_fetch_limit(self, blox_client, requests_mock):
         """Test fetch_iq_for_td_insights respects max_fetch limit"""
         requests_mock.get(f"{BASE_URL}/api/v2/insights", text=load_json_file("iq-for-td-insight-list"))
@@ -1533,6 +1535,7 @@ class TestFetchIQForTDInsights:
         assert incidents == []
         assert updated_last_run == {}
 
+    @freeze_time("2026-12-02T00:00:00Z")
     @pytest.mark.parametrize(
         "severity,expected_severity_level",
         [
@@ -1569,6 +1572,7 @@ class TestFetchIQForTDInsights:
         assert len(incidents) == 1
         assert incidents[0]["severity"] == expected_severity_level
 
+    @freeze_time("2026-12-02T00:00:00Z")
     def test_fetch_iq_for_td_insights_integration_with_fetch_incidents(self, blox_client, requests_mock, mocker):
         """Test fetch_iq_for_td_insights integration with main fetch_incidents function"""
         mock_get_last_run = mocker.patch.object(demisto, "getLastRun", return_value={})

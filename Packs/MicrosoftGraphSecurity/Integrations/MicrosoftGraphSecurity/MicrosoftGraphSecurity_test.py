@@ -10,6 +10,7 @@ import pytest
 from CommonServerPython import DemistoException, CommandResults, EntryFormat, EntryType, PollResult
 from MicrosoftGraphSecurity import (
     MANAGED_IDENTITIES_TOKEN_URL,
+    MAX_FETCH_PAGES,
     XSOAR_FIELD_TO_GRAPH_KEY,
     format_close_comment,
     MsGraphClient,
@@ -769,6 +770,173 @@ def test_fetch_incidents_same_timestamp_pagination_across_runs(mocker):
         params={},
     )
     assert len(inc3) == 0
+
+
+def _make_incidents(start: int, count: int, created: str) -> list[dict]:
+    """Builds `count` incidents with sequential IDs starting at `start`, all created at `created`."""
+    return [
+        {"id": str(i), "createdDateTime": created, "displayName": f"inc_{i}", "severity": "medium", "alerts": []}
+        for i in range(start, start + count)
+    ]
+
+
+def _get_top(url_suffix: str) -> int:
+    """Extracts the $top value from an incidents request URL suffix."""
+    match = re.search(r"\$top=(\d+)", url_suffix)
+    assert match
+    return int(match.group(1))
+
+
+NEXT_LINK = "https://graph.microsoft.com/v1.0/security/incidents?$top=50&$skip=50"
+SEEN_TIME = "2026-10-26T18:03:54.2433333Z"
+NEW_TIME = "2026-10-26T19:00:00.0000000Z"
+
+
+@pytest.mark.parametrize(
+    "fetch_limit, seen_count, expected_top",
+    [
+        (40, 2, 42),  # fetch_limit + seen IDs <= 50: same request as before.
+        (49, 2, 50),  # XSUP-82289: 49 + 2 = 51 must be capped at 50.
+        (50, 1, 50),  # Default fetch limit: 50 + 1 = 51 must be capped at 50.
+    ],
+)
+def test_fetch_incidents_top_capped_at_incidents_limit(mocker, fetch_limit, seen_count, expected_top):
+    """
+    Given:
+    - A last run with `seen_count` already fetched IDs, and a first page that contains new incidents and a nextLink.
+
+    When:
+    - Running fetch_incidents.
+
+    Then:
+    - $top is fetch_limit + seen IDs, capped at the security/incidents limit of 50.
+    - Only one request is sent (the nextLink is not followed since the page contains new incidents).
+    - The new incidents are fetched, and the already fetched ones are skipped.
+    """
+    seen = _make_incidents(1, seen_count, SEEN_TIME)
+    new = _make_incidents(100, expected_top - seen_count, NEW_TIME)
+    last_run = {"time": SEEN_TIME, "last_fetched_ids": [inc["id"] for inc in seen]}
+    request_mock = mocker.patch.object(
+        client_mocker, "get_incidents_request", return_value={"value": seen + new, "@odata.nextLink": NEXT_LINK}
+    )
+
+    incidents, new_last_run = fetch_incidents(client_mocker, "1 hour", fetch_limit, "", last_run, params={})
+
+    assert request_mock.call_count == 1
+    assert _get_top(request_mock.call_args.args[0]) == expected_top
+    assert len(incidents) == len(new)
+    assert new_last_run["time"] == NEW_TIME
+
+
+def test_fetch_incidents_follows_next_link_when_all_already_fetched(mocker):
+    """
+    Given:
+    - fetch_limit=10 and 50 already fetched IDs sharing the same timestamp (10 + 50 > 50).
+    - A first page containing only the 50 already fetched incidents and a nextLink.
+    - A second page containing 50 new incidents.
+
+    When:
+    - Running fetch_incidents twice.
+
+    Then:
+    - Run 1 sends $top=50, follows the nextLink once (using full_url), and fetches only the first 10 new incidents.
+    - The last run advances to the 10th new incident, so run 2 fetches the next 10 without duplicates.
+    """
+    seen = _make_incidents(1, 50, SEEN_TIME)
+    new = [
+        {"id": str(100 + i), "createdDateTime": f"2026-10-26T19:00:{i:02d}.0000000Z", "displayName": "n", "alerts": []}
+        for i in range(50)
+    ]
+    last_run = {"time": SEEN_TIME, "last_fetched_ids": [inc["id"] for inc in seen]}
+    request_mock = mocker.patch.object(
+        client_mocker,
+        "get_incidents_request",
+        side_effect=[{"value": seen, "@odata.nextLink": NEXT_LINK}, {"value": new}],
+    )
+
+    incidents, last_run1 = fetch_incidents(client_mocker, "1 hour", 10, "", last_run, params={})
+
+    assert request_mock.call_count == 2
+    assert _get_top(request_mock.call_args_list[0].args[0]) == 50
+    assert request_mock.call_args_list[1].kwargs["full_url"] == NEXT_LINK
+    assert [json.loads(inc["rawJSON"])["id"] for inc in incidents] == [str(i) for i in range(100, 110)]
+    assert last_run1 == {"time": new[9]["createdDateTime"], "last_fetched_ids": ["109"]}
+
+    # Run 2: the API returns the incidents from the last run time onwards.
+    request_mock = mocker.patch.object(client_mocker, "get_incidents_request", return_value={"value": new[9:]})
+
+    incidents2, _ = fetch_incidents(client_mocker, "1 hour", 10, "", last_run1, params={})
+
+    assert request_mock.call_count == 1
+    assert [json.loads(inc["rawJSON"])["id"] for inc in incidents2] == [str(i) for i in range(110, 120)]
+
+
+def test_fetch_incidents_all_already_fetched_without_next_link(mocker):
+    """
+    Given:
+    - fetch_limit + already fetched IDs > 50, and a page containing only already fetched incidents with no nextLink.
+
+    When:
+    - Running fetch_incidents.
+
+    Then:
+    - Only one request is sent, no incidents are fetched, and the last run is unchanged.
+    """
+    seen = _make_incidents(1, 50, SEEN_TIME)
+    last_run = {"time": SEEN_TIME, "last_fetched_ids": [inc["id"] for inc in seen]}
+    request_mock = mocker.patch.object(client_mocker, "get_incidents_request", return_value={"value": seen})
+
+    incidents, new_last_run = fetch_incidents(client_mocker, "1 hour", 10, "", last_run, params={})
+
+    assert request_mock.call_count == 1
+    assert incidents == []
+    assert new_last_run == last_run
+
+
+def test_fetch_incidents_next_link_stops_at_max_pages(mocker):
+    """
+    Given:
+    - fetch_limit + already fetched IDs > 50, and every page contains only already fetched incidents and a nextLink.
+
+    When:
+    - Running fetch_incidents.
+
+    Then:
+    - Exactly MAX_FETCH_PAGES requests are sent, and no incidents are fetched.
+    """
+    seen = _make_incidents(1, 50, SEEN_TIME)
+    last_run = {"time": SEEN_TIME, "last_fetched_ids": [inc["id"] for inc in seen]}
+    request_mock = mocker.patch.object(
+        client_mocker, "get_incidents_request", return_value={"value": seen, "@odata.nextLink": NEXT_LINK}
+    )
+
+    incidents, _ = fetch_incidents(client_mocker, "1 hour", 10, "", last_run, params={})
+
+    assert request_mock.call_count == MAX_FETCH_PAGES
+    assert incidents == []
+
+
+def test_fetch_incidents_no_pagination_when_within_limit(mocker):
+    """
+    Given:
+    - fetch_limit + already fetched IDs <= 50, and a page containing only already fetched incidents and a nextLink.
+
+    When:
+    - Running fetch_incidents.
+
+    Then:
+    - The nextLink is not followed (pagination is used only when $top was capped).
+    """
+    seen = _make_incidents(1, 2, SEEN_TIME)
+    last_run = {"time": SEEN_TIME, "last_fetched_ids": [inc["id"] for inc in seen]}
+    request_mock = mocker.patch.object(
+        client_mocker, "get_incidents_request", return_value={"value": seen, "@odata.nextLink": NEXT_LINK}
+    )
+
+    incidents, _ = fetch_incidents(client_mocker, "1 hour", 10, "", last_run, params={})
+
+    assert request_mock.call_count == 1
+    assert incidents == []
 
 
 def test_fetch_upgrade_migration_without_last_fetched_ids(mocker):

@@ -2,7 +2,7 @@
     "name": "KELA BrandControl",
     "description": "KELA Brand Control detects brand impersonation (phishing websites, look-alike domains, fake social media profiles and more). This pack fetches its incidents into Cortex XSOAR.",
     "support": "partner",
-    "currentVersion": "1.0.0",
+    "currentVersion": "1.0.1",
     "author": "KELA",
     "url": "https://www.kelacyber.com",
     "email": "support@ke-la.com",

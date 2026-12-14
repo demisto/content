@@ -1,4 +1,5 @@
 import pytest
+from freezegun import freeze_time
 
 
 def load_json_data(path):
@@ -14,6 +15,7 @@ TEST_VECTORS = [
 ]
 
 
+@freeze_time("2024-01-01T00:00:00Z")
 @pytest.mark.parametrize("input, expected", TEST_VECTORS)
 def test_case(mocker, input, expected):
     def executeCommand(command, args):

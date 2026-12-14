@@ -293,6 +293,53 @@ def test_no_content_type_file(mocker):
     assert results[0]["EntryContext"]["Email"]["Subject"] == "No content type"
 
 
+def mock_dt_for_file(file_type: str, file_info: str):
+    """Return a demisto.dt side effect that returns different values for File.Type and File.Info."""
+
+    def dt(context, query):
+        return [file_info] if query.endswith(".Info") else [file_type]
+
+    return dt
+
+
+@pytest.mark.parametrize("padding", ["", "A", "AA", "AAA"])
+def test_headers_only_no_content_type_file(mocker, tmp_path, padding):
+    """
+    Given:
+        - A headers-only eml with no Content-Type (e.g. a Microsoft Teams meeting submission report),
+          detected as ASCII text with a text/plain File.Info, so it goes through the parser's ascii text path.
+          It is padded so its base64-alphabet character count covers every remainder mod 4.
+    When:
+        - run the ParseEmailFilesV2 script
+    Then:
+        - Ensure it was parsed successfully regardless of the character count
+    """
+    file_path = tmp_path / "headers_only.eml"
+    file_path.write_bytes(
+        (TEST_DATA_DIR / "headers_only_no_content_type.eml").read_bytes() + f"X-Padding: {padding}\r\n".encode()
+    )
+
+    def execute_command(name, args=None):
+        if name == "getFilePath":
+            return [{"Type": entryTypes["note"], "Contents": {"path": str(file_path), "name": "Submission.eml"}}]
+        raise ValueError(f"Unimplemented command called: {name}")
+
+    mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
+    mocker.patch.object(demisto, "executeCommand", side_effect=execute_command)
+    mocker.patch.object(demisto, "context")
+    mocker.patch.object(
+        demisto,
+        "dt",
+        side_effect=mock_dt_for_file("ASCII text, with CRLF line terminators", "text/plain"),
+    )
+    mocker.patch.object(demisto, "results")
+    main()
+    results = demisto.results.call_args[0]
+    assert len(results) == 1
+    assert results[0]["Type"] == entryTypes["note"]
+    assert results[0]["EntryContext"]["Email"]["HeadersMap"]["X-MS-Exchange-Antispam-SubmissionContentType"] == "TeamsMeeting"
+
+
 def test_no_content_file(mocker):
     """
     Given:

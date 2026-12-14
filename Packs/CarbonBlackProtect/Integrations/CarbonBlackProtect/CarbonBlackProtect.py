@@ -1128,7 +1128,7 @@ def update_file_rule_command():
         args.get("name"),
         args.get("description"),
         args.get("reportOnly"),
-        args.get("reputationApprovalsEnabled"),
+        args.get("reputationApprovalsEnabled") or args.get("reputationApprovalsEnabled "),
         args.get("forceInstaller"),
         args.get("forceNotInstaller"),
         args.get("policyIds"),
