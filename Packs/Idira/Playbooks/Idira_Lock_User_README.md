@@ -1,4 +1,4 @@
-Locks the user in the Idira Identity Security Platform, blocking them from authenticating. Reversible with the Idira - Unlock User playbook.
+Locks the user in the Idira Identity Security Platform, blocking them from authenticating. To reverse this action, run the Idira - Unlock User playbook.
 
 ## Dependencies
 
@@ -37,4 +37,4 @@ There are no outputs for this playbook.
 
 ---
 
-![Idira - Lock User](../doc_files/Idira_Lock_User.png)
+![Idira - Lock User](../doc_files/Idira_-_Lock_User.png)

@@ -1,4 +1,4 @@
-Unlocks the user in the Idira Identity Security Platform, reversing a lock or disable and restoring their ability to authenticate.
+Unlocks the user in the Idira Identity Security Platform, reversing a lock or disable action and restoring their ability to authenticate.
 
 ## Dependencies
 
@@ -37,4 +37,4 @@ There are no outputs for this playbook.
 
 ---
 
-![Idira - Unlock User](../doc_files/Idira_Unlock_User.png)
+![Idira - Unlock User](../doc_files/Idira_-_Unlock_User.png)
