@@ -589,7 +589,7 @@ class Client(ContentClient):
         """
         headers: dict = {"X-Request-ID": str(uuid.uuid4())}
         for start in range(0, len(ta_names), TA_SEARCH_CHUNK_SIZE):
-            chunk = ta_names[start: start + TA_SEARCH_CHUNK_SIZE]  # noqa: E203
+            chunk = ta_names[start : start + TA_SEARCH_CHUNK_SIZE]  # noqa: E203
             try:
                 ta_res_data = self.call_get_request(_TA_SEARCH_API_PATHS, params={"values": chunk}, headers=headers)
             except Exception as e:
