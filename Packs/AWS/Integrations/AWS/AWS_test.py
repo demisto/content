@@ -6209,7 +6209,7 @@ EB_ENVIRONMENT_RESPONSE = {
     "DateUpdated": datetime(2024, 1, 15, 10, 31, 0),
     "Status": "Launching",
     "Health": "Grey",
-    "Tier": {"Name": "WebServer", "Type": "Standard", "Version": "1.0"},
+    "Tier": {"Name": "WebServer", "Type": "Standard"},
 }
 
 
@@ -6285,11 +6285,11 @@ def test_elasticbeanstalk_describe_environments_empty(mocker):
     assert result.readable_output == "No Elastic Beanstalk environments were found."
 
 
-def test_elasticbeanstalk_describe_environments_empty_limit_uses_default(mocker):
+def test_elasticbeanstalk_describe_environments_include_deleted_false(mocker):
     """
-    Given: An empty-string limit argument.
+    Given: include_deleted="false".
     When: describe_environments_command is called.
-    Then: The default limit of 50 is sent as MaxRecords.
+    Then: IncludeDeleted=False is sent (it is not removed as an empty value) together with the default limit.
     """
     from AWS import ElasticBeanstalk
 
@@ -6300,36 +6300,25 @@ def test_elasticbeanstalk_describe_environments_empty_limit_uses_default(mocker)
     }
     mocker.patch("AWS.print_debug_logs")
 
-    ElasticBeanstalk.describe_environments_command(mock_client, {"limit": ""})
+    ElasticBeanstalk.describe_environments_command(mock_client, {"include_deleted": "false"})
 
-    mock_client.describe_environments.assert_called_once_with(MaxRecords=50)
+    mock_client.describe_environments.assert_called_once_with(IncludeDeleted=False, MaxRecords=50)
 
 
-def test_elasticbeanstalk_build_describe_environments_kwargs_include_deleted_false():
+def test_elasticbeanstalk_describe_environments_invalid_limit(mocker):
     """
-    Given: include_deleted="false".
-    When: _build_describe_environments_kwargs is called.
-    Then: IncludeDeleted stays False (it is not removed as an empty value) and the default limit is used.
-    """
-    from AWS import ElasticBeanstalk
-
-    kwargs = ElasticBeanstalk._build_describe_environments_kwargs({"include_deleted": "false"})
-
-    assert kwargs == {"IncludeDeleted": False, "MaxRecords": 50}
-
-
-def test_elasticbeanstalk_build_describe_environments_kwargs_limit_validation():
-    """
-    Given: limit="0", and separately limit="" .
-    When: _build_describe_environments_kwargs is called.
-    Then: limit="0" raises a ValueError, while limit="" falls back to MaxRecords == 50.
+    Given: limit="0".
+    When: describe_environments_command is called.
+    Then: A ValueError is raised and the API is not called.
     """
     from AWS import ElasticBeanstalk
+
+    mock_client = mocker.Mock()
 
     with pytest.raises(ValueError, match="Limit must be at least 1"):
-        ElasticBeanstalk._build_describe_environments_kwargs({"limit": "0"})
+        ElasticBeanstalk.describe_environments_command(mock_client, {"limit": "0"})
 
-    assert ElasticBeanstalk._build_describe_environments_kwargs({"limit": ""})["MaxRecords"] == 50
+    mock_client.describe_environments.assert_not_called()
 
 
 def test_elasticbeanstalk_describe_environments_without_next_token(mocker):
@@ -6414,7 +6403,7 @@ def test_elasticbeanstalk_wiring():
     """
     Given: The AWS integration module.
     When: Resolving the Elastic Beanstalk service and commands.
-    Then: AWSServices("elasticbeanstalk") resolves, both commands are mapped and their IAM actions are registered.
+    Then: AWSServices("elasticbeanstalk") resolves, the command is mapped and its IAM action is registered.
     """
     from AWS import AWSServices, ElasticBeanstalk, COMMANDS_MAPPING, REQUIRED_ACTIONS
 

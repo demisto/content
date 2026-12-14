@@ -3709,7 +3709,7 @@ Returns descriptions for existing AWS Elastic Beanstalk environments. Required I
 | AWS.ElasticBeanstalk.Environments.Status | String | The current operational status of the environment. Possible values are Aborting, Launching, Updating, LinkingFrom, LinkingTo, Ready, Terminating, or Terminated. |
 | AWS.ElasticBeanstalk.Environments.AbortableOperationInProgress | Boolean | Whether there is an in-progress environment configuration update or application version deployment that can be aborted. |
 | AWS.ElasticBeanstalk.Environments.Health | String | The health status of the environment. Possible values are Green, Yellow, Red, or Grey. |
-| AWS.ElasticBeanstalk.Environments.HealthStatus | String | The health status of the application running in the environment. |
+| AWS.ElasticBeanstalk.Environments.HealthStatus | String | The health status of the application running in the environment. Possible values are NoData, Unknown, Pending, Ok, Info, Warning, Degraded, Severe, or Suspended. |
 | AWS.ElasticBeanstalk.Environments.Resources | Unknown | The description of the AWS resources used by this environment. |
 | AWS.ElasticBeanstalk.Environments.Tier.Name | String | The name of this environment tier. |
 | AWS.ElasticBeanstalk.Environments.Tier.Type | String | The type of this environment tier. |

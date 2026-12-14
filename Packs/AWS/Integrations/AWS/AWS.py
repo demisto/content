@@ -7496,49 +7496,6 @@ class ELB:
 
 class ElasticBeanstalk:
     service = AWSServices.ElasticBeanstalk
-    ENVIRONMENTS_HR_HEADERS = [
-        "EnvironmentName",
-        "EnvironmentId",
-        "ApplicationName",
-        "CNAME",
-        "EndpointURL",
-        "Status",
-        "Health",
-        "DateCreated",
-    ]
-
-    @staticmethod
-    def _build_describe_environments_kwargs(args: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Builds the kwargs for the DescribeEnvironments API call, including pagination.
-
-        Args:
-            args (Dict[str, Any]): Command arguments.
-
-        Returns:
-            Dict[str, Any]: The DescribeEnvironments kwargs without empty values.
-        """
-        kwargs: Dict[str, Any] = {
-            "ApplicationName": args.get("application_name"),
-            "VersionLabel": args.get("version_label"),
-            "EnvironmentIds": argToList(args.get("environment_ids")),
-            "EnvironmentNames": argToList(args.get("environment_names")),
-            "IncludeDeleted": arg_to_bool_or_none(args.get("include_deleted")),
-            "IncludedDeletedBackTo": validate_iso8601_date(args.get("included_deleted_back_to")),
-        }
-        limit = args.get("limit")
-        pagination_args = {**args, "limit": DEFAULT_LIMIT_VALUE if limit in (None, "") else limit}
-        kwargs.update(
-            build_pagination_kwargs(
-                pagination_args,
-                minimum_limit=1,
-                max_limit=1000,
-                next_token_name="NextToken",
-                limit_name="MaxRecords",
-            )
-        )
-        remove_nulls_from_dictionary(kwargs)
-        return kwargs
 
     @staticmethod
     def describe_environments_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
@@ -7553,7 +7510,16 @@ class ElasticBeanstalk:
         Returns:
             CommandResults: The environments descriptions and the next token for pagination.
         """
-        kwargs = ElasticBeanstalk._build_describe_environments_kwargs(args)
+        kwargs: Dict[str, Any] = {
+            "ApplicationName": args.get("application_name"),
+            "VersionLabel": args.get("version_label"),
+            "EnvironmentIds": argToList(args.get("environment_ids")),
+            "EnvironmentNames": argToList(args.get("environment_names")),
+            "IncludeDeleted": arg_to_bool_or_none(args.get("include_deleted")),
+            "IncludedDeletedBackTo": validate_iso8601_date(args.get("included_deleted_back_to")),
+        }
+        kwargs.update(build_pagination_kwargs(args, max_limit=1000, limit_name="MaxRecords"))
+        remove_nulls_from_dictionary(kwargs)
         print_debug_logs(
             client,
             f"Describing Elastic Beanstalk environments with kwargs keys: {list(kwargs.keys())} "
@@ -7580,7 +7546,16 @@ class ElasticBeanstalk:
             readable_output=tableToMarkdown(
                 "AWS Elastic Beanstalk Environments",
                 environments,
-                headers=ElasticBeanstalk.ENVIRONMENTS_HR_HEADERS,
+                headers=[
+                    "EnvironmentName",
+                    "EnvironmentId",
+                    "ApplicationName",
+                    "CNAME",
+                    "EndpointURL",
+                    "Status",
+                    "Health",
+                    "DateCreated",
+                ],
                 headerTransform=pascalToSpace,
                 removeNull=True,
                 metadata=f"EnvironmentsNextToken: {escape(next_token)}" if next_token else "",

@@ -11066,7 +11066,7 @@ script:
       description: The health status of the environment. Possible values are Green, Yellow, Red, or Grey.
       type: String
     - contextPath: AWS.ElasticBeanstalk.Environments.HealthStatus
-      description: The health status of the application running in the environment.
+      description: The health status of the application running in the environment. Possible values are NoData, Unknown, Pending, Ok, Info, Warning, Degraded, Severe, or Suspended.
       type: String
     - contextPath: AWS.ElasticBeanstalk.Environments.Resources
       description: The description of the AWS resources used by this environment.
