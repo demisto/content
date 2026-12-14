@@ -4,9 +4,9 @@ Kron PAM is a PAM product that enables enterprises to remove static passwords st
 
 This pack includes commands for Password Vault:
 
-* List all Password Vault accounts (kron-pam-vault-account-list-all)
-* Show password for a Password Vault account (kron-pam-vault-account-show-password)
-* List Password Vault accounts of a specific device (kron-pam-device-list-vault-accounts)
-* Search Password Vault accounts by secret name (kron-pam-vault-account-search-with-secret-name)
+* List all Password Vault accounts (`kron-pam-vault-account-list-all`)
+* Show password for a Password Vault account (`kron-pam-vault-account-show-password`)
+* List Password Vault accounts of a specific device (`kron-pam-device-list-vault-accounts`)
+* Search Password Vault accounts by secret name (`kron-pam-vault-account-search-with-secret-name`)
 
 The `single-connect-*` commands from earlier versions are deprecated and no longer run. Use the `kron-pam-*` commands above instead.

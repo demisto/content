@@ -55,7 +55,7 @@ class Client(BaseClient):
         body = {"secretName": secret_name}
         return self._http_request("POST", "/aioc-rest-web/rest/sc/sapm/searchSapmAccounts", json_data=body)
 
-    def show_password(self, password_expiration_in_minute=int, sapm_db_id=int, comment=str):
+    def show_password(self, password_expiration_in_minute: int, sapm_db_id: int, comment: str):
         body = {"passwordExpirationInMinute": password_expiration_in_minute, "sapmDbId": sapm_db_id, "comment": comment}
         return self._http_request("POST", "/aioc-rest-web/rest/sc/sapm/showPassword", json_data=body)
 
@@ -123,7 +123,7 @@ def search_sapm_with_secret_name_command(client: Client, secret_name: str) -> Co
         raise Exception("Unexpected response format")
 
 
-def show_password_command(client: Client, password_expiration_in_minute=int, vault_db_id=int, comment=str) -> CommandResults:
+def show_password_command(client: Client, password_expiration_in_minute: int, vault_db_id: int, comment: str) -> CommandResults:
     response = client.show_password(password_expiration_in_minute, vault_db_id, comment)
     if isinstance(response, str):
         raise Exception(f"Error in Kron PAM API call: {response}")
