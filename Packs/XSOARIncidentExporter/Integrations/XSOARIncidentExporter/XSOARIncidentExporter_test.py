@@ -17,7 +17,27 @@ from XSOARIncidentExporter import (
     sync_close_status_command,
     sync_war_room_command,
     sync_war_room_for_incident,
+    collect_synced_file_md5s,
+    entry_file_md5,
+    is_file_entry,
+    is_syncable_entry,
+    push_war_room_entry,
 )
+
+
+def make_file_entry(entry_id="7@300", filename="ioc-report.csv", md5="6346d5d72c39911f4fe203251478e131"):
+    """A War Room attachment as XSOAR returns it: type 3, empty contents, hashes in fileMetadata."""
+    return {
+        "id": entry_id,
+        "type": 3,
+        "contents": "",
+        "file": filename,
+        "fileID": "e5267e5b-281e-45bc-82ee-ae911dddc2a6",
+        "fileMetadata": {"md5": md5, "size": 62, "type": "text/csv"},
+        "category": "attachments",
+        "user": "admin",
+        "created": "2026-12-14T17:13:02Z",
+    }
 
 
 def load_test_data(filename):
@@ -616,7 +636,8 @@ class TestUpdateAlertsWireFormat:
         import inspect
 
         source = inspect.getsource(XSOARIncidentExporter.XSIAMClient._http_request)
-        assert "status_list_to_retry" in source and "429" in source
+        assert "status_list_to_retry" in source
+        assert "429" in source
 
 
 class TestWarRoomEntryWireFormat:
@@ -776,3 +797,150 @@ class TestNoInvestigationIsEmptyWarRoom:
         assert result["status"] == "ok"
         assert result["errors"] == 0
         mock_xsiam.insert_war_room_entry.assert_not_called()
+
+
+class TestFileEntryHelpers:
+    def test_identifies_file_entry(self):
+        assert is_file_entry(make_file_entry()) is True
+
+    def test_type_three_without_filename_is_not_a_file_entry(self):
+        assert is_file_entry({**make_file_entry(), "file": ""}) is False
+
+    def test_text_entry_is_not_a_file_entry(self):
+        assert is_file_entry({"id": "1@300", "type": 1, "contents": "hello"}) is False
+
+    def test_file_entry_is_syncable_despite_empty_contents(self):
+        # The regression this guards: a text-only filter drops attachments entirely.
+        entry = make_file_entry()
+        assert entry["contents"] == ""
+        assert is_syncable_entry(entry) is True
+
+    def test_empty_text_entry_is_not_syncable(self):
+        assert is_syncable_entry({"id": "2@300", "type": 1, "contents": "   "}) is False
+
+    def test_md5_extraction(self):
+        assert entry_file_md5(make_file_entry(md5="abc123")) == "abc123"
+
+    def test_md5_missing_metadata(self):
+        assert entry_file_md5({"id": "1@300", "type": 1}) == ""
+
+    def test_collect_md5s_from_existing(self):
+        existing = [make_file_entry(md5="aaa"), {"type": 1, "contents": "text"}, make_file_entry(md5="bbb")]
+        assert collect_synced_file_md5s(existing) == {"aaa", "bbb"}
+
+
+class TestPushWarRoomEntry:
+    def test_file_entry_downloads_then_uploads(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.download_entry_file.return_value = b"col-a,col-b\n1,2\n"
+        entry = make_file_entry(entry_id="7@300", filename="ioc-report.csv")
+
+        push_war_room_entry(mock_xsiam, mock_xsoar, "alert-1", entry)
+
+        mock_xsoar.download_entry_file.assert_called_once_with("7@300")
+        mock_xsiam.upload_war_room_file.assert_called_once_with("alert-1", "ioc-report.csv", b"col-a,col-b\n1,2\n")
+        mock_xsiam.insert_war_room_entry.assert_not_called()
+
+    def test_text_entry_posts_text(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsoar = mocker.MagicMock()
+
+        push_war_room_entry(mock_xsiam, mock_xsoar, "alert-1", {"id": "1@300", "type": 1, "contents": "note"})
+
+        mock_xsiam.insert_war_room_entry.assert_called_once()
+        mock_xsiam.upload_war_room_file.assert_not_called()
+        mock_xsoar.download_entry_file.assert_not_called()
+
+
+class TestFileAttachmentSync:
+    def test_attachment_is_uploaded(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsiam.get_war_room_entries.return_value = []
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [make_file_entry()]
+        mock_xsoar.download_entry_file.return_value = b"payload"
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "300")
+
+        assert result["synced"] == 1
+        mock_xsiam.upload_war_room_file.assert_called_once_with("alert-1", "ioc-report.csv", b"payload")
+
+    def test_attachment_deduplicated_by_md5(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        # Same bytes already on the XSIAM side, under a different entry id and filename.
+        mock_xsiam.get_war_room_entries.return_value = [make_file_entry(entry_id="x@alert-1", filename="copy.csv")]
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [make_file_entry()]
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "300")
+
+        assert result["synced"] == 0
+        assert result["skipped"] == 1
+        mock_xsiam.upload_war_room_file.assert_not_called()
+        mock_xsoar.download_entry_file.assert_not_called()
+
+    def test_duplicate_attachments_in_one_run_upload_once(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsiam.get_war_room_entries.return_value = []
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [
+            make_file_entry(entry_id="7@300"),
+            make_file_entry(entry_id="8@300", filename="same-bytes.csv"),
+        ]
+        mock_xsoar.download_entry_file.return_value = b"payload"
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "300")
+
+        assert result["synced"] == 1
+        assert result["skipped"] == 1
+
+    def test_download_failure_counts_as_error(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsiam.get_war_room_entries.return_value = []
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [make_file_entry()]
+        mock_xsoar.download_entry_file.side_effect = Exception("403 forbidden")
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "300")
+
+        assert result["errors"] == 1
+        assert result["synced"] == 0
+        mock_xsiam.upload_war_room_file.assert_not_called()
+
+    def test_mixed_text_and_attachment(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.find_alert_by_xsoar_id.return_value = {"external_id": "alert-1"}
+        mock_xsiam.get_war_room_entries.return_value = []
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [
+            {"id": "1@300", "type": 1, "contents": "analyst note", "category": "chat"},
+            make_file_entry(),
+        ]
+        mock_xsoar.download_entry_file.return_value = b"payload"
+
+        result = sync_war_room_for_incident(mock_xsiam, mock_xsoar, "300")
+
+        assert result["synced"] == 2
+        assert mock_xsiam.insert_war_room_entry.call_count == 1
+        assert mock_xsiam.upload_war_room_file.call_count == 1
+
+    def test_command_path_uploads_attachment(self, mocker):
+        mock_xsiam = mocker.MagicMock()
+        mock_xsiam.get_war_room_entries.return_value = []
+        mock_xsoar = mocker.MagicMock()
+        mock_xsoar.get_war_room_entries.return_value = [make_file_entry()]
+        mock_xsoar.download_entry_file.return_value = b"payload"
+
+        result = sync_war_room_command(mock_xsiam, mock_xsoar, {"incident_id": "300", "xsiam_alert_id": "alert-1"})
+
+        assert result.outputs["SyncedCount"] == 1
+        mock_xsiam.upload_war_room_file.assert_called_once_with("alert-1", "ioc-report.csv", b"payload")
+
+    def test_entry_type_map_labels_file(self):
+        formatted = format_war_room_entry({**make_file_entry(), "contents": "see attached"})
+        assert "File" in formatted

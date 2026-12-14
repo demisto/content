@@ -51,7 +51,8 @@ def fetch_investigation_entries(http_request: Callable, url_suffix: str) -> list
     if len(entries) >= WAR_ROOM_PAGE_SIZE:
         # page is not supported, so there is no way to fetch the remainder.
         demisto.info(
-            f"{url_suffix} returned {len(entries)} entries, at or above the {WAR_ROOM_PAGE_SIZE} page size; the War Room may be truncated."
+            f"{url_suffix} returned {len(entries)} entries, at or above the {WAR_ROOM_PAGE_SIZE} "
+            "page size; the War Room may be truncated."
         )
     return entries
 
@@ -72,7 +73,11 @@ XSIAM_RESOLUTION_MAP = {
 }
 
 
-ENTRY_TYPE_MAP = {1: "Standard", 4: "Error", 12: "Widget", 15: "Map"}
+ENTRY_TYPE_MAP = {1: "Standard", 3: "File", 4: "Error", 12: "Widget", 15: "Map"}
+
+# War Room entries that carry an attachment. Their "contents" is empty, so they have to be
+# matched on type rather than on having text.
+FILE_ENTRY_TYPE = 3
 
 
 class XSIAMClient(BaseClient):
@@ -147,6 +152,17 @@ class XSIAMClient(BaseClient):
             method="POST",
             url_suffix="/xsoar/entry",
             json_data={"investigationId": investigation_id, "data": data},
+        )
+
+    def upload_war_room_file(self, investigation_id: str, filename: str, content: bytes) -> dict:
+        # The investigation ID goes in the path; posting to a bare /xsoar/entry/upload is a 405.
+        # Content-Type is dropped so requests can set multipart/form-data with its own boundary.
+        headers = {k: v for k, v in (self._headers or {}).items() if k.lower() != "content-type"}
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/xsoar/entry/upload/{investigation_id}",
+            headers=headers,
+            files={"file": (filename, content)},
         )
 
     def get_war_room_entries(self, investigation_id: str) -> list:
@@ -225,6 +241,14 @@ class XSOARClient(BaseClient):
     def get_war_room_entries(self, incident_id: str) -> list:
         url_suffix = self._incident_url_suffix(f"/investigation/{incident_id}")
         return fetch_investigation_entries(self._http_request, url_suffix)
+
+    def download_entry_file(self, entry_id: str) -> bytes:
+        # entry_id is the composite "<n>@<investigation>" form carried on the entry itself.
+        return self._http_request(
+            method="GET",
+            url_suffix=self._incident_url_suffix(f"/entry/download/{entry_id}"),
+            resp_type="content",
+        )
 
     def search_incidents(
         self,
@@ -792,14 +816,16 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
         result["status"] = "war_room_read_failed"
         return result
 
-    meaningful = [e for e in entries if str(e.get("contents", "")).strip()]
+    meaningful = [e for e in entries if is_syncable_entry(e)]
     if not meaningful:
         return result
 
     already_synced: set[str] = set()
+    synced_file_md5s: set[str] = set()
     dedup_available = True
     try:
         existing = xsiam_client.get_war_room_entries(xsiam_alert_id)
+        synced_file_md5s = collect_synced_file_md5s(existing)
         marker = "**[XSOAR War Room]** "
         for ex in existing:
             content = str(ex.get("contents", ""))
@@ -824,17 +850,21 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
 
     for entry in meaningful:
         entry_id = str(entry.get("id", ""))
-        if entry_id in already_synced:
+        md5 = entry_file_md5(entry) if is_file_entry(entry) else ""
+        if entry_id in already_synced or (md5 and md5 in synced_file_md5s):
             result["skipped"] += 1
             continue
-        formatted = format_war_room_entry(entry)
         try:
-            xsiam_client.insert_war_room_entry(xsiam_alert_id, formatted)
+            push_war_room_entry(xsiam_client, xsoar_client, xsiam_alert_id, entry)
             result["synced"] += 1
+            if md5:
+                synced_file_md5s.add(md5)
         except Exception as e:
             result["errors"] += 1
             result["error_details"].append({"entry_id": entry_id, "error": str(e)})
-            demisto.debug(f"War Room sync: failed to push entry {entry_id} for incident {incident_id}: {e}")
+            demisto.debug(
+                f"War Room sync: failed to push entry {entry_id} for incident {incident_id}: {e}\n{traceback.format_exc()}"
+            )
 
     if result["errors"]:
         demisto.info(
@@ -842,6 +872,46 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
             f"{result['synced']} synced, {result['errors']} failed, {result['skipped']} skipped"
         )
     return result
+
+
+def is_file_entry(entry: dict) -> bool:
+    return entry.get("type") == FILE_ENTRY_TYPE and bool(entry.get("file"))
+
+
+def entry_file_md5(entry: dict) -> str:
+    return str((entry.get("fileMetadata") or {}).get("md5") or "")
+
+
+def is_syncable_entry(entry: dict) -> bool:
+    # File entries carry their payload out of band and have no contents, so they would be
+    # dropped by a text-only filter.
+    return bool(str(entry.get("contents", "")).strip()) or is_file_entry(entry)
+
+
+def collect_synced_file_md5s(existing_entries: list) -> set[str]:
+    """MD5s of attachments already on the XSIAM side.
+
+    Uploaded files cannot carry the "[XSOAR War Room]" text marker the way text entries do,
+    so attachments are deduplicated on content hash instead. XSIAM recomputes the same MD5
+    that XSOAR reports, which makes the comparison exact.
+    """
+    return {md5 for ex in existing_entries if (md5 := entry_file_md5(ex))}
+
+
+def push_war_room_entry(
+    xsiam_client: XSIAMClient,
+    xsoar_client: XSOARClient,
+    xsiam_alert_id: str,
+    entry: dict,
+) -> None:
+    """Send one War Room entry to XSIAM, as an upload for attachments and text otherwise."""
+    if is_file_entry(entry):
+        entry_id = str(entry.get("id", ""))
+        filename = str(entry.get("file"))
+        content = xsoar_client.download_entry_file(entry_id)
+        xsiam_client.upload_war_room_file(xsiam_alert_id, filename, content)
+        return
+    xsiam_client.insert_war_room_entry(xsiam_alert_id, format_war_room_entry(entry))
 
 
 def format_war_room_entry(entry: dict) -> str:
@@ -900,7 +970,7 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
 
     meaningful = []
     for e in entries:
-        if not str(e.get("contents", "")).strip():
+        if not is_syncable_entry(e):
             continue
         if categories and e.get("category", "") not in categories:
             continue
@@ -914,8 +984,10 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
         )
 
     already_synced: set[str] = set()
+    synced_file_md5s: set[str] = set()
     try:
         existing = xsiam_client.get_war_room_entries(xsiam_alert_id)
+        synced_file_md5s = collect_synced_file_md5s(existing)
         for ex in existing:
             content = str(ex.get("contents", ""))
             marker = "**[XSOAR War Room]** "
@@ -937,15 +1009,18 @@ def sync_war_room_command(xsiam_client: XSIAMClient, xsoar_client: XSOARClient, 
     errors = []
     for entry in meaningful:
         entry_id = str(entry.get("id", ""))
-        if entry_id in already_synced:
+        md5 = entry_file_md5(entry) if is_file_entry(entry) else ""
+        if entry_id in already_synced or (md5 and md5 in synced_file_md5s):
             skipped += 1
             continue
-        formatted = format_war_room_entry(entry)
         try:
-            xsiam_client.insert_war_room_entry(xsiam_alert_id, formatted)
+            push_war_room_entry(xsiam_client, xsoar_client, xsiam_alert_id, entry)
             synced += 1
+            if md5:
+                synced_file_md5s.add(md5)
         except Exception as e:
             errors.append({"entry_id": entry_id, "error": str(e)})
+            demisto.debug(f"War Room sync: failed to push entry {entry_id}: {e}\n{traceback.format_exc()}")
 
     summary = {
         "IncidentID": incident_id,

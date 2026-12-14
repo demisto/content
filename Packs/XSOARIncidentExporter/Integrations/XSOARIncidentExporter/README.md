@@ -138,7 +138,7 @@ Queries Cortex XSIAM for open XSOAR-sourced alerts and resolves those whose XSOA
 ### xsoar-exporter-sync-war-room
 
 ***
-Syncs War Room entries from a Cortex XSOAR incident to the matching Cortex XSIAM issue.
+Syncs War Room entries from a Cortex XSOAR incident to the matching Cortex XSIAM issue. Text entries are posted as War Room entries and file attachments are uploaded as files.
 
 #### Base Command
 

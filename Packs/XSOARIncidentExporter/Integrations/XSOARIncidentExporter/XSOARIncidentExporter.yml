@@ -174,7 +174,7 @@ script:
       description: The details of closed alerts.
       type: Unknown
   - name: xsoar-exporter-sync-war-room
-    description: Syncs War Room entries from a Cortex XSOAR incident to the matching Cortex XSIAM issue.
+    description: Syncs War Room entries from a Cortex XSOAR incident to the matching Cortex XSIAM issue. Text entries are posted as War Room entries and file attachments are uploaded as files.
     arguments:
     - name: incident_id
       description: The Cortex XSOAR incident ID whose War Room entries to sync.
