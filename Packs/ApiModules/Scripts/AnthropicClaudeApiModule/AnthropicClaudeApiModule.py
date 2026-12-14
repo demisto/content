@@ -17,15 +17,12 @@ content repository are thin shims that call the dispatcher with an ``Integration
 The standard integrations get their credentials per request from UCP. Each one lists
 only its own family's commands, so an instance never shows commands it cannot run.
 
-On the UCP path the connector exposes typed ``api_key`` profiles, so each client pins
-its own profile through ``_resolve_ucp_capability``:
+Each standard integration has its own handler in the ``claude`` connector, bound to one
+capability or sub-capability and one ``api_key`` profile. UCP creates an instance only
+when that capability is selected, and the instance's ``connectionProfiles`` carry only
+its handler's profile, so the default ``BaseClient`` profile resolution picks the right key.
 
-- ``AnthropicClient`` (Messages API key) → sub-capability ``UcpIds.MODEL_SUB_CAPABILITY``.
-- ``ComplianceClient`` (Compliance Access Key) → capability ``log-collection`` in the
-  ``LOG_COLLECTION`` scope, sub-capability ``UcpIds.COMPLIANCE_SUB_CAPABILITY`` in the
-  ``COMPLIANCE`` scope, and either one in the legacy ``ALL`` scope.
-
-Both clients override ``_apply_ucp_api_key`` because Anthropic requires the
+Both clients override only ``_apply_ucp_api_key``, because Anthropic requires the
 ``x-api-key`` header rather than ``Authorization: Bearer``.
 """
 
@@ -72,19 +69,6 @@ class Config:
     # Documentation links surfaced in user-facing error messages.
     COMPLIANCE_KEY_DOCS = "https://platform.claude.com/docs/en/manage-claude/compliance-api-access"
     API_KEY_DOCS = "https://platform.claude.com/settings/keys"
-
-
-class UcpIds:
-    """ConnectUs manifest ids the Python binds to at runtime (``claude`` connector).
-
-    These strings MUST equal the ids in the connector's ``capabilities.yaml``; no validator
-    checks this binding.
-    """
-
-    AUTOMATION_CAPABILITY = "automation-and-remediation"
-    COMPLIANCE_SUB_CAPABILITY = "automation-and-remediation_compliance"
-    MODEL_SUB_CAPABILITY = "automation-and-remediation_model"
-    LOG_COLLECTION_CAPABILITY = "log-collection"
 
 
 class IntegrationScope:
@@ -221,25 +205,6 @@ Please ensure the tone is appropriate for communication within a cybersecurity c
 """ CLIENT CLASSES """
 
 
-def get_ucp_connection_profiles() -> list[dict[str, Any]]:
-    """Returns the connector's connection profiles, or an empty list outside UCP."""
-    try:
-        return (demisto.unifiedConnectorMetadata() or {}).get("connectionProfiles") or []
-    except Exception as e:  # pragma: no cover - defensive; the server never raises here
-        demisto.debug(f"[UCP][AnthropicClaudeApiModule.py] could not read connection profiles: {e}")
-        return []
-
-
-def ucp_has_sub_capability(sub_capability: str) -> bool:
-    """True when a configured connection profile serves the given sub-capability."""
-    return any(sub_capability in (profile.get("sub_capabilities") or []) for profile in get_ucp_connection_profiles())
-
-
-def ucp_has_capability(capability: str) -> bool:
-    """True when a configured connection profile serves the given capability."""
-    return capability in get_configured_ucp_capabilities()
-
-
 def apply_x_api_key(credentials: dict, ctx: "UcpRequestContext") -> None:
     """Writes the UCP-brokered key to the ``x-api-key`` header Anthropic requires.
 
@@ -269,20 +234,6 @@ class AnthropicClient(BaseClient):
         # Legacy XSOAR path only; on the UCP path _apply_ucp_api_key writes the header per request.
         if not should_use_ucp_auth():
             self.headers["x-api-key"] = self.api_key  # type: ignore[assignment]
-
-    def _resolve_ucp_capability(self) -> tuple[str, str | None]:
-        """Pins the Messages API key profile (model-commands sub-capability).
-
-        Raises instead of returning an absent sub-capability: ``get_ucp_method_unique_id`` would
-        otherwise fall back to any ``automation-and-remediation`` profile — the Compliance Access
-        Key — and send it to ``/v1/messages``.
-        """
-        if not ucp_has_sub_capability(UcpIds.MODEL_SUB_CAPABILITY):
-            raise DemistoException(
-                "Claude model commands are not enabled on this connector. Enable the 'Claude model commands' "
-                "option of Automation and Remediation and enter a Messages API Key."
-            )
-        return UcpIds.AUTOMATION_CAPABILITY, UcpIds.MODEL_SUB_CAPABILITY
 
     def _apply_ucp_api_key(self, credentials: dict, ctx: "UcpRequestContext") -> None:
         """Anthropic rejects Bearer auth; write ``x-api-key`` instead."""
@@ -338,50 +289,13 @@ class ComplianceClient(BaseClient):
     ``headers=`` argument on ``_http_request``.
     """
 
-    def __init__(self, url: str, api_key: str | None, proxy: bool, verify: bool, scope: str = IntegrationScope.ALL):
+    def __init__(self, url: str, api_key: str | None, proxy: bool, verify: bool):
         super().__init__(base_url=url, proxy=proxy, verify=verify)
         self.api_key = api_key
-        self.scope = scope
         self.headers = {"accept": "application/json"}
         # Legacy XSOAR path only; on the UCP path _apply_ucp_api_key writes the header per request.
         if not should_use_ucp_auth():
             self.headers["x-api-key"] = self.api_key  # type: ignore[assignment]
-
-    def _resolve_ucp_capability(self) -> tuple[str, str | None]:
-        """Pins the Compliance Access Key profile of the integration's scope.
-
-        - ``LOG_COLLECTION``: only the Log Collection capability.
-        - ``COMPLIANCE``: only the compliance-actions sub-capability.
-        - ``ALL`` (legacy): ``fetch-events`` binds to Log Collection; everything else binds to the
-          compliance-actions sub-capability, falling back to Log Collection.
-
-        It never resolves to the model-commands profile, which carries a different key. When the
-        in-scope profile is not configured it raises, because ``get_ucp_method_unique_id`` would
-        otherwise fall back to the model profile and send the Messages API key to the Compliance API.
-        """
-        if self.scope == IntegrationScope.LOG_COLLECTION:
-            if ucp_has_capability(UcpIds.LOG_COLLECTION_CAPABILITY):
-                return UcpIds.LOG_COLLECTION_CAPABILITY, None
-            raise DemistoException(
-                "Log Collection is not enabled on this connector. Enable Log Collection and enter a Compliance Access Key."
-            )
-        if self.scope == IntegrationScope.COMPLIANCE:
-            if ucp_has_sub_capability(UcpIds.COMPLIANCE_SUB_CAPABILITY):
-                return UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY
-            raise DemistoException(
-                "Compliance actions are not enabled on this connector. Enable the 'Compliance actions' option of "
-                "Automation and Remediation and enter a Compliance Access Key."
-            )
-        if demisto.command() == "fetch-events" and ucp_has_capability(UcpIds.LOG_COLLECTION_CAPABILITY):
-            return UcpIds.LOG_COLLECTION_CAPABILITY, None
-        if ucp_has_sub_capability(UcpIds.COMPLIANCE_SUB_CAPABILITY):
-            return UcpIds.AUTOMATION_CAPABILITY, UcpIds.COMPLIANCE_SUB_CAPABILITY
-        if ucp_has_capability(UcpIds.LOG_COLLECTION_CAPABILITY):
-            return UcpIds.LOG_COLLECTION_CAPABILITY, None
-        raise DemistoException(
-            "Compliance actions are not enabled on this connector. Enable the 'Compliance actions' option of "
-            "Automation and Remediation, or Log Collection, and enter a Compliance Access Key."
-        )
 
     def _apply_ucp_api_key(self, credentials: dict, ctx: "UcpRequestContext") -> None:
         """Anthropic rejects Bearer auth; write ``x-api-key`` (plus a JSON ``accept``) instead."""
@@ -806,7 +720,6 @@ def fetch_events_with_pagination(
     last_run: dict[str, Any],
     max_events: int,
     activity_types: list[str] | None,
-    first_fetch: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fetch Activity Feed events incrementally using cursor pagination.
 
@@ -828,9 +741,8 @@ def fetch_events_with_pagination(
         created_at_gt: str | None = previous_newest
         created_at_gte: str | None = None
     else:
-        # No stored state: start from the configured first-fetch time (lets a migrating customer set the
-        # cutover point), else the default one-minute lookback; next_run advances the cursor afterwards.
-        lookback_dt = arg_to_datetime(first_fetch or Config.DEFAULT_FETCH_LOOKBACK, arg_name="first_fetch")
+        # No stored state: look back the default one-minute window; next_run advances the cursor afterwards.
+        lookback_dt = arg_to_datetime(Config.DEFAULT_FETCH_LOOKBACK)
         created_at_gte = lookback_dt.strftime(DATE_FORMAT) if lookback_dt else None
         created_at_gt = None
 
@@ -883,9 +795,8 @@ def fetch_events_command(client: ComplianceClient, params: dict[str, Any]) -> No
     last_run = demisto.getLastRun() or {}
     max_events = arg_to_number(params.get("max_events_per_fetch")) or Config.DEFAULT_MAX_EVENTS_PER_FETCH
     activity_types = argToList(params.get("activity_types")) or None
-    first_fetch = params.get("first_fetch") or None
 
-    events, next_run = fetch_events_with_pagination(client, last_run, max_events, activity_types, first_fetch)
+    events, next_run = fetch_events_with_pagination(client, last_run, max_events, activity_types)
 
     if events:
         add_time_to_events(events)
@@ -1290,22 +1201,6 @@ def module_test_compliance(client: ComplianceClient) -> str:
 """ MAIN FUNCTION """
 
 
-_UCP_NO_CREDENTIALS_MESSAGES = {
-    IntegrationScope.ALL: (
-        "No Claude credentials to test. Enable 'Compliance actions' or 'Claude model commands' under "
-        "Automation and Remediation, or Log Collection, on the Claude connector."
-    ),
-    IntegrationScope.COMPLIANCE: (
-        "No Claude credentials to test. Enable 'Compliance actions' under Automation and Remediation "
-        "on the Claude connector."
-    ),
-    IntegrationScope.MODEL: (
-        "No Claude credentials to test. Enable 'Claude model commands' under Automation and Remediation "
-        "on the Claude connector."
-    ),
-    IntegrationScope.LOG_COLLECTION: "No Claude credentials to test. Enable Log Collection on the Claude connector.",
-}
-
 _LEGACY_NO_CREDENTIALS_MESSAGES = {
     IntegrationScope.ALL: (
         "No credentials configured. Set the 'API Key' for LLM commands and/or the "
@@ -1315,26 +1210,6 @@ _LEGACY_NO_CREDENTIALS_MESSAGES = {
     IntegrationScope.MODEL: "No credentials configured. Set the 'Messages API Key'.",
     IntegrationScope.LOG_COLLECTION: "No credentials configured. Set the 'Compliance Access Key'.",
 }
-
-
-def ucp_test_targets(scope: str = IntegrationScope.ALL) -> tuple[bool, bool]:
-    """On the UCP path, which in-scope credentials does this instance carry? Returns ``(model, compliance)``.
-
-    ``compliance`` means the Compliance Access Key: the compliance-actions profile in the ``COMPLIANCE``
-    scope, the Log Collection profile in the ``LOG_COLLECTION`` scope, and either one in ``ALL``.
-    A profile is only present in ``connectionProfiles`` when the customer selected a capability
-    that uses it, so verification never tests (or fails on) a key the customer was not asked for.
-    """
-    has_model = ucp_has_sub_capability(UcpIds.MODEL_SUB_CAPABILITY)
-    has_compliance_actions = ucp_has_sub_capability(UcpIds.COMPLIANCE_SUB_CAPABILITY)
-    has_log_collection = ucp_has_capability(UcpIds.LOG_COLLECTION_CAPABILITY)
-    if scope == IntegrationScope.MODEL:
-        return has_model, False
-    if scope == IntegrationScope.COMPLIANCE:
-        return False, has_compliance_actions
-    if scope == IntegrationScope.LOG_COLLECTION:
-        return False, has_log_collection
-    return has_model, has_compliance_actions or has_log_collection
 
 
 def run_anthropic_claude_integration(scope: str = IntegrationScope.ALL) -> None:
@@ -1400,28 +1275,24 @@ def run_anthropic_claude_integration(scope: str = IntegrationScope.ALL) -> None:
     demisto.debug(f"anthropic-claude Command being called is {command}")
     try:
         if command == "test-module":
-            # Validate whichever in-scope credentials are configured (a customer may configure either or both).
-            # Each test is labeled so a failure clearly indicates which key is invalid. Both checks are
-            # read-only: a one-token Messages call and a single-item Activity Feed page.
-            ucp_test_model, ucp_test_compliance = ucp_test_targets(scope) if use_ucp else (False, False)
+            # Validate the in-scope credentials. Under UCP each standard integration's instance exists only
+            # when its capability is selected and carries only its own profile, so its scope's key is always
+            # tested. On the legacy path, test whichever keys are configured. Each test is labeled so a
+            # failure clearly indicates which key is invalid. Both checks are read-only.
             results: list[str] = []
-            if model_scope and (ucp_test_model or api_key):
+            if model_scope and (use_ucp or api_key):
                 try:
                     llm_client = AnthropicClient(url=url, api_key=api_key, model=model, verify=verify, proxy=proxy)
                     results.append(module_test_llm(client=llm_client, params=params))
                 except Exception as e:
                     raise DemistoException(f"API Key (LLM) validation failed: {e}") from e
             # The Compliance Access Key backs both compliance actions and log collection; test it once.
-            if (compliance_scope or log_collection_scope) and (ucp_test_compliance or compliance_api_key):
+            if (compliance_scope or log_collection_scope) and (use_ucp or compliance_api_key):
                 try:
-                    compliance_client = ComplianceClient(
-                        url=url, api_key=compliance_api_key, verify=verify, proxy=proxy, scope=scope
-                    )
+                    compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
                     results.append(module_test_compliance(client=compliance_client))
                 except Exception as e:
                     raise DemistoException(f"Compliance Access Key validation failed: {e}") from e
-            if not results and use_ucp:
-                raise DemistoException(_UCP_NO_CREDENTIALS_MESSAGES[scope])
             if not results:
                 raise DemistoException(_LEGACY_NO_CREDENTIALS_MESSAGES[scope])
             # Surface the first failing credential's message; only report "ok" when every check passed.
@@ -1431,13 +1302,13 @@ def run_anthropic_claude_integration(scope: str = IntegrationScope.ALL) -> None:
         elif command == "fetch-events" and log_collection_scope:
             if not use_ucp:
                 ensure_compliance_key(compliance_api_key)
-            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy, scope=scope)
+            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             fetch_events_command(client=compliance_client, params=params)
 
         elif command == "claude-get-events" and log_collection_scope:
             if not use_ucp:
                 ensure_compliance_key(compliance_api_key)
-            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy, scope=scope)
+            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             events, results_obj = get_events_command(client=compliance_client, args=args)
             # get_events_command already set _time on each event, so just push when requested.
             if events and argToBoolean(args.get("should_push_events", "false")):
@@ -1447,14 +1318,14 @@ def run_anthropic_claude_integration(scope: str = IntegrationScope.ALL) -> None:
         elif command in org_scoped_commands and compliance_scope:
             if not use_ucp:
                 ensure_compliance_key(compliance_api_key)
-            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy, scope=scope)
+            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             return_results(org_scoped_commands[command](compliance_client, args, params))
 
         elif command in compliance_commands and compliance_scope:
             # UCP path: the credential is supplied by the connector profile via _apply_ucp_api_key().
             if not use_ucp:
                 ensure_compliance_key(compliance_api_key)
-            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy, scope=scope)
+            compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             return_results(compliance_commands[command](compliance_client, args))
 
         elif command in llm_commands and model_scope:
