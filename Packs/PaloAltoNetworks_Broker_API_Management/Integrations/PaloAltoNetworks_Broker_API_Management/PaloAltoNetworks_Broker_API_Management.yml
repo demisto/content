@@ -1,7 +1,7 @@
 name: PaloAltoNetworks_Broker_API_Management
 display: Palo Alto Networks Broker API Management
 category: IT Services
-description: Manages Cortex Broker VMs in bulk, through the Cortex tenant API (registered brokers, settings, lifecycle, applets, and log bundles) and each broker's on-appliance API (bootstrap, registration, and network configuration).
+description: This connector provides early access to pre-GA functionality. Because it has not yet reached General Availability (GA) standards, features are still evolving, support is limited, and breaking changes may occur. Testing in a non-production environment is recommended. Manages Cortex Broker VMs in bulk, through the Cortex tenant API (registered brokers, settings, lifecycle, applets, and log bundles) and each broker's on-appliance API (bootstrap, registration, and network configuration).
 provider: Palo Alto Networks
 sectionorder:
 - Connect

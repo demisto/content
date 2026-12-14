@@ -1,3 +1,14 @@
+This connector is currently in Preview, providing early access to integrations built for
+emerging use cases. Preview content has not yet reached General Availability (GA) quality
+standards and differs from standard releases in the following ways:
+
+- **Support:** Assistance is limited; bug fixes are deprioritized compared to GA content and are
+  not covered under standard SLAs.
+- **Stability:** Functionality has been validated in a limited capacity and may be incomplete.
+  Breaking changes may occur without notice (for example, due to underlying API updates).
+- **Environment:** Validation in a non-production environment is recommended prior to
+  production deployment.
+
 Manages Cortex Broker VMs in bulk, through the Cortex tenant API (registered brokers, settings, lifecycle, applets, and log bundles) and each broker's on-appliance API (bootstrap, registration, and network configuration).
 
 ## Prerequisites
