@@ -4,6 +4,7 @@ import unittest
 from copy import deepcopy
 
 import pandas as pd
+import pytest
 from CommonServerPython import *
 from DBotPreprocessTextData import (
     Tokenizer,
@@ -441,6 +442,31 @@ I have 3 dogs
             "Tikva": ["tikva"],
         }
         assert res1["originalWordsToTokens"] == expected
+
+
+def test_read_file_blocks_malicious_pickle(mocker, tmp_path):
+    """
+    Given: a pickle file whose __reduce__ would execute code on load.
+    When: read_file is called with a pickle input type.
+    Then: the payload is blocked and never executed.
+    """
+    import os
+
+    marker = tmp_path / "pwned"
+
+    class Evil:
+        def __reduce__(self):
+            return (os.system, (f"touch {marker}",))
+
+    evil_file = tmp_path / "evil.pkl"
+    evil_file.write_bytes(pickle.dumps(Evil(), protocol=2))
+    mocker.patch.object(demisto, "getFilePath", return_value={"path": str(evil_file)})
+    mocker.patch.object(demisto, "error")
+    return_error_mock = mocker.patch("DBotPreprocessTextData.return_error", side_effect=SystemExit)
+    with pytest.raises(SystemExit):
+        read_file("1@1", "pickle")
+    assert return_error_mock.called
+    assert not marker.exists()
 
 
 def test_read_file(mocker):
