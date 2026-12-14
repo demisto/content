@@ -10,6 +10,8 @@ from KeeperSecurity import (
     event_hash,
     fetch_events,
     get_audit_logs,
+    get_events_command,
+    validate_limit,
     normalize_base_url,
 )
 from pytest_mock import MockerFixture
@@ -167,3 +169,40 @@ def test_fetch_events_uses_last_run(mocker: MockerFixture):
     assert mock_get.call_args.kwargs["last_fetched_hashes"] == {"h1"}
     assert events == [{"x": 1}]
     assert next_run == {"last_fetch_time_ms": 9000, "last_fetch_hashes": ["h2"]}
+
+
+def test_get_events_command_uses_start_and_end_time(mocker: MockerFixture):
+    mock_get = mocker.patch("KeeperSecurity.get_audit_logs", return_value=([{"timestamp": 1}], 1, set()))
+    events, results = get_events_command(
+        mocker.Mock(), {"limit": "7", "start_time": "2024-01-01T00:00:00Z", "end_time": "2024-01-02T00:00:00Z"}
+    )
+    kwargs = mock_get.call_args.kwargs
+    assert kwargs["start_time_ms"] == 1704067200000
+    assert kwargs["end_date"] == datetime(2024, 1, 2, tzinfo=UTC)
+    assert kwargs["max_fetch_limit"] == 7
+    assert events == [{"timestamp": 1}]
+    assert "Keeper Security Audit Events" in results.readable_output
+
+
+def test_get_events_command_defaults(mocker: MockerFixture):
+    mock_get = mocker.patch("KeeperSecurity.get_audit_logs", return_value=([], 0, set()))
+    get_events_command(mocker.Mock(), {})
+    kwargs = mock_get.call_args.kwargs
+    assert kwargs["max_fetch_limit"] == 50
+    assert kwargs["end_date"] > datetime.fromtimestamp(kwargs["start_time_ms"] / 1000, tz=UTC)
+
+
+def test_get_events_command_start_after_end(mocker: MockerFixture):
+    with pytest.raises(DemistoException, match="earlier"):
+        get_events_command(mocker.Mock(), {"start_time": "2024-01-02T00:00:00Z", "end_time": "2024-01-01T00:00:00Z"})
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "100001", "abc"])
+def test_validate_limit_invalid(value):
+    with pytest.raises(DemistoException):
+        validate_limit(value, "limit", 100000, 50)
+
+
+def test_validate_limit_valid_and_default():
+    assert validate_limit("5", "limit", 100000, 50) == 5
+    assert validate_limit(None, "limit", 100000, 50) == 50

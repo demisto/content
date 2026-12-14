@@ -13,7 +13,7 @@ configuration:
   required: true
   type: 0
   section: Connect
-  additionalinfo: The server URL of your Keeper region, for example keepersecurity.com or keepersecurity.eu. For more help, checkout the 'Server Regions' section in the description.
+  additionalinfo: The server URL of your Keeper region, for example keepersecurity.com or keepersecurity.eu. For more help, check out the 'Server Regions' section in the description.
 - display: Username
   name: credentials
   defaultvalue: ""
@@ -23,13 +23,6 @@ configuration:
   displaypassword: API Key
   hiddenusername: true
   additionalinfo: The Keeper Admin REST API key with the SIEM:1 (read) scope.
-- defaultvalue: "1 hour"
-  display: First fetch time
-  name: first_fetch
-  type: 0
-  section: Collect
-  required: false
-  additionalinfo: The time range to look back when fetching events on the first run (e.g., "1 hour" or "3 days").
 - display: Maximum number of events to fetch
   name: alerts_max_fetch
   type: 0
@@ -55,9 +48,9 @@ script:
       name: limit
       defaultvalue: "50"
     - description: Start of the time range, for example "1 hour" or "2024-01-01T00:00:00Z". Defaults to 1 hour ago.
-      name: start_date
+      name: start_time
     - description: End of the time range. Defaults to now.
-      name: end_date
+      name: end_time
     - auto: PREDEFINED
       defaultvalue: "false"
       description: Whether to create events from the retrieved results instead of only displaying them.
@@ -76,7 +69,6 @@ script:
 fromversion: 6.8.0
 marketplaces:
 - marketplacev2
-- platform
 - platform
 tests:
 - No tests (auto formatted)
