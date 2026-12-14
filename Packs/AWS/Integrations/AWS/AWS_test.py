@@ -6852,8 +6852,8 @@ def test_route53_resource_record_sets_list_command_last_page(mocker):
 def test_route53_resource_record_sets_list_command_empty(mocker):
     """
     Given: A mocked Route53 client returning no record sets.
-    When: resource_record_sets_list_command is called without a limit.
-    Then: The default MaxItems of "50" is sent, it returns a readable message that names the hosted zone,
+    When: resource_record_sets_list_command is called without a limit and with a /hostedzone/-prefixed zone ID.
+    Then: The default MaxItems of "50" is sent, it returns a readable message that names the plain hosted zone ID,
           and the next-record values are written as None to clear stale values.
     """
     from AWS import Route53
@@ -6865,9 +6865,9 @@ def test_route53_resource_record_sets_list_command_empty(mocker):
         "IsTruncated": False,
     }
 
-    result = Route53.resource_record_sets_list_command(mock_client, {"hosted_zone_id": "Z1"})
+    result = Route53.resource_record_sets_list_command(mock_client, {"hosted_zone_id": "/hostedzone/Z1"})
 
-    mock_client.list_resource_record_sets.assert_called_once_with(HostedZoneId="Z1", MaxItems="50")
+    mock_client.list_resource_record_sets.assert_called_once_with(HostedZoneId="/hostedzone/Z1", MaxItems="50")
     assert result.readable_output == "No resource record sets were found in hosted zone Z1."
     assert result.outputs == {
         "AWS.Route53(true)": {

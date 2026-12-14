@@ -11633,13 +11633,13 @@ class Route53:
                 "RecordSetsNextRecordIdentifier": response.get("NextRecordIdentifier"),
             },
         }
+        plain_hosted_zone_id = hosted_zone_id.removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)
         if not record_sets:
             return CommandResults(
-                readable_output=f"No resource record sets were found in hosted zone {hosted_zone_id}.",
+                readable_output=f"No resource record sets were found in hosted zone {plain_hosted_zone_id}.",
                 outputs=next_page_outputs,
             )
 
-        plain_hosted_zone_id = hosted_zone_id.removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)
         for record_set in record_sets:
             record_set["HostedZoneId"] = plain_hosted_zone_id
 
@@ -11651,7 +11651,7 @@ class Route53:
         return CommandResults(
             outputs=outputs,
             readable_output=tableToMarkdown(
-                f"AWS Route53 Record Sets in hosted zone {hosted_zone_id}",
+                f"AWS Route53 Record Sets in hosted zone {plain_hosted_zone_id}",
                 record_sets,
                 headers=Route53.RECORD_SETS_HEADERS,
                 headerTransform=pascalToSpace,
