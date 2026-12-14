@@ -1,5 +1,6 @@
 """Axonius Integration for Cortex XSOAR - Unit Tests file."""
 
+import ast
 import json
 from unittest.mock import MagicMock, patch
 
@@ -205,6 +206,42 @@ def test_get_by_value_query(
     assert api_call.call_args.kwargs["endpoint"] == f"api/v2/assets/{asset_type}"
     assert api_call.call_args.kwargs["payload"]["query"] == expected_query
     assert api_call.call_args.kwargs["payload"]["fields"] == DEFAULT_FIELDS[asset_type]
+
+
+@pytest.mark.parametrize(
+    "value, expected_value",
+    [
+        ('say "hi"', r"say \"hi\""),
+        ('"', r"\""),
+        (r"say \"hi\"", r"say \"hi\""),
+        (r'back\\"slash', r"back\\\"slash"),
+        (r"three\\\"slashes", r"three\\\"slashes"),
+        ("O'Neil", "O'Neil"),
+    ],
+)
+@pytest.mark.parametrize(
+    "command, query_format",
+    [
+        ("axonius-get-users-by-username", '(specific_data.data.username == "{}")'),
+        ("axonius-get-users-by-username-regex", '(specific_data.data.username == regex("{}", "i"))'),
+    ],
+)
+def test_get_by_value_escapes_double_quotes(
+    command: str,
+    query_format: str,
+    value: str,
+    expected_value: str,
+) -> None:
+    """
+    Given: a value with double quotes, escaped or not
+    When: running a get-by-value command
+    Then: each double quote that is not escaped gets a backslash, and the quotes of the AQL stay balanced
+    """
+    _, api_call = _run(command=command, args={"value": value}, responses=[{"assets": []}])
+
+    query: str = api_call.call_args.kwargs["payload"]["query"]
+    assert query == query_format.format(expected_value)
+    ast.parse(query, mode="eval")
 
 
 def test_get_by_aql() -> None:

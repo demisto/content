@@ -10,4 +10,4 @@ Three key components are needed to configure this integration:
 
 The role of the Axonius user needs the view permission of *Tags Management* for the ***axonius-get-tags*** command.
 
-See https://axonius-api-client.readthedocs.io/en/latest/main/axtokens.html for instructions on how to get the API Key and API Secret for an Axonius user.
+See https://docs.axonius.com/docs/manage-service-accounts for instructions on how to create an Axonius service account and get its API Key and API Secret.

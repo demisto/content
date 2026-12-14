@@ -1,6 +1,7 @@
 """Demisto Integration for Axonius."""
 
 import json
+import re
 from datetime import UTC
 from urllib.parse import urlparse
 
@@ -69,6 +70,8 @@ VALUE_FIELDS: dict[str, str] = {
     "username": "specific_data.data.username",
 }
 """Field searched by each get-by-value command."""
+UNESCAPED_QUOTE = re.compile(r'(?<!\\)((?:\\\\)*)"')
+"""A double quote that no backslash escapes: an even number of backslashes comes before it."""
 
 
 def get_int_arg(
@@ -340,8 +343,12 @@ def get_by_value(
     args: dict,
     method_name: str,
 ) -> CommandResults:  # noqa: F821, F405
-    """Get assets where a field equals a value, or matches it as a regex when method_name ends with '_regex'."""
-    value: str = args["value"]
+    """Get assets where a field equals a value, or matches it as a regex when method_name ends with '_regex'.
+
+    The AQL has the value between double quotes, so a double quote of the value gets a backslash. A double quote
+    that the user already escaped stays as it is.
+    """
+    value: str = UNESCAPED_QUOTE.sub(r'\1\\"', args["value"])
     field: str = VALUE_FIELDS[method_name.removesuffix("_regex")]
     if method_name.endswith("_regex"):
         query = f'({field} == regex("{value}", "i"))'
