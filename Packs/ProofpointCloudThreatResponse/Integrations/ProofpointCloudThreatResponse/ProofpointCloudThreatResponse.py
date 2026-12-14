@@ -63,6 +63,9 @@ SAFELIST_OUTPUT_PREFIX = "ProofPointCloud.SafeList"
 BLOCKLIST_OUTPUT_PREFIX = "ProofPointCloud.BlockList"
 
 DEFAULT_LIST_LIMIT = 50
+# The Messages API returns at most 100 messages per page.
+MAX_MESSAGES_PAGE_SIZE = 100
+SORT_ALLOWED = {"asc", "desc"}
 WORKFLOW_TYPE_ALLOWED = {"incident", "message"}
 WORKFLOW_TERMINAL_STATES = {"SUCCESS", "FAILED", "CANCELLED"}
 DEFAULT_POLL_INTERVAL = 30
@@ -262,6 +265,19 @@ class Client(ContentClient):  # type: ignore[misc]  # noqa: F405
         return self._http_request(
             method="GET",
             url_suffix=f"/api/v1/tric/incidents/{incident_id}",
+        )
+
+    def get_incident_messages(self, incident_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Call ``POST /api/v1/tric/incidents/<incident_id>/messages``.
+
+        Unlike ``GET /incidents/<id>``, this endpoint also returns the messages
+        linked to the incident.
+        """
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/api/v1/tric/incidents/{incident_id}/messages",
+            json_data=body,
+            ok_codes=(200, 201),
         )
 
     # ------------------------------------------------------------ workflows
@@ -616,6 +632,85 @@ def proofpoint_ctr_incident_get_command(client: Client, args: dict[str, Any]) ->
     )
 
 
+def proofpoint_ctr_incident_messages_list_command(client: Client, args: dict[str, Any]) -> "CommandResults":  # noqa: F405,F821
+    """Retrieve an incident together with its associated messages.
+
+    ``GET /incidents/<id>`` does not return linked messages, so this command uses
+    ``POST /incidents/<id>/messages``. The API expects the UUID in the path and the
+    numeric display ID in ``incident_id_filters``; the display ID is resolved from
+    the incident so the user only needs to supply the UUID.
+
+    The output enriches the existing ``ProofPointCloud.Incident`` entry (keyed by ``id``).
+    """
+    incident_id = args.get("incident_id")
+    if not incident_id:
+        raise DemistoException("Argument 'incident_id' is required.")  # noqa: F405
+
+    limit = _coerce_int_arg(args.get("limit"), DEFAULT_LIST_LIMIT, "limit")
+    if limit < 1 or limit > MAX_PAGE_SIZE:
+        raise DemistoException(f"Argument 'limit' must be between 1 and {MAX_PAGE_SIZE}.")  # noqa: F405
+    sort_dir = _validate_sort(args.get("sort"))
+
+    incident_summary = client.get_incident(incident_id).get("summary") or {}
+    display_id = incident_summary.get("displayId") or incident_id
+
+    body = {
+        "filters": {"incident_id_filters": [str(display_id)]},
+        "startRow": 0,
+        "endRow": limit,
+        "sortParams": [{"sort": sort_dir, "colId": "createdAt"}],
+    }
+    response = client.get_incident_messages(incident_id, body)
+    summary = response.get("summary") or incident_summary
+    messages = response.get("messages") or []
+
+    output = {
+        **summary,
+        "comments": response.get("comments") or [],
+        "activities": response.get("activities") or [],
+        "messages": messages,
+        "total": response.get("total"),
+    }
+
+    rows = [
+        {
+            "ID": msg.get("id"),
+            "Subject": msg.get("emailSubject"),
+            "Sender": msg.get("senderAddress"),
+            "Sender IP": msg.get("senderIp"),
+            "Recipient": msg.get("recipientAddress"),
+            "Received At": msg.get("receivedAt"),
+            "Disposition": msg.get("disposition"),
+            "Remediation Status": msg.get("remediationStatus"),
+            "TAP Threat Types": msg.get("tapThreatTypes"),
+        }
+        for msg in messages
+    ]
+    readable = tableToMarkdown(  # noqa: F405
+        f"{INTEGRATION_NAME} Incident {summary.get('displayId') or incident_id} Messages",
+        rows,
+        headers=[
+            "ID",
+            "Subject",
+            "Sender",
+            "Sender IP",
+            "Recipient",
+            "Received At",
+            "Disposition",
+            "Remediation Status",
+            "TAP Threat Types",
+        ],
+        removeNull=True,
+    )
+    return CommandResults(  # noqa: F405
+        outputs_prefix=OUTPUT_PREFIX,
+        outputs_key_field="id",
+        outputs=output,
+        readable_output=readable,
+        raw_response=response,
+    )
+
+
 # ----------------------------------------------------------------------------- #
 # Workflows commands
 # ----------------------------------------------------------------------------- #
@@ -780,7 +875,11 @@ def _message_hr_rows(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build_messages_body(args: dict[str, Any]) -> dict[str, Any]:
-    """Build a request body for ``POST /api/v1/tric/messages``."""
+    """Build a request body for ``POST /api/v1/tric/messages``.
+
+    Filter keys must match the Messages API identifiers exactly: the API
+    silently ignores unknown keys and returns unfiltered results.
+    """
     filters: dict[str, Any] = {}
     start_dt = parse_ctr_date(args.get("start_time"))
     end_dt = parse_ctr_date(args.get("end_time"))
@@ -795,13 +894,14 @@ def build_messages_body(args: dict[str, Any]) -> dict[str, Any]:
         }
 
     if rfc := argToList(args.get("rfc_message_id")):  # noqa: F405
-        filters["rfc_message_id_filters"] = rfc
+        filters["message_id_filters"] = rfc
     if recipients := argToList(args.get("recipient_address")):  # noqa: F405
-        filters["recipient_filters"] = recipients
+        filters["recipient_address_filters"] = recipients
     if senders := argToList(args.get("sender_address")):  # noqa: F405
-        filters["sender_filters"] = senders
+        filters["sender_address_filters"] = senders
     if subject := args.get("subject"):
-        filters["subject_filter"] = subject
+        # Sent as a single-item list; not split on commas since subjects may contain them.
+        filters["subject_filters"] = [subject]
     if sources := argToList(args.get("source_filters")):  # noqa: F405
         filters["source_filters"] = _validate_allowed(sources, MESSAGE_SOURCE_FILTERS_ALLOWED, "source_filters")
     if statuses := argToList(args.get("status_filters")):  # noqa: F405
@@ -822,12 +922,22 @@ def build_messages_body(args: dict[str, Any]) -> dict[str, Any]:
         )
 
     limit = _coerce_int_arg(args.get("limit"), DEFAULT_LIST_LIMIT, "limit")
+    if limit < 1 or limit > MAX_MESSAGES_PAGE_SIZE:
+        raise DemistoException(f"Argument 'limit' must be between 1 and {MAX_MESSAGES_PAGE_SIZE}.")  # noqa: F405
+    sort_dir = _validate_sort(args.get("sort"))
     return {
         "filters": filters,
         "startRow": 0,
         "endRow": limit,
-        "sortParams": [],
+        "sortParams": [{"sort": sort_dir, "colId": "received_time"}],
     }
+
+
+def _validate_sort(value: Any) -> str:
+    sort_dir = str(value or "desc").lower()
+    if sort_dir not in SORT_ALLOWED:
+        raise DemistoException("Argument 'sort' must be one of 'asc' or 'desc'.")  # noqa: F405
+    return sort_dir
 
 
 def proofpoint_ctr_message_list_command(client: Client, args: dict[str, Any]) -> "CommandResults":  # noqa: F405,F821
@@ -1305,6 +1415,8 @@ def main() -> None:  # pragma: no cover - exercised indirectly by tests
             return_results(proofpoint_ctr_incidents_list_command(client, args))  # noqa: F405
         elif command == "proofpoint-ctr-incident-get":
             return_results(proofpoint_ctr_incident_get_command(client, args))  # noqa: F405
+        elif command == "proofpoint-ctr-incident-messages-list":
+            return_results(proofpoint_ctr_incident_messages_list_command(client, args))  # noqa: F405
         elif command == "proofpoint-ctr-workflows-list":
             return_results(proofpoint_ctr_workflows_list_command(client, args))  # noqa: F405
         elif command == "proofpoint-ctr-run-workflow":

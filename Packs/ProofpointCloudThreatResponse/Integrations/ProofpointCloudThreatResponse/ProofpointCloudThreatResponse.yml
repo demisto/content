@@ -285,6 +285,80 @@ script:
     - contextPath: ProofPointCloud.Incident.activities
       description: The activities associated with the incident.
       type: Array
+  - name: proofpoint-ctr-incident-messages-list
+    description: Returns the details of a Proofpoint Cloud Threat Response incident together with its associated messages. Use the returned message IDs with the proofpoint-ctr-message-download command.
+    arguments:
+    - name: incident_id
+      description: The incident UUID (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`).
+      required: true
+    - name: sort
+      description: The sort order for the messages by creation time.
+      auto: PREDEFINED
+      predefined:
+      - asc
+      - desc
+      defaultValue: desc
+    - name: limit
+      description: The maximum number of messages to return (1-200).
+      defaultValue: '50'
+    outputs:
+    - contextPath: ProofPointCloud.Incident.id
+      description: The internal UUID of the incident.
+      type: String
+    - contextPath: ProofPointCloud.Incident.displayId
+      description: The numeric display ID of the incident.
+      type: Number
+    - contextPath: ProofPointCloud.Incident.title
+      description: The incident title.
+      type: String
+    - contextPath: ProofPointCloud.Incident.state
+      description: The state of the incident.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messageCount
+      description: The number of messages associated with the incident.
+      type: Number
+    - contextPath: ProofPointCloud.Incident.total
+      description: The total number of messages matching the request.
+      type: Number
+    - contextPath: ProofPointCloud.Incident.comments
+      description: The comments associated with the incident.
+      type: Array
+    - contextPath: ProofPointCloud.Incident.activities
+      description: The activities associated with the incident.
+      type: Array
+    - contextPath: ProofPointCloud.Incident.messages.id
+      description: The message UUID. Can be used with the proofpoint-ctr-message-download command.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.messageId
+      description: The RFC message ID.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.emailSubject
+      description: The message subject.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.senderAddress
+      description: The message sender address.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.senderIp
+      description: The message sender IP address.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.recipientAddress
+      description: The message recipient address.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.receivedAt
+      description: The timestamp the message was received.
+      type: Date
+    - contextPath: ProofPointCloud.Incident.messages.disposition
+      description: The message disposition.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.remediationStatus
+      description: The message remediation status.
+      type: String
+    - contextPath: ProofPointCloud.Incident.messages.tapThreatTypes
+      description: The TAP threat types of the message.
+      type: Array
+    - contextPath: ProofPointCloud.Incident.messages.association
+      description: How the message is associated with the incident (e.g., sender_and_subject).
+      type: String
   - name: proofpoint-ctr-workflows-list
     description: Returns a list of Proofpoint Cloud Threat Response manual workflows.
     arguments:
@@ -502,8 +576,15 @@ script:
       - tap_threat_type_delivered_message_threat
       - tap_threat_type_delivered_url_threat
       - tap_threat_type_unprotected_url_threat
+    - name: sort
+      description: The sort order for results by received time.
+      auto: PREDEFINED
+      predefined:
+      - asc
+      - desc
+      defaultValue: desc
     - name: limit
-      description: The maximum number of messages to return.
+      description: The maximum number of messages to return (1-100).
       defaultValue: '50'
     outputs:
     - contextPath: ProofPointCloud.Message.id

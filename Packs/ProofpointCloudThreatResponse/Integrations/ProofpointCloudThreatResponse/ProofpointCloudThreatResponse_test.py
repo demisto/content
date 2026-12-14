@@ -19,6 +19,7 @@ from ProofpointCloudThreatResponse import (
     proofpoint_ctr_blocklist_list_command,
     proofpoint_ctr_blocklist_remove_entry_command,
     proofpoint_ctr_incident_get_command,
+    proofpoint_ctr_incident_messages_list_command,
     proofpoint_ctr_incident_upload_message_command,
     proofpoint_ctr_incidents_list_command,
     proofpoint_ctr_message_download_command,
@@ -491,6 +492,127 @@ def test_build_messages_body_end_time_without_start_time():
     # silently dropping the time range filter.
     with pytest.raises(Exception, match="start_time"):
         build_messages_body({"end_time": "2024-01-01T00:00:00Z"})
+
+
+def test_build_messages_body_uses_documented_filter_keys():
+    """
+    Given: message-list args for every address/ID/subject filter.
+    When: building the POST /api/v1/tric/messages body.
+    Then: the keys match the Messages API identifiers (unknown keys are silently
+          ignored by the API and return unfiltered results - CIAC-16957).
+    """
+    body = build_messages_body(
+        {
+            "rfc_message_id": "<a@b.com>,<c@d.com>",
+            "recipient_address": "rcpt@example.com",
+            "sender_address": "alert@recordedfuture.com",
+            "subject": "Hello, world",
+            "start_time": "2024-11-26T16:18:07Z",
+            "end_time": "2024-11-27T16:18:07Z",
+        }
+    )
+    assert body["filters"] == {
+        "message_id_filters": ["<a@b.com>", "<c@d.com>"],
+        "recipient_address_filters": ["rcpt@example.com"],
+        "sender_address_filters": ["alert@recordedfuture.com"],
+        "subject_filters": ["Hello, world"],
+        "time_range_filter": {"start": "2024-11-26 16:18:07", "end": "2024-11-27 16:18:07"},
+    }
+
+
+def test_build_messages_body_default_sort_and_custom_sort():
+    """
+    Given: no sort / sort=asc.
+    When: building the messages body.
+    Then: sortParams sorts by received_time, desc by default.
+    """
+    assert build_messages_body({})["sortParams"] == [{"sort": "desc", "colId": "received_time"}]
+    assert build_messages_body({"sort": "asc"})["sortParams"] == [{"sort": "asc", "colId": "received_time"}]
+    with pytest.raises(Exception, match="sort"):
+        build_messages_body({"sort": "sideways"})
+
+
+@pytest.mark.parametrize("limit", ["0", "101"])
+def test_build_messages_body_rejects_limit_out_of_range(limit: str):
+    """
+    Given: a limit outside 1-100 (the Messages API page maximum).
+    When: building the messages body.
+    Then: a clear error is raised.
+    """
+    with pytest.raises(Exception, match="limit"):
+        build_messages_body({"limit": limit})
+
+
+def test_message_list_sends_sender_filter(client: Client, mocker):
+    """
+    Given: sender_address argument.
+    When: running proofpoint-ctr-message-list.
+    Then: the request body carries sender_address_filters.
+    """
+    lister = mocker.patch.object(Client, "list_messages", return_value={"messages": []})
+    proofpoint_ctr_message_list_command(client, {"sender_address": "alert@recordedfuture.com", "limit": "10"})
+    body = lister.call_args.args[0]
+    assert body["filters"] == {"sender_address_filters": ["alert@recordedfuture.com"]}
+    assert body["endRow"] == 10
+
+
+def test_incident_messages_list_command(client: Client, mocker):
+    """
+    Given: an incident UUID.
+    When: running proofpoint-ctr-incident-messages-list.
+    Then: the display ID is resolved via GET incident, the messages endpoint is called with
+          the UUID in the path and the display ID in incident_id_filters, and the output
+          enriches the incident (keyed by id) with its messages.
+    """
+    mocker.patch.object(Client, "get_incident", return_value={"summary": {"id": "uuid-1", "displayId": 781}})
+    messages_response = {
+        "summary": {"id": "uuid-1", "displayId": 781, "title": "Incident title"},
+        "comments": [],
+        "activities": [{"id": "act-1"}],
+        "total": 1,
+        "messages": [
+            {
+                "id": "msg-1",
+                "emailSubject": "TDS test mail",
+                "senderAddress": "bad_guy@example.com",
+                "senderIp": "1.2.3.4",
+                "recipientAddress": "bob@example.com",
+                "receivedAt": "2024-10-22T23:22:27.760+00:00",
+                "disposition": "malware",
+                "remediationStatus": "quarantined",
+                "tapThreatTypes": ["delivered_url_threat"],
+            }
+        ],
+    }
+    getter = mocker.patch.object(Client, "get_incident_messages", return_value=messages_response)
+
+    result = proofpoint_ctr_incident_messages_list_command(client, {"incident_id": "uuid-1", "limit": "5"})
+
+    incident_id, body = getter.call_args.args
+    assert incident_id == "uuid-1"
+    assert body == {
+        "filters": {"incident_id_filters": ["781"]},
+        "startRow": 0,
+        "endRow": 5,
+        "sortParams": [{"sort": "desc", "colId": "createdAt"}],
+    }
+    assert result.outputs_prefix == "ProofPointCloud.Incident"
+    assert result.outputs_key_field == "id"
+    assert result.outputs["id"] == "uuid-1"
+    assert result.outputs["messages"][0]["id"] == "msg-1"
+    assert result.outputs["total"] == 1
+    assert "bad_guy@example.com" in result.readable_output
+    assert "Incident 781 Messages" in result.readable_output
+
+
+def test_incident_messages_list_requires_id(client: Client):
+    with pytest.raises(Exception, match="incident_id"):
+        proofpoint_ctr_incident_messages_list_command(client, {})
+
+
+def test_incident_messages_list_rejects_bad_limit(client: Client):
+    with pytest.raises(Exception, match="limit"):
+        proofpoint_ctr_incident_messages_list_command(client, {"incident_id": "uuid-1", "limit": "500"})
 
 
 def test_message_download_returns_file(client: Client, mocker):

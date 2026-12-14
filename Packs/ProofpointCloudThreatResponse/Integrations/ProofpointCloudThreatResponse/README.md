@@ -230,6 +230,61 @@ Returns full details for a specific Proofpoint Cloud Threat Response incident.
 >|---|---|---|---|---|---|
 >| 00000000-0000-0000-0000-000000000001 | 2024-01-01T10:00:00.000+00:00 | open | 1 | SOC_Analyst | user[@]example[.]com reported a message "Suspicious phishing attempt" |
 
+**Note:** The Proofpoint API does not return the messages linked to an incident in this command. Use ***proofpoint-ctr-incident-messages-list*** to retrieve them.
+
+### proofpoint-ctr-incident-messages-list
+
+***
+Returns the details of a Proofpoint Cloud Threat Response incident together with its associated messages. Use the returned message IDs with the proofpoint-ctr-message-download command.
+
+#### Base Command
+
+`proofpoint-ctr-incident-messages-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| incident_id | The incident UUID (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`). | Required |
+| sort | The sort order for the messages by creation time. Possible values are: asc, desc. Default is desc. | Optional |
+| limit | The maximum number of messages to return (1-200). Default is 50. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| ProofPointCloud.Incident.id | String | The internal UUID of the incident. |
+| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. |
+| ProofPointCloud.Incident.title | String | The incident title. |
+| ProofPointCloud.Incident.state | String | The state of the incident. |
+| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. |
+| ProofPointCloud.Incident.total | Number | The total number of messages matching the request. |
+| ProofPointCloud.Incident.comments | Array | The comments associated with the incident. |
+| ProofPointCloud.Incident.activities | Array | The activities associated with the incident. |
+| ProofPointCloud.Incident.messages.id | String | The message UUID. Can be used with the proofpoint-ctr-message-download command. |
+| ProofPointCloud.Incident.messages.messageId | String | The RFC message ID. |
+| ProofPointCloud.Incident.messages.emailSubject | String | The message subject. |
+| ProofPointCloud.Incident.messages.senderAddress | String | The message sender address. |
+| ProofPointCloud.Incident.messages.senderIp | String | The message sender IP address. |
+| ProofPointCloud.Incident.messages.recipientAddress | String | The message recipient address. |
+| ProofPointCloud.Incident.messages.receivedAt | Date | The timestamp the message was received. |
+| ProofPointCloud.Incident.messages.disposition | String | The message disposition. |
+| ProofPointCloud.Incident.messages.remediationStatus | String | The message remediation status. |
+| ProofPointCloud.Incident.messages.tapThreatTypes | Array | The TAP threat types of the message. |
+| ProofPointCloud.Incident.messages.association | String | How the message is associated with the incident (e.g., sender_and_subject). |
+
+#### Command example
+
+```!proofpoint-ctr-incident-messages-list incident_id=00000000-0000-0000-0000-000000000001```
+
+#### Human Readable Output
+
+>### Proofpoint Cloud Threat Response Incident 12345 Messages
+>
+>| ID | Subject | Sender | Sender IP | Recipient | Received At | Disposition | Remediation Status | TAP Threat Types |
+>|---|---|---|---|---|---|---|---|---|
+>| 00000000-0000-0000-0000-000000000010 | Suspicious phishing attempt | attacker@example.com | 192.0.2.1 | user@example.com | 2024-01-01T09:58:00.000+00:00 | malware | quarantined | delivered_url_threat |
+
 ## Known Limitations
 
 ### Fetch Enrichment and API Rate Limits
@@ -317,7 +372,8 @@ Retrieves a single Proofpoint Cloud Threat Response message by its UUID, or a fi
 | verdict_filters | A comma-separated list of CLEAR verdicts to filter by. Possible values are: verdict_failed, verdict_low_risk, verdict_manual_review, verdict_threat. | Optional |
 | tap_threat_id | A comma-separated list of TAP Threat IDs to filter by. | Optional |
 | tap_threat_type_filters | A comma-separated list of TAP threat types to filter by. Possible values are: tap_threat_type_delivered_attachment_threat, tap_threat_type_delivered_message_threat, tap_threat_type_delivered_url_threat, tap_threat_type_unprotected_url_threat. | Optional |
-| limit | The maximum number of messages to return. Default is 50. | Optional |
+| sort | The sort order for results by received time. Possible values are: asc, desc. Default is desc. | Optional |
+| limit | The maximum number of messages to return (1-100). Default is 50. | Optional |
 
 #### Context Output
 
