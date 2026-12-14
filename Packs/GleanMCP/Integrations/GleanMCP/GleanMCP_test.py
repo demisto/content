@@ -8,7 +8,7 @@ import demistomock as demisto
 from CommonServerPython import CommandResults
 from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
 
-INSTANCE_URL = "https://acme-be.glean.com"
+INSTANCE_URL = "https://test.glean.com"
 BEARER_AUTH_TYPE = "Bearer"
 
 
@@ -49,7 +49,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The per-instance MCP endpoint is returned.
         """
-        assert build_glean_mcp_url(INSTANCE_URL, "finance") == "https://acme-be.glean.com/mcp/finance"
+        assert build_glean_mcp_url(INSTANCE_URL, "finance") == "https://test.glean.com/mcp/finance"
 
     def test_defaults_server_name_to_default(self):
         """
@@ -57,7 +57,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The server name defaults to "default".
         """
-        assert build_glean_mcp_url(INSTANCE_URL, "") == "https://acme-be.glean.com/mcp/default"
+        assert build_glean_mcp_url(INSTANCE_URL, "") == "https://test.glean.com/mcp/default"
 
     def test_strips_trailing_slash_from_instance_url(self):
         """
@@ -65,7 +65,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The URL has no double slash before /mcp.
         """
-        assert build_glean_mcp_url(f"{INSTANCE_URL}/", "") == "https://acme-be.glean.com/mcp/default"
+        assert build_glean_mcp_url(f"{INSTANCE_URL}/", "") == "https://test.glean.com/mcp/default"
 
     def test_rejects_empty_instance_url(self):
         """
@@ -171,7 +171,7 @@ class TestMain:
         kwargs = client_cls.call_args.kwargs
         assert kwargs["auth_type"] == DEFAULT_AUTH_TYPE
         assert kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
-        assert kwargs["base_url"] == "https://acme-be.glean.com/mcp/default"
+        assert kwargs["base_url"] == "https://test.glean.com/mcp/default"
 
     @pytest.mark.asyncio
     async def test_test_module_dcr_raises_login_guidance(self, mocker: MockerFixture):

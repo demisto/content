@@ -14,7 +14,7 @@ DEFAULT_AUTH_TYPE = AuthMethods.DYNAMIC_CLIENT_REGISTRATION.value
 
 
 def build_glean_mcp_url(instance_url: str, server_name: str) -> str:
-    """Builds the per-instance Glean MCP endpoint, for example https://acme-be.glean.com/mcp/default."""
+    """Builds the per-instance Glean MCP endpoint, for example https://test.glean.com/mcp/default."""
     if not instance_url:
         raise ValueError("Glean instance URL must be provided.")
     return f"{instance_url.rstrip('/')}/mcp/{server_name or DEFAULT_SERVER_NAME}"
