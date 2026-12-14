@@ -16,6 +16,9 @@ from typing import Any
 VENDOR = "cisco"
 PRODUCT = "meraki"
 GET_EVENTS_COMMAND = "cisco-meraki-get-events"
+COMMAND_PREFIX = "cisco-meraki"
+# The scopes the collector reads (same as the connector's xsoar-cisco-meraki-event-collector handler).
+COLLECTOR_OAUTH_SCOPES = ["dashboard:general:config:read", "dashboard:general:telemetry:read", "sdwan:telemetry:read"]
 DEFAULT_MAX_EVENTS_PER_TYPE = 10000
 FIRST_FETCH_LOOKBACK = timedelta(hours=1)
 NETWORK_CACHE_TTL = timedelta(hours=24)
@@ -431,6 +434,11 @@ def fetch_events_by_type(
 
 
 def collector_test_module(client: CiscoMerakiEventCollectorClient) -> str:
+    if client.auth_mode == MerakiAuthMode.OAUTH:
+        return (
+            f"OAuth 2.0 authentication is configured. Use the `!{COMMAND_PREFIX}-generate-login-url` and "
+            f"`!{COMMAND_PREFIX}-auth-test` commands to authorize and test the connection."
+        )
     try:
         client.get_organization()
     except DemistoException as exc:
@@ -513,11 +521,30 @@ def main() -> None:
         if not organization_id:
             raise DemistoException("The Organization ID parameter is required.")
         network_ids = argToList(params.get("network_ids"))
-        # The connector brokers the credential (UCP); MerakiBaseClient selects the UCP auth mode.
-        client = CiscoMerakiEventCollectorClient(organization_id=organization_id, base_url=resolve_meraki_base_url(params))
+        # Under UCP the connector brokers the credential and MerakiBaseClient selects the UCP auth mode;
+        # standalone, the Authentication Method param selects API key or OAuth 2.0.
+        client = CiscoMerakiEventCollectorClient(
+            organization_id=organization_id,
+            base_url=resolve_meraki_base_url(params),
+            api_key=dict_safe_get(params, keys=["api_key", "password"]) or None,
+            client_id=dict_safe_get(params, keys=["credentials", "identifier"]) or None,
+            client_secret=dict_safe_get(params, keys=["credentials", "password"]) or None,
+            redirect_uri=params.get("redirect_uri") or None,
+            auth_code=dict_safe_get(params, keys=["auth_code", "password"]) or None,
+            scopes=COLLECTOR_OAUTH_SCOPES,
+            auth_method=params.get("auth_method") or None,
+            verify=not argToBoolean(params.get("insecure") or False),
+            proxy=argToBoolean(params.get("proxy") or False),
+        )
 
         if command == "test-module":
             return_results(collector_test_module(client))
+        elif command == f"{COMMAND_PREFIX}-generate-login-url":
+            return_results(oauth_generate_login_url_command(client, COMMAND_PREFIX))
+        elif command == f"{COMMAND_PREFIX}-auth-test":
+            return_results(oauth_auth_test_command(client))
+        elif command == f"{COMMAND_PREFIX}-auth-reset":
+            return_results(oauth_auth_reset_command(client, COMMAND_PREFIX))
         elif command == "fetch-events":
             fetch_events_command(
                 client,
