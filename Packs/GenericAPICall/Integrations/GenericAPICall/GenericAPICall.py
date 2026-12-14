@@ -202,7 +202,7 @@ def api_call_command(client: Client):
     save_as_file = argToBoolean(cmd_args.get("save_as_file", False))
     file_name = cmd_args.get("filename", "http-file")
     timeout = arg_to_number(cmd_args.get("timeout", 10))
-    timeout_between_retries = cmd_args.get("timeout_between_retries", 5)
+    timeout_between_retries = arg_to_number(cmd_args.get("timeout_between_retries", 5))
     retry_count = arg_to_number(cmd_args.get("retry_count", 3))
 
     kwargs = {
