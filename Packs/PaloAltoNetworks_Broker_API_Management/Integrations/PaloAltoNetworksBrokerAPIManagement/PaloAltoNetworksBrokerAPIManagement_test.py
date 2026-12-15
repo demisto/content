@@ -10,7 +10,7 @@ import pytest
 import demistomock as demisto
 from CommonServerPython import CommandResults, DemistoException, EntryType
 from ContentClientApiModule import ContentClientAuthenticationError, ContentClientError
-from PaloAltoNetworks_Broker_API_Management import (
+from PaloAltoNetworksBrokerAPIManagement import (
     APPLIANCE_COMMANDS,
     TENANT_COMMANDS,
     ApplianceClient,
@@ -61,7 +61,7 @@ from PaloAltoNetworks_Broker_API_Management import (
     wef_certificate_download_command,
 )
 
-MODULE = "PaloAltoNetworks_Broker_API_Management"
+MODULE = "PaloAltoNetworksBrokerAPIManagement"
 TEST_DATA = Path(__file__).parent / "test_data"
 RAW_PARAMS = {
     "url": "https://api-example.example.com/",
