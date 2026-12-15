@@ -18,7 +18,7 @@ Fetches [NodeZero](https://www.horizon3.ai/nodezero/) weakness series as inciden
 | Maximum number of incidents per fetch | The most new incidents one fetch creates (1-1000). Default is 200. | False |
 | First fetch time | How far back the first fetch reads, by when NodeZero last found the weakness. Default is 7 days. | False |
 | Incidents Fetch Interval | How often to fetch new incidents, in minutes. Default is 30. | False |
-| Incident Mirroring Direction | Incoming keeps each incident up to date with its weakness series. None stops updates. Default is Incoming. Any other value fails the test and the fetch. Cortex XSOAR only. | False |
+| Incident Mirroring Direction | The direction of incident mirroring. Incoming keeps each incident up to date with its weakness series. None stops updates. Default is Incoming. Any other value fails the test and the fetch. Cortex XSOAR only. | False |
 
 4. Click **Test** to validate the URL, the API key and the connection.
 
@@ -41,7 +41,7 @@ Each fetch reads the weakness series that NodeZero found since the previous fetc
 - A series whose severity drops below the selection keeps its incident.
 - Incidents are never closed automatically.
 - A fetch starts no new page of weakness series after two minutes and creates up to **Maximum number of incidents per fetch** incidents; the next fetch continues where it stopped.
-- On Cortex XSIAM and the Cortex platform, incidents are created the same way but aren't updated or reopened, because incoming mirroring isn't available there.
+- On Cortex XSIAM and the Cortex Platform, incidents are created the same way but aren't updated or reopened, because incoming mirroring isn't available there.
 
 | **Weakness series field** | **Incident field** |
 | --- | --- |
@@ -86,7 +86,7 @@ When NodeZero finds the weakness again, the incident's fields are updated: last 
 - Weaknesses change only when NodeZero processes a pentest. Each check, and each fetch, first asks NodeZero which pentests it has processed, and reads the weakness series only when a pentest was processed since the last read, and at least once a day. If a processed pentest is ever missed, the daily read picks up its changes, up to a day late. If that question fails, for example because the API key can't read pentests, the weakness series are read anyway.
 - A REGRESSED series reopens its incident when NodeZero found it within a day before the incident's last update.
 - On Cortex XSOAR versions before 6.6, a re-detection that reaches the NodeZero API after the incident's last update can be missed until NodeZero finds the weakness again.
-- Mirroring isn't available on Cortex XSIAM or the Cortex platform.
+- Mirroring isn't available on Cortex XSIAM or the Cortex Platform.
 
 To configure mirroring:
 
@@ -125,7 +125,7 @@ Returns NodeZero weakness series (the account-wide view of each weakness on an a
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| since | Return series that NodeZero found on or after this date (UTC), for example "7 days" or 2026-01-01. Only the date is used, so a time returns the whole day. Defaults to 7 days ago. | Optional |
+| since | The date on or after which NodeZero found the series (UTC), for example "7 days" or 2026-01-01. Only the date is used, so a time returns the whole day. Default is 7 days. | Optional |
 | severity | The severities to return. Defaults to the severities selected in the instance settings. Possible values are: CRITICAL, HIGH, MEDIUM, LOW, INFO. | Optional |
 | status | The lifecycle statuses to return. Defaults to all. Unlike fetch, which takes only OPEN and REGRESSED series, the command returns every status unless this is given. Possible values are: OPEN, REGRESSED, MITIGATED, NO_LONGER_FOUND. | Optional |
 | limit | The maximum number of series to return (1-1000). Default is 50. | Optional |
@@ -146,8 +146,8 @@ Returns NodeZero weakness series (the account-wide view of each weakness on an a
 | NodeZero.WeaknessSeries.VulnName | String | The vulnerability name. |
 | NodeZero.WeaknessSeries.VulnShortName | String | The short vulnerability name. |
 | NodeZero.WeaknessSeries.VulnCategory | String | The vulnerability category. |
-| NodeZero.WeaknessSeries.FirstSeenAt | Date | When NodeZero first found the weakness (ISO 8601, UTC). |
-| NodeZero.WeaknessSeries.LastSeenAt | Date | When NodeZero most recently found the weakness (ISO 8601, UTC). |
+| NodeZero.WeaknessSeries.FirstSeenAt | Date | The date when NodeZero first found the weakness, in ISO 8601 UTC format (for example, 2026-01-15T12:34:56.789Z). |
+| NodeZero.WeaknessSeries.LastSeenAt | Date | The date when NodeZero most recently found the weakness, in ISO 8601 UTC format (for example, 2026-01-15T12:34:56.789Z). |
 | NodeZero.WeaknessSeries.FirstFoundOpId | String | The ID of the pentest that first found the weakness. |
 | NodeZero.WeaknessSeries.LastFoundOpId | String | The ID of the pentest that most recently found the weakness. |
 | NodeZero.WeaknessSeries.LastPentestedOpId | String | The ID of the most recent pentest that tested the affected asset, whether or not it found the weakness. |
@@ -157,7 +157,7 @@ Returns NodeZero weakness series (the account-wide view of each weakness on an a
 | NodeZero.WeaknessSeries.TotalImpactsCount | Number | The number of downstream impacts reachable from the weakness. |
 | NodeZero.WeaknessSeries.CriticalImpactsCount | Number | The number of critical downstream impacts reachable from the weakness. |
 | NodeZero.WeaknessSeries.CredentialsCount | Number | The number of credentials associated with the weakness. |
-| NodeZero.WeaknessSeries.DownstreamImpactTypesAndCounts | String | Each downstream impact type and its count, formatted as Type,count. |
+| NodeZero.WeaknessSeries.DownstreamImpactTypesAndCounts | String | The downstream impact types and their counts, formatted as Type,count. |
 | NodeZero.WeaknessSeries.AffectedAssetName | String | The name of the affected asset. |
 | NodeZero.WeaknessSeries.AffectedAssetShortName | String | The short name of the affected asset. |
 | NodeZero.WeaknessSeries.AffectedAssetType | String | The type of the affected asset. |
@@ -171,13 +171,98 @@ Returns NodeZero weakness series (the account-wide view of each weakness on an a
 
 ```!nodezero-weakness-series-fetch since="30 days" severity=CRITICAL,HIGH limit=2```
 
+#### Context Example
+
+```json
+{
+    "NodeZero": {
+        "WeaknessSeries": [
+            {
+                "WeaknessSeriesId": "ec1567267ef50e14df6766f8e0b99950",
+                "FindingSeriesUuid": "00000000-0000-4000-8000-0000000000a1/HostTab/00000000-0000-4000-8000-0000000000b1/ServiceTab/tcp/443/FindingEvidenceEdgeTab/CVE-2021-44228",
+                "WeaknessSeriesUuid": "5e1e5000-0001-4000-8000-000000000001",
+                "Name": "CVE-2021-44228 on dc01.corp.example.com",
+                "Status": "OPEN",
+                "IsOpen": true,
+                "Severity": "CRITICAL",
+                "Score": 10.0,
+                "VulnId": "CVE-2021-44228",
+                "VulnName": "Apache Log4j2 Remote Code Execution",
+                "VulnShortName": "Log4Shell",
+                "VulnCategory": "SECURITY_MISCONFIGURATION",
+                "FirstSeenAt": "2026-10-01T08:15:30.123Z",
+                "LastSeenAt": "2026-11-03T09:30:00.000Z",
+                "FirstFoundOpId": "0b000000-0001-4000-8000-000000000001",
+                "LastFoundOpId": "0b000000-0003-4000-8000-000000000003",
+                "LastPentestedOpId": "0b000000-0003-4000-8000-000000000003",
+                "LastWeaknessUuid": "3e000000-0001-4000-8000-000000000001",
+                "FoundCount": 3,
+                "AttackPathsCount": 2,
+                "TotalImpactsCount": 5,
+                "CriticalImpactsCount": 1,
+                "CredentialsCount": 0,
+                "DownstreamImpactTypesAndCounts": [
+                    "DomainCompromise,1",
+                    "SensitiveDataExposure,4"
+                ],
+                "AffectedAssetName": "dc01.corp.example.com (192.0.2.8)",
+                "AffectedAssetShortName": "dc01",
+                "AffectedAssetType": "HOST",
+                "Ip": "192.0.2.8",
+                "Port": 443,
+                "Protocol": "tcp",
+                "TargetIpv4Addresses": [
+                    "192.0.2.8"
+                ],
+                "TargetIpv6Addresses": []
+            },
+            {
+                "WeaknessSeriesId": "9113c1e30d2f9e06d20295c028c53ef6",
+                "FindingSeriesUuid": "00000000-0000-4000-8000-0000000000a2/HostTab/00000000-0000-4000-8000-0000000000b2/ServiceTab/tcp/8443/FindingEvidenceEdgeTab/H3-2026-0040 Default Credentials",
+                "WeaknessSeriesUuid": "5e1e5000-0002-4000-8000-000000000002",
+                "Name": "Default Credentials on Web Application on app.example.com",
+                "Status": "REGRESSED",
+                "IsOpen": true,
+                "Severity": "HIGH",
+                "Score": 7.5,
+                "VulnId": "H3-2026-0040",
+                "VulnName": "Default Credentials on Web Application",
+                "VulnShortName": null,
+                "VulnCategory": "CREDENTIALS",
+                "FirstSeenAt": "2026-09-12T08:00:00.000Z",
+                "LastSeenAt": "2026-11-04T23:59:59.999Z",
+                "FirstFoundOpId": "0b000000-0001-4000-8000-000000000001",
+                "LastFoundOpId": "0b000000-0004-4000-8000-000000000004",
+                "LastPentestedOpId": "0b000000-0004-4000-8000-000000000004",
+                "LastWeaknessUuid": "3e000000-0002-4000-8000-000000000002",
+                "FoundCount": 2,
+                "AttackPathsCount": 0,
+                "TotalImpactsCount": 0,
+                "CriticalImpactsCount": 0,
+                "CredentialsCount": 1,
+                "DownstreamImpactTypesAndCounts": [],
+                "AffectedAssetName": "https://app.example.com",
+                "AffectedAssetShortName": "app.example.com",
+                "AffectedAssetType": "WEBSITE",
+                "Ip": null,
+                "Port": 8443,
+                "Protocol": "tcp",
+                "TargetIpv4Addresses": [],
+                "TargetIpv6Addresses": []
+            }
+        ]
+    }
+}
+```
+
 #### Human Readable Output
 
 >### NodeZero Weakness Series
 >
 >|Weakness Series Id|Name|Severity|Status|Found Count|Last Seen At|Vuln Id|Affected Asset Name|
 >|---|---|---|---|---|---|---|---|
->| 5ca7123704d7f96c018d0eae2958fe89 | CVE-2021-44228 - 10.0.0.5:8080 | CRITICAL | REGRESSED | 4 | 2026-01-15T14:02:22.957Z | CVE-2021-44228 | 10.0.0.5:8080 (http) |
+>| ec1567267ef50e14df6766f8e0b99950 | CVE-2021-44228 on dc01.corp.example.com | CRITICAL | OPEN | 3 | 2026-11-03T09:30:00.000Z | CVE-2021-44228 | dc01.corp.example.com (192.0.2.8) |
+>| 9113c1e30d2f9e06d20295c028c53ef6 | Default Credentials on Web Application on app.example.com | HIGH | REGRESSED | 2 | 2026-11-04T23:59:59.999Z | H3-2026-0040 | https://app.example.com |
 
 ### nodezero-get-weaknesses
 
@@ -215,6 +300,66 @@ Deprecated. Use nodezero-weakness-series-fetch instead. Retrieves HIGH and CRITI
 | NodeZero.Weakness.affected_asset_display_name | String | Display name of the affected asset. |
 | NodeZero.Weakness.attack_paths_count | Number | Number of attack paths through this weakness. |
 | NodeZero.Weakness.op_id | String | ID of the pentest operation that discovered this weakness. |
+
+#### Command example
+
+```!nodezero-get-weaknesses limit=5```
+
+#### Context Example
+
+```json
+{
+    "NodeZero": {
+        "Weakness": [
+            {
+                "uuid": "3e000000-0001-4000-8000-000000000001",
+                "created_at": "2026-11-03T09:30:00",
+                "vuln_id": "CVE-2021-44228",
+                "vuln_name": "Apache Log4j2 Remote Code Execution",
+                "vuln_short_name": "Log4Shell",
+                "vuln_category": "SECURITY_MISCONFIGURATION",
+                "vuln_cisa_kev": true,
+                "vuln_known_ransomware_campaign_use": true,
+                "ip": "192.0.2.8",
+                "has_proof": true,
+                "score": 10.0,
+                "severity": "CRITICAL",
+                "affected_asset_uuid": "a5000000-0001-4000-8000-000000000001",
+                "affected_asset_display_name": "dc01.corp.example.com",
+                "attack_paths_count": 2,
+                "op_id": "0b000000-0003-4000-8000-000000000003"
+            },
+            {
+                "uuid": "3e000000-0002-4000-8000-000000000002",
+                "created_at": "2026-11-04T23:59:59",
+                "vuln_id": "H3-2026-0040",
+                "vuln_name": "Default Credentials on Web Application",
+                "vuln_short_name": "Default Credentials",
+                "vuln_category": "CREDENTIALS",
+                "vuln_cisa_kev": false,
+                "vuln_known_ransomware_campaign_use": false,
+                "ip": "203.0.113.0",
+                "has_proof": false,
+                "score": 7.5,
+                "severity": "HIGH",
+                "affected_asset_uuid": "a5000000-0002-4000-8000-000000000002",
+                "affected_asset_display_name": "app.example.com",
+                "attack_paths_count": 0,
+                "op_id": "0b000000-0004-4000-8000-000000000004"
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### NodeZero Weaknesses
+>
+>|uuid|severity|vuln_id|vuln_short_name|ip|affected_asset_display_name|score|created_at|
+>|---|---|---|---|---|---|---|---|
+>| 3e000000-0001-4000-8000-000000000001 | CRITICAL | CVE-2021-44228 | Log4Shell | 192.0.2.8 | dc01.corp.example.com | 10.0 | 2026-11-03T09:30:00 |
+>| 3e000000-0002-4000-8000-000000000002 | HIGH | H3-2026-0040 | Default Credentials | 203.0.113.0 | app.example.com | 7.5 | 2026-11-04T23:59:59 |
 
 ## Known Limitations
 
