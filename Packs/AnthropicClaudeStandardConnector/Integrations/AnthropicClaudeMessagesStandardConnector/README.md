@@ -61,7 +61,7 @@ Checks the email header for possible security issues. You can keep asking questi
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entry_id | Entry ID of an uploaded '.eml' file. | Required |
+| entry_id | The entry ID of an uploaded .eml file. | Required |
 | additional_instructions | The additional instructions or security issue to focus on. | Optional |
 | max_tokens | The maximum number of tokens that can be generated for the response. | Optional |
 | temperature | The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. | Optional |

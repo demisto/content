@@ -106,7 +106,7 @@ script:
       description: The entire conversation (if not reset) between the user and the Claude model.
       type: Unknown
   - arguments:
-    - description: Entry ID of an uploaded '.eml' file.
+    - description: The entry ID of an uploaded .eml file.
       name: entry_id
       required: true
     - description: The additional instructions or security issue to focus on.
@@ -156,7 +156,7 @@ script:
     - contextPath: AnthropicClaude.Conversation
       description: The entire conversation (if not reset) between the user and the Claude model.
       type: Unknown
-  dockerimage: demisto/parse-emails:0.2.0.12624354
+  dockerimage: demisto/parse-emails:0.2.2.15744606
   runonce: false
   script: ''
   subtype: python3

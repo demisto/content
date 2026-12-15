@@ -393,7 +393,7 @@ script:
     - contextPath: AnthropicClaude.DeletedProjectDocument.Deleted
       description: The deletion result for the project document (true when deleted).
       type: Boolean
-  dockerimage: demisto/parse-emails:0.2.0.12624354
+  dockerimage: demisto/parse-emails:0.2.2.15744606
   isfetchevents: false
   runonce: false
   script: ''

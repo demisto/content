@@ -91,7 +91,7 @@ script:
       name: end_time
     description: Manually retrieves Activity Feed events from the Anthropic Compliance API for testing and troubleshooting. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     name: claude-get-events
-  dockerimage: demisto/parse-emails:0.2.0.12624354
+  dockerimage: demisto/parse-emails:0.2.2.15744606
   isfetchevents: true
   runonce: false
   script: ''
