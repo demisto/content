@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 import pytest
 from COOCApiModule import CloudIntegration, CloudTypes, ErrorType
 from CommonServerPython import DemistoException
-from GCPApiModule import GCPIntegration, GCPServices
+from GCPCOOCApiModule import GCPIntegration, GCPServices
 from googleapiclient.errors import HttpError
 
 SERVICE_ACCOUNT_JSON = json.dumps({"type": "service_account", "project_id": "sa-project"})
@@ -182,7 +182,7 @@ def test_build_service_client_platform_path_uses_credentials(mocker):
     When: build_service_client is called.
     Then: The Google client is built with the credentials and no custom HTTP transport.
     """
-    build = mocker.patch("GCPApiModule.build", return_value="client")
+    build = mocker.patch("GCPCOOCApiModule.build", return_value="client")
     build_http = mocker.patch.object(GCPIntegration, "_build_http_client")
     creds = MagicMock()
 
@@ -197,9 +197,9 @@ def test_build_service_client_marketplace_path_uses_authorized_http(mocker):
     When: build_service_client is called.
     Then: The HTTP transport honors the parameters, and the client is built over AuthorizedHttp.
     """
-    build = mocker.patch("GCPApiModule.build", return_value="client")
+    build = mocker.patch("GCPCOOCApiModule.build", return_value="client")
     build_http = mocker.patch.object(GCPIntegration, "_build_http_client", return_value="http")
-    authorized_http = mocker.patch("GCPApiModule.AuthorizedHttp", return_value="authorized")
+    authorized_http = mocker.patch("GCPCOOCApiModule.AuthorizedHttp", return_value="authorized")
     creds = MagicMock()
 
     result = GCPIntegration.build_service_client(
@@ -250,7 +250,9 @@ def test_get_google_credentials_service_account_build_failure_raises(mocker):
     Then: A DemistoException with the failure is raised.
     """
     integration = build_integration(mocker, params={"credentials": {"password": SERVICE_ACCOUNT_JSON}})
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", side_effect=ValueError("bad key"))
+    mocker.patch(
+        "GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", side_effect=ValueError("bad key")
+    )
 
     with pytest.raises(DemistoException, match="bad key"):
         integration._get_google_credentials()
@@ -268,7 +270,7 @@ def test_get_google_credentials_service_account_keeps_project_id_argument(mocker
         params={"credentials": {"password": SERVICE_ACCOUNT_JSON}, "project_id": "param-project"},
     )
     creds = MagicMock()
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", return_value=creds)
+    mocker.patch("GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", return_value=creds)
 
     assert integration._get_google_credentials() == creds
     assert integration.args["project_id"] == "arg-project"
@@ -284,7 +286,7 @@ def test_get_google_credentials_service_account_uses_project_id_parameter(mocker
     integration = build_integration(
         mocker, params={"credentials": {"password": SERVICE_ACCOUNT_JSON}, "project_id": "param-project"}
     )
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
+    mocker.patch("GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
 
     integration._get_google_credentials()
 
@@ -299,7 +301,7 @@ def test_get_google_credentials_service_account_falls_back_to_json_project_id(mo
     Then: The project_id of the service account JSON is used.
     """
     integration = build_integration(mocker, params={"credentials": {"password": SERVICE_ACCOUNT_JSON}})
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
+    mocker.patch("GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
 
     integration._get_google_credentials()
 
@@ -318,7 +320,7 @@ def test_get_google_credentials_service_account_keeps_identifier_as_account_id(m
         args={"identifier": "organizations/1"},
         params={"credentials": {"password": SERVICE_ACCOUNT_JSON}, "project_id": "param-project"},
     )
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
+    mocker.patch("GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
 
     integration._get_google_credentials()
 
@@ -333,7 +335,7 @@ def test_get_google_credentials_service_account_without_any_project_id_raises(mo
     Then: A DemistoException about the missing project_id is raised.
     """
     integration = build_integration(mocker, params={"credentials": {"password": json.dumps({"type": "service_account"})}})
-    mocker.patch("GCPApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
+    mocker.patch("GCPCOOCApiModule.google_service_account.Credentials.from_service_account_info", return_value=MagicMock())
 
     with pytest.raises(DemistoException, match="Missing required parameter 'project_id'"):
         integration._get_google_credentials()
@@ -591,7 +593,7 @@ def test_handle_permission_error_reports_matching_permission(mocker):
     When: handle_permission_error is called.
     Then: The matching permission is reported through return_multiple_permissions_error.
     """
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
     content = json.dumps({"error": {"message": "Required 'compute.instances.list' permission"}}).encode()
 
     GCPIntegration.handle_permission_error(build_http_error(403, content), "p1", "gcp-compute-instances-list")
@@ -608,7 +610,7 @@ def test_handle_permission_error_without_matching_permission_reports_na(mocker):
     When: handle_permission_error is called.
     Then: A permission error entry named "N/A" is reported.
     """
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
     content = json.dumps({"error": {"message": "Request had invalid credentials"}}).encode()
 
     GCPIntegration.handle_permission_error(build_http_error(401, content), "p1", "gcp-compute-instances-list")
@@ -622,7 +624,7 @@ def test_handle_permission_error_unknown_command_reports_na(mocker):
     When: handle_permission_error is called.
     Then: No KeyError is raised and one permission error entry named "N/A" is reported.
     """
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
     content = json.dumps({"error": {"message": "Required 'compute.instances.list' permission"}}).encode()
 
     GCPIntegration.handle_permission_error(build_http_error(403, content), "p1", "gcp-not-a-real-command")
@@ -638,8 +640,8 @@ def test_handle_permission_error_non_permission_status_uses_command_name(mocker)
     When: handle_permission_error is called.
     Then: The returned error names the command that was passed in.
     """
-    mocker.patch("GCPApiModule.return_multiple_permissions_error")
-    return_error = mocker.patch("GCPApiModule.return_error")
+    mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
+    return_error = mocker.patch("GCPCOOCApiModule.return_error")
 
     GCPIntegration.handle_permission_error(build_http_error(500, b"server error"), "p1", "gcp-storage-bucket-list")
 
@@ -652,8 +654,8 @@ def test_handle_permission_error_non_permission_status_returns_error(mocker):
     When: handle_permission_error is called.
     Then: return_error is called with the original error, and no permission error is reported.
     """
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
-    return_error = mocker.patch("GCPApiModule.return_error")
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
+    return_error = mocker.patch("GCPCOOCApiModule.return_error")
 
     GCPIntegration.handle_permission_error(build_http_error(500, b"server error"), "p1", "gcp-compute-instances-list")
 
@@ -667,8 +669,8 @@ def test_handle_permission_error_non_json_403_returns_error(mocker):
     When: handle_permission_error is called.
     Then: return_error is called, and no permission error is reported.
     """
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
-    return_error = mocker.patch("GCPApiModule.return_error")
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
+    return_error = mocker.patch("GCPCOOCApiModule.return_error")
 
     GCPIntegration.handle_permission_error(
         build_http_error(403, b"<html>forbidden</html>", content_type="text/html"), "p1", "gcp-compute-instances-list"
@@ -856,7 +858,7 @@ def test_build_http_client_proxy_without_https_value_raises(mocker):
     When: _build_http_client is called.
     Then: A DemistoException about the empty https proxy is raised.
     """
-    mocker.patch("GCPApiModule.handle_proxy", return_value={})
+    mocker.patch("GCPCOOCApiModule.handle_proxy", return_value={})
 
     with pytest.raises(DemistoException, match="https proxy value is empty"):
         GCPIntegration._build_http_client(use_proxy=True, verify_ssl=True)
@@ -868,7 +870,7 @@ def test_build_http_client_proxy_adds_scheme_and_default_port(mocker):
     When: _build_http_client is called.
     Then: The proxy is configured with the host and the https default port 443.
     """
-    mocker.patch("GCPApiModule.handle_proxy", return_value={"https": "proxy.local"})
+    mocker.patch("GCPCOOCApiModule.handle_proxy", return_value={"https": "proxy.local"})
 
     http = GCPIntegration._build_http_client(use_proxy=True, verify_ssl=True)
 
@@ -882,7 +884,7 @@ def test_build_http_client_insecure_disables_certificate_validation(mocker):
     When: _build_http_client is called.
     Then: No proxy is configured and SSL certificate validation is disabled.
     """
-    mocker.patch("GCPApiModule.handle_proxy", return_value={})
+    mocker.patch("GCPCOOCApiModule.handle_proxy", return_value={})
 
     http = GCPIntegration._build_http_client(use_proxy=False, verify_ssl=False)
 
@@ -1003,8 +1005,8 @@ def test_register_with_permissions_adds_command_requirements(mocker):
     Then: COMMAND_REQUIREMENTS maps the command to (STORAGE, permissions) and the permission is reported by name.
     """
     command_requirements: dict = {}
-    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
-    report = mocker.patch("GCPApiModule.return_multiple_permissions_error")
+    mocker.patch("GCPCOOCApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
+    report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
     integration_cls = type(build_registration_integration(mocker))
 
     integration_cls.register("gcp-storage-test-registered", permissions=["storage.buckets.get"])(mocker.Mock())
@@ -1022,7 +1024,7 @@ def test_register_without_permissions_leaves_command_requirements_unchanged(mock
     Then: COMMAND_REQUIREMENTS is unchanged.
     """
     command_requirements: dict = {}
-    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
+    mocker.patch("GCPCOOCApiModule.COMMAND_REQUIREMENTS", new=command_requirements)
 
     type(build_registration_integration(mocker)).register("gcp-storage-test-registered")(mocker.Mock())
 
@@ -1035,7 +1037,7 @@ def test_register_with_permissions_unknown_service_raises(mocker):
     When: It is registered with permissions.
     Then: DemistoException is raised, so the typo is caught when the integration loads.
     """
-    mocker.patch("GCPApiModule.COMMAND_REQUIREMENTS", new={})
+    mocker.patch("GCPCOOCApiModule.COMMAND_REQUIREMENTS", new={})
     integration_cls = type(build_registration_integration(mocker))
 
     with pytest.raises(DemistoException, match="Could not resolve a GCP service"):

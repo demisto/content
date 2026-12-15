@@ -14,11 +14,11 @@ QUICK_ACTION_SUFFIX = "-quick-action"
 _INTEGRATION_DIR = os.path.dirname(os.path.abspath(__file__))
 _YML_PATH = os.path.join(_INTEGRATION_DIR, "AWS.yml")
 _PY_PATH = os.path.join(_INTEGRATION_DIR, "AWS.py")
-# The AWSIntegration infrastructure lives in AWSApiModule. It is copied next to AWS.py when tests
+# The AWSIntegration infrastructure lives in AWSCOOCApiModule. It is copied next to AWS.py when tests
 # run in Docker, and otherwise read from Packs/ApiModules.
 _API_MODULE_CANDIDATES = (
-    os.path.join(_INTEGRATION_DIR, "AWSApiModule.py"),
-    os.path.join(_INTEGRATION_DIR, "..", "..", "..", "ApiModules", "Scripts", "AWSApiModule", "AWSApiModule.py"),
+    os.path.join(_INTEGRATION_DIR, "AWSCOOCApiModule.py"),
+    os.path.join(_INTEGRATION_DIR, "..", "..", "..", "ApiModules", "Scripts", "AWSCOOCApiModule", "AWSCOOCApiModule.py"),
 )
 
 # Platform-standard arguments that are resolved centrally rather than read with
@@ -1575,7 +1575,7 @@ def test_register_proxydome_header(mocker):
     mock_event_system = mocker.Mock()
     mock_client.meta.events = mock_event_system
 
-    mocker.patch("AWSApiModule.get_proxydome_token", return_value="test-token")
+    mocker.patch("AWSCOOCApiModule.get_proxydome_token", return_value="test-token")
 
     AWSIntegration._register_proxydome_header(mock_client)
 
@@ -1595,7 +1595,7 @@ def test_register_proxydome_header_adds_correct_header(mocker):
     mock_event_system = mocker.Mock()
     mock_client.meta.events = mock_event_system
 
-    mocker.patch("AWSApiModule.get_proxydome_token", return_value="test-token-123")
+    mocker.patch("AWSCOOCApiModule.get_proxydome_token", return_value="test-token-123")
 
     AWSIntegration._register_proxydome_header(mock_client)
 
@@ -1675,7 +1675,7 @@ def test_aws_error_handler_handle_client_error_access_denied(mocker):
     from AWS import AWSErrorHandler
     from botocore.exceptions import ClientError
 
-    mock_return_multiple_permissions_error = mocker.patch("AWSApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AWSCOOCApiModule.return_multiple_permissions_error")
     mocker.patch("AWS.demisto.args", return_value={"account_id": "accountID"})
     mocker.patch("AWS.demisto.info")
     mocker.patch("AWS.demisto.debug")
@@ -1703,7 +1703,7 @@ def test_aws_error_handler_handle_client_error_unauthorized_operation(mocker):
     from AWS import AWSErrorHandler
     from botocore.exceptions import ClientError
 
-    mock_return_multiple_permissions_error = mocker.patch("AWSApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AWSCOOCApiModule.return_multiple_permissions_error")
     mocker.patch("AWS.demisto.args", return_value={"account_id": "accountID"})
     mocker.patch("AWS.demisto.info")
     mocker.patch("AWS.demisto.debug")
@@ -1728,7 +1728,7 @@ def test_aws_error_handler_handle_client_error_http_401(mocker):
     from AWS import AWSErrorHandler
     from botocore.exceptions import ClientError
 
-    mock_return_multiple_permissions_error = mocker.patch("AWSApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AWSCOOCApiModule.return_multiple_permissions_error")
     mocker.patch("AWS.demisto.args", return_value={})
     mocker.patch("AWS.demisto.info")
     mocker.patch("AWS.demisto.debug")
@@ -1790,7 +1790,7 @@ def test_aws_error_handler_handle_permission_error_no_account_id(mocker):
     from AWS import AWSErrorHandler
     from botocore.exceptions import ClientError
 
-    mock_return_multiple_permissions_error = mocker.patch("AWSApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AWSCOOCApiModule.return_multiple_permissions_error")
     mocker.patch("AWS.demisto.args", return_value={})
     mocker.patch("AWS.demisto.info")
     mocker.patch("AWS.demisto.debug")
@@ -1889,7 +1889,7 @@ def test_aws_error_handler_extract_action_from_message_valid_action(mocker):
     """
     from AWS import AWSErrorHandler
 
-    mocker.patch("AWSApiModule.REQUIRED_ACTIONS", ["action_1", "action_2"])
+    mocker.patch("AWSCOOCApiModule.REQUIRED_ACTIONS", ["action_1", "action_2"])
 
     message = "User is not authorized to perform action_1 on resource"
     result = AWSErrorHandler._extract_action_from_message(message)
@@ -1905,7 +1905,7 @@ def test_aws_error_handler_extract_action_from_message_case_insensitive(mocker):
     """
     from AWS import AWSErrorHandler
 
-    mocker.patch("AWSApiModule.REQUIRED_ACTIONS", ["action_2"])
+    mocker.patch("AWSCOOCApiModule.REQUIRED_ACTIONS", ["action_2"])
 
     message = "Permission denied for action_2"
     result = AWSErrorHandler._extract_action_from_message(message)
@@ -1921,7 +1921,7 @@ def test_aws_error_handler_extract_action_from_message_no_match(mocker):
     """
     from AWS import AWSErrorHandler
 
-    mocker.patch("AWSApiModule.REQUIRED_ACTIONS", ["action_1"])
+    mocker.patch("AWSCOOCApiModule.REQUIRED_ACTIONS", ["action_1"])
 
     message = "Generic access denied error"
     result = AWSErrorHandler._extract_action_from_message(message)
@@ -9164,12 +9164,12 @@ def test_regions_describe_command_is_registered():
     Then: It is registered on AWSIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
           and its IAM action was added to REQUIRED_ACTIONS by register.
     """
-    import AWSApiModule
+    import AWSCOOCApiModule
     from AWS import COMMANDS_MAPPING, EC2, AWSIntegration
 
     assert AWSIntegration._registry["aws-ec2-regions-describe"] == (EC2.regions_describe_command, False)
     assert "aws-ec2-regions-describe" not in COMMANDS_MAPPING
-    assert "ec2:DescribeRegions" in AWSApiModule.REQUIRED_ACTIONS
+    assert "ec2:DescribeRegions" in AWSCOOCApiModule.REQUIRED_ACTIONS
 
 
 def test_regions_describe_command_success(mocker):
@@ -17858,7 +17858,7 @@ def test_get_service_client_marketplace_no_role(mocker):
     """
     from AWS import AWSIntegration, AWSServices
 
-    mock_session_cls = mocker.patch("AWSApiModule.Session")
+    mock_session_cls = mocker.patch("AWSCOOCApiModule.Session")
     mock_session = mocker.Mock()
     mock_session_cls.return_value = mock_session
     mock_client = mocker.Mock()
@@ -17907,7 +17907,7 @@ def test_get_service_client_marketplace_with_role(mocker):
     }
     mocker.patch("boto3.client", return_value=mock_sts_client)
 
-    mock_session_cls = mocker.patch("AWSApiModule.Session")
+    mock_session_cls = mocker.patch("AWSCOOCApiModule.Session")
     mock_session = mocker.Mock()
     mock_session_cls.return_value = mock_session
     mock_session.client.return_value = mocker.Mock()
@@ -22775,13 +22775,13 @@ def _load_yml_spec() -> dict:
 
 
 def _load_py_tree() -> ast.Module:
-    """Parse AWS.py, plus AWSApiModule.py when it is available, into a single AST.
+    """Parse AWS.py, plus AWSCOOCApiModule.py when it is available, into a single AST.
 
-    The AWSApiModule body is appended after the AWS.py one, so handlers that call into the module
+    The AWSCOOCApiModule body is appended after the AWS.py one, so handlers that call into the module
     are still resolved. AWS.py definitions win on a short-name clash because they are indexed first.
 
     Returns:
-        The parsed AWS.py module as an ``ast.Module``, extended with the AWSApiModule body.
+        The parsed AWS.py module as an ``ast.Module``, extended with the AWSCOOCApiModule body.
     """
     with open(_PY_PATH, encoding="utf-8") as f:
         tree = ast.parse(f.read())

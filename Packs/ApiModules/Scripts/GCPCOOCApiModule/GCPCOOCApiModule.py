@@ -52,10 +52,11 @@ class GCPServices(Enum):
         compute = integration.get_service_client(credentials, GCPServices.COMPUTE)
     """
 
+    # Resource Manager is first so that test_module probes its permission-free testIamPermissions endpoint first.
+    RESOURCE_MANAGER = ("cloudresourcemanager", "v3", "cloudresourcemanager.googleapis.com")
     COMPUTE = ("compute", "v1", "compute.googleapis.com")
     STORAGE = ("storage", "v1", "storage.googleapis.com")
     CONTAINER = ("container", "v1", "container.googleapis.com")
-    RESOURCE_MANAGER = ("cloudresourcemanager", "v3", "cloudresourcemanager.googleapis.com")
     BIGQUERY = ("bigquery", "v2", "bigquery.googleapis.com")
     CLOUD_FUNCTIONS = ("cloudfunctions", "v2", "cloudfunctions.googleapis.com")
     # The synchronous invocation method (functions().call) is only exposed by the v1 Cloud Functions
@@ -84,17 +85,29 @@ class GCPServices(Enum):
 
     @property
     def api_name(self) -> str:
-        """Get the Google API service name."""
+        """Get the Google API service name.
+
+        Returns:
+            The service name passed to ``googleapiclient.discovery.build`` (for example ``compute``).
+        """
         return self._api_name
 
     @property
     def version(self) -> str:
-        """Get the API version."""
+        """Get the API version.
+
+        Returns:
+            The API version passed to ``googleapiclient.discovery.build`` (for example ``v1``).
+        """
         return self._version
 
     @property
     def api_endpoint(self) -> str:
-        """Get the full API endpoint for service enablement checks."""
+        """Get the full API endpoint for service enablement checks.
+
+        Returns:
+            The API endpoint (for example ``compute.googleapis.com``).
+        """
         return self._api_endpoint
 
     def build(self, credentials) -> Resource:
@@ -102,6 +115,12 @@ class GCPServices(Enum):
 
         Used by existing handlers, which take ``(creds, args)`` and build their own client. New commands
         should register with ``@GCPIntegration.register`` and receive the client from ``get_client()``.
+
+        Args:
+            credentials: Google credentials (service account or CTS access token).
+
+        Returns:
+            The Google API client of this service.
         """
         # Existing handlers get only (creds, args), with no GCPIntegration instance. So the deployment path
         # (connector ID) and the proxy and SSL params are read from the execution context here. Inside a
@@ -503,6 +522,9 @@ class GCPIntegration(CloudIntegration):
     def get_client(self) -> Resource:
         """Build the Google API client for the service of the current command.
 
+        Returns:
+            The Google API client of the GCP service resolved from ``self.command``.
+
         Raises:
             DemistoException: If credentials cannot be retrieved or are invalid.
         """
@@ -529,7 +551,15 @@ class GCPIntegration(CloudIntegration):
                 message="Failed to authenticate with GCP - token is missing from credentials",
                 error_type=ErrorType.CONNECTIVITY_ERROR,
             )
-        google_credentials = Credentials(token=token)
+        try:
+            google_credentials = Credentials(token=token)
+        except Exception as e:
+            return HealthCheckError(
+                account_id=account_id,
+                connector_id=connector_id,
+                message=str(e),
+                error_type=ErrorType.CONNECTIVITY_ERROR,
+            )
         # Perform sample check on GCP services
         errors_list = []
         for service in GCPServices:
@@ -554,10 +584,10 @@ class GCPIntegration(CloudIntegration):
     def test_module(self) -> str:
         """Test connectivity to GCP by issuing a lightweight, project-scoped probe per service.
 
-        The Resource Manager API is tried first (using its permission-free ``testIamPermissions``
-        endpoint). If its API is not enabled on the project (403 SERVICE_DISABLED), the probe falls
-        back to the other GCP services in turn, so a single disabled API does not fail the whole
-        connectivity test. The test passes as soon as any service responds successfully.
+        The services are probed in ``GCPServices`` order, so the Resource Manager API is tried first (using its
+        permission-free ``testIamPermissions`` endpoint). If its API is not enabled on the project (403
+        SERVICE_DISABLED), the probe falls back to the other GCP services in turn, so a single disabled API does
+        not fail the whole connectivity test. The test passes as soon as any service responds successfully.
 
         Returns:
             str: "ok" if the test is successful.
@@ -569,18 +599,7 @@ class GCPIntegration(CloudIntegration):
         credentials = self._get_google_credentials()
         project_id = self._get_configured_project_id()
 
-        services_to_try = [
-            GCPServices.RESOURCE_MANAGER,
-            GCPServices.COMPUTE,
-            GCPServices.STORAGE,
-            GCPServices.CONTAINER,
-            GCPServices.BIGQUERY,
-            GCPServices.CLOUD_FUNCTIONS,
-            GCPServices.KMS,
-            GCPServices.LOGGING,
-        ]
-
-        for service in services_to_try:
+        for service in GCPServices:
             try:
                 api = self.get_service_client(credentials, service)
                 self._test_service_connectivity(api, service, project_id)
@@ -604,11 +623,20 @@ class GCPIntegration(CloudIntegration):
 
     @classmethod
     def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
-        """Add the permissions of a registered command to ``COMMAND_REQUIREMENTS`` (in place)."""
+        """Add the permissions of a registered command to ``COMMAND_REQUIREMENTS`` (in place).
+
+        Args:
+            command_name: The registered command name.
+            permissions: The GCP IAM permissions the command needs (for example ``compute.instances.get``).
+        """
         COMMAND_REQUIREMENTS[command_name] = (cls._resolve_service(command_name), list(permissions))
 
     def handle_error(self, error: Exception) -> None:
-        """Route ``HttpError`` to the permission error flow; any other error is handled by the base class."""
+        """Route ``HttpError`` to the permission error flow; any other error is handled by the base class.
+
+        Args:
+            error: The exception raised while running the command.
+        """
         if isinstance(error, HttpError):
             self.handle_permission_error(error, self.account_id or "N/A", self.command)
             return
@@ -645,7 +673,14 @@ class GCPIntegration(CloudIntegration):
 
     def execute_mapped_command(self, handler: Callable) -> Any:
         """Call an existing command with Google credentials instead of a client: ``(args, creds)`` for
-        polling commands (see ``is_polling_command``), ``(creds, args)`` otherwise."""
+        polling commands (see ``is_polling_command``), ``(creds, args)`` otherwise.
+
+        Args:
+            handler: The ``commands_mapping`` handler of ``self.command``.
+
+        Returns:
+            The result of the handler.
+        """
         creds = self._get_google_credentials()
         if self.is_polling_command():
             demisto.debug(f"[GCP] The {self.command=} is a polling command, calling it with args as the first argument.")
@@ -657,7 +692,15 @@ class GCPIntegration(CloudIntegration):
     # ------------------------------------------------------------------
 
     def get_service_client(self, credentials, service: GCPServices) -> Resource:
-        """Build the Google API client for ``service`` using this integration's context."""
+        """Build the Google API client for ``service`` using this integration's context.
+
+        Args:
+            credentials: Google credentials (service account or CTS access token).
+            service: The GCP service to build a client for.
+
+        Returns:
+            The Google API client of ``service``.
+        """
         return self.build_service_client(service, credentials, is_platform_path=bool(self.connector_id), params=self.params)
 
     @staticmethod
@@ -675,6 +718,9 @@ class GCPIntegration(CloudIntegration):
             credentials: Google credentials (service account or CTS access token).
             is_platform_path: ``True`` when running through a Cortex Cloud connector.
             params: The integration parameters (``proxy`` and ``insecure`` are read).
+
+        Returns:
+            The Google API client of ``service``.
         """
         if is_platform_path:
             return build(service.api_name, service.version, credentials=credentials)
@@ -690,6 +736,15 @@ class GCPIntegration(CloudIntegration):
 
         Takes the second word of ``gcp-<service>-...`` and maps it through ``SERVICE_PREFIX_MAP``,
         falling back to the upper-cased word as the ``GCPServices`` member name.
+
+        Args:
+            command: The integration command name.
+
+        Returns:
+            The GCP service of ``command``.
+
+        Raises:
+            DemistoException: If no service can be resolved for ``command``.
         """
         prefix = command.split("-")[1] if command.count("-") >= 1 else ""
         service_name = SERVICE_PREFIX_MAP.get(prefix, prefix.upper())
@@ -737,9 +792,12 @@ class GCPIntegration(CloudIntegration):
         )
 
     def _get_google_credentials(self) -> Credentials:
-        """Return Google credentials based on the deployment type (service account JSON or CTS token).
+        """Get Google credentials based on the deployment type (service account JSON or CTS token).
 
         On the marketplace path, the project ID is also resolved (see ``_resolve_project_id``).
+
+        Returns:
+            Service account credentials (marketplace path) or CTS access token credentials (Cortex Platform path).
         """
         password = self._get_service_account_password()
         if not password:
@@ -764,14 +822,24 @@ class GCPIntegration(CloudIntegration):
             self.account_id = self.args["project_id"]
 
     def _get_service_account_password(self) -> str:
-        """Return the service account JSON key from the ``credentials`` parameter, or ``""`` when not set."""
+        """Get the service account JSON key from the ``credentials`` parameter.
+
+        Returns:
+            The JSON key, or ``""`` when not set.
+        """
         return ((self.params.get("credentials") or {}).get("password") or "").strip()
 
     def _get_configured_project_id(self, service_account_info: Optional[dict] = None) -> str:
-        """Return the project ID configured on the integration instance.
+        """Get the project ID configured on the integration instance.
 
         Priority: the 'GCP Project ID' parameter, then the ``project_id`` field of the service account JSON
         (``service_account_info`` when given, otherwise read from the ``credentials`` parameter).
+
+        Args:
+            service_account_info: The parsed service account JSON. Read from the ``credentials`` parameter when ``None``.
+
+        Returns:
+            The configured project ID.
 
         Raises:
             DemistoException: If neither source has a project ID.
@@ -786,7 +854,11 @@ class GCPIntegration(CloudIntegration):
         return project_id
 
     def _read_service_account_info(self) -> dict:
-        """Parse the service account JSON from the ``credentials`` parameter; ``{}`` when it is missing or invalid."""
+        """Parse the service account JSON from the ``credentials`` parameter.
+
+        Returns:
+            The parsed service account JSON, or ``{}`` when it is missing or invalid.
+        """
         password = self._get_service_account_password()
         if not password:
             return {}
@@ -798,10 +870,16 @@ class GCPIntegration(CloudIntegration):
 
     @staticmethod
     def _is_service_disabled_error(error: HttpError) -> bool:
-        """Return whether ``error`` is a 403 SERVICE_DISABLED error from the Google API.
+        """Check whether ``error`` is a 403 SERVICE_DISABLED error from the Google API.
 
         This is raised when the service's API has not been enabled on the project, so the
         connectivity probe should move on to another service rather than fail the test.
+
+        Args:
+            error: The error raised by the Google API client.
+
+        Returns:
+            ``True`` for a 403 SERVICE_DISABLED error, otherwise ``False``.
         """
         try:
             if isinstance(error.content, bytes | bytearray):
@@ -879,6 +957,12 @@ class GCPIntegration(CloudIntegration):
     def _get_service_account_credentials(self, password: str) -> Credentials:
         """Build credentials from the service account JSON key (marketplace path).
 
+        Args:
+            password: The service account JSON key from the ``credentials`` parameter.
+
+        Returns:
+            The service account credentials, with the ``cloud-platform`` scope.
+
         Raises:
             DemistoException: If the JSON is invalid or the credentials cannot be built from it.
         """
@@ -904,6 +988,12 @@ class GCPIntegration(CloudIntegration):
         """Fetch a short-lived access token from CTS (Cortex Platform path) via ``get_credentials``.
 
         ``self.account_id`` is the ``identifier`` (global commands) or ``project_id`` (resource commands).
+
+        Returns:
+            Credentials with the CTS access token.
+
+        Raises:
+            DemistoException: If no account ID is available or the token is missing.
         """
         if not self.account_id:
             raise DemistoException(

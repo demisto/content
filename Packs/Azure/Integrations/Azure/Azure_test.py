@@ -78,7 +78,7 @@ from MicrosoftApiModule import Resources
 from requests import Response
 from requests.structures import CaseInsensitiveDict
 from COOCApiModule import CloudTypes
-from AzureApiModule import AzureIntegration
+from AzureCOOCApiModule import AzureIntegration
 
 
 def get_azure_client(params: dict, args: dict, command: str) -> AzureClient:
@@ -2000,7 +2000,7 @@ def test_get_azure_client_with_stored_credentials(mocker, mock_params):
     mock_client = mocker.Mock()
 
     mocker.patch("COOCApiModule.get_connector_id", return_value=None)  # Marketplace path
-    mock_get_managed = mocker.patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    mock_get_managed = mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
     # Test with credentials (stored credentials path)
@@ -2030,6 +2030,7 @@ def test_get_azure_client_with_stored_credentials(mocker, mock_params):
         auth_code=None,
         redirect_uri=None,
         managed_identities_client_id=mock_get_managed.return_value,
+        connector_id=None,
     )
 
 
@@ -2046,7 +2047,7 @@ def test_get_azure_client_with_cloud_credentials_azure_command(mocker, mock_para
     mock_token = "mock_access_token"
 
     mocker.patch("COOCApiModule.get_connector_id", return_value="connector-123")  # Platform path
-    mock_get_managed = mocker.patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    mock_get_managed = mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_get_cloud_credentials = mocker.patch("COOCApiModule.get_cloud_credentials", return_value={"access_token": mock_token})
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
@@ -2081,6 +2082,7 @@ def test_get_azure_client_with_cloud_credentials_azure_command(mocker, mock_para
         auth_code=None,
         redirect_uri=None,
         managed_identities_client_id=mock_get_managed.return_value,
+        connector_id="connector-123",
     )
 
 
@@ -2306,9 +2308,9 @@ def test_azure_client_handle_azure_error_using_return_multiple_permissions_error
     """
     from Azure import AzureClient
 
-    mock_get_permissions_from_api = mocker.patch("AzureApiModule.get_permissions_from_api_function_name")
-    mock_get_permissions_from_required = mocker.patch("AzureApiModule.get_permissions_from_required_role_permissions_list")
-    mock_return_multiple_permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    mock_get_permissions_from_api = mocker.patch("AzureCOOCApiModule.get_permissions_from_api_function_name")
+    mock_get_permissions_from_required = mocker.patch("AzureCOOCApiModule.get_permissions_from_required_role_permissions_list")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
     client = AzureClient("tenant_id", "client_id", "client_secret")
 
     # Test case 1: Permission found via API function mapping
@@ -2403,11 +2405,11 @@ def test_azure_client_http_request_with_headers(mocker, mock_params):
     # Setup mocks
     headers = {"Authorization": "Bearer token", "Content-Type": "application/json"}
     mock_base_client = mocker.Mock()
-    mocker.patch("AzureApiModule.get_proxydome_token", return_value="proxy_token")
-    mocker.patch("AzureApiModule.BaseClient", return_value=mock_base_client)
+    mocker.patch("AzureCOOCApiModule.get_proxydome_token", return_value="proxy_token")
+    mocker.patch("AzureCOOCApiModule.BaseClient", return_value=mock_base_client)
 
     # Create client with headers
-    client = AzureClient(headers=headers)
+    client = AzureClient(headers=headers, connector_id="connector-123")
 
     # Call the function
     client.http_request(method="GET", url_suffix="/test", params={"param1": "value1"})
@@ -2430,7 +2432,7 @@ def test_azure_client_http_request_without_headers(mocker, mock_params):
     """
     # Setup mocks
     mock_ms_client = mocker.Mock()
-    mocker.patch("AzureApiModule.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client without headers
     client = AzureClient()
@@ -2458,7 +2460,7 @@ def test_azure_client_http_request_api_version_override(mocker, mock_params):
     """
     # Setup mocks
     mock_ms_client = mocker.Mock()
-    mocker.patch("AzureApiModule.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client
     client = AzureClient()
@@ -2481,9 +2483,9 @@ def test_azure_client_initialization_without_refresh_token(mocker):
     Then: The client should not modify the integration context.
     """
     # Mock integration context functions
-    mocker.patch("AzureApiModule.get_integration_context", return_value={})
-    mock_set_context = mocker.patch("AzureApiModule.set_integration_context")
-    mocker.patch("AzureApiModule.MicrosoftClient")
+    mocker.patch("AzureCOOCApiModule.get_integration_context", return_value={})
+    mock_set_context = mocker.patch("AzureCOOCApiModule.set_integration_context")
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient")
 
     # Initialize client without refresh token
     AzureClient(app_id="test_app_id")
@@ -2502,11 +2504,11 @@ def test_azure_client_http_request_with_base_client(mocker):
     headers = {"Authorization": "Bearer token", "Content-Type": "application/json"}
     mock_base_client = mocker.Mock()
     mock_base_client._http_request.return_value = {"result": "success"}
-    mocker.patch("AzureApiModule.BaseClient", return_value=mock_base_client)
-    mocker.patch("AzureApiModule.get_proxydome_token", return_value="proxy_token")
+    mocker.patch("AzureCOOCApiModule.BaseClient", return_value=mock_base_client)
+    mocker.patch("AzureCOOCApiModule.get_proxydome_token", return_value="proxy_token")
 
     # Create client with headers
-    client = AzureClient(headers=headers)
+    client = AzureClient(headers=headers, connector_id="connector-123")
 
     # Call the function
     result = client.http_request(method="GET", url_suffix="/test")
@@ -2531,7 +2533,7 @@ def test_azure_client_http_request_with_microsoft_client(mocker):
     # Setup mocks
     mock_ms_client = mocker.Mock()
     mock_ms_client.http_request.return_value = {"result": "success"}
-    mocker.patch("AzureApiModule.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client without headers
     client = AzureClient()
@@ -4069,10 +4071,10 @@ def test_handle_azure_error_forbidden_text_match(mocker, client):
     Then: The function should trigger permission error handling.
     """
     mock_get_permissions_from_api = mocker.patch(
-        "AzureApiModule.get_permissions_from_api_function_name", return_value=["Microsoft.ContainerRegistry/registries/read"]
+        "AzureCOOCApiModule.get_permissions_from_api_function_name", return_value=["Microsoft.ContainerRegistry/registries/read"]
     )
-    mock_get_permissions_from_required = mocker.patch("AzureApiModule.get_permissions_from_required_role_permissions_list")
-    mock_return_multiple_permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    mock_get_permissions_from_required = mocker.patch("AzureCOOCApiModule.get_permissions_from_required_role_permissions_list")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     error = Exception("Access forbidden - insufficient privileges")
     resource_name = "test"
@@ -4106,11 +4108,11 @@ def test_handle_azure_error_permission_error_no_permissions_found(mocker, client
     When: The handle_azure_error method is called.
     Then: The function should call return_multiple_permissions_error with empty list.
     """
-    mock_get_permissions_from_api = mocker.patch("AzureApiModule.get_permissions_from_api_function_name", return_value=None)
+    mock_get_permissions_from_api = mocker.patch("AzureCOOCApiModule.get_permissions_from_api_function_name", return_value=None)
     mock_get_permissions_from_required = mocker.patch(
-        "AzureApiModule.get_permissions_from_required_role_permissions_list", return_value=["N/A"]
+        "AzureCOOCApiModule.get_permissions_from_required_role_permissions_list", return_value=["N/A"]
     )
-    mock_return_multiple_permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     error = Exception("403 Forbidden")
     resource_name = "test-resource"
@@ -4136,7 +4138,7 @@ def test_handle_azure_error_permission_error_multiple_permissions(mocker, client
     When: The handle_azure_error method is called.
     Then: The function should call return_multiple_permissions_error with all permissions.
     """
-    mock_return_multiple_permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     error = Exception("401 Unauthorized missing Microsoft.Storage/storageAccounts/read")
     resource_name = "test-storage"
@@ -5022,7 +5024,7 @@ class TestGetAzureClient:
     """Tests for the get_azure_client function."""
 
     @patch("COOCApiModule.get_connector_id", return_value="connector-123")
-    @patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    @patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     @patch("COOCApiModule.get_cloud_credentials")
     @patch("Azure.AzureClient")
     def test_with_cloud_credentials(
@@ -5075,10 +5077,11 @@ class TestGetAzureClient:
             auth_code=None,
             redirect_uri=None,
             managed_identities_client_id=None,
+            connector_id="connector-123",
         )
 
     @patch("COOCApiModule.get_connector_id", return_value="connector-123")
-    @patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    @patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     @patch("COOCApiModule.get_cloud_credentials")
     @patch("Azure.AzureClient")
     def test_with_storage_command(
@@ -5131,6 +5134,7 @@ class TestGetAzureClient:
             auth_code=None,
             redirect_uri=None,
             managed_identities_client_id=None,
+            connector_id="connector-123",
         )
 
 
@@ -6858,7 +6862,7 @@ def test_get_azure_client_device_code_no_secret(mocker, mock_params):
     Then: It does NOT raise the missing-secret error and builds a client with the Device Code connection type.
     """
     mocker.patch("COOCApiModule.get_connector_id", return_value=None)
-    mocker.patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
@@ -6882,7 +6886,7 @@ def test_get_azure_client_marketplace_storage_scope(mocker, mock_params):
     from Azure import STORAGE_SCOPE, STORAGE_RESOURCE
 
     mocker.patch("COOCApiModule.get_connector_id", return_value=None)
-    mocker.patch("AzureApiModule.get_azure_managed_identities_client_id", return_value=None)
+    mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
@@ -6914,7 +6918,7 @@ def test_azure_client_client_credentials_does_not_send_resource_to_v2_endpoint(m
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -6944,7 +6948,7 @@ def test_azure_client_device_code_default_resource_derives_management_scope(mock
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(app_id="app", connection_type="Device Code", resource=DEFAULT_RESOURCE)
 
     expected_resource = DEFAULT_RESOURCE.rstrip("/")
@@ -6969,7 +6973,7 @@ def test_azure_client_device_code_storage_resource_derives_storage_scope(mocker)
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(app_id="app", connection_type="Device Code", resource=STORAGE_RESOURCE)
 
     expected_resource = STORAGE_RESOURCE.rstrip("/")
@@ -6993,7 +6997,7 @@ def test_azure_client_client_credentials_gov_endpoint_builds_gov_token_url(mocke
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7018,7 +7022,7 @@ def test_azure_client_client_credentials_default_endpoint_builds_commercial_toke
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7046,7 +7050,7 @@ def test_azure_client_managed_identities_passes_mi_args_to_ms_client(mocker):
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Azure Managed Identities",
@@ -7081,7 +7085,7 @@ def test_azure_client_client_credentials_empty_tenant_builds_token_url_without_n
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7111,7 +7115,7 @@ def test_azure_client_managed_identities_storage_resource_derives_storage_uri(mo
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("AzureApiModule.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Azure Managed Identities",
@@ -7295,7 +7299,7 @@ def test_main_auth_reset(mocker):
     mocker.patch.object(demisto, "params", return_value={})
     mocker.patch.object(demisto, "args", return_value={})
     mocker.patch("COOCApiModule.get_connector_id", return_value=None)
-    mock_reset = mocker.patch("AzureApiModule.reset_auth", return_value="reset done")
+    mock_reset = mocker.patch("AzureCOOCApiModule.reset_auth", return_value="reset done")
     mock_get_client = mocker.patch.object(AzureIntegration, "get_client")
     mocker.patch("COOCApiModule.return_results")
 
@@ -10272,7 +10276,7 @@ REGISTRY_CLASS_NAME = "AzureIntegration"
 #   kept only so existing playbooks keep working, and are no longer expected to
 #   hold their yml and their implementation in step.
 # - The auth/control commands below are routed by AzureIntegration (test_module and
-#   execute_auth_command in AzureApiModule) rather than through the dispatch dict,
+#   execute_auth_command in AzureCOOCApiModule) rather than through the dispatch dict,
 #   and expose no yml arguments or context outputs of the kind these tests inspect.
 QUICK_ACTION_SUFFIX = "-quick-action"
 
@@ -13291,7 +13295,7 @@ def test_waf_policy_delete_client_method_names_the_permission_quoted_in_a_403(mo
         "'Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/delete' over scope."
     )
     mocker.patch.object(AzureClient, "http_request", side_effect=error)
-    permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     client.waf_policy_delete(policy_name="policy1", subscription_id="sub1", resource_group_name="rg1")
 
@@ -13318,7 +13322,7 @@ def test_waf_policy_delete_client_method_falls_back_when_403_names_no_permission
         connection_type="Client Credentials",
     )
     mocker.patch.object(AzureClient, "http_request", side_effect=Exception("Error in API call [403] - Forbidden"))
-    permissions_error = mocker.patch("AzureApiModule.return_multiple_permissions_error")
+    permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     client.waf_policy_delete(policy_name="policy1", subscription_id="sub1", resource_group_name="rg1")
 

@@ -615,9 +615,13 @@ class AzureBaseClient:
         auth_code: str | None = None,
         redirect_uri: str | None = None,
         managed_identities_client_id: str | None = None,
+        connector_id: str | None = None,
     ):
         self.connection_type = connection_type
-        if not headers:
+        # The Cortex Platform path (a connector ID is present) sends requests with the CTS bearer `headers`
+        # through BaseClient. Otherwise MicrosoftClient authenticates with the configured connection type.
+        self.connector_id = connector_id
+        if not connector_id:
             is_device_code = "Device Code" in connection_type
             # Managed Identities authenticate against the IMDS endpoint, not an AAD token endpoint,
             # so they must not receive a token_retrieval_url.
@@ -712,7 +716,7 @@ class AzureBaseClient:
 
         proxies = {"http": os.environ.get("CRTX_HTTP_PROXY"), "https": os.environ.get("CRTX_HTTP_PROXY")}
 
-        if self.headers:
+        if self.connector_id:
             self.headers |= {"x-caller-id": get_proxydome_token()}
             return self.base_client._http_request(  # type: ignore[misc]
                 method=method,
@@ -819,7 +823,7 @@ class AzureBaseClient:
         if custom_headers:
             self.headers |= custom_headers
 
-        demisto.debug(f"[Azure] Request headers: {self.headers}")
+        demisto.debug(f"[Azure] Request headers: {self.headers.keys()}")
 
 
 """ AUTH AND GOV HELPERS """
@@ -884,14 +888,29 @@ class AzureIntegration(CloudIntegration):
         cls, command_name: str, polling: bool = False, permissions: list[str] | None = None, storage: bool = False
     ) -> Callable:
         """``CloudIntegration.register`` with ``storage``: pass ``storage=True`` for a storage data-plane
-        command whose name has no ``storage-container`` (it is added to ``STORAGE_SPECIAL_COMMANDS``)."""
+        command whose name has no ``storage-container`` (it is added to ``STORAGE_SPECIAL_COMMANDS``).
+
+        Args:
+            command_name: The integration command name, as defined in the integration YAML.
+            polling: Whether the handler is a polling command that takes ``args`` first.
+            permissions: The Azure role permissions the command needs.
+            storage: Whether the command uses the storage data-plane scope, token and resource.
+
+        Returns:
+            A decorator that registers the handler and returns it unchanged.
+        """
         if storage and command_name not in STORAGE_SPECIAL_COMMANDS:
             STORAGE_SPECIAL_COMMANDS.append(command_name)
         return super().register(command_name, polling=polling, permissions=permissions)
 
     @classmethod
     def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
-        """Add the permissions of a registered command to ``REQUIRED_ROLE_PERMISSIONS`` (in place, skipping duplicates)."""
+        """Add the permissions of a registered command to ``REQUIRED_ROLE_PERMISSIONS`` (in place, skipping duplicates).
+
+        Args:
+            command_name: The registered command name.
+            permissions: The Azure role permissions the command needs.
+        """
         REQUIRED_ROLE_PERMISSIONS.extend(permission for permission in permissions if permission not in REQUIRED_ROLE_PERMISSIONS)
 
     def __init__(self, command: str, args: dict, params: dict) -> None:
@@ -899,7 +918,11 @@ class AzureIntegration(CloudIntegration):
         self.azure_ad_endpoint: str = params.get("azure_ad_endpoint") or DEFAULT_AZURE_AD_ENDPOINT
 
     def get_client(self) -> AzureBaseClient:
-        """Build the client for the service of ``self.command``."""
+        """Build the client for the service of ``self.command``.
+
+        Returns:
+            The client of the Azure service resolved from ``self.command``.
+        """
         return self.get_service_client(self._resolve_service(self.command))
 
     def get_service_client(self, service: AzureServices) -> AzureBaseClient:
@@ -909,6 +932,12 @@ class AzureIntegration(CloudIntegration):
         ``is_storage_command``), since the commands of one service can use both APIs. On the Cortex Platform
         path a CTS token is fetched for the token scope of the command. On the marketplace path the mandatory
         parameters of the configured auth type are validated, and ``MicrosoftClient`` handles authentication.
+
+        Args:
+            service: The Azure service to build the client for.
+
+        Returns:
+            An instance of ``service_client_classes[service]``, or of ``client_class`` when the service has no own class.
 
         Raises:
             DemistoException: If the CTS token is missing or mandatory auth parameters are not configured.
@@ -952,21 +981,23 @@ class AzureIntegration(CloudIntegration):
             auth_code=(self.params.get("auth_code", {}) or {}).get("password"),
             redirect_uri=self.params.get("redirect_uri"),
             managed_identities_client_id=get_azure_managed_identities_client_id(self.params),
+            connector_id=self.connector_id,
         )
 
     def is_gov_account(self, account_id: Optional[str] = None) -> bool:
         """Return whether an account of this connector is an Azure US Government cloud account.
 
         Checks the account's cloud partition via the onboarding API (``iter_accounts``). Account pages are
-        fetched only until the account is found.
+        fetched only until the account is found. If the accounts cannot be fetched, the error is returned with
+        ``return_error`` and the execution ends, so a Gov account never sends its requests to the commercial endpoints.
 
         Args:
             account_id: The subscription to check. Defaults to ``self.account_id``. When empty, the first
                 account of the connector is checked (the account that ``run_health_check`` checks).
 
         Returns:
-            ``True`` if the account's cloud partition is ``"GOV"``. ``False`` otherwise, if no connector ID
-            is available, or if the accounts cannot be fetched (the commercial endpoints are used).
+            ``True`` if the account's cloud partition is ``"GOV"``. ``False`` otherwise, or if no connector ID
+            is available.
         """
         if not self.connector_id:
             return False
@@ -975,9 +1006,7 @@ class AzureIntegration(CloudIntegration):
         try:
             relevant_account = self._find_account(account_id)
         except Exception as e:
-            demisto.error(f"[Azure] Failed to fetch the accounts of {self.connector_id=}, using the commercial endpoints: {e}")
-            demisto.error(traceback.format_exc())
-            return False
+            return_error(f"Failed to fetch the accounts of connector {self.connector_id}: {e}", error=e)
 
         if not relevant_account:
             demisto.debug(f"[Azure] No account matching {account_id=} was found for {self.connector_id=}.")
@@ -1013,6 +1042,9 @@ class AzureIntegration(CloudIntegration):
 
         The health check runs on the first account of the connector, so the Gov decision is made for
         that account (``account_id=""``) and not for the ``subscription_id`` parameter.
+
+        Returns:
+            ``"ok"`` if the account is healthy, otherwise a ``CommandResults`` with the error details.
         """
         self.switch_to_gov_account_if_needed(account_id="")
         demisto.debug(f"[Azure] Running health check for connector ID: {self.connector_id}")
@@ -1046,7 +1078,9 @@ class AzureIntegration(CloudIntegration):
             )
         try:
             demisto.debug("[Azure] Using token-based credentials for health check")
-            self._test_connectivity(AzureBaseClient(subscription_id=account_id, headers=self._bearer_headers(token)))
+            self._test_connectivity(
+                AzureBaseClient(subscription_id=account_id, headers=self._bearer_headers(token), connector_id=connector_id)
+            )
         except Exception as e:
             return HealthCheckError(
                 account_id=account_id,
@@ -1059,6 +1093,9 @@ class AzureIntegration(CloudIntegration):
     def test_module(self) -> str:
         """Test connectivity and authentication on the marketplace path (Test button).
 
+        Returns:
+            ``"ok"`` if the connection succeeded.
+
         Raises:
             DemistoException: For the Device Code auth type, which cannot be validated by the Test button.
         """
@@ -1066,7 +1103,14 @@ class AzureIntegration(CloudIntegration):
         return self._test_connectivity(self.get_client())
 
     def execute_command(self, commands_mapping: dict) -> Any:
-        """Select the Gov endpoints, then run auth helper commands here and all other commands through the base flow."""
+        """Select the Gov endpoints, then run auth helper commands here and all other commands through the base flow.
+
+        Args:
+            commands_mapping: Dict mapping existing command names to their handlers.
+
+        Returns:
+            The result of the command handler.
+        """
         self.switch_to_gov_account_if_needed()
         if self.command in AUTH_HELPER_COMMANDS:
             return self.execute_auth_command()
@@ -1074,7 +1118,14 @@ class AzureIntegration(CloudIntegration):
 
     def execute_mapped_command(self, handler: Callable) -> Any:
         """Call an existing command: ``(args, client=, params=)`` for ``POLLING_COMMANDS``,
-        ``(client=, params=, args=)`` otherwise."""
+        ``(client=, params=, args=)`` otherwise.
+
+        Args:
+            handler: The ``commands_mapping`` handler of ``self.command``.
+
+        Returns:
+            The result of the handler.
+        """
         client = self.get_client()
         if self.is_polling_command():
             # Polling commands are decorated with @polling_function and therefore take args as their first
@@ -1087,6 +1138,9 @@ class AzureIntegration(CloudIntegration):
 
         ``azure-auth-reset`` runs without building a client. The other commands use the ``MicrosoftClient``
         of the client, which exists only on the marketplace path.
+
+        Returns:
+            The result of the auth helper command.
 
         Raises:
             DemistoException: On the Cortex Platform path, where these commands are not applicable.
@@ -1111,9 +1165,13 @@ class AzureIntegration(CloudIntegration):
     # ------------------------------------------------------------------
 
     def _find_account(self, account_id: str) -> dict:
-        """Return the connector account with ``account_id`` (the first account when empty), or ``{}`` if none matches.
+        """Find a connector account. Stops fetching account pages as soon as the account is found.
 
-        Stops fetching account pages as soon as the account is found.
+        Args:
+            account_id: The subscription ID to find. When empty, the first account of the connector is returned.
+
+        Returns:
+            The account dict, or ``{}`` if no account matches.
         """
         return next(
             (account for account in self.iter_accounts() if not account_id or account.get("account_id") == account_id),
@@ -1122,10 +1180,16 @@ class AzureIntegration(CloudIntegration):
 
     @staticmethod
     def is_storage_command(command: str) -> bool:
-        """Return whether ``command`` uses the storage scope, token and resource instead of the management ones.
+        """Check whether ``command`` uses the storage scope, token and resource instead of the management ones.
 
         Some 'azure-storage-blob' commands (such as azure-storage-blob-service-properties-get) use the management
         API, so only 'storage-container' commands and ``STORAGE_SPECIAL_COMMANDS`` are storage commands.
+
+        Args:
+            command: The integration command name.
+
+        Returns:
+            ``True`` for storage data-plane commands, otherwise ``False``.
         """
         return "storage-container" in command or command in STORAGE_SPECIAL_COMMANDS
 
@@ -1136,26 +1200,46 @@ class AzureIntegration(CloudIntegration):
         Uses ``COMMAND_SERVICE_MAP`` first, then maps the second word of ``azure-<prefix>-...`` through
         ``SERVICE_PREFIX_MAP``.
 
+        Args:
+            command: The integration command name.
+
+        Returns:
+            The Azure service of ``command``.
+
         Raises:
-            DemistoException: If no service can be resolved for ``command``.
+            NotImplementedError: If no service can be resolved for ``command``.
         """
         if command in COMMAND_SERVICE_MAP:
             return COMMAND_SERVICE_MAP[command]
         prefix = command.split("-")[1] if command.count("-") >= 1 else ""
         if prefix not in SERVICE_PREFIX_MAP:
-            raise DemistoException(f"Could not resolve an Azure service for command '{command}'.")
+            raise NotImplementedError(f"Command '{command}' is not implemented: no Azure service is mapped to it.")
         return SERVICE_PREFIX_MAP[prefix]
 
     @staticmethod
     def get_command_and_token_scopes(command: str) -> tuple[str, list[str]]:
-        """Return the client scope and the CTS token scopes of ``command`` (storage or default)."""
+        """Get the client scope and the CTS token scopes of ``command`` (storage or default).
+
+        Args:
+            command: The integration command name.
+
+        Returns:
+            A ``(client_scope, token_scopes)`` tuple.
+        """
         if AzureIntegration.is_storage_command(command):
             return STORAGE_SCOPE, [TokenScope.STORAGE]
         return DEFAULT_SCOPE, [TokenScope.DEFAULT]
 
     @staticmethod
     def get_command_resource(command: str) -> str:
-        """Return the resource of ``command`` (storage or the default management resource)."""
+        """Get the resource of ``command`` (storage or the default management resource).
+
+        Args:
+            command: The integration command name.
+
+        Returns:
+            The resource URL of the command.
+        """
         return STORAGE_RESOURCE if AzureIntegration.is_storage_command(command) else DEFAULT_RESOURCE
 
     @staticmethod
@@ -1173,6 +1257,11 @@ class AzureIntegration(CloudIntegration):
 
         The Authorization code is not required for auth-helper commands (e.g. azure-generate-login-url),
         since those commands are used to obtain/establish authentication before a code exists.
+
+        Args:
+            params: Integration configuration parameters.
+            connection_type: The configured authentication type (``auth_type``).
+            command: The command being executed, used to skip the Authorization code for auth helper commands.
 
         Raises:
             DemistoException: If one or more mandatory parameters for the selected auth type are missing.
@@ -1217,12 +1306,25 @@ class AzureIntegration(CloudIntegration):
 
     @staticmethod
     def _bearer_headers(token: str) -> dict:
-        """Return the request headers for a CTS access token (Cortex Platform path)."""
+        """Build the request headers for a CTS access token (Cortex Platform path).
+
+        Args:
+            token: The CTS access token.
+
+        Returns:
+            The ``Authorization``, ``Content-Type`` and ``Accept`` headers.
+        """
         return {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json"}
 
     @staticmethod
     def _get_ms_client(client: AzureBaseClient) -> "MicrosoftClient":
-        """Return the ``MicrosoftClient`` of ``client``, used by the marketplace auth helper commands.
+        """Get the ``MicrosoftClient`` of ``client``, used by the marketplace auth helper commands.
+
+        Args:
+            client: The Azure client built by ``get_client``.
+
+        Returns:
+            The ``MicrosoftClient`` of ``client``.
 
         Raises:
             DemistoException: On the Cortex Platform path, where authentication is handled by the connector.
@@ -1238,6 +1340,9 @@ class AzureIntegration(CloudIntegration):
     @staticmethod
     def _test_connectivity(client: AzureBaseClient) -> str:
         """Send a lightweight request with ``client`` to validate connectivity and authentication.
+
+        Args:
+            client: The Azure client to test.
 
         Returns:
             ``"ok"`` if the request succeeded.

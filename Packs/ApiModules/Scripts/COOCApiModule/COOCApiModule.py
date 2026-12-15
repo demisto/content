@@ -438,6 +438,9 @@ class CloudIntegration(ABC):
             permissions: The cloud permissions the command needs. They are added to the CSP's
                 permission list by ``add_command_permissions``, so permission errors name them.
 
+        Returns:
+            A decorator that registers the handler and returns it unchanged.
+
         Raises:
             TypeError: If called on ``CloudIntegration`` itself, which would expose the command to every CSP.
             ValueError: If ``command_name`` is already registered on this class.
@@ -459,9 +462,12 @@ class CloudIntegration(ABC):
         return decorator
 
     def get_registered_handler(self) -> tuple[Callable, bool] | None:
-        """Return ``(handler, is_polling)`` for ``self.command`` if it was registered, else ``None``.
+        """Look up the registered handler of ``self.command``.
 
         Registrations made on a parent integration class are visible to its subclasses.
+
+        Returns:
+            ``(handler, is_polling)`` if ``self.command`` was registered, otherwise ``None``.
         """
         for klass in type(self).__mro__:
             registered = vars(klass).get("_registry", {}).get(self.command)
@@ -710,14 +716,23 @@ class CloudIntegration(ABC):
         return handler(client, self.args)
 
     def is_polling_command(self) -> bool:
-        """Return whether ``self.command`` is an existing polling command, which takes ``args`` first.
+        """Check whether ``self.command`` is an existing polling command, which takes ``args`` first.
 
         Defaults to membership in ``polling_commands``. CSPs that detect polling differently override this method.
+
+        Returns:
+            ``True`` if ``self.command`` is a polling command, otherwise ``False``.
         """
         return self.command in self.polling_commands
 
     def get_mapped_handler(self, commands_mapping: dict) -> Callable:
-        """Return the ``commands_mapping`` handler for ``self.command``.
+        """Find the ``commands_mapping`` handler of ``self.command``.
+
+        Args:
+            commands_mapping: Dict mapping existing command names to their handlers.
+
+        Returns:
+            The handler of ``self.command``.
 
         Raises:
             NotImplementedError: If ``self.command`` is not in ``commands_mapping``.

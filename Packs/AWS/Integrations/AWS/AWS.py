@@ -1,6 +1,6 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
-from AWSApiModule import *  # noqa: E402
+from AWSCOOCApiModule import *  # noqa: E402
 from http import HTTPStatus
 from datetime import date, datetime, timedelta, UTC
 from collections.abc import Callable
@@ -11473,7 +11473,11 @@ COMMANDS_MAPPING: dict[str, Callable] = {
 
 
 def main():  # pragma: no cover
-    AWSIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+    try:
+        AWSIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+    except Exception as e:
+        demisto.error(traceback.format_exc())
+        return_error(f"Failed to execute {demisto.command()} command.\nError:\n{e!s}", error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover

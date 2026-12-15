@@ -1,9 +1,8 @@
 from typing import Any
 from unittest.mock import MagicMock
 
-import AzureApiModule
 import pytest
-from AzureApiModule import (
+from AzureCOOCApiModule import (
     AzureIntegration,
     AzureServices,
     DEFAULT_AZURE_AD_ENDPOINT,
@@ -14,7 +13,9 @@ from AzureApiModule import (
     STORAGE_RESOURCE,
     STORAGE_SCOPE,
     TokenScope,
+    get_permissions_from_required_role_permissions_list,
 )
+from requests.exceptions import ConnectionError
 from COOCApiModule import CloudIntegration, CloudTypes, ErrorType
 from CommonServerPython import CommandResults, DemistoException
 
@@ -250,33 +251,30 @@ def test_is_gov_account_empty_account_id_reads_only_first_account(mocker):
     assert consumed == ["sub-1"]
 
 
-def test_is_gov_account_api_failure_returns_false_and_logs(mocker):
+def test_is_gov_account_api_failure_returns_error(mocker):
     """
     Given: The onboarding API fails while fetching the accounts.
     When: is_gov_account is called.
-    Then: The failure and its traceback are logged and False is returned (the commercial endpoints are used).
+    Then: The error is returned with return_error, so the execution ends instead of using the commercial endpoints.
     """
-    import demistomock as demisto
-
     integration = build_integration(mocker, args={"subscription_id": "sub-1"}, connector_id="connector-1")
-    mocker.patch.object(AzureIntegration, "iter_accounts", side_effect=DemistoException("Failed to fetch accounts"))
-    log_error = mocker.patch.object(demisto, "error")
+    fetch_error = DemistoException("Failed to fetch accounts")
+    mocker.patch.object(AzureIntegration, "iter_accounts", side_effect=fetch_error)
+    return_error = mocker.patch("AzureCOOCApiModule.return_error", side_effect=SystemExit)
 
-    assert integration.is_gov_account() is False
-    assert log_error.call_count == 2
-    error_message, traceback_message = (call.args[0] for call in log_error.call_args_list)
-    assert "Failed to fetch accounts" in error_message
-    assert traceback_message.startswith("Traceback (most recent call last):")
+    with pytest.raises(SystemExit):
+        integration.is_gov_account()
+    return_error.assert_called_once_with(
+        "Failed to fetch the accounts of connector connector-1: Failed to fetch accounts", error=fetch_error
+    )
 
 
-def test_is_gov_account_api_failure_on_later_page_returns_false(mocker):
+def test_is_gov_account_api_failure_on_later_page_returns_error(mocker):
     """
     Given: The onboarding API fails on a later page, before the matching account is found.
     When: is_gov_account is called.
-    Then: False is returned.
+    Then: The error is returned with return_error.
     """
-    import demistomock as demisto
-
     integration = build_integration(mocker, args={"subscription_id": "sub-9"}, connector_id="connector-1")
 
     def accounts():
@@ -284,9 +282,11 @@ def test_is_gov_account_api_failure_on_later_page_returns_false(mocker):
         raise DemistoException("page 2 failed")
 
     mocker.patch.object(AzureIntegration, "iter_accounts", side_effect=accounts)
-    mocker.patch.object(demisto, "error")
+    return_error = mocker.patch("AzureCOOCApiModule.return_error", side_effect=SystemExit)
 
-    assert integration.is_gov_account() is False
+    with pytest.raises(SystemExit):
+        integration.is_gov_account()
+    assert "page 2 failed" in return_error.call_args.args[0]
 
 
 # ---------------------------------------------------------------------------
@@ -302,7 +302,7 @@ def test_switch_to_gov_account_if_needed_platform_gov_account_switches(mocker):
     """
     integration = build_integration(mocker, connector_id="connector-1")
     mocker.patch.object(AzureIntegration, "is_gov_account", return_value=True)
-    switch = mocker.patch("AzureApiModule.switch_to_gov_account")
+    switch = mocker.patch("AzureCOOCApiModule.switch_to_gov_account")
 
     integration.switch_to_gov_account_if_needed()
 
@@ -317,7 +317,7 @@ def test_switch_to_gov_account_if_needed_platform_commercial_account_does_not_sw
     """
     integration = build_integration(mocker, connector_id="connector-1")
     mocker.patch.object(AzureIntegration, "is_gov_account", return_value=False)
-    switch = mocker.patch("AzureApiModule.switch_to_gov_account")
+    switch = mocker.patch("AzureCOOCApiModule.switch_to_gov_account")
 
     integration.switch_to_gov_account_if_needed()
 
@@ -332,7 +332,7 @@ def test_switch_to_gov_account_if_needed_passes_account_id_to_is_gov_account(moc
     """
     integration = build_integration(mocker, connector_id="connector-1")
     is_gov = mocker.patch.object(AzureIntegration, "is_gov_account", return_value=False)
-    mocker.patch("AzureApiModule.switch_to_gov_account")
+    mocker.patch("AzureCOOCApiModule.switch_to_gov_account")
 
     integration.switch_to_gov_account_if_needed(account_id="")
 
@@ -348,7 +348,7 @@ def test_switch_to_gov_account_if_needed_marketplace_gov_endpoint_switches(mocke
     params = dict(MARKETPLACE_PARAMS, azure_ad_endpoint="https://login.microsoftonline.us/")
     integration = build_integration(mocker, params=params)
     is_gov = mocker.patch.object(AzureIntegration, "is_gov_account")
-    switch = mocker.patch("AzureApiModule.switch_to_gov_account")
+    switch = mocker.patch("AzureCOOCApiModule.switch_to_gov_account")
 
     integration.switch_to_gov_account_if_needed()
 
@@ -364,7 +364,7 @@ def test_switch_to_gov_account_if_needed_marketplace_commercial_endpoint_does_no
     """
     params = dict(MARKETPLACE_PARAMS, azure_ad_endpoint=f"{DEFAULT_AZURE_AD_ENDPOINT}/")
     integration = build_integration(mocker, params=params)
-    switch = mocker.patch("AzureApiModule.switch_to_gov_account")
+    switch = mocker.patch("AzureCOOCApiModule.switch_to_gov_account")
 
     integration.switch_to_gov_account_if_needed()
 
@@ -439,6 +439,7 @@ def test_get_client_platform_builds_client_with_bearer_headers(mocker):
     get_credentials.assert_called_once_with(scopes=["STORAGE"])
     validate.assert_not_called()
     assert client_class.call_args.kwargs["headers"] == AzureIntegration._bearer_headers("token")
+    assert client_class.call_args.kwargs["connector_id"] == "connector-1"
     assert client_class.call_args.kwargs["resource"] == STORAGE_RESOURCE
     assert client_class.call_args.kwargs["scope"] == STORAGE_SCOPE
 
@@ -461,6 +462,7 @@ def test_get_client_marketplace_validates_auth_params(mocker):
     get_credentials.assert_not_called()
     kwargs = client_class.call_args.kwargs
     assert kwargs["headers"] == {}
+    assert kwargs["connector_id"] is None
     assert kwargs["enc_key"] == "secret"
     assert kwargs["connection_type"] == "Client Credentials"
     assert kwargs["resource"] == DEFAULT_RESOURCE
@@ -565,9 +567,9 @@ def test_resolve_service_unknown_command_raises():
     """
     Given: A command with an unknown service prefix.
     When: _resolve_service is called.
-    Then: A DemistoException is raised.
+    Then: A NotImplementedError naming the command is raised.
     """
-    with pytest.raises(DemistoException, match="Could not resolve an Azure service"):
+    with pytest.raises(NotImplementedError, match="'azure-unknown-command' is not implemented: no Azure service is mapped"):
         AzureIntegration._resolve_service("azure-unknown-command")
 
 
@@ -739,6 +741,7 @@ def test_health_check_success_returns_none(mocker):
     client = test_connectivity.call_args.args[0]
     assert client.subscription_id == "sub-1"
     assert client.headers["Authorization"] == "Bearer token"
+    assert client.connector_id == "connector-1"
 
 
 # ---------------------------------------------------------------------------
@@ -823,7 +826,7 @@ def test_execute_auth_command_reset_does_not_build_client(mocker):
     Then: reset_auth runs and no client is built.
     """
     integration = build_integration(mocker, command="azure-auth-reset")
-    reset = mocker.patch("AzureApiModule.reset_auth", return_value="reset done")
+    reset = mocker.patch("AzureCOOCApiModule.reset_auth", return_value="reset done")
     get_client = mocker.patch.object(AzureIntegration, "get_client")
 
     assert integration.execute_auth_command() == "reset done"
@@ -840,7 +843,7 @@ def test_execute_auth_command_generate_login_url(mocker):
     integration = build_integration(mocker, command="azure-generate-login-url")
     client = MagicMock()
     mocker.patch.object(AzureIntegration, "get_client", return_value=client)
-    generate = mocker.patch("AzureApiModule.generate_login_url", return_value="login url")
+    generate = mocker.patch("AzureCOOCApiModule.generate_login_url", return_value="login url")
 
     assert integration.execute_auth_command() == "login url"
     generate.assert_called_once_with(client.ms_client, DEFAULT_AZURE_AD_ENDPOINT)
@@ -970,7 +973,7 @@ def test_test_connectivity_connection_error_raises_connectivity_error():
     Then: An exception with a connectivity error message is raised.
     """
     client = build_connectivity_client("Client Credentials")
-    client.http_request.side_effect = AzureApiModule.ConnectionError("unreachable")
+    client.http_request.side_effect = ConnectionError("unreachable")
 
     with pytest.raises(Exception, match="Connectivity Error: Cannot reach Azure endpoint"):
         AzureIntegration._test_connectivity(client)
@@ -1119,7 +1122,7 @@ def test_register_with_permissions_adds_them_to_required_role_permissions(mocker
     Then: Only the new permission is appended to REQUIRED_ROLE_PERMISSIONS, and the fallback search finds it.
     """
     required_role_permissions = ["Microsoft.Network/networkSecurityGroups/read"]
-    mocker.patch("AzureApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    mocker.patch("AzureCOOCApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
     integration_cls = type(build_registration_integration(mocker))
 
     integration_cls.register(
@@ -1129,7 +1132,7 @@ def test_register_with_permissions_adds_them_to_required_role_permissions(mocker
 
     assert required_role_permissions == ["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"]
     error_msg = "does not have authorization to perform action 'Microsoft.Web/sites/read'"
-    assert AzureApiModule.get_permissions_from_required_role_permissions_list(error_msg) == ["Microsoft.Web/sites/read"]
+    assert get_permissions_from_required_role_permissions_list(error_msg) == ["Microsoft.Web/sites/read"]
 
 
 def test_register_with_storage_adds_storage_special_command(mocker):
@@ -1139,7 +1142,7 @@ def test_register_with_storage_adds_storage_special_command(mocker):
     Then: It is added to STORAGE_SPECIAL_COMMANDS and is_storage_command returns True.
     """
     storage_special_commands: list[str] = []
-    mocker.patch("AzureApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
+    mocker.patch("AzureCOOCApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
     integration_cls = type(build_registration_integration(mocker))
 
     assert AzureIntegration.is_storage_command("azure-storage-test-blob-get") is False
@@ -1157,8 +1160,8 @@ def test_register_without_options_leaves_lists_unchanged(mocker):
     """
     required_role_permissions: list[str] = []
     storage_special_commands: list[str] = []
-    mocker.patch("AzureApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
-    mocker.patch("AzureApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
+    mocker.patch("AzureCOOCApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    mocker.patch("AzureCOOCApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
     integration = build_registration_integration(mocker)
     handler = MagicMock()
 

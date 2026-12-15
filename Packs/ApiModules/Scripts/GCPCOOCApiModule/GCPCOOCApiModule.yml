@@ -1,7 +1,7 @@
 commonfields:
-  id: GCPApiModule
+  id: GCPCOOCApiModule
   version: -1
-name: GCPApiModule
+name: GCPCOOCApiModule
 script: ''
 type: python
 subtype: python3
@@ -12,7 +12,7 @@ comment: GCP COOC infrastructure (GCPIntegration, GCPServices, permission handli
 scripttarget: 0
 dependson: {}
 timeout: 0s
-dockerimage: demisto/googleapi-python3:1.0.0.14304551
+dockerimage: demisto/googleapi-python3:1.0.0.14846051
 fromversion: 5.5.0
 tests:
 - No tests (auto formatted)

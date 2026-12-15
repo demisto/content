@@ -4,7 +4,7 @@ from google.oauth2.credentials import Credentials
 import base64
 import io
 import urllib3
-from GCPApiModule import *
+from GCPCOOCApiModule import *
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 from cryptography.hazmat.primitives import hashes, serialization
@@ -8402,7 +8402,11 @@ COMMANDS_MAPPING: dict[str, Callable] = {
 
 
 def main():  # pragma: no cover
-    GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+    try:
+        GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+    except Exception as e:
+        demisto.error(traceback.format_exc())
+        return_error(f"Failed to execute {demisto.command()} command.\nError:\n{e!s}", error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover
