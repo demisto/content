@@ -101,7 +101,6 @@ fromversion: 8.15.0
 tests:
 - No tests
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - xsiam
