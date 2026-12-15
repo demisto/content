@@ -7571,7 +7571,7 @@ script:
       required: true
     description: Deletes a GitHub Actions artifact.
     name: github-delete-actions-artifact
-  dockerimage: demisto/github:1.0.0.TBD
+  dockerimage: demisto/auth-utils:1.0.0.11671917
   isfetch: true
   runonce: false
   script: '-'
