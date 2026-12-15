@@ -6253,7 +6253,8 @@ def test_elasticbeanstalk_describe_environments_filters_and_pagination(mocker):
         NextToken="prev-token",
     )
     environments = result.outputs[
-        "AWS.ElasticBeanstalk.Environments(val.EnvironmentArn && val.EnvironmentArn == obj.EnvironmentArn)"
+        "AWS.ElasticBeanstalk.Environments(val.EnvironmentArn && val.EnvironmentArn == obj.EnvironmentArn"
+        " && val.EnvironmentId == obj.EnvironmentId)"
     ]
     assert environments[0]["EnvironmentId"] == "e-abc123"
     assert environments[0]["DateCreated"] == "2024-01-15T10:30:00"
