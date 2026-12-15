@@ -614,7 +614,7 @@ def search_file_instance_command():
 
 def approve_file_locally_command():
     """
-    Approves a file locally on a computer.
+    Request local approval for a file catalog entry on one computer.
     """
 
     args = demisto.args()
@@ -670,6 +670,16 @@ def search_file_instance(q=None, limit=None, offset=None, sort=None, group=None,
         url_params["q"].append(f"fileName:{file_name}")
 
     return http_request("GET", "/fileInstance", params=url_params)
+
+
+def approve_file_locally(computer_id, file_catalog_id):
+    """PUT request to approve the catalog file on the specified computer."""
+    http_request(
+        "PUT",
+        f"/fileCatalog/{file_catalog_id}",
+        params={"changeLocalStateForComputerId": computer_id, "newApprovalState": 2},
+        parse_json=False,
+    )
 
 
 def search_event_command():
@@ -2227,7 +2237,7 @@ def main():
             elif command == "cbp-fileInstance-search":
                 search_file_instance_command()
             elif command == "cbp-file-local-approve":
-                approve_file_locally_command() 
+                approve_file_locally_command()
             elif command == "cbp-event-search":
                 search_event_command()
             elif command == "cbp-approvalRequest-search":

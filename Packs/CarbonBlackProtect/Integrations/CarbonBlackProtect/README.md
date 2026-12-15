@@ -922,7 +922,7 @@ Retrieve all user account data.
 ### cbp-file-local-approve
 
 ***
-Approve a file locally on a specific computer.
+Submit a local file approval request for a specific computer.
 
 #### Base Command
 
@@ -932,14 +932,13 @@ Approve a file locally on a specific computer.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| computerId | Computer ID to approve file locally on. | Required |
-| fileCatalogId | File Catalog ID of the file to approve locally. | Required |
+| computerId | ID of the computer on which to approve the file locally. | Required |
+| fileCatalogId | ID of the file catalog entry to approve locally. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| CBP.LocalApproval.ID | String | The ID of the approval request. |
-| CBP.LocalApproval.localState | String | The local state of the approved file. |
-| CBP.LocalApproval.pathName | String | The path of the file that was approved. |
-| CBP.LocalApproval.fileName | String | The name of the file that was approved. |
+| CBP.LocalApproval.ComputerID | Number | ID of the computer targeted by the request. |
+| CBP.LocalApproval.FileCatalogID | Number | ID of the file catalog entry targeted by the request. |
+| CBP.LocalApproval.Status | String | Submission status of the local approval request, not the agent's final file state. |
