@@ -1,0 +1,38 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmsourceunchanged",
+    "closeForm": true,
+    "content": true,
+    "description": "True when the record was fetched again although its own data in ASM had not changed since the last fetch: an instance setting, or an update of the pack, changed what the record carries, or ASM changed only the company's name, website or client, an asset's score or health, or the status or discovery source of the asset an issue or a leak sits on. Set only while 'Skip updated incidents (prevent duplicates)' is on and 'Incident delivery' updates incidents. The integration writes it for the pre-processing rule, which then refreshes the closed incident of such a record instead of opening a new one. No layout shows it.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmsourceunchanged",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Source Unchanged",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "threshold": 72,
+    "type": "boolean",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

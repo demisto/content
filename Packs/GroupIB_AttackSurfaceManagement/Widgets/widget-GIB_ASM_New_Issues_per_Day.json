@@ -1,0 +1,30 @@
+{
+    "id": "gib-asm-new-issues-per-day",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM New Issues per Day",
+    "dataType": "incidents",
+    "widgetType": "line",
+    "query": "type:\"GIB ASM Issue\"",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "byFrom": "days",
+            "fromValue": 30
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "type:\"GIB ASM Issue\"",
+        "groupBy": [
+            "occurred(d)",
+            "severity"
+        ],
+        "timeFrame": "days",
+        "valuesFormat": "abbreviated"
+    },
+    "description": "Group-IB ASM issue incidents created in the dashboard date range, open or closed, by the day ASM detected the issue (occurred), one line per severity."
+}
