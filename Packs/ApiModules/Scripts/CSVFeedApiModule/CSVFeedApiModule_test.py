@@ -602,6 +602,7 @@ def test_get_indicators_command(mocker):
         ("5:2,1.5-2.5:Good", [((5.0, 5.0), 2), ((1.5, 2.5), 1)]),
         ("High:Bad,Medium:suspicious", [("high", 3), ("medium", 2)]),
         ("-1-0:Good", [((-1.0, 0.0), 1)]),
+        ("8-10:Malicious,1-3:benign", [((8.0, 10.0), 3), ((1.0, 3.0), 1)]),
     ],
 )
 def test_parse_score_mapping(score_mapping, expected_rules):
@@ -618,7 +619,7 @@ def test_parse_score_mapping(score_mapping, expected_rules):
     assert parse_score_mapping(score_mapping) == expected_rules
 
 
-@pytest.mark.parametrize("score_mapping", ["8-10", ":Bad", "8-10:Malicious", "8-10:4"])
+@pytest.mark.parametrize("score_mapping", ["8-10", ":Bad", "8-10:Evil", "8-10:4"])
 def test_parse_score_mapping_invalid(score_mapping):
     """
     Given:

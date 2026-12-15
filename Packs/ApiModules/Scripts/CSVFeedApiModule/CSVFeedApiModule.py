@@ -20,8 +20,10 @@ THRESHOLD_IN_SECONDS = 43200  # 12 hours in seconds
 VERDICT_TO_SCORE = {
     "unknown": Common.DBotScore.NONE,
     "good": Common.DBotScore.GOOD,
+    "benign": Common.DBotScore.GOOD,
     "suspicious": Common.DBotScore.SUSPICIOUS,
     "bad": Common.DBotScore.BAD,
+    "malicious": Common.DBotScore.BAD,
 }
 NUMBER_PATTERN = r"-?\d+(?:\.\d+)?"
 SCORE_RANGE_REGEX = re.compile(rf"^({NUMBER_PATTERN})\s*-\s*({NUMBER_PATTERN})$")
@@ -31,13 +33,15 @@ ScoreRule = tuple[tuple[float, float] | str, int]
 
 
 def parse_verdict(verdict: str) -> int:
-    """Converts a verdict name (Unknown, Good, Suspicious, Bad) or a DBot score (0-3) to a DBot score."""
+    """Converts a verdict name (Unknown, Good/Benign, Suspicious, Bad/Malicious) or a DBot score (0-3) to a DBot score."""
     normalized_verdict = verdict.strip().lower()
     if normalized_verdict in VERDICT_TO_SCORE:
         return VERDICT_TO_SCORE[normalized_verdict]
     if normalized_verdict in ("0", "1", "2", "3"):
         return int(normalized_verdict)
-    raise ValueError(f'Invalid verdict "{verdict}" in Score Mapping. Use one of: Unknown, Good, Suspicious, Bad (or 0-3).')
+    raise ValueError(
+        f'Invalid verdict "{verdict}" in Score Mapping. Use one of: Unknown, Good (Benign), Suspicious, Bad (Malicious), or 0-3.'
+    )
 
 
 def parse_score_mapping(score_mapping: str | None) -> list[ScoreRule]:
