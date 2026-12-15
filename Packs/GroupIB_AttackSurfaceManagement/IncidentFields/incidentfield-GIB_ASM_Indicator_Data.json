@@ -1,0 +1,38 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmindicatordata",
+    "closeForm": true,
+    "content": true,
+    "description": "The indicators GIBASMCreateIndicators creates for the incident, as JSON: each indicator's value and type, its verdict, tags, description and fields, the first and last seen dates of its record (a look-alike domain takes no last-seen date from the record's last-seen time, which every ASM scan restamps) and its relationships. The integration writes it on every fetched record for the types the instance's 'Create indicators' setting selects, and leaves it empty for a record that yields none. No layout shows it.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmindicatordata",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Indicator Data",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "threshold": 72,
+    "type": "longText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
