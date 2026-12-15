@@ -7537,7 +7537,7 @@ class ElasticBeanstalk:
         next_token = serialized_response.get("NextToken")
 
         outputs = {
-            "AWS.ElasticBeanstalk.Environments(val.EnvironmentId && val.EnvironmentId == obj.EnvironmentId)": environments,
+            "AWS.ElasticBeanstalk.Environments(val.EnvironmentArn && val.EnvironmentArn == obj.EnvironmentArn)": environments,
             "AWS.ElasticBeanstalk(true)": {"EnvironmentsNextToken": next_token},
         }
 
