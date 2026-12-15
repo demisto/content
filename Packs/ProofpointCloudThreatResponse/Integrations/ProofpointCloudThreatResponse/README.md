@@ -36,37 +36,37 @@ Returns a list of Proofpoint Cloud Threat Response incidents matching the suppli
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| start_time | The start of the time range filter. Accepts a free text date (for example, 3 days or 2024-11-26T16:18:07Z). | Optional | 
-| end_time | The end of the time range filter. Accepts a free text date. If you do not provide this argument, the default end time is the current time. | Optional | 
-| incident_id_filters | A comma-separated list of incident `displayId` values (numeric). For example, `781,782`. | Optional | 
-| source_filters | Filter incidents by source. Possible values are: abuse_mailbox, tap, smart_search, message_csv_upload. | Optional | 
-| other_filters | Filter incidents by state or VAP. Selecting both `open_incidents` and `closed_incidents` returns an empty result from the upstream API. Possible values are: open_incidents, closed_incidents, vap. | Optional | 
-| verdict_filters | Filter incidents by verdict. Possible values are: verdict_failed, verdict_low_risk, verdict_manual_review, verdict_threat. | Optional | 
-| disposition | Filter incidents by disposition. Possible values are: bulk, clean, impostor, in_progress, internal, low_risk, malware, manual_review, not_set, phish, scam, simulated_phish, spam, suspicious, tap_false_positive, toad, vendor. | Optional | 
-| confidence_filters | Filter incidents by confidence level. Possible values are: confidence_high, confidence_medium, confidence_low. | Optional | 
-| priority_filters | A comma-separated list of priority levels to filter incidents by. Possible values are: high, medium, low. | Optional | 
-| sort | The sort order for results by creation time. Possible values are: asc, desc. Default is desc. | Optional | 
+| start_time | The start of the time range filter. Accepts a free text date (for example, 3 days or 2024-11-26T16:18:07Z). | Optional |
+| end_time | The end of the time range filter. Accepts a free text date. If you do not provide this argument, the default end time is the current time. | Optional |
+| incident_id_filters | A comma-separated list of incident `displayId` values (numeric). For example, `781,782`. | Optional |
+| source_filters | Filter incidents by source. Possible values are: abuse_mailbox, tap, smart_search, message_csv_upload. | Optional |
+| other_filters | Filter incidents by state or VAP. Selecting both `open_incidents` and `closed_incidents` returns an empty result from the upstream API. Possible values are: open_incidents, closed_incidents, vap. | Optional |
+| verdict_filters | Filter incidents by verdict. Possible values are: verdict_failed, verdict_low_risk, verdict_manual_review, verdict_threat. | Optional |
+| disposition | Filter incidents by disposition. Possible values are: bulk, clean, impostor, in_progress, internal, low_risk, malware, manual_review, not_set, phish, scam, simulated_phish, spam, suspicious, tap_false_positive, toad, vendor. | Optional |
+| confidence_filters | Filter incidents by confidence level. Possible values are: confidence_high, confidence_medium, confidence_low. | Optional |
+| priority_filters | A comma-separated list of priority levels to filter incidents by. Possible values are: high, medium, low. | Optional |
+| sort | The sort order for results by creation time. Possible values are: asc, desc. Default is desc. | Optional |
 | limit | The maximum number of incidents to return. Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Incident.id | String | The internal UUID of the incident. | 
-| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. | 
-| ProofPointCloud.Incident.title | String | The incident title. | 
-| ProofPointCloud.Incident.state | String | The state of the incident \(open/closed\). | 
-| ProofPointCloud.Incident.createdAt | Date | The creation timestamp of the incident. | 
-| ProofPointCloud.Incident.updatedAt | Date | The last update timestamp of the incident. | 
-| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. | 
-| ProofPointCloud.Incident.assignedTeamName | String | The name of the team the incident is assigned to. | 
-| ProofPointCloud.Incident.sourceTypes | Array | The list of source types that produced the incident. | 
-| ProofPointCloud.Incident.dispositions | Array | The list of dispositions assigned to the incident. | 
-| ProofPointCloud.Incident.clearConfidences | Array | The list of confidence values for the incident. | 
-| ProofPointCloud.Incident.priority | String | The priority of the incident. | 
-| ProofPointCloud.Incident.closedAt | Date | The timestamp when the incident was closed, if applicable. | 
-| ProofPointCloud.Incident.assignedUserName | String | The username of the individual the incident is assigned to. | 
-| ProofPointCloud.Incident.clearVerdicts | Array | The list of clear verdicts for the incident. | 
+| ProofPointCloud.Incident.id | String | The internal UUID of the incident. |
+| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. |
+| ProofPointCloud.Incident.title | String | The incident title. |
+| ProofPointCloud.Incident.state | String | The state of the incident \(open/closed\). |
+| ProofPointCloud.Incident.createdAt | Date | The creation timestamp of the incident. |
+| ProofPointCloud.Incident.updatedAt | Date | The last update timestamp of the incident. |
+| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. |
+| ProofPointCloud.Incident.assignedTeamName | String | The name of the team the incident is assigned to. |
+| ProofPointCloud.Incident.sourceTypes | Array | The list of source types that produced the incident. |
+| ProofPointCloud.Incident.dispositions | Array | The list of dispositions assigned to the incident. |
+| ProofPointCloud.Incident.clearConfidences | Array | The list of confidence values for the incident. |
+| ProofPointCloud.Incident.priority | String | The priority of the incident. |
+| ProofPointCloud.Incident.closedAt | Date | The timestamp when the incident was closed, if applicable. |
+| ProofPointCloud.Incident.assignedUserName | String | The username of the individual the incident is assigned to. |
+| ProofPointCloud.Incident.clearVerdicts | Array | The list of clear verdicts for the incident. |
 | ProofPointCloud.Incident.sourcesData | Array | The raw sources data array for the incident. |
 
 #### Command example
@@ -142,20 +142,20 @@ Returns full details for a specific Proofpoint Cloud Threat Response incident.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Incident.id | String | The internal UUID of the incident. | 
-| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. | 
-| ProofPointCloud.Incident.title | String | The incident title. | 
-| ProofPointCloud.Incident.state | String | The state of the incident. | 
-| ProofPointCloud.Incident.createdAt | Date | The creation timestamp of the incident. | 
-| ProofPointCloud.Incident.updatedAt | Date | The last update timestamp of the incident. | 
-| ProofPointCloud.Incident.priority | String | The priority of the incident. | 
-| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. | 
-| ProofPointCloud.Incident.assignedTeamName | String | The name of the team the incident is assigned to. | 
-| ProofPointCloud.Incident.assignedApplicationUserName | String | The user the incident is assigned to. | 
-| ProofPointCloud.Incident.closedAt | Date | The timestamp when the incident was closed, if applicable. | 
-| ProofPointCloud.Incident.openedAt | Date | The timestamp when the incident was opened. | 
-| ProofPointCloud.Incident.messageSourceData | Unknown | Breakdown of message sources \(TAP, abuse mailbox, smart search, etc.\) for the incident. | 
-| ProofPointCloud.Incident.comments | Array | The comments associated with the incident. | 
+| ProofPointCloud.Incident.id | String | The internal UUID of the incident. |
+| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. |
+| ProofPointCloud.Incident.title | String | The incident title. |
+| ProofPointCloud.Incident.state | String | The state of the incident. |
+| ProofPointCloud.Incident.createdAt | Date | The creation timestamp of the incident. |
+| ProofPointCloud.Incident.updatedAt | Date | The last update timestamp of the incident. |
+| ProofPointCloud.Incident.priority | String | The priority of the incident. |
+| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. |
+| ProofPointCloud.Incident.assignedTeamName | String | The name of the team the incident is assigned to. |
+| ProofPointCloud.Incident.assignedApplicationUserName | String | The user the incident is assigned to. |
+| ProofPointCloud.Incident.closedAt | Date | The timestamp when the incident was closed, if applicable. |
+| ProofPointCloud.Incident.openedAt | Date | The timestamp when the incident was opened. |
+| ProofPointCloud.Incident.messageSourceData | Unknown | Breakdown of message sources \(TAP, abuse mailbox, smart search, etc.\) for the incident. |
+| ProofPointCloud.Incident.comments | Array | The comments associated with the incident. |
 | ProofPointCloud.Incident.activities | Array | The activities associated with the incident. |
 
 #### Command Example
@@ -245,32 +245,32 @@ Returns the details of a Proofpoint Cloud Threat Response incident together with
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| incident_id | The incident UUID (for example, 00000000-0000-0000-0000-000000000000). | Required | 
-| sort | The sort order for the messages by creation time. Possible values are: asc, desc. Default is desc. | Optional | 
+| incident_id | The incident UUID (for example, 00000000-0000-0000-0000-000000000000). | Required |
+| sort | The sort order for the messages by creation time. Possible values are: asc, desc. Default is desc. | Optional |
 | limit | The maximum number of messages to return (1-200). Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Incident.id | String | The internal UUID of the incident. | 
-| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. | 
-| ProofPointCloud.Incident.title | String | The incident title. | 
-| ProofPointCloud.Incident.state | String | The state of the incident. | 
-| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. | 
-| ProofPointCloud.Incident.total | Number | The total number of messages matching the request. | 
-| ProofPointCloud.Incident.comments | Array | The comments associated with the incident. | 
-| ProofPointCloud.Incident.activities | Array | The activities associated with the incident. | 
-| ProofPointCloud.Incident.messages.id | String | The message UUID. You can use it with the proofpoint-ctr-message-download command. | 
-| ProofPointCloud.Incident.messages.messageId | String | The RFC message ID. | 
-| ProofPointCloud.Incident.messages.emailSubject | String | The message subject. | 
-| ProofPointCloud.Incident.messages.senderAddress | String | The message sender address. | 
-| ProofPointCloud.Incident.messages.senderIp | String | The message sender IP address. | 
-| ProofPointCloud.Incident.messages.recipientAddress | String | The message recipient address. | 
-| ProofPointCloud.Incident.messages.receivedAt | Date | The timestamp when the message was received. | 
-| ProofPointCloud.Incident.messages.disposition | String | The message disposition. | 
-| ProofPointCloud.Incident.messages.remediationStatus | String | The message remediation status. | 
-| ProofPointCloud.Incident.messages.tapThreatTypes | Array | The TAP threat types of the message. | 
+| ProofPointCloud.Incident.id | String | The internal UUID of the incident. |
+| ProofPointCloud.Incident.displayId | Number | The numeric display ID of the incident. |
+| ProofPointCloud.Incident.title | String | The incident title. |
+| ProofPointCloud.Incident.state | String | The state of the incident. |
+| ProofPointCloud.Incident.messageCount | Number | The number of messages associated with the incident. |
+| ProofPointCloud.Incident.total | Number | The total number of messages matching the request. |
+| ProofPointCloud.Incident.comments | Array | The comments associated with the incident. |
+| ProofPointCloud.Incident.activities | Array | The activities associated with the incident. |
+| ProofPointCloud.Incident.messages.id | String | The message UUID. You can use it with the proofpoint-ctr-message-download command. |
+| ProofPointCloud.Incident.messages.messageId | String | The RFC message ID. |
+| ProofPointCloud.Incident.messages.emailSubject | String | The message subject. |
+| ProofPointCloud.Incident.messages.senderAddress | String | The message sender address. |
+| ProofPointCloud.Incident.messages.senderIp | String | The message sender IP address. |
+| ProofPointCloud.Incident.messages.recipientAddress | String | The message recipient address. |
+| ProofPointCloud.Incident.messages.receivedAt | Date | The timestamp when the message was received. |
+| ProofPointCloud.Incident.messages.disposition | String | The message disposition. |
+| ProofPointCloud.Incident.messages.remediationStatus | String | The message remediation status. |
+| ProofPointCloud.Incident.messages.tapThreatTypes | Array | The TAP threat types of the message. |
 | ProofPointCloud.Incident.messages.association | String | How the message is associated with the incident \(for example, sender_and_subject\). |
 
 #### Command example
@@ -312,9 +312,9 @@ Removes an entry from the organizational Safe List.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| attribute | The attribute of the entry to remove. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required | 
-| operator | The operator of the entry to remove. Possible values are: equal, contain, is_in_list. | Required | 
+| cluster_id | The PPS Cluster ID. | Required |
+| attribute | The attribute of the entry to remove. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required |
+| operator | The operator of the entry to remove. Possible values are: equal, contain, is_in_list. | Required |
 | value | The value for the entry. | Required |
 
 #### Context Output
@@ -334,10 +334,10 @@ Adds an entry to the organizational Block List.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| attribute | The attribute to filter on. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required | 
-| operator | The operator to use. Possible values are: equal, not_equal, contain, not_contain, is_in_list. | Required | 
-| value | The value for the entry. | Required | 
+| cluster_id | The PPS Cluster ID. | Required |
+| attribute | The attribute to filter on. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required |
+| operator | The operator to use. Possible values are: equal, not_equal, contain, not_contain, is_in_list. | Required |
+| value | The value for the entry. | Required |
 | comment | The optional comment for the entry. | Optional |
 
 #### Context Output
@@ -357,34 +357,34 @@ Retrieves a single Proofpoint Cloud Threat Response message by its UUID, or a fi
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| message_id | The UUID of a single message to retrieve. | Optional | 
-| rfc_message_id | A comma-separated list of RFC Message IDs to search for. | Optional | 
-| recipient_address | A comma-separated list of recipient email addresses to filter by. | Optional | 
-| sender_address | A comma-separated list of sender email addresses to filter by. | Optional | 
-| subject | The substring to search for in the message subject. | Optional | 
-| start_time | The start of the time range filter. Accepts a free text date (for example, 2 hours or 2024-11-26T16:18:07Z). | Optional | 
-| end_time | The end of the time range filter. Accepts a free text date. If you do not provide this argument, the default end time is the current time. | Optional | 
-| source_filters | A comma-separated list of sources to filter by. Possible values are: abuse_mailbox, tap, smart_search, message_csv_upload, mail_bomb. | Optional | 
-| status_filters | A comma-separated list of message statuses to filter by. Possible values are: message_delivered, message_unread, message_read, permitted_click. | Optional | 
-| quarantine_filters | A comma-separated list of remediation statuses to filter by. Possible values are: quarantine_mailbox_not_found, quarantine_message_not_found, quarantine_success, dl_resolved, quarantine_not_attempted, quarantine_pending, quarantine_skipped_skip_list, quarantine_skipped_abuse_mailbox, quarantine_skipped_no_server_for_mailbox, quarantine_skipped_cancelled, quarantine_failed_insufficient_permissions, quarantine_failed_invalid_authentication, quarantine_failed_invalid_license_for_mailbox, quarantine_failed_invalid_quarantine_folder, quarantine_failed_invalid_quarantine_mailbox, quarantine_failed_missing_message_id, quarantine_failed_no_connectivity, quarantine_failed_no_server_found_for_mailbox, quarantine_failed_throttled, quarantine_failed_other, restore_not_in_quarantine_mailbox, restore_pending, restore_success, restore_skipped_server_disabled, restore_skipped_server_unavailable, restore_failed_insufficient_permissions, restore_failed_invalid_authentication, restore_failed_invalid_license_for_mailbox, restore_failed_invalid_quarantine_folder, restore_failed_invalid_quarantine_mailbox, restore_failed_no_connectivity, restore_failed_no_server_found_for_mailbox, restore_failed_throttled, restore_failed_other, moved, move_in_progress, move_skipped, move_failed. | Optional | 
-| disposition_filters | A comma-separated list of dispositions to filter by. Possible values are: bulk, clean, impostor, in_progress, internal, low_risk, malware, manual_review, not_set, phish, scam, simulated_phish, spam, suspicious, tap_false_positive, toad, vendor. | Optional | 
-| confidence_filters | A comma-separated list of CLEAR confidence levels to filter by. Possible values are: confidence_high, confidence_medium, confidence_low. | Optional | 
-| verdict_filters | A comma-separated list of CLEAR verdicts to filter by. Possible values are: verdict_failed, verdict_low_risk, verdict_manual_review, verdict_threat. | Optional | 
-| tap_threat_id | A comma-separated list of TAP Threat IDs to filter by. | Optional | 
-| tap_threat_type_filters | A comma-separated list of TAP threat types to filter by. Possible values are: tap_threat_type_delivered_attachment_threat, tap_threat_type_delivered_message_threat, tap_threat_type_delivered_url_threat, tap_threat_type_unprotected_url_threat. | Optional | 
-| sort | The sort order for results by received time. Possible values are: asc, desc. Default is desc. | Optional | 
+| message_id | The UUID of a single message to retrieve. | Optional |
+| rfc_message_id | A comma-separated list of RFC Message IDs to search for. | Optional |
+| recipient_address | A comma-separated list of recipient email addresses to filter by. | Optional |
+| sender_address | A comma-separated list of sender email addresses to filter by. | Optional |
+| subject | The substring to search for in the message subject. | Optional |
+| start_time | The start of the time range filter. Accepts a free text date (for example, 2 hours or 2024-11-26T16:18:07Z). | Optional |
+| end_time | The end of the time range filter. Accepts a free text date. If you do not provide this argument, the default end time is the current time. | Optional |
+| source_filters | A comma-separated list of sources to filter by. Possible values are: abuse_mailbox, tap, smart_search, message_csv_upload, mail_bomb. | Optional |
+| status_filters | A comma-separated list of message statuses to filter by. Possible values are: message_delivered, message_unread, message_read, permitted_click. | Optional |
+| quarantine_filters | A comma-separated list of remediation statuses to filter by. Possible values are: quarantine_mailbox_not_found, quarantine_message_not_found, quarantine_success, dl_resolved, quarantine_not_attempted, quarantine_pending, quarantine_skipped_skip_list, quarantine_skipped_abuse_mailbox, quarantine_skipped_no_server_for_mailbox, quarantine_skipped_cancelled, quarantine_failed_insufficient_permissions, quarantine_failed_invalid_authentication, quarantine_failed_invalid_license_for_mailbox, quarantine_failed_invalid_quarantine_folder, quarantine_failed_invalid_quarantine_mailbox, quarantine_failed_missing_message_id, quarantine_failed_no_connectivity, quarantine_failed_no_server_found_for_mailbox, quarantine_failed_throttled, quarantine_failed_other, restore_not_in_quarantine_mailbox, restore_pending, restore_success, restore_skipped_server_disabled, restore_skipped_server_unavailable, restore_failed_insufficient_permissions, restore_failed_invalid_authentication, restore_failed_invalid_license_for_mailbox, restore_failed_invalid_quarantine_folder, restore_failed_invalid_quarantine_mailbox, restore_failed_no_connectivity, restore_failed_no_server_found_for_mailbox, restore_failed_throttled, restore_failed_other, moved, move_in_progress, move_skipped, move_failed. | Optional |
+| disposition_filters | A comma-separated list of dispositions to filter by. Possible values are: bulk, clean, impostor, in_progress, internal, low_risk, malware, manual_review, not_set, phish, scam, simulated_phish, spam, suspicious, tap_false_positive, toad, vendor. | Optional |
+| confidence_filters | A comma-separated list of CLEAR confidence levels to filter by. Possible values are: confidence_high, confidence_medium, confidence_low. | Optional |
+| verdict_filters | A comma-separated list of CLEAR verdicts to filter by. Possible values are: verdict_failed, verdict_low_risk, verdict_manual_review, verdict_threat. | Optional |
+| tap_threat_id | A comma-separated list of TAP Threat IDs to filter by. | Optional |
+| tap_threat_type_filters | A comma-separated list of TAP threat types to filter by. Possible values are: tap_threat_type_delivered_attachment_threat, tap_threat_type_delivered_message_threat, tap_threat_type_delivered_url_threat, tap_threat_type_unprotected_url_threat. | Optional |
+| sort | The sort order for results by received time. Possible values are: asc, desc. Default is desc. | Optional |
 | limit | The maximum number of messages to return (1-100). Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Message.id | String | The message UUID. | 
-| ProofPointCloud.Message.email_subject | String | The message subject. | 
-| ProofPointCloud.Message.sender_address | String | The message sender address. | 
-| ProofPointCloud.Message.recipient_address | String | The message recipient address. | 
-| ProofPointCloud.Message.received_at | Date | The timestamp when the message was received, in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). | 
-| ProofPointCloud.Message.disposition | String | The message disposition. | 
+| ProofPointCloud.Message.id | String | The message UUID. |
+| ProofPointCloud.Message.email_subject | String | The message subject. |
+| ProofPointCloud.Message.sender_address | String | The message sender address. |
+| ProofPointCloud.Message.recipient_address | String | The message recipient address. |
+| ProofPointCloud.Message.received_at | Date | The timestamp when the message was received, in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). |
+| ProofPointCloud.Message.disposition | String | The message disposition. |
 | ProofPointCloud.Message.remediation_status | String | The message remediation status. |
 
 #### Command example
@@ -498,20 +498,20 @@ Associates an email message with an existing Proofpoint Cloud Threat Response in
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| incident_id | The ID of the incident to associate the message with. | Required | 
-| rfc_message_id | The RFC822 Message-ID of the email. The value must include angle brackets. | Required | 
-| recipient_addresses | A comma-separated list of recipient email addresses. | Required | 
-| sender | The sender email address. | Optional | 
-| subject | The email subject. | Optional | 
+| incident_id | The ID of the incident to associate the message with. | Required |
+| rfc_message_id | The RFC822 Message-ID of the email. The value must include angle brackets. | Required |
+| recipient_addresses | A comma-separated list of recipient email addresses. | Required |
+| sender | The sender email address. | Optional |
+| subject | The email subject. | Optional |
 | disposition | The disposition of the message. Possible values are: bulk, clean, impostor, in_progress, internal, low_risk, malware, manual_review, not_set, phish, scam, simulated_phish, spam, suspicious, tap_false_positive, toad, vendor. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Incident.Message.rfcMessageId | String | The RFC Message ID of the uploaded message. | 
-| ProofPointCloud.Incident.Message.incident_id | String | The incident ID the message was associated with. | 
-| ProofPointCloud.Incident.Message.incidentDisplayId | Number | The incident display ID. | 
+| ProofPointCloud.Incident.Message.rfcMessageId | String | The RFC Message ID of the uploaded message. |
+| ProofPointCloud.Incident.Message.incident_id | String | The incident ID the message was associated with. |
+| ProofPointCloud.Incident.Message.incidentDisplayId | Number | The incident display ID. |
 | ProofPointCloud.Incident.Message.uploadedRecipientsCount | Number | The number of recipients uploaded. |
 
 ### proofpoint-ctr-blocklist-remove-entry
@@ -527,9 +527,9 @@ Removes an entry from the organizational Block List.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| attribute | The attribute of the entry to remove. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required | 
-| operator | The operator of the entry to remove. Possible values are: equal, not_equal, contain, not_contain, is_in_list. | Required | 
+| cluster_id | The PPS Cluster ID. | Required |
+| attribute | The attribute of the entry to remove. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required |
+| operator | The operator of the entry to remove. Possible values are: equal, not_equal, contain, not_contain, is_in_list. | Required |
 | value | The value for the entry. | Required |
 
 #### Context Output
@@ -549,19 +549,19 @@ Returns a list of Proofpoint Cloud Threat Response manual workflows.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| enabled | Whether to return only enabled manual workflows. Possible values are: true, false. | Optional | 
-| type | The type of workflows to filter by. Possible values are: incident, message. | Optional | 
-| limit | The maximum number of workflows to return. Default is 50. | Optional | 
+| enabled | Whether to return only enabled manual workflows. Possible values are: true, false. | Optional |
+| type | The type of workflows to filter by. Possible values are: incident, message. | Optional |
+| limit | The maximum number of workflows to return. Default is 50. | Optional |
 | all_results | Whether to ignore the limit and return all workflows. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Workflow.id | String | The workflow ID. | 
-| ProofPointCloud.Workflow.name | String | The workflow name. | 
-| ProofPointCloud.Workflow.enabled | Boolean | Whether the workflow is enabled. | 
-| ProofPointCloud.Workflow.type | String | The workflow type. | 
+| ProofPointCloud.Workflow.id | String | The workflow ID. |
+| ProofPointCloud.Workflow.name | String | The workflow name. |
+| ProofPointCloud.Workflow.enabled | Boolean | Whether the workflow is enabled. |
+| ProofPointCloud.Workflow.type | String | The workflow type. |
 | ProofPointCloud.Workflow.createdAt | Date | The workflow creation timestamp in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). |
 
 #### Command example
@@ -611,10 +611,10 @@ Adds an entry to the organizational Safe List.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| attribute | The attribute to filter on. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required | 
-| operator | The operator to use. Possible values are: equal, contain, is_in_list. | Required | 
-| value | The value for the entry. | Required | 
+| cluster_id | The PPS Cluster ID. | Required |
+| attribute | The attribute to filter on. Possible values are: from, hfrom, ip, host, helo, rcpt. | Required |
+| operator | The operator to use. Possible values are: equal, contain, is_in_list. | Required |
+| value | The value for the entry. | Required |
 | comment | The optional comment for the entry. | Optional |
 
 #### Context Output
@@ -634,17 +634,17 @@ Retrieves the organizational Safe List entries.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| limit | The maximum number of entries to return. Default is 50. | Optional | 
+| cluster_id | The PPS Cluster ID. | Required |
+| limit | The maximum number of entries to return. Default is 50. | Optional |
 | all_results | Whether to ignore the limit and return all Safe List entries. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.SafeList.attribute | String | The entry attribute. | 
-| ProofPointCloud.SafeList.operator | String | The entry operator. | 
-| ProofPointCloud.SafeList.value | String | The entry value. | 
+| ProofPointCloud.SafeList.attribute | String | The entry attribute. |
+| ProofPointCloud.SafeList.operator | String | The entry operator. |
+| ProofPointCloud.SafeList.value | String | The entry value. |
 | ProofPointCloud.SafeList.comment | String | The entry comment. |
 
 ### proofpoint-ctr-blocklist-list
@@ -660,17 +660,17 @@ Retrieves the organizational Block List entries.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cluster_id | The PPS Cluster ID. | Required | 
-| limit | The maximum number of entries to return. Default is 50. | Optional | 
+| cluster_id | The PPS Cluster ID. | Required |
+| limit | The maximum number of entries to return. Default is 50. | Optional |
 | all_results | Whether to ignore the limit and return all Block List entries. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.BlockList.attribute | String | The entry attribute. | 
-| ProofPointCloud.BlockList.operator | String | The entry operator. | 
-| ProofPointCloud.BlockList.value | String | The entry value. | 
+| ProofPointCloud.BlockList.attribute | String | The entry attribute. |
+| ProofPointCloud.BlockList.operator | String | The entry operator. |
+| ProofPointCloud.BlockList.value | String | The entry value. |
 | ProofPointCloud.BlockList.comment | String | The entry comment. |
 
 ### proofpoint-ctr-run-workflow
@@ -686,20 +686,20 @@ Runs a Proofpoint Cloud Threat Response manual workflow on the specified inciden
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| workflow_id | The ID of the workflow to run. | Required | 
-| target_ids | A comma-separated list of incident or message IDs to run the workflow on. | Required | 
-| polling | Whether to use Cortex XSOAR built-in polling to retrieve the result when it is ready. Possible values are: true, false. Default is true. | Optional | 
-| interval_in_seconds | The interval in seconds between each poll. Default is 30. | Optional | 
+| workflow_id | The ID of the workflow to run. | Required |
+| target_ids | A comma-separated list of incident or message IDs to run the workflow on. | Required |
+| polling | Whether to use Cortex XSOAR built-in polling to retrieve the result when it is ready. Possible values are: true, false. Default is true. | Optional |
+| interval_in_seconds | The interval in seconds between each poll. Default is 30. | Optional |
 | timeout_in_seconds | The time, in seconds, after which polling stops. Default is 600. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| ProofPointCloud.Workflow.id | String | The workflow run ID. | 
-| ProofPointCloud.Workflow.state | String | The state of the workflow run \(IN_PROGRESS, SUCCESS, FAILED, CANCELLED\). | 
-| ProofPointCloud.Workflow.workflowId | String | The workflow definition ID. | 
-| ProofPointCloud.Workflow.createdAt | Date | The run creation timestamp in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). | 
+| ProofPointCloud.Workflow.id | String | The workflow run ID. |
+| ProofPointCloud.Workflow.state | String | The state of the workflow run \(IN_PROGRESS, SUCCESS, FAILED, CANCELLED\). |
+| ProofPointCloud.Workflow.workflowId | String | The workflow definition ID. |
+| ProofPointCloud.Workflow.createdAt | Date | The run creation timestamp in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). |
 | ProofPointCloud.Workflow.updatedAt | Date | The run last-update timestamp in ISO 8601 format \(for example, 2024-01-15T12:34:56Z\). |
 
 ### proofpoint-ctr-message-download
@@ -721,11 +721,11 @@ Downloads a Proofpoint Cloud Threat Response message as an EML file into the War
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| File.Name | String | The name of the downloaded EML file. | 
-| File.EntryID | String | The War Room entry ID of the downloaded file. | 
-| File.Size | Number | The size of the downloaded file. | 
-| File.SHA256 | String | The SHA256 hash of the downloaded file. | 
-| File.SHA1 | String | The SHA1 hash of the downloaded file. | 
+| File.Name | String | The name of the downloaded EML file. |
+| File.EntryID | String | The War Room entry ID of the downloaded file. |
+| File.Size | Number | The size of the downloaded file. |
+| File.SHA256 | String | The SHA256 hash of the downloaded file. |
+| File.SHA1 | String | The SHA1 hash of the downloaded file. |
 | File.MD5 | String | The MD5 hash of the downloaded file. |
 
 #### Command example
