@@ -61,7 +61,7 @@ tasks:
     scriptarguments:
       application:
         complex:
-          root: 'inputs.Application'
+          root: inputs.Application
       destination:
         complex:
           root: inputs.Destination
@@ -973,7 +973,7 @@ inputs:
   required: false
   description: Action for the rule (allow, deny, drop)
   playbookInputQuery:
-- key: 'Application '
+- key: Application
   value: {}
   required: false
   description: A comma-separated list of application object names for the rule to

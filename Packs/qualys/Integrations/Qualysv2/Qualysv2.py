@@ -2698,12 +2698,15 @@ def build_one_value_parsed_output(**kwargs) -> tuple[dict[str, Any], str]:
     Returns:
         Tuple containing a dictionary with a single key and a markdown table string
     Raises:
+        DemistoException: if the response has no collection (e.g. Qualys refused the request with only a TEXT message)
         KeyError: will be raised by parse_two_keys_dict if response has unexpected keys
         TypeError: will be raised by  parse_two_keys_dict response is not a dictionary
     """
     command_parse_and_output_data = kwargs["command_parse_and_output_data"]
     collection_name = command_parse_and_output_data.get("collection_name")
     response = kwargs["handled_result"]
+    if collection_name not in response:
+        raise DemistoException(f"Qualys did not return {collection_name}. Qualys response: {response.get('TEXT')}")
     output = parse_two_keys_dict(generate_list_dicts(response[collection_name]))
     output["DATETIME"] = response.get("DATETIME")
     output["TEXT"] = response.get("TEXT")

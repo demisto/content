@@ -18,6 +18,7 @@ CMD_URL = "security/alerts_v2"
 PAGE_SIZE_LIMIT = 2000
 THREAT_ASSESSMENT_URL_PREFIX = "informationProtection/threatAssessmentRequests"
 MAX_ITEMS_PER_RESPONSE = 50
+MAX_FETCH_PAGES = 5  # Max pages per incidents fetch cycle, used only when all returned incidents were already fetched.
 FETCH_INCIDENTS_TIMEOUT = 60
 TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 # Graph severity -> XSOAR severity.
@@ -910,6 +911,7 @@ class MsGraphClient:
         url_suffix: str,
         timeout: int,
         headers: dict | None = None,
+        full_url: str | None = None,
     ) -> dict:
         """
         Perform a GET request to retrieve incidents.
@@ -918,6 +920,7 @@ class MsGraphClient:
             url_suffix (str): The URL suffix for the request, including any filters or additional parameters.
             timeout (int): The timeout for the request in seconds.
             headers (dict | None): Optional request headers to send with the request.
+            full_url (str | None): Optional full URL to request instead of the URL suffix (e.g. an @odata.nextLink).
 
         Returns:
             dict: The request results as a dictionary, containing:
@@ -925,7 +928,9 @@ class MsGraphClient:
                 - 'value': The updated incident(s).
         """
 
-        incident = self.ms_client.http_request(method="GET", url_suffix=url_suffix, timeout=timeout, headers=headers)
+        incident = self.ms_client.http_request(
+            method="GET", url_suffix=url_suffix, full_url=full_url, timeout=timeout, headers=headers
+        )
         return incident
 
     def update_incident_request(
@@ -1596,6 +1601,33 @@ def get_mirroring_fields(params: dict, mirror_type: str) -> dict:
     }
 
 
+def get_incidents_for_fetch(client: MsGraphClient, url_suffix: str, headers: dict, last_fetched_ids: set, paginate: bool) -> list:
+    """
+    Gets the incidents for a fetch cycle. When `paginate` is True ($top was capped at MAX_ITEMS_PER_RESPONSE),
+    follows @odata.nextLink while all the incidents returned so far were already fetched, up to MAX_FETCH_PAGES pages.
+    Args:
+        client (MsGraphClient): MsGraphClient client object.
+        url_suffix (str): the incidents request URL suffix.
+        headers (dict): the request headers.
+        last_fetched_ids (set): the IDs already fetched at the last run time.
+        paginate (bool): whether to follow @odata.nextLink.
+    Returns:
+        list: the incidents returned from all the requested pages.
+    """
+    response = client.get_incidents_request(url_suffix, FETCH_INCIDENTS_TIMEOUT, headers=headers)
+    incidents: list = response.get("value", [])
+    pages = 1
+    while paginate and (next_link := response.get("@odata.nextLink")) and pages < MAX_FETCH_PAGES:
+        if any(incident.get("id") not in last_fetched_ids for incident in incidents):
+            break
+        demisto.debug(f"[Fetch] All {len(incidents)} incidents were already fetched. Following @odata.nextLink.")
+        response = client.get_incidents_request("", FETCH_INCIDENTS_TIMEOUT, headers=headers, full_url=next_link)
+        incidents.extend(response.get("value", []))
+        pages += 1
+    demisto.debug(f"[Fetch] Retrieved {len(incidents)} incidents in {pages} page(s).")
+    return incidents
+
+
 def fetch_incidents(
     client: MsGraphClient, fetch_time: str, fetch_limit: int, extra_filter: str, last_run: dict, params: dict
 ) -> tuple[list, dict]:
@@ -1622,9 +1654,12 @@ def fetch_incidents(
     time_to = datetime.now().strftime(TIMESTAMP_FORMAT)
 
     # Fetch incidents within the time window (plus the optional user filter), and include their alerts.
-    # $top is increased by the number of already fetched IDs to prevent pagination deadlocks.
-    last_fetched_ids_count = len(last_run.get("last_fetched_ids", [])) if last_run else 0
-    request_limit = min(fetch_limit + last_fetched_ids_count, PAGE_SIZE_LIMIT)
+    # $top is increased by the number of already fetched IDs to prevent pagination deadlocks, capped at the
+    # security/incidents limit. When capped, @odata.nextLink is followed if all returned incidents were already fetched.
+    last_fetched_ids = set(last_run.get("last_fetched_ids", [])) if last_run else set()
+    needed_limit = fetch_limit + len(last_fetched_ids)
+    paginate = needed_limit > MAX_ITEMS_PER_RESPONSE
+    request_limit = min(needed_limit, MAX_ITEMS_PER_RESPONSE)
     filter_expression = f"createdDateTime ge {time_from} and createdDateTime le {time_to}"
     if extra_filter:
         # Wrap in parentheses so an `or` clause can't escape the createdDateTime time window (OData `and` binds before `or`).
@@ -1637,11 +1672,11 @@ def fetch_incidents(
 
     demisto.debug(
         f"[Fetch] Fetching MS Graph Security incidents. From: {time_from}. To: {time_to}. "
-        f"Limit: {fetch_limit}. Request limit: {request_limit}."
+        f"Limit: {fetch_limit}. Request limit: {request_limit}. Paginate: {paginate}."
     )
     demisto.debug(f"[Fetch] Current last_run state: {last_run}")
 
-    incidents = client.get_incidents_request(url_suffix, FETCH_INCIDENTS_TIMEOUT, headers=headers).get("value", [])
+    incidents = get_incidents_for_fetch(client, url_suffix, headers, last_fetched_ids, paginate)
     demisto.debug(f"[Fetch] API returned {len(incidents)} incidents.")
 
     if incidents:
@@ -1653,7 +1688,6 @@ def fetch_incidents(
 
         has_last_ids = "last_fetched_ids" in last_run
         last_incident_dt = to_utc_datetime(last_run.get("time"))
-        last_fetched_ids = set(last_run.get("last_fetched_ids", []))
 
         demisto.debug(f"[Fetch] Incidents times from API: {[i.get('createdDateTime') for i in incidents]}")
         demisto.debug(

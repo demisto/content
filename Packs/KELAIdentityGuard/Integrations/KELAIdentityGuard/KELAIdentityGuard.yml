@@ -475,7 +475,7 @@ script:
     - contextPath: KELA.IdentityGuard.CookieIncident.botOS
       description: The OS of the infected machine.
       type: String
-  dockerimage: demisto/py3-tools:1.0.0.13712671
+  dockerimage: demisto/py3-tools:1.0.0.14648826
   isfetch: true
   runonce: false
   script: '-'
