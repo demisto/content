@@ -503,7 +503,7 @@ def test_build_messages_body_uses_documented_filter_keys():
     """
     body = build_messages_body(
         {
-            "rfc_message_id": "<a@b.com>,<c@d.com>",
+            "rfc_message_id": "<msg1@example.com>,<msg2@example.com>",
             "recipient_address": "rcpt@example.com",
             "sender_address": "alert@recordedfuture.com",
             "subject": "Hello, world",
@@ -512,7 +512,7 @@ def test_build_messages_body_uses_documented_filter_keys():
         }
     )
     assert body["filters"] == {
-        "message_id_filters": ["<a@b.com>", "<c@d.com>"],
+        "message_id_filters": ["<msg1@example.com>", "<msg2@example.com>"],
         "recipient_address_filters": ["rcpt@example.com"],
         "sender_address_filters": ["alert@recordedfuture.com"],
         "subject_filters": ["Hello, world"],
