@@ -1,0 +1,38 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmevidence",
+    "closeForm": true,
+    "content": true,
+    "description": "Raw evidence: the whole Group-IB record as JSON, with the credential rows the 'Maximum credential rows per record' setting copies, as the 'Leaked credential rows' setting discloses them, its registrant data as the 'Mask registrant data' setting masks it, and any text longer than 65,536 characters cut. Empty when 'Include raw evidence in incidents' is off.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmevidence",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Evidence",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "longText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ]
+}

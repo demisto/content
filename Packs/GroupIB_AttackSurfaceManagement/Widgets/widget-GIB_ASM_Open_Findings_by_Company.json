@@ -1,0 +1,34 @@
+{
+    "id": "gib-asm-open-findings-by-company",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Open Findings by Company",
+    "dataType": "incidents",
+    "widgetType": "bar",
+    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "by": "",
+            "byFrom": "",
+            "byTo": "",
+            "field": "",
+            "fromValue": null,
+            "toValue": null
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed",
+        "groupBy": [
+            "gibasmcompanyname",
+            "severity"
+        ],
+        "timeFrame": "days"
+    },
+    "size": 10,
+    "description": "Open Group-IB ASM issue and leak incidents by company, each bar stacked by incident severity, regardless of the date range of the GIB ASM Overview dashboard; the ten companies with the most open findings are shown."
+}
