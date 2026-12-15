@@ -311,13 +311,6 @@ class Client(BaseClient):
 
         :raises: raise DemistoException based on status code of response.
         """
-        # TEMP-DEBUG: remove after verifying the exact Atlassian error responses in the customer tenant.
-        demisto.debug(
-            f"{LOGGING_INTEGRATION_NAME} TEMP-DEBUG error response: status={response.status_code}, "
-            f"method={response.request.method if response.request else ''}, url={response.url}, "
-            f"headers={ {k: v for k, v in response.headers.items() if k.lower() not in SENSITIVE_RESPONSE_HEADERS} }, "
-            f"body={response.text}"
-        )
         if response.status_code in (401, 403):
             is_scope_mismatch = is_scope_mismatch_response(response)
             log_authorization_error_response(response, is_scope_mismatch)
@@ -2536,12 +2529,6 @@ def run_v2_command(command_func: Callable, client: Client, args: dict[str, str])
     try:
         return command_func(client, args)
     except ScopeMismatchError as e:
-        # TEMP-DEBUG: remove after verifying the exact Atlassian error responses in the customer tenant.
-        demisto.debug(
-            f"{LOGGING_INTEGRATION_NAME} TEMP-DEBUG v2 command scope mismatch: "
-            f"token_has_extended_scopes={is_token_authorized_with_extended_scopes()}, "
-            f"granted_scopes={get_integration_context().get('scopes', '')}, error={e}"
-        )
         message_key = (
             "V2_COMMAND_EXTENDED_SCOPES_NOT_CONFIGURED"
             if is_token_authorized_with_extended_scopes()
@@ -2852,10 +2839,6 @@ def main() -> None:  # pragma: no cover
                 send_events_to_xsiam(events, vendor=VENDOR, product=PRODUCT)
     # Log exceptions and return errors
     except Exception as e:
-        # TEMP-DEBUG: remove after verifying the exact Atlassian error responses in the customer tenant.
-        demisto.debug(
-            f"{LOGGING_INTEGRATION_NAME} TEMP-DEBUG command {demisto.command()} failed: {e!r}\n{traceback.format_exc()}"
-        )
         return_error(f"Failed to execute {demisto.command()} command.\nError:\n{e!s}")
 
 
