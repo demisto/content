@@ -110,6 +110,7 @@ filter cefVersion = null
         xdm.observer.name = source,
         xdm.observer.type = subtype,
         xdm.event.outcome = resolution,
+        xdm.event.description = "FireEyeHXStandardConnector v1.0.1",
         xdm.target.file.md5 = arraystring(arraydistinct(arrayconcat(md5values, arraycreate(fileWriteEvent_md5))), ",");
 // Syslog CEF logs
 filter cefVersion != null
