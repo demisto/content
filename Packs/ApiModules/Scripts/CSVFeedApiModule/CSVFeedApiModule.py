@@ -193,7 +193,7 @@ class Client(BaseClient):
             return_error('Please provide an integer value for "Request Timeout"')
         self.encoding = encoding
         self.ignore_regex: Pattern | None = None
-        if ignore_regex is not None:
+        if ignore_regex:
             self.ignore_regex = re.compile(ignore_regex)
         self.feed_url_to_config: dict[str, dict] | None = feed_url_to_config
         self.fieldnames = argToList(fieldnames)
@@ -324,7 +324,8 @@ class Client(BaseClient):
                     response,
                 )
 
-            csvreader = csv.DictReader(response, fieldnames=fieldnames, **self.dialect)
+            # DictReader only reads the header row when fieldnames is None; an empty list disables it.
+            csvreader = csv.DictReader(response, fieldnames=fieldnames or None, **self.dialect)
 
             if skip_first_line:
                 next(csvreader)
@@ -408,7 +409,17 @@ def determine_indicator_type(indicator_type, default_indicator_type, auto_detect
 
 
 def module_test_command(client: Client, args):
-    client.build_iterator()
+    results = client.build_iterator()
+    if client.score_field:
+        for url_to_reader in results:
+            for url, reader in url_to_reader.items():
+                first_row = next(iter(reader["result"]), None)
+                if first_row is not None and client.score_field not in first_row:
+                    available_fields = ", ".join(str(field) for field in first_row if field)
+                    raise DemistoException(
+                        f'Score Field Name "{client.score_field}" was not found in the feed {url}. '
+                        f"Available fields: {available_fields}"
+                    )
     return "ok", {}, {}
 
 
@@ -470,7 +481,6 @@ def fetch_indicators_command(
     **kwargs,
 ):
     iterator = client.build_iterator(**kwargs)
-    relationships_of_indicator = []
     indicators = []
     config = client.feed_url_to_config or {}
 
@@ -481,6 +491,7 @@ def fetch_indicators_command(
         for url, reader in url_to_reader.items():
             mapping = config.get(url, {}).get("mapping", {})
             for item in reader.get("result", []):
+                relationships_of_indicator: list = []
                 raw_json = dict(item)
                 fields_mapping = create_fields_mapping(raw_json, mapping) if mapping else {}
                 value = item.get(client.value_field) or fields_mapping.get("Value")
@@ -550,7 +561,7 @@ def get_indicators_command(client, args: dict, tags: list[str] | None = None):
     )
     indicators_list, _ = fetch_indicators_command(client, itype, auto_detect, limit, relationships, enrichment_excluded)
     entry_result = indicators_list[:limit]
-    hr = tableToMarkdown("Indicators", entry_result, headers=["value", "type", "fields"])
+    hr = tableToMarkdown("Indicators", entry_result, headers=["value", "type", "score", "fields"])
     return hr, {}, indicators_list
 
 
@@ -558,7 +569,6 @@ def feed_main(feed_name, params=None, prefix=""):  # pragma: no cover
     if not params:
         params = {k: v for k, v in demisto.params().items() if v is not None}
     handle_proxy()
-    client = Client(**params)
     command = demisto.command()
     if command != "fetch-indicators":
         demisto.info(f"Command being called is {command}")
@@ -567,6 +577,7 @@ def feed_main(feed_name, params=None, prefix=""):  # pragma: no cover
     # Switch case
     commands: dict = {"test-module": module_test_command, f"{prefix}get-indicators": get_indicators_command}
     try:
+        client = Client(**params)
         if command == "fetch-indicators":
             indicators, no_update = fetch_indicators_command(
                 client,

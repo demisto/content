@@ -10,7 +10,7 @@ configuration:
   type: 8
   required: false
   section: Collect
-- additionalinfo: Indicators from this integration instance will be marked with this reputation
+- additionalinfo: Indicators from this integration instance will be marked with this reputation. When Score Mapping is used, leave this unset so the per-indicator mapped verdict is not overridden.
   defaultvalue: feedInstanceReputationNotSet
   display: Indicator Reputation
   name: feedReputation
@@ -134,7 +134,7 @@ configuration:
   required: false
   section: Collect
   advanced: true
-- additionalinfo: 'Comma-separated "<source value>:<verdict>" pairs that map the Score Field Name value to a verdict (Unknown, Good, Suspicious, Bad). A source value can be a numeric range, a number, or text (case-insensitive). The first matching pair is used. Indicators with no match get the Indicator Reputation. For a 0-100 score: "0-24:Unknown,25-64:Suspicious,65-100:Bad". For a 0-10 score: "0-4:Unknown,5-7:Suspicious,8-10:Bad".'
+- additionalinfo: 'Comma-separated "<source value>:<verdict>" pairs that map the Score Field Name value to a verdict (Unknown, Good, Suspicious, Bad). A source value can be a numeric range (inclusive), a number, or text (case-insensitive, must not contain commas). The first matching pair is used. Indicators with no match get the Indicator Reputation. For a 0-100 score: "0-24:Unknown,25-64:Suspicious,65-100:Bad". For a 0-10 score: "0-4:Unknown,5-7:Suspicious,8-10:Bad". If the feed has decimal scores, make the ranges contiguous, for example "0-24.99:Unknown,25-64.99:Suspicious,65-100:Bad".'
   display: Score Mapping
   name: score_mapping
   type: 0

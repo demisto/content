@@ -729,3 +729,107 @@ def test_fetch_indicators_without_score_mapping(requests_mock):
 
     assert len(indicators) == 2
     assert all("score" not in indicator for indicator in indicators)
+
+
+def test_module_test_command_score_field_not_in_feed(requests_mock):
+    """
+    Given:
+    - Score Field Name is set to a field that does not exist in the CSV feed.
+
+    When:
+    - Running test-module.
+
+    Then:
+    - Validate a clear error is raised that lists the available fields.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,risk\n1.1.1.1,9")
+    client = Client(url="https://ipstack.com", score_field="score", score_mapping="8-10:Bad")
+
+    with pytest.raises(DemistoException, match='Score Field Name "score" was not found.*Available fields: value, risk'):
+        module_test_command(client, {})
+
+
+def test_module_test_command_score_field_in_feed(requests_mock):
+    """
+    Given:
+    - Score Field Name is set to a field that exists in the CSV feed.
+
+    When:
+    - Running test-module.
+
+    Then:
+    - Validate test-module succeeds.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,score\n1.1.1.1,9")
+    client = Client(url="https://ipstack.com", score_field="score", score_mapping="8-10:Bad")
+
+    assert module_test_command(client, {})[0] == "ok"
+
+
+def test_fetch_indicators_without_fieldnames_reads_header_row(requests_mock):
+    """
+    Given:
+    - A CSV feed with a header row, and no Field Names configured.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate the header row is used as the field names, so indicators get their values and fields.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,score\n1.1.1.1,9\n2.2.2.2,6")
+    client = Client(url="https://ipstack.com")
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    assert [indicator["value"] for indicator in indicators] == ["1.1.1.1", "2.2.2.2"]
+    assert indicators[0]["rawJSON"]["score"] == "9"
+
+
+def test_client_empty_ignore_regex_is_ignored(requests_mock):
+    """
+    Given:
+    - Ignore Regex is an empty string.
+
+    When:
+    - Creating the client and fetching indicators.
+
+    Then:
+    - Validate no ignore regex is set, so no line is skipped.
+    """
+    requests_mock.get("https://ipstack.com", content=b"1.1.1.1\n2.2.2.2")
+    client = Client(url="https://ipstack.com", fieldnames="value", ignore_regex="")
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    assert client.ignore_regex is None
+    assert len(indicators) == 2
+
+
+def test_fetch_indicators_relationships_not_carried_over(requests_mock):
+    """
+    Given:
+    - A CSV feed where only the first row has a related entity, and relationships enabled.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate the relationship is created only for the first indicator and not copied to the next one.
+    """
+    feed_url_to_config = {
+        "https://ipstack.com": {
+            "fieldnames": ["value", "a"],
+            "indicator_type": "IP",
+            "relationship_entity_b_type": "IP",
+            "relationship_name": "resolved-from",
+            "mapping": {"relationship_entity_b": ("a", r".*used\s+by\s(.*?)\s", None)},
+        }
+    }
+    requests_mock.get("https://ipstack.com", content=b"1.1.1.1,Domain used by Test c&c\n2.2.2.2,")
+    client = Client(url="https://ipstack.com", feed_url_to_config=feed_url_to_config)
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False, create_relationships=True)
+
+    assert len(indicators[0]["relationships"]) == 1
+    assert indicators[1]["relationships"] == []
