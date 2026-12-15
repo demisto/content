@@ -62,3 +62,25 @@ def test_get_page(mocker, requests_mock, link, expected_next):
     assert next_url == expected_next
     assert requests_mock.last_request.qs == {"per_page": ["100"]}
     assert requests_mock.last_request.headers["X-GitHub-Api-Version"] == GITHUB_API_VERSION
+
+
+@pytest.mark.parametrize("credentials", [{"type": "api_key", "api_key": {"key": "pat"}}, {"type": "api_key", "key": "pat"}])
+def test_get_ucp_api_key(mocker, credentials):
+    """
+    Given: UCP api_key credentials, nested or top level
+    When: reading the brokered key
+    Then: the `key` value is returned
+    """
+    mocker.patch.object(GitHubApiModule, "get_ucp_credentials", return_value=credentials)
+    assert GitHubApiModule.get_ucp_api_key() == "pat"
+
+
+def test_get_ucp_api_key_empty(mocker):
+    """
+    Given: UCP credentials without a key
+    When: reading the brokered key
+    Then: a clear error is raised
+    """
+    mocker.patch.object(GitHubApiModule, "get_ucp_credentials", return_value={"type": "api_key", "api_key": {}})
+    with pytest.raises(DemistoException, match="API token from the connector is empty"):
+        GitHubApiModule.get_ucp_api_key()

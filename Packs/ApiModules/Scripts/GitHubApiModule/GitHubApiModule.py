@@ -8,6 +8,19 @@ GITHUB_PAGE_SIZE = 100  # API maximum
 GITHUB_ACCEPT_HEADER = "application/vnd.github.v3+json"
 
 
+def get_ucp_api_key() -> str:
+    """Returns the personal access token brokered by the Unified Connector Platform `api_key` profile.
+
+    For integrations whose requests do not go through BaseClient (which injects the key itself).
+    A personal access token does not expire, so reading it once per run is enough.
+    """
+    credentials = get_ucp_credentials()
+    key = credentials.get("api_key", credentials).get("key", "")  # `api_key` auth parameter arrives as `key`
+    if not key:
+        raise DemistoException("The API token from the connector is empty.")
+    return key
+
+
 class GitHubClient(BaseClient):
     """GitHub REST API client.
 
