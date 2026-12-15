@@ -14699,7 +14699,8 @@ def main():  # pragma: no cover
     demisto.debug(f"{connector_id=}")
     handle_proxy()
     try:
-        is_all_commands_allowed = get_is_all_commands_allowed()
+        # Without a connector (e.g. Cortex XSOAR / XSIAM instance) there are no capabilities, so it is Automation.
+        is_all_commands_allowed = get_is_all_commands_allowed() if connector_id else True
         validate_command_is_allowed(
             command,
             [permission for permission, commands in PERMISSIONS_TO_COMMANDS.items() if command in commands],
