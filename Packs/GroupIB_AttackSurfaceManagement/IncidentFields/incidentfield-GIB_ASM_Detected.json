@@ -1,0 +1,31 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmdetected",
+    "closeForm": true,
+    "content": true,
+    "description": "The date the incident is dated by: the issue's first-seen date, or its last-seen date when the record carries none, never the scanner's first observation. GIB ASM First Seen holds the first-seen date alone.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmdetected",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Detected",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "date",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

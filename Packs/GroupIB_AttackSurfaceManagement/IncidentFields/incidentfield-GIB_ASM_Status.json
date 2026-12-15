@@ -1,0 +1,33 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmstatus",
+    "closeForm": true,
+    "content": true,
+    "description": "Status of the record in ASM: the lifecycle status of an issue or leak (Detected, Under review, Solved, Manually solved, Ignored, False positive) or the confirmation status of an asset (new, confirmed, false).",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmstatus",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Status",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
