@@ -14,8 +14,8 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | Fetch incidents from type |  | False |
-| Fetch incidents from UAM Alert type | Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
-| Defines UAM Alert severity to fetch. | Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
+| Fetch incidents from UAM Alert type | The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
+| UAM Alert Severity | The UAM alert severities to fetch. Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days, 3 months, 1 year) |  | False |
 | Minimum risk score for importing incidents (0-10), where 0 is low risk and 10 is high risk. Relevant for API version 2.0. |  | False |
 | Defines Alert severity to fetch. Supported values: Low, Medium, High, Critical. |  | False |
@@ -1551,11 +1551,11 @@ Get the Detection Library platform rules that carry a given tag. "Emerging Threa
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| tags | The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules. Default is "emergingThreat". Possible values are: emergingThreat, autoDefault, core. Default is emergingThreat. | Optional |
+| tags | The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules. Possible values are: emergingThreat, autoDefault, core. Default is emergingThreat. | Optional |
 | scope_level | The scope level to retrieve the rules for. The API rejects requests without it. Possible values are: global, account, site, group. | Required |
 | scope_id | The account, site or group ID matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |
-| limit | Limit number of returned items (1-1000). Default is 50. | Optional |
-| cursor | Cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=". | Optional |
+| limit | The limit on the number of returned items (1-1000). Default is 50. | Optional |
+| cursor | The cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=". | Optional |
 
 #### Context Output
 
@@ -1571,9 +1571,47 @@ Get the Detection Library platform rules that carry a given tag. "Emerging Threa
 | SentinelOne.PlatformRule.RuleInstanceIds | Unknown | The IDs of the rule instances created from the platform rule, including deleted ones. |
 | SentinelOne.Cursor.PlatformRule | String | The cursor to use to get the next page of platform rules. |
 
-#### Command Example
+#### Command example
 
-```!sentinelone-get-platform-rules tags=emergingThreat scope_level=account scope_id=1234567890```
+```!sentinelone-get-platform-rules tags=emergingThreat scope_level=account scope_id=100000000000000001 limit=50```
+
+#### Context Example
+
+```json
+{
+    "SentinelOne": {
+        "PlatformRule": [
+            {
+                "ID": "1000000000000000010",
+                "Name": "Browser Launch with Suspicious Calendaromatic Command-Line Arguments",
+                "Severity": "High",
+                "Status": "Active",
+                "Tags": [
+                    "autoDefault",
+                    "emergingThreat"
+                ],
+                "Sources": [
+                    "SentinelOne"
+                ],
+                "AttackSurfaces": [
+                    "Endpoint"
+                ],
+                "RuleInstanceIds": [
+                    "1000000000000000012",
+                    "1000000000000000011"
+                ]
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Sentinel One - Platform Rules tagged 'emergingThreat'
+>|ID|Name|Severity|Status|Tags|Sources|Attack Surfaces|
+>|---|---|---|---|---|---|---|
+>| 1000000000000000010 | Browser Launch with Suspicious Calendaromatic Command-Line Arguments | High | Active | autoDefault,<br>emergingThreat | SentinelOne | Endpoint |
 
 ### sentinelone-get-uam-alerts-by-rule-name
 
@@ -1589,11 +1627,11 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | rule_name | A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2". | Required |
-| created_from | Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no start time. | Optional |
-| created_until | Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time. | Optional |
+| created_from | The start of the creation time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time. | Optional |
+| created_until | The end of the creation time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time. | Optional |
 | scope_level | The scope level to get the alerts from. With "global", the alerts are not limited to a scope. Possible values are: global, account, site, group. Default is global. | Optional |
 | scope_id | A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |
-| limit | Maximum number of alerts to return in total, newest first. Default is 50. | Optional |
+| limit | The maximum number of alerts to return in total, newest first. Default is 50. | Optional |
 | exact_rule_name_match | Whether to return only alerts whose name exactly matches one of the rule_name values. Possible values are: false, true. Default is false. | Optional |
 
 #### Context Output
@@ -1606,16 +1644,48 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 | SentinelOne.UAMAlert.Status | String | The UAM alert status. |
 | SentinelOne.UAMAlert.AnalystVerdict | String | The UAM alert analyst verdict. |
 | SentinelOne.UAMAlert.Classification | String | The UAM alert classification. |
-| SentinelOne.UAMAlert.CreatedAt | String | The time the UAM alert was created. |
-| SentinelOne.UAMAlert.UpdatedAt | String | The time the UAM alert was last updated. |
+| SentinelOne.UAMAlert.CreatedAt | String | The time the UAM alert was created in ISO 8601 format (e.g., 2024-01-15T12:34:56Z). |
+| SentinelOne.UAMAlert.UpdatedAt | String | The time the UAM alert was last updated in ISO 8601 format (e.g., 2024-01-15T12:34:56Z). |
 | SentinelOne.UAMAlert.DetectionProduct | String | The product that detected the UAM alert. |
 | SentinelOne.UAMAlert.AnalyticsUid | String | The ID of the detection analytic (rule) that triggered the UAM alert. |
 | SentinelOne.UAMAlert.AssetName | String | The name of the asset the UAM alert was triggered on. |
 | SentinelOne.UAMAlert.AgentUuid | String | The UUID of the agent on the asset the UAM alert was triggered on. |
 
-#### Command Example
+#### Command example
 
-```!sentinelone-get-uam-alerts-by-rule-name rule_name="Emerging Threat - Webshell Dropped By IIS" scope_level=account scope_id=1234567890 created_from="7 days" exact_rule_name_match=true```
+```!sentinelone-get-uam-alerts-by-rule-name rule_name="Potential Yurei Ransomware Execution" scope_level=account scope_id=100000000000000001 limit=50```
+
+#### Context Example
+
+```json
+{
+    "SentinelOne": {
+        "UAMAlert": [
+            {
+                "ID": "00000000-0000-0000-0000-000000000001",
+                "Name": "Potential Yurei Ransomware Execution",
+                "Severity": "HIGH",
+                "Status": "NEW",
+                "AnalystVerdict": "UNDEFINED",
+                "Classification": "MANUAL",
+                "CreatedAt": "2026-11-30T10:41:29.274Z",
+                "UpdatedAt": "2026-11-30T10:41:29.274Z",
+                "DetectionProduct": "STAR",
+                "AnalyticsUid": "1000000000000000002",
+                "AssetName": "DUMMY-HOST-01",
+                "AgentUuid": "00000000000000000000000000000001"
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Sentinel One - UAM Alerts By Rule Name
+>|ID|Name|Severity|Status|Analyst Verdict|Created At|Asset Name|
+>|---|---|---|---|---|---|---|
+>| 00000000-0000-0000-0000-000000000001 | Potential Yurei Ransomware Execution | HIGH | NEW | UNDEFINED | 2026-11-30T10:41:29.274Z | DUMMY-HOST-01 |
 
 ### sentinelone-get-installed-applications
 

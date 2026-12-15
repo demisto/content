@@ -61,9 +61,9 @@ configuration:
   - STAR
   - THIRD_PARTY
   required: false
-  additionalinfo: Select one or more UAM alert view types. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
+  additionalinfo: The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
 - name: fetch_uam_severity
-  display: Defines UAM Alert severity to fetch.
+  display: UAM Alert Severity
   type: 16
   section: Collect
   options:
@@ -73,7 +73,7 @@ configuration:
   - Low
   - Info
   required: false
-  additionalinfo: Leave empty to fetch UAM alerts of all severities.
+  additionalinfo: The UAM alert severities to fetch. Leave empty to fetch UAM alerts of all severities.
 - name: fetch_time
   display: First fetch timestamp (<number> <time unit>, e.g., 12 hours, 7 days, 3 months, 1 year)
   defaultvalue: "3 days"
@@ -3091,7 +3091,7 @@ script:
       type: String
   - arguments:
     - name: tags
-      description: 'The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules. Default is "emergingThreat".'
+      description: 'The Detection Library tag the platform rules must carry. Use "emergingThreat" to list the Emerging Threats rules.'
       auto: PREDEFINED
       predefined:
       - emergingThreat
@@ -3110,10 +3110,10 @@ script:
     - name: scope_id
       description: The account, site or group ID matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global".
     - name: limit
-      description: Limit number of returned items (1-1000). Default is 50.
+      description: The limit on the number of returned items (1-1000).
       defaultValue: '50'
     - name: cursor
-      description: 'Cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=".'
+      description: 'The cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=".'
     name: sentinelone-get-platform-rules
     description: |-
       Get the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
@@ -3151,9 +3151,9 @@ script:
       isArray: true
       description: 'A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2".'
     - name: created_from
-      description: 'Greater than or equal to the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no start time.'
+      description: 'The start of the creation time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time.'
     - name: created_until
-      description: 'Less than the time created. Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours","5 months". By default there is no end time.'
+      description: 'The end of the creation time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time.'
     - name: scope_level
       auto: PREDEFINED
       predefined:
@@ -3168,7 +3168,7 @@ script:
       description: A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global".
     - name: limit
       defaultValue: '50'
-      description: Maximum number of alerts to return in total, newest first.
+      description: The maximum number of alerts to return in total, newest first.
     - auto: PREDEFINED
       defaultValue: "false"
       description: Whether to return only alerts whose name exactly matches one of the rule_name values.
@@ -3198,10 +3198,10 @@ script:
       description: The UAM alert classification.
       type: String
     - contextPath: SentinelOne.UAMAlert.CreatedAt
-      description: The time the UAM alert was created.
+      description: The time the UAM alert was created in ISO 8601 format (e.g., 2024-01-15T12:34:56Z).
       type: String
     - contextPath: SentinelOne.UAMAlert.UpdatedAt
-      description: The time the UAM alert was last updated.
+      description: The time the UAM alert was last updated in ISO 8601 format (e.g., 2024-01-15T12:34:56Z).
       type: String
     - contextPath: SentinelOne.UAMAlert.DetectionProduct
       description: The product that detected the UAM alert.

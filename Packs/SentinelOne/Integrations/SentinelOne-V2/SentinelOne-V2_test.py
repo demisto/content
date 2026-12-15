@@ -2160,6 +2160,34 @@ def test_get_modified_remote_data_command(mocker, requests_mock):
     assert command_results == {"modified_incident_ids": ["123456"]}
 
 
+def test_get_modified_remote_data_command_queries_each_configured_uam_view_type(requests_mock):
+    """
+    Given
+        - The UAM view types CLOUD and ENDPOINT passed in the integration parameters
+    When
+        - running get_modified_remote_data_command
+    Then
+        - one UAM GraphQL request is sent per view type, using the parameters passed in
+        - the modified UAM alert IDs are returned together with the modified threat IDs
+    """
+    requests_mock.get(THREATS_URL, json={"data": [{"id": "123456"}]})
+    requests_mock.post(
+        GRAPHQL_URL,
+        json={"data": {"alerts": {"edges": [{"node": {"id": UAM_ALERT_ID, "updatedAt": "2023-02-16T10:00:00Z"}}]}}},
+    )
+
+    result = sentinelone_v2.get_modified_remote_data_command(
+        _make_client(),
+        {"lastUpdate": "2023-02-16 09:35:40.020660+00:00"},
+        {"fetch_uam_alert_type": ["CLOUD", "ENDPOINT"]},
+    )
+
+    graphql_requests = [request for request in requests_mock.request_history if request.method == "POST"]
+    assert len(graphql_requests) == 2
+    assert "123456" in result.modified_incident_ids
+    assert UAM_ALERT_ID in result.modified_incident_ids
+
+
 def test_update_remote_system_command(requests_mock):
     """
     Given

@@ -6538,12 +6538,13 @@ def get_remote_data_command(client: Client, args: dict, params: dict):
         return GetRemoteDataResponse(mirrored_object=mirrored_data, entries=entries)
 
 
-def get_modified_remote_data_command(client: Client, args: dict):
+def get_modified_remote_data_command(client: Client, args: dict, params: dict):
     """
     Gets the modified remote incidents (both THREAT and UAM_ALERT).
     Args:
         args:
             last_update: the last time we retrieved modified incidents.
+        params: the integration parameters, used to read the configured UAM view types.
 
     Returns:
         GetModifiedRemoteDataResponse object, which contains a list of the retrieved incidents IDs.
@@ -6566,7 +6567,7 @@ def get_modified_remote_data_command(client: Client, args: dict):
         demisto.debug(f"THREAT modified: {threat.get('id')} (updatedAt: {threat.get('updatedAt', 'N/A')})")
 
     # Fetch modified UAM_ALERT incidents if configured, one request per view type (the API takes a single viewType)
-    for view_type in resolve_uam_view_types(demisto.params().get("fetch_uam_alert_type", "")):
+    for view_type in resolve_uam_view_types(params.get("fetch_uam_alert_type", "")):
         uam_alerts, _ = client.get_uam_alerts_graphql_req(updated_at_timestamp, view_type, 1000, filter_by_updated_at=True)
         for alert in uam_alerts:
             alert_id = alert.get("node", {}).get("id")
@@ -6653,7 +6654,7 @@ def fetch_alerts(client: Client, args):
     return incidents_alerts, current_fetch
 
 
-def resolve_uam_view_types(fetch_uam_alert_type) -> list[str]:
+def resolve_uam_view_types(fetch_uam_alert_type: list[str] | str | None) -> list[str]:
     """Normalize the configured UAM view types into a list, rejecting "ALL" combined with other view types."""
     view_types = list(dict.fromkeys(view_type for view_type in argToList(fetch_uam_alert_type) if view_type))
     if "ALL" in view_types and len(view_types) > 1:
@@ -6693,7 +6694,7 @@ def fetch_uam_alerts_for_view_type(client: Client, args: dict, view_type: str, u
     """Fetch one view type's new UAM alerts and return them with that view type's next fetch position."""
     uam_query_to: int = args["uam_query_to"]
     fetch_limit = args.get("fetch_limit")
-    fetch_limit_int = int(fetch_limit) if fetch_limit else 1000
+    fetch_limit_int = arg_to_number(fetch_limit) or 1000
     selected_severities = {severity.upper() for severity in args.get("fetch_uam_severity") or []}
 
     if uam_query_to <= uam_last_fetch:
@@ -7138,7 +7139,6 @@ def main():
             "sentinelone-initiate-endpoint-scan": initiate_endpoint_scan,
             "sentinelone-abort-endpoint-scan": abort_endpoint_scan,
             "sentinelone-endpoint-fetch-logs": endpoint_fetch_logs,
-            "get-modified-remote-data": get_modified_remote_data_command,
             "update-remote-system": update_remote_system_command,
             "sentinelone-run-powerquery": run_powerquery,
         },
@@ -7199,6 +7199,7 @@ def main():
         },
         "commands_with_params": {
             "get-remote-data": get_remote_data_command,
+            "get-modified-remote-data": get_modified_remote_data_command,
         },
         "commands_without_params": {
             "get-mapping-fields": get_mapping_fields_command,
