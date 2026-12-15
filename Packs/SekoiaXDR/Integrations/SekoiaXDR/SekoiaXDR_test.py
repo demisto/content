@@ -195,6 +195,28 @@ def test_handle_alert_events_query_finished_status(client, requests_mock):
     assert is_ready is True
 
 
+def test_handle_alert_events_query_ready_removes_stale_job_uuid(client, requests_mock):
+    """When events are ready, a stale job_uuid from a previous (expired) job must be removed from the alert."""
+    requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f",
+        json=util_load_json("test_data/SekoiaXDR_query_events_status.json"),
+    )
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f/events",
+        json=util_load_json("test_data/SekoiaXDR_retrieve_events.json"),
+    )
+    alert = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert["job_uuid"] = "expired-job"
+
+    result_alert, is_ready = SekoiaXDR.handle_alert_events_query(
+        client, alert, "2024-04-25T10:00:23Z", "now", "alert_short_ids:ALL1A4SKUiU2"
+    )
+
+    assert is_ready is True
+    assert "job_uuid" not in result_alert
+
+
 def test_handle_alert_events_query_in_progress_status(client, requests_mock):
     mock_response = util_load_json("test_data/SekoiaXDR_query_events.json")
     requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=mock_response)
@@ -727,34 +749,96 @@ def test_fetch_incidents_with_same_time(client, requests_mock):
     assert len(results[1]) == 2
 
 
-def test_fetch_incidents_with_all_events_uses_now_as_latest_time(client, requests_mock, mocker):
-    """When fetching with all events, the event search upper bound must be "now".
-
-    Regression test: a window capped at the alert's last_seen_at could miss events whose
-    timestamp is slightly later (or indexed with a small delay), producing alerts without events.
-    """
+def _mock_fetch_with_events(requests_mock, mocker, alerts: dict, search_status_code: int = 200):
     # Isolate the integration context so the cached (pending) incidents do not leak to other tests
     mocker.patch.object(SekoiaXDR, "get_integration_context", return_value={})
     mocker.patch.object(SekoiaXDR, "set_integration_context")
 
-    mock_alerts = util_load_json("test_data/SekoiaXDR_get_alerts.json")
-    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json=mock_alerts)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json=alerts)
 
     query_job = util_load_json("test_data/SekoiaXDR_query_events.json")
-    post_mock = requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=query_job)
+    post_mock = requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=query_job, status_code=search_status_code)
 
-    # Keep the search job pending so the alerts are cached (no event retrieval needed for this test)
+    # Keep the search job pending so the alerts are cached (no event retrieval needed for these tests)
     status_pending = util_load_json("test_data/SekoiaXDR_query_events_status_in_progress.json")
     requests_mock.get(
         MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f",
         json=status_pending,
     )
+    return post_mock
+
+
+@freeze_time("2026-10-19 09:26:28 UTC")
+def test_fetch_incidents_with_all_events_uses_current_time_as_latest_time(client, requests_mock, mocker):
+    """When fetching with all events, the event search upper bound must be the current time (+ buffer).
+
+    Regression test: a window capped at the alert's last_seen_at could miss events whose
+    timestamp is slightly later (or indexed with a small delay), producing alerts without events.
+    """
+    post_mock = _mock_fetch_with_events(requests_mock, mocker, util_load_json("test_data/SekoiaXDR_get_alerts.json"))
 
     last_run = {"last_fetch": 1574065501}
     SekoiaXDR.fetch_incidents(client, 100, last_run, None, None, None, None, "Fetch With All Events", None, None, None)
 
     assert post_mock.called
-    assert post_mock.last_request.json()["latest_time"] == "now"
+    assert post_mock.last_request.json()["latest_time"] == "2026-10-19T09:27:28Z"
+
+
+@freeze_time("2026-10-19 09:26:28 UTC")
+def test_fetch_incidents_with_all_events_alert_in_the_future(client, requests_mock, mocker):
+    """An alert whose first_seen_at is later than the current time must still produce a valid search window.
+
+    Regression test: sending latest_time="now" made the Sekoia API fail with
+    "Earliest time must be anterior to latest time" (ES104), breaking the whole fetch.
+    """
+    alerts = util_load_json("test_data/SekoiaXDR_get_alerts.json")
+    for alert in alerts["items"]:
+        alert["first_seen_at"] = "2026-10-19T10:21:36.564Z"
+        alert["last_seen_at"] = "2026-10-19T10:25:00.000Z"
+    post_mock = _mock_fetch_with_events(requests_mock, mocker, alerts)
+
+    last_run = {"last_fetch": 1574065501}
+    SekoiaXDR.fetch_incidents(client, 100, last_run, None, None, None, None, "Fetch With All Events", None, None, None)
+
+    search_body = post_mock.last_request.json()
+    assert search_body["earliest_time"] == "2026-10-19T10:20:36.564Z"
+    assert search_body["latest_time"] == "2026-10-19T10:26:00Z"
+
+
+def test_fetch_incidents_with_all_events_search_failure_does_not_block_fetch(client, requests_mock, mocker):
+    """If the events search fails for an alert, the incident is still created (without events)."""
+    mocker.patch.object(SekoiaXDR.demisto, "error")
+    alerts = util_load_json("test_data/SekoiaXDR_get_alerts.json")
+    _mock_fetch_with_events(requests_mock, mocker, alerts, search_status_code=400)
+
+    last_run = {"last_fetch": 1574065501}
+    _, incidents = SekoiaXDR.fetch_incidents(
+        client, 100, last_run, None, None, None, None, "Fetch With All Events", None, None, None
+    )
+
+    assert len(incidents) == len(alerts["items"])
+    assert all("events" not in json.loads(incident["rawJSON"]) for incident in incidents)
+
+
+""" TEST GET_EVENTS_LATEST_TIME FUNCTION """
+
+
+@freeze_time("2026-10-19 09:26:28 UTC")
+def test_get_events_latest_time_uses_current_time():
+    alert = {"first_seen_at": "2026-10-19T08:00:00Z", "last_seen_at": "2026-10-19T09:00:00.123456Z"}
+    assert SekoiaXDR.get_events_latest_time(alert) == "2026-10-19T09:26:28.000Z"
+
+
+@freeze_time("2026-10-19 09:26:28 UTC")
+def test_get_events_latest_time_alert_in_the_future():
+    alert = {"first_seen_at": "2026-10-19T10:21:36.564Z", "last_seen_at": "2026-10-19T10:25:00+00:00"}
+    assert SekoiaXDR.get_events_latest_time(alert) == "2026-10-19T10:25:00.000Z"
+
+
+@freeze_time("2026-10-19 09:26:28 UTC")
+def test_get_events_latest_time_missing_or_invalid_dates():
+    assert SekoiaXDR.get_events_latest_time({}) == "2026-10-19T09:26:28.000Z"
+    assert SekoiaXDR.get_events_latest_time({"first_seen_at": "invalid", "last_seen_at": None}) == "2026-10-19T09:26:28.000Z"
 
 
 """ TEST BACKWARD COMPATIBILITY - url_sufix vs url_suffix """
@@ -1151,6 +1235,151 @@ def test_get_remote_data_with_cached_alert(client, requests_mock, mocker):
     assert "events" in result.mirrored_object
 
 
+def test_get_remote_data_cached_alert_job_gone_persists_new_job(client, requests_mock, mocker):
+    """A 410 Gone on a cached events job must recreate the job and persist it, so the expired job is not polled forever."""
+    alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert_cached["job_uuid"] = "expired-job"
+    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
+    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
+    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
+
+    requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
+    requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f",
+        json=util_load_json("test_data/SekoiaXDR_query_events_status_in_progress.json"),
+    )
+
+    result = SekoiaXDR.get_remote_data_command(
+        client=client,
+        args={"lastUpdate": "2023-06-28T13:21:45", "id": "ALL1A4SKUiU2"},
+        close_incident=False,
+        close_note="",
+        mirror_events=True,
+        mirror_kill_chain=False,
+        reopen_incident=False,
+    )
+
+    assert result is None
+    set_context.assert_called_once()
+    persisted_alert = set_context.call_args[0][0]["mirroring_cache"][0]["alert"]
+    assert persisted_alert["job_uuid"] == "df904d2e-2c57-488f"
+    assert persisted_alert["events_job_attempts"] == 1
+
+
+def test_is_events_job_done(client, requests_mock):
+    """Status 2 is done, 0/1 are still running and 3 (canceled) raises."""
+    url = MOCK_URL + "/v1/sic/conf/events/search/jobs/job"
+    for job_status, expected in ((0, False), (1, False), (2, True)):
+        requests_mock.get(url, json={"status": job_status})
+        assert SekoiaXDR.is_events_job_done(client, "job") is expected
+
+    requests_mock.get(url, json={"status": 3})
+    with pytest.raises(DemistoException, match="canceled"):
+        SekoiaXDR.is_events_job_done(client, "job")
+
+
+def test_get_remote_data_cached_alert_job_canceled_recreates_job(client, requests_mock, mocker):
+    """A canceled cached events job must be recreated instead of being polled forever."""
+    alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert_cached["job_uuid"] = "canceled-job"
+    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
+    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
+    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
+
+    requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/canceled-job", json={"status": 3})
+    requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f",
+        json=util_load_json("test_data/SekoiaXDR_query_events_status_in_progress.json"),
+    )
+
+    result = SekoiaXDR.get_remote_data_command(
+        client=client,
+        args={"lastUpdate": "2023-06-28T13:21:45", "id": "ALL1A4SKUiU2"},
+        close_incident=False,
+        close_note="",
+        mirror_events=True,
+        mirror_kill_chain=False,
+        reopen_incident=False,
+    )
+
+    assert result is None
+    persisted_alert = set_context.call_args[0][0]["mirroring_cache"][0]["alert"]
+    assert persisted_alert["job_uuid"] == "df904d2e-2c57-488f"
+    assert persisted_alert["events_job_attempts"] == 1
+
+
+def test_get_remote_data_cached_alert_job_gone_max_attempts(client, requests_mock, mocker):
+    """After MAX_EVENTS_JOB_ATTEMPTS, the alert is mirrored without events and removed from the cache."""
+    alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert_cached["job_uuid"] = "expired-job"
+    alert_cached["events_job_attempts"] = SekoiaXDR.MAX_EVENTS_JOB_ATTEMPTS
+    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
+    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
+    mocker.patch.object(SekoiaXDR, "set_integration_context")
+    create_job = requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json={})
+    requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
+
+    result = SekoiaXDR.get_remote_data_command(
+        client=client,
+        args={"lastUpdate": "2023-06-28T13:21:45", "id": "ALL1A4SKUiU2"},
+        close_incident=False,
+        close_note="",
+        mirror_events=True,
+        mirror_kill_chain=False,
+        reopen_incident=False,
+    )
+
+    assert result is not None
+    assert "job_uuid" not in result.mirrored_object
+    assert "events_job_attempts" not in result.mirrored_object
+    assert cache["mirroring_cache"] == []
+    assert not create_job.called
+
+
+def test_fetch_incidents_cached_job_gone_ready_on_recreate(client, requests_mock, mocker):
+    """A cached fetch incident whose job is gone is emitted once a recreated job returns its events."""
+    alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert_cached["job_uuid"] = "expired-job"
+    cache = {"fetch_cache": [{"name": "cached", "rawJSON": alert_cached}]}
+    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
+    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
+
+    requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
+    requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f",
+        json=util_load_json("test_data/SekoiaXDR_query_events_status.json"),
+    )
+    requests_mock.get(
+        MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f/events",
+        json=util_load_json("test_data/SekoiaXDR_retrieve_events.json"),
+    )
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [], "total": 0})
+
+    _, incidents = SekoiaXDR.fetch_incidents(
+        client=client,
+        max_results=10,
+        last_run={"last_fetch": 1714036855},
+        first_fetch_time=None,
+        alert_status=None,
+        alert_urgency=None,
+        alert_type=None,
+        fetch_mode="Fetch With All Events",
+        mirror_direction="None",
+        fetch_with_assets=False,
+        fetch_with_kill_chain=False,
+    )
+
+    assert len(incidents) == 1
+    raw_json = json.loads(incidents[0]["rawJSON"])
+    assert "events" in raw_json
+    assert "job_uuid" not in raw_json
+    assert "events_job_attempts" not in raw_json
+    assert set_context.call_args_list[0][0][0]["fetch_cache"] == []
+
+
 def test_get_remote_data_close_incident_when_closed(client, requests_mock, mocker):
     """Test get_remote_data closes XSOAR incident when Sekoia alert is closed"""
     alert = util_load_json("test_data/SekoiaXDR_get_alert.json")
@@ -1262,3 +1491,48 @@ def test_http_request_preserves_explicit_retry_args(client, mocker):
     assert kwargs["retries"] == 0
     assert kwargs["status_list_to_retry"] == SekoiaXDR.API_STATUS_LIST_TO_RETRY
     assert kwargs["backoff_factor"] == SekoiaXDR.API_BACKOFF_FACTOR
+
+
+def test_trigger_query_execution_command(client, requests_mock):
+    mock_response = {"task_id": "11111111-1111-1111-1111-111111111111", "uuid": "22222222-2222-2222-2222-222222222222"}
+    requests_mock.post(MOCK_URL + "/v1/notebooks/queries/runs", json=mock_response)
+
+    args = {"query_definition": json.dumps({"ql_query": "events\n| limit 10"})}
+    result = SekoiaXDR.trigger_query_execution_command(client=client, args=args)
+
+    assert result.outputs == mock_response
+
+
+def test_get_query_run_command(client, requests_mock):
+    query_run_uuid = "22222222-2222-2222-2222-222222222222"
+
+    requests_mock.get(MOCK_URL + f"/v1/notebooks/queries/runs/{query_run_uuid}", json={"status": "finished"})
+
+    args = {"query_run_uuid": query_run_uuid}
+    result = SekoiaXDR.get_query_run_command(client=client, args=args)
+
+    assert result.outputs["status"] == "finished"
+
+
+def test_download_query_result_command(client, requests_mock):
+    query_run_uuid = "22222222-2222-2222-2222-222222222222"
+
+    mock_response = "Header\nresult"
+    requests_mock.get(MOCK_URL + f"/v1/notebooks/queries/runs/{query_run_uuid}/download", text=mock_response)
+
+    args = {"query_run_uuid": query_run_uuid, "result_format": "csv"}
+    result = SekoiaXDR.download_query_result_command(client=client, args=args)
+
+    assert result["File"] == "result.csv"
+
+
+def test_run_query_command(client, requests_mock):
+    args = {"query_definition": json.dumps({"ql_query": "events\n| limit 10"}), "result_format": "csv"}
+    query_run_uuid = "22222222-2222-2222-2222-222222222222"
+    mock_response_1 = {"task_id": "11111111-1111-1111-1111-111111111111", "uuid": query_run_uuid}
+    requests_mock.post(MOCK_URL + "/v1/notebooks/queries/runs", json=mock_response_1)
+    requests_mock.get(MOCK_URL + f"/v1/notebooks/queries/runs/{query_run_uuid}", json={"status": "finished"})
+    requests_mock.get(MOCK_URL + f"/v1/notebooks/queries/runs/{query_run_uuid}/download", text="Header\nresult")
+
+    result = SekoiaXDR.run_query_command(args=args, client=client)
+    assert result["File"] == "result.csv"

@@ -62,6 +62,13 @@ configuration:
   type: 8
   required: false
   section: Collect
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  defaultvalue: '1'
+  section: Collect
+  advanced: true
 - display: Fetch Assets
   name: isFetchAssets
   type: 8
@@ -102,7 +109,7 @@ script:
   subtype: python3
   isfetchevents: true
   isfetchassets: true
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15110613
 marketplaces:
 - marketplacev2
 - platform

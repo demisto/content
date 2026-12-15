@@ -92,3 +92,33 @@ def assert_score(severity_tuple, expected_output):
 
     for severity in severity_tuple:
         assert event_severity_to_dbot_score(severity) == expected_output
+
+
+@pytest.mark.parametrize(
+    "args, expected_value",
+    [
+        ({"reputationApprovalsEnabled": "true"}, "true"),
+        ({"reputationApprovalsEnabled ": "false"}, "false"),
+        ({}, None),
+    ],
+)
+def test_update_file_rule_command_reputation_approvals_enabled(mocker, args: dict, expected_value: str | None):
+    """
+    Given:
+      - The reputationApprovalsEnabled argument, the deprecated 'reputationApprovalsEnabled ' argument
+        (with a trailing space), or neither.
+    When:
+      - Running the cbp-fileRule-update command.
+    Then:
+      - Ensure the value is passed to the API request in both cases.
+    """
+    import CarbonBlackProtect
+
+    mocker.patch.object(demisto, "args", return_value={"hash": "abc", "fileState": "1", **args})
+    update_file_rule = mocker.patch.object(CarbonBlackProtect, "update_file_rule", return_value={})
+    mocker.patch.object(demisto, "results")
+
+    CarbonBlackProtect.update_file_rule_command()
+
+    reputation_approvals_enabled = update_file_rule.call_args[0][7]
+    assert reputation_approvals_enabled == expected_value

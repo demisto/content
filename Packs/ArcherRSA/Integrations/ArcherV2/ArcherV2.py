@@ -1,5 +1,5 @@
 import random
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 import dateparser
@@ -16,6 +16,9 @@ urllib3.disable_warnings()
 FETCH_PARAM_ID_KEY = "field_time_id"
 LAST_FETCH_TIME_KEY = "last_fetch"
 OCCURRED_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+# The search filter is sent together with TimeZoneId="UTC Standard Time", so the value must not carry a "Z" suffix,
+# otherwise Archer converts it to UTC a second time (shifting it by the Archer server's UTC offset).
+SEARCH_FILTER_DATE_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
 REQUEST_HEADERS = {
     "Accept": "application/json,text/html,application/xhtml +xml,application/xml;q=0.9,*/*;q=0.8",
@@ -952,7 +955,7 @@ class Client(BaseClient):
                 field_data = {"FieldId": field_id, "ValuesList": values_list}
 
                 # Write the value to cache so it can be retrieved next time using both field ID and depth
-                cache["fieldValueList"][cache_key] = field_data
+                cache.setdefault("fieldValueList", {})[cache_key] = field_data
                 demisto.debug(f"Merging field value list for field ID: {field_id} and depth: {depth} into integration context.")
                 merge_integration_context(cache)
                 return field_data
@@ -960,9 +963,10 @@ class Client(BaseClient):
 
     def get_field_value_name(self, field_id):
         cache = get_integration_context()
+        field_value_names = cache.setdefault("fieldValueNames", {})
 
-        if cache["fieldValueNames"].get(field_id):
-            return cache.get("fieldValueNames").get(field_id)
+        if cached_field_name := field_value_names.get(str(field_id)):
+            return cached_field_name
         res = self.do_rest_request("GET", f"{API_ENDPOINT}/core/system/fielddefinition/{field_id}")
         errors = get_errors_from_res(res)
         if errors:
@@ -970,7 +974,7 @@ class Client(BaseClient):
 
         if res.get("RequestedObject") and res.get("IsSuccessful"):
             field_obj = res["RequestedObject"]
-            cache["fieldValueNames"][field_obj.get("Id")] = field_obj.get("Name")
+            field_value_names[str(field_obj.get("Id"))] = field_obj.get("Name")
             merge_integration_context(cache)
             return field_obj.get("Name")
         return field_id
@@ -1680,6 +1684,23 @@ def print_cache_command(client: Client, args: dict[str, str]):
     return_outputs(cache, {}, {})
 
 
+def get_fetch_filter_value(from_time: datetime) -> str:
+    """Builds the value of the fetch's GreaterThan date filter.
+
+    Archer evaluates the date filter with minute precision (seconds are ignored), so a record created in the same
+    minute as `from_time` is excluded by GreaterThan. To not skip such records, the filter starts one minute before
+    the minute of `from_time`. Records that were already fetched are dropped later in `fetch_incidents`.
+
+    Args:
+        from_time: Time to start the fetch from (UTC).
+
+    Returns:
+        The filter value, without timezone suffix (the timezone is sent separately as UTC).
+    """
+    filter_time = from_time.replace(second=0, microsecond=0) - timedelta(minutes=1)
+    return filter_time.strftime(SEARCH_FILTER_DATE_FORMAT)
+
+
 def fetch_incidents(client: Client, params: dict, from_time: datetime, fetch_param_id: str) -> tuple[list, datetime]:
     """Fetches incidents.
 
@@ -1709,7 +1730,7 @@ def fetch_incidents(client: Client, params: dict, from_time: datetime, fetch_par
         app_id=app_id,
         fields_to_display=fields_to_display,
         field_to_search=date_field,
-        search_value=from_time.strftime(OCCURRED_FORMAT),
+        search_value=get_fetch_filter_value(from_time),
         date_operator="GreaterThan",
         max_results=max_results,
         xml_filter_conditions=xml_filter_conditions,
@@ -1792,8 +1813,9 @@ def main():
     base_url = params.get("url").strip("/")
 
     cache = get_integration_context()
-    if not cache.get("fieldValueList"):
-        cache["fieldValueList"] = {}
+    if "fieldValueList" not in cache or "fieldValueNames" not in cache:
+        cache.setdefault("fieldValueList", {})
+        cache.setdefault("fieldValueNames", {})
         merge_integration_context(cache)
 
     client = Client(
