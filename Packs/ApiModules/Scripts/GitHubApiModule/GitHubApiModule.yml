@@ -13,7 +13,7 @@ system: true
 scripttarget: 0
 dependson: {}
 timeout: 0s
-dockerimage: demisto/py3-tools:1.0.0.14648826
+dockerimage: demisto/github:1.0.0.TBD
 fromversion: 6.10.0
 tests:
 - No tests
