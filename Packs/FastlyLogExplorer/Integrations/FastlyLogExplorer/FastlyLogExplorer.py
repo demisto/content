@@ -185,7 +185,10 @@ def format_request_time(value: datetime) -> str:
 
 def parse_state_time(value: str) -> datetime:
     """Parse a time saved in the last run to a timezone-aware UTC datetime."""
-    parsed = arg_to_datetime(value)
+    try:
+        parsed = arg_to_datetime(value)
+    except ValueError as error:
+        raise DemistoException(f"[Date Helper] Could not parse the saved time '{value}'.") from error
     if parsed is None:
         raise DemistoException(f"[Date Helper] Could not parse the saved time '{value}'.")
     return to_utc(parsed)
@@ -304,7 +307,12 @@ def normalize_events(records: list[dict[str, Any]], fallback_time: datetime) -> 
     events: list[dict[str, Any]] = []
     for record in records:
         event = record.copy()
-        record_time = arg_to_datetime(record.get(RECORD_TIME_FIELD)) if record.get(RECORD_TIME_FIELD) else None
+        record_time: datetime | None = None
+        if raw_time := record.get(RECORD_TIME_FIELD):
+            try:
+                record_time = arg_to_datetime(raw_time)
+            except ValueError:
+                record_time = None
         if record_time is None:
             demisto.debug(f"[Date Helper] A record has no usable '{RECORD_TIME_FIELD}'. Using the window end as its time.")
         event[TIME_KEY] = format_request_time(to_utc(record_time) if record_time else fallback_time)
