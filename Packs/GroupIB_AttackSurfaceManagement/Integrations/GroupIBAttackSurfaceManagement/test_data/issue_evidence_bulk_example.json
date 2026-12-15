@@ -1,0 +1,28 @@
+{
+    "count": 2,
+    "items": [
+        {
+            "issueId": "issue-id-1",
+            "category": "SSL/TLS Security",
+            "testName": "Server uses old protocol",
+            "items": [
+                {
+                    "ciphers": [
+                        "TLS_RSA_WITH_AES_128_CBC_SHA"
+                    ],
+                    "firstSeen": "2025-04-11",
+                    "insecureRenegotiation": false,
+                    "ip": "203.0.113.10",
+                    "lastSeen": "2025-04-16",
+                    "port": 443,
+                    "tag": "TLSv1.0"
+                }
+            ]
+        },
+        {
+            "issueId": "issue-id-2",
+            "supported": false,
+            "reason": "Bulk evidence is not supported for this issue type. Use GET /api/v1/issues/evidence/{issueId}."
+        }
+    ]
+}
