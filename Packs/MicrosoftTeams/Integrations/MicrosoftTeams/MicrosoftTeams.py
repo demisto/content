@@ -22,6 +22,7 @@ from flask import Flask, Response, request
 from gevent.pywsgi import WSGIServer
 from jwt.algorithms import RSAAlgorithm
 from jwt.types import Options as JWTOptions
+from urllib3.util import parse_url
 
 # Disable insecure warnings
 requests.packages.urllib3.disable_warnings()  # type: ignore
@@ -41,6 +42,7 @@ BOT_PASSWORD: str = PARAMS.get("credentials", {}).get("password", "") or PARAMS.
 APP: Flask = Flask("demisto-teams")
 PLAYGROUND_INVESTIGATION_TYPE: int = 9
 GRAPH_BASE_URL: str = "https://graph.microsoft.com"
+GRAPH_HOST: str = urllib.parse.urlparse(GRAPH_BASE_URL).hostname or ""
 CERTIFICATE = replace_spaces_in_credential(PARAMS.get("creds_certificate", {}).get("identifier", "")) or demisto.params().get(
     "certificate", ""
 )
@@ -1713,6 +1715,43 @@ def add_user_to_chat(chat_id: str, user_type: str, user_id: str, share_history: 
     http_request("POST", url, json_=request_json)
 
 
+def is_https_link_on_host(link: str, expected_host: str) -> bool:
+    """
+    Check that a link uses HTTPS and points at the expected host.
+
+    Links with a backslash or with user info are rejected, and the host must be the same when
+    parsed by both urllib and urllib3 (which is what requests uses to send the request).
+
+    :param link: The link to check.
+    :param expected_host: The expected hostname.
+    :return: True if the link is an HTTPS URL on the expected host.
+    """
+    if not link or not expected_host or "\\" in link:
+        return False
+    expected_host = expected_host.lower()
+    parsed = urllib.parse.urlparse(link)
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.hostname != expected_host:
+        return False
+    try:
+        return (parse_url(link).host or "").lower() == expected_host
+    except Exception:
+        return False
+
+
+def validate_next_link(next_link: str) -> str:
+    """
+    Validate that a pagination link uses HTTPS and points at the Microsoft Graph host.
+
+    :param next_link: The pagination link provided as a command argument.
+    :return: The validated link.
+    :raises DemistoException: If the link is not an HTTPS URL pointing at the Microsoft Graph host.
+    """
+    if not is_https_link_on_host(next_link, GRAPH_HOST):
+        demisto.debug(f"Rejected next link, expected_host={GRAPH_HOST}")
+        raise DemistoException("Invalid next link: it must be the link returned by a previous call to the same command.")
+    return next_link
+
+
 def pages_puller(response: dict[str, Any], limit: int = 1) -> tuple[list, str | None]:
     """
     Retrieves a limited number of pages by repeatedly making requests to the API using the nextLink URL
@@ -2259,7 +2298,7 @@ def chat_message_list_command():
 
     if next_link and page_size:
         limit = page_size
-        messages_list_response: dict = cast(dict[str, Any], http_request("GET", next_link))
+        messages_list_response: dict = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
     else:
         messages_list_response = get_messages_list(
             chat_id=chat_id, odata_params={"$orderBy": args.get("order_by") + " desc", "$top": top}
@@ -2361,7 +2400,7 @@ def list_messages_command():
     order_by = args.get("order_by", "lastModifiedDateTime")
 
     if next_link:
-        messages_list_response = cast(dict[str, Any], http_request("GET", next_link))
+        messages_list_response = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
     else:
         entity_type, resolved_id = resolve_chat_or_channel(chat_or_channel, team_name)
         if not resolved_id:
@@ -2436,7 +2475,7 @@ def chat_list_command():
             demisto.debug(f"Get chat-list using the given arguments: {next_link=} and {page_size=}")
             limit = page_size
             # the $top in the request will be as in the previous query.
-            chats_list_response = cast(dict[str, Any], http_request("GET", next_link))
+            chats_list_response = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
         else:
             demisto.debug(f"Get chat-list using the given arguments: {limit=}")
             top = min(MAX_ITEMS_PER_RESPONSE, limit)
