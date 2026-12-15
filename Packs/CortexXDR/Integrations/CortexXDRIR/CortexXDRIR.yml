@@ -216,7 +216,60 @@ configuration:
 - additionalinfo: 'A comma-separated list of alert sources. Only incidents that contain alerts from at least one of these sources will be fetched. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. If no alert source is provided, incidents from all sources will be fetched.'
   display: Alert Sources to Fetch
   name: alert_sources
-  type: 0
+  options:
+  - XDR Agent
+  - XDR Analytics
+  - XDR Analytics BIOC
+  - XDR BIOC
+  - XDR IOC
+  - XDR Managed Threat Hunting
+  - Correlation
+  - Threat Intelligence
+  - Indicator Matching
+  - PAN NGFW
+  - IoT Security
+  - ASM
+  - Health
+  - Custom Alert
+  - Custom Issue
+  - Prisma Cloud
+  - Prisma Cloud Compute
+  - Prisma Browser
+  - SaaS Attachments
+  - SaaS Identity
+  - DLP
+  - AURL
+  - User Reported Phishing
+  - MIRRORING
+  - Posture Policy
+  - CSPM Scanner
+  - CIEM Scanner
+  - Kubernetes Scanner
+  - Agentless Disk Scanner
+  - Compute Policy
+  - Cloud Network Analyzer
+  - Data Policy
+  - Vulnerability Policy
+  - AI Security Posture
+  - Graph Engine
+  - Attack Path (Legacy)
+  - CAS Drift Scanner
+  - IaC Scanner
+  - CAS Secret Scanner
+  - Secrets Scanner
+  - CI/CD Risks
+  - CLI Scanner
+  - CAS CVE Scanner
+  - CAS License Scanner
+  - SAST Scanner
+  - DAST Scanner
+  - Package Operational Risk
+  - CAS Malicious Package Scanner
+  - CAS Attestation Scanner
+  - API Traffic Monitor
+  - API Posture Scanner
+  - AppSec Policy
+  type: 16
   section: Collect
   advanced: true
   required: false
