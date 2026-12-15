@@ -1,0 +1,21 @@
+category: Utilities
+commonfields:
+  id: ValidPreviewIntegration
+  version: -1
+configuration: []
+description: This connector provides early access to pre-GA functionality. Because it has not yet reached General Availability (GA) standards, features are still evolving, support is limited, and breaking changes may occur. Testing in a non-production environment is recommended.
+display: Valid Preview Integration (Preview)
+name: ValidPreviewIntegration
+script:
+  commands:
+  - arguments: []
+    description: Returns hello.
+    name: valid-preview-hello
+  dockerimage: demisto/python3:3.12.12.6947795
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)
