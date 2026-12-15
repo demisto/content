@@ -41,6 +41,10 @@ configuration:
   type: 8
   section: Collect
   required: false
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 - name: max_fetch
   display: Maximum number of security events per fetch
   type: 0
@@ -48,6 +52,10 @@ configuration:
   additionalinfo: 'The maximum number of security events to fetch per cycle. Each cycle makes up to 10 API calls of 100 events each.'
   section: Collect
   required: false
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 - defaultvalue: '1'
   display: Events Fetch Interval
   name: eventFetchInterval
@@ -55,6 +63,10 @@ configuration:
   section: Collect
   advanced: true
   required: false
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 script:
   commands:
   - name: tessian-get-events
@@ -78,7 +90,7 @@ script:
   type: python
   subtype: python3
   isfetchevents: true
-  dockerimage: demisto/fastapi:0.125.0.11206988
+  dockerimage: demisto/fastapi:0.163.1.14846051
 fromversion: 8.4.0
 tests:
 - No tests (auto formatted)

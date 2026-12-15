@@ -31,6 +31,5 @@
     "supportedModules": [
         "agentix",
         "xsiam"
-    ],
-    "defaultDataSource": "TessianEventCollector"
+    ]
 }
