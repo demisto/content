@@ -1,4 +1,4 @@
-This connector is currently in Preview, providing early access to integrations built for
+This integration is currently in Preview, providing early access to integrations built for
 emerging use cases. Preview content has not yet reached General Availability (GA) quality
 standards and differs from standard releases in the following ways:
 
