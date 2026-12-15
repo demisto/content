@@ -2554,6 +2554,27 @@ def test_azure_client_http_request_with_microsoft_client(mocker):
     assert result == {"result": "success"}
 
 
+def test_azure_client_http_request_microsoft_client_sends_storage_headers(mocker):
+    """
+    Given: An Azure client on the marketplace path (no connector ID) with the storage headers set.
+    When: The http_request method is called.
+    Then: MicrosoftClient receives the storage headers merged with the request headers, and no api-version is added.
+    """
+    mock_ms_client = mocker.Mock()
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
+    client = AzureClient()
+    client.storage_container_set_headers({"x-ms-blob-type": "BlockBlob"})
+
+    client.http_request(method="PUT", full_url="https://account.blob.core.windows.net/container", headers={"Custom": "1"})
+
+    call_kwargs = mock_ms_client.http_request.call_args.kwargs
+    assert call_kwargs["headers"]["x-ms-version"] == client.headers["x-ms-version"]
+    assert "x-ms-date" in call_kwargs["headers"]
+    assert call_kwargs["headers"]["x-ms-blob-type"] == "BlockBlob"
+    assert call_kwargs["headers"]["Custom"] == "1"
+    assert "api-version" not in call_kwargs["params"]
+
+
 def test_azure_client_get_rule(mocker, client):
     """
     Given: An Azure client and security rule parameters.

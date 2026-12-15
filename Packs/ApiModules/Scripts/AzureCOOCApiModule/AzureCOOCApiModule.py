@@ -592,7 +592,8 @@ class AzureBaseClient:
 
     - **Marketplace path** (Cortex XSOAR / Cortex XSIAM): ``MicrosoftClient`` authenticates with the
       configured ``connection_type``.
-    - **Cortex Platform path**: ``headers`` carry a CTS bearer token and requests go through ``BaseClient``.
+    - **Cortex Platform path** (``connector_id`` is set): ``headers`` carry a CTS bearer token and requests go
+      through ``BaseClient``.
 
     Integrations subclass it with their resource request methods (Azure: ``AzureClient``) and set the
     subclass as ``client_class`` on their ``AzureIntegration`` subclass.
@@ -731,6 +732,8 @@ class AzureBaseClient:
                 data=data,
             )
 
+        # self.headers holds headers set on the client (e.g. the storage x-ms-version and x-ms-date headers).
+        request_headers = self.headers | (headers or {})
         return self.ms_client.http_request(
             method=method,
             url_suffix=url_suffix,
@@ -738,7 +741,7 @@ class AzureBaseClient:
             json_data=json_data,
             params=params,
             resp_type=resp_type,
-            headers=headers,
+            headers=request_headers or None,
         )
 
     def handle_azure_error(
