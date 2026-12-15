@@ -12186,13 +12186,13 @@ def main():  # pragma: no cover
     params = demisto.params()
     command = demisto.command()
     args = demisto.args()
-    connector_id = get_connector_id()
 
     demisto.debug(f"Command: {command}")
     demisto.debug(f"Args: {args}")
     handle_proxy()
 
     try:
+        connector_id = get_connector_id()
         if command == "test-module":
             results = (
                 run_health_check_for_accounts(connector_id, CloudTypes.AWS.value, health_check)
