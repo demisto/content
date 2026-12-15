@@ -1,0 +1,12 @@
+{
+    "asana_asana_raw": {
+        "gid": {"type": "string", "is_array": false},
+        "created_at": {"type": "string", "is_array": false},
+        "event_type": {"type": "string", "is_array": false},
+        "event_category": {"type": "string", "is_array": false},
+        "actor": {"type": "string", "is_array": false},
+        "context": {"type": "string", "is_array": false},
+        "resource": {"type": "string", "is_array": false},
+        "details": {"type": "string", "is_array": false}
+    }
+}
