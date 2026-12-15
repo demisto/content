@@ -62,7 +62,7 @@ The legacy OProxy authentication uses an **Authentication Token** instead of a *
 
 * To get the credentials, insert the `license ID` and the `Customer Name` in the required fields of the HUB authentication page, then complete the authentication process to get the **Encryption Key**, **Authentication Token**, and **Registration ID**.
   * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
-  * To get the `Customer Name`, Go to **Settings** \> **ABOUT** \> **License**.
+  * To get the `Customer Name`, go to **Settings** > **ABOUT** > **License**.
 * Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
 * The integration selects the authentication method by the configured secret. Provide either a **Client Secret** or an **Authentication Token**, but not both.
 * Replacing an **Authentication Token** with a **Client Secret** in an existing instance triggers a new authentication.
