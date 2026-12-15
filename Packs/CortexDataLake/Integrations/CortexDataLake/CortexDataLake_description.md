@@ -14,7 +14,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 1. Go to the [HUB](https://apps.paloaltonetworks.com/apps) and log in using your Palo Alto Networks credentials.
 2. Under the `Cortex XSOAR` app, select the relevant instance. If you don't have an active `Cortex XSOAR` app, check out the Hub [Docs site](https://docs.paloaltonetworks.com/hub/hub-getting-started/get-started) to learn about app activation.
 3. Get the credentials from the HUB authentication page (see [Credentials](#credentials)):
-    * **Cortex Gateway (recommended)**: Complete the authentication process to get the **Encryption Key**, **Client Secret**, and **Registration ID**.
+    * **Cortex Gateway (recommended)**: Click **Start Authorization Process** and complete the authentication process to get the **Encryption Key**, **Client Secret**, and **Registration ID**.
     * **OProxy (deprecated)**: See [Legacy OProxy Authentication (Deprecated)](#legacy-oproxy-authentication-deprecated).
 4. Depending on your tenant, navigate to either of the following:
     * Cortex Agentix: **Settings** > **Data Collection** > **Data Sources & Integrations**.
