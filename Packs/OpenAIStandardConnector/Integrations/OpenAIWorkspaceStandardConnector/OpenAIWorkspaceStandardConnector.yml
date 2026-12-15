@@ -27,7 +27,7 @@ configuration:
 - display: Workspace ID
   name: workspace_id
   type: 0
-  required: false
+  required: true
   section: Connect
   additionalinfo: The Compliance workspace UUID.
 - display: Trust any certificate (not secure)

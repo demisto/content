@@ -6,7 +6,7 @@ Collect ChatGPT Compliance logs from a ChatGPT workspace. This integration is co
 | --- | --- | --- |
 | ChatGPT Server URL | The base URL for the ChatGPT Platform Compliance APIs. | False |
 | Compliance API Key | The Compliance API key used to collect ChatGPT Compliance logs. | False |
-| Workspace ID | The Compliance workspace UUID. | False |
+| Workspace ID | The Compliance workspace UUID. | True |
 | Trust any certificate (not secure) | Whether to bypass TLS certificate validation. Not recommended for production use. | False |
 | Use system proxy settings | Whether to route requests through the system HTTPS proxy configured on the server. | False |
 | Events types to fetch | The ChatGPT Compliance event types to fetch. | False |
