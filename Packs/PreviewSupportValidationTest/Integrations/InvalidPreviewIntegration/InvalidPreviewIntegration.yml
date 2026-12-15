@@ -11,7 +11,7 @@ script:
   - arguments: []
     description: Returns hello.
     name: invalid-preview-hello
-  dockerimage: demisto/python3:3.12.12.6947795
+  dockerimage: demisto/python3:3.12.13.10116658
   runonce: false
   script: '-'
   subtype: python3
