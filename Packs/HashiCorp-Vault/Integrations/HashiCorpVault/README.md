@@ -18,6 +18,33 @@ You are required to fill in only the *Authentication token* parameter. For more 
 
 You are required to fill in only the *Username / Role ID* parameter with the role ID and *Password / Secret ID* parameter with the secret ID, and check the *Use AppRole Auth Method* checkbox. For more details, see the [HashiCorp Vault documentation](https://www.vaultproject.io/docs/auth/approle).
 
+### Structured Secrets
+
+By default, each key in a fetched secret is treated as a username and its value as the password, so a single secret can produce several credentials.
+
+When the **Use structured secrets (username/password/certificate/workgroup)** parameter is enabled, a secret that has at least one of the following fields is fetched as a single Cortex credential:
+
+| **Vault secret field** | **Cortex credential field** |
+| --- | --- |
+| *(secret name)* | Name (the username is appended when *Concat username to credential object name* is enabled) |
+| `username` | Username |
+| `password` | Password |
+| `certificate` | Certificate (for example, an SSH private key) |
+| `workgroup` | Workgroup |
+
+Missing fields are left empty. Secrets that have none of these fields are fetched in the default format, so existing secrets are not affected.
+
+For example, the secret `prod-server` with the following data is fetched as one credential that can be used for SSH key-based authentication by integrations such as RemoteAccessV2:
+
+```json
+{
+  "username": "ubuntu",
+  "certificate": "-----BEGIN OPENSSH PRIVATE KEY-----\n..."
+}
+```
+
+Structured secrets are supported for the KV (versions 1 and 2) and Cubbyhole secrets engines.
+
 ## Configure HashiCorp Vault in Cortex
 
 | **Parameter** | **Description**                                                                                                                  | **Required** |
@@ -34,6 +61,7 @@ You are required to fill in only the *Username / Role ID* parameter with the rol
 | Fetches credentials | Mark as true to fetch credentials to the Cortex XSOAR credentials vault.                                                                 | False |
 | CSV list of secrets engine types to fetch secrets from | Possible values are KV, Cubbyhole, AWS.                                                                                           | False |
 | Concat username to credential object name | Should be used in case there are several secrets under the same folder in order to make the credential object unique.            | False |
+| Use structured secrets (username/password/certificate/workgroup) | When enabled, a secret that has at least one of the `username`, `password`, `certificate` or `workgroup` fields is fetched as a single credential. See [Structured Secrets](#structured-secrets). | False |
 
 ## Commands
 
