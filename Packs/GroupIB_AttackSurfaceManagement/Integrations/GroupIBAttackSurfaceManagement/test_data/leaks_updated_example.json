@@ -1,0 +1,79 @@
+{
+    "dateFrom": "2024-08-31",
+    "dateTo": "2024-09-19",
+    "count": 10,
+    "items": {
+        "company-id-1": {
+            "companyName": "Company A",
+            "companyWebsite": "example.org",
+            "count": 10,
+            "items": [
+                {
+                    "clientName": "Client A",
+                    "alertStatus": "Solved",
+                    "alertBody": {
+                        "status": "Low severity",
+                        "leakType": "TG Bot (Stealer logs)",
+                        "count": 427,
+                        "leaks": [
+                            {
+                                "domain": "smtp.example.net",
+                                "leak_name": "TG Bot (Stealer logs)",
+                                "login": "user1@example.com",
+                                "password": "a********5",
+                                "date": "10 Aug 2024"
+                            },
+                            {
+                                "domain": "smtp.example.net",
+                                "leak_name": "TG Bot (Stealer logs)",
+                                "login": "user2@example.com",
+                                "password": "1********",
+                                "date": "10 Sep 2024"
+                            }
+                        ],
+                        "test_id": 46,
+                        "firstSeen": "2023-06-03T00:00:00+00:00",
+                        "lastSeen": "2024-09-10T00:00:00+00:00",
+                        "valuetype": "domain",
+                        "testID": 46,
+                        "score": 22,
+                        "asset": "smtp.example.net",
+                        "category": "Leaked Credentials",
+                        "type": "Credentials from phishing or malware attack",
+                        "reason": "Found 427 leaked credentials for domain smtp.example.net from phishing or malware attack!",
+                        "hash": "hash-placeholder-1",
+                        "path": [
+                            {
+                                "name": "example.org",
+                                "type": "Domain",
+                                "degree": 19
+                            }
+                        ],
+                        "description": "Domain credentials stolen by hackers",
+                        "gibContext": "We have found credentials on the dark web or published in a leak database that seem to be valid for this domain. These credentials were harvested during a phishing or malware attack and could still be valid if the users did not change or update them.\nWe recommend checking the accounts of these users and blocking their access until the passwords have been (forcibly) changed or reset.",
+                        "log": []
+                    },
+                    "alertAdditionInfo": {},
+                    "alertFirstSeen": "2024-09-13T02:22:14+00:00",
+                    "alertLastSeen": "2024-09-14T02:22:42+00:00",
+                    "alertHash": "hash-placeholder-1",
+                    "alertLifetime": 1,
+                    "timestamp": "2024-09-14T02:22:42.172683+00:00",
+                    "alertMitreInfo": [
+                        {
+                            "name": "Valid Accounts",
+                            "id": "attack-pattern--placeholder-1",
+                            "mitre_id": "T1078"
+                        },
+                        {
+                            "name": "Brute Force",
+                            "id": "attack-pattern--placeholder-2",
+                            "mitre_id": "T1110"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "seqUpdate": 1726280562000000
+}
