@@ -300,6 +300,19 @@ def test_force_logout_command(mocker, client):
     assert kwargs["json_data"] == {"ID": "u-1"}
 
 
+def test_force_logout_command_reports_failure(mocker, client):
+    """
+    Given: SignOutEverywhere returns success=false.
+    When: running force_logout_command.
+    Then: a DemistoException is raised instead of reporting success.
+    """
+    mocker.patch.object(client, "_get_access_token", return_value=MOCK_ACCESS_TOKEN)
+    mocker.patch.object(client, "_http_request", return_value=_Resp(json_data={"success": False, "Message": "not authorized"}))
+
+    with pytest.raises(DemistoException, match="not authorized"):
+        force_logout_command(client, {"user_id": "u-1"})
+
+
 def test_remove_role_command_csv(mocker, client):
     mocker.patch.object(client, "_get_access_token", return_value=MOCK_ACCESS_TOKEN)
     resp = mocker.patch.object(client, "_http_request", return_value=_Resp(json_data={"success": True}))

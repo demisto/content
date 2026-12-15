@@ -101,12 +101,9 @@ def get_adoption_url(identity_url: str) -> str:
 
 
 def _extract_user_id(response: dict[str, Any]) -> str:
-    """Read the user's unique ID from a GetUserByName response.
+    """Read the user's unique ID (``Result.Uuid``) from a GetUserByName response.
 
-    The exact response shape is unconfirmed against a live tenant, so we probe a
-    few documented/likely locations in order:
-    ``UUID`` -> ``ID`` -> ``Result.ID`` -> ``Result.Users[0].ID``.
-    Raises a clear error if none is present.
+    Raises a clear error if it is not present.
     """
     if not isinstance(response, dict):
         raise DemistoException("Unexpected GetUserByName response: not a JSON object.")
@@ -114,8 +111,7 @@ def _extract_user_id(response: dict[str, Any]) -> str:
     result = response.get("Result")
     if not isinstance(result, dict) or not result.get("Uuid"):
         raise DemistoException(
-            "Could not resolve user unique ID from GetUserByName response. "
-            f"Response keys: {list(response.keys())}. Verify the response shape against your tenant Swagger."
+            "Could not resolve user unique ID from GetUserByName response. " f"Response keys: {list(response.keys())}."
         )
     return str(result["Uuid"])
 
@@ -459,7 +455,7 @@ def test_module(client: Client) -> str:
 
 def get_user_by_name_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Resolve a username to its user unique ID."""
-    username = args["username"]
+    username = args.get("username")
     response = client.identity_request("/CDirectoryService/GetUserByName", {"username": username}, idempotent=True)
     user_id = _extract_user_id(response)
 
@@ -489,22 +485,25 @@ def _set_user_state(client: Client, user_id: str, state: str) -> CommandResults:
 
 
 def lock_user_command(client: Client, args: dict[str, Any]) -> CommandResults:
-    return _set_user_state(client, args["user_id"], STATE_LOCKED)
+    return _set_user_state(client, args.get("user_id", ""), STATE_LOCKED)
 
 
 def disable_user_command(client: Client, args: dict[str, Any]) -> CommandResults:
-    return _set_user_state(client, args["user_id"], STATE_DISABLED)
+    return _set_user_state(client, args.get("user_id", ""), STATE_DISABLED)
 
 
 def unlock_user_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Reverse a lock/disable by setting the state back to None."""
-    return _set_user_state(client, args["user_id"], STATE_NONE)
+    return _set_user_state(client, args.get("user_id", ""), STATE_NONE)
 
 
 def force_logout_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """End all of a user's sessions/cookies"""
-    user_id = args["user_id"]
+    user_id = args.get("user_id")
     response = client.identity_request("/UserMgmt/SignOutEverywhere", {"ID": user_id}, idempotent=True)
+    # The endpoint may return an empty body (204); fail only when the API explicitly reports success=false.
+    if isinstance(response, dict) and response.get("success") is False:
+        _raise_if_identity_failed(response, f"force logout of user {user_id}")
 
     outputs = {"ID": user_id, "Success": True}
     return CommandResults(
@@ -521,7 +520,7 @@ def expire_password_command(client: Client, args: dict[str, Any]) -> CommandResu
 
     ChangeUser needs the user unique ID, so the username is resolved first; the output stays keyed by username.
     """
-    username = args["username"]
+    username = args.get("username")
     lookup = client.identity_request("/CDirectoryService/GetUserByName", {"username": username}, idempotent=True)
     user_id = _extract_user_id(lookup)
     response = client.identity_request(
@@ -541,8 +540,8 @@ def expire_password_command(client: Client, args: dict[str, Any]) -> CommandResu
 
 def remove_role_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Strip standing privilege by removing users from a role."""
-    role_id = args["role_id"]
-    user_ids = argToList(args["user_ids"])
+    role_id = args.get("role_id")
+    user_ids = argToList(args.get("user_ids"))
     response = client.identity_request(
         "/SaasManage/RemoveUsersAndGroupsFromRole", {"Name": role_id, "Users": user_ids}, idempotent=True
     )
@@ -594,7 +593,7 @@ def get_account_command(client: Client, args: dict[str, Any]) -> CommandResults:
 
 def get_account_details_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Fetch a single account's details by ID."""
-    account_id = args["account_id"]
+    account_id = args.get("account_id")
     response = client.privilege_cloud_request(f"/Accounts/{account_id}", method="GET")
 
     outputs = {field: response.get(field) for field in ACCOUNT_OUTPUT_FIELDS}
@@ -654,7 +653,7 @@ def list_sessions_command(client: Client, args: dict[str, Any]) -> CommandResult
 
 def terminate_session_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Terminate a live privileged session by GUID."""
-    session_guid = args["session_guid"]
+    session_guid = args.get("session_guid")
     response = client.privilege_cloud_request(f"/LiveSessions/{session_guid}/Terminate/", idempotent=True)
 
     outputs = {"SessionGuid": session_guid, "Action": "Terminate", "Success": True}
@@ -682,11 +681,11 @@ def _session_pause_action(client: Client, session_guid: str, action: str) -> Com
 
 
 def suspend_session_command(client: Client, args: dict[str, Any]) -> CommandResults:
-    return _session_pause_action(client, args["session_guid"], "Suspend")
+    return _session_pause_action(client, args.get("session_guid", ""), "Suspend")
 
 
 def resume_session_command(client: Client, args: dict[str, Any]) -> CommandResults:
-    return _session_pause_action(client, args["session_guid"], "Resume")
+    return _session_pause_action(client, args.get("session_guid", ""), "Resume")
 
 
 # --- Privilege Cloud: credential actions -----------------------------------
@@ -694,7 +693,7 @@ def resume_session_command(client: Client, args: dict[str, Any]) -> CommandResul
 
 def rotate_credential_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Trigger an immediate CPM credential change on an account."""
-    account_id = args["account_id"]
+    account_id = args.get("account_id")
     change_for_group = argToBoolean(args.get("change_creds_for_group", False))
     response = client.privilege_cloud_request(f"/Accounts/{account_id}/Change/", {"ChangeCredsForGroup": change_for_group})
 
@@ -710,7 +709,7 @@ def rotate_credential_command(client: Client, args: dict[str, Any]) -> CommandRe
 
 def verify_credential_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Mark an account for CPM verification."""
-    account_id = args["account_id"]
+    account_id = args.get("account_id")
     response = client.privilege_cloud_request(f"/Accounts/{account_id}/Verify/", idempotent=True)
 
     outputs = {"AccountId": account_id, "Action": "Verify", "Success": True}
@@ -726,8 +725,8 @@ def verify_credential_command(client: Client, args: dict[str, Any]) -> CommandRe
 def vault_account_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Bring an unmanaged risky account under Idira management."""
     body: dict[str, Any] = {
-        "platformId": args["platform_id"],
-        "safeName": args["safe_name"],
+        "platformId": args.get("platform_id"),
+        "safeName": args.get("safe_name"),
     }
     for arg_key, body_key in (
         ("name", "name"),
@@ -740,7 +739,7 @@ def vault_account_command(client: Client, args: dict[str, Any]) -> CommandResult
         if value not in (None, ""):
             body[body_key] = value
     if "automatic_management_enabled" in args:
-        body["secretManagement"] = {"automaticManagementEnabled": argToBoolean(args["automatic_management_enabled"])}
+        body["secretManagement"] = {"automaticManagementEnabled": argToBoolean(args.get("automatic_management_enabled"))}
 
     response = client.privilege_cloud_request("/Accounts", body)
 
@@ -802,12 +801,12 @@ def _set_access_policy_status(client: Client, policy_id: str, status: str) -> Co
 
 def disable_access_policy_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Revoke standing/JIT access by disabling a SIA access policy. Reversible with enable-access-policy."""
-    return _set_access_policy_status(client, args["policy_id"], POLICY_STATUS_DISABLED)
+    return _set_access_policy_status(client, args.get("policy_id", ""), POLICY_STATUS_DISABLED)
 
 
 def enable_access_policy_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Reverse a disable by setting the policy status back to Enabled."""
-    return _set_access_policy_status(client, args["policy_id"], POLICY_STATUS_ENABLED)
+    return _set_access_policy_status(client, args.get("policy_id", ""), POLICY_STATUS_ENABLED)
 
 
 # endregion

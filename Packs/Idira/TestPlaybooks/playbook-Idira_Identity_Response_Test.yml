@@ -1,7 +1,7 @@
 id: Idira Identity Response - Test
 version: -1
 name: Idira Identity Response - Test
-description: 'Tests the Idira Identity Response integration: user lookup, lock/disable/unlock, force logout and password expiry on the test user xsoar-qa-idira-test@c3.demo, and the Privilege Cloud account, credential-verify and session commands.'
+description: 'Tests the Idira Identity Response integration: user lookup, lock/disable/unlock, force logout and password expiry on the test user xsoar-qa-idira-test@c3.demo, and the Privilege Cloud account and session commands.'
 starttaskid: '0'
 tasks:
   '0':
@@ -931,7 +931,7 @@ tasks:
       '#default#':
       - '33'
       'yes':
-      - '25'
+      - '27'
     conditions:
     - label: 'yes'
       condition:
@@ -947,87 +947,6 @@ tasks:
         "position": {
           "x": 50,
           "y": 4775
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 0
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  '25':
-    id: '25'
-    taskid: f29e4588-2948-4b39-9e77-68a979244330
-    type: regular
-    task:
-      id: f29e4588-2948-4b39-9e77-68a979244330
-      version: -1
-      iscommand: true
-      brand: IdiraIdentityResponse
-      name: idira-identity-response-verify-credential
-      description: ''
-      script: IdiraIdentityResponse|||idira-identity-response-verify-credential
-      type: regular
-    nexttasks:
-      '#none#':
-      - '26'
-    scriptarguments:
-      account_id:
-        complex:
-          root: IdiraTest
-          accessor: AccountID
-    separatecontext: false
-    continueonerrortype: ''
-    view: |-
-      {
-        "position": {
-          "x": 50,
-          "y": 4950
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 0
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  '26':
-    id: '26'
-    taskid: c9e5dddc-6eaf-42a0-a60f-84c16bc48824
-    type: condition
-    task:
-      id: c9e5dddc-6eaf-42a0-a60f-84c16bc48824
-      version: -1
-      iscommand: false
-      brand: ''
-      name: Verify IdiraIdentityResponse.CredentialAction.Action = Verify
-      description: 'Fails the playbook (via PrintErrorEntry) if the condition is not met.'
-      type: condition
-    nexttasks:
-      '#default#':
-      - '33'
-      'yes':
-      - '27'
-    conditions:
-    - label: 'yes'
-      condition:
-      - - operator: isEqualString
-          left:
-            value:
-              simple: IdiraIdentityResponse.CredentialAction.Action
-            iscontext: true
-          right:
-            value:
-              simple: Verify
-    separatecontext: false
-    continueonerrortype: ''
-    view: |-
-      {
-        "position": {
-          "x": 50,
-          "y": 5125
         }
       }
     note: false
@@ -1062,7 +981,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 5300
+          "y": 4950
         }
       }
     note: false
@@ -1090,7 +1009,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 5650
+          "y": 5300
         }
       }
     note: false
@@ -1241,7 +1160,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 5475
+          "y": 5125
         }
       }
     note: false
@@ -1288,7 +1207,7 @@ view: |-
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 5975,
+        "height": 5625,
         "width": 930,
         "x": 50,
         "y": 50
