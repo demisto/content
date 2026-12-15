@@ -35,6 +35,7 @@ This integration was integrated and tested with version 2.6.5 of Cortex XDR - IR
 | Use system proxy settings |  | False |
 | Prevent Only Mode | Whether the XDR tenant mode is prevent only | False |
 | Incident Statuses to Fetch | The statuses of the incidents that will be fetched. If no status is provided then incidents of all the statuses will be fetched. Note: An incident whose status was changed to a filtered status after its creation time will not be fetched. | False |
+| Alert Sources to Fetch | A comma-separated list of alert sources. Only incidents that contain alerts from at least one of these sources will be fetched. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. If no alert source is provided, incidents from all sources will be fetched. | False |
 | Minimize Incident Information | Whether to fetch only the essential incident's fields - without Network Artifacts and File Artifacts to minimize the incident's information. | False |
 | Minimize Alert Information | Whether to fetch only the essential alert fields in order to minimize the incident's information. Possible values: null_values to remove all null values from alerts data, or any other field of an alert. | False |
 | Close all related alerts in XDR | Close all related alerts in Cortex XDR once an incident has been closed in Cortex XSOAR. | False |
@@ -4439,6 +4440,7 @@ Returns a list of cases based on the specified filters.
 | created_before | Filters cases that were created before this date. Supports natural language expressions such as "one year". | Optional |
 | created_after | Filters cases that were created after this date. Supports natural language expressions such as "one year". | Optional |
 | status | A comma-separated list of statuses to filter by. | Optional |
+| alert_sources | A comma-separated list of alert sources to filter by. Returns only cases that contain alerts from at least one of these sources. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. Note: this filter is applied only when extra_data is set to true. | Optional |
 | sort_field | The field by which to sort the results. Note: sorting by severity is not supported when extra_data is set to true. Possible values are: case_id, severity, creation_time. | Optional |
 | sort_order | The order in which to sort the results. Possible values are: asc, desc. | Optional |
 | limit | Maximum number of cases to return. | Optional |

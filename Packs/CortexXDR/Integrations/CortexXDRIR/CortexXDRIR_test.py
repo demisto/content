@@ -136,6 +136,63 @@ def test_fetch_incidents_filtered_by_status(requests_mock, mocker):
     assert raw_json["status"] == "new"
 
 
+@freeze_time("1993-06-17 11:00:00 GMT")
+def test_fetch_incidents_passes_alert_sources(mocker):
+    """
+    Given:
+        - A list of alert sources to fetch
+    When:
+        - Running fetch_incidents
+    Then:
+        - Verify the alert sources are passed to get_multiple_incidents_extra_data
+    """
+    from CortexXDRIR import Client, fetch_incidents
+
+    client = Client(base_url=f"{XDR_URL}/public_api/v1", verify=False, timeout=120, proxy=False)
+    get_incidents_mock = mocker.patch.object(Client, "get_multiple_incidents_extra_data", return_value=[])
+    mocker.patch.object(Client, "save_modified_incidents_to_integration_context")
+    alert_sources = ["XDR Agent", "Correlation"]
+
+    fetch_incidents(client, "3 month", "MyInstance", exclude_artifacts=False, last_run={}, alert_sources=alert_sources)
+
+    assert get_incidents_mock.call_args.kwargs["alert_sources"] == alert_sources
+
+
+@pytest.mark.parametrize(
+    "alert_sources, expected_filters",
+    [
+        (
+            ["XDR Agent", "Correlation"],
+            [
+                {"field": "alert_sources", "operator": "in", "value": ["XDR Agent", "Correlation"]},
+                {"field": "creation_time", "operator": "gte", "value": 1000},
+            ],
+        ),
+        ([], [{"field": "creation_time", "operator": "gte", "value": 1000}]),
+    ],
+)
+def test_get_multiple_incidents_extra_data_alert_sources_filter(mocker, alert_sources, expected_filters):
+    """
+    Given:
+        - A list of alert sources (or an empty list)
+    When:
+        - Calling Client.get_multiple_incidents_extra_data
+    Then:
+        - Verify the alert_sources filter is added with the "in" operator only when alert sources are provided
+    """
+    from CortexXDRIR import Client
+
+    client = Client(base_url=f"{XDR_URL}/public_api/v1", verify=False, timeout=120, proxy=False)
+    mocker.patch("CortexXDRIR.ALERTS_LIMIT_PER_INCIDENTS", new=50)
+    http_request_mock = mocker.patch.object(client, "_http_request", return_value={"reply": {"incidents": []}})
+
+    client.get_multiple_incidents_extra_data(
+        exclude_artifacts=False, gte_creation_time_milliseconds=1000, alert_sources=alert_sources
+    )
+
+    assert http_request_mock.call_args.kwargs["json_data"]["request_data"]["filters"] == expected_filters
+
+
 def return_extra_data_result(*args, **kwargs):
     raise Exception("Rate limit exceeded")
 
@@ -2393,6 +2450,7 @@ def test_fetch_incidents_multiple_incidents_extra_data_with_excluded_fields(mock
     mock_client.get_multiple_incidents_extra_data.assert_called_with(
         gte_creation_time_milliseconds=0,
         statuses=statuses,
+        alert_sources=[],
         limit=max_fetch + len(last_run["dedup_incidents"]),
         starred=starred,
         starred_incidents_fetch_window=None,
@@ -4620,3 +4678,27 @@ def test_case_list_command_extra_data_maps_sort_field(mocker):
     call_kwargs = mock_extra_data.call_args.kwargs
     assert call_kwargs["sort_field"] == "incident_id"
     assert call_kwargs["sort_order"] == "asc"
+
+
+def test_case_list_command_alert_sources(mocker):
+    """
+    Given:
+        - args for the case list command with alert_sources.
+    When:
+        - Running case_list_command with extra_data=true and with extra_data=false.
+    Then:
+        - With extra_data=true, the alert sources are passed to get_multiple_incidents_extra_data.
+        - With extra_data=false, no alert_sources filter is sent to search_cases.
+    """
+    from CortexXDRIR import Client, case_list_command
+
+    client = Client(base_url=f"{XDR_URL}/public_api/v1", verify=False, timeout=120, proxy=False)
+    mock_extra_data = mocker.patch.object(Client, "get_multiple_incidents_extra_data", return_value=[])
+    mock_search = mocker.patch.object(Client, "search_cases", return_value=[])
+
+    case_list_command(client, {"extra_data": "true", "alert_sources": "XDR Agent,Correlation"})
+    assert mock_extra_data.call_args.kwargs["alert_sources"] == ["XDR Agent", "Correlation"]
+
+    case_list_command(client, {"extra_data": "false", "alert_sources": "XDR Agent,Correlation"})
+    sent_filters = mock_search.call_args.args[0]["request_data"]["filters"]
+    assert all(search_filter["field"] != "alert_sources" for search_filter in sent_filters)

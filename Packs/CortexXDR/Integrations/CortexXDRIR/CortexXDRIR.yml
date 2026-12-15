@@ -213,6 +213,13 @@ configuration:
   section: Collect
   advanced: true
   required: false
+- additionalinfo: 'A comma-separated list of alert sources. Only incidents that contain alerts from at least one of these sources will be fetched. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. If no alert source is provided, incidents from all sources will be fetched.'
+  display: Alert Sources to Fetch
+  name: alert_sources
+  type: 0
+  section: Collect
+  advanced: true
+  required: false
 - additionalinfo: "Whether to fetch only the essential incident's fields - without Network Artifacts and File Artifacts to minimize the incident's information."
   display: Minimize Incident Information
   name: exclude_fields
@@ -4255,6 +4262,9 @@ script:
     - description: A comma-separated list of statuses to filter by.
       isArray: true
       name: status
+    - description: 'A comma-separated list of alert sources to filter by. Returns only cases that contain alerts from at least one of these sources. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. Note: this filter is applied only when extra_data is set to true.'
+      isArray: true
+      name: alert_sources
     - auto: PREDEFINED
       description: "The field by which to sort the results. Note: sorting by severity is not supported when extra_data is set to true."
       name: sort_field
