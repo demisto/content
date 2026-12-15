@@ -1609,6 +1609,7 @@ Get the Detection Library platform rules that carry a given tag. "Emerging Threa
 #### Human Readable Output
 
 >### Sentinel One - Platform Rules tagged 'emergingThreat'
+>
 >|ID|Name|Severity|Status|Tags|Sources|Attack Surfaces|
 >|---|---|---|---|---|---|---|
 >| 1000000000000000010 | Browser Launch with Suspicious Calendaromatic Command-Line Arguments | High | Active | autoDefault,<br>emergingThreat | SentinelOne | Endpoint |
@@ -1683,6 +1684,7 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 #### Human Readable Output
 
 >### Sentinel One - UAM Alerts By Rule Name
+>
 >|ID|Name|Severity|Status|Analyst Verdict|Created At|Asset Name|
 >|---|---|---|---|---|---|---|
 >| 00000000-0000-0000-0000-000000000001 | Potential Yurei Ransomware Execution | HIGH | NEW | UNDEFINED | 2026-11-30T10:41:29.274Z | DUMMY-HOST-01 |
