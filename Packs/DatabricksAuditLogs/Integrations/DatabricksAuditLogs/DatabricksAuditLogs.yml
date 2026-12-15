@@ -12,14 +12,6 @@ configuration:
   required: true
   section: Connect
   additionalinfo: The workspace host, for example https://dbc-xxxxx.cloud.databricks.com.
-- displaypassword: Personal Access Token
-  name: credentials
-  type: 9
-  hiddenusername: true
-  required: true
-  section: Connect
-  display: ''
-  additionalinfo: A personal access token with the sql scope (or with no scope restriction).
 - display: Warehouse ID
   name: warehouse_id
   type: 0
@@ -67,7 +59,7 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: '1'
-description: Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex XSIAM.
+description: Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex.
 display: Databricks Audit Logs
 name: Databricks Audit Logs
 script:
@@ -98,7 +90,6 @@ script:
   isfetchevents: true
   dockerimage: demisto/fastapi:0.163.1.14846051
 marketplaces:
-- marketplacev2
 - platform
 fromversion: 8.15.0
 tests:

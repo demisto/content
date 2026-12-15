@@ -471,7 +471,7 @@ def test_test_module_missing_warehouse_when_fetching(client):
 
 
 def test_client_request_shapes(mocker):
-    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", api_key="tok", verify=True, proxy=False)
+    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", verify=True, proxy=False)
     http = mocker.patch.object(client, "_http_request", return_value={})
 
     client.execute_sql_statement("wh-1", "SELECT 1", [{"name": "a"}])
@@ -497,4 +497,63 @@ def test_client_request_shapes(mocker):
     assert http.call_args.args == ("POST", "/api/2.0/sql/statements/s1/cancel")
     client.list_warehouses()
     assert http.call_args.args == ("GET", "/api/2.0/sql/warehouses")
-    assert client._headers["Authorization"] == "Bearer tok"
+
+
+""" ConnectUs (UCP) authentication """
+
+
+def test_client_sets_no_auth_header():
+    """BaseClient injects the brokered token per request; the client must not set its own header."""
+    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", verify=True, proxy=False)
+    assert "Authorization" not in client._headers
+    assert client._headers["Accept"] == "application/json"
+
+
+def test_client_selects_profile_by_sub_capability():
+    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", verify=True, proxy=False)
+    assert client._resolve_ucp_capability() == ("log-collection", "log-collection_databricks-audit-logs")
+
+
+def _run_main(mocker, command, params, use_ucp=True):
+    mocker.patch.object(integration, "should_use_ucp_auth", return_value=use_ucp)
+    mocker.patch.object(integration.demisto, "params", return_value=params)
+    mocker.patch.object(integration.demisto, "args", return_value={})
+    mocker.patch.object(integration.demisto, "command", return_value=command)
+    mocker.patch.object(integration.demisto, "error")  # main() logs the traceback on failure
+    mocker.patch.object(integration.Client, "list_warehouses", return_value={"warehouses": []})
+    results = mocker.patch.object(integration, "return_results")
+    error = mocker.patch.object(integration, "return_error")
+    integration.main()
+    return results, error
+
+
+BASE_PARAMS = {"url": "https://dbc-1.cloud.databricks.com", "warehouse_id": "wh-1", "isFetchEvents": True}
+
+
+def test_main_test_module_under_ucp(mocker):
+    results, error = _run_main(mocker, "test-module", dict(BASE_PARAMS))
+    error.assert_not_called()
+    results.assert_called_once_with("ok")
+
+
+def test_main_requires_ucp(mocker):
+    """Outside the connector there is no token source, so every command fails with a clear message."""
+    results, error = _run_main(mocker, "test-module", dict(BASE_PARAMS), use_ucp=False)
+    results.assert_not_called()
+    assert integration.UCP_REQUIRED_ERROR in error.call_args.args[0]
+
+
+def test_main_handles_none_params(mocker):
+    """ConnectUs sends unfilled fields as None, not ""."""
+    params = {
+        "url": "https://dbc-1.cloud.databricks.com",
+        "warehouse_id": "wh-1",
+        "insecure": None,
+        "proxy": None,
+        "max_events_per_fetch": None,
+        "collect_account_level_events": None,
+        "isFetchEvents": None,
+    }
+    results, error = _run_main(mocker, "test-module", params)
+    error.assert_not_called()
+    results.assert_called_once_with("ok")

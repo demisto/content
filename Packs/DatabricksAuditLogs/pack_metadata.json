@@ -1,6 +1,6 @@
 {
     "name": "Databricks Audit Logs",
-    "description": "Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex XSIAM. Used by the Databricks Standard Connector.",
+    "description": "Collects Databricks audit events, including login events, from the system.access.audit system table into Cortex. Used by the Databricks Standard Connector.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "serverMinVersion": "8.15.0",
@@ -21,7 +21,6 @@
     ],
     "githubUser": [],
     "marketplaces": [
-        "marketplacev2",
         "platform"
     ],
     "supportedModules": [

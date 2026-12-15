@@ -1,10 +1,10 @@
 # Databricks Audit Logs
 
-This pack collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex XSIAM, using the Databricks SQL Statement Execution API.
+This pack collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex, using the Databricks SQL Statement Execution API.
 
 The events are stored in the `databricks_audit_raw` dataset.
 
-It is configured from the **Databricks** connector, under the **Log Collection** capability.
+It is available only on the Cortex platform, and is configured from the **Databricks** connector, under the **Log Collection** capability.
 
 ## What does this pack contain?
 

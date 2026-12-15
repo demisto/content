@@ -1,7 +1,6 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa: F401
-from ContentClientApiModule import *  # noqa: F401,F403
 
 import json
 import time
@@ -14,6 +13,15 @@ from datetime import UTC, datetime, timedelta
 VENDOR = "databricks"
 PRODUCT = "audit"  # Dataset: databricks_audit_raw
 SOURCE_LOG_TYPE = "audit"
+
+# ConnectUs: the handler subscribes to this sub-capability of log-collection, and the
+# connection profile (api_key.databricks_pat) is selected by it.
+UCP_CAPABILITY = "log-collection"
+UCP_SUB_CAPABILITY = "log-collection_databricks-audit-logs"
+UCP_REQUIRED_ERROR = (
+    "Databricks Audit Logs runs only through the Databricks connector. "
+    "Configure it from Data Sources, where the Personal Access Token is entered in the connection."
+)
 
 DEFAULT_MAX_EVENTS_PER_FETCH = 10000
 DEFAULT_GET_EVENTS_LIMIT = 50
@@ -54,18 +62,26 @@ WAREHOUSE_ID_MISSING_ERROR = (
 """ CLIENT """
 
 
-class Client(ContentClient):
-    """Client for the Databricks workspace REST API (SQL Statement Execution API)."""
+class Client(BaseClient):
+    """Client for the Databricks workspace REST API (SQL Statement Execution API).
 
-    def __init__(self, base_url: str, api_key: str, verify: bool, proxy: bool):
+    Authentication is ConnectUs (UCP) only: the personal access token comes from the api_key
+    connection profile, and BaseClient injects it on every request as "Authorization: Bearer <key>",
+    which is the header Databricks expects, so no UCP hook is overridden and no header is set here.
+    """
+
+    def __init__(self, base_url: str, verify: bool, proxy: bool):
         super().__init__(
             base_url=base_url,
             verify=verify,
             proxy=proxy,
-            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            headers={"Accept": "application/json"},
             timeout=REQUEST_TIMEOUT_SECONDS,
-            client_name="DatabricksAuditLogs",
         )
+
+    def _resolve_ucp_capability(self) -> tuple:
+        """Select the connection profile by the handler's sub-capability, for every command."""
+        return UCP_CAPABILITY, UCP_SUB_CAPABILITY
 
     def list_warehouses(self) -> dict:
         return self._http_request("GET", "/api/2.0/sql/warehouses")
@@ -354,25 +370,23 @@ def main() -> None:  # pragma: no cover
     demisto.debug(f"Command being called is {command}")
 
     try:
-        credentials = params.get("credentials") or {}
-        api_key = credentials.get("password", "") if isinstance(credentials, dict) else str(credentials)
-        if not api_key:
-            raise DemistoException("Personal Access Token is required.")
+        if not should_use_ucp_auth():
+            # The token is brokered by the platform through the connector's connection profile.
+            raise DemistoException(UCP_REQUIRED_ERROR)
         warehouse_id = (params.get("warehouse_id") or "").strip()
         max_events_per_fetch = arg_to_number(params.get("max_events_per_fetch")) or DEFAULT_MAX_EVENTS_PER_FETCH
         if max_events_per_fetch <= 0:
             raise DemistoException("The maximum number of events per fetch must be a positive number.")
-        collect_account_level_events = argToBoolean(params.get("collect_account_level_events", False))
+        collect_account_level_events = argToBoolean(params.get("collect_account_level_events") or False)
 
         client = Client(
             base_url=normalize_base_url(params.get("url")),
-            api_key=api_key,
-            verify=not argToBoolean(params.get("insecure", False)),
-            proxy=argToBoolean(params.get("proxy", False)),
+            verify=not argToBoolean(params.get("insecure") or False),
+            proxy=argToBoolean(params.get("proxy") or False),
         )
 
         if command == "test-module":
-            return_results(test_module(client, warehouse_id, argToBoolean(params.get("isFetchEvents", False))))
+            return_results(test_module(client, warehouse_id, argToBoolean(params.get("isFetchEvents") or False)))
 
         elif command == "fetch-events":
             events, next_run = fetch_events(

@@ -1,5 +1,5 @@
-Collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex XSIAM, using the SQL Statement Execution API.
-This integration is configured from the **Databricks** connector, under the **Log Collection** capability. The events are stored in the `databricks_audit_raw` dataset.
+Collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex, using the SQL Statement Execution API.
+This integration is available only on the Cortex platform, and is configured from the **Databricks** connector, under the **Log Collection** capability. The Personal Access Token is entered in the connector's connection, not in the integration. The events are stored in the `databricks_audit_raw` dataset.
 
 ## Prerequisites
 
@@ -26,7 +26,6 @@ Most audit events are available only in the region of their workspace, while acc
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Databricks Workspace URL | The workspace host, for example `https://dbc-xxxxx.cloud.databricks.com`. | True |
-| Personal Access Token | A personal access token with the `sql` scope (or with no scope restriction). | True |
 | Warehouse ID | The ID of the SQL warehouse that runs the audit query. | True |
 | Trust any certificate (not secure) | | False |
 | Use system proxy settings | | False |
