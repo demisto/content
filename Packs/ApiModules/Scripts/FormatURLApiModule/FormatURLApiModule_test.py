@@ -470,8 +470,11 @@ class TestFormatURL:
     cidr_strings = [
         ("192.168.0.0/16", True),  # Valid CIDR
         ("192.168.0.0/16.", True),  # Valid CIDR with an extra char caught by the regex
-        ("192.168.0.1/16", False),  # Invalid CIDR
-        ("192.168.0.1/16.", False),  # Invalid CIDR with an extra char caught by the regex
+        ("192.168.0.1/16", True),  # Valid CIDR with host bits set
+        ("192.168.0.1/16.", True),  # Valid CIDR with host bits set and an extra char caught by the regex
+        ("10.0.0.1/15", True),  # Valid CIDR with host bits set
+        ("10.0.0.1/33", False),  # Invalid prefix length
+        ("10.0.0.1/path", False),  # Not a CIDR
     ]
 
     @pytest.mark.parametrize("input, expected", cidr_strings)
