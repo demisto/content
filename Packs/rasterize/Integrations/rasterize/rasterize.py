@@ -5,6 +5,7 @@ import logging
 import psutil
 import base64
 import fcntl
+import math
 import os
 import pychrome
 import random
@@ -94,6 +95,17 @@ TAB_CLOSE_WAIT_TIME = 1
 # Used it in several places
 DEFAULT_RETRIES_COUNT = 4
 DEFAULT_RETRY_WAIT_IN_SECONDS = 3
+
+# Startup wait for a freshly launched Chrome. Script workers have a small CPU quota, and a cold
+# Chrome start there was observed taking 30s+ under load.
+try:
+    # arg_to_number raises on a non-numeric value, so keep the fallback to avoid failing at import time.
+    CHROME_STARTUP_TIMEOUT_SECONDS = arg_to_number(os.getenv("CHROME_STARTUP_TIMEOUT_SECONDS")) or 90
+except ValueError as e:
+    demisto.info(f"Exception trying to parse CHROME_STARTUP_TIMEOUT_SECONDS, {e}\nTrace:{traceback.format_exc()}")
+    CHROME_STARTUP_TIMEOUT_SECONDS = 90
+CHROME_STARTUP_POLL_INTERVAL_SECONDS = 1
+CHROME_STARTUP_POLL_REQUEST_TIMEOUT_SECONDS = 5
 PAGES_LIMITATION = 20
 SCREENSHOT_TIMEOUT = 60
 
@@ -114,18 +126,18 @@ except Exception as e:
 FIRST_CHROME_PORT = 9301
 
 try:
-    env_max_chromes_count = os.getenv("MAX_CHROMES_COUNT", "64")
-    MAX_CHROMES_COUNT = int(env_max_chromes_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROMES_COUNT, {e}")
+    MAX_CHROMES_COUNT = arg_to_number(demisto.params().get("max_chromes_count") or os.getenv("MAX_CHROMES_COUNT")) or 64
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chromes_count, {e}")
     MAX_CHROMES_COUNT = 64
 
 try:
     # Max number of tabs each Chrome will open before not responding for more requests
-    env_max_chrome_tabs_count = os.getenv("MAX_CHROME_TABS_COUNT", "10")
-    MAX_CHROME_TABS_COUNT = int(env_max_chrome_tabs_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROME_TABS_COUNT, {e}")
+    MAX_CHROME_TABS_COUNT = (
+        arg_to_number(demisto.params().get("max_chrome_tabs_count") or os.getenv("MAX_CHROME_TABS_COUNT")) or 10
+    )
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chrome_tabs_count, {e}")
     MAX_CHROME_TABS_COUNT = 10
 
 # Memory pressure tolerance: if available memory drops below this value while a page is loading,
@@ -172,6 +184,15 @@ DEFAULT_POLLING_INTERVAL = 0.1
 MAX_FULLSCREEN_WIDTH = 8000
 MAX_FULLSCREEN_HEIGHT = 8000
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 600, 800
+
+# Full-screen captures render the page's whole content area into one bitmap (4 bytes per pixel, plus
+# the PNG and base64 copies). Very large pages (e.g. 15000x7000 px) exceed a 1 GiB container during the
+# capture, so the capture is scaled down to stay within this pixel budget and the 8000px side limit.
+try:
+    MAX_FULLSCREEN_PIXELS = int(os.getenv("MAX_FULLSCREEN_PIXELS", "32000000"))
+except Exception as e:
+    demisto.info(f"Exception trying to parse MAX_FULLSCREEN_PIXELS, {e}")
+    MAX_FULLSCREEN_PIXELS = 32_000_000
 
 # Local Chrome
 LOCAL_CHROME_HOST = "127.0.0.1"
@@ -1251,6 +1272,71 @@ def get_chrome_browser(port: str) -> pychrome.Browser | None:
     return None
 
 
+def wait_for_started_chrome(port: str, process: subprocess.Popen) -> pychrome.Browser | None:
+    """Waits for a Chrome process that was just launched to accept DevTools connections.
+
+    On CPU-limited script workers (e.g. lightweight mode, where every command cold-starts Chrome)
+    Chrome can take 30s+ to open its DevTools port. A fixed retry budget kills a Chrome that is
+    still booting, so instead keep polling for as long as the process is alive, up to
+    CHROME_STARTUP_TIMEOUT_SECONDS, and fail fast if the process exits.
+
+    Args:
+        port (str): The remote debugging port Chrome was launched with.
+        process (subprocess.Popen): The launched Chrome process.
+
+    Returns:
+        pychrome.Browser | None: The connected browser, or None if Chrome exited or did not come up in time.
+    """
+    browser_url = f"http://{LOCAL_CHROME_HOST}:{port}"
+    start_time = time.monotonic()
+    deadline = start_time + CHROME_STARTUP_TIMEOUT_SECONDS
+    attempt = 0
+    while time.monotonic() < deadline:
+        attempt += 1
+        elapsed = time.monotonic() - start_time
+        returncode = process.poll()
+        if returncode is not None:
+            demisto.debug(f"Chrome on port {port} exited during startup, {returncode=}, {elapsed=:.1f}s, {attempt=}")
+            return None
+        try:
+            browser = pychrome.Browser(url=browser_url)
+            tabs_count = len(browser.list_tab(timeout=CHROME_STARTUP_POLL_REQUEST_TIMEOUT_SECONDS))
+            demisto.debug(f"Connected to Chrome on port {port} with {tabs_count} tabs after {elapsed:.1f}s, {attempt=}")
+            return browser
+        except requests.exceptions.RequestException as exp:
+            demisto.debug(f"Chrome on port {port} not ready yet, {elapsed=:.1f}s, {attempt=}: {type(exp).__name__}")
+        time.sleep(CHROME_STARTUP_POLL_INTERVAL_SECONDS)  # pylint: disable=E9003
+
+    demisto.debug(
+        f"Chrome on port {port} (pid {process.pid}) is still running but did not accept connections "
+        f"within {CHROME_STARTUP_TIMEOUT_SECONDS}s, giving up."
+    )
+    return None
+
+
+def get_tabs_count_for_log(browser: pychrome.Browser) -> int | str:
+    """Returns the number of open tabs for logging, without raising if Chrome is gone.
+
+    Chrome can crash during a rasterization (e.g. a renderer crash under --single-process takes the
+    whole browser down). Calling browser.list_tab() then raises ConnectionError, and if that happens
+    inside a log line it skips the Chrome cleanup that follows and leaves a stale chrome_instances record.
+
+    Args:
+        browser (pychrome.Browser): The connected browser.
+
+    Returns:
+        int | str: The tabs count, or "unavailable" if Chrome cannot be reached.
+    """
+    try:
+        return len(browser.list_tab())
+    except Exception as ex:
+        demisto.debug(
+            f"get_tabs_count_for_log: could not list Chrome tabs, Chrome is probably not running: {ex}\n"
+            f"Trace:{traceback.format_exc()}"
+        )
+        return "unavailable"
+
+
 def close_orphaned_tabs(browser: pychrome.Browser, max_allowed_tabs: int = MAX_CHROME_TABS_COUNT) -> int:
     """Closes tabs that were leaked by previous executions.
 
@@ -1442,7 +1528,7 @@ def start_chrome_headless(chrome_port, instance_id, chrome_options, chrome_binar
 
         if process:
             demisto.debug(f"New Chrome session active on {chrome_port=}: {chrome_options=} {chrome_options=}")
-            browser = get_chrome_browser(chrome_port)
+            browser = wait_for_started_chrome(chrome_port, process)
             if browser:
                 new_chrome_instance = {
                     chrome_port: {INSTANCE_ID: instance_id, CHROME_INSTANCE_OPTIONS: chrome_options, RASTERIZATION_COUNT: 0}
@@ -1590,7 +1676,14 @@ def chrome_manager_one_port() -> tuple[pychrome.Browser | None, str | None]:
     if chrome_options in chrome_options_dict:
         demisto.debug("chrome_manager: condition chrome_options in chrome_options_dict is true")
         browser = get_chrome_browser(chrome_port)
-        return browser, chrome_port
+        if browser:
+            return browser, chrome_port
+        # The saved record points to a Chrome that is no longer running (e.g. it crashed, or the previous
+        # execution was killed before its cleanup). Drop the stale record and start a new Chrome instead of
+        # failing, otherwise every later execution with the same Chrome options fails the same way.
+        demisto.info(f"chrome_manager: could not connect to the saved Chrome on {chrome_port=}, starting a new Chrome.")
+        terminate_chrome(chrome_port=chrome_port)
+        return generate_new_chrome_instance(instance_id, chrome_options)
     for chrome_port_ in chrome_instances_contents:
         if chrome_port_ == "None":
             terminate_port_chrome_instances_file(chrome_port_)
@@ -1799,6 +1892,37 @@ def backoff(polled_item: Any, wait_time=DEFAULT_WAIT_TIME, polling_interval=DEFA
     return polled_item, operation_time
 
 
+def compute_full_screen_capture_scale(content_width: float, content_height: float, base_scale: float) -> float:
+    """
+    Computes the scale of a full-screen capture so the output image stays within the side limits
+    (MAX_FULLSCREEN_WIDTH / MAX_FULLSCREEN_HEIGHT) and the pixel budget (MAX_FULLSCREEN_PIXELS).
+    Scaling down, rather than cropping, keeps the whole page visible in the image.
+
+    Args:
+        content_width: The page content width in CSS pixels.
+        content_height: The page content height in CSS pixels.
+        base_scale: The scale to use when the page is within all limits.
+
+    Returns:
+        float: The capture scale, never larger than base_scale.
+    """
+    if content_width <= 0 or content_height <= 0:
+        return base_scale
+
+    scale = min(
+        base_scale,
+        MAX_FULLSCREEN_WIDTH / content_width,
+        MAX_FULLSCREEN_HEIGHT / content_height,
+        math.sqrt(MAX_FULLSCREEN_PIXELS / (content_width * content_height)),
+    )
+    if scale < base_scale:
+        demisto.debug(
+            f"compute_full_screen_capture_scale: page {content_width}x{content_height} exceeds the full-screen limits, "
+            f"scaling the capture from {base_scale} to {scale:.3f}"
+        )
+    return scale
+
+
 def screenshot_image(
     browser: pychrome.Browser,
     tab: pychrome.Tab,
@@ -1892,9 +2016,10 @@ def screenshot_image(
     try:
         if full_screen:
             viewport = css_content_size
-            viewport["scale"] = (
-                1 if not IS_LIGHTWEIGHT else 0.75
-            )  # In lightweight mode, use a smaller scale to reduce memory usage.
+            # In lightweight mode, use a smaller scale to reduce memory usage.
+            base_scale = 1 if not IS_LIGHTWEIGHT else 0.75
+            viewport["scale"] = compute_full_screen_capture_scale(viewport["width"], viewport["height"], base_scale)
+            demisto.debug(f"Full-screen capture {viewport=}, {tab.id=}, {path=}")
             screenshot_data = tab.Page.captureScreenshot(clip=viewport, captureBeyondViewport=True, _timeout=SCREENSHOT_TIMEOUT)[
                 "data"
             ]
@@ -2347,7 +2472,7 @@ def perform_rasterize(
                 executor.shutdown(wait=True)
                 demisto.info(
                     f"perform_rasterize Finished {len(rasterization_threads)} rasterize operations,"
-                    f"active tabs len: {len(browser.list_tab())}, {path=}"
+                    f"active tabs len: {get_tabs_count_for_log(browser)}, {path=}"
                 )
 
                 chrome_instances_file_content: dict = read_json_file()  # CR fix name
@@ -2358,7 +2483,7 @@ def perform_rasterize(
 
                 demisto.debug(
                     f"perform_rasterize checking if the chrome in port:{chrome_port} should be deleted:"
-                    f"{rasterization_count=}, {MAX_RASTERIZATIONS_COUNT=}, {len(browser.list_tab())=}, {path=}"
+                    f"{rasterization_count=}, {MAX_RASTERIZATIONS_COUNT=}, tabs_count={get_tabs_count_for_log(browser)}, {path=}"
                 )
                 if not chrome_port:
                     demisto.debug(f"perform_rasterize: the chrome port was not found, {path=}")

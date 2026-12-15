@@ -214,7 +214,7 @@ script:
     description: Gets events from Cyber Ark EPM. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     execution: false
     name: cyberarkepm-get-events
-  dockerimage: demisto/btfl-soup:1.0.1.10120494
+  dockerimage: demisto/btfl-soup:1.0.1.15041367
   isfetchevents: true
   runonce: false
   script: ''

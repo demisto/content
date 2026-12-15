@@ -105,6 +105,23 @@ def list_credentials_command(client):
     return results
 
 
+def get_configured_credentials_skipping_failures(client: Client) -> list[dict]:
+    """Gets every configured credential, skipping the ones that fail.
+    One bad credential name (missing in the vault or without permission) must not fail the
+    whole fetch, so the remaining credentials are still returned to the server.
+    :param client: the client object with the given params
+    :return: the raw credentials that were fetched successfully
+    """
+    creds_list = []
+    for creds_name in client._credentials_list:
+        try:
+            creds_list.append(client.get_credentials(creds_name))
+        except Exception as e:
+            demisto.error(f"Could not fetch credentials: {creds_name}. Skipping it. Error: {e}")
+            demisto.debug(traceback.format_exc())
+    return creds_list
+
+
 def fetch_credentials(client, args: dict):
     """Fetches the available credentials.
     :param client: the client object with the given params
@@ -112,7 +129,7 @@ def fetch_credentials(client, args: dict):
     :return: a credentials object
     """
     creds_name = args.get("identifier")
-    demisto.debug("name of cred used: ", creds_name)
+    demisto.debug(f"name of cred used: {creds_name}")
 
     if creds_name:
         try:
@@ -121,7 +138,7 @@ def fetch_credentials(client, args: dict):
             demisto.debug(f"Could not fetch credentials: {creds_name}. Error: {e}")
             creds_list = []
     else:
-        creds_list = client.list_credentials()
+        creds_list = get_configured_credentials_skipping_failures(client)
     credentials = []
     for cred in creds_list:
         credentials.append(
@@ -215,7 +232,7 @@ def main():
                 if client.cf:
                     client.cf.close()
                     os.remove(cf_name)
-                if client.cf:
+                if client.kf:
                     client.kf.close()
                     os.remove(kf_name)
         except Exception as err:

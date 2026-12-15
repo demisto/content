@@ -2007,7 +2007,7 @@ script:
     description: Deletes the IP destination group associated with the specified group ID.
   script: ''
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15110613
   type: python
 fromversion: 5.0.0
 tests:
