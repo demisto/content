@@ -1,7 +1,7 @@
 variables:
-  CURRENT_BRANCH_NAME: $INFRA_BRANCH
+  CURRENT_BRANCH_NAME: fix_managed_content_collection_packs_to_install
 
 include:
   - file: "/.gitlab/ci/content-ci/ci/.gitlab-ci.yml"
-    ref: $INFRA_BRANCH
+    ref: fix_managed_content_collection_packs_to_install
     project: "${CI_PROJECT_NAMESPACE}/infra"
