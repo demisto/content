@@ -1,5 +1,4 @@
 Use the Idira Identity Response integration to trigger response actions in the Idira Identity Security Platform as part of a detection-to-containment playbook. The integration supports identity (workforce) actions to lock, disable, or unlock a user, force a logout, expire a password, and remove a privileged role; Privilege Cloud account, session, and credential actions; and Secure Infrastructure Access (SIA) access-policy actions.
-This integration was integrated and tested with version xx of IdiraIdentityResponse.
 
 This is the default integration for this content pack when configured by the Data Onboarder in Cortex XSIAM.
 
