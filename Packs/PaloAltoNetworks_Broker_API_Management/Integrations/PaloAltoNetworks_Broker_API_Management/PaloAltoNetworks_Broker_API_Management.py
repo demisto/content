@@ -24,8 +24,13 @@ MAX_NTP_SERVERS = 10
 MIN_PORT = 1
 MAX_PORT = 65535
 CONTENT_DISPOSITION_FILENAME = re.compile(r'filename="?([^";]+)"?')
-# The bootstrap and register endpoints are not idempotent, so only gateway and rate-limit errors are retried.
 APPLIANCE_RETRYABLE_STATUS_CODES = (429, 502, 503, 504)
+# Requests that start an action are sent once: a retry after a timeout or a gateway error could repeat an action
+# the server already did.
+SINGLE_ATTEMPT_RETRY_POLICY = RetryPolicy(max_attempts=1)  # type: ignore[call-arg]
+# One tenant client serves every item of a bulk command, so a failed item (for example an unknown device ID) must not
+# open the circuit and block the other items.
+BULK_CIRCUIT_BREAKER_POLICY = CircuitBreakerPolicy(failure_threshold=1000)  # type: ignore[call-arg]
 DISABLED_INTERFACE_TYPE = "disabled"
 NO_PROXY_TYPE = "none"
 STATIC_INTERFACE_TYPE = "static"
@@ -84,7 +89,20 @@ class BrokerExecutionConfig(BaseExecutionConfig):
 """ CLIENTS """
 
 
-class TenantClient(ContentClient):
+class BrokerContentClient(ContentClient):
+    """ContentClient with a single-attempt request for the endpoints that start an action."""
+
+    def _http_request_once(self, **kwargs: Any) -> Any:
+        """Send the request with no retry (ContentClient retries timeouts whatever the retry status codes are)."""
+        retry_policy = self._retry_policy
+        self._retry_policy = SINGLE_ATTEMPT_RETRY_POLICY
+        try:
+            return self._http_request(**kwargs)
+        finally:
+            self._retry_policy = retry_policy
+
+
+class TenantClient(BrokerContentClient):
     """Client for the Broker VM tenant-side API (https://api-<tenant>/public_api/v1/brokers)."""
 
     def __init__(self, base_url: str, api_key: str, api_key_id: str, verify: bool, proxy: bool):
@@ -93,6 +111,7 @@ class TenantClient(ContentClient):
             verify=verify,
             proxy=proxy,
             headers={"Authorization": api_key, "x-xdr-auth-id": api_key_id, "Content-Type": "application/json"},
+            circuit_breaker=BULK_CIRCUIT_BREAKER_POLICY,
             client_name="BrokerTenantClient",
             diagnostic_mode=is_debug_mode(),
         )
@@ -109,20 +128,20 @@ class TenantClient(ContentClient):
         )
 
     def remove_broker(self, device_id: str) -> dict[str, Any]:
-        """POST /brokers/{device_id}/delete/ to remove a broker from the tenant."""
-        return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/delete/")
+        """POST /brokers/{device_id}/delete/ to remove a broker from the tenant (sent once)."""
+        return self._http_request_once(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/delete/")
 
     def reboot_broker(self, device_id: str) -> dict[str, Any]:
-        """POST /brokers/{device_id}/reboot/."""
-        return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/reboot/")
+        """POST /brokers/{device_id}/reboot/ (sent once)."""
+        return self._http_request_once(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/reboot/")
 
     def shutdown_broker(self, device_id: str) -> dict[str, Any]:
-        """POST /brokers/{device_id}/shutdown/."""
-        return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/shutdown/")
+        """POST /brokers/{device_id}/shutdown/ (sent once)."""
+        return self._http_request_once(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/shutdown/")
 
     def upgrade_broker(self, device_id: str) -> dict[str, Any]:
-        """POST /brokers/{device_id}/upgrade/."""
-        return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/upgrade/")
+        """POST /brokers/{device_id}/upgrade/ (sent once)."""
+        return self._http_request_once(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/upgrade/")
 
     def generate_registration_token(self) -> dict[str, Any]:
         """POST /brokers/registration_token/."""
@@ -190,7 +209,7 @@ class TenantClient(ContentClient):
         return self._http_request(method="POST", url_suffix=f"{TENANT_BROKERS_PATH}/{device_id}/applets/network_mapper/scan_now/")
 
 
-class ApplianceClient(ContentClient):
+class ApplianceClient(BrokerContentClient):
     """Client for one broker's on-appliance API (https://<broker_address>/public_api/v1)."""
 
     def __init__(self, broker_address: str, verify: bool, proxy: bool):
@@ -212,8 +231,8 @@ class ApplianceClient(ContentClient):
         return {"Authorization": f"Bearer {self._token}"}
 
     def reset_initial_password(self, current_password: str, new_password: str) -> dict[str, Any]:
-        """POST /auth/reset-initial-password (no Bearer; the factory password is the credential)."""
-        return self._http_request(
+        """POST /auth/reset-initial-password (no Bearer; the factory password is the credential; sent once)."""
+        return self._http_request_once(
             method="POST",
             url_suffix=f"{APPLIANCE_API_PATH}/auth/reset-initial-password",
             json_data={"current_password": current_password, "new_password": new_password},
@@ -232,8 +251,8 @@ class ApplianceClient(ContentClient):
         self._token = token
 
     def register(self, token: str, enforced: bool, keep_persistence: bool) -> dict[str, Any]:
-        """POST /register."""
-        return self._http_request(
+        """POST /register (sent once)."""
+        return self._http_request_once(
             method="POST",
             url_suffix=f"{APPLIANCE_API_PATH}/register",
             headers=self._bearer_headers(),
@@ -389,15 +408,26 @@ def build_bulk_results(
     outputs: list[dict[str, Any]] | None = None,
     outputs_key_field: str | list[str] | None = None,
 ) -> CommandResults:
-    """Build a per-item result table, with optional context outputs."""
+    """Build a per-item result table, with optional context outputs; an error entry when every item failed."""
     headers = list(dict.fromkeys(key for row in rows for key in row))
+    all_failed = bool(rows) and not successful_rows(rows)
     return CommandResults(
         readable_output=tableToMarkdown(title, rows, headers=headers, removeNull=True),
         outputs_prefix=f"{CONTEXT_PREFIX}.{outputs_prefix}" if outputs_prefix and outputs else None,
         outputs_key_field=outputs_key_field if outputs else None,
         outputs=outputs or None,
         raw_response=rows,
+        entry_type=EntryType.ERROR if all_failed else EntryType.NOTE,
     )
+
+
+def mark_errors_if_all_failed(results: list[CommandResults | dict[str, Any]]) -> list[CommandResults | dict[str, Any]]:
+    """Turn the failure entries of a download command into error entries when no file was downloaded."""
+    failures = [result for result in results if isinstance(result, CommandResults)]
+    if failures and len(failures) == len(results):
+        for failure in failures:
+            failure.entry_type = EntryType.ERROR
+    return results
 
 
 """ TENANT COMMANDS """
@@ -670,7 +700,7 @@ def log_bundle_download_command(client: TenantClient, args: dict[str, Any]) -> l
                     readable_output=f"Could not download the log bundle of {device_id}: {extract_error_message(error)}"
                 )
             )
-    return results
+    return mark_errors_if_all_failed(results)
 
 
 def applet_get_command(client: TenantClient, args: dict[str, Any]) -> CommandResults:
@@ -757,7 +787,7 @@ def wef_certificate_download_command(client: TenantClient, args: dict[str, Any])
                     readable_output=f"Could not download the WEF certificate of {device_id}: {extract_error_message(error)}"
                 )
             )
-    return results
+    return mark_errors_if_all_failed(results)
 
 
 def network_mapper_scan_run_command(client: TenantClient, args: dict[str, Any]) -> CommandResults:
@@ -859,7 +889,7 @@ def appliance_log_bundle_download_command(args: dict[str, Any], params: BrokerPa
                     readable_output=f"Could not download the log bundle of {broker_address}: {extract_error_message(error)}"
                 )
             )
-    return results
+    return mark_errors_if_all_failed(results)
 
 
 def build_interface_body(args: dict[str, Any]) -> dict[str, Any]:
@@ -901,7 +931,7 @@ def internal_subnet_update_command(args: dict[str, Any], params: BrokerParams) -
 
 
 def build_appliance_proxy_body(args: dict[str, Any]) -> dict[str, Any]:
-    """The appliance proxy body: `none` is sent as "", and `pwd` follows keep / clear / set."""
+    """The appliance proxy body: `none` is sent as "", `user` only when given, and `pwd` follows keep / clear / set."""
     proxy_type = args.get("proxy_type", "")
     if proxy_type == NO_PROXY_TYPE:
         return {"proxy_type": ""}
@@ -909,12 +939,9 @@ def build_appliance_proxy_body(args: dict[str, Any]) -> dict[str, Any]:
     proxy_port = validate_port(args.get("proxy_port"), "proxy_port")
     if not proxy_host or proxy_port is None:
         raise DemistoException("proxy_host and proxy_port are required when proxy_type is not none.")
-    body: dict[str, Any] = {
-        "proxy_type": proxy_type,
-        "host": proxy_host,
-        "port": proxy_port,
-        "user": args.get("proxy_user", ""),
-    }
+    body: dict[str, Any] = {"proxy_type": proxy_type, "host": proxy_host, "port": proxy_port}
+    if proxy_user := args.get("proxy_user"):
+        body["user"] = proxy_user
     if argToBoolean(args.get("clear_proxy_password", "false")):
         body["pwd"] = ""
     elif proxy_password := args.get("proxy_password"):

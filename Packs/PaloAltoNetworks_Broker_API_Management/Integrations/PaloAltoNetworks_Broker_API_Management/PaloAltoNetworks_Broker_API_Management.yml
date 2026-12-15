@@ -781,7 +781,7 @@ script:
     - name: proxy_port
       description: The proxy port (1-65535). Required when proxy_type is not none.
     - name: proxy_user
-      description: The proxy username.
+      description: The proxy username. If empty, no username is sent.
     - name: proxy_password
       description: The proxy password. If empty and clear_proxy_password is false, the stored password is kept.
       secret: true

@@ -773,7 +773,7 @@ Configures the outbound proxy of one or more brokers.
 | proxy_type | The proxy protocol. "none" disables the proxy. Possible values are: http, socks4, socks5, none. | Required |
 | proxy_host | The proxy host. Required when proxy_type is not none. | Optional |
 | proxy_port | The proxy port (1-65535). Required when proxy_type is not none. | Optional |
-| proxy_user | The proxy username. | Optional |
+| proxy_user | The proxy username. If empty, no username is sent. | Optional |
 | proxy_password | The proxy password. If empty and clear_proxy_password is false, the stored password is kept. | Optional |
 | clear_proxy_password | Whether to clear the stored proxy password. Possible values are: true, false. Default is false. | Optional |
 

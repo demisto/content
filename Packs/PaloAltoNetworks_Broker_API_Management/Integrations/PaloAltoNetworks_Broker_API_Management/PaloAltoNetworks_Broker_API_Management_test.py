@@ -4,10 +4,11 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
 import demistomock as demisto
-from CommonServerPython import DemistoException
+from CommonServerPython import CommandResults, DemistoException, EntryType
 from ContentClientApiModule import ContentClientAuthenticationError, ContentClientError
 from PaloAltoNetworks_Broker_API_Management import (
     APPLIANCE_COMMANDS,
@@ -23,6 +24,7 @@ from PaloAltoNetworks_Broker_API_Management import (
     appliance_log_bundle_download_command,
     build_appliance_proxy_body,
     build_broker_update_fields,
+    build_bulk_results,
     build_interface_body,
     extract_error_message,
     file_name_from_response,
@@ -33,6 +35,7 @@ from PaloAltoNetworks_Broker_API_Management import (
     log_bundle_generate_command,
     log_bundle_status_get_command,
     main,
+    mark_errors_if_all_failed,
     network_interface_update_command,
     network_mapper_scan_run_command,
     ntp_update_command,
@@ -371,6 +374,74 @@ def test_run_for_each_keeps_going_after_failure():
     rows = run_for_each(["bad", "good"], operation, "Device ID")
 
     assert rows == [{"Device ID": "bad", "Error": "Broker not found"}, {"Device ID": "good", "Result": "ok"}]
+
+
+def test_tenant_client_failures_do_not_open_circuit(mocker, tenant_client, capfd):
+    """
+    Given: a bulk reboot where the first six device IDs fail with a 404.
+    When: the command runs with the shared tenant client.
+    Then: the seventh device is still requested and rebooted (the circuit breaker does not open after 5 failures).
+    """
+    not_found = httpx.Response(404, json=load_fixture("tenant_error"), request=httpx.Request("POST", "https://example.com"))
+    good = httpx.Response(200, json=load_fixture("broker_action"), request=httpx.Request("POST", "https://example.com"))
+    send = mocker.patch.object(httpx.AsyncClient, "send", side_effect=[not_found] * 6 + [good])
+
+    with capfd.disabled():  # ContentClient logs each 404 to stdout.
+        result = vm_reboot_command(tenant_client, {"device_ids": "b1,b2,b3,b4,b5,b6,good"})
+
+    assert send.call_count == 7
+    assert result.outputs == [{"device_id": "good", "action_id": "e5f5f126-a187-4586-806a-63a08ecbbd91"}]
+
+
+@pytest.mark.parametrize(
+    "client, method_name, call_args",
+    [
+        ("tenant", "reboot_broker", ("A1B2C3D4",)),
+        ("tenant", "remove_broker", ("A1B2C3D4",)),
+        ("appliance", "reset_initial_password", ("factory", "new")),
+        ("appliance", "register", ("tok", False, False)),
+    ],
+)
+def test_action_requests_are_not_retried(mocker, tenant_client, client, method_name, call_args):
+    """
+    Given: a request that starts an action, and a server that times out.
+    When: the request is sent.
+    Then: it is sent once, not retried, and the client's retry policy is restored afterwards.
+    """
+    api_client = tenant_client if client == "tenant" else ApplianceClient("broker.example.com", verify=False, proxy=False)
+    api_client._token = "token"
+    retry_policy = api_client._retry_policy
+    send = mocker.patch.object(httpx.AsyncClient, "send", side_effect=httpx.ReadTimeout("timed out"))
+
+    with pytest.raises(Exception):
+        getattr(api_client, method_name)(*call_args)
+
+    assert send.call_count == 1
+    assert api_client._retry_policy is retry_policy
+
+
+def test_build_bulk_results_all_failed_is_error_entry():
+    """
+    Given: rows where every item failed, and rows where one item succeeded.
+    When: the bulk result is built.
+    Then: only the all-failed result is an error entry.
+    """
+    failed = build_bulk_results([{"Device ID": "a", "Error": "x"}, {"Device ID": "b", "Error": "y"}], "Title")
+    partial = build_bulk_results([{"Device ID": "a", "Error": "x"}, {"Device ID": "b", "Result": "ok"}], "Title")
+    assert failed.entry_type == EntryType.ERROR
+    assert partial.entry_type == EntryType.NOTE
+
+
+def test_mark_errors_if_all_failed():
+    """
+    Given: download results with only failures, and with one file.
+    When: the results are checked.
+    Then: the failures become error entries only when no file was downloaded.
+    """
+    all_failed: list = [CommandResults(readable_output="fail 1"), CommandResults(readable_output="fail 2")]
+    with_file: list = [{"File": "a.tar.gz"}, CommandResults(readable_output="fail")]
+    assert all(result.entry_type == EntryType.ERROR for result in mark_errors_if_all_failed(all_failed))
+    assert mark_errors_if_all_failed(with_file)[1].entry_type == EntryType.NOTE
 
 
 def test_resolve_text_input_text_and_entry(mocker, tmp_path):
@@ -958,11 +1029,11 @@ def test_internal_subnet_update_command(mocker, params):
         ({"proxy_type": "none"}, {"proxy_type": ""}),
         (
             {"proxy_type": "http", "proxy_host": "proxy.example.com", "proxy_port": "3128"},
-            {"proxy_type": "http", "host": "proxy.example.com", "port": 3128, "user": ""},
+            {"proxy_type": "http", "host": "proxy.example.com", "port": 3128},
         ),
         (
             {"proxy_type": "http", "proxy_host": "proxy.example.com", "proxy_port": "3128", "clear_proxy_password": "true"},
-            {"proxy_type": "http", "host": "proxy.example.com", "port": 3128, "user": "", "pwd": ""},
+            {"proxy_type": "http", "host": "proxy.example.com", "port": 3128, "pwd": ""},
         ),
         (
             {
@@ -980,7 +1051,7 @@ def test_build_appliance_proxy_body(args, expected):
     """
     Given: proxy none, a proxy that keeps the password, clears it, or sets it.
     When: the appliance proxy body is built.
-    Then: none is sent as "", and pwd is omitted, "", or the value.
+    Then: none is sent as "", user only when given, and pwd is omitted, "", or the value.
     """
     assert build_appliance_proxy_body(args) == expected
 
