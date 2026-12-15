@@ -1032,8 +1032,9 @@ def _run_scoped(mocker, scope, command, target):
     mock_ucp(mocker, ALL_PROFILES, command=command)
     handler = mocker.patch(
         f"AnthropicClaudeApiModule.{target}",
-        return_value=([], CommandResults(readable_output="x")
-                      ) if target == "get_events_command" else CommandResults(readable_output="x"),
+        return_value=([], CommandResults(readable_output="x"))
+        if target == "get_events_command"
+        else CommandResults(readable_output="x"),
     )
     if target == "send_message_command":
         handler.return_value = (CommandResults(readable_output="x"), {})
