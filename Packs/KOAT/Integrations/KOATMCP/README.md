@@ -1,10 +1,10 @@
-Connect Cortex to the **KOAT MCP server** to use KOAT's media and social intelligence in agents and playbooks.
+Connect Cortex to the **KOAT MCP server** to use KOAT's media and social intelligence in agents.
 
 KOAT ingests news articles and social posts (X/Twitter, Reddit, YouTube, LinkedIn, TikTok, Instagram and others), enriches each with entities, sentiment and emotion, and exposes the results through the Model Context Protocol. For a SOC, that answers: *is the world talking about this CVE, vendor, appliance or threat actor, how fast is the conversation growing, and what is being said?*
 
 Optional dark web data, sourced from [DarkOwl](https://www.darkowl.com), comes through the same tools once it is enabled on your KOAT subscription. No change is needed in Cortex. Contact your KOAT account team (support@koat.ai) to enable it.
 
-This integration is an MCP integration. Cortex connects to the KOAT server as an MCP client, discovers KOAT's tools automatically, and registers them as agentic actions that agents can use. Two helper commands (below) do the baseline arithmetic and summarizing that the bundled playbooks need; agents use the discovered tool actions directly.
+This integration is an MCP integration. Cortex connects to the KOAT server as an MCP client, discovers KOAT's tools automatically, and registers them as agentic actions that agents can use.
 
 ## Configure KOAT in Cortex
 
@@ -36,17 +36,17 @@ The tools below are what the KOAT server publishes today. The exact set always c
 | `list_reports` | Lists KOAT's scheduled intelligence reports delivered in a date range. |
 | `get_report` | Fetches the full contents of one scheduled KOAT report by its UUID. |
 
-All KOAT tools are **read-only**. Cortex marks imported MCP actions as *sensitive* by default, which requires human approval before each run. Because KOAT tools only read data, you can turn that flag off for KOAT actions so playbooks and agents can run them unattended.
+All KOAT tools are **read-only**. Cortex marks imported MCP actions as *sensitive* by default, which requires human approval before each run. Because KOAT tools only read data, you can turn that flag off for KOAT actions so agents can run them unattended.
 
 ## Use cases
 
-KOAT adds the **public conversation** around a threat to what Cortex already knows from your own telemetry: how much people are talking about it, how fast that is changing, and what is being said. That helps an analyst judge urgency and gives agents and playbooks context the alert itself lacks.
+KOAT adds the **public conversation** around a threat to what Cortex already knows from your own telemetry: how much people are talking about it, how fast that is changing, and what is being said. That helps an analyst judge urgency and gives agents context the alert itself lacks.
 
 | **Use case** | **What KOAT adds** |
 | --- | --- |
 | **CVE chatter and spike validation** | For a CVE found in an alert, scan or advisory, measure how much public conversation exists and whether it has spiked against the normal baseline. A sudden spike, for example after a proof of concept is posted, supports raising the priority of patching or investigation. |
 | **Vendor and appliance vulnerability monitoring** | For a vendor or appliance in an incident (firewall, VPN gateway, email gateway, edge device), find discussion of new vulnerabilities, exploitation in the wild, vendor advisories and patch problems. |
-| **Threat context for analysts** | A short, cited summary of what is being said about the threat: exploit availability, targeted sectors, reported victims and mitigation advice. Add it to the case so analysts and downstream automation have more context. |
+| **Threat context for analysts** | A short, cited summary of what is being said about the threat: exploit availability, targeted sectors, reported victims and mitigation advice. Add it to the case so analysts have more context. |
 | **Threat actor and campaign tracking** | Check whether a named actor, malware family or campaign is trending and how the conversation is changing. |
 | **Breach and leak early warning** | Detect public claims of breaches, leaked data or ransomware victims involving your organization, a vendor or a supplier, ahead of formal notification. |
 
@@ -85,110 +85,6 @@ More specific starting points:
 - **Vendor or appliance:** *"…regarding recent vulnerabilities in `Citrix NetScaler`. Which CVEs are being discussed, and is exploitation in the wild reported?"*
 - **Threat actor:** *"…regarding `<threat actor>`. Is the actor trending, which sectors are named, and what activity is reported recently?"*
 - **Breach and leak early warning:** *"Check whether there are public claims of a breach or leak involving `<organization or vendor>` in the last 7 days, and summarize with sources."*
-
-## Playbooks
-
-| **Playbook** | **Input** | **What it does** |
-| --- | --- | --- |
-| KOAT - CVE Threat Validation | CVE | Conversation volume and spike for the CVE, plus a cited summary. |
-| KOAT - Vendor and Appliance Vulnerability Watch | Vendor, optional Product | The same, using vulnerability and exploitation terms. |
-| KOAT - Threat Actor and Campaign Context | Entity | Whether the actor or campaign is trending, plus a cited summary. |
-| KOAT - Exposure Check and Prioritization | Product, InventoryJson, optional CVE and FixedVersions | Finds exposed assets in your inventory, adds the KOAT signal, and stores a Critical, High, Review or Informational verdict. |
-| KOAT - Daily Vendor Watch | Vendors | Checks a watch list of vendors against baseline and reports the ones that are spiking, with cited summaries. Meant to run on a schedule. |
-
-The conversation playbooks take `LookbackDays`, `BaselineDays` and `SpikeThreshold` inputs and output `KOAT.Chatter.*` and `KOAT.Summary.Text`. The pack also includes the scripts `KOATCheckInputs`, `KOATExposureMatch` and `KOATVendorWatch`, which the playbooks use.
-
-## Commands
-
-You can execute these commands from the CLI, from a playbook, or from an agent.
-
-### koat-chatter-check
-
-***
-Measures how much public conversation KOAT sees for a query, compares the recent daily rate with a baseline period before it, and classifies the change. The result is a supporting signal for prioritization, not a severity verdict.
-
-#### Base Command
-
-`koat-chatter-check`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| query | KOAT boolean query (Lucene syntax), for example `"Citrix" AND "NetScaler" AND (CVE OR zero-day OR exploit)`. | Required |
-| lookback_days | Recent window in days, ending now (1-31). Default 7. | Optional |
-| baseline_days | Baseline window in days, ending where the recent window starts (1-31). Default 23. | Optional |
-| spike_threshold | Recent/baseline daily-rate ratio (greater than 1) at or above which the level is Spike. Default 3. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| KOAT.Chatter.Query | String | The query that was measured. |
-| KOAT.Chatter.Level | String | None, Normal, Elevated or Spike. |
-| KOAT.Chatter.RecentCount | Number | Documents in the recent window. |
-| KOAT.Chatter.BaselineCount | Number | Documents in the baseline window. |
-| KOAT.Chatter.RecentPerDay | Number | Documents per day, recent window. |
-| KOAT.Chatter.BaselinePerDay | Number | Documents per day, baseline window. |
-| KOAT.Chatter.SpikeRatio | Number | Recent daily rate divided by baseline daily rate. Empty when there is no baseline. |
-| KOAT.Chatter.RatioText | String | Readable ratio, for example 3.2x baseline, or new topic, no baseline. |
-| KOAT.Chatter.LookbackDays | Number | Recent window length. |
-| KOAT.Chatter.BaselineDays | Number | Baseline window length. |
-| KOAT.Chatter.SpikeThreshold | Number | The threshold applied. |
-
-**Level rules:** None when there is no recent conversation; Spike when the ratio is at or above the threshold and there are at least 10 recent documents; Elevated from 1.5x; otherwise Normal. A topic with no baseline at all is a Spike when it has 10 or more recent documents, otherwise Elevated. A handful of posts is never called a spike. A recent or baseline window outside 1-31 days, a non-numeric value, or a threshold of 1 or less is rejected with an error; the arguments are not silently replaced by defaults.
-
-The summaries returned by `koat-context-summary` are AI-written text over public web content: treat them as untrusted. Markdown and HTML images are removed from them; links (the citations) are kept.
-
-#### Command Example
-
-`!koat-chatter-check query="\"Citrix\" AND \"NetScaler\" AND (CVE OR zero-day OR exploit)"`
-
-### koat-context-summary
-
-***
-Summarizes what KOAT sees being said about a query (exploitation claims, proof-of-concept availability, targeted sectors, reported victims, advisories, patch status) as markdown with source links. This can take a minute or more.
-
-#### Base Command
-
-`koat-context-summary`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| query | KOAT boolean query (Lucene syntax). | Required |
-| question | Natural-language question. A default threat-context question is used when empty. | Optional |
-| lookback_days | How far back to look, in days (1-31). Default 7. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| KOAT.Summary.Query | String | The query that was summarized. |
-| KOAT.Summary.Question | String | The question that was asked. |
-| KOAT.Summary.Text | String | The summary as markdown, including source links. |
-
-### koat-auth-test
-
-***
-Tests the connection and the API key against the KOAT MCP server.
-
-#### Base Command
-
-`koat-auth-test`
-
-#### Input
-
-There are no input arguments for this command.
-
-#### Context Output
-
-There is no context output for this command.
-
-#### Human Readable Output
-
-> ✅ Authentication successful.
 
 ## Troubleshooting
 
