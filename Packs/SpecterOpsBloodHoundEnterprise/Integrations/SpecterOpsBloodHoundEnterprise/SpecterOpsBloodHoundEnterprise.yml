@@ -275,7 +275,7 @@ script:
       type: String
     description: Returns BloodHound Enterprise risk details, including the domain grid, or the radius target list for one principal.
   type: python
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15725557
   subtype: python3
   isfetch: true
   runonce: false

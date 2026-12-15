@@ -3,7 +3,7 @@ comment: Refreshes the BloodHound Enterprise radius targets on the open indicato
 commonfields:
   id: SpecterOpsBloodHoundEnterprisePullRadius
   version: -1
-dockerimage: demisto/python3:3.12.13.9059085
+dockerimage: demisto/python3:3.12.16.15725557
 enabled: true
 name: SpecterOpsBloodHoundEnterprisePullRadius
 runonce: false

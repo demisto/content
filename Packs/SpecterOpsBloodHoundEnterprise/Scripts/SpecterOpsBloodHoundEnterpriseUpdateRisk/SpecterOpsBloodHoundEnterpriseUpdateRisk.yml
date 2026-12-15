@@ -3,7 +3,7 @@ comment: Refreshes BloodHound Enterprise principal risk details and the domain g
 commonfields:
   id: SpecterOpsBloodHoundEnterpriseUpdateRisk
   version: -1
-dockerimage: demisto/python3:3.12.13.9059085
+dockerimage: demisto/python3:3.12.16.15725557
 enabled: true
 name: SpecterOpsBloodHoundEnterpriseUpdateRisk
 runonce: false

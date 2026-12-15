@@ -10,7 +10,7 @@ tags:
 enabled: true
 scripttarget: 0
 subtype: python3
-dockerimage: demisto/python3:3.12.13.9059085
+dockerimage: demisto/python3:3.12.16.15725557
 runas: DBotWeakRole
 timeout: 1m0s
 fromversion: 6.10.0
