@@ -1,11 +1,18 @@
 # pylint: disable=no-member
 import gc
+import pickle
 from collections import Counter, defaultdict
 
 import demisto_ml
 import pandas as pd
 from CommonServerPython import *
 from sklearn.model_selection import StratifiedKFold
+
+# Classes allowed when loading a pickled input file (list of dicts / DataFrame produced by the DBot scripts).
+_ALLOWED_CLASSES: set[tuple[str, str]] = BASE_PICKLE_ALLOWED_CLASSES | {
+    ("datetime", "datetime"),
+}
+_SAFE_MODULE_PREFIXES = {"numpy", "pandas"}
 
 ALL_LABELS = "*"
 GENERAL_SCORES = {
@@ -72,7 +79,16 @@ def read_file(input_data, input_type):
     elif input_type.startswith("json"):
         return json.loads(file_content)
     elif input_type.startswith("pickle"):
-        return pd.read_pickle(file_path, compression=None)
+        with open(file_path, "rb") as f:
+            raw_bytes = f.read()
+        try:
+            return safe_pickle_loads(raw_bytes, _ALLOWED_CLASSES, _SAFE_MODULE_PREFIXES)
+        except UnsafePickleError as e:
+            demisto.error(f"Security: blocked unsafe pickle input: {e}")
+            return_error("The input pickle file contains unsafe content and was blocked.")
+        except pickle.UnpicklingError as e:
+            demisto.error(f"Security: blocked unauthorized class in pickle input: {e}")
+            return_error("The input pickle file contains unauthorized content and was blocked.")
     else:
         return_error(f"Unsupported file type {input_type}")
         return None
