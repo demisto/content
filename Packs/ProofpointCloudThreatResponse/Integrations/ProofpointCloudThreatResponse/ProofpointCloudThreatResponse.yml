@@ -236,7 +236,7 @@ script:
     description: Returns full details for a specific Proofpoint Cloud Threat Response incident.
     arguments:
     - name: incident_id
-      description: A comma-separated list of incident UUIDs (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`).
+      description: A comma-separated list of incident UUIDs (e.g., `00000000-0000-0000-0000-000000000000`).
       required: true
       isArray: true
     outputs:
@@ -289,7 +289,7 @@ script:
     description: Returns the details of a Proofpoint Cloud Threat Response incident together with its associated messages. Use the returned message IDs with the proofpoint-ctr-message-download command.
     arguments:
     - name: incident_id
-      description: The incident UUID (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`).
+      description: The incident UUID (e.g., `00000000-0000-0000-0000-000000000000`).
       required: true
     - name: sort
       description: The sort order for the messages by creation time.

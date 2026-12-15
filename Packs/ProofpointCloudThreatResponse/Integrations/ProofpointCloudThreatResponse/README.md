@@ -136,7 +136,7 @@ Returns full details for a specific Proofpoint Cloud Threat Response incident.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| incident_id | A comma-separated list of incident UUIDs (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`). | Required |
+| incident_id | A comma-separated list of incident UUIDs (e.g., `00000000-0000-0000-0000-000000000000`). | Required |
 
 #### Context Output
 
@@ -245,7 +245,7 @@ Returns the details of a Proofpoint Cloud Threat Response incident together with
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| incident_id | The incident UUID (e.g., `440def43-c322-42ba-a6d6-a2306128ea3b`). | Required |
+| incident_id | The incident UUID (e.g., `00000000-0000-0000-0000-000000000000`). | Required |
 | sort | The sort order for the messages by creation time. Possible values are: asc, desc. Default is desc. | Optional |
 | limit | The maximum number of messages to return (1-200). Default is 50. | Optional |
 
