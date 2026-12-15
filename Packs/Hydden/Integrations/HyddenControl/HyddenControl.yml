@@ -105,7 +105,7 @@ script:
       type: String
     compliantpolicies:
     - User Soft Remediation
-  dockerimage: demisto/fastapi:0.125.0.11206988
+  dockerimage: demisto/fastapi:0.166.0.15755182
   runonce: false
   script: '-'
   subtype: python3
