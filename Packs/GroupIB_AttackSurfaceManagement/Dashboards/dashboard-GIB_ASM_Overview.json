@@ -1,0 +1,779 @@
+{
+    "id": "GIB ASM Overview",
+    "version": -1,
+    "fromDate": "0001-01-01T00:00:00Z",
+    "toDate": "0001-01-01T00:00:00Z",
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Overview",
+    "description": "External attack surface at a glance. At the top, the Group-IB ASM security score of up to ten active companies and six counts: open issues, open Critical and High issues, overdue issues and leaks, assets and look-alike domains waiting for a decision, and open leaks, leaked-credential issues included. Below them, the ten open issues to act on first, then charts of open issues by severity, category and asset, new issues per day, asset incidents by type, leaked credentials by source type, open issues and leaks by company, and closed incidents by close reason. At the bottom, where the fetch of each instance stands for each company and collection. The score, the six counts, the action table, the by-company chart and the fetch state ignore the dashboard date range; the other charts count incidents created inside it.",
+    "isPredefined": true,
+    "layout": [
+        {
+            "id": "gib-asm-security-score",
+            "forceRange": false,
+            "x": 0,
+            "y": 0,
+            "i": "gib-asm-security-score",
+            "w": 3,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-security-score",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Security Score",
+                "dataType": "scripts",
+                "widgetType": "text",
+                "query": "GIBASMDashboardWidget",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "size": 1,
+                "category": "",
+                "description": "The Group-IB ASM security score, 0 to 10, its change against the previous score and when ASM gave it: for the company given in the script argument `company_id` or, without one, for up to ten active companies the enabled instances can reach, the first ten by name, worst score first. A render asks ASM for a company's score once the last request is older than the script argument `max_age`, an hour by default, or sooner when that request failed and the render can wait at least twice as long as that request did and at least a minute longer, and shows the score the instance kept until then. Where ASM takes longer than a render can wait, a recurring job that runs the Group-IB ASM - Refresh Security Scores playbook keeps the scores current. The dashboard date range does not apply."
+            }
+        },
+        {
+            "id": "gib-asm-open-issues",
+            "forceRange": true,
+            "x": 3,
+            "y": 0,
+            "i": "gib-asm-open-issues",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-open-issues",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Open Issues",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "type:\"GIB ASM Issue\" and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\" and -status:closed",
+                    "colors": {},
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Group-IB ASM issue incidents that are still open in Cortex XSOAR, regardless of the date range of the GIB ASM Overview dashboard."
+            }
+        },
+        {
+            "id": "gib-asm-critical-high-open-issues",
+            "forceRange": true,
+            "x": 6,
+            "y": 0,
+            "i": "gib-asm-critical-high-open-issues",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-critical-high-open-issues",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Critical and High Open Issues",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "type:\"GIB ASM Issue\" and -status:closed and (severity:Critical or severity:High)",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\" and -status:closed and (severity:Critical or severity:High)",
+                    "colors": {
+                        "isEnabled": true,
+                        "type": "above",
+                        "items": {
+                            "#1DB846": {
+                                "value": 0
+                            },
+                            "#EF9700": {
+                                "value": 1
+                            },
+                            "#D13C3C": {
+                                "value": 10
+                            }
+                        }
+                    },
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Open Group-IB ASM issue incidents of severity Critical or High, regardless of the date range of the GIB ASM Overview dashboard. Green at zero, amber from one, red from ten."
+            }
+        },
+        {
+            "id": "gib-asm-overdue-issues-and-leaks",
+            "forceRange": true,
+            "x": 9,
+            "y": 0,
+            "i": "gib-asm-overdue-issues-and-leaks",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-overdue-issues-and-leaks",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Overdue Issues and Leaks",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed and dueDate:\u003cnow",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed and dueDate:\u003cnow",
+                    "colors": {
+                        "isEnabled": true,
+                        "type": "above",
+                        "items": {
+                            "#1DB846": {
+                                "value": 0
+                            },
+                            "#D13C3C": {
+                                "value": 1
+                            }
+                        }
+                    },
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Open Group-IB ASM issue and leak incidents past their due date, which the SLA of the incident type sets when the incident is created: three days for an issue, two days for a leak. The date range of the GIB ASM Overview dashboard does not apply. Green at zero, red from one."
+            }
+        },
+        {
+            "id": "gib-asm-assets-pending-confirmation",
+            "forceRange": true,
+            "x": 3,
+            "y": 1,
+            "i": "gib-asm-assets-pending-confirmation",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-assets-pending-confirmation",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Assets Pending Confirmation",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "type:\"GIB ASM Asset\" and gibasmstatus:new and -gibasmassettype:typosq and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Asset\" and gibasmstatus:new and -gibasmassettype:typosq and -status:closed",
+                    "colors": {},
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Open Group-IB ASM asset incidents whose asset is in status new, waiting for an owner to confirm or reject it, regardless of the date range of the GIB ASM Overview dashboard. Look-alike domains are not counted."
+            }
+        },
+        {
+            "id": "gib-asm-lookalike-domains-pending",
+            "forceRange": true,
+            "x": 6,
+            "y": 1,
+            "i": "gib-asm-lookalike-domains-pending",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-lookalike-domains-pending",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Look-alike Domains Pending",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "type:\"GIB ASM Asset\" and gibasmassettype:typosq and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Asset\" and gibasmassettype:typosq and -status:closed",
+                    "colors": {},
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Open Group-IB ASM look-alike domain incidents (asset type typosq), waiting for the surface owner to decide whether the domain is malicious, regardless of the date range of the GIB ASM Overview dashboard. Look-alike domains are fetched only when typosq is selected in Filter by Asset Type."
+            }
+        },
+        {
+            "id": "gib-asm-open-leaks",
+            "forceRange": true,
+            "x": 9,
+            "y": 1,
+            "i": "gib-asm-open-leaks",
+            "w": 3,
+            "h": 1,
+            "widget": {
+                "id": "gib-asm-open-leaks",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Open Leaks",
+                "dataType": "incidents",
+                "widgetType": "number",
+                "query": "(type:\"GIB ASM Leak\" or gibasmcategory:\"Leaked Credentials\") and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "(type:\"GIB ASM Leak\" or gibasmcategory:\"Leaked Credentials\") and -status:closed",
+                    "colors": {},
+                    "sort": [],
+                    "timeFrame": "hours"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Group-IB ASM leak incidents, and issue incidents of the Leaked Credentials category, that are still open in Cortex XSOAR, regardless of the date range of the GIB ASM Overview dashboard. An instance that fetches issues/updated opens an issue incident for each leak, which Open Issues counts as well."
+            }
+        },
+        {
+            "id": "gib-asm-issues-needing-action",
+            "forceRange": true,
+            "x": 0,
+            "y": 2,
+            "i": "gib-asm-issues-needing-action",
+            "w": 8,
+            "h": 3,
+            "widget": {
+                "id": "gib-asm-issues-needing-action",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Issues Needing Action",
+                "dataType": "incidents",
+                "widgetType": "table",
+                "query": "type:\"GIB ASM Issue\" and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "tableColumns": [
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "id",
+                            "width": 90
+                        },
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "severity",
+                            "width": 80
+                        },
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "name",
+                            "width": 320
+                        },
+                        {
+                            "displayed": true,
+                            "key": "GIB ASM Asset",
+                            "width": 180
+                        },
+                        {
+                            "displayed": true,
+                            "key": "GIB ASM Category",
+                            "width": 150
+                        },
+                        {
+                            "displayed": true,
+                            "key": "GIB ASM Company Name",
+                            "width": 140
+                        },
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "occurred",
+                            "width": 150
+                        },
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "dueDate",
+                            "width": 150
+                        },
+                        {
+                            "displayed": true,
+                            "isDefault": true,
+                            "key": "owner",
+                            "width": 120
+                        }
+                    ]
+                },
+                "sort": [
+                    {
+                        "asc": false,
+                        "field": "severity",
+                        "fieldType": ""
+                    },
+                    {
+                        "asc": true,
+                        "field": "occurred",
+                        "fieldType": ""
+                    }
+                ],
+                "size": 10,
+                "category": "",
+                "description": "The ten open Group-IB ASM issue incidents to act on first, regardless of the date range of the GIB ASM Overview dashboard: the highest severity first, then the longest waiting since ASM detected the issue, with asset, category, company, detection date, due date and owner. Click the incident ID to open the incident."
+            }
+        },
+        {
+            "id": "gib-asm-issues-by-severity",
+            "forceRange": false,
+            "x": 8,
+            "y": 2,
+            "i": "gib-asm-issues-by-severity",
+            "w": 4,
+            "h": 3,
+            "widget": {
+                "id": "gib-asm-issues-by-severity",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Issues by Severity",
+                "dataType": "incidents",
+                "widgetType": "pie",
+                "query": "type:\"GIB ASM Issue\" and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\" and -status:closed",
+                    "groupBy": [
+                        "severity"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 6,
+                "category": "",
+                "description": "Open Group-IB ASM issue incidents created in the dashboard date range, by incident severity."
+            }
+        },
+        {
+            "id": "gib-asm-new-issues-per-day",
+            "forceRange": false,
+            "x": 0,
+            "y": 5,
+            "i": "gib-asm-new-issues-per-day",
+            "w": 12,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-new-issues-per-day",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM New Issues per Day",
+                "dataType": "incidents",
+                "widgetType": "line",
+                "query": "type:\"GIB ASM Issue\"",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\"",
+                    "groupBy": [
+                        "occurred(d)",
+                        "severity"
+                    ],
+                    "timeFrame": "days",
+                    "valuesFormat": "abbreviated"
+                },
+                "category": "",
+                "description": "Group-IB ASM issue incidents created in the dashboard date range, open or closed, by the day ASM detected the issue (occurred), one line per severity."
+            }
+        },
+        {
+            "id": "gib-asm-issues-by-category",
+            "forceRange": false,
+            "x": 0,
+            "y": 7,
+            "i": "gib-asm-issues-by-category",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-issues-by-category",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Issues by Category",
+                "dataType": "incidents",
+                "widgetType": "bar",
+                "query": "type:\"GIB ASM Issue\" and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\" and -status:closed",
+                    "groupBy": [
+                        "gibasmcategory"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 8,
+                "category": "",
+                "description": "Open Group-IB ASM issue incidents created in the dashboard date range, by ASM category."
+            }
+        },
+        {
+            "id": "gib-asm-top-affected-assets",
+            "forceRange": false,
+            "x": 6,
+            "y": 7,
+            "i": "gib-asm-top-affected-assets",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-top-affected-assets",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Top Affected Assets",
+                "dataType": "incidents",
+                "widgetType": "bar",
+                "query": "type:\"GIB ASM Issue\" and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Issue\" and -status:closed",
+                    "groupBy": [
+                        "gibasmasset"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 10,
+                "category": "",
+                "description": "The ten assets with the most open Group-IB ASM issue incidents created in the dashboard date range."
+            }
+        },
+        {
+            "id": "gib-asm-surface-by-asset-type",
+            "forceRange": false,
+            "x": 0,
+            "y": 9,
+            "i": "gib-asm-surface-by-asset-type",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-surface-by-asset-type",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Surface by Asset Type",
+                "dataType": "incidents",
+                "widgetType": "bar",
+                "query": "type:\"GIB ASM Asset\" and -gibasmassettype:typosq",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "type:\"GIB ASM Asset\" and -gibasmassettype:typosq",
+                    "groupBy": [
+                        "gibasmassettype"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 6,
+                "category": "",
+                "description": "Group-IB ASM asset incidents created in the dashboard date range, open or closed, by asset type, without look-alike domains."
+            }
+        },
+        {
+            "id": "gib-asm-leaks-by-type",
+            "forceRange": false,
+            "x": 6,
+            "y": 9,
+            "i": "gib-asm-leaks-by-type",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-leaks-by-type",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Leaks by Type",
+                "dataType": "incidents",
+                "widgetType": "bar",
+                "query": "(type:\"GIB ASM Leak\" or gibasmcategory:\"Leaked Credentials\") and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "(type:\"GIB ASM Leak\" or gibasmcategory:\"Leaked Credentials\") and -status:closed",
+                    "groupBy": [
+                        "gibasmleaktype"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 10,
+                "category": "",
+                "description": "Open Group-IB ASM leak incidents, and issue incidents of the Leaked Credentials category, created in the dashboard date range, by leak source type; a leak with several source types counts once, under their combined value. The ten most frequent values are shown."
+            }
+        },
+        {
+            "id": "gib-asm-open-findings-by-company",
+            "forceRange": true,
+            "x": 0,
+            "y": 11,
+            "i": "gib-asm-open-findings-by-company",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-open-findings-by-company",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Open Findings by Company",
+                "dataType": "incidents",
+                "widgetType": "bar",
+                "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": null,
+                        "toValue": null
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Leak\") and -status:closed",
+                    "groupBy": [
+                        "gibasmcompanyname",
+                        "severity"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 10,
+                "category": "",
+                "description": "Open Group-IB ASM issue and leak incidents by company, each bar stacked by incident severity, regardless of the date range of the GIB ASM Overview dashboard; the ten companies with the most open findings are shown."
+            }
+        },
+        {
+            "id": "gib-asm-closed-by-reason",
+            "forceRange": false,
+            "x": 6,
+            "y": 11,
+            "i": "gib-asm-closed-by-reason",
+            "w": 6,
+            "h": 2,
+            "widget": {
+                "id": "gib-asm-closed-by-reason",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Closed by Reason",
+                "dataType": "incidents",
+                "widgetType": "pie",
+                "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Asset\" or type:\"GIB ASM Leak\") and status:closed",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "params": {
+                    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Asset\" or type:\"GIB ASM Leak\") and status:closed",
+                    "groupBy": [
+                        "rawCloseReason"
+                    ],
+                    "timeFrame": "days"
+                },
+                "size": 6,
+                "category": "",
+                "description": "Closed Group-IB ASM issue, asset and leak incidents created in the dashboard date range, by close reason: Resolved (solved in ASM, or an asset confirmed), False Positive (false positive in ASM, or an asset rejected), Other (ignored in ASM), or any other reason an analyst chose."
+            }
+        },
+        {
+            "id": "gib-asm-fetch-state",
+            "forceRange": false,
+            "x": 0,
+            "y": 13,
+            "i": "gib-asm-fetch-state",
+            "w": 12,
+            "h": 3,
+            "widget": {
+                "id": "gib-asm-fetch-state",
+                "version": -1,
+                "fromVersion": "6.10.0",
+                "name": "GIB ASM Fetch State",
+                "dataType": "scripts",
+                "widgetType": "text",
+                "query": "GIBASMFetchStateWidget",
+                "isPredefined": false,
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "toDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "byFrom": "days",
+                        "fromValue": 30
+                    },
+                    "toDateLicense": "0001-01-01T00:00:00Z"
+                },
+                "size": 1,
+                "category": "",
+                "description": "Where the fetch of each enabled Group-IB ASM instance stands: when it last fetched and, for each company and collection, the newest feed instant read, the walk in progress with ASM's count, when the pair was last read, the incidents that read gave and why it failed, failed reads first. It also says when and why the last fetch failed as a whole. The rows are the state the last fetch left, read through gibasm-get-fetch-state, so an instance that does not fetch has none. The dashboard date range does not apply."
+            }
+        }
+    ],
+    "period": {
+        "byFrom": "days",
+        "fromValue": 30
+    },
+    "fromDateLicense": "0001-01-01T00:00:00Z"
+}
