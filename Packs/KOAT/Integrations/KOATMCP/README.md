@@ -6,7 +6,7 @@ Optional dark web data, sourced from [DarkOwl](https://www.darkowl.com), comes t
 
 This integration is an MCP integration. Cortex connects to the KOAT server as an MCP client, discovers KOAT's tools automatically, and registers them as agentic actions that agents can use.
 
-## Configure KOAT in Cortex
+## Configure KOAT MCP in Cortex
 
 You need a **KOAT API key** for your organization. If you do not have one, contact your KOAT account team (support@koat.ai).
 
@@ -16,7 +16,7 @@ You need a **KOAT API key** for your organization. If you do not have one, conta
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| KOAT API Key | Your organization's KOAT API key. It identifies your KOAT account, so Cortex sees the data and tools your KOAT licence allows. Stored encrypted and sent in the `X-Api-Key` header. | True |
+| KOAT API Key | Your organization's KOAT API key. It identifies your KOAT account, so Cortex sees the data and tools your KOAT license allows. Stored encrypted and sent in the `X-Api-Key` header. | True |
 
 The server URL (`https://mcp.koat.ai/mcp`) is preset and hidden. TLS certificates are always verified and cannot be turned off. There is no proxy setting; the integration connects directly to `mcp.koat.ai` over HTTPS (port 443).
 
@@ -67,7 +67,7 @@ Run it for the last 7 days and for the 23 days before that, divide each count by
 
 Assign the KOAT actions to an agent in the Agentic Assistant Hub, then use a prompt like the one below. Replace `<cve|threat|vulnerability|vendor|TA>` with the subject, for example `CVE-2026-0001`, `Citrix NetScaler`, or a threat actor name. Paste the alert or advisory text beneath it if you have it.
 
-> Act as a Senior SOC Analyst and Incident Responder. Please analyze the following threat intelligence regarding recent `<cve|threat|vulnerability|vendor|TA>` vulnerabilities and compile a structured incident report draft for Palo Alto Networks Cortex XDR.
+> Act as a Senior SOC Analyst and Incident Responder. Please analyze the following threat intelligence regarding recent `<cve|threat|vulnerability|vendor|TA>` vulnerabilities and compile a structured incident report draft for Cortex XSIAM.
 
 With KOAT's tools assigned, the agent can ground the draft in current public conversation. A good result gathers, in this order:
 

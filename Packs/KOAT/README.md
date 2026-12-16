@@ -8,7 +8,7 @@ Cortex discovers KOAT's tools automatically and registers them as agentic action
 
 KOAT can also cover the dark web, with data sourced from [DarkOwl](https://www.darkowl.com). It is optional and is turned on in your KOAT subscription at your request. Once it is enabled, dark web results come back through the same KOAT MCP tools as news and social media, so nothing changes in Cortex: no new integration, setting or pack update. Contact your KOAT account team (support@koat.ai) to enable it.
 
-## Use cases
+## What does this pack do?
 
 - **CVE chatter and spike validation:** measure public conversation about a CVE and whether it has spiked against baseline, to help prioritize patching and investigation.
 - **Vendor and appliance vulnerability monitoring:** find discussion of new vulnerabilities, exploitation in the wild, advisories and patch problems for a vendor or appliance in an incident.
@@ -16,11 +16,11 @@ KOAT can also cover the dark web, with data sourced from [DarkOwl](https://www.d
 - **Threat actor and campaign tracking:** whether a named actor, malware family or campaign is trending.
 - **Breach and leak early warning:** public claims of breaches, leaks or ransomware victims involving your organization or a supplier, ahead of formal notification.
 
-KOAT's conversation signal supports prioritization; it is not a severity verdict. See the integration README for example agent prompts, including a Senior SOC Analyst / Incident Responder prompt that drafts a structured incident report for Cortex XDR.
+KOAT's conversation signal supports prioritization; it is not a severity verdict. See the integration README for example agent prompts, including a Senior SOC Analyst / Incident Responder prompt that drafts a structured incident report for Cortex XSIAM.
 
 ## What you need
 
-- A Cortex platform tenant (Cortex XSIAM or Cortex Cloud) on version 8.13.0 or later, with MCP integration support. This pack is published to the `platform` marketplace only.
+- A Cortex Platform tenant (Cortex XSIAM or Cortex Cloud) on version 8.13.0 or later, with MCP integration support. This pack is published to the `platform` marketplace only.
 - A KOAT API key (sent in the `X-Api-Key` header).
 - Optional: dark web data (from DarkOwl) enabled on your KOAT subscription. No change is needed in Cortex.
 

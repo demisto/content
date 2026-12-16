@@ -3,6 +3,7 @@ from CommonServerPython import *
 from MCPApiModule import *
 
 import asyncio
+import traceback
 from contextlib import asynccontextmanager
 
 import httpx2
@@ -92,6 +93,7 @@ async def main() -> None:
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except Exception as eg:
+        demisto.debug(traceback.format_exc())
         root_msg = error_message(extract_root_error_message(eg))
         return_error(f"Failed to execute {command} command.\nError:\n{root_msg}")
 
