@@ -1,0 +1,20 @@
+{
+    "id": "GIB_ASM_Asset_layout_rule",
+    "name": "GIB ASM Asset Layout Rule",
+    "rule_id": "GIB_ASM_Asset_layout_rule",
+    "rule_name": "GIB ASM Asset Layout Rule",
+    "layout_id": "GIB ASM Asset Alert Layout",
+    "description": "Shows Group-IB ASM asset alerts in the GIB ASM Asset Alert Layout.",
+    "alerts_filter": {
+        "filter": {
+            "AND": [
+                {
+                    "SEARCH_FIELD": "alert_type",
+                    "SEARCH_TYPE": "EQ",
+                    "SEARCH_VALUE": "GIB ASM Asset"
+                }
+            ]
+        }
+    },
+    "fromVersion": "6.10.0"
+}
