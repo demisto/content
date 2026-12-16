@@ -22,9 +22,7 @@ Data normalization capabilities:
 
 ***
 
-## Data Collection
-
-### Snowflake side
+## Snowflake side
 
 1. Use a dedicated Snowflake role for the integration, and set it as the **Default role to use** in the integration instance (or as the user's default role).
 2. To collect the queries of all users, grant the role `MONITOR` or `OPERATE` on the warehouses where the queries run, or `MONITOR EXECUTION` on the account.
@@ -33,7 +31,7 @@ Data normalization capabilities:
 
 For more information, see the [Snowflake Information Schema documentation](https://docs.snowflake.com/en/sql-reference/info-schema).
 
-### Cortex XSIAM side
+## Cortex XSIAM side
 
 1. Navigate to **Settings** > **Configuration** > **Data Collection** > **Automation & Feed Integrations**.
 2. Search for **Snowflake** and click **Add Instance**.

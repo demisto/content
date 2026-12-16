@@ -21,9 +21,7 @@ Data normalization capabilities:
 
 ***
 
-## Data Collection
-
-### Asana side
+## Asana side
 
 The Asana audit log API is available on the Asana Enterprise and Enterprise+ plans.
 
@@ -33,7 +31,7 @@ The Asana audit log API is available on the Asana Enterprise and Enterprise+ pla
 
 For more information, see the [Asana audit log API documentation](https://developers.asana.com/docs/audit-log-api).
 
-### Cortex XSIAM side
+## Cortex XSIAM side
 
 1. Navigate to **Settings** > **Configuration** > **Data Collection** > **Automation & Feed Integrations**.
 2. Search for **Asana** and click **Add Instance**.
