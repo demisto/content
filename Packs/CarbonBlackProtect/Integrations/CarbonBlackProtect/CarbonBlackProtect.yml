@@ -1568,7 +1568,7 @@ script:
       description: ID of the computer targeted by the request.
       type: Number
     - contextPath: CBP.LocalApproval.FileCatalogID
-      description: ID of the file catalog entry targeted by the request.
+      description: The ID of the file catalog entry targeted by the request.
       type: Number
     - contextPath: CBP.LocalApproval.Status
       description: The submission status of the local approval request, not the agent's final file state.
