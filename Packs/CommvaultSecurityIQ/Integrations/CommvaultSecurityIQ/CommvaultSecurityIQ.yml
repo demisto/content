@@ -24,38 +24,21 @@ configuration:
   required: true
   type: 0
   section: Connect
-- display: Commvault API Token
+- display: Commvault Access Token
   name: CommvaultAPIToken
   hiddenusername: true
-  displaypassword: API Token
+  displaypassword: Access Token
+  additionalinfo: The Commvault access token. It is renewed with the refresh token, so it is only used until the first renewal.
   required: true
   type: 9
   section: Connect
-- display: Azure KeyVault Url
-  name: AzureKeyVaultUrl
+- display: Commvault Refresh Token
+  name: CommvaultRefreshToken
   hiddenusername: true
-  displaypassword: AzureKeyVaultUrl
-  required: false
+  displaypassword: Refresh Token
+  additionalinfo: The refresh token that was issued together with the access token.
+  required: true
   type: 9
-  section: Connect
-- display: Azure KeyVault Tenant ID
-  name: AzureKeyVaultTenantId
-  hiddenusername: true
-  displaypassword: Azure KeyVault Tenant ID
-  required: false
-  type: 9
-  section: Connect
-- display: Azure KeyVault Client Secret
-  name: AzureKeyVaultClientSecret
-  hiddenusername: true
-  displaypassword: Azure KeyVault Client Secret
-  required: false
-  type: 9
-  section: Connect
-- display: Azure KeyVault Client ID
-  name: AzureKeyVaultClientId
-  required: false
-  type: 4
   section: Connect
 - display: 'Port mapping (<port> or <host port>:<docker port>) '
   name: longRunningPort
@@ -94,13 +77,6 @@ configuration:
   required: false
   type: 0
   section: Collect
-- display: Max anomalies to fetch
-  additionalinfo: Maximum anomalies that can be fetched is 200 (Only for Fetch incidents)
-  name: max_fetch
-  required: false
-  type: 0
-  defaultvalue: '50'
-  section: Collect
 - name: creds_certificate
   display: Certificate
   type: 9
@@ -134,14 +110,6 @@ script:
     outputs:
     - contextPath: CommvaultSecurityIQ.GenerateToken
       description: Status indicating whether successfully generated access token or not.
-      type: string
-  - deprecated: false
-    description: Read the access token from KeyVault.
-    execution: false
-    name: commvault-security-get-access-token-from-keyvault
-    outputs:
-    - contextPath: CommvaultSecurityIQ.GetAccessToken
-      description: Status returned after getting the access token from KeyVault.
       type: string
   - deprecated: false
     description: Disable SAML provider.

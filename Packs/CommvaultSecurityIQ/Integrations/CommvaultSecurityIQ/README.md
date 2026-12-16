@@ -8,18 +8,14 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
    | Enable inbound forwarding| False|
    | Mapper (incoming)| True|
    | Commvault Webservice Url| True|
-   | Commvault API Token| True|
-   | Azure KeyVault Url| False|
-   | Azure KeyVault Tenant ID| False|
-   | Azure KeyVault Client ID| False|
-   | Azure KeyVault Client Secret| False|
+   | Commvault Access Token| True|
+   | Commvault Refresh Token| True|
    | Port mapping (&lt;port&gt; or &lt;host port&gt;:&lt;docker port&gt;)| False|
    | Incident type| False|
    | Fetch incidents| False|
    | Incidents Fetch Interval| False|
    | Forwarding Rule| False|
    | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| False|
-   | Max anomalies to fetch| False|
    | Webhook Listener Username| False|
 
 ##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
@@ -32,13 +28,15 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
 
 ## Commands
 
-Outbound Commvault API requests use a generated access token cached in the integration context.
-The configured Commvault API Token must have permission to create tokens using `/ApiToken/User`.
-Access tokens are valid for seven days and are regenerated on the next outbound request
-when missing or within one minute of expiry. This also applies to API calls made by long-running
-Syslog and Webhook listeners; no background refresh runs while the listener is idle.
-Token generation failures stop the outbound request. Keep the configured API token valid,
-because it is required for subsequent regeneration.
+Outbound Commvault API requests use an access token that is renewed with the refresh token (`/V4/AccessToken/Renew`).
+The configured access and refresh tokens are used for the first renewal. After each renewal, the new access token,
+the new refresh token, and the earlier of the access token and refresh token expiry times are saved in the integration context.
+The access token is renewed on the next outbound request when its saved expiry is missing or within one minute.
+This also applies to API calls made by long-running Syslog and Webhook listeners; no background refresh runs while the listener is idle.
+Renewal invalidates the previous tokens, so the configured tokens stop working after the first renewal.
+To use different tokens, update both the access token and the refresh token in the instance configuration.
+Renewal failures stop the outbound request. Renew the tokens before the refresh token expires.
+Every renewal invalidates the previous tokens. If two executions of the same instance renew at the same time, the second one uses an outdated refresh token and fails. In that case, update both tokens in the instance configuration.
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
@@ -80,25 +78,6 @@ There are no input arguments for this command.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | CommvaultSecurityIQ.GenerateToken | string | Status indicating whether successfully generated access token or not |
-
-### commvault-security-get-access-token-from-keyvault
-
-***
-Read the access token from KeyVault
-
-#### Base Command
-
-`commvault-security-get-access-token-from-keyvault`
-
-#### Input
-
-There are no input arguments for this command.
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| CommvaultSecurityIQ.GetAccessToken | string | Status returned after getting the access token from KeyVault |
 
 ### commvault-security-set-disable-saml-provider
 
