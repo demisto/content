@@ -1,0 +1,41 @@
+{
+    "name": "KOAT MCP",
+    "description": "Connects Cortex to the KOAT MCP server to provide news and social media threat intelligence. Optional dark web data, sourced from DarkOwl, is available on request.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "created": "2026-12-02T00:00:00Z",
+    "serverMinVersion": "8.13.0",
+    "author": "KOAT AI",
+    "url": "https://koat.ai",
+    "email": "support@koat.ai",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Threat Intelligence",
+        "Threat Intelligence Management",
+        "Security Analytics"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Vulnerability Management",
+        "Incident Response"
+    ],
+    "keywords": [
+        "KOAT",
+        "MCP",
+        "OSINT",
+        "CVE",
+        "vulnerability",
+        "exploit",
+        "threat actor",
+        "social media",
+        "media monitoring",
+        "threat validation",
+        "dark web",
+        "DarkOwl"
+    ],
+    "marketplaces": [
+        "platform"
+    ]
+}
