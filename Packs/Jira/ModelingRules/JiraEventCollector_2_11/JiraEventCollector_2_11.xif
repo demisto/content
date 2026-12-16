@@ -1,10 +1,4 @@
 [MODEL: dataset=atlassian_jira_raw]
-/* Jira Cloud site audit records.
-   API: GET {site}/rest/api/3/auditing/record
-   Every record is mapped to exactly one XDM story:
-     * Entity Management -> user management, group management and project role changes
-     * SaaS Audit        -> all other site administration records
-   The audit API returns completed actions only and has no outcome field, so every record is a success. */
 alter
     get_category = lowercase(category),
     get_summary = lowercase(summary),
@@ -20,7 +14,6 @@ alter
     get_remote_address = if(remoteAddress != "", remoteAddress, null)
 | alter
     get_is_entity_management = if(get_category in ("user management", "group management") or (get_category = "projects" and get_summary ~= "role"), true, false),
-    // The target user: the user object itself, or the user added to / removed from a group.
     get_target_user_id = if(get_object_type = "USER", get_object_id, get_associated_type = "USER", get_associated_user_id, null),
     get_target_user_name = if(get_object_type = "USER", get_object_name, get_associated_type = "USER", get_associated_user_name, null),
     get_group_name = if(get_object_type = "GROUP", get_object_name, null)
@@ -74,13 +67,6 @@ alter
 
 
 [MODEL: dataset = "atlassian_org_audit_raw"]
-/* Atlassian organization audit log (Atlassian Guard).
-   API: GET https://api.atlassian.com/admin/v1/orgs/{orgId}/events-stream
-   References: https://developer.atlassian.com/cloud/admin/organization/rest/api-group-events/
-   Every event is mapped to exactly one XDM story:
-     * Authentication    -> user_login / user_logout
-     * Entity Management -> user, group, role, policy, API token, password and MFA changes
-     * SaaS Audit        -> all other organization events (apps, Rovo, allowances, ...) */
 alter
     get_action = lowercase(json_extract_scalar(attributes, "$.action")),
     get_actor_id = json_extract_scalar(attributes, "$.actor.id"),
@@ -99,7 +85,6 @@ alter
     get_associated_full_name = json_extract_scalar(attributes, "$.context[0].attributes.associatedItems_fullName"),
     get_org_id = arrayindex(regextract(json_extract_scalar(links, "$.self"), "/orgs/([^/]+)/"), 0)
 | alter
-    // Atlassian account ids: 24 hex chars, or "<prefix>:<uuid>". System actors ("jira", "confluence", "atlassian-internal-system") have no account id.
     get_actor_account_id = if(get_actor_id ~= "^([0-9a-f]{24}|[A-Za-z0-9]+:[0-9a-f-]{36})$", get_actor_id, null),
     get_actor_upn = if(get_actor_email contains "@", get_actor_email, null),
     get_is_api_key = if(get_actor_name = "API Key", true, false),
@@ -142,7 +127,6 @@ alter
         get_action ~= "_granted", XDM_CONST.OPERATION_TYPE_ACCESS_CHECK,
         null
     ),
-    // Failure is taken from the event itself: "*_failed" / "*_failure" actions or a failure status in the context.
     xdm.event.outcome = if(
         get_action ~= "(_failed|_failure)$" or get_context_status in ("failure", "failed", "error"), XDM_CONST.OUTCOME_FAILED,
         XDM_CONST.OUTCOME_SUCCESS),
@@ -163,7 +147,6 @@ alter
     xdm.source.identity.identity_type = if(get_is_api_key, XDM_CONST.IDENTITY_TYPE_SERVICE, get_actor_account_id != null, XDM_CONST.IDENTITY_TYPE_USER, XDM_CONST.IDENTITY_TYPE_SERVICE),
     xdm.source.identity.asset.type_id = if(get_is_api_key, XDM_CONST.ASSET_TYPE_ATLASSIAN_SERVICE_ACCOUNT, get_actor_account_id != null, XDM_CONST.ASSET_TYPE_ATLASSIAN_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_ATLASSIAN,
-    // Authentication: the signed-in user is also the target identity.
     xdm.target.user.identifier = get_target_user_id,
     xdm.target.identity.identifier = get_target_user_id,
     xdm.target.user.username = get_target_user_name,

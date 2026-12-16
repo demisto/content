@@ -28,7 +28,6 @@ filter
     xdm.event.type = if(get_is_entity_management, "entity management", "saas audit"),
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.operation = get_operation,
-    // The operation log records completed operations.
     xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.source.user.upn = operator,
     xdm.source.identity.upn = operator,

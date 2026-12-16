@@ -1,10 +1,4 @@
 [MODEL: dataset = "atlassian_confluence_raw"]
-/* Confluence Cloud site audit records.
-   API: GET {site}/wiki/rest/api/audit
-   Every record is mapped to exactly one XDM story:
-     * Entity Management -> "Users and groups", "Role Based Access Control" and "Permissions" records
-     * SaaS Audit        -> all other site administration records
-   The audit API returns completed actions only and has no outcome field, so every record is a success. */
 alter
     ext_changed_values_name = arraystring(arraymap(to_string(changedvalues) -> [], "@element" -> name),", "),
     ext_changed_values_old_value = arraystring(arraymap(to_string(changedvalues) -> [], "@element" -> oldValue),", "),

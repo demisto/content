@@ -47,7 +47,6 @@ alter
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.operation = get_operation,
     xdm.event.original_event_type = taskDisplayName,
-    // The activity log carries no result field.
     xdm.event.outcome = XDM_CONST.OUTCOME_UNKNOWN,
     xdm.entity_management.target.id = if(get_is_entity_management, json_extract_scalar(`target`, "$.id"), null),
     xdm.entity_management.target.name = if(get_is_entity_management, json_extract_scalar(`target`, "$.descriptor"), null),

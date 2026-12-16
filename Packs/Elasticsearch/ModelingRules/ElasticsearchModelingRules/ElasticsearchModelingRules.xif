@@ -1,11 +1,4 @@
 [MODEL: dataset="elasticsearch_elasticsearch_raw"]
-// Elasticsearch and Kibana audit events collected by the Elasticsearch Event Collector
-// (Filebeat / Elastic Cloud audit documents; the original document is in rawJSON._source).
-// Every event is mapped to exactly one XDM story:
-//   * Authentication     -> Elasticsearch authentication_success / authentication_failed, Kibana user_login / user_logout
-//   * Entity Management  -> Elasticsearch security_config_change events (users, roles, role mappings, API keys, profiles)
-//   * SaaS Audit         -> all other events
-// The event outcome is taken as is from event.outcome.
 alter
     get_src = json_extract(rawJSON, "$._source")
 | alter
@@ -30,10 +23,8 @@ alter
     get_is_auth = if(get_action in ("authentication_success", "authentication_failed", "realm_authentication_failed", "user_login", "user_logout"), true, false),
     get_is_entity_management = if(get_layer = "security_config_change" or json_extract_scalar(get_message, "$['event.type']") = "security_config_change", true, false),
     get_client_ip = trim(arrayindex(split(get_xff, ","), 0)),
-    // Failed Kibana logins carry the attempted user name only in the error message.
     get_failed_login_user = arrayindex(regextract(get_error_message, "unable to authenticate user \[([^\]]+)\]"), 0),
     get_index = arrayindex(regextract(get_message, "\"indices\":\[\"([^\"]+)\""), 0),
-    // security_config_change: the changed user / role / role mapping / API key (from the original audit record).
     get_cfg_user = coalesce(
         json_extract_scalar(get_message, "$.put.user.name"),
         json_extract_scalar(get_message, "$.delete.user.name"),
@@ -46,7 +37,6 @@ alter
     get_cfg_apikey_name = coalesce(json_extract_scalar(get_message, "$.create.apikey.name"), json_extract_scalar(get_message, "$.update.apikey.name")),
     get_cfg_apikey_id = coalesce(json_extract_scalar(get_message, "$.create.apikey.id"), json_extract_scalar(get_message, "$.update.apikey.id"))
 | alter
-    // On security_config_change documents Filebeat sets user.name to the changed user; the record has no initiator.
     get_actor = if(get_is_entity_management, null, coalesce(get_user_name, get_failed_login_user)),
     get_target_user = if(get_is_entity_management, get_cfg_user, get_is_auth, coalesce(get_user_name, get_failed_login_user), null),
     get_source_ip = coalesce(get_client_ip, get_proxy_ip),
@@ -66,7 +56,6 @@ alter
         get_action = "change_password", XDM_CONST.OPERATION_TYPE_PASSWORD_CHANGE,
         get_action = "change_enable_user", XDM_CONST.OPERATION_TYPE_ENABLE,
         get_action = "change_disable_user", XDM_CONST.OPERATION_TYPE_DISABLE,
-        // Elasticsearch put_* APIs create or update; the audit record does not tell which.
         get_action ~= "^put_|^update_|^activate_user_profile", XDM_CONST.OPERATION_TYPE_UPDATE,
         get_action ~= "^delete_", XDM_CONST.OPERATION_TYPE_DELETE,
         get_action ~= "^(access_|anonymous_access_|run_as_|connection_|tampered_request)", XDM_CONST.OPERATION_TYPE_ACCESS_CHECK,

@@ -1,7 +1,4 @@
 [MODEL: dataset = snowflake_snowflake_raw]
-/* Snowflake login history (INFORMATION_SCHEMA.LOGIN_HISTORY() / ACCOUNT_USAGE.LOGIN_HISTORY)
-   Reference: https://docs.snowflake.com/en/sql-reference/functions/login_history
-   Every login attempt is mapped to the Authentication story. */
 filter _source_log_type = "login_history"
 | alter
     get_user = trim(USER_NAME),
@@ -40,12 +37,6 @@ filter _source_log_type = "login_history"
     xdm.source.identity.asset.type_id = if(get_has_user, XDM_CONST.ASSET_TYPE_SNOWFLAKE_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_SNOWFLAKE;
 
-/* Snowflake query history (INFORMATION_SCHEMA.QUERY_HISTORY() / ACCOUNT_USAGE.QUERY_HISTORY)
-   Reference: https://docs.snowflake.com/en/sql-reference/functions/query_history
-   Every query is mapped to exactly one XDM story:
-     * Entity Management -> user and role changes (CREATE/ALTER/DROP USER or ROLE), GRANT and REVOKE
-     * File Hosting      -> stage file commands (PUT, GET, LIST, REMOVE) and COPY INTO / unload through a stage
-     * SaaS Audit        -> all other queries */
 filter _source_log_type = "query_history"
 | alter
     get_query_type = uppercase(QUERY_TYPE),
@@ -57,7 +48,6 @@ filter _source_log_type = "query_history"
     get_is_role_object = if(get_query_type ~= "^(CREATE|ALTER|DROP|RENAME)_ROLE", true, false),
     get_is_grant = if(get_query_type in ("GRANT", "REVOKE"), true, false),
     get_is_file = if(get_query_type in ("PUT_FILES", "GET_FILES", "LIST_FILES", "REMOVE_FILES", "COPY", "UNLOAD"), true, false),
-    // Object names from the statement text (empty for internal statements).
     get_object_name = arrayindex(regextract(get_text, "(?i)(?:USER|ROLE)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?\"?([^\s\";]+)"), 0),
     get_granted_role = arrayindex(regextract(get_text, "(?i)(?:GRANT|REVOKE)\s+(?:DATABASE\s+)?ROLE\s+\"?([^\s\";]+)"), 0),
     get_grantee = arrayindex(regextract(get_text, "(?i)(?:\sTO|\sFROM)\s+(?:USER|ROLE)\s+\"?([^\s\";]+)"), 0),
@@ -72,7 +62,6 @@ filter _source_log_type = "query_history"
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.original_event_type = QUERY_TYPE,
     xdm.event.operation = if(
-        // Entity Management
         get_query_type = "GRANT" and get_is_role_grant, XDM_CONST.OPERATION_TYPE_ASSIGN_ROLE,
         get_query_type = "GRANT", XDM_CONST.OPERATION_TYPE_ASSIGN_PRIVILEGE,
         get_query_type = "REVOKE" and get_is_role_grant, XDM_CONST.OPERATION_TYPE_REMOVE_ROLE,
@@ -87,14 +76,12 @@ filter _source_log_type = "query_history"
         get_is_entity_management and get_query_type ~= "^DROP", XDM_CONST.OPERATION_TYPE_DELETE,
         get_is_entity_management and get_query_type ~= "^RENAME", XDM_CONST.OPERATION_TYPE_RENAME,
         get_is_entity_management, XDM_CONST.OPERATION_TYPE_UPDATE,
-        // File Hosting
         get_query_type = "PUT_FILES", XDM_CONST.OPERATION_TYPE_UPLOAD,
         get_query_type = "GET_FILES", XDM_CONST.OPERATION_TYPE_DOWNLOAD,
         get_query_type = "REMOVE_FILES", XDM_CONST.OPERATION_TYPE_FILE_REMOVE,
         get_query_type = "LIST_FILES", XDM_CONST.OPERATION_TYPE_READ,
         get_query_type = "UNLOAD", XDM_CONST.OPERATION_TYPE_FILE_CREATE,
         get_query_type = "COPY", XDM_CONST.OPERATION_TYPE_COPY,
-        // SaaS Audit: operation from the statement verb
         get_query_type ~= "^(CREATE|INSERT)", XDM_CONST.OPERATION_TYPE_CREATE,
         get_query_type ~= "^(DROP|DELETE|TRUNCATE)", XDM_CONST.OPERATION_TYPE_DELETE,
         get_query_type ~= "^(ALTER|UPDATE|MERGE|RENAME)", XDM_CONST.OPERATION_TYPE_UPDATE,
@@ -115,7 +102,6 @@ filter _source_log_type = "query_history"
     xdm.source.identity.identity_type = if(get_user_type in ("SERVICE", "LEGACY_SERVICE"), XDM_CONST.IDENTITY_TYPE_SERVICE, get_user_type = "PERSON", XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.source.identity.asset.type_id = if(USER_NAME = null or USER_NAME = "", null, get_user_type in ("SERVICE", "LEGACY_SERVICE"), XDM_CONST.ASSET_TYPE_SNOWFLAKE_SERVICE_ACCOUNT, XDM_CONST.ASSET_TYPE_SNOWFLAKE_USER),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_SNOWFLAKE,
-    // The affected user or role
     xdm.target.user.username = if(get_is_user_object, get_object_name, get_is_grant and get_text ~= "(?i)\s(TO|FROM)\s+USER\s", get_grantee, null),
     xdm.target.identity.username = if(get_is_user_object, get_object_name, get_is_grant and get_text ~= "(?i)\s(TO|FROM)\s+USER\s", get_grantee, null),
     xdm.target.identity.asset.type_id = if(

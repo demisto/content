@@ -17,11 +17,6 @@ call docusign_common_fields
     get_account_id = if(accountId != "", accountId, null),
     get_user_id = if(userId != "", userId, null)
 | alter
-    // Every Monitor event is mapped to exactly one XDM story:
-    //   * Authentication     -> login / logout events
-    //   * Entity Management  -> account user changes, permission profiles, groups
-    //   * File Hosting       -> envelopes and documents
-    //   * SaaS Audit         -> all other events
     get_is_auth = if(get_action ~= "^(login|logout|logon|logoff|signin|signout)" or get_object ~= "^(login|logout|authentication)", true, false),
     get_is_entity_management = if((get_object = "account" and get_action ~= "^user") or get_object ~= "^(user|permissionprofile|group)", true, false),
     get_is_file = if(get_object in ("envelope", "document"), true, false)
@@ -50,7 +45,6 @@ call docusign_common_fields
         get_action in ("viewed", "opened"), XDM_CONST.OPERATION_TYPE_READ,
         null
     ),
-    // The Monitor stream records completed actions; result is set only when an action can fail (e.g. login).
     xdm.event.outcome = if(
         lowercase(result) = "failed", XDM_CONST.OUTCOME_FAILED,
         lowercase(result) = "success" or result = null or result = "", XDM_CONST.OUTCOME_SUCCESS,
@@ -79,8 +73,6 @@ call docusign_common_fields
     xdm.source.location.country = country,
     xdm.source.location.latitude = to_float(latitude),
     xdm.source.location.longitude = to_float(longitude),
-    // Authentication: the signed-in user is also the target identity.
-    // Entity management: the affected user is the target identity.
     xdm.target.user.identifier = if(get_is_auth, get_user_id, get_is_entity_management, get_affected_user_id, null),
     xdm.target.identity.identifier = if(get_is_auth, get_user_id, get_is_entity_management, get_affected_user_id, null),
     xdm.target.identity.identity_type = if(get_has_target_identity, XDM_CONST.IDENTITY_TYPE_USER, null),
@@ -108,12 +100,6 @@ call docusign_common_fields
 | alter
     extract_group_name = arraymap(groupList -> [], "@element" -> groupName)
 | alter
-/* XDM Model mapping for User Info Events.
-    API: GET - /restapi/v2.1/accounts/{accountId}/users/{userId}
-   References: https://developers.docusign.com/docs/esign-rest-api/reference/users/users/
-   Gets the user information for a specified user using a userId (GUID). To find a user based on their email address, use the list endpoint.
-   User inventory records are mapped to the saas audit XDM story.
-*/
     xdm.event.type = "saas audit",
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.original_event_type = check_event_type,

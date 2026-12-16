@@ -1,7 +1,4 @@
 [MODEL: dataset="mongodb_atlas_raw"]
-/* MongoDB Atlas project alerts.
-   API: GET /api/atlas/v2/groups/{groupId}/alerts
-   Alerts are mapped to the saas audit XDM story. */
 filter source_log_type = "alerts"
 | alter
 	xdm.event.type = "saas audit",
@@ -16,12 +13,6 @@ filter source_log_type = "alerts"
 	xdm.source.asset.provider = XDM_CONST.PROVIDER_MONGODB_ATLAS,
 	xdm.observer.unique_identifier = arraystring(arraydistinct(arraymap(links -> [], "@element" -> href)), "|");
 
-/* MongoDB Atlas project activity feed.
-   API: GET /api/atlas/v2/groups/{groupId}/events
-   Every event is mapped to exactly one XDM story:
-     * Entity Management -> database users, API keys, service accounts, teams, roles and IP access list entries
-     * SaaS Audit        -> all other events (clusters, certificates, logs downloads, maintenance, ...)
-   The feed records completed changes only and has no outcome field, so every event is a success. */
 filter source_log_type = "events"
 | alter
 	get_linkToDetails = arraycreate(linkToDetails),
@@ -32,7 +23,6 @@ filter source_log_type = "events"
 	check_remoteAddress_ipv6 = if(remoteAddress ~= "(?:[a-fA-F\d]{0,4}\:){1,7}[a-fA-F\d]{0,4}", remoteAddress),
 	check_links = arraystring(arrayconcat(get_linkToDetails, get_links_href), "|"),
 	get_is_entity_management = if(get_event_type ~= "^(MONGODB_USER_|API_KEY_|SERVICE_ACCOUNT_|TEAM_|NETWORK_PERMISSION_ENTRY_)" or get_event_type ~= "_ROLES?_", true, false),
-	// Human actors sign in with an email; service accounts act as "mdb_sa_id_<id>".
 	get_actor_is_human = if(username contains "@", true, false),
 	get_actor_is_service_account = if(username ~= "^mdb_sa_id_", true, false),
 	get_target_user = coalesce(targetUsername, dbUserUsername)
@@ -103,9 +93,6 @@ filter source_log_type = "events"
 		get_is_entity_management and get_event_type ~= "(^API_KEY_|SECRET_)", XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS,
 		null);
 
-/* MongoDB Atlas database access history (M10+ clusters).
-   API: GET /api/atlas/v2/groups/{groupId}/dbAccessHistory/clusters/{clusterName}
-   Every record is a database authentication attempt and is mapped to the authentication XDM story. */
 filter source_log_type = "db_access_history"
 | alter
 	get_auth_result = lowercase(to_string(authResult)),
@@ -127,7 +114,6 @@ filter source_log_type = "db_access_history"
 	xdm.source.asset.provider = XDM_CONST.PROVIDER_MONGODB_ATLAS,
 	xdm.source.user.groups = arraycreate(groupId),
 	xdm.source.identity.groups = arraycreate(groupId),
-	// Authentication: the database user who signs in is also the target identity.
 	xdm.target.user.username = username,
 	xdm.target.identity.username = username,
 	xdm.target.identity.identity_type = if(username != null, XDM_CONST.IDENTITY_TYPE_USER, null),
@@ -138,14 +124,6 @@ filter source_log_type = "db_access_history"
 	xdm.database.name = authSource,
 	xdm.auth.service = get_mechanism;
 
-/* MongoDB Atlas database audit log (M10+ clusters, auditing enabled).
-   API: GET /api/atlas/v2/groups/{groupId}/clusters/{hostName}/logs/mongodb-audit-log.gz
-   References: https://www.mongodb.com/docs/manual/reference/audit-message/
-   Every record is mapped to exactly one XDM story:
-     * Authentication    -> authenticate / logout
-     * Entity Management -> database user and role management
-     * SaaS Audit        -> all other actions (authorization checks, databases, collections, indexes, ...)
-   "result" is the MongoDB error code: 0 means success, any other value means failure. */
 filter source_log_type = "db_audit_log"
 | alter
 	get_atype = atype,
@@ -159,7 +137,6 @@ filter source_log_type = "db_audit_log"
 | alter
 	get_is_auth = if(get_atype in ("authenticate", "logout"), true, false),
 	get_is_entity_management = if(get_atype in ("createUser", "dropUser", "updateUser", "dropAllUsersFromDatabase", "grantRolesToUser", "revokeRolesFromUser", "createRole", "dropRole", "updateRole", "dropAllRolesFromDatabase", "grantRolesToRole", "revokeRolesFromRole", "grantPrivilegesToRole", "revokePrivilegesFromRole"), true, false),
-	// The acting database user. A failed authenticate has no authenticated user, so the user from the request is used.
 	get_actor = coalesce(
 		json_extract_scalar(users, "$[0].user"),
 		if(get_atype = "authenticate", get_param_user, null),
@@ -196,7 +173,6 @@ filter source_log_type = "db_audit_log"
 	xdm.target.port = to_integer(json_extract_scalar(local, "$.port")),
 	xdm.target.host.hostname = _host,
 	xdm.target.asset.provider = XDM_CONST.PROVIDER_MONGODB_ATLAS,
-	// Authentication: the signed-in user is the target identity. User management: the managed user is the target identity.
 	xdm.target.user.username = if(get_is_auth, get_actor, get_param_user),
 	xdm.target.identity.username = if(get_is_auth, get_actor, get_param_user),
 	xdm.target.identity.identity_type = if((get_is_auth and get_actor != null) or get_param_user != null, XDM_CONST.IDENTITY_TYPE_USER, null),

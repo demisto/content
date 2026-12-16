@@ -1,12 +1,4 @@
 [MODEL: dataset = asana_asana_raw]
-/* Asana audit log events
-   API: GET /api/1.0/workspaces/{workspace_gid}/audit_log_events
-   References: https://developers.asana.com/reference/audit-log-api
-   Every event is mapped to exactly one XDM story:
-     * Authentication    -> user_login_succeeded / user_login_failed / user_logged_out
-     * File Hosting      -> attachment_uploaded / attachment_downloaded / attachment_deleted
-     * Entity Management -> user, service account, role, team and membership changes
-     * SaaS Audit        -> all other events (settings, project and task deletes, ...) */
 alter
     get_event_type = lowercase(event_type),
     get_actor_type = lowercase(json_extract_scalar(actor, "$.actor_type")),
@@ -65,7 +57,6 @@ alter
         get_event_type ~= "(_deleted|_removed)$", XDM_CONST.OPERATION_TYPE_DELETE,
         get_event_type ~= "_changed$", XDM_CONST.OPERATION_TYPE_UPDATE,
         null),
-    // Only failed logins carry a failure in the log; every other event is a success.
     xdm.event.outcome = if(get_event_type = "user_login_failed", XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_SUCCESS),
     xdm.event.outcome_reason = coalesce(get_blocked_reason, json_extract_scalar(details, "$.reason")),
     xdm.auth.auth_method = if(
@@ -90,7 +81,6 @@ alter
     xdm.source.identity.identity_type = if(get_actor_gid = null, null, get_actor_has_email, XDM_CONST.IDENTITY_TYPE_USER, XDM_CONST.IDENTITY_TYPE_SERVICE),
     xdm.source.identity.asset.type_id = if(get_actor_gid = null, null, get_actor_has_email, XDM_CONST.ASSET_TYPE_ASANA_USER, XDM_CONST.ASSET_TYPE_ASANA_SERVICE_ACCOUNT),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_ASANA,
-    // The affected user: the signed-in user on logins, the user resource, or the member that was added/changed/removed.
     xdm.target.user.identifier = get_target_user_gid,
     xdm.target.identity.identifier = get_target_user_gid,
     xdm.target.user.username = get_target_user_name,

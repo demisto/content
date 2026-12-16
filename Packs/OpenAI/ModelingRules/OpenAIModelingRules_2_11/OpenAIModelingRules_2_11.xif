@@ -1,9 +1,5 @@
 [MODEL: dataset="openai_admin_audit_raw"]
 // OpenAI Organization Admin Audit Logs -> XDM
-// Stories:
-//   * Authentication     -> login.* / logout.*
-//   * Entity Management  -> api_key.*, invite.*, user.*, role.*, group.*, service_account.*
-//   * SaaS Audit         -> all other admin/audit events (project.*, organization.*, certificate.*, ...)
 alter
     get_actor_type          = json_extract_scalar(actor, "$.type"),
     get_api_key_type        = json_extract_scalar(actor, "$.api_key.type"),
@@ -183,9 +179,6 @@ alter
 
 [MODEL: dataset="openai_chatgpt_compliance_raw"]
 // OpenAI ChatGPT Enterprise Compliance API Logs -> XDM
-// Stories:
-//   * Authentication -> AUTH_LOG (action_data.action: login_success / token_issued / logout_success) and INVITE_ACCEPT
-//   * SaaS Audit     -> AUDIT_LOG, CODEX_LOG, CUSTOM_AGENTS_LOG, APP_LOG, CONVERSATION_MESSAGE, ...
 // AGENT actors (custom agents / codex) are attributed to the delegating user (actor.agent_runtime.delegator).
 alter
     get_actor_type      = json_extract_scalar(actor, "$.type"),

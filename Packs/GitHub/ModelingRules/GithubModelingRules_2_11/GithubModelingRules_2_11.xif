@@ -1,12 +1,4 @@
 [MODEL: dataset=github_github_audit_raw]
-// GitHub Enterprise / Organization audit log -> XDM (XDM Story + SaaS identity enrichment)
-// Every action is mapped to exactly one story:
-//   * Authentication     -> *.sso_response (SAML SSO sign-in)
-//   * Entity Management  -> team.*, org member changes, enterprise admins/roles, credentials (PAT, keys, SSO credential
-//                           authorization), webhooks, branch protection, app installations / OAuth apps
-//   * File Hosting       -> git.clone / git.fetch / git.push / repo.download_zip
-//   * SaaS Audit         -> all other actions
-// The audit log only records completed actions, so the outcome is always success.
 alter
     get_actor_id      = to_string(to_integer(actor_id)),
     get_org_id        = to_string(to_integer(org_id)),
@@ -62,8 +54,6 @@ alter
     xdm.source.host.ipv6_addresses = if(get_actor_ipv6 != null, arraycreate(get_actor_ipv6), null),
     xdm.source.user_agent = user_agent,
     xdm.source.location.country = json_extract_scalar(actor_location, "$.country_code"),
-    // source.user.identifier falls back to the org / enterprise for system-generated events with no actor,
-    // so every event carries an initiator for the SaaS audit story.
     xdm.source.user.identifier = coalesce(get_actor_id, actor, org, business),
     xdm.source.user.username = actor,
     xdm.source.user.upn = external_identity_nameid,

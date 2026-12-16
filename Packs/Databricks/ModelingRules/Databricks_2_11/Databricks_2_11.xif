@@ -1,13 +1,4 @@
 [MODEL: dataset = databricks_audit_raw]
-/* Databricks audit log (system table system.access.audit)
-   Collected with the Statement Execution API: SELECT * FROM system.access.audit
-   References: https://docs.databricks.com/aws/en/admin/system-tables/audit-logs
-               https://docs.databricks.com/aws/en/admin/account-settings/audit-logs
-   Every event is mapped to exactly one XDM story:
-     * Authentication    -> sign-ins and token authentication (tokenLogin, oidcBrowserLogin, accountLoginCodeAuthentication, mintOAuthToken, ...) and logout
-     * Entity Management -> user, service principal, group, admin role, permission, token, OAuth secret and secret changes
-     * File Hosting      -> files and notebooks: upload, download, export, delete, folders
-     * SaaS Audit        -> all other events (clusters, jobs, Unity Catalog, SQL warehouses, settings, ...) */
 alter
     get_service = lowercase(service_name),
     get_action = lowercase(action_name),
@@ -32,7 +23,7 @@ alter
     get_ip = source_ip_address
 | alter
     get_acl_resource = if(get_acl_name_raw != null and get_acl_name_raw != "", get_acl_name_raw, get_acl_resource_id),
-    // createGroup / removeGroup from the roleAssignment endpoint carry the group in targetUserId / targetUserName.
+    // createGroup / removeGroup carry the group in targetUserId / targetUserName.
     get_is_group_object = if(get_action in ("creategroup", "removegroup"), true, false)
 | alter
     get_group_id = coalesce(get_target_group_id, if(get_is_group_object, get_target_user_id, null)),
@@ -77,7 +68,6 @@ alter
     xdm.event.operation = if(
         get_action = "logout", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
         get_is_auth, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
-        // Entity management
         get_action in ("generatedbtoken", "putsecret") or (get_service = "serviceprincipalcredentials" and get_action = "create"), XDM_CONST.OPERATION_TYPE_ADD_PROGRAMMATIC_CREDENTIAL,
         get_action in ("revokedbtoken", "deletesecret") or (get_service = "serviceprincipalcredentials" and get_action = "delete"), XDM_CONST.OPERATION_TYPE_REMOVE_PROGRAMMATIC_CREDENTIAL,
         get_action in ("addprincipaltogroup", "addprincipalstogroup"), XDM_CONST.OPERATION_TYPE_ADD_TO_GROUP,
@@ -93,7 +83,6 @@ alter
         get_action = "mfadeletekey", XDM_CONST.OPERATION_TYPE_REMOVE_MFA,
         get_is_principal and get_action = "add", XDM_CONST.OPERATION_TYPE_CREATE,
         get_is_principal and get_action = "delete", XDM_CONST.OPERATION_TYPE_DELETE,
-        // File hosting
         get_action in ("filesput", "importnotebook", "workspaceimport"), XDM_CONST.OPERATION_TYPE_UPLOAD,
         get_action in ("filesget", "workspaceexport", "downloadlargeresults", "downloadpreviewresults", "downloadqueryresult"), XDM_CONST.OPERATION_TYPE_DOWNLOAD,
         get_action in ("filesdelete", "deletenotebook"), XDM_CONST.OPERATION_TYPE_FILE_REMOVE,
@@ -102,7 +91,6 @@ alter
         get_action = "movenotebook", XDM_CONST.OPERATION_TYPE_MOVE,
         get_action = "renamenotebook", XDM_CONST.OPERATION_TYPE_RENAME,
         get_action in ("directoriesget", "fileshead", "directorieshead"), XDM_CONST.OPERATION_TYPE_READ,
-        // Generic verbs (any story)
         get_action ~= "authz", XDM_CONST.OPERATION_TYPE_ACCESS_CHECK,
         get_action ~= "^(create|add|import|generate|register|insert|enable[a-z]*schema)", XDM_CONST.OPERATION_TYPE_CREATE,
         get_action ~= "^(delete|remove|drop|purge|revoke|disable[a-z]*schema)", XDM_CONST.OPERATION_TYPE_DELETE,
@@ -114,7 +102,6 @@ alter
     xdm.source.ipv4 = if(is_ipv4(get_ip), get_ip, null),
     xdm.source.ipv6 = if(is_ipv6(get_ip), get_ip, null),
     xdm.source.user_agent = user_agent,
-    // The actor: a user (email) or a service principal (application id).
     xdm.source.user.identifier = get_actor,
     xdm.source.user.username = coalesce(get_run_by_name, get_actor),
     xdm.source.user.upn = if(get_actor_is_user, get_actor, null),
@@ -132,7 +119,6 @@ alter
         get_action in ("accountlogincodeauthentication", "accountlesstoaccountloginauthentication"), "PASSWORDLESS",
         get_auth_method_raw != null or get_client_id != null, "OTHER",
         null),
-    // The affected principal: the user or service principal that was created, changed, added to a group or given a role.
     xdm.target.user.identifier = coalesce(get_principal_id, get_service_principal),
     xdm.target.identity.identifier = coalesce(get_principal_id, get_service_principal),
     xdm.target.user.username = coalesce(get_principal_name, get_service_principal),

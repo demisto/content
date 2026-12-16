@@ -1,7 +1,4 @@
 [MODEL:dataset = "servicenow_servicenow_raw"]
-/* ServiceNow transaction log (syslog_transaction).
-   Record views, list reads, exports and API calls. Mapped to the saas audit XDM story.
-   The table has no outcome field, so every transaction is a success. */
 filter source_log_type = "syslog transactions"
 |alter 
     // Event
@@ -58,8 +55,6 @@ filter source_log_type = "syslog transactions"
     xdm.network.application_protocol = protocol_layer, 
     xdm.session_context_id = session_con_id;
 
-/* ServiceNow outbound HTTP log (sys_outbound_http_log). Mapped to the saas audit XDM story.
-   The outcome is taken from the HTTP response status of the outbound request. */
 filter source_log_type = "outbound_http_log"
 |alter
     int_response_status = to_integer(response_status),
@@ -116,10 +111,6 @@ filter source_log_type = "outbound_http_log"
     xdm.source.asset.provider = XDM_CONST.PROVIDER_SERVICENOW,
     xdm.target.host.hostname = hostname;
 
-/* ServiceNow record audit trail (sys_audit). Every record is mapped to exactly one XDM story:
-     * Entity Management -> changes to users, groups, roles and their memberships
-     * SaaS Audit        -> changes to all other tables
-   The table records completed changes only and has no outcome field, so every record is a success. */
 filter source_log_type not in ("syslog transactions", "case", "outbound_http_log", "user_login_history", "sysevent", "security_table_level_audit")
 | alter
     get_is_entity_management = if(tablename in ("sys_user", "sys_user_group", "sys_user_role", "sys_user_has_role", "sys_user_grmember", "sys_group_has_role", "sys_user_role_contains"), true, false),
@@ -138,7 +129,6 @@ filter source_log_type not in ("syslog transactions", "case", "outbound_http_log
     xdm.source.identity.identity_type = if(user != null, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.source.identity.asset.type_id = if(user != null, XDM_CONST.ASSET_TYPE_SERVICENOW_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_SERVICENOW,
-    // sys_user changes: the audited record is the target user.
     xdm.target.user.identifier = if(get_is_target_user, documentkey, null),
     xdm.target.identity.identifier = if(get_is_target_user, documentkey, null),
     xdm.target.identity.identity_type = if(get_is_target_user, XDM_CONST.IDENTITY_TYPE_USER, null),
@@ -151,7 +141,6 @@ filter source_log_type not in ("syslog transactions", "case", "outbound_http_log
     xdm.target.resource.value = newvalue; // New value of the field change represented by this sys_audit record.
 
 
-/* ServiceNow customer service cases. Mapped to the saas audit XDM story. */
 filter source_log_type = "case"
 | alter
     get_impact = to_string(impact),
@@ -211,10 +200,6 @@ filter source_log_type = "case"
     xdm.target.url = account -> website;
 
 
-/* ServiceNow user login history (sys_user_login_history).
-   Every record is a sign-in attempt and is mapped to the authentication XDM story.
-   On failed sign-ins the record is created by the "guest" session, so the user name is taken from
-   sys_created_by only when it is not "guest"; the user record id is always in "user". */
 filter source_log_type = "user_login_history"
 | alter
     get_login_status = uppercase(login_status),
@@ -241,7 +226,6 @@ filter source_log_type = "user_login_history"
     xdm.source.identity.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
     xdm.source.identity.asset.type_id = XDM_CONST.ASSET_TYPE_SERVICENOW_USER,
     xdm.source.asset.provider = XDM_CONST.PROVIDER_SERVICENOW,
-    // Authentication: the user who signs in is also the target identity.
     xdm.target.user.username = get_username,
     xdm.target.identity.username = get_username,
     xdm.target.user.identifier = get_user_id,
@@ -256,10 +240,6 @@ filter source_log_type = "user_login_history"
     xdm.auth.privilege_level = if(to_boolean(privileged_user) = true, XDM_CONST.PRIVILEGE_LEVEL_ADMIN, null);
 
 
-/* ServiceNow platform events (sysevent). Every record is mapped to exactly one XDM story:
-     * Authentication -> login, login.failed and logout events
-     * SaaS Audit     -> all other events
-   parm1 holds the user name and parm2 the client IP address of login events. */
 filter source_log_type = "sysevent"
 | alter
     get_event_name = lowercase(name),
@@ -293,10 +273,6 @@ filter source_log_type = "sysevent"
     xdm.target.resource.type = if(`table` != "", `table`, null);
 
 
-/* ServiceNow identity and access audit (sys_security_table_level_audit). Every record is mapped to exactly one XDM story:
-     * Entity Management -> user record, role, group and ACL changes
-     * SaaS Audit        -> all other categories
-   The table records completed changes only and has no outcome field, so every record is a success. */
 filter source_log_type = "security_table_level_audit"
 | alter
     get_category = uppercase(to_string(category)),
