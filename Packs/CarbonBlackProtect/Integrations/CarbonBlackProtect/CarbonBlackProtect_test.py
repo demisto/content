@@ -167,7 +167,8 @@ def test_approve_file_locally_command_reports_submitted_request(mocker):
 
 
 @pytest.mark.parametrize("computer_id,file_catalog_id", [("abc", "42"), ("7", "0"), ("", "42")])
-
+@pytest.mark.parametrize("computer_id,file_catalog_id", [("abc", "42"), ("7", "0"), ("", "42")])
+def test_approve_file_locally_rejects_invalid_ids(mocker, computer_id, file_catalog_id):
 
 def test_approve_file_locally_rejects_invalid_ids(mocker, computer_id, file_catalog_id):
     """Invalid IDs never reach the approval API."""
