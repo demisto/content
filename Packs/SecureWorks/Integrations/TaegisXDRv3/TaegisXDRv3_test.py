@@ -500,6 +500,23 @@ def test_update_investigation_command_rejects_invalid_priority():
         )
 
 
+def test_update_investigation_command_sends_priority_as_int(mocker):
+    """CLI args are strings; Taegis rejects "1" with "Int cannot represent non-integer value"."""
+    c = client()
+    graphql_mock = mocker.patch.object(
+        c,
+        "graphql_run",
+        return_value={"data": {"updateInvestigationV2": {"id": "inv-1"}}},
+    )
+
+    update_investigation_command(
+        c, "https://xdr.example.com", {"id": "inv-1", "status": "ACTIVE", "priority": "1"}
+    )
+
+    _, kwargs = graphql_mock.call_args
+    assert kwargs["variables"]["input"]["priority"] == 1
+
+
 def test_update_investigation_command_success(mocker):
     c = client()
     mocker.patch.object(

@@ -2639,8 +2639,13 @@ def update_investigation_command(client: Client, xdr_base_url: str, args=None):
             raise ValueError(
                 "assigneeId MUST be '@secureworks', '@customer', 'auth0|...', or a tenant user UUID"
             )
-        if field == "priority" and not 0 < int(args.get("priority", 0)) < 5:
-            raise ValueError("Priority must be between 1-4")
+        if field == "priority":
+            # CLI and playbook args arrive as strings ("3"); Taegis GraphQL priority is Int.
+            priority = arg_to_number(args["priority"])
+            if priority is None or not 0 < priority < 5:
+                raise ValueError("Priority must be between 1-4")
+            variables["input"]["priority"] = priority
+            continue
         if field == "status" and args.get("status") not in INVESTIGATION_STATUSES:
             raise ValueError(
                 f"The provided status, {args['status']}, is not valid for updating an investigation. "
