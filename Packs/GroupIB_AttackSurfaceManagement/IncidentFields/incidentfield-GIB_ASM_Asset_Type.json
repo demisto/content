@@ -1,0 +1,34 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmassettype",
+    "closeForm": true,
+    "content": true,
+    "description": "Type of the asset (domain, ssl, ip, ip_range, software, login_form, or typosq for a look-alike domain).",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmassettype",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Asset Type",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "systemAssociatedTypes": [
+        "GIB ASM Asset"
+    ]
+}

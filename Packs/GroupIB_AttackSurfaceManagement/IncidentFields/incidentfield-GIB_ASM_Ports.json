@@ -1,0 +1,36 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmports",
+    "closeForm": true,
+    "content": true,
+    "description": "Ports the finding was observed on; on an asset incident, the open ports of an IP or IP-range asset.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmports",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Ports",
+    "neverSetAsRequired": false,
+    "openEnded": true,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "multiSelect",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset"
+    ]
+}
