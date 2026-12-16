@@ -15,6 +15,7 @@ Please make sure you look at the integration source code and comments.
 | First fetch time | The first-fetch time window used only when no ID cursor exists yet. | False |
 | Maximum number of incidents per fetch | The maximum number of incidents to fetch per run. | False |
 | Fetch type | The objects to import from GRA (`Incidents` or `Alerts`). Default: **Incidents**. Cases are no longer fetched. Use a separate instance for Alerts. | False |
+| Alert expression | Shown only when Fetch type is Alerts. Optional GRA alert NLP expression used when fetching alerts. Leave empty to fetch all OPEN alerts. | False |
 | GRA server timezone | Set the timezone of the GRA server (IANA id). Used when fetching Incidents and Alerts. Not used for First fetch time. Default **UTC**. | False |
 
 ### Fetch setup (Incidents vs Alerts)

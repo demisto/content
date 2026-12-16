@@ -821,6 +821,74 @@ def test_gra_alerts(requests_mock):
     assert response.outputs_key_field == "alertId"
 
 
+def test_build_alert_query_params_expression_only():
+    """expression is sent as the expression query param; single quotes normalized."""
+    from GuruculGRA import build_alert_query_params
+
+    assert build_alert_query_params(None) == {}
+    assert build_alert_query_params("") == {}
+    expression = 'alert.resourceName IN ("aix") AND alert.severity IN ("high")'
+    assert build_alert_query_params(expression) == {"expression": expression}
+    assert build_alert_query_params(
+        "alert.resourceName IN ('1password') AND alert.severity IN ('critical','high')"
+    ) == {
+        "expression": 'alert.resourceName IN ("1password") AND alert.severity IN ("critical","high")'
+    }
+
+
+def test_resolve_alert_expression_uses_instance(mocker):
+    """Instance Alert expression is used (not a War Room command arg)."""
+    from GuruculGRA import _resolve_alert_expression
+
+    mocker.patch(
+        "GuruculGRA.demisto.params",
+        return_value={"alert_expression": 'alert.severity IN ("high")'},
+    )
+    assert _resolve_alert_expression() == 'alert.severity IN ("high")'
+    mocker.patch("GuruculGRA.demisto.params", return_value={})
+    assert _resolve_alert_expression() is None
+
+
+def test_gra_alerts_sends_expression(requests_mock):
+    """gra-alerts expression arg is sent as API expression (no fetchdata)."""
+    from GuruculGRA import Client, fetch_records, build_alert_query_params
+
+    mock_response = util_load_json("test_data/gra-alerts.json")
+    requests_mock.get("https://test.com/api/alerts/v1/OPEN", json=mock_response)
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authentication": "Bearer some_api_key"})
+    expression = 'alert.resourceName IN ("1password", "3com") AND alert.severity IN ("critical","high")'
+    params = {"page": 1, "max": 10}
+    params.update(build_alert_query_params(alert_filter=expression))
+    fetch_records(client, "/alerts/v1/OPEN", "Gra.Alerts", "alertId", params)
+    assert "expression" in requests_mock.request_history[0].qs
+    assert "fetchdata" not in requests_mock.request_history[0].qs
+    assert requests_mock.request_history[0].qs["expression"][0] == expression.lower()
+
+
+def test_fetch_gra_alerts_sends_expression(requests_mock):
+    """Alert fetch sends instance Alert expression as API expression."""
+    from GuruculGRA import Client, fetch_gra_alerts
+
+    mock_response = util_load_json("test_data/gra-alerts.json")
+    requests_mock.get("https://test.com/api/alerts/v1/OPEN", json=mock_response)
+    client = Client(base_url="https://test.com/api", verify=False, headers={"Authentication": "Bearer some_api_key"})
+    expression = 'alert.resourceName IN ("1password") AND alert.severity IN ("critical")'
+
+    fetch_gra_alerts(
+        client,
+        max_results=25,
+        last_run={"maxAlertId": 0},
+        first_fetch_time=1600000000,
+        alert_filter=expression,
+    )
+
+    qs = requests_mock.request_history[0].qs
+    assert qs["expression"][0] == expression.lower()
+    assert "fetchdata" not in qs
+    assert "severity" not in qs
+    assert "datasourcename" not in qs
+
+
 def test_gra_alert_get(requests_mock):
     """Unit test for gra-alert-get command."""
     from GuruculGRA import Client, fetch_record_command

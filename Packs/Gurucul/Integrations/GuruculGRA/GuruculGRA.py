@@ -437,12 +437,41 @@ def fetch_gra_incidents(
     return next_run, incidents
 
 
+def _resolve_alert_expression(command_expression: Any = None) -> str | None:
+    """
+    Prefer War Room expression; otherwise use instance Alert expression.
+    """
+    raw = command_expression
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raw = (demisto.params() or {}).get("alert_expression")
+    if isinstance(raw, list):
+        raw = raw[0] if raw else None
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    return text or None
+
+
+def build_alert_query_params(alert_filter: str | None = None) -> dict[str, str]:
+    """
+    Build GRA alert query params.
+
+    When an expression is present, send it as the expression query param.
+    Single-quoted literals are normalized to double quotes (War Room-friendly).
+    """
+    expression = (alert_filter or "").strip()
+    if expression:
+        return {"expression": _normalize_search_expression(expression)}
+    return {}
+
+
 def fetch_gra_alerts(
     client: Client,
     max_results: int,
     last_run: dict,
     first_fetch_time: int | None,
     gra_timezone: str = "UTC",
+    alert_filter: str | None = None,
 ) -> tuple[dict, list[dict]]:
     """Fetch OPEN GRA Alerts using maxAlertId cursor after first date bootstrap."""
     max_alert_id = last_run.get("maxAlertId")
@@ -450,10 +479,12 @@ def fetch_gra_alerts(
     incidents: list[dict[str, Any]] = []
     page = 1
     is_continue = True
+    filter_params = build_alert_query_params(alert_filter=alert_filter)
 
     demisto.debug(
         f"fetch_gra_alerts start max_fetch={max_results} maxAlertId={max_alert_id} "
-        f"first_fetch_time={first_fetch_time} gra_timezone={gra_timezone} page={page}"
+        f"first_fetch_time={first_fetch_time} gra_timezone={gra_timezone} page={page} "
+        f"filter_params={filter_params}"
     )
 
     while is_continue:
@@ -462,6 +493,7 @@ def fetch_gra_alerts(
             "max": max_results,
             "timezone": "UTC",
         }
+        params.update(filter_params)
         if max_alert_id is not None:
             params["maxAlertId"] = max_alert_id
         else:
@@ -509,14 +541,22 @@ def fetch_incidents(
     first_fetch_time: int | None,
     fetch_type: str = "Incidents",
     gra_timezone: str = "UTC",
+    alert_expression: str | None = None,
 ) -> tuple[dict, list[dict]]:
     """Fetch GRA objects into XSOAR. Cases are no longer imported; use Incidents or Alerts."""
     demisto.debug(
         f"fetch_incidents dispatch fetch_type={fetch_type} max_results={max_results} "
-        f"gra_timezone={gra_timezone} last_run={last_run}"
+        f"gra_timezone={gra_timezone} alert_expression={alert_expression!r} last_run={last_run}"
     )
     if fetch_type == "Alerts":
-        return fetch_gra_alerts(client, max_results, last_run, first_fetch_time, gra_timezone)
+        return fetch_gra_alerts(
+            client,
+            max_results,
+            last_run,
+            first_fetch_time,
+            gra_timezone,
+            alert_filter=alert_expression,
+        )
     return fetch_gra_incidents(client, max_results, last_run, first_fetch_time, gra_timezone)
 
 
@@ -574,6 +614,11 @@ def main() -> None:
                 max_results = MAX_INCIDENTS_TO_FETCH
             fetch_type = demisto.params().get("fetch_type") or "Incidents"
             gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
+            alert_expression = _resolve_alert_expression()
+            demisto.info(
+                f"fetch-incidents fetch_type={fetch_type!r} gra_timezone={gra_timezone!r} "
+                f"alert_expression={alert_expression!r}"
+            )
 
             next_run, incidents = fetch_incidents(
                 client=client,
@@ -582,6 +627,7 @@ def main() -> None:
                 first_fetch_time=first_fetch_time,
                 fetch_type=fetch_type,
                 gra_timezone=gra_timezone,
+                alert_expression=alert_expression,
             )
             demisto.setLastRun(next_run)
             demisto.incidents(incidents)
@@ -807,15 +853,22 @@ def main() -> None:
             fetch_records(client, anomalies_url, "Gra.Incidents.anomalies", "incidentId", params)
 
         elif demisto.command() == "gra-alerts":
+            # No War Room expression arg — use instance Alert expression only.
             status = arguments.get("status")
             start_date = arguments.get("startDate")
             end_date = arguments.get("endDate")
+            alert_expression = _resolve_alert_expression()
+            alert_query = build_alert_query_params(alert_filter=alert_expression)
             alerts_url = "/alerts/v1/" + status
             alert_params = dict(params)
             if start_date:
                 alert_params["startDate"] = start_date
             if end_date:
                 alert_params["endDate"] = end_date
+            alert_params.update(alert_query)
+            demisto.info(
+                f"gra-alerts expression={alert_expression!r} request params keys={list(alert_params.keys())}"
+            )
             fetch_records(client, alerts_url, "Gra.Alerts", "alertId", alert_params)
 
         elif demisto.command() == "gra-alert-get":
