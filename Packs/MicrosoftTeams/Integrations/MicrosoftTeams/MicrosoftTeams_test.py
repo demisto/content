@@ -2345,6 +2345,65 @@ def test_validate_next_link_rejects_empty_link():
         validate_next_link("")
 
 
+def test_validate_next_link_accepts_uppercase_link_with_default_port():
+    """
+    Given:
+      - An HTTPS link on the Microsoft Graph host with an uppercase scheme and host and an explicit port 443.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - The link is returned unchanged.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "HTTPS://GRAPH.MICROSOFT.COM:443/v1.0/chats?$skiptoken=abc"
+
+    # when
+    result = validate_next_link(link)
+
+    # then
+    assert result == link
+
+
+def test_validate_next_link_rejects_graph_host_in_fragment():
+    """
+    Given:
+      - A link on another host where the Microsoft Graph host appears only in the fragment.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://other.example/x#@graph.microsoft.com"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_username_and_password():
+    """
+    Given:
+      - A link with a username and password on the Microsoft Graph host.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://user:pass@graph.microsoft.com/v1.0/chats"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
 def test_chat_message_list_command_rejects_invalid_next_link(mocker):
     """
     Given:
