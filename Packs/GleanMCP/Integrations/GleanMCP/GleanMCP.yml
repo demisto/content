@@ -5,12 +5,12 @@ commonfields:
   id: Glean MCP
   version: -1
 configuration:
-  - name: instance_url
+  - name: instance_id
     type: 0
-    display: Glean instance URL
+    display: Instance ID
     section: Connect
     required: true
-    additionalinfo: The Glean backend URL for your instance. Do not use the app.glean.com web address.
+    additionalinfo: Your Glean instance name (for example, 'acme' if your Glean backend host is acme-be.glean.com).
   - name: server_name
     type: 0
     display: Server name

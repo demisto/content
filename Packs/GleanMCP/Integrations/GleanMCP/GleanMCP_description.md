@@ -1,6 +1,6 @@
 ## Glean MCP
 
-Enter your **Glean instance URL**. Use the backend URL, not the `app.glean.com` web address.
+Enter your Glean **Instance ID**, the name of your Glean instance. For example, if your Glean backend host is `acme-be.glean.com`, your Instance ID is `acme`.
 
 Select one of the following authentication types.
 

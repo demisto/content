@@ -13,11 +13,9 @@ DEFAULT_SERVER_NAME = "default"
 DEFAULT_AUTH_TYPE = AuthMethods.DYNAMIC_CLIENT_REGISTRATION.value
 
 
-def build_glean_mcp_url(instance_url: str, server_name: str) -> str:
-    """Builds the per-instance Glean MCP endpoint, for example https://test.glean.com/mcp/default."""
-    if not instance_url:
-        raise ValueError("Glean instance URL must be provided.")
-    return f"{instance_url.rstrip('/')}/mcp/{server_name or DEFAULT_SERVER_NAME}"
+def build_glean_mcp_url(instance_id: str, server_name: str) -> str:
+    """Builds the per-instance Glean MCP endpoint from the instance ID, for example 'acme' -> https://acme-be.glean.com/mcp/default."""
+    return f"https://{instance_id.strip()}-be.glean.com/mcp/{server_name or DEFAULT_SERVER_NAME}"
 
 
 # Temporary workaround: remove once the Agentix runtime fix that accepts '_'-prefixed field names is available to customers.
@@ -70,7 +68,7 @@ async def main() -> None:  # pragma: no cover
         if auth_type == AuthMethods.BEARER and not token:
             raise DemistoException("API Token is required for Bearer authentication.")
         client = Client(
-            base_url=build_glean_mcp_url(params.get("instance_url", ""), params.get("server_name", "")),
+            base_url=build_glean_mcp_url(params.get("instance_id", ""), params.get("server_name", "")),
             command_prefix=COMMAND_PREFIX,
             auth_type=auth_type,
             token=token,

@@ -8,7 +8,7 @@ import demistomock as demisto
 from CommonServerPython import CommandResults
 from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
 
-INSTANCE_URL = "https://test.glean.com"
+INSTANCE_ID = "test"
 BEARER_AUTH_TYPE = "Bearer"
 
 
@@ -43,38 +43,29 @@ def set_command(mocker: MockerFixture, command: str, params: dict, args: dict | 
 
 
 class TestBuildGleanMcpUrl:
-    def test_uses_instance_url_and_server_name(self):
+    def test_uses_instance_id_and_server_name(self):
         """
-        Given: An instance URL and a server name.
+        Given: An instance ID and a server name.
         When: build_glean_mcp_url is called.
-        Then: The per-instance MCP endpoint is returned.
+        Then: The per-instance MCP endpoint on the '-be' backend host is returned.
         """
-        assert build_glean_mcp_url(INSTANCE_URL, "finance") == "https://test.glean.com/mcp/finance"
+        assert build_glean_mcp_url(INSTANCE_ID, "finance") == "https://test-be.glean.com/mcp/finance"
 
     def test_defaults_server_name_to_default(self):
         """
-        Given: An instance URL and an empty server name.
+        Given: An instance ID and an empty server name.
         When: build_glean_mcp_url is called.
         Then: The server name defaults to "default".
         """
-        assert build_glean_mcp_url(INSTANCE_URL, "") == "https://test.glean.com/mcp/default"
+        assert build_glean_mcp_url(INSTANCE_ID, "") == "https://test-be.glean.com/mcp/default"
 
-    def test_strips_trailing_slash_from_instance_url(self):
+    def test_strips_whitespace_from_instance_id(self):
         """
-        Given: An instance URL with a trailing slash.
+        Given: An instance ID with surrounding whitespace.
         When: build_glean_mcp_url is called.
-        Then: The URL has no double slash before /mcp.
+        Then: The whitespace is removed from the host.
         """
-        assert build_glean_mcp_url(f"{INSTANCE_URL}/", "") == "https://test.glean.com/mcp/default"
-
-    def test_rejects_empty_instance_url(self):
-        """
-        Given: An empty instance URL.
-        When: build_glean_mcp_url is called.
-        Then: A ValueError is raised.
-        """
-        with pytest.raises(ValueError, match="Glean instance URL must be provided"):
-            build_glean_mcp_url("", "default")
+        assert build_glean_mcp_url(f" {INSTANCE_ID} ", "") == "https://test-be.glean.com/mcp/default"
 
 
 class TestDropUnderscoreInputProperties:
@@ -163,7 +154,7 @@ class TestMain:
         """
         client_cls = patch_client(mocker)
         client_cls.return_value.list_tools = AsyncMock(return_value=list_tools_result([]))
-        set_command(mocker, "list-tools", {"instance_url": INSTANCE_URL})
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID})
         mocker.patch("GleanMCP.return_results")
 
         await main()
@@ -171,7 +162,7 @@ class TestMain:
         kwargs = client_cls.call_args.kwargs
         assert kwargs["auth_type"] == DEFAULT_AUTH_TYPE
         assert kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
-        assert kwargs["base_url"] == "https://test.glean.com/mcp/default"
+        assert kwargs["base_url"] == "https://test-be.glean.com/mcp/default"
 
     @pytest.mark.asyncio
     async def test_test_module_dcr_raises_login_guidance(self, mocker: MockerFixture):
@@ -181,7 +172,7 @@ class TestMain:
         Then: The error tells the user to run the auth-test command instead.
         """
         patch_client(mocker)
-        set_command(mocker, "test-module", {"instance_url": INSTANCE_URL, "auth_type": DEFAULT_AUTH_TYPE})
+        set_command(mocker, "test-module", {"instance_id": INSTANCE_ID, "auth_type": DEFAULT_AUTH_TYPE})
         mock_error = mocker.patch("GleanMCP.return_error")
 
         await main()
@@ -203,7 +194,7 @@ class TestMain:
         set_command(
             mocker,
             "test-module",
-            {"instance_url": INSTANCE_URL, "auth_type": BEARER_AUTH_TYPE, "token": {"password": "test-token"}},
+            {"instance_id": INSTANCE_ID, "auth_type": BEARER_AUTH_TYPE, "token": {"password": "test-token"}},
         )
         mock_results = mocker.patch("GleanMCP.return_results")
 
@@ -221,7 +212,7 @@ class TestMain:
         Then: The error says the API token is required and no client is created.
         """
         client_cls = patch_client(mocker)
-        set_command(mocker, "test-module", {"instance_url": INSTANCE_URL, "auth_type": BEARER_AUTH_TYPE})
+        set_command(mocker, "test-module", {"instance_id": INSTANCE_ID, "auth_type": BEARER_AUTH_TYPE})
         mock_error = mocker.patch("GleanMCP.return_error")
 
         await main()
@@ -239,7 +230,7 @@ class TestMain:
         client_cls = patch_client(mocker)
         client = client_cls.return_value
         client.list_tools = AsyncMock(return_value=list_tools_result([search_tool()]))
-        set_command(mocker, "list-tools", {"instance_url": INSTANCE_URL})
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID})
         mock_results = mocker.patch("GleanMCP.return_results")
 
         await main()
@@ -264,7 +255,7 @@ class TestMain:
         set_command(
             mocker,
             "call-tool",
-            {"instance_url": INSTANCE_URL},
+            {"instance_id": INSTANCE_ID},
             {"name": "search", "arguments": '{"query": "runbook"}'},
         )
         mock_results = mocker.patch("GleanMCP.return_results")
@@ -284,7 +275,7 @@ class TestMain:
         client_cls = patch_client(mocker)
         client = client_cls.return_value
         client.test_connection = AsyncMock(return_value={"status": "authenticated"})
-        set_command(mocker, "glean-mcp-auth-test", {"instance_url": INSTANCE_URL})
+        set_command(mocker, "glean-mcp-auth-test", {"instance_id": INSTANCE_ID})
         mock_results = mocker.patch("GleanMCP.return_results")
 
         await main()
@@ -303,7 +294,7 @@ class TestMain:
         generate_mock = mocker.patch(
             "GleanMCP.generate_login_url", new=AsyncMock(return_value={"login_url": "https://example.com"})
         )
-        set_command(mocker, "glean-mcp-generate-login-url", {"instance_url": INSTANCE_URL})
+        set_command(mocker, "glean-mcp-generate-login-url", {"instance_id": INSTANCE_ID})
         mock_results = mocker.patch("GleanMCP.return_results")
 
         await main()
@@ -320,7 +311,7 @@ class TestMain:
         Then: The error names the command as not implemented.
         """
         patch_client(mocker)
-        set_command(mocker, "unknown-command", {"instance_url": INSTANCE_URL})
+        set_command(mocker, "unknown-command", {"instance_id": INSTANCE_ID})
         mock_error = mocker.patch("GleanMCP.return_error")
 
         await main()
