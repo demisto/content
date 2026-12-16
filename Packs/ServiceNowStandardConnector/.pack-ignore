@@ -4,6 +4,9 @@ ignore=RM104
 [file:ServiceNowv2StandardConnector.yml]
 ignore=PR101,BA129
 
+[file:ServiceNowFetchIssuesStandardConnector.yml]
+ignore=PR101,BA129
+
 [file:ServiceNowEventCollectorStandardConnector.yml]
 ignore=PR101,BA129
 

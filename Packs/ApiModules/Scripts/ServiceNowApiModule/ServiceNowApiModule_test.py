@@ -543,3 +543,21 @@ class TestResolveServiceNowUcpCapability:
             assert resolve_servicenow_ucp_capability() == ("fetch-issues", None)
         finally:
             set_servicenow_ucp_sub_capability(None)
+
+    @pytest.mark.parametrize("command", ["fetch-incidents", "get-remote-data", "update-remote-system", "test-module"])
+    def test_fetch_only_instance_selects_fetch_profile(self, mocker, command):
+        """
+        The Fetch Issues handler declares only fetch-issues, so its mirroring commands and test-module
+        (mapped to automation-and-remediation by default) must still select the fetch-issues profile.
+        """
+        profiles = [
+            {"method_unique_id": "fetch-oauth-id", "type": "oauth2_client_credentials", "capability": "fetch-issues"},
+        ]
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={"connectionProfiles": profiles})
+        mocker.patch.object(demisto, "command", return_value=command)
+        set_servicenow_ucp_sub_capability("automation-and-remediation_servicenow-v2")
+        try:
+            assert resolve_servicenow_ucp_capability() == ("fetch-issues", None)
+            assert get_servicenow_ucp_method_unique_id() == "fetch-oauth-id"
+        finally:
+            set_servicenow_ucp_sub_capability(None)

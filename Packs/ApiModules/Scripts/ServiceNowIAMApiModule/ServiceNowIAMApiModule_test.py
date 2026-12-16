@@ -3,6 +3,7 @@ from unittest.mock import call
 import demistomock as demisto
 import pytest
 import ServiceNowIAMApiModule
+import CommonServerPython
 from CommonServerPython import UcpException
 from IAMApiModule import *
 from requests import Response, Session
@@ -432,3 +433,47 @@ class TestGetUcpBasicCredentials:
         iam_ucp("iam-plain", {"type": "plain", "plain": {"username": "", "password": "p1"}})
         with pytest.raises(UcpException):
             get_ucp_basic_credentials()
+
+
+class TestRunIamIntegrationAuth:
+    """
+    The client authenticates with the connector's OAuth 2.0 token under UCP and with Basic
+    credentials otherwise.
+    """
+
+    @pytest.fixture
+    def run_test_module(self, mocker, requests_mock):
+        def run(params: dict) -> object:
+            mocker.patch.object(demisto, "params", return_value=params)
+            mocker.patch.object(demisto, "command", return_value="test-module")
+            mocker.patch.object(demisto, "results")
+            return requests_mock.get("https://sn.example.com/api/now/table/sys_user?sysparm_limit=1", json={"result": []})
+
+        return run
+
+    def test_uses_bearer_token_under_ucp_oauth(self, mocker, run_test_module):
+        oauth_profile = {
+            "method_unique_id": "sn-oauth",
+            "type": "oauth2_client_credentials",
+            "capability": "automation-and-remediation",
+        }
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={"connectionProfiles": [oauth_profile]})
+        mocker.patch.object(
+            demisto, "getUCPCredentials", create=True, return_value={"type": "oauth2", "oauth2": {"access_token": "tok"}}
+        )
+        mocker.patch.dict(CommonServerPython._ucp_creds_cache, clear=True)
+        request_mock = run_test_module({"url": "https://sn.example.com"})
+
+        ServiceNowIAMApiModule.run_servicenow_iam_integration()
+
+        assert request_mock.call_count == 1
+        assert request_mock.last_request.headers["Authorization"] == "Bearer tok"
+
+    def test_uses_basic_auth_without_ucp(self, mocker, run_test_module):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        request_mock = run_test_module({"url": "https://sn.example.com", "credentials": {"identifier": "u1", "password": "p1"}})
+
+        ServiceNowIAMApiModule.run_servicenow_iam_integration()
+
+        assert request_mock.call_count == 1
+        assert request_mock.last_request.headers["Authorization"].startswith("Basic ")

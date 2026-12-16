@@ -39,15 +39,6 @@ class LogType(Enum):
         "last_fetch_time_outbound_http",
         "previous_run_ids_outbound_http",
     )
-    # Login History (PRD Q2): user login records, read from the table API like Audit.
-    LOGIN_HISTORY = (
-        "login history",
-        "Login History",
-        "/api/now/",
-        "table/sys_user_login_history",
-        "last_fetch_time_login_history",
-        "previous_run_ids_login_history",
-    )
 
     def __init__(
         self, type_string: str, title: str, api_base: str, api_endpoint: str, last_fetch_time_key: str, previous_ids_key: str
@@ -76,7 +67,6 @@ class Client:
         fetch_limit_syslog,
         fetch_limit_case,
         fetch_limit_outbound_http=10000,
-        fetch_limit_login_history=10000,
     ):
         self.sn_client = ServiceNowClient(
             username=username,
@@ -96,7 +86,6 @@ class Client:
             LogType.SYSLOG_TRANSACTIONS: fetch_limit_syslog,
             LogType.CASE: fetch_limit_case,
             LogType.OUTBOUND_HTTP_LOG: fetch_limit_outbound_http,
-            LogType.LOGIN_HISTORY: fetch_limit_login_history,
         }
 
     def _get_api_url(self, log_type: LogType) -> str:
@@ -525,7 +514,6 @@ def run_servicenow_event_collector_integration() -> None:  # pragma: no cover
     max_fetch_syslog = arg_to_number(params.get("max_fetch_syslog_transactions")) or 10000
     max_fetch_case = arg_to_number(params.get("max_fetch_case")) or 10000
     max_fetch_outbound_http = arg_to_number(params.get("max_fetch_outbound_http")) or 10000
-    max_fetch_login_history = arg_to_number(params.get("max_fetch_login_history")) or 10000
     event_types_to_fetch = argToList(params.get("event_types_to_fetch") or ["Audit"])
     log_types_to_fetch = get_log_types_from_titles(event_types_to_fetch)
 
@@ -546,7 +534,6 @@ def run_servicenow_event_collector_integration() -> None:  # pragma: no cover
             fetch_limit_syslog=max_fetch_syslog,
             fetch_limit_case=max_fetch_case,
             fetch_limit_outbound_http=max_fetch_outbound_http,
-            fetch_limit_login_history=max_fetch_login_history,
         )
         last_run = demisto.getLastRun()
         if (
@@ -561,7 +548,6 @@ def run_servicenow_event_collector_integration() -> None:  # pragma: no cover
             "service-now-get-syslog-transactions": LogType.SYSLOG_TRANSACTIONS,
             "service-now-get-case-logs": LogType.CASE,
             "service-now-get-outbound-http-logs": LogType.OUTBOUND_HTTP_LOG,
-            "service-now-get-login-history": LogType.LOGIN_HISTORY,
         }
 
         if command == "test-module":

@@ -18,11 +18,12 @@ UCP_SUB_CAPABILITY = "automation-and-remediation_servicenow-iam"
 
 def get_ucp_basic_credentials() -> tuple[str, str]:
     """
-    Read the Basic credentials of the ServiceNow connector's `plain` profile.
+    Read Basic credentials from a `plain` UCP profile, when the connector has one.
 
-    The profile is selected by this integration's sub-capability, so the other ServiceNow
-    profiles of the connector (OAuth 2.0, JWT) are never picked up. A profile that carries an
-    `interpolation_mapping` (grouped connector) is already in demisto.params() and is skipped.
+    The ServiceNow standard connector uses an OAuth 2.0 Client Credentials profile, which
+    BaseClient applies as a Bearer token on every request; this returns empty strings for it.
+    A profile that carries an `interpolation_mapping` (grouped connector) is already in
+    demisto.params() and is skipped.
 
     Returns:
         (username, password), or empty strings when UCP is off or the profile is not `plain`.
@@ -42,7 +43,7 @@ def get_ucp_basic_credentials() -> tuple[str, str]:
 
     credentials = get_ucp_credentials(method_unique_id) or {}
     if credentials.get("type") != "plain":
-        demisto.debug(f"[UCP][ServiceNowIAMApiModule.py] Expected a plain profile, got {credentials.get('type')}.")
+        demisto.debug(f"[UCP][ServiceNowIAMApiModule.py] The UCP profile is {credentials.get('type')}, not plain.")
         return "", ""
     plain = credentials.get("plain", credentials)
     if not plain.get("username"):
@@ -58,13 +59,17 @@ class Client(BaseClient):
     """
     ServiceNow IAM Client class that implements logic to authenticate with ServiceNow.
 
-    Under the ServiceNow standard connector the Basic credentials come from the `plain`
-    profile (see get_ucp_basic_credentials()); BaseClient may also apply the same profile.
+    Under the ServiceNow standard connector BaseClient applies the connector's OAuth 2.0
+    Client Credentials token as a Bearer header. Without UCP, or under the grouped connector,
+    the client authenticates with Basic credentials.
     """
 
     def _resolve_ucp_capability(self):
         """
         Select the UCP profile by this integration's Automation and Remediation sub-capability.
+
+        The grouped connector declares the sub-capability; the standard connector does not, and
+        get_ucp_method_unique_id() then falls back to the capability.
         """
         capability = resolve_ucp_capability()
         return capability, UCP_SUB_CAPABILITY if capability == "automation-and-remediation" else None
@@ -341,9 +346,10 @@ def run_servicenow_iam_integration():
     if ucp_username:
         username, password = ucp_username, ucp_password
 
-    client = Client(
-        base_url=base_url, verify=verify_certificate, proxy=proxy, headers=headers, ok_codes=(200, 201), auth=(username, password)
-    )
+    # No Basic auth without a username: under the standard connector BaseClient sets the
+    # Bearer header, and an empty Basic auth tuple would overwrite it.
+    auth = (username, password) if username else None
+    client = Client(base_url=base_url, verify=verify_certificate, proxy=proxy, headers=headers, ok_codes=(200, 201), auth=auth)
 
     demisto.debug(f"Command being called is {command}")
 
