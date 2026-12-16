@@ -1,7 +1,7 @@
 import re
 
 import demistomock as demisto
-import FireEyeHXEventCollector
+import FireEyeHXEventCollectorStandardConnector
 from FireEyeHXEventCollectorStandardConnector import INTEGRATION_ORIGIN, LAST_RUN_INDEX_KEY, fetch_events, get_events_command
 
 # Same RFC 3339 pattern used by the FireEyeHX Parsing Rule to set _time from event_at.

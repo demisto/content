@@ -1,5 +1,5 @@
 import copy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import demistomock as demisto
 from CommonServerPython import *  # noqa # pylint: disable=unused-wildcard-import
@@ -169,7 +169,7 @@ SYNTHETIC_EVENT_TYPES: list[dict] = [
 
 def get_current_event_time() -> str:
     """Returns the current UTC time as an RFC 3339 string accepted by the Parsing Rule."""
-    return datetime.now(timezone.utc).strftime(DATE_FORMAT)
+    return datetime.now(UTC).strftime(DATE_FORMAT)
 
 
 def build_synthetic_event(index: int, event_time: str) -> dict:
