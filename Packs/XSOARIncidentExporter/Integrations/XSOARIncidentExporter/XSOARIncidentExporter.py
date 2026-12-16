@@ -741,6 +741,7 @@ def sync_close_status_command(xsiam_client: XSIAMClient, args: dict) -> CommandR
                 a["result"] = "Closed"
                 closed_summary.append(a)
         except Exception as e:
+            demisto.debug(traceback.format_exc())
             for a in alert_group:
                 a["result"] = f"Failed: {str(e)}"
                 closed_summary.append(a)
@@ -813,6 +814,7 @@ def sync_war_room_for_incident(xsiam_client: XSIAMClient, xsoar_client: XSOARCli
         entries = xsoar_client.get_war_room_entries(incident_id)
     except Exception as e:
         demisto.info(f"War Room sync incomplete for incident {incident_id}: failed to read War Room entries: {e}")
+        demisto.debug(traceback.format_exc())
         result["status"] = "war_room_read_failed"
         return result
 

@@ -1,6 +1,6 @@
 Pushes Cortex XSOAR 6 or Cortex XSOAR 8 incidents to Cortex XSIAM as parsed alerts using the Insert Parsed Alerts API.
 
-## Configure Xporter in Cortex
+## Configure Cortex XSOAR Incident Exporter in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
@@ -17,6 +17,14 @@ Pushes Cortex XSOAR 6 or Cortex XSOAR 8 incidents to Cortex XSIAM as parsed aler
 | Elevate Low severity to Medium | Whether to map Low severity incidents to Medium so they create cases in Cortex XSIAM instead of issues. Only Medium or higher severity alerts automatically trigger playbooks. | False |
 | Timestamp offset (minutes) | Minutes to add to the original Cortex XSOAR incident timestamp. The event timestamp defaults to the Cortex XSOAR occurred/created time. Use a positive offset to shift forward. Cortex XSIAM drops alerts with timestamps too far in the past. | False |
 | Sync War Room entries on push | Whether to automatically sync War Room entries from Cortex XSOAR to the matching Cortex XSIAM issue when pushing incidents. Entries are deduplicated so re-pushes do not create duplicates. | False |
+
+## Usage
+
+- **Manual push**: Run `!xsoar-exporter-push-incidents` or `!xsoar-exporter-push-incident incident_id=<ID>` from the War Room.
+- **Scheduled push**: Create a playbook that calls `xsoar-exporter-push-incidents` with appropriate date filters, then attach it to a recurring job to continuously forward incidents.
+- **Filtered push**: Use the `query` parameter (instance-level or per-command) to push only specific incident types (e.g., `type:Phishing`).
+- **Close status sync**: Run `!xsoar-exporter-sync-close-status` to resolve Cortex XSIAM alerts whose source Cortex XSOAR incidents have been closed.
+- **War Room sync**: Run `!xsoar-exporter-sync-war-room incident_id=<ID>` to copy War Room entries and file attachments to the matching Cortex XSIAM issue.
 
 ## Commands
 
