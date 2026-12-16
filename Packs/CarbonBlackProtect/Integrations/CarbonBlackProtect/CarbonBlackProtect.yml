@@ -1562,7 +1562,7 @@ script:
     - name: fileCatalogId
       required: true
       description: ID of the file catalog entry to approve locally.
-    description: Submit a local file approval request for a specific computer.
+    description: Submits a local file approval request for a specific computer.
     outputs:
     - contextPath: CBP.LocalApproval.ComputerID
       description: The ID of the computer targeted by the request.
