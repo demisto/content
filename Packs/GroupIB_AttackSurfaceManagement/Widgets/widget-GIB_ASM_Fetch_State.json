@@ -1,0 +1,22 @@
+{
+    "id": "gib-asm-fetch-state",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Fetch State",
+    "dataType": "scripts",
+    "widgetType": "text",
+    "query": "GIBASMFetchStateWidget",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "byFrom": "days",
+            "fromValue": 30
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "size": 1,
+    "description": "Where the fetch of each enabled Group-IB ASM instance stands: when it last fetched and, for each company and collection, the newest feed instant read, the walk in progress with ASM's count, when the pair was last read, the incidents that read gave and why it failed, failed reads first. It also says when and why the last fetch failed as a whole. The rows are the state the last fetch left, read through gibasm-get-fetch-state, so an instance that does not fetch has none. The dashboard date range does not apply."
+}
