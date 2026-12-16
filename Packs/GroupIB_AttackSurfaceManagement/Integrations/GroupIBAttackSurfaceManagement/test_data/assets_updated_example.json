@@ -1,0 +1,183 @@
+{
+    "dateFrom": "2025-01-01",
+    "dateTo": "2025-04-30",
+    "count": 30,
+    "items": {
+        "company-uuid-001": {
+            "companyName": "Company A",
+            "count": 1,
+            "items": {
+                "domain": {
+                    "new": [
+                        {
+                            "asset": "smtp.example-anon1.test",
+                            "detectionDate": "2025-02-05T01:51:51+00:00",
+                            "lastScan": "2025-02-06T11:44:42+00:00",
+                            "lastSeen": "2025-02-05T23:33:38+00:00",
+                            "discoverBy": "auto",
+                            "hasIssues": "clean",
+                            "companyName": "Company A",
+                            "companyId": "company-uuid-001",
+                            "clientId": "client-uuid-001",
+                            "companyWebsite": "example-anon1.test",
+                            "status": "new",
+                            "path": [
+                                {
+                                    "name": "example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "smtp.example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "2001:db8::19d",
+                                    "type": "IP"
+                                },
+                                {
+                                    "name": "smtp.example-anon1.test",
+                                    "type": "Domain"
+                                }
+                            ],
+                            "type": "domain",
+                            "timestamp": "2025-02-05T01:51:51.647137+00:00",
+                            "score": 79,
+                            "tags": [],
+                            "cloud_info": null,
+                            "email": "—",
+                            "expDate": "—",
+                            "registrar": "Example Registrar",
+                            "regDate": "2018-10-16T00:00:00+00:00",
+                            "owner": "Example Registrar",
+                            "redirecting": "—",
+                            "id": "domain-id-001"
+                        }
+                    ]
+                },
+                "ssl": {
+                    "new": [
+                        {
+                            "asset": "ssl-hash-001",
+                            "detectionDate": "2025-04-12T01:20:20+00:00",
+                            "lastScan": "2025-04-16T04:13:12+00:00",
+                            "lastSeen": "—",
+                            "discoverBy": "auto",
+                            "hasIssues": "clean",
+                            "companyName": "Company A",
+                            "companyId": "company-uuid-001",
+                            "clientId": "client-uuid-001",
+                            "companyWebsite": "example-anon1.test",
+                            "status": "new",
+                            "path": [
+                                {
+                                    "name": "example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "service.example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "ssl-hash-001",
+                                    "type": "SSL"
+                                }
+                            ],
+                            "type": "ssl",
+                            "timestamp": "2025-04-12T01:20:20.620963+00:00",
+                            "score": 87,
+                            "tags": [
+                                {
+                                    "id": 256,
+                                    "name": "</company>"
+                                }
+                            ],
+                            "cloud_info": null,
+                            "validFrom": "2025-04-11T00:00:00+00:00",
+                            "validTill": "2025-07-10T00:00:00+00:00",
+                            "common": "cloud.example-anon1.test",
+                            "issuer": "R11",
+                            "id": "ssl-id-001",
+                            "isCloud": false
+                        }
+                    ]
+                },
+                "software": {
+                    "new": [
+                        {
+                            "asset": "198.51.100.66",
+                            "detectionDate": "2025-02-05T01:51:51+00:00",
+                            "lastScan": "2025-02-07T01:18:33+00:00",
+                            "lastSeen": "—",
+                            "discoverBy": "auto",
+                            "hasIssues": "clean",
+                            "companyName": "Company A",
+                            "companyId": "company-uuid-001",
+                            "clientId": "client-uuid-001",
+                            "companyWebsite": "example-anon1.test",
+                            "status": "new",
+                            "path": [
+                                {
+                                    "name": "example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "198.51.100.66",
+                                    "type": "IP"
+                                }
+                            ],
+                            "type": "software",
+                            "timestamp": "2025-02-05T01:51:51.072311+00:00",
+                            "score": 100,
+                            "tags": [],
+                            "cloud_info": null,
+                            "software": "nginx",
+                            "version": "—",
+                            "location": "—",
+                            "softwareType": "Web servers, Reverse proxies",
+                            "softwarePort": 80,
+                            "softwareVulnerabilities": "—",
+                            "id": "software-id-001"
+                        }
+                    ]
+                },
+                "login_form": {
+                    "new": [
+                        {
+                            "asset": "http://service.example-anon1.test:80/",
+                            "detectionDate": "2025-04-14T01:46:45+00:00",
+                            "lastScan": "2025-04-16T04:13:14+00:00",
+                            "lastSeen": "—",
+                            "discoverBy": "manual",
+                            "hasIssues": "clean",
+                            "companyName": "Company A",
+                            "companyId": "company-uuid-001",
+                            "clientId": "client-uuid-001",
+                            "companyWebsite": "example-anon1.test",
+                            "status": "new",
+                            "path": [
+                                {
+                                    "name": "example-anon1.test",
+                                    "type": "Domain"
+                                },
+                                {
+                                    "name": "service.example-anon1.test",
+                                    "type": "Domain"
+                                }
+                            ],
+                            "type": "login_form",
+                            "timestamp": "2025-04-14T01:46:45.013075+00:00",
+                            "score": 100,
+                            "tags": [],
+                            "cloud_info": null,
+                            "loginFormDomain": "service.example-anon1.test",
+                            "loginFormSoftware": "—",
+                            "loginFormReportID": "report-id-001",
+                            "id": "loginform-id-001"
+                        }
+                    ]
+                }
+            }
+        }
+    },
+    "seqUpdate": 1738842282000000
+}
