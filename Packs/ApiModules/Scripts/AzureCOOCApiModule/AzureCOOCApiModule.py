@@ -37,339 +37,512 @@ STORAGE_SCOPE = "https://storage.azure.com/.default"
 STORAGE_RESOURCE = "https://storage.azure.com/"
 DEFAULT_AZURE_AD_ENDPOINT = "https://login.microsoftonline.com"
 
-API_FUNCTION_TO_PERMISSIONS = {
-    "create_network_security_group": ["Microsoft.Network/networkSecurityGroups/write"],
-    "acr_update": ["Microsoft.ContainerRegistry/registries/read", "Microsoft.ContainerRegistry/registries/write"],
-    "cosmos_db_update": ["Microsoft.DocumentDB/databaseAccounts/read", "Microsoft.DocumentDB/databaseAccounts/write"],
-    "disk-update": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
-    "update_key_vault_request": ["Microsoft.KeyVault/vaults/read", "Microsoft.KeyVault/vaults/write"],
-    "monitor_log_profile_update": ["Microsoft.Insights/logprofiles/read", "Microsoft.Insights/logprofiles/write"],
-    "flexible_server_param_set": [
-        "Microsoft.DBforMySQL/flexibleServers/configurations/read",
-        "Microsoft.DBforMySQL/flexibleServers/configurations/write",
+
+# The permissions of the commands that existed before @AzureIntegration.register. Frozen: do not add entries here.
+# New commands declare their permissions in @AzureIntegration.register(..., permissions=[...]) instead.
+LEGACY_COMMAND_PERMISSIONS: dict[str, list[str]] = {
+    "azure-acr-disable-anonymous-pull-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
     ],
-    "list_networks_interfaces_request": ["Microsoft.Network/networkInterfaces/read"],
-    "list_public_ip_addresses_request": ["Microsoft.Network/publicIPAddresses/read"],
-    "list_resource_groups_request": ["Microsoft.Resources/subscriptions/resourceGroups/read"],
-    "list_network_security_groups": ["Microsoft.Network/networkSecurityGroups/read"],
-    "create_or_update_rule": [
-        "Microsoft.Network/networkSecurityGroups/securityRules/read",
-        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    "azure-acr-disable-authentication-as-arm-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
     ],
-    "delete_rule": ["Microsoft.Network/networkSecurityGroups/securityRules/delete"],
-    "create_policy_assignment": [
-        "Microsoft.Authorization/policyAssignments/read",
-        "Microsoft.Authorization/policyAssignments/write",
+    "azure-acr-disable-public-private-access-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
     ],
-    "set_postgres_config": [
-        "Microsoft.DBforPostgreSQL/servers/configurations/read",
-        "Microsoft.DBforPostgreSQL/servers/configurations/write",
-    ],
-    "postgres_server_update": ["Microsoft.DBforPostgreSQL/servers/read", "Microsoft.DBforPostgreSQL/servers/write"],
-    "sql_servers_list": ["Microsoft.Sql/servers/read"],
-    "sql_db_list": ["Microsoft.Sql/servers/read", "Microsoft.Sql/servers/databases/read"],
-    "sql_db_server_auditing_settings_list": [
-        "Microsoft.Sql/servers/databases/read",
-        "Microsoft.Sql/servers/databases/auditingSettings/read",
-    ],
-    "sql_db_audit_policy_list": [
-        "Microsoft.Sql/servers/databases/read",
-        "Microsoft.Sql/servers/databases/auditingSettings/read",
-    ],
-    "sql_db_audit_policy_create_update": [
-        "Microsoft.Sql/servers/databases/auditingSettings/read",
-        "Microsoft.Sql/servers/databases/auditingSettings/write",
-    ],
-    "sql_firewall_rules_list": ["Microsoft.Sql/servers/firewallRules/read"],
-    "sql_firewall_rule_create_update": ["Microsoft.Sql/servers/firewallRules/write"],
-    "sql_firewall_rule_delete": ["Microsoft.Sql/servers/firewallRules/delete"],
-    "sql_firewall_rule_replace": ["Microsoft.Sql/servers/firewallRules/write"],
-    "postgres_flexible_server_configuration_update": ["Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"],
-    "sql_db_threat_policy_update": [
-        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
-        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
-    ],
-    "sql_db_tde_set": [
-        "Microsoft.Sql/servers/databases/transparentDataEncryption/read",
-        "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
-    ],
-    "storage_account_list_request": ["Microsoft.Storage/storageAccounts/read"],
-    "storage_blob_container_list_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
-    "storage_account_update_request": ["Microsoft.Storage/storageAccounts/read", "Microsoft.Storage/storageAccounts/write"],
-    "storage_blob_service_properties_set_request": [
-        "Microsoft.Storage/storageAccounts/blobServices/read",
-        "Microsoft.Storage/storageAccounts/blobServices/write",
-    ],
-    "aks_clusters_list": ["Microsoft.ContainerService/managedClusters/read"],
-    "aks_cluster_get": ["Microsoft.ContainerService/managedClusters/read"],
-    "aks_cluster_addon_update": [
+    "azure-acr-update": ["Microsoft.ContainerRegistry/registries/read", "Microsoft.ContainerRegistry/registries/write"],
+    "azure-aks-managed-cluster-addon-update": [
         "Microsoft.ContainerService/managedClusters/read",
         "Microsoft.ContainerService/managedClusters/write",
     ],
-    "storage_container_create_blob_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
-    "get_storage_container_properties_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
-    "create_storage_container_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/write"],
-    "delete_storage_container_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/delete"],
-    "storage_container_blob_get_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
-    "storage_container_blob_tag_get_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read"],
-    "storage_container_blob_tags_set_request": [
-        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read",
-        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write",
+    "azure-aks-managed-clusters-list": ["Microsoft.ContainerService/managedClusters/read"],
+    "azure-application-gateway-waf-policies-list": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"],
+    "azure-application-gateway-waf-policy-create-or-update": [
+        "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/write"
     ],
-    "storage_container_blob_property_get_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
-    "storage_container_blob_properties_set_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
-    "storage_container_block_public_access_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/setAcl/action"],
-    "storage_containers_list_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
-    "storage_container_blobs_list_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
-    "storage_container_blob_delete_request": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete"],
-    "get_rule": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
-    "update_webapp_auth": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
-    "set_webapp_config": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
-    "webapp_update": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
-    "start_vm_request": ["Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/start/action"],
-    "poweroff_vm_request": ["Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/poweroff/action"],
-    "get_vm_request": ["Microsoft.Compute/virtualMachines/read"],
-    "list_vm_request": ["Microsoft.Compute/virtualMachines/read"],
-    "create_vm_request": ["Microsoft.Compute/virtualMachines/write"],
-    "delete_vm_request": [
+    "azure-application-gateway-waf-policy-delete": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/delete"],
+    "azure-application-gateway-waf-policy-get": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"],
+    "azure-appservice-webapp-auth-settings-update": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-appservice-webapp-auth-settings-update-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-appservice-webapp-config-disable-remote-debugging-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-appservice-webapp-config-update": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-appservice-webapp-config-update-http2-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-appservice-webapp-config-update-min-tls-version-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-appservice-webapp-update": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-appservice-webapp-update-quick-action": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-billing-budgets-list": ["Microsoft.Consumption/budgets/read"],
+    "azure-billing-forecast-list": ["Microsoft.CostManagement/forecast/read"],
+    "azure-billing-usage-list": ["Microsoft.Consumption/usageDetails/read"],
+    "azure-compute-disk-update": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
+    "azure-compute-disk-update-data-access-ad-quick-action": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
+    "azure-compute-vm-create": ["Microsoft.Compute/virtualMachines/write"],
+    "azure-compute-vm-delete": [
         "Microsoft.Compute/virtualMachines/deallocate/action",
         "Microsoft.Compute/virtualMachines/delete",
     ],
-    "create_network_interface_request": [
-        "Microsoft.Network/networkInterfaces/write",
-        "Microsoft.Network/virtualNetworks/subnets/join/action",
-        "Microsoft.Network/networkSecurityGroups/join/action",
+    "azure-compute-vm-get": ["Microsoft.Compute/virtualMachines/read"],
+    "azure-compute-vm-list": ["Microsoft.Compute/virtualMachines/read"],
+    "azure-compute-vm-power-off": ["Microsoft.Compute/virtualMachines/poweroff/action", "Microsoft.Compute/virtualMachines/read"],
+    "azure-compute-vm-start": ["Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/start/action"],
+    "azure-cosmos-db-disable-key-quick-action": [
+        "Microsoft.DocumentDB/databaseAccounts/read",
+        "Microsoft.DocumentDB/databaseAccounts/write",
     ],
-    "get_network_interface_request": ["Microsoft.Network/networkInterfaces/read"],
-    "update_network_interface_request": [
-        "Microsoft.Network/networkInterfaces/read",
-        "Microsoft.Network/networkInterfaces/write",
-        "Microsoft.Network/virtualNetworks/subnets/join/action",
-        "Microsoft.Network/publicIPAddresses/join/action",
-        "Microsoft.Network/networkSecurityGroups/join/action",
-        "Microsoft.Network/loadBalancers/backendAddressPools/join/action",
+    "azure-cosmos-db-update": ["Microsoft.DocumentDB/databaseAccounts/read", "Microsoft.DocumentDB/databaseAccounts/write"],
+    "azure-cosmosdb-db-account-update": [
+        "Microsoft.DocumentDB/databaseAccounts/read",
+        "Microsoft.DocumentDB/databaseAccounts/write",
     ],
-    "get_public_ip_details_request": ["Microsoft.Network/publicIPAddresses/read"],
-    "get_all_public_ip_details_request": ["Microsoft.Network/publicIPAddresses/read"],
-    "list_security_rules": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
-    "waf_policy_get": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"],
-    "waf_policy_list": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"],
-    "waf_policy_upsert": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/write"],
-    "waf_policy_delete": ["Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/delete"],
-    "waf_front_door_policy_get": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/read"],
-    "waf_front_door_policy_list": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/read"],
-    "waf_front_door_policy_upsert": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/write"],
-    "waf_front_door_policy_delete": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/delete"],
-    "firewall_policy_create_or_update": [
-        "Microsoft.Network/firewallPolicies/read",
-        "Microsoft.Network/firewallPolicies/write",
+    "azure-cr-disable-anonymous-pull-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
     ],
-    "firewall_policy_get": ["Microsoft.Network/firewallPolicies/read"],
-    "firewall_policy_delete": ["Microsoft.Network/firewallPolicies/delete"],
-    "firewall_policy_list": ["Microsoft.Network/firewallPolicies/read"],
-    "firewall_get": ["Microsoft.Network/azureFirewalls/read"],
-    "firewall_update": [
+    "azure-cr-disable-authentication-as-arm-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
+    ],
+    "azure-cr-disable-public-private-access-quick-action": [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
+    ],
+    "azure-cr-registry-update": ["Microsoft.ContainerRegistry/registries/read", "Microsoft.ContainerRegistry/registries/write"],
+    "azure-disable-public-n-private-access-vm-disk-quick-action": [
+        "Microsoft.Compute/disks/read",
+        "Microsoft.Compute/disks/write",
+    ],
+    "azure-disable-public-private-access-vm-disk-quick-action": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
+    "azure-disk-set-data-access-ad-quick-action": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
+    "azure-disk-update": ["Microsoft.Compute/disks/read", "Microsoft.Compute/disks/write"],
+    "azure-dns-cname-record-set-delete": ["Microsoft.Network/dnszones/CNAME/delete"],
+    "azure-dns-cname-record-set-get": ["Microsoft.Network/dnszones/CNAME/read"],
+    "azure-dns-zones-list": ["Microsoft.Network/dnszones/read"],
+    "azure-firewall-get": ["Microsoft.Network/azureFirewalls/read"],
+    "azure-firewall-list": ["Microsoft.Network/azureFirewalls/read"],
+    "azure-firewall-network-rule-create": [
         "Microsoft.Network/azureFirewalls/read",
         "Microsoft.Network/azureFirewalls/write",
         "Microsoft.Network/firewallPolicies/join/action",
     ],
-    "create_table_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/write"],
-    "delete_table_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/delete"],
-    "list_tables_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/read"],
-    "insert_entity_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
-    "update_entity_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
-    "replace_entity_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
-    "query_entity_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/read"],
-    "delete_entity_request": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/delete"],
-    "ip_group_create": ["Microsoft.Network/ipGroups/write"],
-    "ip_group_update": ["Microsoft.Network/ipGroups/read", "Microsoft.Network/ipGroups/write"],
-    "ip_group_get": ["Microsoft.Network/ipGroups/read"],
-    "ip_group_list": ["Microsoft.Network/ipGroups/read"],
-    "ip_group_delete": ["Microsoft.Network/ipGroups/delete"],
-    "firewall_list_request": ["Microsoft.Network/azureFirewalls/read"],
-    "firewall_get_request": ["Microsoft.Network/azureFirewalls/read"],
-    "firewall_policy_rule_collection_list_request": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/read"],
-    "firewall_policy_rule_collection_get_request": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/read"],
-    "firewall_service_tag_list_request": ["Microsoft.Network/locations/serviceTagDetails/read"],
-    "resource_graph_list_operations": ["Microsoft.ResourceGraph/operations/read"],
-    "resource_graph_query_resources": ["Microsoft.ResourceGraph/resources/read"],
-    "list_virtual_networks_request": ["Microsoft.Network/virtualNetworks/read"],
-    "list_subscriptions_request": ["Microsoft.Resources/subscriptions/read"],
-    "firewall_policy_rule_collection_group_get": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/read"],
-    "firewall_policy_rule_collection_group_create_or_update": [
-        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
-        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    "azure-firewall-network-rule-delete": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
     ],
-    "firewall_policy_rule_collection_group_delete": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/delete"],
-    "log_analytics_saved_searches_list": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
-    "log_analytics_saved_search_get": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
-    "log_analytics_saved_search_create_update": [
+    "azure-firewall-network-rule-update": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-policy-attach": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-policy-detach": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-rule-collection-groups-create": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-rule-collection-groups-delete": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-rule-collection-groups-update": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/azureFirewalls/write",
+        "Microsoft.Network/firewallPolicies/join/action",
+    ],
+    "azure-firewall-rule-get": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+    ],
+    "azure-firewall-rules-list": [
+        "Microsoft.Network/azureFirewalls/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+    ],
+    "azure-firewall-service-tags-information-list": ["Microsoft.Network/locations/serviceTagDetails/read"],
+    "azure-front-door-policies-list": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/read"],
+    "azure-front-door-policy-create-or-update": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/write"],
+    "azure-front-door-policy-delete": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/delete"],
+    "azure-front-door-policy-get": ["Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/read"],
+    "azure-function-app-set-min-tls-version-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-key-vault-purge-and-soft-delete-enable-quick-action": [
+        "Microsoft.KeyVault/vaults/read",
+        "Microsoft.KeyVault/vaults/write",
+    ],
+    "azure-key-vault-update": ["Microsoft.KeyVault/vaults/read", "Microsoft.KeyVault/vaults/write"],
+    "azure-keyvault-vault-update": ["Microsoft.KeyVault/vaults/read", "Microsoft.KeyVault/vaults/write"],
+    "azure-log-analytics-saved-search-create-update": [
         "Microsoft.OperationalInsights/workspaces/savedSearches/read",
         "Microsoft.OperationalInsights/workspaces/savedSearches/write",
     ],
-    "log_analytics_saved_search_delete": ["Microsoft.OperationalInsights/workspaces/savedSearches/delete"],
-    "log_analytics_workspaces_list": ["Microsoft.OperationalInsights/workspaces/read"],
-    "log_analytics_table_get": ["Microsoft.OperationalInsights/workspaces/tables/read"],
-    "log_analytics_table_run": [
+    "azure-log-analytics-saved-search-delete": ["Microsoft.OperationalInsights/workspaces/savedSearches/delete"],
+    "azure-log-analytics-saved-search-get": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
+    "azure-log-analytics-saved-searches-list": ["Microsoft.OperationalInsights/workspaces/savedSearches/read"],
+    "azure-log-analytics-table-delete": ["Microsoft.OperationalInsights/workspaces/tables/delete"],
+    "azure-log-analytics-table-get": ["Microsoft.OperationalInsights/workspaces/tables/read"],
+    "azure-log-analytics-table-run": [
+        "Microsoft.OperationalInsights/workspaces/query/read",
+        "Microsoft.OperationalInsights/workspaces/searchJobs/write",
         "Microsoft.OperationalInsights/workspaces/tables/read",
         "Microsoft.OperationalInsights/workspaces/tables/write",
-        "Microsoft.OperationalInsights/workspaces/searchJobs/write",
     ],
-    "log_analytics_table_delete": ["Microsoft.OperationalInsights/workspaces/tables/delete"],
-    "create_share_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/write"],
-    "delete_share_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/delete"],
-    "list_shares_request": ["Microsoft.Storage/storageAccounts/fileServices/shares/read"],
-    "list_directories_and_files_request": [
+    "azure-log-analytics-workspaces-list": ["Microsoft.OperationalInsights/workspaces/read"],
+    "azure-monitor-log-profile-update": ["Microsoft.Insights/logprofiles/read", "Microsoft.Insights/logprofiles/write"],
+    "azure-monitor-log-retention-period-quick-action": [
+        "Microsoft.Insights/logprofiles/read",
+        "Microsoft.Insights/logprofiles/write",
+    ],
+    "azure-mysql-flexible-server-param-set": [
+        "Microsoft.DBforMySQL/flexibleServers/configurations/read",
+        "Microsoft.DBforMySQL/flexibleServers/configurations/write",
+    ],
+    "azure-mysql-set-secure-transport-quick-action": [
+        "Microsoft.DBforMySQL/flexibleServers/configurations/read",
+        "Microsoft.DBforMySQL/flexibleServers/configurations/write",
+    ],
+    "azure-network-disable-storage-account-access-quick-action": [
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/write",
+    ],
+    "azure-nsg-network-interfaces-list": ["Microsoft.Network/networkInterfaces/read"],
+    "azure-nsg-public-ip-addresses-list": ["Microsoft.Network/publicIPAddresses/read"],
+    "azure-nsg-resource-group-list": ["Microsoft.Resources/subscriptions/resourceGroups/read"],
+    "azure-nsg-security-groups-list": ["Microsoft.Network/networkSecurityGroups/read"],
+    "azure-nsg-security-rule-create": [
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    ],
+    "azure-nsg-security-rule-delete": ["Microsoft.Network/networkSecurityGroups/securityRules/delete"],
+    "azure-nsg-security-rule-delete-quick-action": ["Microsoft.Network/networkSecurityGroups/securityRules/delete"],
+    "azure-nsg-security-rule-get": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
+    "azure-nsg-security-rule-update": [
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    ],
+    "azure-nsg-security-rules-list": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
+    "azure-policy-assignment-create": [
+        "Microsoft.Authorization/policyAssignments/read",
+        "Microsoft.Authorization/policyAssignments/write",
+    ],
+    "azure-policy-assignment-create-quick-action": [
+        "Microsoft.Authorization/policyAssignments/read",
+        "Microsoft.Authorization/policyAssignments/write",
+    ],
+    "azure-postgres-config-set": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-checkpoint-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-connection-throttling-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-disconnection-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-log-retention-period-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-session-connection-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-config-set-statement-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/configurations/read",
+        "Microsoft.DBforPostgreSQL/servers/configurations/write",
+    ],
+    "azure-postgres-flexible-server-configuration-update": ["Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"],
+    "azure-postgres-flexible-server-set-checkpoint-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-connection-throttling-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-disconnection-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-log-retention-period-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-secure-transport-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-session-connection-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-flexible-server-set-statement-logging-quick-action": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write"
+    ],
+    "azure-postgres-server-update": ["Microsoft.DBforPostgreSQL/servers/read", "Microsoft.DBforPostgreSQL/servers/write"],
+    "azure-postgres-server-update-ssl-enforcement-quick-action": [
+        "Microsoft.DBforPostgreSQL/servers/read",
+        "Microsoft.DBforPostgreSQL/servers/write",
+    ],
+    "azure-rg-list-operations": ["Microsoft.ResourceGraph/operations/read"],
+    "azure-rg-operations-list": ["Microsoft.ResourceGraph/operations/read"],
+    "azure-rg-query": ["Microsoft.ResourceGraph/resources/read"],
+    "azure-rm-resource-groups-list": ["Microsoft.Resources/subscriptions/resourceGroups/read"],
+    "azure-set-function-app-http-version2-0-quick-action": [
+        "Microsoft.Web/sites/config/read",
+        "Microsoft.Web/sites/config/write",
+    ],
+    "azure-set-storage-account-https-only-quick-action": [
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/write",
+    ],
+    "azure-sql-db-threat-policy-update": [
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
+    ],
+    "azure-sql-db-threat-policy-update-quick-action": [
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
+    ],
+    "azure-sql-db-transparent-data-encryption-enable-tde-quick-action": [
+        "Microsoft.Sql/servers/databases/transparentDataEncryption/read",
+        "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
+    ],
+    "azure-sql-db-transparent-data-encryption-set": [
+        "Microsoft.Sql/servers/databases/transparentDataEncryption/read",
+        "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
+    ],
+    "azure-sqldb-audit-policy-create-update": [
+        "Microsoft.Sql/servers/databases/auditingSettings/read",
+        "Microsoft.Sql/servers/databases/auditingSettings/write",
+    ],
+    "azure-sqldb-databases-list": ["Microsoft.Sql/servers/databases/read", "Microsoft.Sql/servers/read"],
+    "azure-sqldb-firewall-rule-create-update": ["Microsoft.Sql/servers/firewallRules/write"],
+    "azure-sqldb-firewall-rule-delete": ["Microsoft.Sql/servers/firewallRules/delete"],
+    "azure-sqldb-firewall-rule-replace": ["Microsoft.Sql/servers/firewallRules/write"],
+    "azure-sqldb-firewall-rules-list": ["Microsoft.Sql/servers/firewallRules/read"],
+    "azure-sqldb-security-alert-policy-create": [
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
+    ],
+    "azure-sqldb-security-alert-policy-update": [
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
+        "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
+    ],
+    "azure-sqldb-server-auditing-settings-list": [
+        "Microsoft.Sql/servers/databases/auditingSettings/read",
+        "Microsoft.Sql/servers/databases/read",
+    ],
+    "azure-sqldb-servers-list": ["Microsoft.Sql/servers/read"],
+    "azure-storage-account-update": ["Microsoft.Storage/storageAccounts/read", "Microsoft.Storage/storageAccounts/write"],
+    "azure-storage-accounts-list": ["Microsoft.Storage/storageAccounts/read"],
+    "azure-storage-allow-access-quick-action": [
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/write",
+    ],
+    "azure-storage-blob-container-update": ["Microsoft.Storage/storageAccounts/blobServices/containers/write"],
+    "azure-storage-blob-containers-list": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
+    "azure-storage-blob-containers-update": ["Microsoft.Storage/storageAccounts/blobServices/containers/write"],
+    "azure-storage-blob-create": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
+    "azure-storage-blob-delete": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete"],
+    "azure-storage-blob-enable-soft-delete-quick-action": [
+        "Microsoft.Storage/storageAccounts/blobServices/read",
+        "Microsoft.Storage/storageAccounts/blobServices/write",
+    ],
+    "azure-storage-blob-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+    "azure-storage-blob-property-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+    "azure-storage-blob-property-set": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
+    "azure-storage-blob-service-properties-get": ["Microsoft.Storage/storageAccounts/blobServices/read"],
+    "azure-storage-blob-service-properties-set": [
+        "Microsoft.Storage/storageAccounts/blobServices/read",
+        "Microsoft.Storage/storageAccounts/blobServices/write",
+    ],
+    "azure-storage-blob-service-property-get": ["Microsoft.Storage/storageAccounts/blobServices/read"],
+    "azure-storage-blob-service-property-set": [
+        "Microsoft.Storage/storageAccounts/blobServices/read",
+        "Microsoft.Storage/storageAccounts/blobServices/write",
+    ],
+    "azure-storage-blob-soft-deletion-enable-quick-action": [
+        "Microsoft.Storage/storageAccounts/blobServices/read",
+        "Microsoft.Storage/storageAccounts/blobServices/write",
+    ],
+    "azure-storage-blob-tag-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read"],
+    "azure-storage-blob-tag-set": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write"],
+    "azure-storage-blob-update": [
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    ],
+    "azure-storage-blobs-list": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+    "azure-storage-container-blob-create": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
+    "azure-storage-container-blob-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+    "azure-storage-container-blob-property-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+    "azure-storage-container-blob-property-set": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write"],
+    "azure-storage-container-blob-tag-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read"],
+    "azure-storage-container-blob-tag-set": [
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read",
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write",
+    ],
+    "azure-storage-container-create": ["Microsoft.Storage/storageAccounts/blobServices/containers/write"],
+    "azure-storage-container-delete": ["Microsoft.Storage/storageAccounts/blobServices/containers/delete"],
+    "azure-storage-container-property-get": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
+    "azure-storage-container-public-access-block": ["Microsoft.Storage/storageAccounts/blobServices/containers/setAcl/action"],
+    "azure-storage-containers-list": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
+    "azure-storage-disable-cross-tenant-replication-quick-action": [
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/write",
+    ],
+    "azure-storage-disable-storage-account-public-access-quick-action": [
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/write",
+    ],
+    "azure-storage-fileshare-content-list": [
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
         "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
     ],
-    "create_directory_request": [
+    "azure-storage-fileshare-create": ["Microsoft.Storage/storageAccounts/fileServices/shares/write"],
+    "azure-storage-fileshare-delete": ["Microsoft.Storage/storageAccounts/fileServices/shares/delete"],
+    "azure-storage-fileshare-directory-create": [
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
         "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
     ],
-    "delete_directory_request": [
+    "azure-storage-fileshare-directory-delete": [
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
         "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
     ],
-    "create_file_request": [
+    "azure-storage-fileshare-file-create": [
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
         "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
     ],
-    "add_file_content_request": [
-        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
+    "azure-storage-fileshare-file-delete": [
+        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
         "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
     ],
-    "get_file_request": [
+    "azure-storage-fileshare-file-get": [
         "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
         "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
     ],
-    "delete_file_request": [
-        "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
-        "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
+    "azure-storage-fileshares-list": ["Microsoft.Storage/storageAccounts/fileServices/shares/read"],
+    "azure-storage-table-create": ["Microsoft.Storage/storageAccounts/tableServices/tables/write"],
+    "azure-storage-table-delete": ["Microsoft.Storage/storageAccounts/tableServices/tables/delete"],
+    "azure-storage-table-entity-delete": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/delete"],
+    "azure-storage-table-entity-insert": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
+    "azure-storage-table-entity-query": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/read"],
+    "azure-storage-table-entity-replace": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
+    "azure-storage-table-entity-update": ["Microsoft.Storage/storageAccounts/tableServices/tables/entities/write"],
+    "azure-vm-instance-details-get": ["Microsoft.Compute/virtualMachines/read"],
+    "azure-vm-instance-power-off": [
+        "Microsoft.Compute/virtualMachines/poweroff/action",
+        "Microsoft.Compute/virtualMachines/read",
     ],
-    "dns_zones_list": ["Microsoft.Network/dnszones/read"],
-    "dns_cname_record_set_get": ["Microsoft.Network/dnszones/CNAME/read"],
-    "dns_cname_record_set_delete": ["Microsoft.Network/dnszones/CNAME/delete"],
+    "azure-vm-instance-start": ["Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/start/action"],
+    "azure-vm-network-interface-details-get": ["Microsoft.Network/networkInterfaces/read"],
+    "azure-vm-public-ip-details-get": ["Microsoft.Network/publicIPAddresses/read"],
+    "azure-vn-firewall-policy-create": ["Microsoft.Network/firewallPolicies/read", "Microsoft.Network/firewallPolicies/write"],
+    "azure-vn-firewall-policy-delete": ["Microsoft.Network/firewallPolicies/delete"],
+    "azure-vn-firewall-policy-get": ["Microsoft.Network/firewallPolicies/read"],
+    "azure-vn-firewall-policy-list": ["Microsoft.Network/firewallPolicies/read"],
+    "azure-vn-firewall-policy-network-rule-create": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    ],
+    "azure-vn-firewall-policy-network-rule-delete": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    ],
+    "azure-vn-firewall-policy-network-rule-update": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    ],
+    "azure-vn-firewall-policy-rule-collection-groups-create": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    ],
+    "azure-vn-firewall-policy-rule-collection-groups-delete": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/delete",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+    ],
+    "azure-vn-firewall-policy-rule-collection-groups-list": ["Microsoft.Network/firewallPolicies/ruleCollectionGroups/read"],
+    "azure-vn-firewall-policy-rule-collection-groups-update": [
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
+        "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
+    ],
+    "azure-vn-firewall-policy-update": ["Microsoft.Network/firewallPolicies/read", "Microsoft.Network/firewallPolicies/write"],
+    "azure-vn-ip-group-create": ["Microsoft.Network/ipGroups/read", "Microsoft.Network/ipGroups/write"],
+    "azure-vn-ip-group-delete": ["Microsoft.Network/ipGroups/delete"],
+    "azure-vn-ip-group-get": ["Microsoft.Network/ipGroups/read"],
+    "azure-vn-ip-group-update": ["Microsoft.Network/ipGroups/read", "Microsoft.Network/ipGroups/write"],
+    "azure-vn-ip-groups-list": ["Microsoft.Network/ipGroups/read"],
+    "azure-vn-network-interface-create": [
+        "Microsoft.Network/networkInterfaces/write",
+        "Microsoft.Network/networkSecurityGroups/join/action",
+        "Microsoft.Network/virtualNetworks/subnets/join/action",
+    ],
+    "azure-vn-network-interface-get": ["Microsoft.Network/networkInterfaces/read"],
+    "azure-vn-network-interface-update": [
+        "Microsoft.Network/loadBalancers/backendAddressPools/join/action",
+        "Microsoft.Network/networkInterfaces/read",
+        "Microsoft.Network/networkInterfaces/write",
+        "Microsoft.Network/networkSecurityGroups/join/action",
+        "Microsoft.Network/publicIPAddresses/join/action",
+        "Microsoft.Network/virtualNetworks/subnets/join/action",
+    ],
+    "azure-vn-network-interfaces-list": ["Microsoft.Network/networkInterfaces/read"],
+    "azure-vn-public-ip-address-get": ["Microsoft.Network/publicIPAddresses/read"],
+    "azure-vn-public-ip-addresses-list": ["Microsoft.Network/publicIPAddresses/read"],
+    "azure-vn-security-group-create": ["Microsoft.Network/networkSecurityGroups/write"],
+    "azure-vn-security-groups-list": ["Microsoft.Network/networkSecurityGroups/read"],
+    "azure-vn-security-rule-create": [
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    ],
+    "azure-vn-security-rule-delete": ["Microsoft.Network/networkSecurityGroups/securityRules/delete"],
+    "azure-vn-security-rule-get": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
+    "azure-vn-security-rule-update": [
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    ],
+    "azure-vn-security-rules-list": ["Microsoft.Network/networkSecurityGroups/securityRules/read"],
+    "azure-vn-virtual-networks-list": ["Microsoft.Network/virtualNetworks/read"],
+    "azure-webapp-assign-managed-identity-quick-action": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-webapp-auth-update": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-auth-update-quick-action": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-config-set": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-disable-remote-debugging-quick-action": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-enable-client-cert-quick-action": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-webapp-set-http2-quick-action": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-set-min-tls-version-quick-action": ["Microsoft.Web/sites/config/read", "Microsoft.Web/sites/config/write"],
+    "azure-webapp-set-webapp-to-https-only-quick-action": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-webapp-update": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
+    "azure-webapp-update-assign-managed-identity-quick-action": ["Microsoft.Web/sites/read", "Microsoft.Web/sites/write"],
 }
 
-REQUIRED_ROLE_PERMISSIONS = [
-    "Microsoft.Network/networkSecurityGroups/read",
-    "Microsoft.Network/networkSecurityGroups/securityRules/read",
-    "Microsoft.Network/networkSecurityGroups/securityRules/write",
-    "Microsoft.Network/networkSecurityGroups/securityRules/delete",
-    "Microsoft.Network/networkInterfaces/read",
-    "Microsoft.Network/publicIPAddresses/read",
-    "Microsoft.Network/virtualNetworks/read",
-    "Microsoft.Storage/storageAccounts/read",
-    "Microsoft.Storage/storageAccounts/write",
-    "Microsoft.Storage/storageAccounts/blobServices/read",
-    "Microsoft.Storage/storageAccounts/blobServices/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/setAcl/action",
-    "Microsoft.Authorization/policyAssignments/read",
-    "Microsoft.Authorization/policyAssignments/write",
-    "Microsoft.DBforPostgreSQL/servers/read",
-    "Microsoft.DBforPostgreSQL/servers/write",
-    "Microsoft.DBforPostgreSQL/servers/configurations/read",
-    "Microsoft.DBforPostgreSQL/servers/configurations/write",
-    "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write",
-    "Microsoft.Web/sites/config/read",
-    "Microsoft.Web/sites/config/write",
-    "Microsoft.Web/sites/read",
-    "Microsoft.Web/sites/write",
-    "Microsoft.DBforMySQL/flexibleServers/configurations/read",
-    "Microsoft.DBforMySQL/flexibleServers/configurations/write",
-    "Microsoft.Insights/logprofiles/read",
-    "Microsoft.Insights/logprofiles/write",
-    "Microsoft.Compute/disks/read",
-    "Microsoft.Compute/disks/write",
-    "Microsoft.Compute/virtualMachines/read",
-    "Microsoft.Compute/virtualMachines/start/action",
-    "Microsoft.Compute/virtualMachines/poweroff/action",
-    "Microsoft.Compute/virtualMachines/write",
-    "Microsoft.Compute/virtualMachines/deallocate/action",
-    "Microsoft.Compute/virtualMachines/delete",
-    "Microsoft.Network/networkInterfaces/write",
-    "Microsoft.Network/virtualNetworks/subnets/join/action",
-    "Microsoft.Network/networkSecurityGroups/join/action",
-    "Microsoft.ContainerRegistry/registries/read",
-    "Microsoft.ContainerRegistry/registries/write",
-    "Microsoft.KeyVault/vaults/read",
-    "Microsoft.KeyVault/vaults/write",
-    "Microsoft.Sql/servers/databases/securityAlertPolicies/read",
-    "Microsoft.Sql/servers/databases/securityAlertPolicies/write",
-    "Microsoft.DocumentDB/databaseAccounts/read",
-    "Microsoft.DocumentDB/databaseAccounts/write",
-    "Microsoft.Sql/servers/databases/transparentDataEncryption/read",
-    "Microsoft.Sql/servers/databases/transparentDataEncryption/write",
-    "Microsoft.ContainerService/managedClusters/read",
-    "Microsoft.ContainerService/managedClusters/write",
-    "Microsoft.Resources/subscriptions/resourceGroups/read",
-    "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
-    "Microsoft.Network/locations/serviceTagDetails/read",
-    "Microsoft.Consumption/usageDetails/read",
-    "Microsoft.Consumption/budgets/read",
-    "Microsoft.CostManagement/forecast/read",
-    "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read",
-    "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/write",
-    "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/delete",
-    "Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/read",
-    "Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/write",
-    "Microsoft.Network/FrontDoorWebApplicationFirewallPolicies/delete",
-    "Microsoft.Network/firewallPolicies/read",
-    "Microsoft.Network/firewallPolicies/write",
-    "Microsoft.Network/firewallPolicies/delete",
-    "Microsoft.Network/firewallPolicies/join/action",
-    "Microsoft.Network/azureFirewalls/read",
-    "Microsoft.Network/azureFirewalls/write",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/write",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/delete",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/entities/read",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/entities/write",
-    "Microsoft.Storage/storageAccounts/tableServices/tables/entities/delete",
-    "Microsoft.Network/ipGroups/read",
-    "Microsoft.Network/ipGroups/write",
-    "Microsoft.Network/ipGroups/delete",
-    "Microsoft.ResourceGraph/operations/read",
-    "Microsoft.ResourceGraph/resources/read",
-    "Microsoft.Network/firewallPolicies/ruleCollectionGroups/read",
-    "Microsoft.Network/firewallPolicies/ruleCollectionGroups/write",
-    "Microsoft.Network/firewallPolicies/ruleCollectionGroups/delete",
-    "Microsoft.OperationalInsights/workspaces/read",
-    "Microsoft.OperationalInsights/workspaces/query/read",
-    "Microsoft.OperationalInsights/workspaces/savedSearches/read",
-    "Microsoft.OperationalInsights/workspaces/savedSearches/write",
-    "Microsoft.OperationalInsights/workspaces/savedSearches/delete",
-    "Microsoft.OperationalInsights/workspaces/tables/read",
-    "Microsoft.OperationalInsights/workspaces/tables/write",
-    "Microsoft.OperationalInsights/workspaces/tables/delete",
-    "Microsoft.OperationalInsights/workspaces/searchJobs/write",
-    "Microsoft.Storage/storageAccounts/fileServices/shares/read",
-    "Microsoft.Storage/storageAccounts/fileServices/shares/write",
-    "Microsoft.Storage/storageAccounts/fileServices/shares/delete",
-    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/read",
-    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/write",
-    "Microsoft.Storage/storageAccounts/fileServices/fileshares/files/delete",
-    "Microsoft.Storage/storageAccounts/fileServices/readFileBackupSemantics/action",
-    "Microsoft.Storage/storageAccounts/fileServices/writeFileBackupSemantics/action",
-    "Microsoft.Sql/servers/read",
-    "Microsoft.Sql/servers/databases/read",
-    "Microsoft.Sql/servers/databases/auditingSettings/read",
-    "Microsoft.Sql/servers/databases/auditingSettings/write",
-    "Microsoft.Sql/servers/firewallRules/read",
-    "Microsoft.Sql/servers/firewallRules/write",
-    "Microsoft.Sql/servers/firewallRules/delete",
-    "Microsoft.Network/dnszones/read",
-    "Microsoft.Network/dnszones/CNAME/read",
-    "Microsoft.Network/dnszones/CNAME/delete",
-]
+# The single permissions store: command name -> the Azure role permissions it needs. It starts with the legacy
+# commands, and @AzureIntegration.register adds each new command (see AzureIntegration.add_command_permissions).
+COMMAND_PERMISSIONS: dict[str, list[str]] = dict(LEGACY_COMMAND_PERMISSIONS)
 
 PREFIX_URL_AZURE = "https://management.azure.com/subscriptions/"
 PREFIX_URL_MS_GRAPH = "https://graph.microsoft.com/v1.0"
@@ -538,50 +711,29 @@ COMMAND_SERVICE_MAP: dict[str, AzureServices] = {
 """ PERMISSION HELPERS """
 
 
-def get_permissions_from_api_function_name(api_function_name: str, error_msg: str) -> list:
+def find_missing_permissions(command_name: str, error_msg: str) -> list[str]:
     """
-    Extract the relevant missing permission by checking command-to-permissions mapping against an error message.
-    Iterates over the permissions mapped to a specific API function and returns the relevant permissions
-    that appear in the given error message.
+    Find the permissions named in a permission error, using ``COMMAND_PERMISSIONS`` (the single permissions store).
+
+    The permissions of ``command_name`` are checked first. If none of them appear in the error, the permissions of
+    all the commands are checked (for example for ``test-module``, which has no entry).
 
     Args:
-        api_function_name (str): The name of the API function used for permission lookup.
-        error_msg (str): The error message string to check for missing permissions.
+        command_name (str): The name of the command that failed.
+        error_msg (str): The permission error message.
 
     Returns:
-        list: The matching permission names if found, otherwise an empty list.
+        list[str]: The permissions named in the error, or ``["N/A"]`` when none is named.
     """
-    permission_names = []
-    for permission in API_FUNCTION_TO_PERMISSIONS[api_function_name]:
-        if permission.lower() in error_msg.lower():
-            demisto.debug(f"[Azure] Found missing permission via command mapping: {permission}")
-            permission_names.append(permission)
-    return permission_names
-
-
-def get_permissions_from_required_role_permissions_list(error_msg: str) -> list:
-    """
-    Extract the relevant missing permission by searching the required role permissions list against an error message.
-    Iterates over the predefined required role permissions and returns the relevant permissions
-    that appear in the given error message.
-
-    Args:
-        error_msg (str): The error message string to check for missing permissions.
-
-    Returns:
-        list: The matching permission names if found, otherwise an empty list.
-    """
-    permission_names = []
-    permissions_to_check = set(REQUIRED_ROLE_PERMISSIONS)
-    for permission in permissions_to_check:
-        if permission.lower() in error_msg.lower():
-            demisto.debug(f"[Azure] Found missing permission via fallback search: {permission}")
-            permission_names.append(permission)
-
-    if not permission_names:
-        permission_names.append("N/A")
-
-    return permission_names
+    error_msg = error_msg.lower()
+    command_permissions = COMMAND_PERMISSIONS.get(command_name, [])
+    all_permissions = dict.fromkeys(permission for permissions in COMMAND_PERMISSIONS.values() for permission in permissions)
+    for candidates in (command_permissions, all_permissions):
+        found = [permission for permission in candidates if permission.lower() in error_msg]
+        if found:
+            demisto.debug(f"[Azure] Found missing permissions for {command_name}: {found}")
+            return found
+    return ["N/A"]
 
 
 """ CLIENT CLASS """
@@ -760,7 +912,8 @@ class AzureBaseClient:
             e: The exception that was raised
             resource_name: Name of the resource that caused the error
             resource_type: Type of the resource (e.g., 'Security Rule', 'Storage Account')
-            api_function_name: The api function name, used when need to know the permissions.
+            api_function_name: The client method name. Kept for the existing callers and logging; the missing
+                permissions are looked up by the current command name in ``COMMAND_PERMISSIONS``.
             subscription_id: Azure subscription ID (optional, for better error messages)
             resource_group_name: Resource group name (optional, for better error messages)
 
@@ -783,13 +936,7 @@ class AzureBaseClient:
 
         elif ("403" in error_msg or "forbidden" in error_msg) or ("401" in error_msg or "unauthorized" in error_msg):
             demisto.debug(f"[Azure] Permission error, trying to find the missing permission. {e=}")
-            found_permission = []
-            # If we have api_function_name, use the reverse mapping for O(1) lookup
-            if api_function_name in API_FUNCTION_TO_PERMISSIONS:
-                found_permission = get_permissions_from_api_function_name(api_function_name, error_msg)
-
-            if not found_permission:
-                found_permission = get_permissions_from_required_role_permissions_list(error_msg)
+            found_permission = find_missing_permissions(demisto.command(), error_msg)
 
             error_entries = [{"account_id": subscription_id, "message": error_msg, "name": perm} for perm in found_permission]
 
@@ -908,13 +1055,15 @@ class AzureIntegration(CloudIntegration):
 
     @classmethod
     def add_command_permissions(cls, command_name: str, permissions: list[str]) -> None:
-        """Add the permissions of a registered command to ``REQUIRED_ROLE_PERMISSIONS`` (in place, skipping duplicates).
+        """Set the permissions of a command in ``COMMAND_PERMISSIONS`` (in place), the single permissions store.
+
+        Called by ``register`` for new commands. The existing commands are loaded from ``LEGACY_COMMAND_PERMISSIONS``.
 
         Args:
-            command_name: The registered command name.
+            command_name: The command name.
             permissions: The Azure role permissions the command needs.
         """
-        REQUIRED_ROLE_PERMISSIONS.extend(permission for permission in permissions if permission not in REQUIRED_ROLE_PERMISSIONS)
+        COMMAND_PERMISSIONS[command_name] = list(permissions)
 
     def __init__(self, command: str, args: dict, params: dict) -> None:
         super().__init__(command, args, params)

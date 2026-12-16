@@ -2300,63 +2300,32 @@ def test_azure_client_handle_azure_error_404(mocker, client):
 
 def test_azure_client_handle_azure_error_using_return_multiple_permissions_error_function(mocker):
     """
-    Test the permission lookup logic and return_multiple_permissions_error call in handle_azure_error.
-
-    Tests:
-    1. Permission found via API function mapping
-    2. Permission found via fallback method
+    Given: A 403 error raised while running a command.
+    When: handle_azure_error is called.
+    Then: find_missing_permissions is called with the current command and the error, and its result is reported
+          through return_multiple_permissions_error.
     """
     from Azure import AzureClient
 
-    mock_get_permissions_from_api = mocker.patch("AzureCOOCApiModule.get_permissions_from_api_function_name")
-    mock_get_permissions_from_required = mocker.patch("AzureCOOCApiModule.get_permissions_from_required_role_permissions_list")
+    mocker.patch.object(demisto, "command", return_value="azure-nsg-network-interfaces-list")
+    mock_find_missing_permissions = mocker.patch(
+        "AzureCOOCApiModule.find_missing_permissions", return_value=["Microsoft.Network/networkInterfaces/read"]
+    )
     mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
     client = AzureClient("tenant_id", "client_id", "client_secret")
 
-    # Test case 1: Permission found via API function mapping
-    mock_get_permissions_from_api.return_value = ["Microsoft.Network/networkInterfaces/read"]
-    mock_get_permissions_from_required.return_value = None
-    exception_403 = Exception("403 Forbidden: Access denied")
-
     client.handle_azure_error(
-        e=exception_403,
+        e=Exception("403 Forbidden: Access denied"),
         resource_name="test-nic",
         resource_type="Network Interface",
         api_function_name="list_networks_interfaces_request",
         subscription_id="sub123",
     )
 
-    mock_get_permissions_from_api.assert_called_with("list_networks_interfaces_request", "403 forbidden: access denied")
-    mock_get_permissions_from_required.assert_not_called()
-
-    expected_error_entries = [
-        {"account_id": "sub123", "message": "403 forbidden: access denied", "name": "Microsoft.Network/networkInterfaces/read"}
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
-
-    mock_get_permissions_from_api.reset_mock()
-    mock_get_permissions_from_required.reset_mock()
-    mock_return_multiple_permissions_error.reset_mock()
-
-    # Test case 2: Permission found via fallback method
-    mock_get_permissions_from_api.return_value = None
-    mock_get_permissions_from_required.return_value = ["Microsoft.Storage/storageAccounts/write"]
-    exception_401 = Exception("401 Unauthorized")
-
-    client.handle_azure_error(
-        e=exception_401,
-        resource_name="test-storage",
-        resource_type="Storage Account",
-        api_function_name="storage_account_update_request",
-        subscription_id="sub456",
+    mock_find_missing_permissions.assert_called_once_with("azure-nsg-network-interfaces-list", "403 forbidden: access denied")
+    mock_return_multiple_permissions_error.assert_called_once_with(
+        [{"account_id": "sub123", "message": "403 forbidden: access denied", "name": "Microsoft.Network/networkInterfaces/read"}]
     )
-
-    mock_get_permissions_from_api.assert_called_with("storage_account_update_request", "401 unauthorized")
-    mock_get_permissions_from_required.assert_called_with("401 unauthorized")
-    expected_error_entries = [
-        {"account_id": "sub456", "message": "401 unauthorized", "name": "Microsoft.Storage/storageAccounts/write"}
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
 
 
 def test_azure_client_handle_azure_error_400(mocker, client):
@@ -4015,142 +3984,113 @@ def test_nsg_security_rule_delete_command(mocker):
     assert "was not found" in result.readable_output
 
 
-def test_get_permissions_from_api_function_name(mocker):
+def test_find_missing_permissions_uses_the_command_permissions(mocker):
     """
-    Given: An API function name and an error message.
-    When: get_permissions_from_api_function_name is called.
-    Then:
-          1. It should return the matching permission found in the error message.
-          2. It should return None if no permission is found in the error message.
-          3. It should be case-insensitive when matching.
-          4. Multiple permissions in function, return all matched permissions.
+    Given: A permission error naming both permissions of azure-acr-update, in upper case.
+    When: find_missing_permissions is called for azure-acr-update.
+    Then: Both permissions of the command are returned, matched case-insensitively.
     """
-    from Azure import get_permissions_from_api_function_name
+    from Azure import find_missing_permissions
 
-    # Test case 1: Permission found in error message
-    api_function_name = "list_networks_interfaces_request"
-    error_msg = "Access denied. Missing permission: Microsoft.Network/networkInterfaces/read"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg)
-    assert result == ["Microsoft.Network/networkInterfaces/read"]
+    error_msg = "Missing MICROSOFT.CONTAINERREGISTRY/REGISTRIES/READ, Microsoft.ContainerRegistry/registries/write permissions"
 
-    # Test case 2: Case-insensitive matching
-    error_msg_upper = "Access denied. Missing permission: MICROSOFT.NETWORK/NETWORKINTERFACES/READ"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg_upper)
-    assert result == ["Microsoft.Network/networkInterfaces/read"]
-
-    # Test case 3: No permission found in error message
-    error_msg_no_match = "Some unrelated error message"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg_no_match)
-    assert result == []
-
-    # Test case 4: Multiple permissions in function, return all matched permissions
-    api_function_name_multi = "acr_update"  # Has both read and write permissions
-    error_msg_write = (
-        "Missing Microsoft.ContainerRegistry/registries/read, Microsoft.ContainerRegistry/registries/write permissions"
-    )
-    result = get_permissions_from_api_function_name(api_function_name_multi, error_msg_write)
-    assert result == ["Microsoft.ContainerRegistry/registries/read", "Microsoft.ContainerRegistry/registries/write"]
+    assert find_missing_permissions("azure-acr-update", error_msg) == [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
+    ]
 
 
-def test_get_permissions_from_required_role_permissions_list(mocker):
+def test_find_missing_permissions_falls_back_and_returns_na(mocker):
     """
-    Given: An error message.
-    When: get_permissions_from_required_role_permissions_list is called.
-    Then:
-          1. It should return the first matching permission found in the error message.
-          2. It should return None if no permission is found in the error message.
-          3. It should be case-insensitive when matching.
-          4. It should search through all required role permissions.
+    Given: A permission error naming a permission of another command, and an error naming no permission.
+    When: find_missing_permissions is called for test-module, which has no entry.
+    Then: The permission is found by the search over all the permissions, and ["N/A"] is returned when none is named.
     """
-    from Azure import get_permissions_from_required_role_permissions_list
+    from Azure import find_missing_permissions
 
-    # Test case 1: Permission found in error message
     error_msg = "Access denied. Missing permission: Microsoft.Network/networkSecurityGroups/read"
-    result = get_permissions_from_required_role_permissions_list(error_msg)
-    assert result == ["Microsoft.Network/networkSecurityGroups/read"]
 
-    # Test case 2: Case-insensitive matching
-    error_msg_mixed_case = "Access denied. Missing permission: microsoft.network/networksecuritygroups/READ"
-    result = get_permissions_from_required_role_permissions_list(error_msg_mixed_case)
-    assert result == ["Microsoft.Network/networkSecurityGroups/read"]
-
-    # Test case 3: No permission found in error message
-    error_msg_no_match = "Some completely unrelated error message without permissions"
-    result = get_permissions_from_required_role_permissions_list(error_msg_no_match)
-    assert result == ["N/A"]
-
-    # Test case 4: Empty error message
-    error_msg_empty = ""
-    result = get_permissions_from_required_role_permissions_list(error_msg_empty)
-    assert result == ["N/A"]
+    assert find_missing_permissions("test-module", error_msg) == ["Microsoft.Network/networkSecurityGroups/read"]
+    assert find_missing_permissions("test-module", "Some unrelated error message") == ["N/A"]
 
 
 def test_handle_azure_error_forbidden_text_match(mocker, client):
     """
-    Given: An Azure client and an error containing "forbidden" text.
+    Given: An Azure client running azure-acr-update, and an error containing "forbidden" text.
     When: The handle_azure_error method is called.
-    Then: The function should trigger permission error handling.
+    Then: The function should trigger permission error handling with the permissions of the current command.
     """
-    mock_get_permissions_from_api = mocker.patch(
-        "AzureCOOCApiModule.get_permissions_from_api_function_name", return_value=["Microsoft.ContainerRegistry/registries/read"]
+    mocker.patch.object(demisto, "command", return_value="azure-acr-update")
+    mock_find_missing_permissions = mocker.patch(
+        "AzureCOOCApiModule.find_missing_permissions", return_value=["Microsoft.ContainerRegistry/registries/read"]
     )
-    mock_get_permissions_from_required = mocker.patch("AzureCOOCApiModule.get_permissions_from_required_role_permissions_list")
     mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
-    error = Exception("Access forbidden - insufficient privileges")
-    resource_name = "test"
-    resource_type = "test resource"
-    subscription_id = "test-sub"
-
     client.handle_azure_error(
-        e=error,
-        resource_name=resource_name,
-        resource_type=resource_type,
+        e=Exception("Access forbidden - insufficient privileges"),
+        resource_name="test",
+        resource_type="test resource",
         api_function_name="acr_update",
-        subscription_id=subscription_id,
+        subscription_id="test-sub",
     )
 
-    mock_get_permissions_from_api.assert_called_once_with("acr_update", "access forbidden - insufficient privileges")
-    mock_get_permissions_from_required.assert_not_called()
-
-    expected_error_entries = [
-        {
-            "account_id": "test-sub",
-            "message": "access forbidden - insufficient privileges",
-            "name": "Microsoft.ContainerRegistry/registries/read",
-        }
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
+    mock_find_missing_permissions.assert_called_once_with("azure-acr-update", "access forbidden - insufficient privileges")
+    mock_return_multiple_permissions_error.assert_called_once_with(
+        [
+            {
+                "account_id": "test-sub",
+                "message": "access forbidden - insufficient privileges",
+                "name": "Microsoft.ContainerRegistry/registries/read",
+            }
+        ]
+    )
 
 
 def test_handle_azure_error_permission_error_no_permissions_found(mocker, client):
     """
-    Given: An Azure client and a permission error where no permissions are found.
+    Given: An Azure client and a permission error that names no known permission.
     When: The handle_azure_error method is called.
-    Then: The function should call return_multiple_permissions_error with empty list.
+    Then: The function should call return_multiple_permissions_error with a single "N/A" entry.
     """
-    mock_get_permissions_from_api = mocker.patch("AzureCOOCApiModule.get_permissions_from_api_function_name", return_value=None)
-    mock_get_permissions_from_required = mocker.patch(
-        "AzureCOOCApiModule.get_permissions_from_required_role_permissions_list", return_value=["N/A"]
-    )
+    mocker.patch.object(demisto, "command", return_value="test-module")
     mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
-
     error = Exception("403 Forbidden")
-    resource_name = "test-resource"
-    resource_type = "Unknown Resource"
 
     client.handle_azure_error(
         e=error,
-        resource_name=resource_name,
-        resource_type=resource_type,
+        resource_name="test-resource",
+        resource_type="Unknown Resource",
         api_function_name="unknown_function",
     )
 
-    mock_get_permissions_from_api.assert_not_called()
-    mock_get_permissions_from_required.assert_called_once()
     mock_return_multiple_permissions_error.assert_called_once_with(
         [{"account_id": None, "message": str(error).lower(), "name": "N/A"}]
     )
+
+
+def test_every_routed_command_has_permissions():
+    """
+    Given: The commands routed by Azure.py (COMMANDS_MAPPING and the registered commands).
+    When: Looking them up in COMMAND_PERMISSIONS.
+    Then: Every command has a non-empty permissions entry, except the auth helpers and the SAS token command,
+          which makes no Azure API call (it signs the token locally with the account key).
+    """
+    from Azure import COMMAND_PERMISSIONS, COMMANDS_MAPPING, AzureIntegration
+
+    commands_without_permissions = {
+        "test-module",
+        "azure-auth-start",
+        "azure-auth-complete",
+        "azure-auth-test",
+        "azure-auth-reset",
+        "azure-generate-login-url",
+        "azure-storage-container-sas-create",
+    }
+    routed_commands = set(COMMANDS_MAPPING) | set(AzureIntegration._registry)
+    missing = sorted(
+        command for command in routed_commands - commands_without_permissions if not COMMAND_PERMISSIONS.get(command)
+    )
+    assert not missing, f"Commands without permissions in COMMAND_PERMISSIONS: {missing}"
 
 
 def test_handle_azure_error_permission_error_multiple_permissions(mocker, client):
@@ -14029,8 +13969,7 @@ def test_firewall_policy_create_or_update_client_error_is_handled(mocker):
     When:
         - firewall_policy_create_or_update is called.
     Then:
-        - handle_azure_error is invoked with the firewall_policy_create_or_update API function
-          name, so the missing permission can be resolved from API_FUNCTION_TO_PERMISSIONS.
+        - handle_azure_error is invoked with the firewall_policy_create_or_update API function name.
     """
     client = AzureClient(app_id="app", subscription_id="sub1", resource_group_name="rg1")
     mocker.patch.object(client, "http_request", side_effect=Exception("403 Forbidden"))
@@ -16655,27 +16594,27 @@ def test_list_virtual_networks_request_error(mocker, client):
 def test_subscriptions_list_command_is_registered():
     """
     Given: The azure-rm-subscriptions-list command.
-    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in REQUIRED_ROLE_PERMISSIONS.
+    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in COMMAND_PERMISSIONS.
     Then: It is registered on AzureIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
-          and its permission was added to REQUIRED_ROLE_PERMISSIONS by register.
+          and its permission was stored in COMMAND_PERMISSIONS by register.
     """
-    from Azure import COMMANDS_MAPPING, REQUIRED_ROLE_PERMISSIONS, AzureIntegration, subscriptions_list_command
+    from Azure import COMMAND_PERMISSIONS, COMMANDS_MAPPING, AzureIntegration, subscriptions_list_command
 
     assert AzureIntegration._registry["azure-rm-subscriptions-list"] == (subscriptions_list_command, False)
     assert "azure-rm-subscriptions-list" not in COMMANDS_MAPPING
-    assert "Microsoft.Resources/subscriptions/read" in REQUIRED_ROLE_PERMISSIONS
+    assert COMMAND_PERMISSIONS["azure-rm-subscriptions-list"] == ["Microsoft.Resources/subscriptions/read"]
 
 
 def test_list_tables_command_is_registered_as_storage_command():
     """
     Given: The azure-storage-tables-list command (a storage data-plane command).
     When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in the permission and storage lists.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, its permission was added to
-          REQUIRED_ROLE_PERMISSIONS, and it gets the storage scope (added to STORAGE_SPECIAL_COMMANDS by storage=True).
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, its permission was stored in
+          COMMAND_PERMISSIONS, and it gets the storage scope (added to STORAGE_SPECIAL_COMMANDS by storage=True).
     """
     from Azure import (
+        COMMAND_PERMISSIONS,
         COMMANDS_MAPPING,
-        REQUIRED_ROLE_PERMISSIONS,
         STORAGE_SPECIAL_COMMANDS,
         AzureIntegration,
         list_tables_command,
@@ -16683,7 +16622,7 @@ def test_list_tables_command_is_registered_as_storage_command():
 
     assert AzureIntegration._registry["azure-storage-tables-list"] == (list_tables_command, False)
     assert "azure-storage-tables-list" not in COMMANDS_MAPPING
-    assert "Microsoft.Storage/storageAccounts/tableServices/tables/read" in REQUIRED_ROLE_PERMISSIONS
+    assert COMMAND_PERMISSIONS["azure-storage-tables-list"] == ["Microsoft.Storage/storageAccounts/tableServices/tables/read"]
     assert "azure-storage-tables-list" in STORAGE_SPECIAL_COMMANDS
     assert AzureIntegration.is_storage_command("azure-storage-tables-list") is True
 

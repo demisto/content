@@ -8,12 +8,13 @@ from AzureCOOCApiModule import (
     DEFAULT_AZURE_AD_ENDPOINT,
     DEFAULT_RESOURCE,
     DEFAULT_SCOPE,
+    LEGACY_COMMAND_PERMISSIONS,
     PERMISSIONS_VERSION,
     PREFIX_URL_AZURE,
     STORAGE_RESOURCE,
     STORAGE_SCOPE,
     TokenScope,
-    get_permissions_from_required_role_permissions_list,
+    find_missing_permissions,
 )
 from requests.exceptions import ConnectionError
 from COOCApiModule import CloudIntegration, CloudTypes, ErrorType
@@ -1115,14 +1116,15 @@ def test_run_registered_command_error(mocker):
     return_results.assert_not_called()
 
 
-def test_register_with_permissions_adds_them_to_required_role_permissions(mocker):
+def test_register_with_permissions_adds_them_to_command_permissions(mocker):
     """
-    Given: A command registered on the Azure integration with permissions, one of them already in the list.
+    Given: A command registered on the Azure integration with permissions.
     When: The command is registered.
-    Then: Only the new permission is appended to REQUIRED_ROLE_PERMISSIONS, and the fallback search finds it.
+    Then: Its permissions are stored in COMMAND_PERMISSIONS under the command name, and a permission error of the
+          command names them.
     """
-    required_role_permissions = ["Microsoft.Network/networkSecurityGroups/read"]
-    mocker.patch("AzureCOOCApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    command_permissions: dict[str, list[str]] = {}
+    mocker.patch("AzureCOOCApiModule.COMMAND_PERMISSIONS", new=command_permissions)
     integration_cls = type(build_registration_integration(mocker))
 
     integration_cls.register(
@@ -1130,9 +1132,67 @@ def test_register_with_permissions_adds_them_to_required_role_permissions(mocker
         permissions=["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"],
     )(MagicMock())
 
-    assert required_role_permissions == ["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"]
+    assert command_permissions == {
+        "azure-test-registered": ["Microsoft.Network/networkSecurityGroups/read", "Microsoft.Web/sites/read"]
+    }
     error_msg = "does not have authorization to perform action 'Microsoft.Web/sites/read'"
-    assert get_permissions_from_required_role_permissions_list(error_msg) == ["Microsoft.Web/sites/read"]
+    assert find_missing_permissions("azure-test-registered", error_msg) == ["Microsoft.Web/sites/read"]
+
+
+def test_find_missing_permissions_prefers_the_command_permissions(mocker):
+    """
+    Given: Two commands whose permissions both appear in a permission error.
+    When: find_missing_permissions is called for one of them.
+    Then: Only the permissions of that command are returned.
+    """
+    mocker.patch(
+        "AzureCOOCApiModule.COMMAND_PERMISSIONS",
+        new={"azure-a": ["Microsoft.A/things/read"], "azure-b": ["Microsoft.B/things/read"]},
+    )
+    error_msg = "missing Microsoft.A/things/read and Microsoft.B/things/read"
+
+    assert find_missing_permissions("azure-a", error_msg) == ["Microsoft.A/things/read"]
+
+
+def test_find_missing_permissions_falls_back_to_all_permissions(mocker):
+    """
+    Given: A permission error naming a permission of another command, and a command without an entry.
+    When: find_missing_permissions is called for the command without a match and for the unknown command.
+    Then: The permission is found by searching the permissions of all the commands, case-insensitively.
+    """
+    mocker.patch(
+        "AzureCOOCApiModule.COMMAND_PERMISSIONS",
+        new={"azure-a": ["Microsoft.A/things/read"], "azure-b": ["Microsoft.B/things/read"]},
+    )
+    error_msg = "missing microsoft.b/things/READ"
+
+    assert find_missing_permissions("azure-a", error_msg) == ["Microsoft.B/things/read"]
+    assert find_missing_permissions("test-module", error_msg) == ["Microsoft.B/things/read"]
+
+
+@pytest.mark.parametrize("error_msg", ["Some unrelated error message", ""])
+def test_find_missing_permissions_returns_na_when_none_is_named(mocker, error_msg):
+    """
+    Given: A permission error that names none of the known permissions.
+    When: find_missing_permissions is called.
+    Then: ["N/A"] is returned.
+    """
+    mocker.patch("AzureCOOCApiModule.COMMAND_PERMISSIONS", new={"azure-a": ["Microsoft.A/things/read"]})
+
+    assert find_missing_permissions("azure-a", error_msg) == ["N/A"]
+
+
+def test_command_permissions_starts_with_the_legacy_commands():
+    """
+    Given: The module-level permission stores.
+    When: The module is loaded.
+    Then: Every legacy command and its permissions are in COMMAND_PERMISSIONS, and no legacy entry is empty.
+    """
+    from AzureCOOCApiModule import COMMAND_PERMISSIONS
+
+    assert all(LEGACY_COMMAND_PERMISSIONS.values())
+    for command_name, permissions in LEGACY_COMMAND_PERMISSIONS.items():
+        assert COMMAND_PERMISSIONS[command_name] == permissions
 
 
 def test_register_with_storage_adds_storage_special_command(mocker):
@@ -1156,17 +1216,17 @@ def test_register_without_options_leaves_lists_unchanged(mocker):
     """
     Given: A command registered on the Azure integration without permissions or storage.
     When: The command is registered.
-    Then: REQUIRED_ROLE_PERMISSIONS and STORAGE_SPECIAL_COMMANDS are unchanged, and the command is registered.
+    Then: COMMAND_PERMISSIONS and STORAGE_SPECIAL_COMMANDS are unchanged, and the command is registered.
     """
-    required_role_permissions: list[str] = []
+    command_permissions: dict[str, list[str]] = {}
     storage_special_commands: list[str] = []
-    mocker.patch("AzureCOOCApiModule.REQUIRED_ROLE_PERMISSIONS", new=required_role_permissions)
+    mocker.patch("AzureCOOCApiModule.COMMAND_PERMISSIONS", new=command_permissions)
     mocker.patch("AzureCOOCApiModule.STORAGE_SPECIAL_COMMANDS", new=storage_special_commands)
     integration = build_registration_integration(mocker)
     handler = MagicMock()
 
     type(integration).register("azure-test-registered")(handler)
 
-    assert required_role_permissions == []
+    assert command_permissions == {}
     assert storage_special_commands == []
     assert integration.get_registered_handler() == (handler, False)
