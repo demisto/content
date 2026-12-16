@@ -42,6 +42,7 @@ BOT_PASSWORD: str = PARAMS.get("credentials", {}).get("password", "") or PARAMS.
 APP: Flask = Flask("demisto-teams")
 PLAYGROUND_INVESTIGATION_TYPE: int = 9
 GRAPH_BASE_URL: str = "https://graph.microsoft.com"
+# The Microsoft Graph hostname. A next_link argument is accepted only on this host.
 GRAPH_HOST: str = urllib.parse.urlparse(GRAPH_BASE_URL).hostname or ""
 CERTIFICATE = replace_spaces_in_credential(PARAMS.get("creds_certificate", {}).get("identifier", "")) or demisto.params().get(
     "certificate", ""
@@ -1726,15 +1727,20 @@ def is_https_link_on_host(link: str, expected_host: str) -> bool:
     :param expected_host: The expected hostname.
     :return: True if the link is an HTTPS URL on the expected host.
     """
+    # urllib and urllib3 treat a backslash differently, so the two parsers could see different hosts.
     if not link or not expected_host or "\\" in link:
         return False
     expected_host = expected_host.lower()
+    # urlparse returns the scheme and hostname in lowercase.
     parsed = urllib.parse.urlparse(link)
+    # Links returned by Microsoft Graph never have user info, so a link with a username or password is not one of them.
     if parsed.scheme != "https" or parsed.username or parsed.password or parsed.hostname != expected_host:
         return False
     try:
+        # requests sends the request with urllib3, so the host urllib3 sees must match too.
         return (parse_url(link).host or "").lower() == expected_host
     except Exception:
+        # urllib3 could not parse the link, so it is not a valid next link.
         return False
 
 
@@ -2298,6 +2304,7 @@ def chat_message_list_command():
 
     if next_link and page_size:
         limit = page_size
+        # next_link comes from the command arguments, so check it before sending the request.
         messages_list_response: dict = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
     else:
         messages_list_response = get_messages_list(
@@ -2400,6 +2407,7 @@ def list_messages_command():
     order_by = args.get("order_by", "lastModifiedDateTime")
 
     if next_link:
+        # next_link comes from the command arguments, so check it before sending the request.
         messages_list_response = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
     else:
         entity_type, resolved_id = resolve_chat_or_channel(chat_or_channel, team_name)
@@ -2475,6 +2483,7 @@ def chat_list_command():
             demisto.debug(f"Get chat-list using the given arguments: {next_link=} and {page_size=}")
             limit = page_size
             # the $top in the request will be as in the previous query.
+            # next_link comes from the command arguments, so check it before sending the request.
             chats_list_response = cast(dict[str, Any], http_request("GET", validate_next_link(next_link)))
         else:
             demisto.debug(f"Get chat-list using the given arguments: {limit=}")

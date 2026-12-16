@@ -2283,6 +2283,7 @@ def test_validate_next_link_rejects_backslash():
     from MicrosoftTeams import validate_next_link
 
     # given
+    # "\\" in the Python literal is a single backslash in the link.
     link = "https://other.example\\@graph.microsoft.com/x"
     assert link.count("\\") == 1
 
@@ -2357,6 +2358,7 @@ def test_validate_next_link_accepts_uppercase_link_with_default_port():
     from MicrosoftTeams import validate_next_link
 
     # given
+    # Scheme and host are case-insensitive, and the port is not part of the hostname, so this is still a Graph link.
     link = "HTTPS://GRAPH.MICROSOFT.COM:443/v1.0/chats?$skiptoken=abc"
 
     # when
@@ -2378,6 +2380,7 @@ def test_validate_next_link_rejects_graph_host_in_fragment():
     from MicrosoftTeams import validate_next_link
 
     # given
+    # Everything after '#' is the fragment, so the host is other.example.
     link = "https://other.example/x#@graph.microsoft.com"
 
     # when / then
