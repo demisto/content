@@ -2177,7 +2177,7 @@ There is no context output for this command.
 ### taegis-isolate-asset
 
 ***
-Isolate an asset/endpoint in Taegis.
+Isolate an asset/endpoint in Taegis. Supports endpoints running the Taegis (Red Cloak) agent only. For third-party EDR endpoints (for example SentinelOne), use taegis-execute-playbook with the playbook instance ID of that vendor's isolation action.
 
 #### Base Command
 
