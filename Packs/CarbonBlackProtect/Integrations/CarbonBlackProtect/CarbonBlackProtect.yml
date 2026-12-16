@@ -1565,7 +1565,7 @@ script:
     description: Submit a local file approval request for a specific computer.
     outputs:
     - contextPath: CBP.LocalApproval.ComputerID
-      description: ID of the computer targeted by the request.
+      description: The ID of the computer targeted by the request.
       type: Number
     - contextPath: CBP.LocalApproval.FileCatalogID
       description: The ID of the file catalog entry targeted by the request.
