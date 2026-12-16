@@ -390,18 +390,24 @@ def test_get_events_command_does_not_push_by_default(client, requests_mock, mock
 
 
 def test_collector_test_module_ok(client, requests_mock):
-    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}", json={"id": ORG_ID})
+    """
+    Given: a valid credential.
+    When:  running test-module.
+    Then:  it lists organizations (no Organization ID needed) and returns ok.
+    """
+    api_mock = requests_mock.get(f"{BASE_URL}/organizations", json=[{"id": ORG_ID}])
     assert collector_test_module(client) == "ok"
+    assert api_mock.last_request.qs == {"perpage": ["3"]}
 
 
 def test_collector_test_module_unauthorized(client, requests_mock):
-    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}", status_code=401, json={"errors": ["Invalid API key"]})
+    requests_mock.get(f"{BASE_URL}/organizations", status_code=401, json={"errors": ["Invalid API key"]})
     assert collector_test_module(client) == "Authorization Error: invalid credentials."
 
 
 def test_collector_test_module_not_found(client, requests_mock):
-    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}", status_code=404, json={"errors": ["Not found"]})
-    assert "was not found" in collector_test_module(client)
+    requests_mock.get(f"{BASE_URL}/organizations", status_code=404, json={"errors": ["Not found"]})
+    assert collector_test_module(client) == "The endpoint region is invalid."
 
 
 def mock_main(mocker, command: str, params: dict, args: dict | None = None):
@@ -431,10 +437,17 @@ def test_main_fetch_events_with_connector_credentials(ucp_auth, mocker, requests
     assert API_REQUESTS in set_last_run.call_args.args[0]
 
 
-def test_main_test_module(ucp_auth, mocker, requests_mock):
-    mock_main(mocker, "test-module", {"organization_id": ORG_ID})
+@pytest.mark.parametrize("params", [{"organization_id": ORG_ID}, {}])
+def test_main_test_module(ucp_auth, mocker, requests_mock, params):
+    """
+    Given: connector-brokered credentials, with or without an Organization ID
+           (the connector tests the connection before the Organization ID is entered).
+    When:  running test-module.
+    Then:  it succeeds.
+    """
+    mock_main(mocker, "test-module", params)
     return_results = mocker.patch(f"{INTEGRATION}.return_results")
-    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}", json={"id": ORG_ID})
+    requests_mock.get(f"{BASE_URL}/organizations", json=[{"id": ORG_ID}])
 
     main()
 
@@ -454,7 +467,8 @@ def test_main_get_events(ucp_auth, mocker, requests_mock):
 @pytest.mark.parametrize(
     "command, params, expected_error",
     [
-        ("test-module", {}, "The Organization ID parameter is required."),
+        ("fetch-events", {}, "The Organization ID parameter is required."),
+        ("cisco-meraki-get-events", {}, "The Organization ID parameter is required."),
         ("cisco-meraki-auth-test", {"organization_id": ORG_ID}, "is not implemented"),
         ("test-module", {"organization_id": ORG_ID, "endpoint_region": "Mars"}, "Unknown Cisco Meraki endpoint region"),
     ],

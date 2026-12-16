@@ -431,16 +431,26 @@ def fetch_events_by_type(
 
 
 def collector_test_module(client: CiscoMerakiEventCollectorClient) -> str:
+    """Test the credential and endpoint region only.
+
+    The connector runs the test on the Connection step, before the Organization ID is entered,
+    so this must not depend on it.
+    """
     try:
-        client.get_organization()
+        client.check_connectivity()
     except DemistoException as exc:
         if exc.res is not None and exc.res.status_code == http.HTTPStatus.UNAUTHORIZED:
             return "Authorization Error: invalid credentials."
         if exc.res is not None and exc.res.status_code == http.HTTPStatus.NOT_FOUND:
-            return f"Organization '{client.organization_id}' was not found, or the endpoint region is invalid."
+            return "The endpoint region is invalid."
         raise
-    demisto.debug(f"[Test Module] Organization {client.organization_id} is reachable.")
+    demisto.debug("[Test Module] The Cisco Meraki API is reachable with the configured credential.")
     return "ok"
+
+
+def require_organization_id(client: CiscoMerakiEventCollectorClient) -> None:
+    if not client.organization_id:
+        raise DemistoException("The Organization ID parameter is required.")
 
 
 def get_events_command(
@@ -509,9 +519,8 @@ def main() -> None:
     demisto.debug(f"[Main] Command being called is {command}")
 
     try:
-        organization_id = params.get("organization_id")
-        if not organization_id:
-            raise DemistoException("The Organization ID parameter is required.")
+        # Not required for test-module: the connector tests the connection before the Organization ID is entered.
+        organization_id = params.get("organization_id") or ""
         network_ids = argToList(params.get("network_ids"))
         # The connector brokers the credential (UCP); MerakiBaseClient selects the UCP auth mode.
         client = CiscoMerakiEventCollectorClient(organization_id=organization_id, base_url=resolve_meraki_base_url(params))
@@ -519,6 +528,7 @@ def main() -> None:
         if command == "test-module":
             return_results(collector_test_module(client))
         elif command == "fetch-events":
+            require_organization_id(client)
             fetch_events_command(
                 client,
                 parse_event_types(params.get("event_types")),
@@ -526,6 +536,7 @@ def main() -> None:
                 arg_to_number(params.get("max_events_per_type")) or DEFAULT_MAX_EVENTS_PER_TYPE,
             )
         elif command == GET_EVENTS_COMMAND:
+            require_organization_id(client)
             return_results(get_events_command(client, args, network_ids))
         else:
             raise NotImplementedError(f"Command {command} is not implemented.")
