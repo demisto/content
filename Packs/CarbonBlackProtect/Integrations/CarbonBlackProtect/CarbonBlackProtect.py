@@ -618,29 +618,35 @@ def approve_file_locally_command():
     """
 
     args = demisto.args()
+    raw_computer_id = args.get("computerId")
+    raw_file_catalog_id = args.get("fileCatalogId")
 
-    computer_id = args.get("computerId")
-    file_catalog_id = args.get("fileCatalogId")
+    try:
+        computer_id = arg_to_number(raw_computer_id, "computerId", required=True)
+        file_catalog_id = arg_to_number(raw_file_catalog_id, "fileCatalogId", required=True)
+    except (TypeError, ValueError):
+        return_error("computerId and fileCatalogId must be positive integers.")
+        return
+    if (
+        computer_id is None
+        or file_catalog_id is None
+        or computer_id <= 0
+        or file_catalog_id <= 0
+        or not str(raw_computer_id).isascii()
+        or not str(raw_computer_id).isdigit()
+        or not str(raw_file_catalog_id).isascii()
+        or not str(raw_file_catalog_id).isdigit()
+    ):
+        return_error("computerId and fileCatalogId must be positive integers.")
+        return
 
-    result = approve_file_locally(
-        computer_id,
-        file_catalog_id
-    )
-
-    human_readable = tableToMarkdown(
-        "Local File Approval",
-        [{
-            "ComputerID": computer_id,
-            "FileCatalogID": file_catalog_id,
-            "Status": "Approved"
-        }]
-    )
-
+    approve_file_locally(computer_id, file_catalog_id)
+    output = {"ComputerID": computer_id, "FileCatalogID": file_catalog_id, "Status": "Submitted"}
     return_results(
         CommandResults(
-            readable_output=human_readable,
+            readable_output=tableToMarkdown("Local File Approval Request", output),
             outputs_prefix="CBP.LocalApproval",
-            outputs=result
+            outputs=output,
         )
     )
 
