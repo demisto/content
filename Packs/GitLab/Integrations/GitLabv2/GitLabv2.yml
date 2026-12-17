@@ -1,5 +1,7 @@
-category: Utilities
+category: CI/CD
 provider: GitLab Inc.
+sectionorder:
+- Connect
 commonfields:
   id: GitLabv2
   version: -1
@@ -8,30 +10,38 @@ configuration:
   name: url
   required: true
   type: 0
+  section: Connect
 - displaypassword: API Key
   additionalinfo: The API Key to use for connection.
   name: credentials
   hiddenusername: true
   required: true
   type: 9
+  section: Connect
 - displaypassword: Trigger Token
   additionalinfo: The trigger token to run pipelines. For more info see https://docs.gitlab.com/ee/ci/triggers
   name: trigger_token
   hiddenusername: true
   required: false
   type: 9
+  section: Connect
 - display: Project ID
   additionalinfo: The project ID, it can be found under the project name.
   name: project_id
   required: true
   type: 0
+  section: Connect
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
+  section: Connect
+  advanced: true
   required: false
 - display: Use system proxy settings
   name: proxy
   type: 8
+  section: Connect
+  advanced: true
   required: false
 description: Integration to GitLab API.
 display: GitLab v2
@@ -3392,7 +3402,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15725557
 fromversion: 6.5.0
 tests:
 - Test-GitLab-v2
