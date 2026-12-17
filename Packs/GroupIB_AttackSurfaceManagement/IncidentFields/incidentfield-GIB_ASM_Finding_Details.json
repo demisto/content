@@ -1,0 +1,66 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmfindingdetails",
+    "closeForm": true,
+    "content": true,
+    "description": "Type-dependent details of the issue, one row per detail with its value as text: for example the CVE, score, software, version and port of a vulnerability, or the issuer and validity dates of a certificate.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmfindingdetails",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Finding Details",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "threshold": 72,
+    "type": "grid",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "columns": [
+        {
+            "displayName": "Detail",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "name",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 200
+        },
+        {
+            "displayName": "Value",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "value",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 400
+        }
+    ],
+    "defaultRows": [],
+    "propagationLabels": [
+        "all"
+    ]
+}
