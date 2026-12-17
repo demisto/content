@@ -285,7 +285,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10404775
+  dockerimage: demisto/python3:3.12.16.15725557
   isfetch: true
   runonce: false
   isremotesyncin: false
@@ -325,6 +325,12 @@ script:
       type: String
     - contextPath: Brandefense.IP.indicator
       description: The IP address value.
+      type: String
+    - contextPath: Brandefense.IP.data
+      description: "Deprecated. Use Brandefense.IP.indicator instead. The IP address value, kept for backward compatibility with the v1 search endpoint."
+      type: String
+    - contextPath: Brandefense.IP.category
+      description: "Deprecated. Use Brandefense.IP.categories instead. The first threat category associated with the IP address, kept for backward compatibility with the v1 search endpoint."
       type: String
     - contextPath: Brandefense.IP.verdict
       description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
@@ -398,6 +404,12 @@ script:
     - contextPath: Brandefense.Domain.indicator
       description: The domain value.
       type: String
+    - contextPath: Brandefense.Domain.data
+      description: "Deprecated. Use Brandefense.Domain.indicator instead. The domain value, kept for backward compatibility with the v1 search endpoint."
+      type: String
+    - contextPath: Brandefense.Domain.category
+      description: "Deprecated. Use Brandefense.Domain.categories instead. The first threat category associated with the domain, kept for backward compatibility with the v1 search endpoint."
+      type: String
     - contextPath: Brandefense.Domain.verdict
       description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
       type: String
@@ -468,6 +480,12 @@ script:
       type: String
     - contextPath: Brandefense.URL.indicator
       description: The URL value.
+      type: String
+    - contextPath: Brandefense.URL.data
+      description: "Deprecated. Use Brandefense.URL.indicator instead. The URL value, kept for backward compatibility with the v1 search endpoint."
+      type: String
+    - contextPath: Brandefense.URL.category
+      description: "Deprecated. Use Brandefense.URL.categories instead. The first threat category associated with the URL, kept for backward compatibility with the v1 search endpoint."
       type: String
     - contextPath: Brandefense.URL.verdict
       description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).
@@ -549,6 +567,12 @@ script:
       type: String
     - contextPath: Brandefense.File.indicator
       description: The hash value.
+      type: String
+    - contextPath: Brandefense.File.data
+      description: "Deprecated. Use Brandefense.File.indicator instead. The hash value, kept for backward compatibility with the v1 search endpoint."
+      type: String
+    - contextPath: Brandefense.File.category
+      description: "Deprecated. Use Brandefense.File.categories instead. The first threat category associated with the hash, kept for backward compatibility with the v1 search endpoint."
       type: String
     - contextPath: Brandefense.File.verdict
       description: The verdict returned by the Lookup API (malicious, suspicious, or unknown).

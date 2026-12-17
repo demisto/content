@@ -209,6 +209,34 @@ class TestIoCCache:
 # ===== Command Tests =====
 
 
+class TestAddLegacyCompatFields:
+    """Test the add_legacy_compat_fields helper (v1 'data'/'category' backward compatibility)."""
+
+    def test_sets_data_and_first_category(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result = {"categories": ["botnet", "c2"]}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] == "botnet"
+
+    def test_no_categories_sets_category_none(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result = {"categories": []}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] is None
+
+    def test_missing_categories_key_sets_category_none(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result: dict = {}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] is None
+
+
 class TestSearchIPCommand:
     """Test the search_ip_command function."""
 
@@ -235,6 +263,8 @@ class TestSearchIPCommand:
         assert len(results) == 1
         assert results[0].indicator.ip == "192.168.1.100"
         assert results[0].indicator.dbot_score.score == 3
+        assert results[0].outputs["data"] == "192.168.1.100"
+        assert results[0].outputs["category"] == "botnet"
 
     def test_ip_not_found_returns_none_score(self, mocker):
         """An 'unknown' verdict (not found) should produce DBotScore 0 (Unknown)."""

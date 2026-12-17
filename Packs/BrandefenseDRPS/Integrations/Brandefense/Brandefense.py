@@ -934,6 +934,23 @@ def hash_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def add_legacy_compat_fields(result: dict[str, Any], value: str) -> None:
+    """Restore the v1 API's 'data' and 'category' context fields for backward compatibility.
+
+    The v1 search endpoint returned 'data' (the looked-up value) and a single
+    'category' string. The v2 Lookup API replaces these with 'indicator' and a
+    'categories' list; both are kept so existing automations reading the old
+    fields keep working.
+
+    Args:
+        result: The Lookup API response dict, mutated in place.
+        value: The indicator value that was looked up.
+    """
+    result["data"] = value
+    categories = result.get("categories") or []
+    result["category"] = categories[0] if categories else None
+
+
 def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
     """Look up IP addresses via the Brandefense IOC Lookup API (v2).
 
@@ -983,6 +1000,7 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
         )
 
         result["indicator"] = ip_value
+        add_legacy_compat_fields(result, ip_value)
         display_fields = {"IP": ip_value}
         display_fields.update(common_lookup_fields(result))
         display_fields.update(ip_enrichment_fields(result))
@@ -1051,6 +1069,7 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
         )
 
         result["indicator"] = domain_value
+        add_legacy_compat_fields(result, domain_value)
         display_fields = {"Domain": domain_value}
         display_fields.update(common_lookup_fields(result))
         display_fields.update(domain_enrichment_fields(result))
@@ -1130,6 +1149,7 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
         file_indicator = Common.File(**hash_type_kwargs)
 
         result["indicator"] = file_hash
+        add_legacy_compat_fields(result, file_hash)
         display_fields = {"Hash": file_hash}
         display_fields.update(common_lookup_fields(result))
         display_fields.update(hash_enrichment_fields(result))
@@ -1198,6 +1218,7 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
         )
 
         result["indicator"] = url_value
+        add_legacy_compat_fields(result, url_value)
         display_fields = {"URL": url_value}
         display_fields.update(common_lookup_fields(result))
         display_fields.update(url_enrichment_fields(result))
