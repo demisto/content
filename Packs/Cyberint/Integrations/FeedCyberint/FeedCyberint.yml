@@ -486,7 +486,7 @@ script:
     description: Looks up leaked employee or customer credentials associated with a company domain, using the Cyberint leaked-credentials API.
     compliantpolicies:
     - User Soft Remediation
-  dockerimage: demisto/python3:3.12.13.10404775
+  dockerimage: demisto/python3:3.12.16.14990175
   feed: true
   subtype: python3
 tests:
