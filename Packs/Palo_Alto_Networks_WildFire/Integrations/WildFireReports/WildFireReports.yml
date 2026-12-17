@@ -25,9 +25,30 @@ configuration:
   required: true
   type: 0
   section: Connect
+- display: Client ID
+  displaypassword: Client Secret
+  name: client_credentials
+  type: 9
+  section: Connect
+  required: false
+  additionalinfo: The Client ID and Client Secret of a Strata Cloud Manager (SCM) service account. A WildFire API key must be bound to the service account in SCM. When the Client ID, Client Secret, and TSG ID are all set, they are used instead of the API key and the license.
+- display: TSG ID
+  name: tsg_id
+  type: 0
+  section: Connect
+  required: false
+  additionalinfo: The Tenant Service Group (TSG) ID of your Strata Cloud Manager tenant. Required for OAuth2 authentication.
+- display: Authentication URL
+  name: auth_url
+  type: 0
+  defaultvalue: https://auth.apps.paloaltonetworks.com/am/oauth2/access_token
+  section: Connect
+  advanced: true
+  required: false
+  additionalinfo: The OAuth2 token endpoint used with the Client ID and Client Secret.
 - name: credentials
   type: 9
-  displaypassword: API Key
+  displaypassword: API Key (Legacy)
   hiddenusername: true
   section: Connect
   required: false

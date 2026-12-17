@@ -27,15 +27,36 @@ For a list of the supported file types, see [here](https://docs.paloaltonetworks
     | **Parameter** | **Description** | **Required** |
     | --- | --- | --- |
     | Server base URL (see [WildFire Server URLs](#wildfire-server-urls) below) |  | True |
-    | API Key |  | True |
-    | API Key Type | API Key product name | False |
+    | Client ID | The Client ID of a Strata Cloud Manager (SCM) service account. A WildFire API key must be bound to the service account in SCM. When the Client ID, Client Secret, and TSG ID are all set, they are used instead of the API key. | False |
+    | Client Secret | The Client Secret of the SCM service account. | False |
+    | TSG ID | The Tenant Service Group (TSG) ID of your SCM tenant. Required for OAuth2 authentication. | False |
+    | Authentication URL | The OAuth2 token endpoint used with the Client ID and Client Secret. Default: https://auth.apps.paloaltonetworks.com/am/oauth2/access_token | False |
+    | API Key (Legacy) | Legacy WildFire API key. Use the Client ID, Client Secret, and TSG ID instead. | False |
+    | API Key Type | API Key product name (legacy API key only). | False |
     | Source Reliability | Reliability of the source providing the intelligence data. | True |
     | Trust any certificate (not secure) |  | False |
     | Use system proxy settings |  | False |
     | Return warning entry for unsupported file types |  | False |
     | Create relationships | Create relationships between indicators as part of Enrichment. | False |
 
-4. Click **Test** to validate the URLs, token, and connection.
+4. Click **Test** to validate the URLs, credentials, and connection.
+
+## Authentication
+
+Palo Alto Networks is moving the WildFire API from static API keys to token-based authentication with Strata Cloud Manager (SCM) service accounts. OAuth2 is the recommended method.
+
+### OAuth2 with a Strata Cloud Manager service account
+
+Prerequisites: an SCM tenant with a WildFire or Advanced WildFire license (NGFW, Prisma Access, or standalone WildFire API).
+
+1. In Strata Cloud Manager, create a service account and copy its **Client ID** and **Client Secret**.
+2. In the SCM WildFire settings, create a WildFire API key and bind it to the service account. Requests return *401 Unauthorized* when no API key is bound to the service account.
+3. Copy your tenant's **TSG ID**.
+4. Fill in **Client ID**, **Client Secret**, and **TSG ID** in the instance configuration.
+
+When all three values are set, the integration sends an `Authorization: Bearer` token on every request and does not send the legacy API key. Tokens are cached and refreshed before they expire. If WildFire rejects a token, the integration requests a new token and retries once. Allow outbound access to the **Authentication URL** from the Cortex tenant or engine.
+
+If only some of the three values are set, the integration returns a configuration error. If none are set, the legacy API key (or the license token) is used.
 
 ## WildFire Server URLs
 
