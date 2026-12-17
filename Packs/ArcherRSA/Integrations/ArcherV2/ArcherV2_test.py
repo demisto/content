@@ -594,6 +594,16 @@ class TestArcherV2:
                 r"Test of two double back-slashes followed by double-quote: \". End of test.",
                 id="XSUP-59455 Regression - Two backslashes before quote",
             ),
+            pytest.param(
+                r'{"Device Name":"Select-String -Pattern \"^--- |ataccama|\\\"url\\\"\" | Select-Object"}',
+                r'Select-String -Pattern "^--- |ataccama|\"url\"" | Select-Object',
+                id="XSUP-83269 - Escaped backslash followed by escaped quote",
+            ),
+            pytest.param(
+                r'{"Device Name":"Five backslashes: \\\\\". End."}',
+                r'Five backslashes: \\". End.',
+                id="XSUP-83269 - Odd backslash run (5) before quote",
+            ),
         ],
     )
     def test_generate_field_contents(self, json_fields_values: str, expected_value: str):
