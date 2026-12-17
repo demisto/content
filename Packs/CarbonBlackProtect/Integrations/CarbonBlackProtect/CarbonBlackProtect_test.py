@@ -148,6 +148,7 @@ def test_http_request_accepts_empty_success_response(mocker):
 
     assert CarbonBlackProtect.http_request("PUT", "/fileCatalog/42") == {}
     request.assert_called_once()
+    response.json.assert_not_called()
 
 
 def test_approve_file_locally_command_reports_submitted_request(mocker):
