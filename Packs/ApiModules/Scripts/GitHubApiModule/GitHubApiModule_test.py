@@ -17,7 +17,6 @@ from GitHubApiModule import (
     github_delete_actions_cache_command,
     github_list_actions_artifacts_command,
     github_delete_actions_artifact_command,
-    http_request,
     list_all_projects_command,
     list_branch_pull_requests,
     list_issue_comments,
@@ -126,6 +125,10 @@ REGULAR_BASE_URL = "https://api.github.com"
 MOCK_PARAMS = {"user": "test", "repository": "hello-world", "token": "testtoken"}
 
 
+def github_client(base_url=REGULAR_BASE_URL, user="demisto", repository="demisto-sdk", token="token"):
+    return GitHub.GitHubIntegrationClient(base_url, token=token, verify=True, proxy=False, user=user, repository=repository)
+
+
 def load_test_data(json_path):
     with open(json_path) as f:
         return json.load(f)
@@ -154,7 +157,9 @@ def test_list_branch_pull_requests_command(requests_mock):
         "https://api.github.com/repos/demisto/content/pulls?head=demisto:Update-Docker-Image",
         json=test_list_branch_pull_requests_command_response["response"],
     )
-    formatted_outputs = list_branch_pull_requests(branch_name="Update-Docker-Image", repository="content", organization="demisto")
+    formatted_outputs = list_branch_pull_requests(
+        github_client(), branch_name="Update-Docker-Image", repository="content", organization="demisto"
+    )
     assert formatted_outputs == test_list_branch_pull_requests_command_response["expected"]
 
 
@@ -208,11 +213,11 @@ def test_search_command(mocker, limit, expected_result):
     """
     mocker.patch.object(demisto, "params", return_value=MOCK_PARAMS)
     mocker.patch.object(demisto, "args", return_value={"query": "Hello", "limit": limit})
-    mocker.patch("GitHubApiModule.http_request", side_effect=mock_http_request)
+    mocker.patch.object(GitHub.GitHubIntegrationClient, "http_request", side_effect=mock_http_request)
     mocker_output = mocker.patch("GitHubApiModule.return_outputs")
     from GitHubApiModule import search_command
 
-    search_command()
+    search_command(github_client())
 
     assert mocker_output.call_args.args[2].get("items")[0].get("limit") == expected_result
 
@@ -232,10 +237,10 @@ def test_list_team_members_command(mocker, maximum_users, expected_result1):
     mocker.patch.object(
         demisto, "args", return_value={"organization": "demisto", "team_slug": "content", "maximum_users": maximum_users}
     )
-    mock_list_members = mocker.patch("GitHubApiModule.http_request", side_effect=mock_http_request)
+    mock_list_members = mocker.patch.object(GitHub.GitHubIntegrationClient, "http_request", side_effect=mock_http_request)
     from GitHubApiModule import list_team_members_command
 
-    list_team_members_command()
+    list_team_members_command(github_client())
 
     url_suffix = "/orgs/demisto/teams/content/members"
     mock_list_members.call_args_list[0]("GET", url_suffix, expected_result1)
@@ -250,13 +255,12 @@ def test_get_issue_events_command(mocker):
     Then:
         Assert expected CommandResults object is returned.
     """
-    import GitHubApiModule as GitHub
-
-    GitHub.ISSUE_SUFFIX = ""
+    client = github_client()
+    client.issue_suffix = ""
     mock_response = load_test_data("test_data/search_issue_events_response.json")
-    mocker.patch("GitHubApiModule.http_request", return_value=mock_response)
+    mocker.patch.object(GitHub.GitHubIntegrationClient, "http_request", return_value=mock_response)
     mocker_output = mocker.patch("GitHubApiModule.return_results")
-    GitHub.get_issue_events_command()
+    GitHub.get_issue_events_command(client)
     result: CommandResults = mocker_output.call_args[0][0]
     assert result.outputs == mock_response
     assert result.outputs_key_field == "id"
@@ -270,7 +274,7 @@ PROJECTS_TEST = [
 ]
 
 
-def get_project_d(project=None, header=None):
+def get_project_d(client, project=None):
     return project
 
 
@@ -288,11 +292,10 @@ def test_list_all_projects_command(mocker, requests_mock):
     mocker.patch("GitHubApiModule.get_project_details", side_effect=get_project_d)
     mocker_output = mocker.patch("GitHubApiModule.return_results")
 
-    import GitHubApiModule as GitHub
+    client = github_client()
+    client.project_suffix = "/projects"
 
-    GitHub.PROJECT_SUFFIX = "/projects"
-
-    list_all_projects_command()
+    list_all_projects_command(client)
     result: CommandResults = mocker_output.call_args[0][0]
 
     assert len(result.outputs) == 2
@@ -300,21 +303,7 @@ def test_list_all_projects_command(mocker, requests_mock):
     assert result.outputs[1]["Number"] == 24
 
 
-RESPONSE_DETAILS = [
-    (200, b"{}", "GitHubApiModule.return_results", "The issue was successfully added to column ID column_id."),
-    (
-        404,
-        b'{"message": "Column not found."}',
-        "GitHubApiModule.return_error",
-        "Post result <Response [404]>\nMessage: Column not found.",
-    ),
-]
-
-
-@pytest.mark.parametrize("response_code,response_content,mocked_return,expected_result", RESPONSE_DETAILS)
-def test_add_issue_to_project_board_command(
-    mocker, requests_mock, response_code, response_content, mocked_return, expected_result
-):
+def test_add_issue_to_project_board_command(mocker, requests_mock):
     """
     Given:
         'issue_unique_id': The issue ID to add.
@@ -322,17 +311,38 @@ def test_add_issue_to_project_board_command(
     When:
         Running the add_issue_to_project_board_command function.
     Then:
-        Assert the message returned is as expected.
+        The card is posted with the projects preview media type and a success message is returned.
+    """
+    mocker.patch.object(demisto, "args", return_value={"column_id": "column_id", "issue_unique_id": "11111"})
+    mock_req = requests_mock.post(f"{REGULAR_BASE_URL}/projects/columns/column_id/cards", json={})
+    mocker_results = mocker.patch("GitHubApiModule.return_results")
+
+    add_issue_to_project_board_command(github_client())
+
+    assert mocker_results.call_args[0][0] == "The issue was successfully added to column ID column_id."
+    assert mock_req.last_request.json() == {"content_id": 11111, "content_type": "Issue"}
+    assert mock_req.last_request.headers["Accept"] == GitHub.PROJECTS_PREVIEW
+    assert mock_req.last_request.headers["Authorization"] == "Bearer token"
+
+
+def test_add_issue_to_project_board_command_error(mocker, requests_mock):
+    """
+    Given:
+        A column that does not exist.
+    When:
+        Running the add_issue_to_project_board_command function.
+    Then:
+        The error names the issue and column and includes GitHub's message.
     """
     mocker.patch.object(demisto, "args", return_value={"column_id": "column_id", "issue_unique_id": "11111"})
     requests_mock.post(
-        f"{REGULAR_BASE_URL}/projects/columns/column_id/cards", status_code=response_code, content=response_content
+        f"{REGULAR_BASE_URL}/projects/columns/column_id/cards", status_code=404, json={"message": "Column not found."}
     )
-    mocker_results = mocker.patch(mocked_return)
 
-    add_issue_to_project_board_command()
-
-    assert mocker_results.call_args[0][0] == expected_result
+    with pytest.raises(
+        DemistoException, match="Failed to add the issue with ID 11111 to column with ID column_id: .*Column not found."
+    ):
+        add_issue_to_project_board_command(github_client())
 
 
 def test_get_path_data_command(requests_mock, mocker):
@@ -357,14 +367,17 @@ def test_get_path_data_command(requests_mock, mocker):
             "relative_path": "Packs/BitcoinAbuse/pack_metadata.json",
         },
     )
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
     test_get_file_data_command_response = load_test_data("./test_data/get_path_data_response.json")
-    requests_mock.get(
+    mock_req = requests_mock.get(
         "https://api.github.com/repos/demisto/content/contents/Packs/BitcoinAbuse/pack_metadata.json?ref=Update-Docker-Image",
         json=test_get_file_data_command_response["response"],
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    get_path_data()
+    get_path_data(github_client())
+
+    # per-call headers are added to the client's headers, so the token is still sent
+    assert mock_req.last_request.headers["Accept"] == "application/vnd.github.VERSION.object"
+    assert mock_req.last_request.headers["Authorization"] == "Bearer token"
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.PathData"
@@ -386,16 +399,13 @@ def test_releases_list_command(requests_mock, mocker):
 
     """
     mocker.patch.object(demisto, "args", return_value={"repository": "demisto-sdk", "organization": "demisto", "limit": 2})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = "https://api.github.com/"
     test_releases_list_command_data = load_test_data("./test_data/releases_get_response.json")
     requests_mock.get(
-        f"{GitHub.BASE_URL}/repos/demisto/demisto-sdk/releases?per_page=100&page=1",
+        f"{REGULAR_BASE_URL}/repos/demisto/demisto-sdk/releases?per_page=100&page=1",
         json=test_releases_list_command_data["response"],
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_releases_list_command()
+    github_releases_list_command(github_client())
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.Release"
@@ -413,15 +423,11 @@ def test_get_branch(requests_mock, mocker):
         Assert that the flow succeeded and that the output is as expected
     """
     mocker.patch.object(demisto, "args", return_value={"branch_name": "my-branch"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = "https://api.github.com/"
-    GitHub.USER_SUFFIX = "/repos/user/repo"
     raw_response = load_test_data("./test_data/get_branch_response.json")
-    requests_mock.get(f"{GitHub.BASE_URL}/repos/user/repo/branches/my-branch", json=raw_response)
+    requests_mock.get(f"{REGULAR_BASE_URL}/repos/user/repo/branches/my-branch", json=raw_response)
     mocker_results = mocker.patch("GitHubApiModule.return_outputs")
 
-    get_branch_command()
+    get_branch_command(github_client(user="user", repository="repo"))
     return_outputs_res: CommandResults = mocker_results.call_args.kwargs.get("outputs")
     assert return_outputs_res == {
         "GitHub.Branch(val.Name === obj.Name && val.CommitSHA === obj.CommitSHA)": {
@@ -445,10 +451,13 @@ def test_get_branch(requests_mock, mocker):
 )
 def test_url_parameter_value(mocker, mock_params, expected_url):
     mocker.patch.object(demisto, "params", return_value=mock_params)
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    command = mocker.MagicMock()
+    mocker.patch.dict(GitHub.COMMANDS, {"test-module": command})
 
     run_github()
 
-    assert expected_url == GitHub.BASE_URL
+    assert command.call_args[0][0]._base_url == expected_url
 
 
 def test_list_issue_comments_no_since(mocker):
@@ -460,11 +469,12 @@ def test_list_issue_comments_no_since(mocker):
     Then:
         The url_suffix argument provided to the http request should not include a since parameter
     """
-    patched_request = mocker.patch("GitHubApiModule.http_request")
-    GitHub.ISSUE_SUFFIX = "test"
+    patched_request = mocker.patch.object(GitHub.GitHubIntegrationClient, "http_request")
+    client = github_client()
+    client.issue_suffix = "test"
     issue_number = 1234
     since_date = None
-    list_issue_comments(issue_number, since_date)
+    list_issue_comments(client, issue_number, since_date)
     request_args = patched_request.call_args
     assert "since" not in request_args.kwargs["url_suffix"]
 
@@ -478,11 +488,12 @@ def test_list_issue_comments_since(mocker):
     Then:
         The url_suffix argument provided to the http request should include a since parameter
     """
-    patched_request = mocker.patch("GitHubApiModule.http_request")
-    GitHub.ISSUE_SUFFIX = "test"
+    patched_request = mocker.patch.object(GitHub.GitHubIntegrationClient, "http_request")
+    client = github_client()
+    client.issue_suffix = "test"
     issue_number = 1234
     since_date = "2022-10-01"
-    list_issue_comments(issue_number, since_date)
+    list_issue_comments(client, issue_number, since_date)
     request_args = patched_request.call_args
     assert "since" in request_args.kwargs["params"]
 
@@ -523,10 +534,11 @@ def test_assignee(mocker, args, response_content, expected_result):
       - Case 3: Should return that assignment failed for provided user
     """
     mocker.patch.object(demisto, "args", return_value=args)
-    GitHub.USER_SUFFIX = "/repos/user/repo"
-    mocker.patch("GitHubApiModule.http_request", return_value={"assignees": [{"login": "user1"}, {"login": "user2"}]})
+    mocker.patch.object(
+        GitHub.GitHubIntegrationClient, "http_request", return_value={"assignees": [{"login": "user1"}, {"login": "user2"}]}
+    )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    GitHub.github_add_assignee_command()
+    GitHub.github_add_assignee_command(github_client(user="user", repository="repo"))
     mocker_results.assert_called_once()
     assert mocker_results.call_args_list[0].args[0].readable_output == expected_result
 
@@ -540,9 +552,7 @@ def test_github_trigger_workflow(mocker):
     Then:
       - Ensure a plain success message is returned.
     """
-    GitHub.BASE_URL = "https://github.com"
-    GitHub.USE_SSL = True
-    GitHub.TOKEN = "123456"
+    client = github_client(base_url="https://github.com", token="123456")
     mock_args = {
         "owner": "demisto",
         "repository": "test",
@@ -553,9 +563,13 @@ def test_github_trigger_workflow(mocker):
     mocker_results = mocker.patch("GitHubApiModule.return_results")
 
     with requests_mock.Mocker() as m:
-        m.post("https://github.com/repos/demisto/test/actions/workflows/nightly.yml/dispatches", status_code=204)
-        GitHub.github_trigger_workflow_command()
+        mock_req = m.post("https://github.com/repos/demisto/test/actions/workflows/nightly.yml/dispatches", status_code=204)
+        GitHub.github_trigger_workflow_command(client)
 
+    # the token comes from the client now that commands no longer build their own Authorization header
+    assert mock_req.last_request.headers["Authorization"] == "Bearer 123456"
+    assert mock_req.last_request.headers["Accept"] == "application/vnd.github.v3+json"
+    assert "X-GitHub-Api-Version" not in mock_req.last_request.headers
     mocker_results.assert_called_once()
     assert mocker_results.call_args[0][0].readable_output == "Workflow triggered successfully."
 
@@ -569,9 +583,7 @@ def test_github_trigger_workflow_with_run_details(mocker):
     Then:
       - Ensure the workflow run details are returned in the CommandResults outputs.
     """
-    GitHub.BASE_URL = "https://github.com"
-    GitHub.USE_SSL = True
-    GitHub.TOKEN = "123456"
+    client = github_client(base_url="https://github.com", token="123456")
     mock_args = {
         "owner": "demisto",
         "repository": "test",
@@ -588,7 +600,7 @@ def test_github_trigger_workflow_with_run_details(mocker):
             status_code=200,
             json=json_response,
         )
-        GitHub.github_trigger_workflow_command()
+        GitHub.github_trigger_workflow_command(client)
 
     mocker_results.assert_called_once()
     result: CommandResults = mocker_results.call_args[0][0]
@@ -605,11 +617,7 @@ def test_github_get_workflow_run(mocker):
     Then:
       - Ensure the correct workflow run details are returned.
     """
-    GitHub.BASE_URL = "https://github.com"
-    GitHub.USE_SSL = True
-    GitHub.TOKEN = "123456"
-    GitHub.USER = "demisto"
-    GitHub.REPOSITORY = "test"
+    client = github_client(base_url="https://github.com", user="demisto", repository="test", token="123456")
     mock_args = {"owner": "demisto", "repository": "test", "run_id": "1212121"}
     mocker.patch.object(demisto, "args", return_value=mock_args)
     mocker_results = mocker.patch("GitHubApiModule.return_results")
@@ -617,7 +625,7 @@ def test_github_get_workflow_run(mocker):
 
     with requests_mock.Mocker() as m:
         m.get("https://github.com/repos/demisto/test/actions/runs/1212121", json=json_response)
-        GitHub.github_get_workflow_run_command()
+        GitHub.github_get_workflow_run_command(client)
 
     mocker_results.assert_called_once()
     result: CommandResults = mocker_results.call_args[0][0]
@@ -638,16 +646,14 @@ def test_github_cancel_workflow(mocker):
     Then:
       - Ensure workflow canceled successfully.
     """
-    GitHub.BASE_URL = "https://github.com"
-    GitHub.USE_SSL = True
-    GitHub.TOKEN = "123456"
+    client = github_client(base_url="https://github.com", token="123456")
     mock_args = {"owner": "demisto", "repository": "test", "workflow_id": "1234"}
     mocker.patch.object(demisto, "args", return_value=mock_args)
     mocker_results = mocker.patch("GitHubApiModule.return_results")
 
     with requests_mock.Mocker() as m:
         m.post("https://github.com/repos/demisto/test/actions/runs/1234/cancel", status_code=202)
-        GitHub.github_cancel_workflow_command()
+        GitHub.github_cancel_workflow_command(client)
 
     mocker_results.assert_called_once()
     assert mocker_results.call_args[0][0].readable_output == "Workflow canceled successfully."
@@ -662,18 +668,14 @@ def test_github_list_workflow(mocker):
     Then:
       - Ensure the correctness of the response.
     """
-    GitHub.BASE_URL = "https://github.com"
-    GitHub.USE_SSL = True
-    GitHub.TOKEN = "123456"
-    GitHub.USER = "demisto"
-    GitHub.REPOSITORY = "master"
+    client = github_client(base_url="https://github.com", user="demisto", repository="master", token="123456")
     mocker.patch.object(demisto, "args", return_value={"workflow": "nightly.yml", "limit": 1})
     mocker_results = mocker.patch("GitHubApiModule.return_results")
     json_response = load_test_data("test_data/list_workflow.json")
 
     with requests_mock.Mocker() as m:
         m.get("/repos/demisto/master/actions/workflows/nightly.yml/runs?per_page=1", json=json_response)
-        GitHub.github_list_workflows_command()
+        GitHub.github_list_workflows_command(client)
 
     mocker_results.assert_called_once()
     assert mocker_results.call_args[0][0].outputs[0]["head_branch"] == "master"
@@ -689,35 +691,33 @@ def test_http_request():
       - Ensure the correctness of the request body.
     """
 
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USE_SSL = ""
-    GitHub.HEADERS = {}
+    client = github_client()
 
     # Test HTTP request with data equal to 'dictionary'
     with requests_mock.Mocker() as m:
         mock_req = m.post(f"{REGULAR_BASE_URL}/test", json={})
-        response = http_request("POST", "/test", data={"test_key": "test_value"})
+        response = client.http_request("POST", "/test", data={"test_key": "test_value"})
     assert response == {}
     assert mock_req.last_request.text == '{"test_key": "test_value"}'
 
     # Test HTTP request with data equal to empty 'dictionary'
     with requests_mock.Mocker() as m:
         mock_req = m.post(f"{REGULAR_BASE_URL}/test", json={})
-        response = http_request("POST", "/test", data={})
+        response = client.http_request("POST", "/test", data={})
     assert response == {}
     assert not mock_req.last_request.text
 
     # Test HTTP request with data equal to 'null'
     with requests_mock.Mocker() as m:
         mock_req = m.post(f"{REGULAR_BASE_URL}/test", json={})
-        response = http_request("POST", "/test", data="null")
+        response = client.http_request("POST", "/test", data="null")
     assert response == {}
     assert mock_req.last_request.text == '"null"'
 
     # Test HTTP request with data equal to 'None'
     with requests_mock.Mocker() as m:
         mock_req = m.post(f"{REGULAR_BASE_URL}/test", json={})
-        response = http_request("POST", "/test", data=None)
+        response = client.http_request("POST", "/test", data=None)
     assert response == {}
     assert not mock_req.last_request.text
 
@@ -777,16 +777,14 @@ def test_http_request_error_handling(response_json, expected_error_message):
       - Ensure a DemistoException with the expected message is raised, and that non-dict 'errors' values
         do not raise an AttributeError (calling '.get()' on a str).
     """
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USE_SSL = ""
-    GitHub.HEADERS = {}
+    client = github_client()
 
     with (
         requests_mock.Mocker() as m,
         pytest.raises(DemistoException) as exception_info,
     ):
         m.get(f"{REGULAR_BASE_URL}/test", json=response_json, status_code=422, reason="Unprocessable Entity")
-        http_request("GET", "/test")
+        client.http_request("GET", "/test")
 
     assert str(exception_info.value) == expected_error_message
 
@@ -800,16 +798,14 @@ def test_http_request_error_handling_non_json_response():
     Then:
       - Ensure a DemistoException with the generic error message is raised.
     """
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USE_SSL = ""
-    GitHub.HEADERS = {}
+    client = github_client()
 
     with (
         requests_mock.Mocker() as m,
         pytest.raises(DemistoException) as exception_info,
     ):
         m.get(f"{REGULAR_BASE_URL}/test", text="<html>Bad Gateway</html>", status_code=502, reason="Bad Gateway")
-        http_request("GET", "/test")
+        client.http_request("GET", "/test")
 
     assert str(exception_info.value) == "Error in API call to GitHub Integration [502] - Bad Gateway"
 
@@ -824,9 +820,7 @@ def test_github_revoke_credentials_success(mocker):
       - Ensure the revocation request succeeds with a 202 status code.
       - Ensure the Authorization header is NOT sent.
     """
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USE_SSL = True
-    GitHub.HEADERS = {"Authorization": "Bearer should_not_be_sent"}
+    client = github_client(token="should_not_be_sent")
 
     mock_args = {"credentials": "ghp_abc123,github_pat_xyz456"}
     mocker.patch.object(demisto, "args", return_value=mock_args)
@@ -834,7 +828,7 @@ def test_github_revoke_credentials_success(mocker):
 
     with requests_mock.Mocker() as m:
         mock_req = m.post(f"{REGULAR_BASE_URL}/credentials/revoke", status_code=202)
-        GitHub.github_revoke_credentials_command()
+        GitHub.github_revoke_credentials_command(client)
 
     mocker_results.assert_called_once()
     assert mocker_results.call_args[0][0].readable_output == "Successfully submitted 2 credential(s) for revocation."
@@ -857,7 +851,7 @@ def test_github_revoke_credentials_invalid_prefix(mocker):
     mocker.patch.object(demisto, "args", return_value=mock_args)
 
     with pytest.raises(DemistoException, match="invalid prefixes"):
-        GitHub.github_revoke_credentials_command()
+        GitHub.github_revoke_credentials_command(github_client())
 
 
 def test_github_revoke_credentials_empty(mocker):
@@ -873,7 +867,7 @@ def test_github_revoke_credentials_empty(mocker):
     mocker.patch.object(demisto, "args", return_value=mock_args)
 
     with pytest.raises(DemistoException, match="'credentials' argument is required"):
-        GitHub.github_revoke_credentials_command()
+        GitHub.github_revoke_credentials_command(github_client())
 
 
 def test_github_revoke_credentials_too_many(mocker):
@@ -890,7 +884,7 @@ def test_github_revoke_credentials_too_many(mocker):
     mocker.patch.object(demisto, "args", return_value=mock_args)
 
     with pytest.raises(DemistoException, match="maximum of 1000 credentials"):
-        GitHub.github_revoke_credentials_command()
+        GitHub.github_revoke_credentials_command(github_client())
 
 
 def test_list_organization_repositories_command(requests_mock, mocker):
@@ -903,18 +897,13 @@ def test_list_organization_repositories_command(requests_mock, mocker):
         Ensure expected CommandResults are returned with GitHub.Repository prefix.
     """
     mocker.patch.object(demisto, "args", return_value={"organization": "my-org"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USER = "test"
-
     test_data = load_test_data("./test_data/list_org_repos_response.json")
     requests_mock.get(
         f"{REGULAR_BASE_URL}/orgs/my-org/repos",
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_organization_repositories_command()
+    github_list_organization_repositories_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.Repository"
@@ -933,19 +922,13 @@ def test_list_actions_caches_command(requests_mock, mocker):
         Ensure expected CommandResults are returned with GitHub.ActionsCache prefix.
     """
     mocker.patch.object(demisto, "args", return_value={"owner": "my-org", "repository": "my-repo"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USER = "test"
-    GitHub.REPOSITORY = "hello-world"
-
     test_data = load_test_data("./test_data/list_actions_caches_response.json")
     requests_mock.get(
         f"{REGULAR_BASE_URL}/repos/my-org/my-repo/actions/caches",
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_actions_caches_command()
+    github_list_actions_caches_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.ActionsCache"
@@ -964,18 +947,12 @@ def test_delete_actions_cache_command(requests_mock, mocker):
         Ensure DELETE request is sent and success message is returned.
     """
     mocker.patch.object(demisto, "args", return_value={"owner": "my-org", "repository": "my-repo", "cache_id": "501"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USER = "test"
-    GitHub.REPOSITORY = "hello-world"
-
     requests_mock.delete(
         f"{REGULAR_BASE_URL}/repos/my-org/my-repo/actions/caches/501",
         status_code=204,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_delete_actions_cache_command()
+    github_delete_actions_cache_command(github_client(user="test", repository="hello-world"))
 
     result = mocker_results.call_args[0][0]
     assert "501" in result
@@ -992,19 +969,13 @@ def test_list_actions_artifacts_command(requests_mock, mocker):
         Ensure expected CommandResults are returned with GitHub.ActionsArtifact prefix.
     """
     mocker.patch.object(demisto, "args", return_value={"owner": "my-org", "repository": "my-repo"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USER = "test"
-    GitHub.REPOSITORY = "hello-world"
-
     test_data = load_test_data("./test_data/list_actions_artifacts_response.json")
     requests_mock.get(
         f"{REGULAR_BASE_URL}/repos/my-org/my-repo/actions/artifacts",
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_actions_artifacts_command()
+    github_list_actions_artifacts_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.ActionsArtifact"
@@ -1023,18 +994,12 @@ def test_delete_actions_artifact_command(requests_mock, mocker):
         Ensure DELETE request is sent and success message is returned.
     """
     mocker.patch.object(demisto, "args", return_value={"owner": "my-org", "repository": "my-repo", "artifact_id": "801"})
-    GitHub.TOKEN, GitHub.USE_SSL = "", ""
-    GitHub.HEADERS = {}
-    GitHub.BASE_URL = REGULAR_BASE_URL
-    GitHub.USER = "test"
-    GitHub.REPOSITORY = "hello-world"
-
     requests_mock.delete(
         f"{REGULAR_BASE_URL}/repos/my-org/my-repo/actions/artifacts/801",
         status_code=204,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_delete_actions_artifact_command()
+    github_delete_actions_artifact_command(github_client(user="test", repository="hello-world"))
 
     result = mocker_results.call_args[0][0]
     assert "801" in result
@@ -1044,24 +1009,120 @@ def test_delete_actions_artifact_command(requests_mock, mocker):
 @pytest.mark.parametrize(
     "use_ucp, params, expected_header",
     [
-        (True, {"user": "owner", "repository": "repo"}, "Bearer ucp-token"),
+        (True, {"user": "owner", "repository": "repo"}, None),
         (False, {"user": "owner", "repository": "repo", "api_token": {"password": "legacy-token"}}, "Bearer legacy-token"),
     ],
 )
 def test_main_auth_source(mocker, use_ucp, params, expected_header):
     """
     Given: the integration runs under the Unified Connector Platform or with a legacy API token
-    When: main builds the request headers
-    Then: the token comes from UCP when UCP auth applies, otherwise from the API Token parameter
+    When: run_github builds the client
+    Then: under UCP no token is fixed on the client (BaseClient injects the brokered one per request),
+          otherwise the API Token parameter is sent as a Bearer token
     """
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(demisto, "command", return_value="test-module")
     mocker.patch.object(GitHub, "should_use_ucp_auth", return_value=use_ucp)
-    mocker.patch.object(GitHub, "get_ucp_api_key", return_value="ucp-token")
-    mocker.patch.object(GitHub, "handle_proxy")
-    mocker.patch.dict(GitHub.COMMANDS, {"test-module": lambda: None})
+    command = mocker.MagicMock()
+    mocker.patch.dict(GitHub.COMMANDS, {"test-module": command})
+
     GitHub.run_github()
-    assert {"Authorization": expected_header} == GitHub.HEADERS
+
+    client = command.call_args[0][0]
+    assert client._headers.get("Authorization") == expected_header
+    assert (client.user, client.repository, client.issue_suffix) == ("owner", "repo", "/repos/owner/repo/issues")
+
+
+def test_ucp_token_is_injected_per_request(mocker, requests_mock):
+    """
+    Given: the integration runs under the Unified Connector Platform and the brokered token changes between requests
+           (a GitHub App installation token that was refreshed)
+    When: two requests are sent with the same client
+    Then: each request carries the token current at the time it is sent
+    """
+    mocker.patch.object(GitHub, "should_use_ucp_auth", return_value=True)
+    mocker.patch("CommonServerPython.should_use_ucp_auth", return_value=True)
+    tokens = iter(["ghs_first", "ghs_refreshed"])
+
+    def inject(self, ctx):
+        ctx.headers["Authorization"] = f"Bearer {next(tokens)}"
+        return "method-id"
+
+    mocker.patch.object(GitHub.GitHubIntegrationClient, "_inject_ucp_credentials", inject)
+    mock_req = requests_mock.get(f"{REGULAR_BASE_URL}/test", json={})
+    client = github_client(token=None)
+
+    client.http_request("GET", "/test")
+    client.http_request("GET", "/test")
+
+    assert [r.headers["Authorization"] for r in mock_req.request_history] == ["Bearer ghs_first", "Bearer ghs_refreshed"]
+
+
+def test_unauthenticated_request_skips_ucp_credentials(mocker, requests_mock):
+    """
+    Given: the integration runs under the Unified Connector Platform
+    When: an unauthenticated request (credential revocation) is followed by a regular one
+    Then: only the regular request gets the brokered credentials, so skipping is scoped to the one request
+    """
+    mocker.patch.object(GitHub, "should_use_ucp_auth", return_value=True)
+    mocker.patch("CommonServerPython.should_use_ucp_auth", return_value=True)
+    inject = mocker.patch.object(GitHub.GitHubIntegrationClient, "_inject_ucp_credentials", return_value="method-id")
+    requests_mock.post(f"{REGULAR_BASE_URL}/credentials/revoke", status_code=202)
+    requests_mock.get(f"{REGULAR_BASE_URL}/test", json={})
+    client = github_client(token=None)
+
+    client.http_request("POST", "/credentials/revoke", data={"credentials": ["ghp_x"]}, authenticated=False)
+    assert inject.call_count == 0
+
+    client.http_request("GET", "/test")
+    assert inject.call_count == 1
+
+
+def test_legacy_github_app_token(mocker):
+    """
+    Given: an instance configured with a GitHub App private key, App ID and installation ID, and no API token
+    When: run_github builds the client
+    Then: the installation token is requested (honoring the certificate setting) and sent as the Bearer token
+    """
+    params = {
+        "url": "https://ghes.example.com/api/v3",
+        "credentials": {"credentials": {"sshkey": "-----BEGIN RSA PRIVATE KEY-----"}},
+        "integration_id": "123",
+        "installation_id": "456",
+        "insecure": True,
+    }
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(GitHub, "should_use_ucp_auth", return_value=False)
+    mocker.patch.object(GitHub, "create_jwt", return_value="app-jwt")
+    get_token = mocker.patch.object(GitHub, "get_installation_access_token", return_value="ghs_installation")
+    command = mocker.MagicMock()
+    mocker.patch.dict(GitHub.COMMANDS, {"test-module": command})
+
+    GitHub.run_github()
+
+    get_token.assert_called_once_with("https://ghes.example.com/api/v3", "456", "app-jwt", False)
+    assert command.call_args[0][0]._headers["Authorization"] == "Bearer ghs_installation"
+
+
+@pytest.mark.parametrize("missing", ["integration_id", "installation_id"])
+def test_legacy_github_app_token_missing_ids(mocker, missing):
+    """
+    Given: a GitHub App private key without the integration ID or the installation ID
+    When: run_github builds the client
+    Then: a clear error is returned instead of calling GitHub with an incomplete URL
+    """
+    params = {"credentials": {"credentials": {"sshkey": "key"}}, "integration_id": "123", "installation_id": "456"}
+    del params[missing]
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(GitHub, "should_use_ucp_auth", return_value=False)
+    get_token = mocker.patch.object(GitHub, "get_installation_access_token")
+    return_error_mock = mocker.patch(RETURN_ERROR_TARGET)
+
+    GitHub.run_github()
+
+    get_token.assert_not_called()
+    assert "requires the GitHub app integration ID and installation ID" in return_error_mock.call_args[0][0]
 
 
 # ---------- GitHubIAM ----------

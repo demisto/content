@@ -27,8 +27,8 @@ GITHUB_ACCEPT_HEADER = "application/vnd.github.v3+json"
 def get_ucp_api_key() -> str:
     """Returns the personal access token brokered by the Unified Connector Platform `api_key` profile.
 
-    For integrations whose requests do not go through BaseClient (which injects the key itself).
-    A personal access token does not expire, so reading it once per run is enough.
+    For GitHub MCP, whose MCP client is not a BaseClient (BaseClient injects the token itself). The remote GitHub
+    MCP server accepts only a personal access token, which does not expire, so reading it once per run is enough.
     """
     credentials = get_ucp_credentials()
     key = credentials.get("api_key", credentials).get("key", "")  # `api_key` auth parameter arrives as `key`
@@ -82,24 +82,8 @@ class GitHubClient(BaseClient):
 # Disable insecure warnings
 urllib3.disable_warnings()
 
-""" GLOBALS/PARAMS """
-BASE_URL: str
-USER: str
-TOKEN: str
-PRIVATE_KEY: str
-INTEGRATION_ID: str
-INSTALLATION_ID: str
-REPOSITORY: str
-USE_SSL: bool
-FETCH_TIME: str
-MAX_FETCH_PAGE_RESULTS: int
-USER_SUFFIX: str
-ISSUE_SUFFIX: str
-PROJECT_SUFFIX: str
-RELEASE_SUFFIX: str
-PULLS_SUFFIX: str
-FILE_SUFFIX: str
-HEADERS: dict
+""" CONSTANTS """
+MAX_FETCH_PAGE_RESULTS = 100
 
 RELEASE_HEADERS = ["ID", "Name", "Download_count", "Body", "Created_at", "Published_at"]
 ISSUE_HEADERS = [
@@ -122,13 +106,14 @@ FILE_HEADERS = ["Name", "Path", "Type", "Size", "SHA", "DownloadUrl"]
 # Headers to be sent in requests
 MEDIA_TYPE_INTEGRATION_PREVIEW = "application/vnd.github.machine-man-preview+json"
 PROJECTS_PREVIEW = "application/vnd.github.inertia-preview+json"
+PROJECTS_PREVIEW_HEADERS = {"Accept": PROJECTS_PREVIEW}
 
 DEFAULT_PAGE_SIZE = 50
 DEFAULT_PAGE_NUMBER = 1
 """ HELPER FUNCTIONS """
 
 
-def github_delete_file_command():
+def github_delete_file_command(client):
     args = demisto.args()
     commit_message = args.get("commit_message")
     path_to_file = args.get("path_to_file")
@@ -136,9 +121,9 @@ def github_delete_file_command():
 
     # 1. Get the file's current SHA
     # Endpoint: GET /repos/{owner}/{repo}/contents/{path}
-    get_url = f"{FILE_SUFFIX}/{path_to_file}"
+    get_url = f"{client.file_suffix}/{path_to_file}"
     try:
-        response = http_request("GET", get_url)
+        response = client.http_request("GET", get_url)
         file_sha = response.get("sha")
     except Exception as e:
         # Handle file not found (404) or other API errors
@@ -150,8 +135,8 @@ def github_delete_file_command():
     # 3. Delete the file by sending a DELETE request with the commit info
     # Endpoint: DELETE /repos/{owner}/{repo}/contents/{path}
     try:
-        delete_url = f"{FILE_SUFFIX}/{path_to_file}"
-        response = http_request("DELETE", delete_url, data=delete_body)
+        delete_url = f"{client.file_suffix}/{path_to_file}"
+        response = client.http_request("DELETE", delete_url, data=delete_body)
 
         # Format the command result for XSOAR
         hr_output = f"Successfully deleted file **{path_to_file}** from branch **{branch}**."
@@ -184,19 +169,22 @@ def create_jwt(private_key: str, integration_id: str):
     return jwt_token
 
 
-def get_installation_access_token(installation_id: str, jwt_token: str):
+def get_installation_access_token(base_url: str, installation_id: str, jwt_token: str, verify: bool):
     """
     Get an access token for the given installation id.
     POSTs https://api.github.com/app/installations/<installation_id>/access_tokens
+    :param base_url: str: the GitHub REST API URL
     :param installation_id: str: the id of the installation (where the bot was installed)
     :param jwt_token: str token needed in the request for retrieving the access token
+    :param verify: bool: whether to verify the server certificate
     """
     response = requests.post(
-        f"{BASE_URL}/app/installations/{installation_id}/access_tokens",
+        f"{base_url}/app/installations/{installation_id}/access_tokens",
         headers={
             "Authorization": f"Bearer {jwt_token}",
             "Accept": MEDIA_TYPE_INTEGRATION_PREVIEW,
         },
+        verify=verify,
     )
     if response.status_code == 201:
         return response.json()["token"]
@@ -228,69 +216,118 @@ def safe_get(obj_to_fetch_from: dict, what_to_fetch: str, default_val: dict | li
     return val
 
 
-def http_request(method, url_suffix, params=None, data=None, headers=None, is_raw_response=False):
-    res = requests.request(
-        method,
-        BASE_URL + url_suffix,
-        verify=USE_SSL,
-        params=params,
-        data=json.dumps(data) if data else None,
-        headers=headers or HEADERS,
-    )
-    if res.status_code >= 400:
-        demisto.debug(f"GitHub API error response [{res.status_code} {res.reason}] for {method} {url_suffix}: {res.text}")
-        try:
-            json_res = res.json()
-            # add message from GitHub if available
-            err_msg = json_res.get("message", "")
-            if err_msg and "documentation_url" in json_res:
-                err_msg += f" see: {json_res['documentation_url']}"
-            errors = json_res.get("errors")
-            if errors is None:
-                err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] {res.reason}. {err_msg}"
-            elif isinstance(errors, list) and errors:
-                first_error = errors[0]
-                if isinstance(first_error, str):
-                    # validation-error-simple: errors is list[str]
-                    err_msg = f"Error: {', '.join(str(e) for e in errors)}. {err_msg}"
-                else:
-                    match first_error:
-                        case {"code": "missing_field", "field": field}:
-                            err_msg = f'Error: the field: "{field}" requires a value. {err_msg}'
-
-                        case {"code": "invalid", "field": "q", "message": message}:
-                            err_msg = f"Error: invalid query - {message}. {err_msg}"
-
-                        case {"code": "invalid", "field": field}:
-                            err_msg = f'Error: the field: "{field}" has an invalid value. {err_msg}'
-
-                        case {"code": "missing", "resource": resource}:
-                            err_msg = f"Error: {resource} does not exist. {err_msg}"
-
-                        case {"code": "already_exists", "field": field}:
-                            err_msg = f"Error: the field {field} must be unique. {err_msg}"
-
-                        case _:
-                            err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] - {res.reason}. {err_msg}"
-            else:
-                # errors is None-like, empty list, or unexpected type
-                err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] - {res.reason}. {err_msg}"
-            raise DemistoException(err_msg)
-
-        except ValueError as exc:
-            demisto.debug(f"Failed to parse GitHub error response as JSON: {exc!r}")
-            raise DemistoException(f"Error in API call to GitHub Integration [{res.status_code}] - {res.reason}")
-
+def raise_github_error(res: requests.Response):
+    """Raises a DemistoException describing a GitHub API error response (status code >= 400)."""
+    demisto.debug(f"GitHub API error response [{res.status_code} {res.reason}] for {res.request.method} {res.url}: {res.text}")
     try:
-        if res.status_code in (204, 202):
-            return res
-        elif is_raw_response:
-            return res.content.decode("utf-8")
-        else:
-            return res.json()
+        json_res = res.json()
+        # add message from GitHub if available
+        err_msg = json_res.get("message", "")
+        if err_msg and "documentation_url" in json_res:
+            err_msg += f" see: {json_res['documentation_url']}"
+        errors = json_res.get("errors")
+        if errors is None:
+            err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] {res.reason}. {err_msg}"
+        elif isinstance(errors, list) and errors:
+            first_error = errors[0]
+            if isinstance(first_error, str):
+                # validation-error-simple: errors is list[str]
+                err_msg = f"Error: {', '.join(str(e) for e in errors)}. {err_msg}"
+            else:
+                match first_error:
+                    case {"code": "missing_field", "field": field}:
+                        err_msg = f'Error: the field: "{field}" requires a value. {err_msg}'
 
-    except Exception as excep:
-        return_error(f"Error in HTTP request - {excep!s}")
+                    case {"code": "invalid", "field": "q", "message": message}:
+                        err_msg = f"Error: invalid query - {message}. {err_msg}"
+
+                    case {"code": "invalid", "field": field}:
+                        err_msg = f'Error: the field: "{field}" has an invalid value. {err_msg}'
+
+                    case {"code": "missing", "resource": resource}:
+                        err_msg = f"Error: {resource} does not exist. {err_msg}"
+
+                    case {"code": "already_exists", "field": field}:
+                        err_msg = f"Error: the field {field} must be unique. {err_msg}"
+
+                    case _:
+                        err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] - {res.reason}. {err_msg}"
+        else:
+            # errors is None-like, empty list, or unexpected type
+            err_msg = f"Error in API call to the GitHub Integration [{res.status_code}] - {res.reason}. {err_msg}"
+        raise DemistoException(err_msg)
+
+    except ValueError as exc:
+        demisto.debug(f"Failed to parse GitHub error response as JSON: {exc!r}")
+        raise DemistoException(f"Error in API call to GitHub Integration [{res.status_code}] - {res.reason}")
+
+
+class GitHubIntegrationClient(GitHubClient):
+    """Client for the GitHub integration: the configured repository's paths and GitHub's error messages.
+
+    No `X-GitHub-Api-Version` header is sent, so GitHub serves its default API version, which the integration's
+    commands and outputs are built on (older GitHub Enterprise Server versions also reject versions they do not know).
+    Under the Unified Connector Platform BaseClient injects the brokered token on every request, so a GitHub App
+    installation token is refreshed as it expires.
+    """
+
+    def __init__(self, base_url: str, token: str | None, verify: bool, proxy: bool, user: str | None, repository: str | None):
+        super().__init__(base_url, token=token, verify=verify, proxy=proxy, api_version=None)
+        self.user = user
+        self.repository = repository
+        self.user_suffix = f"/repos/{user}/{repository}"
+        self.issue_suffix = f"{self.user_suffix}/issues"
+        self.project_suffix = f"{self.user_suffix}/projects"
+        self.release_suffix = f"{self.user_suffix}/releases"
+        self.pulls_suffix = f"{self.user_suffix}/pulls"
+        self.file_suffix = f"{self.user_suffix}/contents"
+
+    def http_request(
+        self,
+        method: str,
+        url_suffix: str = "",
+        params: dict | None = None,
+        data: Any = None,
+        headers: dict | None = None,
+        is_raw_response: bool = False,
+        full_url: str | None = None,
+        authenticated: bool = True,
+    ) -> Any:
+        """Sends a request to the GitHub API.
+
+        `headers` are added to the client's headers (Accept and the token) instead of replacing them.
+        `authenticated=False` sends no token, for endpoints that are unauthenticated by design.
+        Returns the response for 202/204, the decoded body when `is_raw_response`, otherwise the JSON body.
+        """
+        request_headers = self._headers | (headers or {})
+        if not authenticated:
+            request_headers.pop("Authorization", None)
+        skip_ucp_auth = self._skip_ucp_auth
+        self._skip_ucp_auth = skip_ucp_auth or not authenticated
+        try:
+            res = self._http_request(
+                method,
+                url_suffix=url_suffix,
+                full_url=full_url,
+                params=params,
+                json_data=data if data else None,
+                headers=request_headers,
+                resp_type="response",
+                error_handler=raise_github_error,
+            )
+        finally:
+            self._skip_ucp_auth = skip_ucp_auth
+
+        try:
+            if res.status_code in (204, 202):
+                return res
+            elif is_raw_response:
+                return res.content.decode("utf-8")
+            else:
+                return res.json()
+
+        except Exception as excep:
+            return_error(f"Error in HTTP request - {excep!s}")
 
 
 def data_formatting(title, body, labels, assignees, state):
@@ -714,18 +751,18 @@ def format_comment_outputs(comment: dict, issue_number: int | str) -> dict:
 """ COMMANDS """
 
 
-def github_test_module():
-    http_request(method="GET", url_suffix=ISSUE_SUFFIX, params={"state": "all"})
+def github_test_module(client):
+    client.http_request(method="GET", url_suffix=client.issue_suffix, params={"state": "all"})
     demisto.results("ok")
 
 
-def create_pull_request(create_vals: dict = {}) -> dict:
-    suffix = PULLS_SUFFIX
-    response = http_request("POST", url_suffix=suffix, data=create_vals)
+def create_pull_request(client, create_vals: dict = {}) -> dict:
+    suffix = client.pulls_suffix
+    response = client.http_request("POST", url_suffix=suffix, data=create_vals)
     return response
 
 
-def create_pull_request_command():
+def create_pull_request_command(client):
     args = demisto.args()
     create_vals = dict(args.items())
     maintainer_can_modify = args.get("maintainer_can_modify")
@@ -734,7 +771,7 @@ def create_pull_request_command():
     draft = args.get("draft")
     if draft:
         create_vals["draft"] = draft == "true"
-    response = create_pull_request(create_vals)
+    response = create_pull_request(client, create_vals)
 
     ec_object = format_pr_outputs(response)
     ec = {"GitHub.PR(val.Number === obj.Number)": ec_object}
@@ -743,7 +780,7 @@ def create_pull_request_command():
 
 
 def list_branch_pull_requests(
-    branch_name: str, repository: Optional[str] = None, organization: Optional[str] = None
+    client, branch_name: str, repository: Optional[str] = None, organization: Optional[str] = None
 ) -> List[Dict]:
     """
     Performs API request to GitHub service and formats the returned pull requests details to outputs.
@@ -755,16 +792,16 @@ def list_branch_pull_requests(
     Returns:
         (List[Dict]): List of the formatted pull requests outputs.
     """
-    repository = repository if repository else REPOSITORY
-    organization = organization if organization else USER
+    repository = repository if repository else client.repository
+    organization = organization if organization else client.user
     suffix = f"/repos/{organization}/{repository}/pulls?head={organization}:{branch_name}"
-    response = http_request("GET", url_suffix=suffix)
+    response = client.http_request("GET", url_suffix=suffix)
     formatted_outputs = [format_pr_outputs(output) for output in response]
 
     return formatted_outputs
 
 
-def list_branch_pull_requests_command() -> None:
+def list_branch_pull_requests_command(client) -> None:
     """
     List all pull requests corresponding to the given 'branch_name' in 'organization'
     Args:
@@ -778,7 +815,7 @@ def list_branch_pull_requests_command() -> None:
     branch_name = args.get("branch_name", "")
     organization = args.get("organization")
     repository = args.get("repository")
-    formatted_outputs = list_branch_pull_requests(branch_name, repository, organization)
+    formatted_outputs = list_branch_pull_requests(client, branch_name, repository, organization)
 
     return_results(
         CommandResults(
@@ -790,28 +827,28 @@ def list_branch_pull_requests_command() -> None:
     )
 
 
-def is_pr_merged(pull_number: int | str):
-    suffix = PULLS_SUFFIX + f"/{pull_number}/merge"
-    response = http_request("GET", url_suffix=suffix)
+def is_pr_merged(client, pull_number: int | str):
+    suffix = client.pulls_suffix + f"/{pull_number}/merge"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def is_pr_merged_command():
+def is_pr_merged_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
 
     # raises 404 not found error if the pr was not merged
-    is_pr_merged(pull_number)
+    is_pr_merged(client, pull_number)
     demisto.results(f"Pull Request #{pull_number} was Merged")
 
 
-def update_pull_request(pull_number: int | str, update_vals: dict = {}) -> dict:
-    suffix = PULLS_SUFFIX + f"/{pull_number}"
-    response = http_request("PATCH", url_suffix=suffix, data=update_vals)
+def update_pull_request(client, pull_number: int | str, update_vals: dict = {}) -> dict:
+    suffix = client.pulls_suffix + f"/{pull_number}"
+    response = client.http_request("PATCH", url_suffix=suffix, data=update_vals)
     return response
 
 
-def update_pull_request_command():
+def update_pull_request_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
     update_vals = {key: val for key, val in args.items() if key != "pull_number"}
@@ -823,7 +860,7 @@ def update_pull_request_command():
     maintainer_can_modify = update_vals.get("maintainer_can_modify")
     if maintainer_can_modify:
         update_vals["maintainer_can_modify"] = maintainer_can_modify == "true"
-    response = update_pull_request(pull_number, update_vals)
+    response = update_pull_request(client, pull_number, update_vals)
 
     ec_object = format_pr_outputs(response)
     ec = {"GitHub.PR(val.Number === obj.Number)": ec_object}
@@ -831,16 +868,16 @@ def update_pull_request_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def list_teams(organization: str) -> list:
+def list_teams(client, organization: str) -> list:
     suffix = f"/orgs/{organization}/teams"
-    response = http_request("GET", url_suffix=suffix)
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def list_teams_command():
+def list_teams_command(client):
     args = demisto.args()
     organization = args.get("organization")
-    response = list_teams(organization)
+    response = list_teams(client, organization)
 
     ec_object = [format_team_outputs(team) for team in response]
     ec = {"GitHub.Team(val.ID === obj.ID)": ec_object}
@@ -848,21 +885,21 @@ def list_teams_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def get_pull_request(pull_number: int | str, repository: str = None, organization: str = None):
+def get_pull_request(client, pull_number: int | str, repository: str = None, organization: str = None):
     if repository and organization and pull_number:
         suffix = f"/repos/{organization}/{repository}/pulls/{pull_number}"
     else:
-        suffix = PULLS_SUFFIX + f"/{pull_number}"
-    response = http_request("GET", url_suffix=suffix)
+        suffix = client.pulls_suffix + f"/{pull_number}"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def get_pull_request_command():
+def get_pull_request_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
     organization = args.get("organization")
     repository = args.get("repository")
-    response = get_pull_request(pull_number, repository, organization)
+    response = get_pull_request(client, pull_number, repository, organization)
 
     ec_object = format_pr_outputs(response)
     ec = {"GitHub.PR(val.Number === obj.Number)": ec_object}
@@ -870,33 +907,33 @@ def get_pull_request_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def add_label(issue_number: int | str, labels: list):
-    suffix = ISSUE_SUFFIX + f"/{issue_number}/labels"
-    response = http_request("POST", url_suffix=suffix, data={"labels": labels})
+def add_label(client, issue_number: int | str, labels: list):
+    suffix = client.issue_suffix + f"/{issue_number}/labels"
+    response = client.http_request("POST", url_suffix=suffix, data={"labels": labels})
     return response
 
 
-def add_label_command():
+def add_label_command(client):
     args = demisto.args()
     issue_number = args.get("issue_number")
     labels = argToList(args.get("labels"))
-    add_label(issue_number, labels)
+    add_label(client, issue_number, labels)
     labels_for_msg = [f'"{label}"' for label in labels]
     msg = f"{' and '.join(labels_for_msg)} Successfully Added to Issue #{issue_number}"
     msg = "Labels " + msg if "and" in msg else "Label " + msg
     demisto.results(msg)
 
 
-def get_commit(commit_sha: str) -> dict:
-    suffix = USER_SUFFIX + f"/git/commits/{commit_sha}"
-    response = http_request("GET", url_suffix=suffix)
+def get_commit(client, commit_sha: str) -> dict:
+    suffix = client.user_suffix + f"/git/commits/{commit_sha}"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def get_commit_command():
+def get_commit_command(client):
     args = demisto.args()
     commit_sha = args.get("commit_sha")
-    response = get_commit(commit_sha)
+    response = get_commit(client, commit_sha)
 
     ec_object = format_commit_outputs(response)
     ec = {"GitHub.Commit(val.SHA === obj.SHA)": ec_object}
@@ -904,16 +941,16 @@ def get_commit_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def list_pr_reviews(pull_number: int | str) -> list:
-    suffix = PULLS_SUFFIX + f"/{pull_number}/reviews"
-    response = http_request("GET", url_suffix=suffix)
+def list_pr_reviews(client, pull_number: int | str) -> list:
+    suffix = client.pulls_suffix + f"/{pull_number}/reviews"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def list_pr_reviews_command():
+def list_pr_reviews_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
-    response = list_pr_reviews(pull_number)
+    response = list_pr_reviews(client, pull_number)
 
     formatted_pr_reviews = [
         {
@@ -932,21 +969,21 @@ def list_pr_reviews_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def list_pr_files(pull_number: int | str, organization: str = None, repository: str = None) -> list:
+def list_pr_files(client, pull_number: int | str, organization: str = None, repository: str = None) -> list:
     if pull_number and organization and repository:
         suffix = f"/repos/{organization}/{repository}/pulls/{pull_number}/files"
     else:
-        suffix = PULLS_SUFFIX + f"/{pull_number}/files"
-    response = http_request("GET", url_suffix=suffix)
+        suffix = client.pulls_suffix + f"/{pull_number}/files"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def list_pr_files_command():
+def list_pr_files_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
     organization = args.get("organization")
     repository = args.get("repository")
-    response = list_pr_files(pull_number, organization, repository)
+    response = list_pr_files(client, pull_number, organization, repository)
 
     formatted_pr_files = [
         {
@@ -965,16 +1002,16 @@ def list_pr_files_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def list_pr_review_comments(pull_number: int | str) -> list:
-    suffix = PULLS_SUFFIX + f"/{pull_number}/comments"
-    response = http_request("GET", url_suffix=suffix)
+def list_pr_review_comments(client, pull_number: int | str) -> list:
+    suffix = client.pulls_suffix + f"/{pull_number}/comments"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def list_pr_review_comments_command():
+def list_pr_review_comments_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
-    response = list_pr_review_comments(pull_number)
+    response = list_pr_review_comments(client, pull_number)
 
     formatted_pr_review_comments = [format_pr_review_comment_outputs(review_comment) for review_comment in response]
     ec_object = {"Number": pull_number, "ReviewComment": formatted_pr_review_comments}
@@ -985,20 +1022,20 @@ def list_pr_review_comments_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def list_issue_comments(issue_number: int | str, since_date: Optional[str]) -> list:
-    suffix = ISSUE_SUFFIX + f"/{issue_number}/comments"
+def list_issue_comments(client, issue_number: int | str, since_date: Optional[str]) -> list:
+    suffix = client.issue_suffix + f"/{issue_number}/comments"
     params = {}
     if since_date:
         params = {"since": since_date}
-    response = http_request("GET", url_suffix=suffix, params=params)
+    response = client.http_request("GET", url_suffix=suffix, params=params)
     return response
 
 
-def list_issue_comments_command():
+def list_issue_comments_command(client):
     args = demisto.args()
     issue_number = args.get("issue_number")
     since_date = args.get("since")
-    response = list_issue_comments(issue_number, since_date)
+    response = list_issue_comments(client, issue_number, since_date)
 
     ec_object = [format_comment_outputs(comment, issue_number) for comment in response]
     ec = {"GitHub.Comment(val.IssueNumber === obj.IssueNumber && val.ID === obj.ID)": ec_object}
@@ -1006,17 +1043,17 @@ def list_issue_comments_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def create_comment(issue_number: int | str, msg: str) -> dict:
-    suffix = ISSUE_SUFFIX + f"/{issue_number}/comments"
-    response = http_request("POST", url_suffix=suffix, data={"body": msg})
+def create_comment(client, issue_number: int | str, msg: str) -> dict:
+    suffix = client.issue_suffix + f"/{issue_number}/comments"
+    response = client.http_request("POST", url_suffix=suffix, data={"body": msg})
     return response
 
 
-def create_comment_command():
+def create_comment_command(client):
     args = demisto.args()
     issue_number = args.get("issue_number")
     body = args.get("body")
-    response = create_comment(issue_number, body)
+    response = create_comment(client, issue_number, body)
 
     ec_object = format_comment_outputs(response, issue_number)
     ec = {"GitHub.Comment(val.IssueNumber === obj.IssueNumber && val.ID === obj.ID)": ec_object}
@@ -1024,7 +1061,7 @@ def create_comment_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def request_review(pull_number: int | str, reviewers: list) -> dict:
+def request_review(client, pull_number: int | str, reviewers: list) -> dict:
     """Make an API call to GitHub to request reviews from a list of users for a given PR
 
     Args:
@@ -1038,16 +1075,16 @@ def request_review(pull_number: int | str, reviewers: list) -> dict:
         Exception: An exception will be raised if one or more of the requested reviewers is not
             a collaborator of the repo and therefore the API call returns a 'Status: 422 Unprocessable Entity'
     """
-    suffix = PULLS_SUFFIX + f"/{pull_number}/requested_reviewers"
-    response = http_request("POST", url_suffix=suffix, data={"reviewers": reviewers})
+    suffix = client.pulls_suffix + f"/{pull_number}/requested_reviewers"
+    response = client.http_request("POST", url_suffix=suffix, data={"reviewers": reviewers})
     return response
 
 
-def request_review_command():
+def request_review_command(client):
     args = demisto.args()
     pull_number = args.get("pull_number")
     reviewers = argToList(args.get("reviewers"))
-    response = request_review(pull_number, reviewers)
+    response = request_review(client, pull_number, reviewers)
 
     requested_reviewers = response.get("requested_reviewers", [])
     formatted_requested_reviewers = [format_user_outputs(reviewer) for reviewer in requested_reviewers]
@@ -1059,13 +1096,13 @@ def request_review_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def get_team_membership(team_id: int | str, user_name: str) -> dict:
+def get_team_membership(client, team_id: int | str, user_name: str) -> dict:
     suffix = f"/teams/{team_id}/memberships/{user_name}"
-    response = http_request("GET", url_suffix=suffix)
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def get_team_members(organization: str, team_slug: str, maximum_users: int = 30) -> list:
+def get_team_members(client, organization: str, team_slug: str, maximum_users: int = 30) -> list:
     page = 1
     results: list = []
     while len(results) < maximum_users:
@@ -1073,7 +1110,7 @@ def get_team_members(organization: str, team_slug: str, maximum_users: int = 30)
         results_per_page = min(results_per_page, 100)
         params = {"page": page, "per_page": results_per_page}
         suffix = f"/orgs/{organization}/teams/{team_slug}/members"
-        response = http_request("GET", url_suffix=suffix, params=params)
+        response = client.http_request("GET", url_suffix=suffix, params=params)
         if not response:
             break
         results.extend(response)
@@ -1082,7 +1119,7 @@ def get_team_members(organization: str, team_slug: str, maximum_users: int = 30)
     return results
 
 
-def get_team_membership_command():
+def get_team_membership_command(client):
     args = demisto.args()
     team_id = args.get("team_id")
     try:
@@ -1090,7 +1127,7 @@ def get_team_membership_command():
     except ValueError as e:
         return_error('"team_id" command argument must be an integer value.', e)
     user_name = args.get("user_name")
-    response = get_team_membership(team_id, user_name)
+    response = get_team_membership(client, team_id, user_name)
 
     ec_object = {"ID": team_id, "Member": {"Login": user_name, "Role": response.get("role"), "State": response.get("state")}}
     ec = {"GitHub.Team": ec_object}
@@ -1098,16 +1135,16 @@ def get_team_membership_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def get_branch(branch: str) -> dict:
-    suffix = USER_SUFFIX + f"/branches/{branch}"
-    response = http_request("GET", url_suffix=suffix)
+def get_branch(client, branch: str) -> dict:
+    suffix = client.user_suffix + f"/branches/{branch}"
+    response = client.http_request("GET", url_suffix=suffix)
     return response
 
 
-def get_branch_command():
+def get_branch_command(client):
     args = demisto.args()
     branch_name = args.get("branch_name")
-    response = get_branch(branch_name)
+    response = get_branch(client, branch_name)
 
     commit = response.get("commit", {}) or {}
     author = commit.get("author", {}) or {}
@@ -1126,53 +1163,53 @@ def get_branch_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def create_branch(name: str, sha: str) -> dict:
-    suffix = USER_SUFFIX + "/git/refs"
+def create_branch(client, name: str, sha: str) -> dict:
+    suffix = client.user_suffix + "/git/refs"
     data = {"ref": f"refs/heads/{name}", "sha": sha}
-    response = http_request("POST", url_suffix=suffix, data=data)
+    response = client.http_request("POST", url_suffix=suffix, data=data)
     return response
 
 
-def create_branch_command():
+def create_branch_command(client):
     args = demisto.args()
     branch_name = args.get("branch_name")
     commit_sha = args.get("commit_sha")
-    create_branch(branch_name, commit_sha)
+    create_branch(client, branch_name, commit_sha)
     msg = f'Branch "{branch_name}" Created Successfully'
     demisto.results(msg)
 
 
-def delete_branch(name: str):
-    suffix = USER_SUFFIX + f"/git/refs/heads/{name}"
-    http_request("DELETE", url_suffix=suffix)
+def delete_branch(client, name: str):
+    suffix = client.user_suffix + f"/git/refs/heads/{name}"
+    client.http_request("DELETE", url_suffix=suffix)
 
 
-def delete_branch_command():
+def delete_branch_command(client):
     args = demisto.args()
     branch_name = args.get("branch_name")
-    delete_branch(branch_name)
+    delete_branch(client, branch_name)
     msg = f'Branch "{branch_name}" Deleted Successfully'
     demisto.results(msg)
 
 
-def get_stale_prs(stale_time: str, label: str) -> list:
+def get_stale_prs(client, stale_time: str, label: str) -> list:
     time_range_start, _ = parse_date_range(stale_time)
     # regex for removing the digits from the end of the isoformat timestamp that don't conform to API expectations
     timestamp_regex = re.compile(r"\.\d{6}$")
     timestamp, _ = timestamp_regex.subn("", time_range_start.isoformat())
-    query = f"repo:{USER}/{REPOSITORY} is:open updated:<{timestamp} is:pr"
+    query = f"repo:{client.user}/{client.repository} is:open updated:<{timestamp} is:pr"
     if label:
         query += f" label:{label}"
-    matching_issues = search_issue(query, 100).get("items", [])
-    relevant_prs = [get_pull_request(issue.get("number")) for issue in matching_issues]
+    matching_issues = search_issue(client, query, 100).get("items", [])
+    relevant_prs = [get_pull_request(client, issue.get("number")) for issue in matching_issues]
     return relevant_prs
 
 
-def get_stale_prs_command():
+def get_stale_prs_command(client):
     args = demisto.args()
     stale_time = args.get("stale_time", "3 days")
     label = args.get("label")
-    results = get_stale_prs(stale_time, label)
+    results = get_stale_prs(client, stale_time, label)
     if results:
         formatted_results = []
         for pr in results:
@@ -1190,83 +1227,82 @@ def get_stale_prs_command():
         demisto.results("No stale external PRs found")
 
 
-def create_issue(title, body, labels, assignees):
+def create_issue(client, title, body, labels, assignees):
     data = data_formatting(title=title, body=body, labels=labels, assignees=assignees, state=None)
 
-    response = http_request(method="POST", url_suffix=ISSUE_SUFFIX, data=data)
+    response = client.http_request(method="POST", url_suffix=client.issue_suffix, data=data)
     return response
 
 
-def create_command():
+def create_command(client):
     args = demisto.args()
-    response = create_issue(args.get("title"), args.get("body"), args.get("labels"), args.get("assignees"))
+    response = create_issue(client, args.get("title"), args.get("body"), args.get("labels"), args.get("assignees"))
     issue = issue_format(response)
     context_create_issue(response, issue)
 
 
-def close_issue(id):
-    response = http_request(method="PATCH", url_suffix=ISSUE_SUFFIX + f"/{id!s}", data={"state": "closed"})
+def close_issue(client, id):
+    response = client.http_request(method="PATCH", url_suffix=client.issue_suffix + f"/{id!s}", data={"state": "closed"})
     return response
 
 
-def close_command():
+def close_command(client):
     id = demisto.args().get("ID")
-    response = close_issue(id)
+    response = close_issue(client, id)
     issue = issue_format(response)
     context_create_issue(response, issue)
 
 
-def update_issue(id, title, body, state, labels, assign):
+def update_issue(client, id, title, body, state, labels, assign):
     data = data_formatting(title=title, body=body, labels=labels, assignees=assign, state=state)
 
-    response = http_request(method="PATCH", url_suffix=ISSUE_SUFFIX + f"/{id!s}", data=data)
+    response = client.http_request(method="PATCH", url_suffix=client.issue_suffix + f"/{id!s}", data=data)
     return response
 
 
-def update_command():
+def update_command(client):
     args = demisto.args()
     response = update_issue(
-        args.get("ID"), args.get("title"), args.get("body"), args.get("state"), args.get("labels"), args.get("assignees")
+        client, args.get("ID"), args.get("title"), args.get("body"), args.get("state"), args.get("labels"), args.get("assignees")
     )
     issue = issue_format(response)
     context_create_issue(response, issue)
 
 
-def list_all_issue(state, page=1):
+def list_all_issue(client, state, page=1):
     params = {
         "state": state,
         "page": page,
         "per_page": MAX_FETCH_PAGE_RESULTS,
     }
-    response = http_request(method="GET", url_suffix=ISSUE_SUFFIX, params=params)
+    response = client.http_request(method="GET", url_suffix=client.issue_suffix, params=params)
     if len(response) == MAX_FETCH_PAGE_RESULTS:
-        return response + list_all_issue(state=state, page=page + 1)
+        return response + list_all_issue(client, state=state, page=page + 1)
     else:
         return response
 
 
-def get_cards(url, header, page=1):
-    resp = requests.get(url=url, headers=header, verify=USE_SSL, params={"page": page, "per_page": MAX_FETCH_PAGE_RESULTS})
-    cards = resp.json()
+def get_cards(client, url, page=1):
+    cards = client.http_request(
+        "GET", full_url=url, headers=PROJECTS_PREVIEW_HEADERS, params={"page": page, "per_page": MAX_FETCH_PAGE_RESULTS}
+    )
     column_issues = []
     for card in cards:
         if "content_url" in card:
             column_issues.append({"CardID": card["id"], "ContentNumber": int(card["content_url"].rsplit("/", 1)[1])})
     if len(cards) == MAX_FETCH_PAGE_RESULTS:
-        return column_issues + get_cards(url=url, header=header, page=page + 1)
+        return column_issues + get_cards(client, url=url, page=page + 1)
     else:
         return column_issues
 
 
-def get_project_details(project, header):
-    resp_column = requests.get(url=project["columns_url"], headers=header, verify=USE_SSL)
-
-    json_column = resp_column.json()
+def get_project_details(client, project):
+    json_column = client.http_request("GET", full_url=project["columns_url"], headers=PROJECTS_PREVIEW_HEADERS)
     columns_data = {}
     all_project_issues = []
 
     for column in json_column:
-        cards = get_cards(url=column["cards_url"], header=header)
+        cards = get_cards(client, url=column["cards_url"])
         columns_data[column["name"]] = {"Name": column["name"], "ColumnID": column["id"], "Cards": cards}
         for card in cards:
             all_project_issues.append(card["ContentNumber"])
@@ -1280,7 +1316,7 @@ def get_project_details(project, header):
     }
 
 
-def list_all_projects_command():
+def list_all_projects_command(client):
     project_f = demisto.args().get("project_filter", [])
     limit = demisto.args().get("limit", MAX_FETCH_PAGE_RESULTS)
 
@@ -1290,18 +1326,15 @@ def list_all_projects_command():
     if project_f:
         project_f = project_f.split(",")
 
-    header = HEADERS
-    header.update({"Accept": PROJECTS_PREVIEW})
     params = {"per_page": limit}
-    resp_projects = requests.get(url=BASE_URL + PROJECT_SUFFIX, headers=header, verify=USE_SSL, params=params)
-    projects = resp_projects.json()
+    projects = client.http_request("GET", client.project_suffix, headers=PROJECTS_PREVIEW_HEADERS, params=params)
     projects_obj = []
     for proj in projects:
         if project_f:
             if str(proj["number"]) in project_f:
-                projects_obj.append(get_project_details(project=proj, header=header))
+                projects_obj.append(get_project_details(client, project=proj))
         else:
-            projects_obj.append(get_project_details(project=proj, header=header))
+            projects_obj.append(get_project_details(client, project=proj))
 
     human_readable_projects = [
         {"Name": proj["Name"], "ID": proj["ID"], "Number": proj["Number"], "Columns": list(proj["Columns"])}
@@ -1319,7 +1352,7 @@ def list_all_projects_command():
     return_results(command_results)
 
 
-def add_issue_to_project_board_command():
+def add_issue_to_project_board_command(client):
     content_type = "Issue"
 
     args = demisto.args()
@@ -1328,36 +1361,29 @@ def add_issue_to_project_board_command():
     if "content_type" in demisto.args():
         content_type = args.get("content_type")
 
-    header = HEADERS
-    header.update({"Accept": PROJECTS_PREVIEW})
-
-    post_url = f"{BASE_URL}/projects/columns/{column_id}/cards"
     post_data = {
         "content_id": content_id,
         "content_type": content_type,
     }
-    response = requests.post(url=post_url, headers=header, verify=USE_SSL, data=json.dumps(post_data))
-
-    if response.status_code >= 400:
-        message = response.json().get("message", f"Failed to add the issue with ID {content_id} to column with ID {column_id}")
-        return_error(f"Post result {response}\nMessage: {message}")
+    try:
+        client.http_request("POST", f"/projects/columns/{column_id}/cards", headers=PROJECTS_PREVIEW_HEADERS, data=post_data)
+    except DemistoException as e:
+        raise DemistoException(f"Failed to add the issue with ID {content_id} to column with ID {column_id}: {e}") from e
 
     return_results(f"The issue was successfully added to column ID {column_id}.")
 
 
-def list_all_command():
+def list_all_command(client):
     state = demisto.args().get("state")
     limit = int(demisto.args().get("limit"))
     if limit > 200:
         limit = 200
 
-    response = list_all_issue(state)
+    response = list_all_issue(client, state)
     create_issue_table(response, response, limit)
 
 
-def search_code(query, page=None, page_size=None):
-    headers = copy.deepcopy(HEADERS)
-    headers["Accept"] = "application/vnd.github.v3+json"
+def search_code(client, query, page=None, page_size=None):
     params = {"q": query}
 
     if page is not None:
@@ -1365,11 +1391,11 @@ def search_code(query, page=None, page_size=None):
     if page_size is not None:
         params["per_page"] = page_size
 
-    response = http_request(method="GET", url_suffix="/search/code", params=params, headers=headers)
+    response = client.http_request(method="GET", url_suffix="/search/code", params=params)
     return response
 
 
-def search_code_command():
+def search_code_command(client):
     q = demisto.args().get("query")
     page_number = demisto.args().get("page_number")
     page_size = demisto.args().get("page_size")
@@ -1385,7 +1411,7 @@ def search_code_command():
         page_size = int(page_size or 100)
         while tmp_limit > 0:
             page_number = int(tmp_limit / page_size)
-            res = search_code(query=q, page=page_number, page_size=min(page_size, tmp_limit))
+            res = search_code(client, query=q, page=page_number, page_size=min(page_size, tmp_limit))
 
             if not response:
                 response = res
@@ -1398,7 +1424,7 @@ def search_code_command():
         page_number = int(page_number or 0)
         page_size = int(page_size or 50)
 
-        response = search_code(query=q, page=page_number, page_size=page_size)
+        response = search_code(client, query=q, page=page_number, page_size=page_size)
 
     total_count = response.get("total_count") if response else 0
     items = response.get("items", []) if response else []
@@ -1449,32 +1475,32 @@ def search_code_command():
     return_results(results)
 
 
-def search_issue(query, limit, page=1):
+def search_issue(client, query, limit, page=1):
     params = {
         "q": query,
         "page": page,
         "per_page": MAX_FETCH_PAGE_RESULTS,
     }
-    response = http_request(method="GET", url_suffix="/search/issues", params=params)
+    response = client.http_request(method="GET", url_suffix="/search/issues", params=params)
     if len(response["items"]) == MAX_FETCH_PAGE_RESULTS:
-        next_res = search_issue(query=query, limit=limit, page=page + 1)
+        next_res = search_issue(client, query=query, limit=limit, page=page + 1)
         response["items"] = response["items"] + next_res["items"]
         return response
     else:
         return response
 
 
-def search_command():
+def search_command(client):
     q = demisto.args().get("query")
     limit = int(demisto.args().get("limit"))
     if limit > 1000:
         limit = 1000  # per GitHub limitation.
-    response = search_issue(q, limit)
+    response = search_issue(client, q, limit)
     create_issue_table(response["items"], response, limit)
 
 
-def get_download_count():
-    response = http_request(method="GET", url_suffix=RELEASE_SUFFIX)
+def get_download_count(client):
+    response = client.http_request(method="GET", url_suffix=client.release_suffix)
 
     count_per_release = []
     for release in response:
@@ -1496,7 +1522,7 @@ def get_download_count():
     return_outputs(tableToMarkdown("Releases:", count_per_release, headers=RELEASE_HEADERS, removeNull=True), ec, response)
 
 
-def list_owner_repositories(owner_name, repo_type):
+def list_owner_repositories(client, owner_name, repo_type):
     """List organization repositories.
 
     Args:
@@ -1508,12 +1534,12 @@ def list_owner_repositories(owner_name, repo_type):
     """
     url_suffix = f"/orgs/{owner_name}/repos"
     params = {"type": repo_type}
-    repos_info = http_request(method="GET", url_suffix=url_suffix, params=params)
+    repos_info = client.http_request(method="GET", url_suffix=url_suffix, params=params)
 
     return [r.get("name") for r in repos_info]
 
 
-def list_repository_workflows(owner_name, repository_name):
+def list_repository_workflows(client, owner_name, repository_name):
     """Lists the workflows in a repository.
 
     Args:
@@ -1524,12 +1550,12 @@ def list_repository_workflows(owner_name, repository_name):
         list: list of dictionaries of workflow data.
     """
     url_suffix = f"/repos/{owner_name}/{repository_name}/actions/workflows"
-    repository_workflows = http_request(method="GET", url_suffix=url_suffix)
+    repository_workflows = client.http_request(method="GET", url_suffix=url_suffix)
 
     return [w for w in repository_workflows.get("workflows") if w.get("state") == "active"]
 
 
-def get_workflow_usage(owner_name, repository_name, workflow_id):
+def get_workflow_usage(client, owner_name, repository_name, workflow_id):
     """Gets the number of billable minutes used by a specific workflow during the current billing cycle.
 
     Args:
@@ -1541,17 +1567,17 @@ def get_workflow_usage(owner_name, repository_name, workflow_id):
         dict: milliseconds usage on ubuntu, macos and windows os.
     """
     url_suffix = f"/repos/{owner_name}/{repository_name}/actions/workflows/{workflow_id}/timing"
-    workflow_usage = http_request(method="GET", url_suffix=url_suffix).get("billable", {})
+    workflow_usage = client.http_request(method="GET", url_suffix=url_suffix).get("billable", {})
 
     return workflow_usage
 
 
-def list_team_members_command():
+def list_team_members_command(client):
     args = demisto.args()
     org = args.get("organization")
     team_slug = args.get("team_slug")
     maximum_users = int(args.get("maximum_users"))
-    response = get_team_members(org, team_slug, maximum_users)
+    response = get_team_members(client, org, team_slug, maximum_users)
     members = []
     for member in response:
         context_data = {
@@ -1576,21 +1602,23 @@ def list_team_members_command():
     )
 
 
-def get_github_actions_usage():
+def get_github_actions_usage(client):
     """List github actions workflows usage of private repositories."""
     command_args = demisto.args()
     owner_name = command_args.get("owner", "")
     usage_result = []
 
-    private_repositories = list_owner_repositories(owner_name=owner_name, repo_type="private")
+    private_repositories = list_owner_repositories(client, owner_name=owner_name, repo_type="private")
 
     for repository_name in private_repositories:
-        repository_workflows = list_repository_workflows(owner_name=owner_name, repository_name=repository_name)
+        repository_workflows = list_repository_workflows(client, owner_name=owner_name, repository_name=repository_name)
 
         for workflow in repository_workflows:
             workflow_id = workflow.get("id", "")
             workflow_name = workflow.get("name", "")
-            workflow_usage = get_workflow_usage(owner_name=owner_name, repository_name=repository_name, workflow_id=workflow_id)
+            workflow_usage = get_workflow_usage(
+                client, owner_name=owner_name, repository_name=repository_name, workflow_id=workflow_id
+            )
 
             if workflow_usage:
                 usage_result.append(
@@ -1608,27 +1636,24 @@ def get_github_actions_usage():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=usage_result)
 
 
-def get_file_content_from_repo():
+def get_file_content_from_repo(client):
     """Gets the content of a file from GitHub."""
     args = demisto.args()
 
     file_path = args.get("file_path")
     branch_name = args.get("branch_name")
     media_type = args.get("media_type", "raw")
-    organization = args.get("organization") or USER
-    repository = args.get("repository") or REPOSITORY
+    organization = args.get("organization") or client.user
+    repository = args.get("repository") or client.repository
     create_file_from_content = argToBoolean(args.get("create_file_from_content", False))
 
     url_suffix = f"/repos/{organization}/{repository}/contents/{file_path}"
     if branch_name:
         url_suffix += f"?ref={branch_name}"
 
-    headers = {
-        "Authorization": "Bearer " + TOKEN,
-        "Accept": f"application/vnd.github.VERSION.{media_type}",
-    }
+    headers = {"Accept": f"application/vnd.github.VERSION.{media_type}"}
 
-    file_data = http_request(method="GET", url_suffix=url_suffix, headers=headers, is_raw_response=True)
+    file_data = client.http_request(method="GET", url_suffix=url_suffix, headers=headers, is_raw_response=True)
 
     if create_file_from_content:
         file_name = file_path.split("/")[-1]
@@ -1654,7 +1679,7 @@ def get_file_content_from_repo():
     return_results(results)
 
 
-def list_files_command():
+def list_files_command(client):
     args = demisto.args()
     path = args.get("path", "")
     organization = args.get("organization")
@@ -1664,13 +1689,13 @@ def list_files_command():
     if organization and repository:
         suffix = f"/repos/{organization}/{repository}/contents/{path}"
     else:
-        suffix = f"{USER_SUFFIX}/contents/{path}"
+        suffix = f"{client.user_suffix}/contents/{path}"
 
     params = {}
     if branch:
         params["ref"] = branch
 
-    res = http_request(method="GET", url_suffix=suffix, params=params)
+    res = client.http_request(method="GET", url_suffix=suffix, params=params)
 
     # We may get either a list of dicts or a single dict as a result from the API call above
     # Modify object type to allow iteration below to work.
@@ -1705,7 +1730,7 @@ def remove_slashes(content) -> str:
     return re.sub(r"\$\\({[^}]+})", r"$\1", content)
 
 
-def commit_file_command():
+def commit_file_command(client):
     args = demisto.args()
     commit_message = args.get("commit_message")
     path_to_file = args.get("path_to_file")
@@ -1734,7 +1759,7 @@ def commit_file_command():
     }
     if file_sha:
         data["sha"] = file_sha
-    res = http_request(method="PUT", url_suffix=f"{FILE_SUFFIX}/{path_to_file}", data=data)
+    res = client.http_request(method="PUT", url_suffix=f"{client.file_suffix}/{path_to_file}", data=data)
 
     return_results(
         CommandResults(
@@ -1745,7 +1770,7 @@ def commit_file_command():
     )
 
 
-def list_check_runs(owner_name, repository_name, run_id, commit_id):
+def list_check_runs(client, owner_name, repository_name, run_id, commit_id):
     url_suffix = None
 
     if run_id:
@@ -1755,12 +1780,12 @@ def list_check_runs(owner_name, repository_name, run_id, commit_id):
     else:
         raise DemistoException("You have to specify either the check run id of the head commit reference")
 
-    check_runs = http_request(method="GET", url_suffix=url_suffix)
+    check_runs = client.http_request(method="GET", url_suffix=url_suffix)
 
     return list(check_runs.get("check_runs"))
 
 
-def get_github_get_check_run():
+def get_github_get_check_run(client):
     """List github check runs."""
     command_args = demisto.args()
     owner_name = command_args.get("owner", "")
@@ -1770,7 +1795,9 @@ def get_github_get_check_run():
 
     check_run_result = []
 
-    check_runs = list_check_runs(owner_name=owner_name, repository_name=repository_name, run_id=run_id, commit_id=commit_id)
+    check_runs = list_check_runs(
+        client, owner_name=owner_name, repository_name=repository_name, run_id=run_id, commit_id=commit_id
+    )
 
     for check_run in check_runs:
         check_run_id = check_run.get("id", "")
@@ -1807,7 +1834,7 @@ def get_github_get_check_run():
     return_results(command_results)
 
 
-def create_release_command():
+def create_release_command(client):
     args = demisto.args()
     tag_name = args.get("tag_name")
     data = {
@@ -1817,7 +1844,7 @@ def create_release_command():
         "draft": argToBoolean(args.get("draft")),
         "target_commitish": args.get("ref"),
     }
-    response = http_request("POST", url_suffix=RELEASE_SUFFIX, data=data)
+    response = client.http_request("POST", url_suffix=client.release_suffix, data=data)
     release_url = response.get("html_url")
 
     return_results(
@@ -1825,16 +1852,16 @@ def create_release_command():
             outputs_prefix="GitHub.Release",
             outputs=response,
             outputs_key_field="id",
-            readable_output=f"Release {tag_name} created successfully for repo {REPOSITORY}: {release_url}",
+            readable_output=f"Release {tag_name} created successfully for repo {client.repository}: {release_url}",
             raw_response=response,
         )
     )
 
 
-def get_issue_events_command():
+def get_issue_events_command(client):
     args = demisto.args()
     issue_number = args.get("issue_number")
-    res = http_request(method="GET", url_suffix=f"{ISSUE_SUFFIX}/{issue_number}/events")
+    res = client.http_request(method="GET", url_suffix=f"{client.issue_suffix}/{issue_number}/events")
     return_results(
         CommandResults(
             outputs_prefix="GitHub.IssueEvent",
@@ -1845,13 +1872,13 @@ def get_issue_events_command():
     )
 
 
-def fetch_incidents_command_rec(start_time, last_time, page=1):
+def fetch_incidents_command_rec(client, start_time, last_time, page=1):
     incidents = []
 
     if demisto.params().get("fetch_object") == "Pull_requests":
-        pr_list = http_request(
+        pr_list = client.http_request(
             method="GET",
-            url_suffix=PULLS_SUFFIX,
+            url_suffix=client.pulls_suffix,
             params={
                 "state": "open",
                 "sort": "created",
@@ -1869,14 +1896,16 @@ def fetch_incidents_command_rec(start_time, last_time, page=1):
                     last_time = updated_at
 
         if len(pr_list) == MAX_FETCH_PAGE_RESULTS:
-            rec_prs, rec_last_time = fetch_incidents_command_rec(start_time=start_time, last_time=last_time, page=page + 1)
+            rec_prs, rec_last_time = fetch_incidents_command_rec(
+                client, start_time=start_time, last_time=last_time, page=page + 1
+            )
             incidents = incidents + rec_prs
             if rec_last_time > last_time:
                 last_time = rec_last_time
     else:
         params = {"page": page, "per_page": MAX_FETCH_PAGE_RESULTS, "state": "all"}
         # params.update({'labels': 'DevOps'})
-        issue_list = http_request(method="GET", url_suffix=ISSUE_SUFFIX, params=params)
+        issue_list = client.http_request(method="GET", url_suffix=client.issue_suffix, params=params)
 
         for issue in issue_list:
             updated_at_str = issue.get("created_at")
@@ -1888,14 +1917,16 @@ def fetch_incidents_command_rec(start_time, last_time, page=1):
                     last_time = updated_at
 
         if len(issue_list) == MAX_FETCH_PAGE_RESULTS:
-            rec_incidents, rec_last_time = fetch_incidents_command_rec(start_time=start_time, last_time=last_time, page=page + 1)
+            rec_incidents, rec_last_time = fetch_incidents_command_rec(
+                client, start_time=start_time, last_time=last_time, page=page + 1
+            )
             incidents = incidents + rec_incidents
             if rec_last_time > last_time:
                 last_time = rec_last_time
     return incidents, last_time
 
 
-def get_path_data():
+def get_path_data(client):
     """
     Get path data from given relative file path, repository and organization corresponding to branch name if given.
     Returns:
@@ -1904,19 +1935,16 @@ def get_path_data():
     args = demisto.args()
 
     relative_path: str = args.get("relative_path", "")
-    repo: str = args.get("repository") or REPOSITORY
-    organization: str = args.get("organization") or USER
+    repo: str = args.get("repository") or client.repository
+    organization: str = args.get("organization") or client.user
     branch_name: Optional[str] = args.get("branch_name")
 
     url_suffix = f"/repos/{organization}/{repo}/contents/{relative_path}"
     url_suffix = f"{url_suffix}?ref={branch_name}" if branch_name else url_suffix
 
-    headers = {
-        "Authorization": "Bearer " + TOKEN,
-        "Accept": "application/vnd.github.VERSION.object",
-    }
+    headers = {"Accept": "application/vnd.github.VERSION.object"}
     try:
-        raw_response = http_request(method="GET", url_suffix=url_suffix, headers=headers)
+        raw_response = client.http_request(method="GET", url_suffix=url_suffix, headers=headers)
     except DemistoException as e:
         if "[404]" in str(e):
             err_msg = "Could not find path."
@@ -1945,7 +1973,7 @@ def get_path_data():
     return_results(results)
 
 
-def github_releases_list_command():
+def github_releases_list_command(client):
     """
     Gets releases data of given repository in given organization.
     Returns:
@@ -1953,8 +1981,8 @@ def github_releases_list_command():
     """
     args: Dict[str, Any] = demisto.args()
 
-    repo: str = args.get("repository") or REPOSITORY
-    organization: str = args.get("organization") or USER
+    repo: str = args.get("repository") or client.repository
+    organization: str = args.get("organization") or client.user
     page_number: Optional[int] = arg_to_number(args.get("page"))
     page_size: Optional[int] = arg_to_number(args.get("page_size"))
     limit = arg_to_number(args.get("limit"))
@@ -1970,7 +1998,7 @@ def github_releases_list_command():
         page_size = 100
         while len(results) < limit:
             url_suffix: str = f"/repos/{organization}/{repo}/releases?per_page={page_size}&page={page_number}"
-            response = http_request(method="GET", url_suffix=url_suffix)
+            response = client.http_request(method="GET", url_suffix=url_suffix)
             # No more releases to bring from GitHub services.
             if not response:
                 break
@@ -1982,7 +2010,7 @@ def github_releases_list_command():
         page_size = page_size if page_size else DEFAULT_PAGE_SIZE
         page_number = page_number if page_number else DEFAULT_PAGE_NUMBER
         url_suffix = f"/repos/{organization}/{repo}/releases?per_page={page_size}&page={page_number}"
-        results = http_request(method="GET", url_suffix=url_suffix)
+        results = client.http_request(method="GET", url_suffix=url_suffix)
 
     result: CommandResults = CommandResults(
         outputs_prefix="GitHub.Release",
@@ -1993,18 +2021,18 @@ def github_releases_list_command():
     return_results(result)
 
 
-def update_comment(comment_id: int | str, msg: str) -> dict:
-    suffix = f"{ISSUE_SUFFIX}/comments/{comment_id}"
-    response = http_request("PATCH", url_suffix=suffix, data={"body": msg})
+def update_comment(client, comment_id: int | str, msg: str) -> dict:
+    suffix = f"{client.issue_suffix}/comments/{comment_id}"
+    response = client.http_request("PATCH", url_suffix=suffix, data={"body": msg})
     return response
 
 
-def github_update_comment_command():
+def github_update_comment_command(client):
     args = demisto.args()
     comment_id = args.get("comment_id")
     issue_number = args.get("issue_number")
     body = args.get("body")
-    response = update_comment(comment_id, body)
+    response = update_comment(client, comment_id, body)
 
     ec_object = format_comment_outputs(response, issue_number)
     ec = {
@@ -2014,29 +2042,29 @@ def github_update_comment_command():
     return_outputs(readable_output=human_readable, outputs=ec, raw_response=response)
 
 
-def github_delete_comment_command():
+def github_delete_comment_command(client):
     args = demisto.args()
     comment_id = args.get("comment_id")
-    suffix = f"{ISSUE_SUFFIX}/comments/{comment_id}"
-    http_request("DELETE", url_suffix=suffix)
+    suffix = f"{client.issue_suffix}/comments/{comment_id}"
+    client.http_request("DELETE", url_suffix=suffix)
     return_results(f"comment with ID {comment_id} was deleted successfully")
 
 
-def fetch_incidents_command():
+def fetch_incidents_command(client):
     last_run = demisto.getLastRun()
     if last_run and "start_time" in last_run:
         start_time = datetime.strptime(last_run.get("start_time"), "%Y-%m-%dT%H:%M:%SZ")
 
     else:
-        start_time = datetime.now() - timedelta(days=int(FETCH_TIME))
+        start_time = datetime.now() - timedelta(days=int(demisto.params().get("fetch_time", "3")))
 
-    incidents, last_time = fetch_incidents_command_rec(start_time=start_time, last_time=start_time)
+    incidents, last_time = fetch_incidents_command_rec(client, start_time=start_time, last_time=start_time)
 
     demisto.setLastRun({"start_time": datetime.strftime(last_time, "%Y-%m-%dT%H:%M:%SZ")})
     demisto.incidents(incidents)
 
 
-def github_add_assignee_command():
+def github_add_assignee_command(client):
     """
     Assigns Github user to a PR
 
@@ -2053,9 +2081,9 @@ def github_add_assignee_command():
     assignee = args.get("assignee")
     pr_number = args.get("pull_request_number")
     assignee_list = argToList(assignee)
-    suffix = f"{USER_SUFFIX}/issues/{pr_number}/assignees"
+    suffix = f"{client.user_suffix}/issues/{pr_number}/assignees"
     post_data = {"assignees": assignee_list}
-    response = http_request("POST", url_suffix=suffix, data=post_data)
+    response = client.http_request("POST", url_suffix=suffix, data=post_data)
     assignees_response = response.get("assignees")
     assigned_users_from_pr = [user.get("login") for user in assignees_response]
     for user in assignee_list:
@@ -2082,7 +2110,7 @@ def github_add_assignee_command():
     )
 
 
-def github_trigger_workflow_command():
+def github_trigger_workflow_command(client):
     """
     Triggers a GitHub workflow on a given repository and workflow
 
@@ -2098,16 +2126,15 @@ def github_trigger_workflow_command():
             or a plain success message when the API returns 204 No Content.
     """
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     branch = args.get("branch", "master")
     workflow = args.get("workflow")
     inputs = json.loads(args.get("inputs", "{}"), strict=False)
 
     suffix = f"/repos/{owner}/{repository}/actions/workflows/{workflow}/dispatches"
-    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.v3+json"}
     data = assign_params(ref=branch, inputs=inputs)
-    response = http_request("POST", url_suffix=suffix, headers=headers, data=data)
+    response = client.http_request("POST", url_suffix=suffix, data=data)
     # http_request returns a dict for 200 (JSON body) and a Response object for 204 No Content.
     if isinstance(response, dict):
         outputs = {
@@ -2128,7 +2155,7 @@ def github_trigger_workflow_command():
         return_results(CommandResults(readable_output="Workflow triggered successfully."))
 
 
-def github_get_workflow_run_command():
+def github_get_workflow_run_command(client):
     """Gets a specific workflow run (dispatched event) in a repository.
 
     Args:
@@ -2140,14 +2167,13 @@ def github_get_workflow_run_command():
         CommandResults with the workflow run details.
     """
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     run_id = args.get("run_id")
 
     suffix = f"/repos/{owner}/{repository}/actions/runs/{run_id}"
-    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
-    response = http_request("GET", url_suffix=suffix, headers=headers)
+    response = client.http_request("GET", url_suffix=suffix)
 
     output = {
         "ID": response.get("id"),
@@ -2177,7 +2203,7 @@ def github_get_workflow_run_command():
     )
 
 
-def github_cancel_workflow_command():
+def github_cancel_workflow_command(client):
     """
     Cancels a GitHub workflow.
 
@@ -2190,14 +2216,13 @@ def github_cancel_workflow_command():
             CommandResults object with informative prints out if triggering the workflow succeeded or not.
     """
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     workflow_id = args.get("workflow_id")
 
     suffix = f"/repos/{owner}/{repository}/actions/runs/{workflow_id}/cancel"
-    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
-    response = http_request("POST", url_suffix=suffix, headers=headers)
+    response = client.http_request("POST", url_suffix=suffix)
 
     if response.status_code == 202:
         return_results(CommandResults(readable_output="Workflow canceled successfully."))
@@ -2207,7 +2232,7 @@ def github_cancel_workflow_command():
         )
 
 
-def github_list_workflows_command():
+def github_list_workflows_command(client):
     """Returns a list of GitHub workflows on a given repository.
 
     Args:
@@ -2220,15 +2245,14 @@ def github_list_workflows_command():
         CommandResults object with an informative printout of the returns workflows.
     """
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     workflow = args.get("workflow")
     limit = int(args.get("limit", 100))
 
     suffix = f"/repos/{owner}/{repository}/actions/workflows/{workflow}/runs?per_page={limit}"
-    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
-    response = http_request("GET", url_suffix=suffix, headers=headers)
+    response = client.http_request("GET", url_suffix=suffix)
 
     output_headers = [
         "id",
@@ -2266,7 +2290,7 @@ def github_list_workflows_command():
 VALID_CREDENTIAL_PREFIXES = ("ghp_", "github_pat_", "gho_", "ghu_", "ghr_")
 
 
-def github_revoke_credentials_command() -> None:
+def github_revoke_credentials_command(client) -> None:
     """Revoke exposed GitHub credentials (tokens) via the GitHub credential revocation API.
 
     This endpoint is unauthenticated by design -- sending an Authorization header returns 403.
@@ -2286,7 +2310,9 @@ def github_revoke_credentials_command() -> None:
         )
 
     headers = {"Accept": "application/vnd.github+json"}
-    response = http_request("POST", "/credentials/revoke", data={"credentials": credentials}, headers=headers)
+    response = client.http_request(
+        "POST", "/credentials/revoke", data={"credentials": credentials}, headers=headers, authenticated=False
+    )
 
     if response.status_code == 202:
         return_results(
@@ -2300,16 +2326,16 @@ def github_revoke_credentials_command() -> None:
         )
 
 
-def github_list_organization_repositories_command() -> None:
+def github_list_organization_repositories_command(client) -> None:
     args = demisto.args()
-    organization = args.get("organization") or USER
+    organization = args.get("organization") or client.user
     repo_type = args.get("type", "all")
     page = arg_to_number(args.get("page")) or DEFAULT_PAGE_NUMBER
     per_page = arg_to_number(args.get("per_page")) or DEFAULT_PAGE_SIZE
 
     url_suffix = f"/orgs/{organization}/repos"
     params: dict[str, Any] = {"type": repo_type, "per_page": per_page, "page": page}
-    results = http_request(method="GET", url_suffix=url_suffix, params=params)
+    results = client.http_request(method="GET", url_suffix=url_suffix, params=params)
 
     return_results(
         CommandResults(
@@ -2326,10 +2352,10 @@ def github_list_organization_repositories_command() -> None:
     )
 
 
-def github_list_actions_caches_command() -> None:
+def github_list_actions_caches_command(client) -> None:
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     page = arg_to_number(args.get("page")) or DEFAULT_PAGE_NUMBER
     per_page = arg_to_number(args.get("per_page")) or DEFAULT_PAGE_SIZE
     ref = args.get("ref")
@@ -2348,7 +2374,7 @@ def github_list_actions_caches_command() -> None:
     if direction:
         params["direction"] = direction
 
-    response = http_request(method="GET", url_suffix=url_suffix, params=params)
+    response = client.http_request(method="GET", url_suffix=url_suffix, params=params)
     caches = response.get("actions_caches", [])
 
     return_results(
@@ -2366,20 +2392,20 @@ def github_list_actions_caches_command() -> None:
     )
 
 
-def github_delete_actions_cache_command() -> None:
+def github_delete_actions_cache_command(client) -> None:
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     cache_id = args.get("cache_id")
     url_suffix = f"/repos/{owner}/{repository}/actions/caches/{cache_id}"
-    http_request("DELETE", url_suffix=url_suffix)
+    client.http_request("DELETE", url_suffix=url_suffix)
     return_results(f"Actions cache {cache_id} in {owner}/{repository} was deleted successfully.")
 
 
-def github_list_actions_artifacts_command() -> None:
+def github_list_actions_artifacts_command(client) -> None:
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     page = arg_to_number(args.get("page")) or DEFAULT_PAGE_NUMBER
     per_page = arg_to_number(args.get("per_page")) or DEFAULT_PAGE_SIZE
     name = args.get("name")
@@ -2389,7 +2415,7 @@ def github_list_actions_artifacts_command() -> None:
     if name:
         params["name"] = name
 
-    response = http_request(method="GET", url_suffix=url_suffix, params=params)
+    response = client.http_request(method="GET", url_suffix=url_suffix, params=params)
     artifacts = response.get("artifacts", [])
 
     return_results(
@@ -2407,13 +2433,13 @@ def github_list_actions_artifacts_command() -> None:
     )
 
 
-def github_delete_actions_artifact_command() -> None:
+def github_delete_actions_artifact_command(client) -> None:
     args = demisto.args()
-    owner = args.get("owner") or USER
-    repository = args.get("repository") or REPOSITORY
+    owner = args.get("owner") or client.user
+    repository = args.get("repository") or client.repository
     artifact_id = args.get("artifact_id")
     url_suffix = f"/repos/{owner}/{repository}/actions/artifacts/{artifact_id}"
-    http_request("DELETE", url_suffix=url_suffix)
+    client.http_request("DELETE", url_suffix=url_suffix)
     return_results(f"Actions artifact {artifact_id} in {owner}/{repository} was deleted successfully.")
 
 
@@ -2524,68 +2550,48 @@ COMMANDS = {
 }
 
 
-def run_github():
-    global BASE_URL
-    global USER
-    global TOKEN
-    global PRIVATE_KEY
-    global INTEGRATION_ID
-    global INSTALLATION_ID
-    global REPOSITORY
-    global USE_SSL
-    global FETCH_TIME
-    global MAX_FETCH_PAGE_RESULTS
-    global USER_SUFFIX
-    global ISSUE_SUFFIX
-    global PROJECT_SUFFIX
-    global RELEASE_SUFFIX
-    global PULLS_SUFFIX
-    global FILE_SUFFIX
-    global HEADERS
-
-    params = demisto.params()
-    BASE_URL = params.get("url", "https://api.github.com")
-    USER = params.get("user")
-    TOKEN = (params.get("api_token") or {}).get("password", "") or params.get("token") or ""
-    if should_use_ucp_auth():
-        # Requests here do not go through BaseClient, so read the brokered token once.
-        TOKEN = get_ucp_api_key()
+def get_github_app_token(params: dict, base_url: str, verify: bool) -> str:
+    """Returns an installation token for the GitHub App configured on the instance (private key, App ID, installation ID)."""
     creds: dict = params.get("credentials", {}).get("credentials", {})
-    PRIVATE_KEY = creds.get("sshkey", "") if creds else ""
-    INTEGRATION_ID = params.get("integration_id")
-    INSTALLATION_ID = params.get("installation_id")
-    REPOSITORY = params.get("repository")
-    USE_SSL = not params.get("insecure", False)
-    FETCH_TIME = params.get("fetch_time", "3")
-    MAX_FETCH_PAGE_RESULTS = 100
+    private_key = creds.get("sshkey", "") if creds else ""
+    if not private_key:
+        raise DemistoException("Insert api token or private key")
+    integration_id = params.get("integration_id")
+    installation_id = params.get("installation_id")
+    if not integration_id or not installation_id:
+        raise DemistoException("GitHub App authentication requires the GitHub app integration ID and installation ID.")
+    try:
+        import jwt  # noqa
+    except Exception:
+        raise DemistoException("You need to update the docker image so that the jwt package could be used")
 
-    USER_SUFFIX = f"/repos/{USER}/{REPOSITORY}"
-    PROJECT_SUFFIX = USER_SUFFIX + "/projects"
-    ISSUE_SUFFIX = USER_SUFFIX + "/issues"
-    RELEASE_SUFFIX = USER_SUFFIX + "/releases"
-    PULLS_SUFFIX = USER_SUFFIX + "/pulls"
-    FILE_SUFFIX = USER_SUFFIX + "/contents"
+    generated_jwt_token = create_jwt(private_key, integration_id)
+    return get_installation_access_token(base_url, installation_id, generated_jwt_token, verify)
 
-    if TOKEN == "" and PRIVATE_KEY != "":
-        try:
-            import jwt  # noqa
-        except Exception:
-            return_error("You need to update the docker image so that the jwt package could be used")
 
-        generated_jwt_token = create_jwt(PRIVATE_KEY, INTEGRATION_ID)
-        TOKEN = get_installation_access_token(INSTALLATION_ID, generated_jwt_token)
-
-    if TOKEN == "" and PRIVATE_KEY == "":
-        return_error("Insert api token or private key")
-
-    HEADERS = {"Authorization": "Bearer " + TOKEN}
-
-    handle_proxy()
+def run_github():
+    params = demisto.params()
     cmd = demisto.command()
     LOG(f"command is {cmd}")
     try:
+        base_url = params.get("url", "https://api.github.com")
+        verify = not params.get("insecure", False)
+        token = (params.get("api_token") or {}).get("password", "") or params.get("token") or ""
+        if not token and not should_use_ucp_auth():
+            # Under the Unified Connector Platform the connector brokers the token (a personal access token or a
+            # GitHub App installation token) and BaseClient injects it on every request.
+            token = get_github_app_token(params, base_url, verify)
+
+        client = GitHubIntegrationClient(
+            base_url,
+            token=token,
+            verify=verify,
+            proxy=params.get("proxy", False),
+            user=params.get("user"),
+            repository=params.get("repository"),
+        )
         if cmd in COMMANDS:
-            COMMANDS[cmd]()
+            COMMANDS[cmd](client)
     except Exception as err:
         demisto.error(traceback.format_exc())
         return_error(f"Failed to execute {cmd} command.\nError:\n{str(err)}")
