@@ -2226,8 +2226,8 @@ def main():
                 update_computer_command()
             elif command == "cbp-fileInstance-search":
                 search_file_instance_command()
-            elif command == "cbp-file-local-approve":
-                approve_file_locally_command()
+            elif command == "cbp-fileCatalog-local-approve":
+                return_results(approve_file_locally_command())
             elif command == "cbp-event-search":
                 search_event_command()
             elif command == "cbp-approvalRequest-search":
