@@ -10,7 +10,6 @@
     "categories": [
         "Identity and Access Management"
     ],
-    "defaultDataSource": "IdiraIdentityResponse",
     "tags": [
         "IAM"
     ],
