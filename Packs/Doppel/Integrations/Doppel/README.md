@@ -71,7 +71,7 @@ Dark web alerts (credential leaks and credit card leaks) are created with the **
 | Doppel Card BIN | Credit card leak | The bank identification number (BIN) of the leaked card. |
 | Doppel Card Last Four | Credit card leak | The last four digits of the leaked card. |
 
-- Doppel returns the leak details only when the credentials of the instance are allowed to view dark web data. With API Version V1, this requires the **User API Key** of a user who has access to dark web data. When Doppel does not return the leak details, the incident is still created with the **Doppel Alert Darkweb** incident type and the leak fields stay empty.
+- Doppel returns the leak details only when the credentials of the instance are allowed to view dark web data. With API Version V1, this requires the **User API Key** of a user who has access to dark web data. With API Version V2, the API client needs the `leaked_credential.read` scope. When Doppel does not return the leak details, the incident is still created with the **Doppel Alert Darkweb** incident type and the leak fields stay empty.
 - The leaked password is stored in clear text. Every user who can view the incident can read the **Doppel Leaked Password** field. Limit access to **Doppel Alert Darkweb** incidents accordingly.
 - The leak details are also part of the alert data that the integration fetches, and of the alert's entity content that the incoming mapper stores in the Doppel entity content grid fields. The layout does not show these grid fields for **Doppel Alert Darkweb** incidents. The leak details are not copied to the incident labels.
 - When incoming mirroring is enabled, the leak fields are updated together with the other mirrored fields.
