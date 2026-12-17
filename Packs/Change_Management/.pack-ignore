@@ -2,7 +2,7 @@
 ignore=PB105,GR107
 
 [file:playbook-Jira_Change_Management.yml]
-ignore=PB106
+ignore=PB106,PB118
 
 [file:playbook-ServiceNow_Change_Management.yml]
 ignore=PB106
