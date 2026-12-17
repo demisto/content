@@ -1,0 +1,31 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmmanualseverity",
+    "closeForm": true,
+    "content": true,
+    "description": "Whether the issue's severity was set by hand in ASM, which daily discovery does not overwrite. The ASM record does not carry the flag: it is true when the instance fetched the issue with 'Only manual-severity issues' enabled, and empty otherwise.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmmanualseverity",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Manual Severity",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "boolean",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
