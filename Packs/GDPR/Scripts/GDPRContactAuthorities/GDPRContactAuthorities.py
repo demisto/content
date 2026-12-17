@@ -1,6 +1,7 @@
 import demistomock as demisto
 from CommonServerPython import *
 
+# Contact details of the GDPR data protection authority for each country.
 AUTHORITY_DETAILS = {
     "Austria": {
         "Name": "Österreichische Datenschutzbehörde",

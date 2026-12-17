@@ -1,7 +1,7 @@
 variables:
-  CURRENT_BRANCH_NAME: $INFRA_BRANCH
+  CURRENT_BRANCH_NAME: clean-disk-for-build-tenant-in-cleanup
 
 include:
   - file: "/.gitlab/ci/content-ci/ci/.gitlab-ci.yml"
-    ref: $INFRA_BRANCH
+    ref: clean-disk-for-build-tenant-in-cleanup
     project: "${CI_PROJECT_NAMESPACE}/infra"
