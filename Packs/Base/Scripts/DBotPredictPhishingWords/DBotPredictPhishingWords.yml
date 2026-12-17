@@ -70,7 +70,7 @@ args:
   - tokenizer
   - byWords
   - byLetters
-comment: Predict text label using a pre-trained machine learning phishing model, and get the most important words used in the classification decision.
+comment: Predicts text label using a pre-trained machine learning phishing model, and get the most important words used in the classification decision.
 commonfields:
   id: DBotPredictPhishingWords
   version: -1

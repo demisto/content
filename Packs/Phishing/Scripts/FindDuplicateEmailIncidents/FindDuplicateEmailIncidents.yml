@@ -64,7 +64,7 @@ args:
   description: Deprecated. Use the existingIncidentsLookback argument instead. The script ignores this argument.
   name: exsitingIncidentsLookback
   deprecated: true
-comment: Can be used to find duplicate emails for incidents of type phishing, including  malicious, spam, and legitimate emails.
+comment: Can be used to find duplicate emails for incidents of type phishing, including malicious, spam, and legitimate emails.
 commonfields:
   id: FindDuplicateEmailIncidents
   version: -1

@@ -68,7 +68,7 @@ configuration:
   type: 8
   required: false
   section: Connect
-description: ServiceNow CMDB is a service‑centric foundation that proactively analyzes service‑impacting changes, identifies issues, and eliminates outages.
+description: ServiceNow CMDB is a service‑centric foundation that proactively analyzes service‑impacting changes, identifies issues, and eliminates service outages.
 display: ServiceNow CMDB
 name: ServiceNow CMDB
 script:
