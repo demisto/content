@@ -156,12 +156,10 @@ def test_approve_file_locally_command_reports_submitted_request(mocker):
 
     mocker.patch.object(demisto, "args", return_value={"computerId": "7", "fileCatalogId": "42"})
     approve = mocker.patch.object(CarbonBlackProtect, "approve_file_locally")
-    return_results_mock = mocker.patch.object(CarbonBlackProtect, "return_results")
 
-    CarbonBlackProtect.approve_file_locally_command()
+    result = CarbonBlackProtect.approve_file_locally_command()
 
     approve.assert_called_once_with(7, 42)
-    result = return_results_mock.call_args.args[0]
     assert result.outputs_prefix == "CBP.LocalApproval"
     assert result.outputs == {"ComputerID": 7, "FileCatalogID": 42, "Status": "Submitted"}
 
