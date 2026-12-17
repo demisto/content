@@ -112,7 +112,7 @@ def http_request(method, url_suffix, params=None, data=None, headers=HEADERS, sa
         LOG(str(e))
         return_error("Error in connection to the server. Please make sure you entered the URL correctly.")
     # Handle error responses gracefully
-    if res.status_code not in {200, 201}:
+    if res.status_code not in {200, 201, 204}:
         if safe:
             return None
         elif res.status_code == 401:
@@ -124,6 +124,8 @@ def http_request(method, url_suffix, params=None, data=None, headers=HEADERS, sa
                 reason = res.reason
         return_error(f"Error in API call status code: {res.status_code}, reason: {reason}")
     if parse_json:
+        if res.status_code == 204:
+            return {}
         return res.json()
     return res.content
 
