@@ -1,0 +1,31 @@
+{
+    "name": "Crytica RDAi",
+    "description": "Parse and normalize Crytica RDAi alerts in Cortex XSIAM and generate alerts for threat and performance events.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "author": "Crytica",
+    "url": "",
+    "email": "support@cryticasecurity.com",
+    "created": "2026-10-05T16:02:25Z",
+    "categories": [
+        "Endpoint"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "Crytica",
+        "RDAi",
+        "file integrity",
+        "performance monitoring"
+    ],
+    "dependencies": {},
+    "githubUser": [
+        "starlordcs"
+    ],
+    "marketplaces": [
+        "marketplacev2"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ]
+}

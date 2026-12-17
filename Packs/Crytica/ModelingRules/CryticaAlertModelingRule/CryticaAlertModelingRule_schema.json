@@ -1,0 +1,16 @@
+{
+    "crytica_alert_raw": {
+        "host": {
+            "type": "string",
+            "is_array": false
+        },
+        "event": {
+            "type": "string",
+            "is_array": false
+        },
+        "fields": {
+            "type": "string",
+            "is_array": false
+        }
+    }
+}
