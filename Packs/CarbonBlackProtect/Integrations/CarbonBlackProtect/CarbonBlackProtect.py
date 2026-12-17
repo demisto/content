@@ -612,7 +612,7 @@ def search_file_instance_command():
     return_outputs(hr, files, raw_files)
 
 
-def approve_file_locally_command():
+def approve_file_locally_command() -> CommandResults:
     """
     Request local approval for a file catalog entry on one computer.
     """
@@ -624,9 +624,8 @@ def approve_file_locally_command():
     try:
         computer_id = arg_to_number(raw_computer_id, "computerId", required=True)
         file_catalog_id = arg_to_number(raw_file_catalog_id, "fileCatalogId", required=True)
-    except (TypeError, ValueError):
-        return_error("computerId and fileCatalogId must be positive integers.")
-        return
+    except (TypeError, ValueError) as error:
+        raise ValueError("computerId and fileCatalogId must be positive integers.") from error
     if (
         computer_id is None
         or file_catalog_id is None
@@ -637,11 +636,11 @@ def approve_file_locally_command():
         or not str(raw_file_catalog_id).isascii()
         or not str(raw_file_catalog_id).isdigit()
     ):
-        return_error("computerId and fileCatalogId must be positive integers.")
-        return
+        raise ValueError("computerId and fileCatalogId must be positive integers.")
 
     approve_file_locally(computer_id, file_catalog_id)
     output = {"ComputerID": computer_id, "FileCatalogID": file_catalog_id, "Status": "Submitted"}
+    
     return_results(
         CommandResults(
             readable_output=tableToMarkdown("Local File Approval Request", output),
