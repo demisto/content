@@ -110,6 +110,14 @@ This pack includes the following components:
   - Provides access to remediation guidance
   - Tracks investigation and remediation progress
 
+- **SpecterOpsBloodHoundEnterprise Indicator**: Layout for **SpecterOps User**, **SpecterOps Computer**, and **SpecterOps Group** indicators with **Update BHE Risk** and **Pull BHE Radius** actions
+
+### Indicators
+
+- **Create indicators** (integration setting, off by default): Creates or updates **SpecterOps User**, **SpecterOps Computer**, and **SpecterOps Group** indicators for principals on newly ingested attack paths when enabled
+- **bloodhound-principal-impact-get**: Returns principal risk details, the domain grid, or radius targets for layout scripts
+- **Update BHE Risk** / **Pull BHE Radius**: Load BloodHound Enterprise data into the indicator layout
+
 ## Setup and Configuration
 
 ### Prerequisites
@@ -128,6 +136,7 @@ This pack includes the following components:
    - **Finding Environment**: Filter by specific domains or use "all" for all environments
    - **Finding Category**: Filter by finding category or use "all" for all categories
    - **Fetch incidents**: Enable to automatically fetch attack paths
+   - **Create indicators**: Enable if you want principals saved as **SpecterOps User**, **SpecterOps Computer**, and **SpecterOps Group** indicators on each fetch (off by default after upgrade)
    - **Incidents Fetch Interval**: Set the interval for fetching (default: 10 minutes)
    - **Incident type**: Set to "SpecterOpsBloodHoundEnterprise Attack Path"
 
@@ -159,6 +168,7 @@ Once configured with "Fetch incidents" enabled, the integration will:
 2. Retrieve new attack path findings
 3. Create incidents in Cortex XSOAR with all relevant details
 4. Include remediation guidance and affected principal information
+5. Save each new principal as a **SpecterOps User**, **SpecterOps Computer**, or **SpecterOps Group** indicator when **Create indicators** is enabled
 
 ### Manual Investigation Commands
 
