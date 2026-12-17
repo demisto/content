@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "client_as_number": 64498,
+      "client_country_code": "FR",
+      "fastly_pop": "CCC",
+      "is_cache_hit": false,
+      "request_host": "www.example.com",
+      "request_method": "GET",
+      "request_path": "/health",
+      "response_status": 200,
+      "service_id": "service-example-1",
+      "timestamp": "2026-09-14T12:37:45Z"
+    }
+  ],
+  "meta": {}
+}
