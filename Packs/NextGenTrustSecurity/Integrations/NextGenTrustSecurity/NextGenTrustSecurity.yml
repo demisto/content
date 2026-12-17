@@ -8,7 +8,7 @@ commonfields:
   version: -1
 name: NextGenTrustSecurity
 display: Next-Gen Trust Security
-description: Search, inspect and enrich certificates held in Next-Gen Trust Security, reached through the Strata Cloud Manager API gateway, including where each certificate is installed and which tenant service group owns it.
+description: Searches, inspects and enriches certificates held in Next-Gen Trust Security, reached through the Strata Cloud Manager API gateway, including where each certificate is installed and which tenant service group owns it.
 configuration:
 - name: url
   display: Server URL
@@ -108,7 +108,7 @@ configuration:
 - name: fetch_expiry_days
   display: Expiry window (days)
   defaultvalue: '30'
-  additionalinfo: Watch certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days (High) and 7 days (Critical); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch.
+  additionalinfo: Watches certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days (High) and 7 days (Critical); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch.
   type: 0
   required: false
   section: Collect

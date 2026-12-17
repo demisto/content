@@ -1,4 +1,4 @@
-Search, inspect and enrich certificates held in Next-Gen Trust Security, reached through the Strata Cloud Manager API gateway, including where each certificate is installed and which tenant service group owns it.
+Searches, inspects and enriches certificates held in Next-Gen Trust Security, reached through the Strata Cloud Manager API gateway, including where each certificate is installed and which tenant service group owns it.
 Next-Gen Trust Security is CyberArk Certificate Manager SaaS served through the Strata Cloud Manager gateway. This integration shares its code, its `CertManagerSaaS.*` context, its incident type and its fetch mapper with the Certificate Manager SaaS integration.
 
 ## Prerequisites
@@ -35,7 +35,7 @@ Revocation needs `ngts.insights_certificate_inventory` write. A missing permissi
 | Incidents Fetch Interval | How often Cortex polls this instance for expiring certificates, in minutes. | False |
 | Fetch incidents | Whether to poll for expiring certificates and failed key-compromise revocations and turn them into incidents. | False |
 | Incident type | Leave it empty: the pack's classifier sets the incident type \(CertManagerSaaS Certificate Expiry or CertManagerSaaS Revocation Failed\). | False |
-| Expiry window (days) | Watch certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days \(High\) and 7 days \(Critical\); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch. | False |
+| Expiry window (days) | Watches certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days \(High\) and 7 days \(Critical\); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch. | False |
 | Maximum number of incidents per fetch | Incidents beyond this number are created by the next fetches, oldest threshold crossing first. | False |
 
 ## Fetched incidents
