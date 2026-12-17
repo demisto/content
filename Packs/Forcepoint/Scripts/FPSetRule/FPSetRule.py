@@ -22,16 +22,19 @@ def validate_value(rule_type: str, value: str) -> str | None:
     """
     if not value:
         return "Value argument must not be empty."
+    # Checked for every rule type: the value is placed inside a single-quoted command.
+    if FORBIDDEN_CHARS_REGEX.search(value):
+        return f"Value argument must not contain quotes, newlines or control characters. Invalid value: {value!r}"
     if rule_type == "dest_ip":
         try:
-            ipaddress.ip_address(value)
+            address = ipaddress.ip_address(value)
         except ValueError:
             return f"Value argument must be a valid IP address for type dest_ip. Invalid value: {value}"
+        if getattr(address, "scope_id", None):
+            return f"Value argument must be an IP address without a zone index for type dest_ip. Invalid value: {value}"
     elif rule_type in ("dest_domain", "dest_host"):
         if not HOSTNAME_REGEX.fullmatch(value):
             return f"Value argument must be a valid hostname or domain for type {rule_type}. Invalid value: {value}"
-    elif FORBIDDEN_CHARS_REGEX.search(value):
-        return f"Value argument must not contain quotes, newlines or control characters. Invalid value: {value!r}"
     return None
 
 

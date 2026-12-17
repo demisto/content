@@ -65,6 +65,7 @@ INVALID_VALUES = [
     ("dest_host", "example com"),
     ("dest_ip", "1.1.1.1'"),
     ("dest_ip", "not-an-ip"),
+    ("dest_ip", "fe80::1%eth0"),
     ("url_regex", "exa'mple.com"),
     ("url_regex", 'exa"mple.com'),
     ("url_regex", "line1\nline2"),
