@@ -1665,3 +1665,293 @@ def test_migrate_last_run(last_run: dict, start_timestamp: int, expected: dict):
     """
     result = _migrate_last_run(last_run, start_timestamp)
     assert result == expected
+
+
+# Shape of a real GET /v4/api/incidents/{id} response (DIT-91398), with anonymized values.
+INCIDENT_ID = "1b4e28ba-2fa1-11d2-883f-0016d3cca427"
+INCIDENT_DETAILS_URL = f"{V4_INCIDENTS_URL}/{INCIDENT_ID}"
+INCIDENT_DETAILS_ROW = {
+    "id": INCIDENT_ID,
+    "tsg_id": "1000000000",
+    "control_point": "NGFW",
+    "created_date": 1700000000000000,
+    "modified_date": 1700000000000000,
+    "status": "New",
+    "severity": "1",
+    "direction": "upload",
+    "report_id": "1234567890",
+    "report_date": 1700000000000000,
+    "source_region": "US",
+    "source": "10.0.0.1",
+    "destination": "10.0.0.2",
+    "url": "https://example.com/upload",
+    "action": "alert",
+    "asset_id": INCIDENT_ID,
+    "asset_name": "document.pdf",
+    "asset_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "asset_size": 118716.0,
+    "app_id": "109",
+    "app_type": "web-browsing",
+    "app_tags": [],
+    "data_profiles": [
+        {"id": "1001", "name": "Encrypted File", "version": 5},
+        {"id": "1002", "is_parent": True, "name": "RFC1918 Profile", "version": 4},
+    ],
+    "data_patterns": [{"id": "0123456789abcdef01234567", "name": "Encrypted File Pattern", "high_confidence_frequency": 1}],
+    "peripheral_info": {},
+    "policy": {"policy_type": "network"},
+    "device_info": {"ip": "10.0.0.1", "loggedin_users": [], "serial_number": "000000000000"},
+    "endpoint_os_info": {},
+    "user_id": "user@example.com",
+    "exception_rule_results": [],
+    "user_email": "user@example.com",
+    "user_name": "Test User",
+    "user_location": "HQ",
+    "user_department": "Finance",
+    "user_manager": "CN=Test Manager,DC=example,DC=com",
+}
+
+
+@pytest.fixture
+def details_client(mocker):
+    from CommonServerPython import ScheduledCommand
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    return Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+
+def test_get_incident_details_ready(requests_mock, details_client):
+    """
+    Given:
+        - The per-incident endpoint returns a READY response with one row.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - The full row is returned under DLP.Incident keyed on id.
+        - The human-readable table holds the main fields, with the data profile names comma-joined.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    response = {
+        "status": "READY",
+        "status_description": "Query results are ready.",
+        "total_rows": 1,
+        "rows": [INCIDENT_DETAILS_ROW],
+    }
+    requests_mock.get(INCIDENT_DETAILS_URL, json=response)
+
+    result = get_incident_details_command({"incident_id": INCIDENT_ID}, details_client)
+
+    assert requests_mock.last_request.url == INCIDENT_DETAILS_URL
+    assert result.outputs_prefix == "DLP.Incident"
+    assert result.outputs_key_field == "id"
+    assert result.outputs == INCIDENT_DETAILS_ROW
+    assert result.raw_response == response
+    assert result.scheduled_command is None
+    assert f"DLP Incident {INCIDENT_ID}" in result.readable_output
+    assert "Encrypted File, RFC1918 Profile" in result.readable_output
+    assert "10.0.0.2" in result.readable_output
+
+
+def test_get_incident_details_uses_custom_server_host(requests_mock, mocker):
+    """
+    Given:
+        - A Server URL with a custom host and path.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - The request goes to /v4/api/incidents/{id} on the configured host.
+    """
+    from CommonServerPython import ScheduledCommand
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    client = Client("https://dlp.customer.example/custom/v1/", AUTH_URL, CREDENTIALS, True, False)
+    url = f"https://dlp.customer.example/v4/api/incidents/{INCIDENT_ID}"
+    requests_mock.get(url, json={"status": "READY", "rows": [INCIDENT_DETAILS_ROW]})
+
+    get_incident_details_command({"incident_id": INCIDENT_ID}, client)
+
+    assert requests_mock.last_request.url == url
+
+
+@pytest.mark.parametrize(
+    "status_code, response",
+    [
+        (200, {"status": "READY", "status_description": "Query results are ready.", "total_rows": 0, "rows": []}),
+        (400, {}),
+        (404, {}),
+    ],
+)
+def test_get_incident_details_not_found(requests_mock, details_client, status_code, response):
+    """
+    Given:
+        - The per-incident endpoint returns READY with no rows, or HTTP 400.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - A "not found" error is raised.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    requests_mock.get(INCIDENT_DETAILS_URL, status_code=status_code, json=response)
+    requests_mock.post(f"{DLP_URL}public/oauth/refreshToken", json={"access_token": "abc"})
+
+    with pytest.raises(DemistoException, match=f"Incident {INCIDENT_ID} was not found."):
+        get_incident_details_command({"incident_id": INCIDENT_ID}, details_client)
+
+
+def test_get_incident_details_server_error(requests_mock, details_client):
+    """
+    Given:
+        - The per-incident endpoint returns HTTP 500.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - An error with the status code and the API error message is raised.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    requests_mock.get(INCIDENT_DETAILS_URL, status_code=500, json={"error": "Internal error"})
+
+    with pytest.raises(DemistoException, match="got status code 500. Internal error"):
+        get_incident_details_command({"incident_id": INCIDENT_ID}, details_client)
+
+
+def test_get_incident_details_pending_schedules_next_poll(requests_mock, details_client):
+    """
+    Given:
+        - The per-incident endpoint returns PENDING with no rows, and polling is enabled.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - A scheduled command is returned to poll again, with the same incident ID.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "PENDING", "rows": []})
+
+    result = get_incident_details_command({"incident_id": INCIDENT_ID, "polling": "true"}, details_client)
+
+    assert result.scheduled_command is not None
+    assert result.scheduled_command._args["incident_id"] == INCIDENT_ID
+    assert result.scheduled_command._args["hide_polling_output"] is True
+    assert result.outputs is None
+
+
+def test_get_incident_details_pending_without_polling(requests_mock, details_client):
+    """
+    Given:
+        - The per-incident endpoint returns PENDING with no rows, and polling is disabled.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - A "not ready yet" error is raised instead of scheduling a poll.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "PENDING", "rows": []})
+
+    with pytest.raises(DemistoException, match=f"Incident {INCIDENT_ID} details are not ready yet. Retry the command."):
+        get_incident_details_command({"incident_id": INCIDENT_ID, "polling": "false"}, details_client)
+
+
+def test_get_incident_details_via_main(requests_mock, mocker):
+    """
+    Given:
+        - The pan-dlp-get-incident-details command is called.
+    When:
+        - Running main.
+    Then:
+        - The command is dispatched and the incident is returned to the War Room.
+    """
+    from CommonServerPython import ScheduledCommand
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "READY", "rows": [INCIDENT_DETAILS_ROW]})
+    mocker.patch.object(demisto, "command", return_value="pan-dlp-get-incident-details")
+    mocker.patch.object(demisto, "args", return_value={"incident_id": INCIDENT_ID})
+    mocker.patch.object(demisto, "params", return_value={"credentials": CREDENTIALS})
+    mocker.patch.object(demisto, "results")
+
+    main()
+
+    results = demisto.results.call_args_list[0][0]
+    assert results[0]["EntryContext"]["DLP.Incident(val.id && val.id == obj.id)"] == INCIDENT_DETAILS_ROW
+
+
+def test_get_incident_details_pending_polls_by_default(requests_mock, details_client):
+    """
+    Given:
+        - The per-incident endpoint returns PENDING with no rows, and the polling argument is not passed.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - The command polls, since polling defaults to true.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "PENDING", "rows": []})
+
+    result = get_incident_details_command({"incident_id": INCIDENT_ID}, details_client)
+
+    assert result.scheduled_command is not None
+
+
+@pytest.mark.parametrize(
+    "status_code, response, expected_error",
+    [
+        (200, {"status": "FAILED", "status_description": "Query failed."}, "got query status FAILED. Query failed."),
+        (204, None, "got query status None. Could not determine the error reason."),
+    ],
+)
+def test_get_incident_details_unexpected_status(requests_mock, details_client, status_code, response, expected_error):
+    """
+    Given:
+        - The per-incident endpoint returns no rows with a status other than READY or PENDING, or an empty body.
+    When:
+        - Running pan-dlp-get-incident-details.
+    Then:
+        - An error with the query status is raised, not a "not found" error.
+    """
+    from Palo_Alto_Networks_Enterprise_DLP import get_incident_details_command
+
+    if response is None:
+        requests_mock.get(INCIDENT_DETAILS_URL, status_code=status_code)
+    else:
+        requests_mock.get(INCIDENT_DETAILS_URL, status_code=status_code, json=response)
+
+    with pytest.raises(DemistoException, match=expected_error):
+        get_incident_details_command({"incident_id": INCIDENT_ID}, details_client)
+
+
+def test_get_incident_details_polling_interval_and_timeout(requests_mock, mocker):
+    """
+    Given:
+        - Custom interval_in_seconds and timeout_in_seconds arguments.
+    When:
+        - Running pan-dlp-get-incident-details and the incident details are PENDING.
+    Then:
+        - The scheduled command uses the configured interval and timeout.
+    """
+    import importlib
+
+    import Palo_Alto_Networks_Enterprise_DLP as dlp_module
+    from CommonServerPython import ScheduledCommand
+
+    mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
+    requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "PENDING", "rows": []})
+    args = {"incident_id": INCIDENT_ID, "interval_in_seconds": "45", "timeout_in_seconds": "900"}
+    # The polling decorator reads the interval and timeout when the module is loaded, as it is on every run.
+    args_mock = mocker.patch.object(demisto, "args", return_value=args)
+    try:
+        dlp_module = importlib.reload(dlp_module)
+        client = dlp_module.Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+        result = dlp_module.get_incident_details_command(dict(args), client)
+
+        assert result.scheduled_command._next_run == "45"
+        assert result.scheduled_command._timeout == "900"
+    finally:
+        args_mock.return_value = {}
+        importlib.reload(dlp_module)

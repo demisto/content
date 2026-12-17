@@ -141,6 +141,117 @@ Updates a DLP incident with user feedback.
 | Exemption.success | boolean | Whether the exemption was granted, only available for "EXCEPTION_GRANTED". |
 | Exemption.duration | string | The exemption duration, for example "30 minutes" or "2.0 hours", only available for "EXCEPTION_GRANTED". |
 
+### pan-dlp-get-incident-details
+
+***
+Gets the full details of a DLP incident, including the user, URL, source and destination IP addresses, asset, device, data profiles and data patterns. The incident fetch does not return these fields.
+
+#### Base Command
+
+`pan-dlp-get-incident-details`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| incident_id | The DLP incident ID, for example the PAN DLP Incident ID incident field. | Required |
+| polling | Whether to keep polling until the incident details are ready. Possible values are: true, false. Default is true. | Optional |
+| interval_in_seconds | The number of seconds to wait between polls. Default is 30. | Optional |
+| timeout_in_seconds | The maximum number of seconds to poll before timing out. Default is 600. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| DLP.Incident.id | String | The incident ID. |
+| DLP.Incident.status | String | The incident status, for example New. |
+| DLP.Incident.severity | String | The incident severity, returned as a numeric string from 1 (Informational) to 5 (Critical). |
+| DLP.Incident.action | String | The action taken on the traffic, for example block. |
+| DLP.Incident.control_point | String | The channel (control point) that reported the incident, for example NGFW. |
+| DLP.Incident.user_email | String | The user email address. |
+| DLP.Incident.user_name | String | The user name. |
+| DLP.Incident.user_department | String | The user department. |
+| DLP.Incident.user_manager | String | The user's manager. |
+| DLP.Incident.url | String | The URL involved in the incident. |
+| DLP.Incident.source | String | The source IP address of the traffic. |
+| DLP.Incident.destination | String | The destination IP address of the traffic. This differs from the incident list used by the fetch, where destination holds the application name. |
+| DLP.Incident.asset_name | String | The asset (file) name. |
+| DLP.Incident.data_profiles.name | String | The data profile name. |
+| DLP.Incident.data_profiles.id | String | The data profile ID. |
+| DLP.Incident.data_profiles.version | Unknown | The data profile version, returned as a number or a string. |
+| DLP.Incident.data_profiles.is_parent | Boolean | Whether the data profile is a parent profile. |
+| DLP.Incident.tsg_id | String | The tenant service group ID. |
+| DLP.Incident.created_date | Number | The incident creation time, in epoch microseconds. |
+| DLP.Incident.modified_date | Number | The incident last modification time, in epoch microseconds. |
+| DLP.Incident.report_date | Number | The report time, in epoch microseconds. |
+| DLP.Incident.report_id | String | The DLP report ID. |
+| DLP.Incident.direction | String | The traffic direction, for example upload. |
+| DLP.Incident.source_region | String | The region the incident originated in. |
+| DLP.Incident.priority | String | The incident priority. |
+| DLP.Incident.reason_for_action | String | The reason for the action taken. |
+| DLP.Incident.exposure | String | The asset exposure. |
+| DLP.Incident.exposure_details | Unknown | The asset exposure details. |
+| DLP.Incident.assigned_to | String | The ID of the user the incident is assigned to. |
+| DLP.Incident.assignee_name | String | The name of the user the incident is assigned to. |
+| DLP.Incident.assignee_email | String | The email address of the user the incident is assigned to. |
+| DLP.Incident.resolved_by | String | The user who resolved the incident. |
+| DLP.Incident.notes | Unknown | The incident notes. |
+| DLP.Incident.tag | Unknown | The incident tags. |
+| DLP.Incident.user_id | String | The user ID. |
+| DLP.Incident.user_location | String | The user location. |
+| DLP.Incident.asset_id | String | The asset ID. |
+| DLP.Incident.asset_hash | String | The asset SHA-256 hash. |
+| DLP.Incident.asset_size | Unknown | The asset size in bytes, returned as a number or a string. |
+| DLP.Incident.asset_risk | Unknown | The asset risk. |
+| DLP.Incident.app_id | String | The application ID. |
+| DLP.Incident.app_type | String | The application type, for example web-browsing. |
+| DLP.Incident.app_instance_id | String | The application instance ID. |
+| DLP.Incident.app_tags | Unknown | The application tags. |
+| DLP.Incident.data_patterns.id | String | The data pattern ID. |
+| DLP.Incident.data_patterns.name | String | The data pattern name. |
+| DLP.Incident.data_patterns.type | String | The data pattern type, for example predefined. |
+| DLP.Incident.data_patterns.technique | String | The detection technique, for example file_property. |
+| DLP.Incident.data_patterns.version | Number | The data pattern version. |
+| DLP.Incident.data_patterns.high_confidence_frequency | Number | The number of high confidence occurrences. |
+| DLP.Incident.data_patterns.medium_confidence_frequency | Number | The number of medium confidence occurrences. |
+| DLP.Incident.data_patterns.low_confidence_frequency | Number | The number of low confidence occurrences. |
+| DLP.Incident.data_patterns.total_detection_frequency | Number | The total number of detections. |
+| DLP.Incident.data_patterns.detection_frequency | Number | The number of detections. |
+| DLP.Incident.data_patterns.strict_detection_frequency | Number | The number of strict detections. |
+| DLP.Incident.data_patterns.total_strict_detection_frequency | Number | The total number of strict detections. |
+| DLP.Incident.data_patterns.unique_high_confidence_frequency | Number | The number of unique high confidence occurrences. |
+| DLP.Incident.data_patterns.unique_medium_confidence_frequency | Number | The number of unique medium confidence occurrences. |
+| DLP.Incident.data_patterns.unique_low_confidence_frequency | Number | The number of unique low confidence occurrences. |
+| DLP.Incident.data_patterns.weighted_frequency | Number | The weighted detection frequency. |
+| DLP.Incident.data_patterns.category_score | Number | The data pattern category score. |
+| DLP.Incident.data_patterns.sub_category_score | Number | The data pattern sub-category score. |
+| DLP.Incident.policy.policy_type | String | The policy type, for example network. |
+| DLP.Incident.policy.policy_version | String | The policy version. |
+| DLP.Incident.device_info | Unknown | The device details, for example its IP address and serial number. Returned as an object or a list. |
+| DLP.Incident.peripheral_info | Unknown | The peripheral device details. |
+| DLP.Incident.endpoint_os_info | Unknown | The endpoint operating system details. |
+| DLP.Incident.exception_rule_results.id | String | The exception rule ID. |
+| DLP.Incident.exception_rule_results.action | String | The exception rule action. |
+| DLP.Incident.exception_rule_results.data_profile_id | String | The data profile ID of the exception rule. |
+| DLP.Incident.exception_rule_results.destination_app | String | The destination application of the exception rule. |
+| DLP.Incident.exception_rule_results.destination_url | String | The destination URL of the exception rule. |
+| DLP.Incident.exception_rule_results.source_user | String | The source user of the exception rule. |
+| DLP.Incident.exception_rule_results.source_group | String | The source group of the exception rule. |
+| DLP.Incident.exception_rule_results.log_severity | String | The log severity of the exception rule. |
+| DLP.Incident.exception_rule_results.version | Unknown | The exception rule version. |
+
+#### Command example
+
+```!pan-dlp-get-incident-details incident_id=1b4e28ba-2fa1-11d2-883f-0016d3cca427```
+
+#### Human Readable Output
+
+>### DLP Incident 1b4e28ba-2fa1-11d2-883f-0016d3cca427
+>
+>|ID|Status|Severity|Action|Channel|User Email|User Name|User Department|User Manager|URL|Source|Destination|Asset Name|Data Profiles|
+>|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+>| 1b4e28ba-2fa1-11d2-883f-0016d3cca427 | New | 1 | alert | NGFW | user@example.com | Test User | Finance | CN=Test Manager,DC=example,DC=com | https://example.com/upload | 10.0.0.1 | 10.0.0.2 | document.pdf | Encrypted File, RFC1918 Profile |
+
 ### pan-dlp-exemption-eligible
 
 ***

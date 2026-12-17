@@ -373,6 +373,20 @@ class Client(BaseClient):
         query_string = urllib.parse.urlencode({"token": token, "offset": offset, "pageSize": page_size})
         return self._get_dlp_api_call(full_url=f"{self._v4_incidents_url()}?{query_string}")
 
+    def get_incident_details(self, incident_id: str) -> tuple[dict[str, Any], int]:
+        """Get the full details of a single incident from the v4 per-incident endpoint.
+
+        Unlike the inventory query, this endpoint returns the full row: user, URL, network
+        source and destination, asset, device, data profile and data pattern details.
+
+        Args:
+            incident_id: The DLP incident ID.
+
+        Returns:
+            (response_json, status_code) — response contains ``status`` and ``rows``.
+        """
+        return self._get_dlp_api_call(full_url=f"{self._v4_incidents_url()}/{urllib.parse.quote(incident_id, safe='')}")
+
     def update_dlp_incident(
         self,
         incident_id: str,
@@ -560,6 +574,117 @@ def get_dlp_report_command(client: Client, args: dict) -> CommandResults:
     service_name = args.get("service_name")
     report_json, _ = client.get_dlp_report(report_id, fetch_snippets, service_name)
     return parse_dlp_report(report_json)
+
+
+INCIDENT_DETAILS_HEADERS = [
+    "ID",
+    "Status",
+    "Severity",
+    "Action",
+    "Channel",
+    "User Email",
+    "User Name",
+    "User Department",
+    "User Manager",
+    "URL",
+    "Source",
+    "Destination",
+    "Asset Name",
+    "Data Profiles",
+]
+
+
+def incident_details_to_human_readable(incident_id: str, incident: dict) -> str:
+    """
+    Build the war-room table of the main fields of a v4 incident detail row.
+
+    Args:
+        incident_id: The DLP incident ID the command was called with.
+        incident: The ``rows[0]`` object of the per-incident response.
+
+    Returns:
+        str: Markdown table.
+    """
+    data_profiles = incident.get("data_profiles") or []
+    row = {
+        "ID": incident.get("id"),
+        "Status": incident.get("status"),
+        "Severity": incident.get("severity"),
+        "Action": incident.get("action"),
+        "Channel": incident.get("control_point"),
+        "User Email": incident.get("user_email"),
+        "User Name": incident.get("user_name"),
+        "User Department": incident.get("user_department"),
+        "User Manager": incident.get("user_manager"),
+        "URL": incident.get("url"),
+        "Source": incident.get("source"),
+        "Destination": incident.get("destination"),
+        "Asset Name": incident.get("asset_name"),
+        "Data Profiles": ", ".join(str(p.get("name")) for p in data_profiles if isinstance(p, dict) and p.get("name")),
+    }
+    return tableToMarkdown(f"DLP Incident {incident_id}", row, headers=INCIDENT_DETAILS_HEADERS, removeNull=False)
+
+
+@polling_function(
+    name="pan-dlp-get-incident-details",
+    interval=arg_to_number(demisto.args().get("interval_in_seconds", 30)) or 30,
+    timeout=arg_to_number(demisto.args().get("timeout_in_seconds", 600)) or 600,
+    requires_polling_arg=False,
+)
+def get_incident_details_command(args: dict, client: Client) -> PollResult:
+    """
+    Get the full details of a single DLP incident, polling while the backend reports PENDING.
+
+    Args:
+        args: Command arguments.
+        client: DLP client.
+
+    Returns:
+        PollResult: The incident when READY, otherwise a request to poll again.
+    """
+    incident_id = str(args.get("incident_id") or "").strip()
+    if not incident_id:
+        raise DemistoException("The incident_id argument is required.")
+    polling = argToBoolean(args.get("polling", True))
+
+    response, status_code = client.get_incident_details(incident_id)
+    demisto.debug(f"Incident details for {incident_id=}: {status_code=}, status={response.get('status')}.")
+
+    # The endpoint does not document its unknown-ID response, so both 400 and 404 mean "not found".
+    if status_code in (400, 404):
+        raise DemistoException(f"Incident {incident_id} was not found.")
+    if status_code not in (200, 201, 204):
+        error_message = response.get("error") or response.get("message") or "Could not determine the error reason."
+        raise DemistoException(
+            f"Failed to get the details of incident {incident_id}, got status code {status_code}. {error_message}"
+        )
+
+    rows = response.get("rows") or []
+    query_status = response.get("status")
+    if not rows:
+        if query_status == "PENDING":
+            if not polling:
+                raise DemistoException(f"Incident {incident_id} details are not ready yet. Retry the command.")
+            return PollResult(response=None, continue_to_poll=True, args_for_next_run=args)
+        if query_status == "READY":
+            raise DemistoException(f"Incident {incident_id} was not found.")
+        # Any other status (or an empty body) is a backend failure, not a missing incident.
+        status_description = response.get("status_description") or "Could not determine the error reason."
+        raise DemistoException(
+            f"Failed to get the details of incident {incident_id}, got query status {query_status}. {status_description}"
+        )
+
+    incident = rows[0]
+    return PollResult(
+        response=CommandResults(
+            outputs_prefix="DLP.Incident",
+            outputs_key_field="id",
+            outputs=incident,
+            readable_output=incident_details_to_human_readable(incident_id, incident),
+            raw_response=response,
+        ),
+        continue_to_poll=False,
+    )
 
 
 def test(client: Client, params: dict):
@@ -1184,6 +1309,8 @@ def main():
             demisto.setLastRun(next_run)
         elif command == "pan-dlp-update-incident":
             return_results(update_incident_command(client, args))
+        elif command == "pan-dlp-get-incident-details":
+            return_results(get_incident_details_command(args, client))
         elif command == "pan-dlp-exemption-eligible":
             return_results(exemption_eligible_command(args, params))
         elif command == "pan-dlp-slack-message":
