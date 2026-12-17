@@ -1,0 +1,31 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmdetectiondate",
+    "closeForm": true,
+    "content": true,
+    "description": "When ASM first attributed the asset to the company.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmdetectiondate",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Detection Date",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "date",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

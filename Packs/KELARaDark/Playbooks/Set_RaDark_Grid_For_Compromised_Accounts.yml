@@ -1,4 +1,4 @@
-description: Set grid for RaDark - Compromised Accounts incidents.
+description: 'Deprecated. No available replacement. Set grid for RaDark - Compromised Accounts incidents.'
 id: Set RaDark Grid For Compromised Accounts
 inputs: []
 name: Set RaDark Grid For Compromised Accounts
@@ -73,15 +73,13 @@ tasks:
     quietmode: 0
     scriptarguments:
       columns:
-        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Additional
-          Data, Country, ISP, Infection Type, Price
+        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Additional Data, Country, ISP, Infection Type, Price
       context_path:
         simple: Radark.itemDetails.items
       grid_id:
         simple: kelaradarktablerussianmarket
       keys:
-        simple: item_id, bot_id, updated_date, resource, username, password, additional_data,
-          country, isp, infection_type, price
+        simple: item_id, bot_id, updated_date, resource, username, password, additional_data, country, isp, infection_type, price
     separatecontext: false
     skipunavailable: false
     task:
@@ -115,15 +113,13 @@ tasks:
     quietmode: 0
     scriptarguments:
       columns:
-        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Country,
-          Source IP, Infection Type
+        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Country, Source IP, Infection Type
       context_path:
         simple: Radark.itemDetails.items
       grid_id:
         simple: kelaradarktableagressor
       keys:
-        simple: item_id, bot_id, updated_date, resource, username, password, country,
-          source_ip, infection_type
+        simple: item_id, bot_id, updated_date, resource, username, password, country, source_ip, infection_type
     separatecontext: false
     skipunavailable: false
     task:
@@ -157,15 +153,13 @@ tasks:
     quietmode: 0
     scriptarguments:
       columns:
-        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Additional
-          Data, Country, Source IP, Price
+        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Additional Data, Country, Source IP, Price
       context_path:
         simple: Radark.itemDetails.items
       grid_id:
         simple: kelaradarktablebotnets
       keys:
-        simple: item_id, bot_id, updated_date, resource, username, password, additional_data,
-          country, source_ip, price
+        simple: item_id, bot_id, updated_date, resource, username, password, additional_data, country, source_ip, price
     separatecontext: false
     skipunavailable: false
     task:
@@ -250,8 +244,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Return the sub type of the incident in order to set the proper
-        grid table.
+      description: Return the sub type of the incident in order to set the proper grid table.
       id: 35bb128c-869d-4067-8d4b-1f7338130f62
       iscommand: false
       name: RaDark - Extract Compromised Accounts Grid Type
@@ -309,15 +302,13 @@ tasks:
     quietmode: 0
     scriptarguments:
       columns:
-        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Country,
-          Tags, Price
+        simple: Item ID, Bot ID, Updated Date, Resource, Username, Password, Country, Tags, Price
       context_path:
         simple: Radark.itemDetails.items
       grid_id:
         simple: kelaradarktabletwoeasy
       keys:
-        simple: item_id, bot_id, updated_date, resource, username, password, country,
-          tags, price
+        simple: item_id, bot_id, updated_date, resource, username, password, country, tags, price
     separatecontext: false
     skipunavailable: false
     task:
@@ -357,3 +348,4 @@ view: |-
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true

@@ -847,7 +847,7 @@ script:
       type: String
   script: ''
   subtype: python3
-  dockerimage: demisto/python3:3.12.14.12343672
+  dockerimage: demisto/python3:3.12.16.15110613
   type: python
 fromversion: 6.10.0
 tests:

@@ -125,7 +125,7 @@ script:
       name: limit
     description: Gets indicators from the feed.
     name: public-dns-get-indicators
-  dockerimage: demisto/netutils:1.0.0.10187688
+  dockerimage: demisto/netutils:1.0.0.14788468
   feed: true
   runonce: false
   script: '-'
