@@ -1446,6 +1446,37 @@ def test_get_events_command_failure_in_one_stream_does_not_block_the_other(mocke
     assert {e["id"] for e in outputs} == {"FAKE_COMPLIANCE_EVENT_001"}
 
 
+def test_get_events_command_arg_narrows_selection_ignores_unselected_stream_keys(mocker):
+    """Instance defaults to all event types, only the Admin key exists, and the user asks for audit only.
+
+    The unselected Compliance types must not trigger a missing-Compliance-key error.
+    """
+    client = _make_client(compliance_api_key="")
+    mocker.patch.object(module, "fetch_audit_logs", return_value=([{"id": "FAKE_AUDIT_EVENT_001"}], {}))
+    compliance_mock = mocker.patch.object(module, "fetch_compliance_logs")
+    params = {"event_types_to_fetch": ["OpenAI Audit logs", *module.EVENT_TYPE_LABEL_TO_API]}
+
+    result = module.get_events_command(client=client, args={"event_type": "OpenAI Audit logs"}, params=params)
+
+    assert {e["id"] for e in cast(list, result.outputs)} == {"FAKE_AUDIT_EVENT_001"}
+    compliance_mock.assert_not_called()
+
+
+def test_get_events_command_arg_widens_selection_raises_missing_key(mocker):
+    """Instance is audit-only; the user asks for a Compliance type without a Compliance key.
+
+    The command must fail with the clear missing-key error instead of silently returning no events.
+    """
+    client = _make_client(compliance_api_key="")
+    compliance_mock = mocker.patch.object(module, "fetch_compliance_logs")
+    params = {"event_types_to_fetch": ["OpenAI Audit logs"], "workspace_id": "FAKE_WORKSPACE_ID"}
+
+    with pytest.raises(DemistoException, match="Compliance API Key"):
+        module.get_events_command(client=client, args={"event_type": "Compliance Audit"}, params=params)
+
+    compliance_mock.assert_not_called()
+
+
 # endregion
 
 
@@ -3054,7 +3085,7 @@ def test_parse_integration_params_skips_collector_validation_when_disabled():
         pytest.param("test-module", {"isFetchEvents": False}, False, id="test-module-fetch-false"),
         pytest.param("test-module", {"isFetchEvents": True}, True, id="test-module-fetch-enabled"),
         pytest.param("fetch-events", {}, True, id="fetch-events"),
-        pytest.param("openai-get-events", {}, True, id="get-events"),
+        pytest.param("openai-get-events", {}, False, id="get-events-validates-effective-selection-itself"),
     ],
 )
 def test_should_validate_collector_config(command, params, expected):

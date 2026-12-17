@@ -1653,18 +1653,18 @@ def parse_event_types_to_fetch(raw_event_types: Any) -> list[str]:
     return event_types_to_fetch
 
 
-COLLECTOR_COMMANDS = ("fetch-events", "openai-get-events")
-
-
 def should_validate_collector_config(command: str, params: dict[str, Any]) -> bool:
     """Return True when the event-collector settings are relevant for this execution.
 
-    The event-types/credentials cross-check only matters when events are collected: the collector
-    commands, or `test-module` on an instance with "Fetch events" enabled. Chat/GPT commands must
-    not be blocked by collector settings (e.g. the default event types selection, which is hidden
-    in XSOAR) that the instance does not use.
+    The event-types/credentials cross-check only matters when events are collected: `fetch-events`,
+    or `test-module` on an instance with "Fetch events" enabled. Chat/GPT commands must not be
+    blocked by collector settings (e.g. the default event types selection, which is hidden in
+    XSOAR) that the instance does not use.
+
+    `openai-get-events` is excluded on purpose: its `event_type` argument overrides the instance
+    param, so the command validates the effective selection itself.
     """
-    if command in COLLECTOR_COMMANDS:
+    if command == "fetch-events":
         return True
     return command == "test-module" and argToBoolean(params.get("isFetchEvents") or False)
 
@@ -2324,6 +2324,12 @@ def get_events_command(client: OpenAiClient, args: dict[str, Any], params: dict[
     demisto.debug("[Command openai-get-events] triggered")
 
     collector_params = parse_collector_params(params, args=args)
+    # Validate the effective selection (the `event_type` arg overrides the instance param).
+    validate_event_types_credentials_correlation(
+        event_types_to_fetch=collector_params.event_types_to_fetch,
+        admin_api_key=client.admin_api_key,
+        compliance_api_key=client.compliance_api_key,
+    )
     should_push_events = argToBoolean(args.get("should_push_events", False))  # noqa: F405
 
     demisto.debug(
