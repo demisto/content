@@ -620,24 +620,9 @@ def approve_file_locally_command() -> CommandResults:
     """
 
     args = demisto.args()
-    raw_computer_id = args.get("computerId")
-    raw_file_catalog_id = args.get("fileCatalogId")
-
-    try:
-        computer_id = arg_to_number(raw_computer_id, "computerId", required=True)
-        file_catalog_id = arg_to_number(raw_file_catalog_id, "fileCatalogId", required=True)
-    except (TypeError, ValueError) as error:
-        raise ValueError("computerId and fileCatalogId must be positive integers.") from error
-    if (
-        computer_id is None
-        or file_catalog_id is None
-        or computer_id <= 0
-        or file_catalog_id <= 0
-        or not str(raw_computer_id).isascii()
-        or not str(raw_computer_id).isdigit()
-        or not str(raw_file_catalog_id).isascii()
-        or not str(raw_file_catalog_id).isdigit()
-    ):
+    computer_id = arg_to_number(args.get("computerId"), "computerId", required=True)
+    file_catalog_id = arg_to_number(args.get("fileCatalogId"), "fileCatalogId", required=True)
+    if computer_id is None or file_catalog_id is None or computer_id <= 0 or file_catalog_id <= 0:
         raise ValueError("computerId and fileCatalogId must be positive integers.")
 
     approve_file_locally(computer_id, file_catalog_id)
