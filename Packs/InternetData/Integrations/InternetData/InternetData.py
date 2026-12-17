@@ -87,7 +87,9 @@ def scores_suspicious(raw: dict[str, Any]) -> bool:
 
 
 def provider(raw: dict[str, Any], flag: str) -> str:
-    detail = raw.get(flag) if isinstance(raw.get(flag), dict) else {}
+    detail = raw.get(flag)
+    if not isinstance(detail, dict):
+        return ""
     return detail.get("provider_name") or detail.get("provider") or ""
 
 
