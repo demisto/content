@@ -1,0 +1,69 @@
+name: ServiceNowMCPStandardConnector
+display: ServiceNow MCP (Standard Connector)
+description: This integration is configured automatically as part of the ServiceNow connector. Do not configure this integration directly. Set it up from the connector page instead.
+category: Case Management
+provider: ServiceNow
+sectionorder:
+- Connect
+commonfields:
+  id: ServiceNowMCPStandardConnector
+  version: -1
+configuration:
+- name: instance_url
+  section: Connect
+  display: ServiceNow Instance URL
+  type: 0
+  required: false
+  additionalinfo: |
+    The ServiceNow instance URL (e.g., `https://dev12345.service-now.com`).
+- name: server_name
+  section: Connect
+  display: MCP Server Name
+  type: 0
+  defaultvalue: sn_mcp_server_default
+  required: true
+  additionalinfo: |
+    The name of the MCP server on the ServiceNow instance. Use `sn_mcp_server_default` for the preconfigured Quickstart Server.
+- name: insecure
+  section: Connect
+  display: Trust any certificate (not secure)
+  type: 8
+  advanced: true
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of available tools in the ServiceNow MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+      required: true
+    - name: arguments
+      description: Parameters for the tool execution.
+    description: Calls a specific tool on the MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  - description: Test the authentication configuration with the MCP server.
+    name: servicenow-mcp-auth-test
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.14782130
+  mcp: true
+fromversion: 8.15.0
+tests:
+- No tests (auto formatted)
+marketplaces:
+- platform
+supportedModules:
+- asm
+- exposure_management
+- agentix
+- cloud
+- cloud_runtime_security
+- cloud_posture
+- xsiam
+- edr

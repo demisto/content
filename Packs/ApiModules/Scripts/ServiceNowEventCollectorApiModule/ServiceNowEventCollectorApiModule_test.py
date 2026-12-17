@@ -3,9 +3,9 @@ from datetime import datetime, timedelta
 import pytest
 import copy
 
-import ServiceNowEventCollector
+import ServiceNowEventCollectorApiModule as ServiceNowEventCollector
 from CommonServerPython import DemistoException, CommandResults
-from ServiceNowEventCollector import (
+from ServiceNowEventCollectorApiModule import (
     DATE_FORMAT,
     LOGS_DATE_FORMAT,
     LogType,
@@ -239,7 +239,7 @@ class TestFetchActivity:
         last_run = {}
 
         search_events_mock = mocker.patch.object(Client, "search_events", return_value=[])
-        mocker.patch("ServiceNowEventCollector.enrich_events", return_value="")
+        mocker.patch("ServiceNowEventCollectorApiModule.enrich_events", return_value="")
 
         all_events, command_results = get_events_command(self.client, args, LogType.SYSLOG_TRANSACTIONS, last_run)
 
@@ -369,15 +369,16 @@ class TestFetchActivity:
         mock_case_events = [{"sys_id": 3, "sys_created_on": "2023-01-04 01:03:00"}]
 
         mocker.patch(
-            "ServiceNowEventCollector.get_from_date",
+            "ServiceNowEventCollectorApiModule.get_from_date",
             side_effect=["2023-01-01T00:00:00Z", "2023-01-01T00:00:00Z", "2023-01-01T00:00:00Z"],
         )
         mocker.patch.object(self.client, "search_events", side_effect=[mock_audit_events, mock_syslog_events, mock_case_events])
         mock_enrich = mocker.patch(
-            "ServiceNowEventCollector.enrich_events", side_effect=[mock_audit_events, mock_syslog_events, mock_case_events]
+            "ServiceNowEventCollectorApiModule.enrich_events",
+            side_effect=[mock_audit_events, mock_syslog_events, mock_case_events],
         )
         mock_deduplicate = mocker.patch(
-            "ServiceNowEventCollector.deduplicate_events",
+            "ServiceNowEventCollectorApiModule.deduplicate_events",
             side_effect=[(mock_audit_events, {"1"}), (mock_syslog_events, {"2"}), (mock_case_events, {"3"})],
         )
 
@@ -1398,7 +1399,7 @@ def test_module_of_testing_success_and_failure(mocker):
         fetch_limit_outbound_http=10,
     )
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", return_value=([], {}))
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", return_value=([], {}))
     assert module_of_testing(client, [LogType.AUDIT]) == "ok"
 
 
@@ -1445,7 +1446,7 @@ def test_module_of_testing_caps_and_restores_fetch_limits(mocker):
         captured_limits.update(passed_client.fetch_limits)
         return [], {}
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", side_effect=fake_fetch)
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", side_effect=fake_fetch)
 
     assert module_of_testing(client, [LogType.AUDIT]) == "ok"
 
@@ -1492,7 +1493,7 @@ def test_module_of_testing_restores_fetch_limits_on_failure(mocker):
     )
     client.fetch_limits = dict(original_limits)
 
-    mocker.patch("ServiceNowEventCollector.fetch_events_command", side_effect=DemistoException("boom"))
+    mocker.patch("ServiceNowEventCollectorApiModule.fetch_events_command", side_effect=DemistoException("boom"))
 
     with pytest.raises(DemistoException):
         module_of_testing(client, [LogType.AUDIT])
@@ -1515,7 +1516,7 @@ def test_login_command_oauth_not_enabled(mocker):
     client = mocker.Mock()
     client.sn_client.use_oauth = False
 
-    return_error_mock = mocker.patch("ServiceNowEventCollector.return_error")
+    return_error_mock = mocker.patch("ServiceNowEventCollectorApiModule.return_error")
 
     login_command(client, "user", "pass")
 
@@ -1563,7 +1564,7 @@ def test_login_command_failure(mocker):
     client.sn_client.use_oauth = True
     client.sn_client.login.side_effect = Exception("Invalid credentials")
 
-    return_error_mock = mocker.patch("ServiceNowEventCollector.return_error")
+    return_error_mock = mocker.patch("ServiceNowEventCollectorApiModule.return_error")
 
     login_command(client, "user", "pass")
 
@@ -1592,7 +1593,7 @@ def test_main_for_get_events_commands(mocker, command, expected_log_type):
         - Ensure 'get_events_command' is called with the correct log type.
         - Ensure results are returned and events are sent to XSIAM.
     """
-    from ServiceNowEventCollector import main
+    from ServiceNowEventCollectorApiModule import run_servicenow_event_collector_integration as main
     import demistomock as demisto
 
     # Mock external dependencies
@@ -1600,12 +1601,12 @@ def test_main_for_get_events_commands(mocker, command, expected_log_type):
     mocker.patch.object(demisto, "command", return_value=command)
     mocker.patch.object(demisto, "args", return_value={"should_push_events": "true"})
     mocker.patch.object(demisto, "getLastRun", return_value={})
-    mocker.patch("ServiceNowEventCollector.Client")
+    mocker.patch("ServiceNowEventCollectorApiModule.Client")
     mock_get_events = mocker.patch(
-        "ServiceNowEventCollector.get_events_command", return_value=([{"event": "1"}], "readable_output")
+        "ServiceNowEventCollectorApiModule.get_events_command", return_value=([{"event": "1"}], "readable_output")
     )
-    mock_return_results = mocker.patch("ServiceNowEventCollector.return_results")
-    mock_send_events = mocker.patch("ServiceNowEventCollector.send_events_to_xsiam")
+    mock_return_results = mocker.patch("ServiceNowEventCollectorApiModule.return_results")
+    mock_send_events = mocker.patch("ServiceNowEventCollectorApiModule.send_events_to_xsiam")
 
     main()
 
@@ -1627,7 +1628,7 @@ def test_main_for_fetch_event_command(mocker):
         - Ensure 'get_events_command' is called with the correct log type.
         - Ensure results are returned and events are sent to XSIAM.
     """
-    from ServiceNowEventCollector import main
+    from ServiceNowEventCollectorApiModule import run_servicenow_event_collector_integration as main
     import demistomock as demisto
 
     # Mock external dependencies
@@ -1635,12 +1636,12 @@ def test_main_for_fetch_event_command(mocker):
     mocker.patch.object(demisto, "command", return_value="fetch-events")
     mocker.patch.object(demisto, "args", return_value={"should_push_events": "true"})
     mocker.patch.object(demisto, "getLastRun", return_value={})
-    mocker.patch("ServiceNowEventCollector.Client")
+    mocker.patch("ServiceNowEventCollectorApiModule.Client")
     mock_fetch_events = mocker.patch(
-        "ServiceNowEventCollector.fetch_events_command", return_value=([{"event": "1"}], {"next run": ""})
+        "ServiceNowEventCollectorApiModule.fetch_events_command", return_value=([{"event": "1"}], {"next run": ""})
     )
 
-    mock_send_events = mocker.patch("ServiceNowEventCollector.send_events_to_xsiam")
+    mock_send_events = mocker.patch("ServiceNowEventCollectorApiModule.send_events_to_xsiam")
     mock_set_last_run = mocker.patch.object(demisto, "setLastRun")
 
     main()

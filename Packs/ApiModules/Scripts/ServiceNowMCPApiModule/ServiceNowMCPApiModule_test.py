@@ -2,7 +2,15 @@ import pytest
 from pytest_mock import MockerFixture
 
 import demistomock as demisto
-from ServiceNowMCP import main, build_servicenow_urls, validate_required_params, DEFAULT_MCP_SERVER_NAME
+import ServiceNowMCPApiModule
+from CommonServerPython import UcpException
+from ServiceNowMCPApiModule import (
+    DEFAULT_MCP_SERVER_NAME,
+    build_servicenow_urls,
+    get_ucp_mcp_access_token,
+    validate_required_params,
+)
+from ServiceNowMCPApiModule import run_servicenow_mcp_integration as main
 
 
 VALID_PARAMS = {
@@ -102,11 +110,11 @@ class TestMain:
 
         mock_client = mocker.MagicMock()
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="test-module")
-        mock_return_error = mocker.patch("ServiceNowMCP.return_error")
+        mock_return_error = mocker.patch("ServiceNowMCPApiModule.return_error")
 
         await main()
 
@@ -131,11 +139,11 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.list_tools = mock_list_tools
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
-        mock_return_results = mocker.patch("ServiceNowMCP.return_results")
+        mock_return_results = mocker.patch("ServiceNowMCPApiModule.return_results")
 
         await main()
 
@@ -161,11 +169,11 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.call_tool = mock_call_tool
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={"name": "lookup_incident", "arguments": '{"number": "INC0010001"}'})
         mocker.patch.object(demisto, "command", return_value="call-tool")
-        mock_return_results = mocker.patch("ServiceNowMCP.return_results")
+        mock_return_results = mocker.patch("ServiceNowMCPApiModule.return_results")
 
         await main()
 
@@ -192,11 +200,11 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.call_tool = mock_call_tool
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={"name": "list_incidents"})
         mocker.patch.object(demisto, "command", return_value="call-tool")
-        mock_return_results = mocker.patch("ServiceNowMCP.return_results")
+        mock_return_results = mocker.patch("ServiceNowMCPApiModule.return_results")
 
         await main()
 
@@ -222,11 +230,11 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.test_connection = mock_test_connection
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="servicenow-mcp-auth-test")
-        mock_return_results = mocker.patch("ServiceNowMCP.return_results")
+        mock_return_results = mocker.patch("ServiceNowMCPApiModule.return_results")
 
         await main()
 
@@ -251,12 +259,12 @@ class TestMain:
 
         mock_client = mocker.MagicMock()
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
-        mocker.patch("ServiceNowMCP.generate_login_url", side_effect=mock_generate_login_url)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.generate_login_url", side_effect=mock_generate_login_url)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="servicenow-mcp-generate-login-url")
-        mock_return_results = mocker.patch("ServiceNowMCP.return_results")
+        mock_return_results = mocker.patch("ServiceNowMCPApiModule.return_results")
 
         await main()
 
@@ -277,11 +285,11 @@ class TestMain:
 
         mock_client = mocker.MagicMock()
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="unknown-command")
-        mock_return_error = mocker.patch("ServiceNowMCP.return_error")
+        mock_return_error = mocker.patch("ServiceNowMCPApiModule.return_error")
 
         await main()
 
@@ -305,11 +313,11 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.list_tools = mock_list_tools_with_error
         mock_client.close = mock_close
-        mocker.patch("ServiceNowMCP.Client", return_value=mock_client)
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
         mocker.patch.object(demisto, "params", return_value=VALID_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
-        mock_return_error = mocker.patch("ServiceNowMCP.return_error")
+        mock_return_error = mocker.patch("ServiceNowMCPApiModule.return_error")
 
         await main()
 
@@ -330,7 +338,7 @@ class TestMain:
         mocker.patch.object(demisto, "params", return_value=params)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
-        mock_return_error = mocker.patch("ServiceNowMCP.return_error")
+        mock_return_error = mocker.patch("ServiceNowMCPApiModule.return_error")
 
         await main()
 
@@ -350,10 +358,114 @@ class TestMain:
         mocker.patch.object(demisto, "params", return_value=params)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
-        mock_return_error = mocker.patch("ServiceNowMCP.return_error")
+        mock_return_error = mocker.patch("ServiceNowMCPApiModule.return_error")
 
         await main()
 
         mock_return_error.assert_called_once()
         error_call = mock_return_error.call_args[0][0]
         assert "Client ID and Client Secret" in error_call
+
+
+""" CONNECTUS (UCP) """
+
+MCP_UCP_PROFILES = [
+    {"method_unique_id": "mcp-oauth", "type": "oauth2_authorization_code", "capability": "automation-and-remediation"},
+    {
+        "method_unique_id": "mcp-grouped",
+        "type": "passthrough",
+        "capability": "automation-and-remediation",
+        "metadata": {"xsoar": {"interpolation_mapping": "auth_code:auth_code.password"}},
+    },
+]
+
+
+@pytest.fixture
+def mcp_ucp(mocker: MockerFixture):
+    """
+    Run under UCP; the returned setter selects the profile and its credential envelope.
+    """
+    mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={"connectionProfiles": MCP_UCP_PROFILES})
+
+    def select(method_unique_id: str, envelope: dict):
+        mocker.patch.object(ServiceNowMCPApiModule, "get_ucp_method_unique_id", return_value=method_unique_id)
+        return mocker.patch.object(ServiceNowMCPApiModule, "get_ucp_credentials", return_value=envelope)
+
+    return select
+
+
+class TestGetUcpMcpAccessToken:
+    def test_returns_empty_without_ucp(self, mocker: MockerFixture):
+        mocker.patch.object(demisto, "unifiedConnectorMetadata", return_value={})
+        assert get_ucp_mcp_access_token() == ""
+
+    def test_returns_platform_token(self, mcp_ucp):
+        mcp_ucp("mcp-oauth", {"type": "oauth2", "oauth2": {"access_token": "platform_token"}})
+        assert get_ucp_mcp_access_token() == "platform_token"
+
+    def test_skips_interpolated_profile(self, mcp_ucp):
+        credentials_mock = mcp_ucp("mcp-grouped", {"type": "passthrough"})
+        assert get_ucp_mcp_access_token() == ""
+        assert credentials_mock.call_count == 0
+
+    def test_raises_on_empty_token(self, mcp_ucp):
+        mcp_ucp("mcp-oauth", {"type": "oauth2", "oauth2": {}})
+        with pytest.raises(UcpException):
+            get_ucp_mcp_access_token()
+
+
+class TestMainUcp:
+    @pytest.mark.asyncio
+    async def test_builds_bearer_client_without_oauth_params(self, mocker: MockerFixture, mcp_ucp):
+        """Given: The connector's OAuth 2.0 profile and only the instance URL in the params.
+        When: list-tools runs.
+        Then: The client is built with the platform token as a Bearer token.
+        """
+        mcp_ucp("mcp-oauth", {"type": "oauth2", "oauth2": {"access_token": "platform_token"}})
+
+        async def mock_list_tools(server_name):
+            return {"tools": []}
+
+        async def mock_close():
+            pass
+
+        mock_client = mocker.MagicMock()
+        mock_client.list_tools = mock_list_tools
+        mock_client.close = mock_close
+        client_cls = mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
+        mocker.patch.object(demisto, "params", return_value={"instance_url": "https://dev1.service-now.com"})
+        mocker.patch.object(demisto, "args", return_value={})
+        mocker.patch.object(demisto, "command", return_value="list-tools")
+        mocker.patch("ServiceNowMCPApiModule.return_results")
+
+        await main()
+
+        assert client_cls.call_args.kwargs["auth_type"] == "Bearer"
+        assert client_cls.call_args.kwargs["token"] == "platform_token"
+
+    @pytest.mark.asyncio
+    async def test_test_module_runs_connection_test(self, mocker: MockerFixture, mcp_ucp):
+        """Given: The connector's OAuth 2.0 profile.
+        When: test-module runs.
+        Then: The connection is tested instead of pointing the user to the auth-test command.
+        """
+        mcp_ucp("mcp-oauth", {"type": "oauth2", "oauth2": {"access_token": "platform_token"}})
+
+        async def mock_test_connection():
+            return "ok"
+
+        async def mock_close():
+            pass
+
+        mock_client = mocker.MagicMock()
+        mock_client.test_connection = mock_test_connection
+        mock_client.close = mock_close
+        mocker.patch("ServiceNowMCPApiModule.Client", return_value=mock_client)
+        mocker.patch.object(demisto, "params", return_value={"instance_url": "https://dev1.service-now.com"})
+        mocker.patch.object(demisto, "args", return_value={})
+        mocker.patch.object(demisto, "command", return_value="test-module")
+        return_results_mock = mocker.patch("ServiceNowMCPApiModule.return_results")
+
+        await main()
+
+        assert return_results_mock.call_args.args == ("ok",)

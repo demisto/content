@@ -1,11 +1,11 @@
 import pytest
-from ServiceNow_CMDB import (
+from ServiceNowCMDBApiModule import (
     Client,
     add_relation_command,
     create_record_command,
     delete_relation_command,
     get_record_command,
-    main,
+    run_servicenow_cmdb_integration as main,
     records_list_command,
     update_record_command,
 )
@@ -229,12 +229,12 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {"identifier": "basic_user", "password": "basic_pass"},
             "credentials": {"identifier": "oauth_id", "password": "oauth_secret"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        return_results_mock = mocker.patch("ServiceNow_CMDB.return_results")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        return_results_mock = mocker.patch("ServiceNowCMDBApiModule.return_results")
         mocker.patch.object(ServiceNowClient, "http_request", return_value={"result": []})
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         # Verify Client was called with basic_credentials values
@@ -261,13 +261,13 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {},
             "credentials": {"identifier": "legacy_user", "password": "legacy_pass"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        mocker.patch("ServiceNow_CMDB.demisto.debug")
-        return_results_mock = mocker.patch("ServiceNow_CMDB.return_results")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.debug")
+        return_results_mock = mocker.patch("ServiceNowCMDBApiModule.return_results")
         mocker.patch.object(ServiceNowClient, "http_request", return_value={"result": []})
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         # Verify Client was called with legacy fallback values from credentials
@@ -295,13 +295,13 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {"identifier": "basic_user", "password": "basic_pass"},
             "credentials": {"identifier": "my_client_id", "password": "my_client_secret"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
         # return_error must stop execution (like the real one does via sys.exit),
         # otherwise test_module continues to records_list which triggers auto-login HTTP calls.
-        mocker.patch("ServiceNow_CMDB.return_error", side_effect=SystemExit("return_error called"))
+        mocker.patch("ServiceNowCMDBApiModule.return_error", side_effect=SystemExit("return_error called"))
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         with pytest.raises(SystemExit):
             main()
 
@@ -335,13 +335,13 @@ class TestCredentialFlowEndToEnd:
             "kid": "test_kid",
             "sub": "test_sub",
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        mocker.patch("ServiceNow_CMDB.return_results")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        mocker.patch("ServiceNowCMDBApiModule.return_results")
         mocker.patch("ServiceNowApiModule.jwt.encode", return_value="jwt_token_stub")
         mocker.patch.object(ServiceNowClient, "http_request", return_value={"result": []})
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         call_kwargs = client_init_spy.call_args[1]
@@ -370,9 +370,9 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {},
             "credentials": {"identifier": "id", "password": "secret"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        return_error_mock = mocker.patch("ServiceNow_CMDB.return_error")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        return_error_mock = mocker.patch("ServiceNowCMDBApiModule.return_error")
 
         main()
 
@@ -397,13 +397,13 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {"identifier": "partial_user", "password": ""},
             "credentials": {"identifier": "fallback_user", "password": "fallback_pass"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        mocker.patch("ServiceNow_CMDB.demisto.debug")
-        mocker.patch("ServiceNow_CMDB.return_results")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.debug")
+        mocker.patch("ServiceNowCMDBApiModule.return_results")
         mocker.patch.object(ServiceNowClient, "http_request", return_value={"result": []})
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         call_kwargs = client_init_spy.call_args[1]
@@ -425,13 +425,13 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {},
             "credentials": {},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="test-module")
-        mocker.patch("ServiceNow_CMDB.demisto.debug")
-        mocker.patch("ServiceNow_CMDB.return_results")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="test-module")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.debug")
+        mocker.patch("ServiceNowCMDBApiModule.return_results")
         mocker.patch.object(ServiceNowClient, "http_request", return_value={"result": []})
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         call_kwargs = client_init_spy.call_args[1]
@@ -456,13 +456,13 @@ class TestCredentialFlowEndToEnd:
             "basic_credentials": {"identifier": "basic_user", "password": "basic_pass"},
             "credentials": {"identifier": "my_client_id", "password": "my_client_secret"},
         }
-        mocker.patch("ServiceNow_CMDB.demisto.params", return_value=params)
-        mocker.patch("ServiceNow_CMDB.demisto.command", return_value="servicenow-cmdb-oauth-login")
-        mocker.patch("ServiceNow_CMDB.demisto.args", return_value={"username": "login_user", "password": "login_pass"})
+        mocker.patch("ServiceNowCMDBApiModule.demisto.params", return_value=params)
+        mocker.patch("ServiceNowCMDBApiModule.demisto.command", return_value="servicenow-cmdb-oauth-login")
+        mocker.patch("ServiceNowCMDBApiModule.demisto.args", return_value={"username": "login_user", "password": "login_pass"})
         mocker.patch.object(ServiceNowClient, "login")
-        return_outputs_mock = mocker.patch("ServiceNow_CMDB.return_outputs")
+        return_outputs_mock = mocker.patch("ServiceNowCMDBApiModule.return_outputs")
 
-        client_init_spy = mocker.patch("ServiceNow_CMDB.Client", wraps=Client)
+        client_init_spy = mocker.patch("ServiceNowCMDBApiModule.Client", wraps=Client)
         main()
 
         call_kwargs = client_init_spy.call_args[1]
