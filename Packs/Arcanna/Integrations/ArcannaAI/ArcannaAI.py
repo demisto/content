@@ -111,8 +111,8 @@ def export_event(client: Client, default_job_id: int, args: Dict[str, Any]) -> C
     event_id = str(args.get("event_id"))
     result = client.export_event(job_id=job_id, event_id=event_id)
     headers = ["arcanna_event", "status", "ingest_timestamp", "event_id", "error_message"]
-    readable_output = tableToMarkdown(name="Arcanna Event", headers=headers, t=result, removeNull=True)
-    outputs = {"Arcanna.Event(val.job_id && val.job_id === obj.job_id)": createContext(result)}
+    readable_output = tableToMarkdown(name="Arcanna Raw Event", headers=headers, t=result, removeNull=True)
+    outputs = {"Arcanna.RawEvent(val.job_id && val.job_id === obj.job_id)": createContext(result)}
 
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=result)
 
@@ -132,9 +132,9 @@ def get_decision_set(client: Client, default_job_id: int, args: Dict[str, Any]) 
     job_id = args.get("job_id", default_job_id)
     result = client.get_decision_set(job_id=job_id)
     headers = ["decision_set", "error_message"]
-    readable_output = tableToMarkdown(name="Arcanna Event", headers=headers, t=result, removeNull=True)
+    readable_output = tableToMarkdown(name="Arcanna Get Decision Set", headers=headers, t=result, removeNull=True)
     outcome = {"decision_set": result}
-    outputs = {"Arcanna.Event(val.job_id && val.job_id === obj.job_id)": createContext(outcome)}
+    outputs = {"Arcanna.GetDecisionSet(val.job_id && val.job_id === obj.job_id)": createContext(outcome)}
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=result)
 
 
@@ -157,9 +157,9 @@ def post_event(client: Client, default_job_id: int, args: Dict[str, Any]) -> Com
     result = client.send_raw_event(job_id=job_id, payload=payload, id_value=id_value)
 
     headers = ["event_id", "ingest_timestamp", "status", "error_message", "job_id"]
-    readable_output = tableToMarkdown(name="Arcanna Event", headers=headers, t=result, removeNull=True)
+    readable_output = tableToMarkdown(name="Arcanna Send Event", headers=headers, t=result, removeNull=True)
 
-    outputs = {"Arcanna.Event(val.job_id && val.job_id === obj.job_id)": createContext(result)}
+    outputs = {"Arcanna.SendEventDetails(val.job_id && val.job_id === obj.job_id)": createContext(result)}
 
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=result)
 
@@ -173,28 +173,25 @@ def get_event_status(args: Dict[str, Any], client: Client, default_job_id) -> Co
     job_id = args.get("job_id", default_job_id)
     event_id = str(args.get("event_id"))
     result = client.get_event_status(job_id, event_id)
-    polling = args.get("polling")
+    polling = argToBoolean(args.get("polling", True))
     successful_response = result.get("status", "pending_inference") != "pending_inference"
-    outputs = {"Arcanna.Event": createContext(result)}
+    outputs = {"Arcanna.GetEventDetails": createContext(result)}
     headers = [
         "event_id",
         "ingest_timestamp",
         "status",
         "error_message",
         "bucket_state",
-        "result",
         "confidence_score",
         "outlier",
-        "arcanna_label",
+        "result_label",
     ]
     return_data = CommandResults(
-        outputs_prefix="Arcanna.Event",
-        outputs_key_field="event_id",
         outputs=outputs,
-        readable_output=tableToMarkdown(name="Arcanna Event Status", headers=headers, t=result),
+        readable_output=tableToMarkdown(name="Arcanna Get Event Status", headers=headers, t=result),
         raw_response=result,
     )
-    if successful_response or polling == "false":
+    if successful_response or not polling:
         return PollResult(response=return_data, continue_to_poll=False)
     else:
         return PollResult(continue_to_poll=True, response=return_data)
@@ -210,15 +207,12 @@ def send_event_feedback(client: Client, default_job_id: int, args: Dict[str, Any
     event_id = str(args.get("event_id"))
     username = str(args.get("username"))
     feedback = args.get("feedback", "<empty>")
-    decision_set = args.get("valid_decisions", [])
-    if feedback in decision_set is False:
-        raise Exception(f"Error in arcanna-send-event-feedback.Unknown decision - {feedback} ; Valid options: {decision_set} ")
 
     payload = map_to_arcanna_label(feedback, username)
     result = client.send_feedback(job_id, event_id, payload)
     headers = ["feedback_status", "status", "details"]
-    readable_output = tableToMarkdown(name="Arcanna Event", headers=headers, t=result, removeNull=True)
-    outputs = {"Arcanna.Event(val.job_id && val.job_id === obj.job_id)": createContext(result)}
+    readable_output = tableToMarkdown(name="Arcanna Send Event Feedback", headers=headers, t=result, removeNull=True)
+    outputs = {"Arcanna.SendEventFeedback(val.job_id && val.job_id === obj.job_id)": createContext(result)}
 
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=result)
 
@@ -238,7 +232,8 @@ def main() -> None:
     base_url = urljoin(demisto.params()["url"])
     verify_certificate = demisto.params().get("ssl_verification", False)
     proxy = demisto.params().get("proxy", False)
-    default_job_id = int(demisto.params().get("default_job_id", 1201))
+    # Deprecated parameter. job_id is a required argument in all non-deprecated commands.
+    default_job_id = arg_to_number(demisto.params().get("default_job_id"))
     demisto.debug(f"Command being called is {demisto.command()}")
     headers = {"accept": "application/json", "x-arcanna-api-key": api_key}
 
