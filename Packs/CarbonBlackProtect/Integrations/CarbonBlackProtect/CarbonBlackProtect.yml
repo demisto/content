@@ -1558,9 +1558,11 @@ script:
     arguments:
     - name: computerId
       required: true
+      type: number
       description: The ID of the computer on which to approve the file locally.
     - name: fileCatalogId
       required: true
+      type: number
       description: The ID of the file catalog entry to approve locally.
     description: Submits a local file approval request for a specific computer.
     outputs:
