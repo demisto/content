@@ -1,0 +1,108 @@
+display: Fastly Log Explorer
+name: FastlyLogExplorer
+category: Analytics & SIEM
+description: Fastly is a cloud edge platform and content delivery network (CDN) providing content delivery, security, and edge computing services. The Fastly Log Explorer API provides programmatic access to sampled request log records collected by Fastly, which are ingested into Cortex XSIAM for security monitoring, investigation, analytics, and detection.
+provider: Fastly
+supportlevelheader: xsoar
+sectionorder:
+- Connect
+- Collect
+commonfields:
+  id: FastlyLogExplorer
+  version: -1
+configuration:
+- name: url
+  display: Server URL
+  defaultvalue: https://api.fastly.com
+  type: 0
+  required: true
+  section: Connect
+- name: credentials
+  displaypassword: API Token
+  type: 9
+  required: true
+  hiddenusername: true
+  section: Connect
+- name: service_id
+  display: Service ID
+  additionalinfo: The ID of the Fastly service whose Log Explorer records are collected.
+  type: 0
+  required: true
+  section: Connect
+- name: proxy
+  display: Use system proxy settings
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- name: insecure
+  display: Trust any certificate (not secure)
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- name: isFetchEvents
+  display: Fetch events
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- name: eventFetchInterval
+  display: Events Fetch Interval
+  defaultvalue: '1'
+  type: 19
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- name: max_events_fetch
+  display: The maximum number of events per fetch
+  defaultvalue: '1000'
+  type: 0
+  required: false
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+script:
+  commands:
+  - name: fastly-log-explorer-get-events
+    hidden: true
+    description: Retrieves log records from the Fastly Log Explorer API. This command is used for developing/ debugging and is to be used with caution, as it can create events, leading to events duplication and API request limitation exceeding. This command is not supported on XSOAR. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
+    arguments:
+    - name: start_time
+      description: The time from which to retrieve log records. Supports relative time (e.g., "3 hours ago") or ISO 8601 format (e.g., "2025-12-01T00:00:00Z").
+      required: true
+    - name: end_time
+      description: The time up to which to retrieve log records (exclusive). Supports relative time (e.g., "1 hour ago") or ISO 8601 format (e.g., "2025-12-01T00:00:00Z").
+      defaultValue: now
+    - name: limit
+      description: The maximum number of log records to retrieve.
+      defaultValue: '10'
+    - name: should_push_events
+      description: Whether to push the events to Cortex XSIAM (for Cortex XSIAM tenants only).
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+  dockerimage: demisto/fastapi:0.163.1.14846051
+  isfetchevents: true
+  isfetchevents:xsoar: false
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+marketplaces:
+- marketplacev2
+- platform
+fromversion: 8.4.0
+tests:
+- No tests (auto formatted)
