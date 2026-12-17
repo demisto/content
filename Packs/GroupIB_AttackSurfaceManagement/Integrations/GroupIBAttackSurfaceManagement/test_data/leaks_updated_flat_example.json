@@ -1,0 +1,61 @@
+{
+    "companyName": "Company A",
+    "count": "1 of 1",
+    "items": [
+        {
+            "id": "issue-id-3",
+            "companyName": "Company A",
+            "companyWebsite": "example.com",
+            "companyId": "company-id-1",
+            "status": "Detected",
+            "body": {
+                "category": "Leaked Credentials",
+                "type": "Credentials from phishing or malware attack",
+                "status": "Medium severity",
+                "reason": "Found 2 leaked credentials for domain example.com from phishing or malware attack!",
+                "asset": "example.com",
+                "assetId": "asset-id-3",
+                "assetDiscovered": "manual",
+                "assetStatus": "confirmed",
+                "descriptions": "Domain credentials stolen by hackers",
+                "alertMitreInfo": {
+                    "T1078": "Valid Accounts",
+                    "T1110": "Brute Force"
+                },
+                "firstSeen": "2025-04-15T22:10:48+00:00",
+                "lastSeen": "2025-04-15T22:10:48+00:00",
+                "path": [
+                    {
+                        "name": "example.com",
+                        "type": "Domain"
+                    }
+                ],
+                "context": "Credentials for the domain were published in a leak database.",
+                "leakType": "Stealer logs cloud, Combolist",
+                "leakName": "Combolist",
+                "leaksCount": 2,
+                "massiveLeaksCount": 1,
+                "leaks": [
+                    {
+                        "domain": "smtp.example.net",
+                        "leak_name": "Combolist",
+                        "login": "user1@example.com",
+                        "password": "********",
+                        "date": "2025-04-15T22:10:48+00:00"
+                    },
+                    {
+                        "domain": "portal.example.com",
+                        "leak_name": "Combolist",
+                        "login": "user2",
+                        "password": "a******5",
+                        "date": "2025-04-15T22:10:48+00:00"
+                    }
+                ]
+            },
+            "additionInfo": {},
+            "firstSeen": "2025-04-16T02:30:11+00:00",
+            "lastSeen": "2025-04-16T02:30:11+00:00"
+        }
+    ],
+    "seqUpdate": 1744770611000000
+}
