@@ -40,6 +40,34 @@ OAuth 2.0 provides a more secure authentication method using the [Atlassian Deve
 
 > **Note**: The `read:audit-log:confluence` scope is specifically required for the event fetching functionality (`fetch-events` and `confluence-cloud-get-events` commands). Without this scope, event collection will fail.
 
+#### Using the REST API v2 Commands
+
+By default, `!confluence-cloud-oauth-start` requests only the classic scopes listed above, which are enough for the legacy commands and event fetching. The REST API v2 commands (pages, blog posts, footer comments, and spaces) require additional granular scopes. To use them:
+
+1. In the Atlassian Developer Console, add the following granular scopes to your OAuth app:
+
+    | Scope | Description |
+    | --- | --- |
+    | `read:audit-log:confluence` | **Required for event fetching** — Read Confluence audit log records |
+    | `read:content:confluence`, `write:content:confluence`, `delete:content:confluence` | Read, write, and delete content |
+    | `read:content-details:confluence` | Read content details |
+    | `read:page:confluence`, `write:page:confluence`, `delete:page:confluence` | Read, write, and delete pages |
+    | `read:blogpost:confluence`, `write:blogpost:confluence`, `delete:blogpost:confluence` | Read, write, and delete blog posts |
+    | `read:custom-content:confluence`, `write:custom-content:confluence`, `delete:custom-content:confluence` | Read, write, and delete custom content |
+    | `read:comment:confluence`, `write:comment:confluence`, `delete:comment:confluence` | Read, write, and delete comments |
+    | `read:template:confluence`, `write:template:confluence` | Read and write templates |
+    | `read:label:confluence`, `write:label:confluence` | Read and write labels |
+    | `read:watcher:confluence` | Read watchers |
+    | `read:space:confluence`, `write:space:confluence`, `delete:space:confluence` | Read, write, and delete spaces |
+    | `read:space-details:confluence` | Read space details |
+    | `read:group:confluence` | Read group information |
+    | `offline_access` | Enables refresh token for unattended access |
+
+2. Run `!confluence-cloud-oauth-start extended_scopes=true` and authorize the app using the returned link.
+3. Run `!confluence-cloud-oauth-complete code=<your_code>`.
+
+If a REST API v2 command fails because the access token is missing a required scope, the error message explains how to fix it: either re-authorize with `extended_scopes=true`, or, if the token already has the extended scopes, make sure all the scopes above are configured in your OAuth app and authorize again.
+
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
@@ -4130,7 +4158,9 @@ Starts the OAuth 2.0 authentication flow. Returns an authorization URL that the 
 
 #### Input
 
-There are no input arguments for this command.
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| extended_scopes | Whether to request the extended granular OAuth scopes required by the REST API v2 commands (pages, blog posts, footer comments, and spaces). Set to true only if your OAuth 2.0 app is configured with the granular scopes. When false, only the classic scopes required by the legacy commands and event fetching are requested. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 

@@ -147,12 +147,15 @@ class AtlassianOAuthClient(ABC):
         integration_context |= new_authorization_context
         set_integration_context(integration_context)
 
-    def oauth_start(self) -> str:
+    def oauth_start(self, scopes: list[str] | None = None) -> str:
         """
         Start OAuth flow and return authorization URL.
 
         Constructs the Atlassian OAuth 2.0 (3LO) authorization URL with all required
         parameters including the 'state' parameter (required by Atlassian).
+
+        Args:
+            scopes: The OAuth scopes to request. Defaults to the scopes returned by get_oauth_scopes().
 
         Returns:
             Authorization URL for user to visit
@@ -160,7 +163,7 @@ class AtlassianOAuthClient(ABC):
         Raises:
             DemistoException: If no URL is returned
         """
-        scopes = self.get_oauth_scopes()
+        scopes = scopes or self.get_oauth_scopes()
 
         # Generate a random state parameter for CSRF protection (required by Atlassian)
         state = base64.urlsafe_b64encode(os.urandom(24)).decode("utf-8")
@@ -236,48 +239,66 @@ class JiraCloudOAuthClient(AtlassianOAuthClient):
 class ConfluenceCloudOAuthClient(AtlassianOAuthClient):
     """OAuth client specifically for Confluence Cloud instances."""
 
-    def get_oauth_scopes(self) -> list[str]:
+    # Classic scopes required by the original v1 commands and event fetching.
+    LEGACY_OAUTH_SCOPES: list[str] = [
+        "read:audit-log:confluence",
+        "read:confluence-content.all",
+        "read:confluence-space.summary",
+        "read:confluence-user",
+        "read:confluence-groups",
+        "write:confluence-content",
+        "write:confluence-space",
+        "offline_access",  # For refresh token
+    ]
+
+    # Full granular scope set required to authorize both the v2 page/blogpost/space/comment
+    # commands and the retained v1 search/user/group/audit commands with a single access token.
+    EXTENDED_OAUTH_SCOPES: list[str] = [
+        "read:content:confluence",
+        "write:content:confluence",
+        "read:content-details:confluence",
+        "read:space-details:confluence",
+        "delete:content:confluence",
+        "read:audit-log:confluence",
+        "read:page:confluence",
+        "write:page:confluence",
+        "delete:page:confluence",
+        "read:blogpost:confluence",
+        "write:blogpost:confluence",
+        "delete:blogpost:confluence",
+        "read:custom-content:confluence",
+        "write:custom-content:confluence",
+        "delete:custom-content:confluence",
+        "read:comment:confluence",
+        "write:comment:confluence",
+        "delete:comment:confluence",
+        "read:template:confluence",
+        "write:template:confluence",
+        "read:label:confluence",
+        "write:label:confluence",
+        "read:watcher:confluence",
+        "read:space:confluence",
+        "write:space:confluence",
+        "delete:space:confluence",
+        "read:group:confluence",
+        "offline_access",  # For refresh token
+    ]
+
+    def get_oauth_scopes(self, extended_scopes: bool = False) -> list[str]:
         """
         Return the OAuth scopes required for Confluence Cloud.
 
-        This is the full granular scope set required to authorize both the v2
-        page/blogpost/space/comment commands and the retained v1 search/user/group/audit
-        commands with a single access token. Granular scopes must not be mixed with
-        classic scopes in the same authorize request.
+        The legacy (classic) set is the default so existing OAuth apps that were configured
+        before the v2 commands keep working. The extended (granular) set is required by the
+        v2 commands and is requested only when explicitly asked for.
+
+        Args:
+            extended_scopes: Whether to return the granular scope set required by the v2 commands.
 
         Returns:
             List of required OAuth scopes
         """
-        return [
-            "read:content:confluence",
-            "write:content:confluence",
-            "read:content-details:confluence",
-            "read:space-details:confluence",
-            "delete:content:confluence",
-            "read:audit-log:confluence",
-            "read:page:confluence",
-            "write:page:confluence",
-            "delete:page:confluence",
-            "read:blogpost:confluence",
-            "write:blogpost:confluence",
-            "delete:blogpost:confluence",
-            "read:custom-content:confluence",
-            "write:custom-content:confluence",
-            "delete:custom-content:confluence",
-            "read:comment:confluence",
-            "write:comment:confluence",
-            "delete:comment:confluence",
-            "read:template:confluence",
-            "write:template:confluence",
-            "read:label:confluence",
-            "write:label:confluence",
-            "read:watcher:confluence",
-            "read:space:confluence",
-            "write:space:confluence",
-            "delete:space:confluence",
-            "read:group:confluence",
-            "offline_access",  # For refresh token
-        ]
+        return list(self.EXTENDED_OAUTH_SCOPES if extended_scopes else self.LEGACY_OAUTH_SCOPES)
 
 
 class JiraOnPremOAuthClient(AtlassianOAuthClient):
@@ -322,10 +343,13 @@ class JiraOnPremOAuthClient(AtlassianOAuthClient):
         """
         return ["ADMIN"]
 
-    def oauth_start(self) -> str:
+    def oauth_start(self, scopes: list[str] | None = None) -> str:
         """
         Start OAuth flow for On-Prem and return authorization URL.
         Uses PKCE (Proof Key for Code Exchange) for enhanced security.
+
+        Args:
+            scopes: The OAuth scopes to request. Defaults to the scopes returned by get_oauth_scopes().
 
         Returns:
             Authorization URL for user to visit
@@ -348,7 +372,7 @@ class JiraOnPremOAuthClient(AtlassianOAuthClient):
 
             params = assign_params(
                 client_id=self.client_id,
-                scope=" ".join(self.get_oauth_scopes()),
+                scope=" ".join(scopes or self.get_oauth_scopes()),
                 redirect_uri=self.callback_url,
                 code_challenge=code_challenge,
                 code_challenge_method="S256",
