@@ -42,6 +42,8 @@ from OpenAiChatGPTV3 import (
     parse_event_types_to_fetch,
     parse_first_fetch_to_datetime,
     parse_integration_params,
+    should_validate_collector_config,
+    validate_collector_config,
     selected_audit_enabled,
     selected_compliance_event_types,
     send_message_command,
@@ -641,40 +643,171 @@ def test_parse_integration_params_happy_paths(params, expected):
         assert config[key] == value, f"Mismatch on '{key}': {config[key]!r} != {value!r}"
 
 
+_CHAT_ONLY_CONFIG = {"admin_api_key": "", "compliance_api_key": ""}
+_ALL_EVENT_TYPES = ["OpenAI Audit logs", "Conversation Messages", "Apps", "Compliance Audit"]
+
+
 @pytest.mark.parametrize(
-    "params, expected_substr",
+    "command, params, args, config, expected_substr",
     [
         pytest.param(
-            {
-                "event_types_to_fetch": ["NotAnEventType"],
-            },
+            "fetch-events",
+            {"event_types_to_fetch": ["NotAnEventType"]},
+            {},
+            _CHAT_ONLY_CONFIG,
             "Invalid event type",
             id="bad-unknown-event-type",
         ),
         pytest.param(
-            {
-                "admin_api_key": {"password": ""},
-                "event_types_to_fetch": ["OpenAI Audit logs"],
-            },
+            "fetch-events",
+            {"event_types_to_fetch": ["OpenAI Audit logs"]},
+            {},
+            {"admin_api_key": "", "compliance_api_key": "COMPLIANCE_KEY"},
             "Admin API Key",
             id="bad-audit-without-admin-key",
         ),
         pytest.param(
-            {
-                "compliance_api_key": {"password": ""},
-                "event_types_to_fetch": ["Compliance Audit"],
-            },
+            "fetch-events",
+            {"event_types_to_fetch": ["Compliance Audit"]},
+            {},
+            {"admin_api_key": "ADMIN_KEY", "compliance_api_key": ""},
             "Compliance API Key",
             id="bad-compliance-without-compliance-key",
         ),
+        pytest.param(
+            "test-module",
+            {"isFetchEvents": True, "event_types_to_fetch": ["OpenAI Audit logs"]},
+            {},
+            _CHAT_ONLY_CONFIG,
+            "Admin API Key",
+            id="bad-test-module-with-fetch-enabled",
+        ),
+        pytest.param(
+            "openai-get-events",
+            {"event_types_to_fetch": ["OpenAI Audit logs"]},
+            {"event_type": "Compliance Audit"},
+            {"admin_api_key": "ADMIN_KEY", "compliance_api_key": ""},
+            "Compliance API Key",
+            id="bad-get-events-arg-widens-selection",
+        ),
     ],
 )
-def test_parse_integration_params_bad_paths(params, expected_substr):
-    """`parse_integration_params` raises informative `DemistoException` for invalid combos."""
+def test_validate_collector_config_raises(command, params, args, config, expected_substr):
+    """Collector executions raise an informative error when a selected event type has no API key."""
 
-    with pytest.raises(DemistoException) as exc_info:
-        parse_integration_params(params)
-    assert expected_substr in str(exc_info.value)
+    with pytest.raises(DemistoException, match=expected_substr):
+        validate_collector_config(command, params, args, config)
+
+
+@pytest.mark.parametrize(
+    "command, params, args, config",
+    [
+        pytest.param(
+            "gpt-send-message",
+            {"event_types_to_fetch": _ALL_EVENT_TYPES},
+            {},
+            _CHAT_ONLY_CONFIG,
+            id="chat-command-default-event-types-no-keys",
+        ),
+        pytest.param(
+            "gpt-send-message",
+            {"event_types_to_fetch": ["Compliance Audit", "Apps"]},
+            {},
+            {"admin_api_key": "ADMIN_KEY", "compliance_api_key": ""},
+            id="chat-command-compliance-types-without-compliance-key",
+        ),
+        pytest.param(
+            "gpt-send-message",
+            {"event_types_to_fetch": ["RemovedEventType"]},
+            {},
+            _CHAT_ONLY_CONFIG,
+            id="chat-command-stale-event-type-not-parsed",
+        ),
+        pytest.param(
+            "test-module",
+            {"isFetchEvents": False, "event_types_to_fetch": _ALL_EVENT_TYPES},
+            {},
+            _CHAT_ONLY_CONFIG,
+            id="test-module-fetch-disabled",
+        ),
+        pytest.param(
+            "fetch-events",
+            {"event_types_to_fetch": ["OpenAI Audit logs"]},
+            {},
+            {"admin_api_key": "ADMIN_KEY", "compliance_api_key": ""},
+            id="fetch-events-keys-match-selection",
+        ),
+        pytest.param(
+            "openai-get-events",
+            {"event_types_to_fetch": _ALL_EVENT_TYPES},
+            {"event_type": "OpenAI Audit logs"},
+            {"admin_api_key": "ADMIN_KEY", "compliance_api_key": ""},
+            id="get-events-arg-narrows-selection",
+        ),
+    ],
+)
+def test_validate_collector_config_does_not_raise(command, params, args, config):
+    """Non-collector commands are skipped, and collector commands validate only what they will fetch."""
+
+    validate_collector_config(command, params, args, config)
+
+
+@pytest.mark.parametrize(
+    "command, params, expected",
+    [
+        pytest.param("gpt-send-message", {"isFetchEvents": True}, False, id="chat-command"),
+        pytest.param("gpt-list-models", {}, False, id="chat-command-no-params"),
+        pytest.param("test-module", {}, False, id="test-module-fetch-disabled"),
+        pytest.param("test-module", {"isFetchEvents": False}, False, id="test-module-fetch-false"),
+        pytest.param("test-module", {"isFetchEvents": True}, True, id="test-module-fetch-enabled"),
+        pytest.param("test-module", {"isFetchEvents": "true"}, True, id="test-module-fetch-enabled-string"),
+        pytest.param("test-module", {"isFetchEvents": "false"}, False, id="test-module-fetch-disabled-string"),
+        pytest.param("fetch-events", {}, True, id="fetch-events"),
+        pytest.param("openai-get-events", {}, True, id="get-events"),
+    ],
+)
+def test_should_validate_collector_config(command, params, expected):
+    """The collector credentials check runs only for collector executions."""
+    assert should_validate_collector_config(command, params) is expected
+
+
+_TICKET_PARAMS = {
+    "apikey": {"password": "chat-key"},
+    "event_types_to_fetch": "OpenAI Audit logs,Compliance Audit",
+}
+
+
+def _patch_main_runtime(mocker, command, params):
+    """Patch the demisto runtime and result helpers so `main()` can run in a unit test."""
+    mocker.patch.object(module.demisto, "command", return_value=command)
+    mocker.patch.object(module.demisto, "args", return_value={})
+    mocker.patch.object(module.demisto, "params", return_value=params)
+    mocker.patch.object(module.demisto, "error")  # `main()` logs failures via demisto.error (prints to stdout)
+    mocker.patch.object(module, "support_multithreading")
+    return mocker.patch.object(module, "return_results"), mocker.patch.object(module, "return_error")
+
+
+def test_main_chat_command_ignores_collector_event_types_without_keys(mocker):
+    """XSUP-83720: a chat command on an instance with Audit/Compliance selected but no collector keys must run."""
+    _, return_error_mock = _patch_main_runtime(mocker, "gpt-list-models", _TICKET_PARAMS)
+    list_models_mock = mocker.patch.object(module, "list_models_command")
+
+    module.main()
+
+    list_models_mock.assert_called_once()
+    return_error_mock.assert_not_called()
+
+
+def test_main_fetch_events_still_requires_admin_key_for_audit_logs(mocker):
+    """The same params must still fail clearly for an event collection run."""
+    _, return_error_mock = _patch_main_runtime(mocker, "fetch-events", _TICKET_PARAMS)
+    fetch_events_mock = mocker.patch.object(module, "fetch_events_command")
+
+    module.main()
+
+    fetch_events_mock.assert_not_called()
+    return_error_mock.assert_called_once()
+    assert "Admin API Key" in return_error_mock.call_args.args[0]
 
 
 @pytest.mark.parametrize(
