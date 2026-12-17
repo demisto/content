@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "Incidents now come from NodeZero weakness series: one incident per weakness on an asset, updated when later pentests find it again, instead of one incident per weakness in each pentest. Existing incidents from version 1 are left as they are: they aren't updated or closed. New incidents are created for the weakness series. The nodezero-get-weaknesses command is deprecated; use nodezero-weakness-series-fetch. Maximum number of incidents per fetch now accepts 1 to 1000. If an instance's Incidents Fetch Interval is still 10080 minutes (7 days), set it to 30."
+}
