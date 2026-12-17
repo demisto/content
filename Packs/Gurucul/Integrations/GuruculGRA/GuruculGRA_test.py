@@ -829,9 +829,7 @@ def test_build_alert_query_params_expression_only():
     assert build_alert_query_params("") == {}
     expression = 'alert.resourceName IN ("aix") AND alert.severity IN ("high")'
     assert build_alert_query_params(expression) == {"expression": expression}
-    assert build_alert_query_params(
-        "alert.resourceName IN ('1password') AND alert.severity IN ('critical','high')"
-    ) == {
+    assert build_alert_query_params("alert.resourceName IN ('1password') AND alert.severity IN ('critical','high')") == {
         "expression": 'alert.resourceName IN ("1password") AND alert.severity IN ("critical","high")'
     }
 

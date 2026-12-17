@@ -616,8 +616,7 @@ def main() -> None:
             gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
             alert_expression = _resolve_alert_expression()
             demisto.info(
-                f"fetch-incidents fetch_type={fetch_type!r} gra_timezone={gra_timezone!r} "
-                f"alert_expression={alert_expression!r}"
+                f"fetch-incidents fetch_type={fetch_type!r} gra_timezone={gra_timezone!r} alert_expression={alert_expression!r}"
             )
 
             next_run, incidents = fetch_incidents(
@@ -866,9 +865,7 @@ def main() -> None:
             if end_date:
                 alert_params["endDate"] = end_date
             alert_params.update(alert_query)
-            demisto.info(
-                f"gra-alerts expression={alert_expression!r} request params keys={list(alert_params.keys())}"
-            )
+            demisto.info(f"gra-alerts expression={alert_expression!r} request params keys={list(alert_params.keys())}")
             fetch_records(client, alerts_url, "Gra.Alerts", "alertId", alert_params)
 
         elif demisto.command() == "gra-alert-get":
