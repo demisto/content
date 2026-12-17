@@ -131,8 +131,8 @@ def output_report(
 
     metrics_df, metrics_explanation = generate_metrics_df(y_true, y_true_per_class, y_pred, y_pred_per_class, found_threshold)
 
-    coverage = metrics_df.loc[["All"]]["Coverage"][0]
-    test_set_size = metrics_df.loc[["All"]]["Total"][0]
+    coverage = metrics_df.loc["All", "Coverage"]
+    test_set_size = metrics_df.loc["All", "Total"]
     human_readable_threshold = ["## Summary"]
     # in case the found threshold meets the target accuracy
     if actual_threshold_precision >= target_precision or abs(found_threshold - target_precision) < 10**-2:
