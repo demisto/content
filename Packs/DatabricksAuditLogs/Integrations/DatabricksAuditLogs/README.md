@@ -44,7 +44,7 @@ Each fetch runs the audit query as a SQL statement on the configured warehouse:
 
 Each fetch makes at most 9 calls (1 submit plus up to 8 poll or chunk calls). If the statement is still running when the budget is used up, it is cancelled and the next fetch retries from the same checkpoint.
 
-The checkpoint is the `event_time` and `event_id` of the last event sent. Each fetch resumes strictly after that event in `(event_time, event_id)` order, so no event is dropped or duplicated. The first fetch starts 1 minute in the past. When a fetch finds no events, the checkpoint moves forward to the time that fetch's query was submitted.
+The checkpoint is the `event_time` and `event_id` of the last event sent. Each fetch resumes strictly after that event in `(event_time, event_id)` order, so no event is dropped or duplicated. Each fetch reads events up to 15 minutes before the fetch time. The first fetch reads the minute that ends 15 minutes ago. When a fetch finds no events, the checkpoint moves forward to the end of that fetch's window.
 
 ## Commands
 
@@ -65,8 +65,9 @@ Gets audit events from the `system.access.audit` table. This command is used for
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | should_push_events | Set this argument to true to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
-| limit | The maximum number of events to return. Default is 50. | Optional |
-| start_time | Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 1 hour. | Optional |
+| limit | The maximum number of events to return. Default is 10. | Optional |
+| start_time | Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 16 minutes ago. | Optional |
+| end_time | Return events before this time. Supports ISO 8601 (for example 2026-10-28T10:00:00Z) or a relative time (for example 15 minutes). Default is 15 minutes ago, because Databricks writes audit events to the table late. | Optional |
 
 #### Context Output
 
@@ -75,3 +76,13 @@ There is no context output for this command.
 #### Human Readable Output
 
 A table titled **Databricks Audit Events**, with one column per result column and one row per event.
+
+## Troubleshooting
+
+### Events arrive late or are missing
+
+Databricks writes rows to the `system.access.audit` table several minutes after the event occurs, so events reach Cortex about 15 minutes after they occur. Each fetch reads only events that are at least 15 minutes old. An event that Databricks writes more than 15 minutes after it occurs is not collected.
+
+### Account-level events are duplicated
+
+Account-level events (`workspace_id` 0) belong to the whole Databricks account, so every instance that has **Collect account-level events** enabled collects them. When you configure one instance per region, enable this parameter on exactly one of them.

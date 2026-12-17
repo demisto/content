@@ -24,13 +24,19 @@ UCP_REQUIRED_ERROR = (
 )
 
 DEFAULT_MAX_EVENTS_PER_FETCH = 10000
-DEFAULT_GET_EVENTS_LIMIT = 50
-DEFAULT_GET_EVENTS_START_TIME = "1 hour"
-FIRST_FETCH_LOOKBACK = timedelta(minutes=1)
+DEFAULT_GET_EVENTS_LIMIT = 10
+# Databricks writes rows to system.access.audit minutes after their event_time (measured 7-11 minutes).
+# Fetch only reads events older than this lag, so a row is in the table before its time window is read.
+INGESTION_LAG = timedelta(minutes=15)
+# The first fetch (and databricks-get-events by default) reads one minute ending at the lag:
+# [now - 16 minutes, now - 15 minutes).
+DEFAULT_WINDOW = timedelta(minutes=1)
 
 # Call budget per fetch: 1 submit (API 1) + up to 8 poll/chunk calls (API 2 / API 3) = 9.
 # The 10th call is reserved for cancelling a statement that is still running.
 MAX_CALLS_PER_RUN = 9
+# test-module submits the query once and does not poll: a cold warehouse fails the test instead of waiting.
+TEST_MODULE_MAX_CALLS = 1
 POLL_INTERVAL_SECONDS = 5
 WAIT_TIMEOUT = "50s"
 # Must exceed WAIT_TIMEOUT, because the submit call can block for up to that long.
@@ -47,6 +53,7 @@ AUDIT_QUERY_TEMPLATE = (
     "SELECT * FROM system.access.audit"
     " WHERE event_date >= :start_date"
     " AND (event_time > :start_time OR (event_time = :start_time AND event_id > :last_event_id))"
+    " AND event_time < :end_time"
     "{account_level_filter}"
     " ORDER BY event_time, event_id"
     " LIMIT {limit}"
@@ -58,6 +65,8 @@ WAREHOUSE_ID_MISSING_ERROR = (
     "In Databricks, click SQL Warehouses, open the warehouse that should run the audit query, "
     "and copy the ID shown in parentheses after its name."
 )
+
+WAREHOUSE_NOT_READY_ERROR = "The SQL warehouse did not finish the query in time. It may be starting up; try again in a minute."
 
 """ CLIENT """
 
@@ -82,9 +91,6 @@ class Client(BaseClient):
     def _resolve_ucp_capability(self) -> tuple:
         """Select the connection profile by the handler's sub-capability, for every command."""
         return UCP_CAPABILITY, UCP_SUB_CAPABILITY
-
-    def list_warehouses(self) -> dict:
-        return self._http_request("GET", "/api/2.0/sql/warehouses")
 
     def execute_sql_statement(self, warehouse_id: str, statement: str, parameters: list[dict]) -> dict:
         """API 1: submit the statement and wait up to WAIT_TIMEOUT for it to finish."""
@@ -158,13 +164,19 @@ def build_audit_query(limit: int, collect_account_level_events: bool) -> str:
     )
 
 
-def build_query_parameters(start_time: str, last_event_id: str) -> list[dict]:
+def build_query_parameters(start_time: str, last_event_id: str, end_time: str) -> list[dict]:
     """Named parameter markers for the audit query. :start_date (the date part of :start_time) prunes partitions."""
     return [
         {"name": "start_date", "value": start_time[:10], "type": "DATE"},
         {"name": "start_time", "value": start_time, "type": "TIMESTAMP"},
         {"name": "last_event_id", "value": last_event_id, "type": "STRING"},
+        {"name": "end_time", "value": end_time, "type": "TIMESTAMP"},
     ]
+
+
+def get_lag_end() -> datetime:
+    """The latest time that is read: now minus INGESTION_LAG."""
+    return datetime.now(UTC) - INGESTION_LAG
 
 
 def get_statement_state(response: dict) -> str:
@@ -179,8 +191,10 @@ def cancel_statement(client: Client, statement_id: str) -> None:
         demisto.debug(f"Failed to cancel statement {statement_id}: {e}")
 
 
-def run_audit_query(client: Client, warehouse_id: str, statement: str, parameters: list[dict]) -> AuditQueryResult:
-    """Run the audit query: submit (API 1), poll (API 2) and download further chunks (API 3), within the call budget.
+def run_audit_query(
+    client: Client, warehouse_id: str, statement: str, parameters: list[dict], max_calls: int = MAX_CALLS_PER_RUN
+) -> AuditQueryResult:
+    """Run the audit query: submit (API 1), poll (API 2) and download further chunks (API 3), within max_calls.
 
     Raises:
         DemistoException: When the statement ends in FAILED, CANCELED or CLOSED.
@@ -192,7 +206,7 @@ def run_audit_query(client: Client, warehouse_id: str, statement: str, parameter
     demisto.debug(f"Submitted statement {statement_id}, state={state}.")
 
     while state in PENDING_STATES:
-        if calls >= MAX_CALLS_PER_RUN:
+        if calls >= max_calls:
             demisto.info(
                 f"Statement {statement_id} is still {state} after {calls} calls. Cancelling it; "
                 "the next run will retry from the same checkpoint."
@@ -218,7 +232,7 @@ def run_audit_query(client: Client, warehouse_id: str, statement: str, parameter
     next_chunk_index = result.get("next_chunk_index")
 
     while next_chunk_index is not None:
-        if calls >= MAX_CALLS_PER_RUN:
+        if calls >= max_calls:
             demisto.info(
                 f"Call budget used up with chunk {next_chunk_index} of statement {statement_id} still pending. "
                 f"Keeping the {len(rows)} rows received; the next run resumes after the last one."
@@ -271,11 +285,55 @@ def add_fields_to_events(events: list[dict]) -> None:
 """ COMMAND FUNCTIONS """
 
 
-def test_module(client: Client, warehouse_id: str, is_fetch_events: bool) -> str:
-    client.list_warehouses()
-    if is_fetch_events:
-        require_warehouse_id(warehouse_id)
+def test_module(client: Client, warehouse_id: str, collect_account_level_events: bool) -> str:
+    """Run the fetch query once, for 1 event in the first-fetch window. No events is fine; any error fails the test.
+
+    The query is submitted once and not polled, so a warehouse that is still starting fails with WAREHOUSE_NOT_READY_ERROR.
+    """
+    lag_end = get_lag_end()
+    _, completed = get_audit_events(
+        client,
+        warehouse_id,
+        1,
+        collect_account_level_events,
+        format_timestamp(lag_end - DEFAULT_WINDOW),
+        "",
+        format_timestamp(lag_end),
+        max_calls=TEST_MODULE_MAX_CALLS,
+    )
+    if not completed:
+        raise DemistoException(WAREHOUSE_NOT_READY_ERROR)
     return "ok"
+
+
+def get_audit_events(
+    client: Client,
+    warehouse_id: str,
+    limit: int,
+    collect_account_level_events: bool,
+    start_time: str,
+    last_event_id: str,
+    end_time: str,
+    max_calls: int = MAX_CALLS_PER_RUN,
+) -> tuple[list[dict], bool]:
+    """Read audit events after (start_time, last_event_id) and before end_time, in (event_time, event_id) order.
+
+    Used by both fetch-events and databricks-get-events.
+
+    Returns:
+        The events, and whether the query completed (False when it was cancelled before finishing).
+    """
+    require_warehouse_id(warehouse_id)
+    demisto.debug(f"Getting audit events after event_time={start_time}, event_id={last_event_id!r}, before {end_time}.")
+    result = run_audit_query(
+        client,
+        warehouse_id,
+        build_audit_query(limit, collect_account_level_events),
+        build_query_parameters(start_time, last_event_id, end_time),
+        max_calls,
+    )
+    events = [row_to_event(result.columns, row) for row in result.rows]
+    return events, result.completed
 
 
 def fetch_events(
@@ -285,38 +343,34 @@ def fetch_events(
     collect_account_level_events: bool,
     last_run: dict,
 ) -> tuple[list[dict], dict]:
-    """Fetch audit events newer than the checkpoint.
+    """Fetch audit events newer than the checkpoint and older than now minus INGESTION_LAG.
 
     The query resumes strictly after the last sent row in (event_time, event_id) order, so no event
     is dropped or duplicated, and a group of events sharing one timestamp that is larger than one
-    fetch continues on the next fetch.
+    fetch continues on the next fetch. The window ends INGESTION_LAG before now (exclusive), because
+    Databricks writes rows late; the checkpoint never moves past that end.
 
     Returns:
         The events to send, and the next last-run object.
     """
-    require_warehouse_id(warehouse_id)
-    # Taken before the query is submitted, so an empty fetch never checkpoints past events written after it.
-    query_time = datetime.now(UTC)
-    start_time = last_run.get("last_event_time") or format_timestamp(query_time - FIRST_FETCH_LOOKBACK)
+    end = get_lag_end()
+    end_time = format_timestamp(end)
+    start_time = last_run.get("last_event_time") or format_timestamp(end - DEFAULT_WINDOW)
     last_event_id = last_run.get("last_event_id") or ""
-    demisto.debug(f"Fetching audit events after event_time={start_time}, event_id={last_event_id!r}.")
 
-    result = run_audit_query(
-        client,
-        warehouse_id,
-        build_audit_query(max_events_per_fetch, collect_account_level_events),
-        build_query_parameters(start_time, last_event_id),
+    events, completed = get_audit_events(
+        client, warehouse_id, max_events_per_fetch, collect_account_level_events, start_time, last_event_id, end_time
     )
-    events = [row_to_event(result.columns, row) for row in result.rows]
 
-    if not result.completed:
+    if not completed:
         # Leave the checkpoint unchanged; retry on the next fetch.
         return [], last_run
 
     if not events:
-        # Nothing newer than the checkpoint: move the window forward to the time the query was submitted.
+        # Nothing in the window: move the checkpoint to the window end. The end is exclusive and the saved
+        # event_id is empty, so events at exactly end_time are still read by the next fetch.
         # (ISO strings in one format compare chronologically; never move the checkpoint backwards.)
-        next_time = max(format_timestamp(query_time), start_time)
+        next_time = max(end_time, start_time)
         next_run = {"last_event_time": next_time, "last_event_id": "" if next_time != start_time else last_event_id}
         demisto.debug(f"No new audit events. Next run: {next_run}.")
         return [], next_run
@@ -328,21 +382,22 @@ def fetch_events(
 
 
 def get_events_command(client: Client, warehouse_id: str, collect_account_level_events: bool, args: dict) -> CommandResults:
-    require_warehouse_id(warehouse_id)
+    """Get audit events with the same query as fetch-events, for the window given by start_time and end_time.
+
+    By default the window is the one the first fetch reads: [now - 16 minutes, now - 15 minutes).
+    """
     limit = arg_to_number(args.get("limit")) or DEFAULT_GET_EVENTS_LIMIT
     if limit <= 0:
         raise DemistoException("The limit argument must be a positive number.")
-    start = arg_to_datetime(args.get("start_time") or DEFAULT_GET_EVENTS_START_TIME, arg_name="start_time", required=True)
-    start_time = format_timestamp(start)  # type: ignore[arg-type]
+    lag_end = get_lag_end()
+    start = arg_to_datetime(args.get("start_time"), arg_name="start_time") or lag_end - DEFAULT_WINDOW
+    end = arg_to_datetime(args.get("end_time"), arg_name="end_time") or lag_end
     should_push_events = argToBoolean(args.get("should_push_events", False))
 
-    result = run_audit_query(
-        client,
-        warehouse_id,
-        build_audit_query(limit, collect_account_level_events),
-        build_query_parameters(start_time, ""),
+    events, completed = get_audit_events(
+        client, warehouse_id, limit, collect_account_level_events, format_timestamp(start), "", format_timestamp(end)
     )
-    if not result.completed:
+    if not completed:
         return CommandResults(
             readable_output=(
                 "The audit query did not finish in time and was cancelled. "
@@ -350,8 +405,8 @@ def get_events_command(client: Client, warehouse_id: str, collect_account_level_
             )
         )
 
-    events = [row_to_event(result.columns, row) for row in result.rows]
-    readable_output = tableToMarkdown("Databricks Audit Events", events, headers=result.columns, removeNull=False)
+    headers = list(events[0]) if events else []
+    readable_output = tableToMarkdown("Databricks Audit Events", events, headers=headers, removeNull=False)
 
     if should_push_events and events:
         add_fields_to_events(events)
@@ -386,7 +441,7 @@ def main() -> None:  # pragma: no cover
         )
 
         if command == "test-module":
-            return_results(test_module(client, warehouse_id, argToBoolean(params.get("isFetchEvents") or False)))
+            return_results(test_module(client, warehouse_id, collect_account_level_events))
 
         elif command == "fetch-events":
             events, next_run = fetch_events(

@@ -136,15 +136,17 @@ def test_build_audit_query_account_level_filter():
     for query in (with_account_level, without_account_level):
         assert query.startswith("SELECT * FROM system.access.audit WHERE event_date >= :start_date")
         assert "(event_time > :start_time OR (event_time = :start_time AND event_id > :last_event_id))" in query
+        assert " AND event_time < :end_time" in query
         assert query.endswith("ORDER BY event_time, event_id LIMIT 100")
     assert without_account_level.index(EXCLUDE_ACCOUNT_LEVEL_FILTER) < without_account_level.index("ORDER BY")
 
 
 def test_build_query_parameters():
-    assert build_query_parameters("2026-10-28T09:49:36.879Z", "evt-9") == [
+    assert build_query_parameters("2026-10-28T09:49:36.879Z", "evt-9", "2026-10-28T09:50:36.879Z") == [
         {"name": "start_date", "value": "2026-10-28", "type": "DATE"},
         {"name": "start_time", "value": "2026-10-28T09:49:36.879Z", "type": "TIMESTAMP"},
         {"name": "last_event_id", "value": "evt-9", "type": "STRING"},
+        {"name": "end_time", "value": "2026-10-28T09:50:36.879Z", "type": "TIMESTAMP"},
     ]
 
 
@@ -312,9 +314,14 @@ def test_run_audit_query_no_rows(client):
 # ---------- fetch_events (checkpoint) ----------
 
 
-def test_fetch_events_first_fetch(client, mocker):
+def freeze_now(mocker, now: datetime) -> None:
     mocker.patch.object(integration, "datetime", wraps=datetime)
-    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 50, 36, 879000, tzinfo=UTC)
+    integration.datetime.now.return_value = now
+
+
+def test_fetch_events_first_fetch(client, mocker):
+    """The first fetch reads [now - 16 minutes, now - 15 minutes)."""
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 36, 879000, tzinfo=UTC))
     rows = [make_row("2026-10-28T09:49:40.000Z", "evt-1"), make_row("2026-10-28T09:49:41.000Z", "evt-2")]
     client.execute_sql_statement.return_value = succeeded_response(rows)
 
@@ -325,26 +332,27 @@ def test_fetch_events_first_fetch(client, mocker):
     _, statement, parameters = client.execute_sql_statement.call_args.args
     assert statement.endswith("LIMIT 10000")
     assert EXCLUDE_ACCOUNT_LEVEL_FILTER in statement
-    assert parameters == build_query_parameters("2026-10-28T09:49:36.879Z", "")
+    assert parameters == build_query_parameters("2026-10-28T09:49:36.879Z", "", "2026-10-28T09:50:36.879Z")
 
 
-def test_fetch_events_resumes_from_checkpoint(client):
+def test_fetch_events_resumes_from_checkpoint(client, mocker):
+    """The next fetch reads from the checkpoint to now - 15 minutes."""
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 6, 0, tzinfo=UTC))
     client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:49:41.000Z", "evt-3")])
     last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
 
     events, next_run = fetch_events(client, "wh-1", 2, True, last_run)
 
     _, statement, parameters = client.execute_sql_statement.call_args.args
-    assert parameters == build_query_parameters("2026-10-28T09:49:41.000Z", "evt-2")
+    assert parameters == build_query_parameters("2026-10-28T09:49:41.000Z", "evt-2", "2026-10-28T09:51:00.000Z")
     assert EXCLUDE_ACCOUNT_LEVEL_FILTER not in statement
     assert statement.endswith("LIMIT 2")
     assert next_run == {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-3"}
 
 
-def test_fetch_events_no_events_saves_query_time(client, mocker):
-    """An empty fetch after events were sent moves the checkpoint forward to the query time."""
-    mocker.patch.object(integration, "datetime", wraps=datetime)
-    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 52, 0, 500000, tzinfo=UTC)
+def test_fetch_events_no_events_saves_window_end(client, mocker):
+    """An empty fetch moves the checkpoint to the window end (now - 15 minutes), not to now."""
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 7, 0, 500000, tzinfo=UTC))
     client.execute_sql_statement.return_value = succeeded_response([])
     last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
 
@@ -354,25 +362,45 @@ def test_fetch_events_no_events_saves_query_time(client, mocker):
     assert next_run == {"last_event_time": "2026-10-28T09:52:00.500Z", "last_event_id": ""}
 
 
-def test_fetch_events_first_fetch_no_events_saves_query_time(client, mocker):
-    """An empty first fetch saves the query time, and the next fetch starts from it."""
-    mocker.patch.object(integration, "datetime", wraps=datetime)
+def test_fetch_events_first_fetch_no_events_saves_window_end(client, mocker):
+    """An empty first fetch saves its window end, and the next fetch starts from it."""
     client.execute_sql_statement.return_value = succeeded_response([])
 
-    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 50, 0, tzinfo=UTC)
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 0, tzinfo=UTC))
     events, next_run = fetch_events(client, "wh-1", 10, False, {})
     assert events == []
     assert next_run == {"last_event_time": "2026-10-28T09:50:00.000Z", "last_event_id": ""}
-    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters("2026-10-28T09:49:00.000Z", "")
+    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters(
+        "2026-10-28T09:49:00.000Z", "", "2026-10-28T09:50:00.000Z"
+    )
 
-    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 51, 0, tzinfo=UTC)
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 10, 6, 0, tzinfo=UTC)
     fetch_events(client, "wh-1", 10, False, next_run)
-    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters("2026-10-28T09:50:00.000Z", "")
+    assert client.execute_sql_statement.call_args.args[2] == build_query_parameters(
+        "2026-10-28T09:50:00.000Z", "", "2026-10-28T09:51:00.000Z"
+    )
+
+
+def test_fetch_events_late_row_is_read_after_lag(client, mocker):
+    """A row written 14 minutes after its event_time is still inside the next window, because the window ends 15 minutes ago."""
+    client.execute_sql_statement.return_value = succeeded_response([])
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 0, tzinfo=UTC))
+    _, next_run = fetch_events(client, "wh-1", 10, False, {})
+    assert next_run["last_event_time"] == "2026-10-28T09:50:00.000Z"
+
+    # An event at 09:50:30 lands in the table at 10:04:30 (14 minutes late); the fetch at 10:06 reads up to 09:51.
+    client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:50:30.000Z", "evt-late")])
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 10, 6, 0, tzinfo=UTC)
+    events, next_run = fetch_events(client, "wh-1", 10, False, next_run)
+
+    parameters = client.execute_sql_statement.call_args.args[2]
+    assert parameters == build_query_parameters("2026-10-28T09:50:00.000Z", "", "2026-10-28T09:51:00.000Z")
+    assert [e["event_id"] for e in events] == ["evt-late"]
+    assert next_run == {"last_event_time": "2026-10-28T09:50:30.000Z", "last_event_id": "evt-late"}
 
 
 def test_fetch_events_no_events_never_moves_checkpoint_backwards(client, mocker):
-    mocker.patch.object(integration, "datetime", wraps=datetime)
-    integration.datetime.now.return_value = datetime(2026, 10, 28, 9, 0, 0, tzinfo=UTC)
+    freeze_now(mocker, datetime(2026, 10, 28, 9, 0, 0, tzinfo=UTC))
     client.execute_sql_statement.return_value = succeeded_response([])
     last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-2"}
 
@@ -418,15 +446,45 @@ def test_get_events_command(client, mocker):
     send = mocker.patch.object(integration, "send_events_to_xsiam")
     client.execute_sql_statement.return_value = succeeded_response([make_row("2026-10-28T09:47:05.043Z", "evt-1")])
 
-    result = get_events_command(client, "wh-1", True, {"limit": "5", "start_time": "2026-10-28T09:00:00Z"})
+    result = get_events_command(
+        client, "wh-1", True, {"limit": "5", "start_time": "2026-10-28T09:00:00Z", "end_time": "2026-10-28T09:30:00Z"}
+    )
 
     assert "Databricks Audit Events" in result.readable_output
     assert "evt-1" in result.readable_output
     assert result.raw_response[0]["event_id"] == "evt-1"
     _, statement, parameters = client.execute_sql_statement.call_args.args
-    assert statement.endswith("LIMIT 5")
-    assert parameters == build_query_parameters("2026-10-28T09:00:00.000Z", "")
+    assert statement == build_audit_query(5, True)
+    assert parameters == build_query_parameters("2026-10-28T09:00:00.000Z", "", "2026-10-28T09:30:00.000Z")
     send.assert_not_called()
+
+
+def test_get_events_command_default_window_matches_first_fetch(client, mocker):
+    """Without time arguments, get-events reads the same query and window as the first fetch.
+
+    The window is [now - 16 minutes, now - 15 minutes).
+    """
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 36, 879000, tzinfo=UTC))
+    client.execute_sql_statement.return_value = succeeded_response([])
+
+    get_events_command(client, "wh-1", False, {"limit": "10000"})
+    get_events_call = client.execute_sql_statement.call_args.args
+    fetch_events(client, "wh-1", 10000, False, {})
+    fetch_call = client.execute_sql_statement.call_args.args
+
+    assert get_events_call == fetch_call
+    assert get_events_call[2] == build_query_parameters("2026-10-28T09:49:36.879Z", "", "2026-10-28T09:50:36.879Z")
+
+
+def test_get_events_command_only_start_time(client, mocker):
+    """end_time defaults to now - 15 minutes when only start_time is given."""
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 0, tzinfo=UTC))
+    client.execute_sql_statement.return_value = succeeded_response([])
+
+    get_events_command(client, "wh-1", False, {"start_time": "2026-10-28T09:00:00Z"})
+
+    parameters = client.execute_sql_statement.call_args.args[2]
+    assert parameters == build_query_parameters("2026-10-28T09:00:00.000Z", "", "2026-10-28T09:50:00.000Z")
 
 
 def test_get_events_command_push(client, mocker):
@@ -440,7 +498,7 @@ def test_get_events_command_push(client, mocker):
     assert send.call_args.kwargs["product"] == "audit"
     assert send.call_args.kwargs["events"][0]["_time"] == "2026-10-28T09:47:05.043Z"
     statement = client.execute_sql_statement.call_args.args[1]
-    assert statement.endswith("LIMIT 50")
+    assert statement.endswith("LIMIT 10")
 
 
 def test_get_events_command_not_completed(client):
@@ -457,17 +515,41 @@ def test_get_events_command_requires_warehouse_id(client):
         get_events_command(client, "", False, {})
 
 
-def test_test_module(client):
-    client.list_warehouses.return_value = {"warehouses": []}
-    assert run_test_module(client, "wh-1", True) == "ok"
-    assert run_test_module(client, "", False) == "ok"
+def test_test_module_runs_fetch_query_for_one_event(client, mocker):
+    """test-module runs the fetch query for 1 event in the first-fetch window; no events is fine."""
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 36, 879000, tzinfo=UTC))
+    client.execute_sql_statement.return_value = succeeded_response([])
+
+    assert run_test_module(client, "wh-1", False) == "ok"
+
+    _, statement, parameters = client.execute_sql_statement.call_args.args
+    assert statement == build_audit_query(1, False)
+    assert parameters == build_query_parameters("2026-10-28T09:49:36.879Z", "", "2026-10-28T09:50:36.879Z")
 
 
-def test_test_module_missing_warehouse_when_fetching(client):
-    client.list_warehouses.return_value = {"warehouses": []}
+def test_test_module_cold_warehouse_fails_after_one_call(client):
+    """A query still running after the submit call is cancelled, not polled, and the test fails."""
+    client.execute_sql_statement.return_value = state_response("PENDING")
+
     with pytest.raises(DemistoException) as e:
-        run_test_module(client, "", True)
+        run_test_module(client, "wh-1", False)
+
+    assert str(e.value) == integration.WAREHOUSE_NOT_READY_ERROR
+    client.get_sql_statement_status.assert_not_called()
+    client.cancel_sql_statement.assert_called_once()
+
+
+def test_test_module_query_error_fails(client):
+    client.execute_sql_statement.side_effect = DemistoException("Error in API call [404] - Not Found")
+    with pytest.raises(DemistoException, match="404"):
+        run_test_module(client, "wh-1", False)
+
+
+def test_test_module_missing_warehouse(client):
+    with pytest.raises(DemistoException) as e:
+        run_test_module(client, "", False)
     assert str(e.value) == WAREHOUSE_ID_MISSING_ERROR
+    client.execute_sql_statement.assert_not_called()
 
 
 def test_client_request_shapes(mocker):
@@ -495,8 +577,6 @@ def test_client_request_shapes(mocker):
     assert http.call_args.args == ("GET", "/api/2.0/sql/statements/s1/result/chunks/2")
     client.cancel_sql_statement("s1")
     assert http.call_args.args == ("POST", "/api/2.0/sql/statements/s1/cancel")
-    client.list_warehouses()
-    assert http.call_args.args == ("GET", "/api/2.0/sql/warehouses")
 
 
 """ ConnectUs (UCP) authentication """
@@ -520,7 +600,7 @@ def _run_main(mocker, command, params, use_ucp=True):
     mocker.patch.object(integration.demisto, "args", return_value={})
     mocker.patch.object(integration.demisto, "command", return_value=command)
     mocker.patch.object(integration.demisto, "error")  # main() logs the traceback on failure
-    mocker.patch.object(integration.Client, "list_warehouses", return_value={"warehouses": []})
+    mocker.patch.object(integration.Client, "execute_sql_statement", return_value=succeeded_response([]))
     results = mocker.patch.object(integration, "return_results")
     error = mocker.patch.object(integration, "return_error")
     integration.main()

@@ -77,11 +77,13 @@ script:
       required: false
     - name: limit
       description: The maximum number of events to return.
-      defaultValue: '50'
+      defaultValue: '10'
       required: false
     - name: start_time
-      description: Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days).
-      defaultValue: 1 hour
+      description: Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 16 minutes ago.
+      required: false
+    - name: end_time
+      description: Return events before this time. Supports ISO 8601 (for example 2026-10-28T10:00:00Z) or a relative time (for example 15 minutes). Default is 15 minutes ago, because Databricks writes audit events to the table late.
       required: false
   runonce: false
   script: '-'
