@@ -15,7 +15,9 @@ alter
     xdm.session_context_id = sessionId,
     xdm.event.operation_sub_type = taskDisplayName
 | alter
-    xdm.source.user.identifier = json_extract_scalar(`target`, "$.id"),
+    xdm.source.user.identifier = systemAccount,
+    xdm.source.identity.identifier = systemAccount,
+    xdm.target.resource.id = json_extract_scalar(`target`, "$.id"),
     xdm.target.host.device_category = json_extract_scalar(`target`, "$.descriptor"),
     xdm.target.url = json_extract_scalar(`target`, "$.href")
 | alter
@@ -45,7 +47,7 @@ alter
 | alter
     xdm.event.type = if(get_is_entity_management, "entity management", "saas audit"),
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
-    xdm.event.operation = get_operation,
+    xdm.event.operation = coalesce(get_operation, if(activityAction = "READ", XDM_CONST.OPERATION_TYPE_READ, activityAction = "WRITE", XDM_CONST.OPERATION_TYPE_UPDATE, activityAction = "DELETE", XDM_CONST.OPERATION_TYPE_DELETE, null)),
     xdm.event.original_event_type = taskDisplayName,
     xdm.event.outcome = XDM_CONST.OUTCOME_UNKNOWN,
     xdm.entity_management.target.id = if(get_is_entity_management, json_extract_scalar(`target`, "$.id"), null),
@@ -129,4 +131,6 @@ alter
     xdm.source.user.is_password_expired = is_password_change_required,
     xdm.target.identity.is_password_expired = is_password_change_required,
     xdm.source.user.username = to_string(User_Name),
+    xdm.source.user.identifier = coalesce(workday_account_wid, to_string(User_Name)),
+    xdm.source.identity.identifier = coalesce(workday_account_wid, to_string(User_Name)),
     xdm.source.zone = Location;

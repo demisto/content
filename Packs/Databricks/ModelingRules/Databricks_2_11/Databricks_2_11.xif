@@ -112,7 +112,7 @@ alter
     xdm.source.identity.identity_type = if(get_actor_is_user, XDM_CONST.IDENTITY_TYPE_USER, get_actor_is_service_principal, XDM_CONST.IDENTITY_TYPE_SERVICE, null),
     xdm.source.identity.asset.type_id = if(get_actor_is_user, XDM_CONST.ASSET_TYPE_DATABRICKS_USER, get_actor_is_service_principal, XDM_CONST.ASSET_TYPE_DATABRICKS_SERVICE_PRINCIPAL, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_DATABRICKS,
-    xdm.auth.service = get_auth_method_raw,
+    xdm.auth.service = coalesce(get_auth_method_raw, if(get_is_auth, "SP", null)),
     xdm.auth.auth_method = if(
         not get_is_auth, null,
         get_auth_method_raw ~= "PAT_TOKEN", "API_KEY",

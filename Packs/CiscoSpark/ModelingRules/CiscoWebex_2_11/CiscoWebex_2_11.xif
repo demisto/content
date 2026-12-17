@@ -5,6 +5,7 @@ filter source_log_type = "Events"
         xdm.event.type = "saas audit",
         xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
         xdm.event.original_event_type = concat(resource, ".", type),
+        xdm.event.operation = if(type = "created", XDM_CONST.OPERATION_TYPE_CREATE, type = "deleted", XDM_CONST.OPERATION_TYPE_DELETE, type = "updated", XDM_CONST.OPERATION_TYPE_UPDATE, type = "read", XDM_CONST.OPERATION_TYPE_READ, null),
         xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
         xdm.event.id = id,
         xdm.event.description = data -> text,
@@ -40,14 +41,14 @@ filter source_log_type = "Admin Audit Events" or source_log_type = "Security Aud
         get_client_name = data -> actorClientName
 | alter
         get_text = lowercase(concat(get_description, " ", data -> actionText)),
-        get_is_auth = if(source_log_type = "Security Audit Events" and get_category = "LOGINS", true, false),
+        get_is_auth = if(get_category in ("LOGINS", "LOGOUT"), true, false),
         get_is_entity_scope = if(source_log_type = "Admin Audit Events" and (get_category in ("USERS", "GROUPS", "ROLES", "USER_ROLES", "LICENSES") or get_target_type in ("PERSON", "GROUP", "ROLE")), true, false),
         get_is_person_target = if(get_target_type = "PERSON", true, false)
 | alter
         get_operation = if(
             get_is_auth and get_text ~= "logged out|log out|logout|signed out|sign out", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
             get_is_auth, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
-            not get_is_entity_scope or get_description = "Email was sent", null,
+            get_description = "Email was sent", null,
             get_text ~= "\brole" and get_text ~= "remov|revok|unassign", XDM_CONST.OPERATION_TYPE_REMOVE_ROLE,
             get_text ~= "\brole" and get_text ~= "assign|grant|added", XDM_CONST.OPERATION_TYPE_ASSIGN_ROLE,
             get_text ~= "removed .* from (the )?group", XDM_CONST.OPERATION_TYPE_REMOVE_FROM_GROUP,
