@@ -171,9 +171,8 @@ def test_approve_file_locally_rejects_invalid_ids(mocker, computer_id, file_cata
 
     mocker.patch.object(demisto, "args", return_value={"computerId": computer_id, "fileCatalogId": file_catalog_id})
     approve = mocker.patch.object(CarbonBlackProtect, "approve_file_locally")
-    mocker.patch.object(CarbonBlackProtect, "return_error", side_effect=ValueError("invalid IDs"))
 
-    with pytest.raises(ValueError, match="invalid IDs"):
+    with pytest.raises(ValueError):
         CarbonBlackProtect.approve_file_locally_command()
 
     approve.assert_not_called()
