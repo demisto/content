@@ -30,13 +30,13 @@ configuration:
   required: false
   section: Connect
 - display: Request timeout (seconds)
-  additionalinfo: The HTTP read timeout in seconds for API requests. Increase this value if searches over broad time ranges time out.
   name: request_timeout
-  defaultvalue: '60'
   type: 0
-  required: false
-  advanced: true
   section: Connect
+  required: false
+  additionalinfo: The HTTP read timeout in seconds for API requests. Increase this value if searches over broad time ranges time out.
+  defaultvalue: '60'
+  advanced: true
 - display: Fetch incidents
   name: isFetch
   type: 8
@@ -48,77 +48,77 @@ configuration:
 - display: Fetch events
   name: isFetchEvents
   type: 8
-  section: Collect
   required: false
+  section: Collect
   hidden:
   - xsoar
-  supportedModules:
-  - xsiam
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   type: 19
   advanced: true
   required: false
-  section: Collect
   defaultvalue: '1'
+  section: Collect
   hidden:
   - marketplacev2
   - platform
 - display: Events Fetch Interval
-  name: eventFetchInterval
-  type: 19
-  advanced: true
-  required: false
+  name: eventFetchInterval # for fetch-incidents on XSOAR
   defaultvalue: '1'
+  type: 19
   section: Collect
   hidden:
   - xsoar
-  supportedModules:
-  - xsiam
+  advanced: true
+  required: false
 - display: Maximum Incidents Per Fetch
-  additionalinfo: This value should not exceed 3,000 due to product's API limitations.
-  name: max_fetch  # for fetch-incidents on XSOAR
+  name: max_fetch         # for fetch-events on XSIAM and PLATFORM
   defaultvalue: 50
   type: 0
   section: Collect
   hidden:
-    - marketplacev2
-    - platform
+  - marketplacev2
+  - platform
+  additionalinfo: This value should not exceed 3,000 due to product's API limitations.
 - display: Maximum Number of Cases Per Fetch
-  name: max_events_fetch  # for fetch-events on XSIAM and PLATFORM
-  defaultvalue: 30000
+  name: max_events_fetch
   type: 0
   section: Collect
   hidden:
-    - xsoar
-  supportedModules:
-  - xsiam
+  - xsoar
+  defaultvalue: 30000
 - display: Fetch query
-  additionalinfo: 'In the `key:value` format. For example: `NOT stage:"CLOSED"`.'
   name: fetch_query
   type: 0
   section: Collect
   advanced: true
   hidden:
-    - marketplacev2
-    - platform
+  - marketplacev2
+  - platform
+  additionalinfo: 'In the `key:value` format. For example: `NOT stage:"CLOSED"`.'
 - display: First fetch timestamp (<number> <time unit>, e.g., 12 hours, 7 days)
   name: first_fetch
-  defaultvalue: 3 days
   type: 0
   section: Collect
-  advanced: true
   hidden:
-    - marketplacev2
-    - platform
+  - marketplacev2
+  - platform
+  defaultvalue: 3 days
+  advanced: true
 - display: Incident type
   name: incidentType
   type: 13
   section: Collect
   required: false
   hidden:
-    - marketplacev2
-    - platform
+  - marketplacev2
+  - platform
+- display: Incident type
+  name: incidentType
+  type: 13
+- display: Fetch incidents
+  name: isFetch
+  type: 8
 description: Exabeam Security Operations Platform offers a centralized and scalable platform for log management.
 display: Exabeam Security Operations Platform
 name: ExabeamSecOpsPlatform
@@ -674,6 +674,74 @@ script:
       required: true
     description: Add a new note to the specified case.
     name: exabeam-platform-create-case-note
+  - name: exabeam-platform-correlation-rule-list
+    description: Retrieve the details of a specific correlation rule, or a list of correlation rules.
+    arguments:
+    - name: rule_id
+      description: The ID of a correlation rule. If provided, the other arguments are ignored.
+    - name: name_contains
+      description: Return only correlation rules whose name contains this text.
+    - name: limit
+      defaultValue: 50
+      description: The maximum number of correlation rules to return.
+    outputs:
+    - contextPath: ExabeamPlatform.CorrelationRule.id
+      description: The unique identifier of the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.name
+      description: The name of the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.description
+      description: The description of the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.severity
+      description: The severity of the correlation rule. Can be none, low, medium, high or critical.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.enabled
+      description: Whether the correlation rule is enabled.
+      type: Boolean
+    - contextPath: ExabeamPlatform.CorrelationRule.type
+      description: The type of the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.author
+      description: The user who created the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.lastModifier
+      description: The user who last modified the correlation rule.
+      type: String
+    - contextPath: ExabeamPlatform.CorrelationRule.createdAt
+      description: The time the correlation rule was created.
+      type: Date
+    - contextPath: ExabeamPlatform.CorrelationRule.updatedAt
+      description: The time the correlation rule was last updated.
+      type: Date
+    - contextPath: ExabeamPlatform.CorrelationRule.autoDisabled
+      description: Whether the correlation rule was disabled automatically.
+      type: Boolean
+    - contextPath: ExabeamPlatform.CorrelationRule.lastTriggeredAt
+      description: The time the correlation rule was last triggered.
+      type: Date
+    - contextPath: ExabeamPlatform.CorrelationRule.timesTriggered
+      description: The number of times the correlation rule was triggered.
+      type: Number
+    - contextPath: ExabeamPlatform.CorrelationRule.timesSuppressed
+      description: The number of times the correlation rule was suppressed.
+      type: Number
+    - contextPath: ExabeamPlatform.CorrelationRule.testMode
+      description: Whether the correlation rule is in test mode.
+      type: Boolean
+    - contextPath: ExabeamPlatform.CorrelationRule.sequencesConfig
+      description: The sequences, conditions and outcomes of the correlation rule.
+      type: Unknown
+    - contextPath: ExabeamPlatform.CorrelationRule.suppressConfig
+      description: The suppression settings of the correlation rule.
+      type: Unknown
+    - contextPath: ExabeamPlatform.CorrelationRule.delayConfig
+      description: The delay settings of the correlation rule.
+      type: Unknown
+    - contextPath: ExabeamPlatform.CorrelationRule.scheduleConfig
+      description: The schedule settings of the correlation rule.
+      type: Unknown
   runonce: false
   script: '-'
   type: python
@@ -682,8 +750,6 @@ script:
   # Fetch incidents
   isfetch: true
   isfetch:marketplacev2: false
-  isfetch:platform: false
-  # Fetch events
   isfetchevents: true
   isfetchevents:xsoar: false
 fromversion: 6.10.0

@@ -250,6 +250,20 @@ class Client(BaseClient):
         response = self.request(method="GET", full_url=full_url)
         return response
 
+    def list_correlation_rules(self, name_contains: str | None = None) -> list:
+        """
+        Retrieves all correlation rules, optionally filtered by a substring of the rule name.
+        """
+        full_url = f"{self._base_url}/correlation-rules/v2/rules"
+        return self.request(method="GET", full_url=full_url, params=assign_params(nameContains=name_contains))
+
+    def get_correlation_rule(self, rule_id: str) -> dict:
+        """
+        Retrieves details of a specific correlation rule by its ID.
+        """
+        full_url = f"{self._base_url}/correlation-rules/v2/rules/{rule_id}"
+        return self.request(method="GET", full_url=full_url)
+
 
 """ HELPER FUNCTIONS """
 
@@ -1240,6 +1254,32 @@ def create_case_note(client: Client, args: dict) -> CommandResults:
     )
 
 
+def correlation_rule_list_command(client: Client, args: dict) -> CommandResults:
+    """
+    Implements `exabeam-platform-correlation-rule-list`; gets one correlation rule by ID, or lists correlation rules.
+
+    Args:
+        client (Client): API client instance.
+        args (dict): The command arguments. May include 'rule_id', 'name_contains' and 'limit'.
+
+    Returns:
+        CommandResults: Command results containing the correlation rules.
+    """
+    if rule_id := args.get("rule_id"):
+        rules = [client.get_correlation_rule(rule_id)]
+    else:
+        # shortcut: the API does not paginate, so the full list is fetched and cut to limit here; upgrade if Exabeam adds paging
+        rules = client.list_correlation_rules(args.get("name_contains"))[: get_limit(args)]
+
+    headers = ["id", "name", "enabled", "severity", "author", "createdAt", "updatedAt", "lastTriggeredAt", "timesTriggered"]
+    return CommandResults(
+        outputs_prefix="ExabeamPlatform.CorrelationRule",
+        outputs_key_field="id",
+        outputs=rules,
+        readable_output=tableToMarkdown(name="Correlation Rules", t=rules, headers=headers, removeNull=True),
+    )
+
+
 def get_request_timeout(params: dict) -> int:
     """
     Parses and validates the 'Request timeout (seconds)' integration parameter.
@@ -1330,6 +1370,8 @@ def main() -> None:  # pragma: no cover
             return_results(list_case_notes(client, args))
         elif command == "exabeam-platform-create-case-note":
             return_results(create_case_note(client, args))
+        elif command == "exabeam-platform-correlation-rule-list":
+            return_results(correlation_rule_list_command(client, args))
         else:
             raise NotImplementedError(f"Command {command} is not supported")
 

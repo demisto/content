@@ -1009,3 +1009,40 @@ def test_get_events_command(mocker: MockerFixture):
     }
 
     assert mock_table_to_markdown.call_args_list[0][0] == ("Events", mock_events_data)
+
+
+RULE = {"id": "4e775ff5-78c1-4b2d-81fd-26be2632f042", "name": "Brute force", "enabled": True, "severity": "high"}
+
+
+@pytest.mark.parametrize(
+    "args, expected_rules",
+    [
+        ({"rule_id": RULE["id"]}, [RULE]),
+        ({"name_contains": "brute", "limit": "1"}, [RULE]),
+    ],
+)
+def test_correlation_rule_list_command(mocker: MockerFixture, args: dict, expected_rules: list):
+    """
+    Given: a rule ID, or a name filter and a limit smaller than the number of rules the API returns.
+    When: running exabeam-platform-correlation-rule-list.
+    Then: the right endpoint is called with the right parameters and the output is cut to the limit.
+    """
+    from ExabeamSecOpsPlatform import correlation_rule_list_command
+
+    client = MockClient("example.com", "", "", False, False)
+    client._base_url = "https://example.com"
+    request = mocker.patch.object(
+        client, "request", return_value=RULE if "rule_id" in args else [RULE, {**RULE, "id": "other", "name": "Brute 2"}]
+    )
+
+    result = correlation_rule_list_command(client, args)
+
+    if "rule_id" in args:
+        request.assert_called_once_with(method="GET", full_url=f"https://example.com/correlation-rules/v2/rules/{RULE['id']}")
+    else:
+        request.assert_called_once_with(
+            method="GET", full_url="https://example.com/correlation-rules/v2/rules", params={"nameContains": "brute"}
+        )
+    assert result.outputs == expected_rules
+    assert result.outputs_prefix == "ExabeamPlatform.CorrelationRule"
+    assert "| 4e775ff5-78c1-4b2d-81fd-26be2632f042 | Brute force | true | high |" in result.readable_output

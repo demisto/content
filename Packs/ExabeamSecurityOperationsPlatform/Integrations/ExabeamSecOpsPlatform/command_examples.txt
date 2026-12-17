@@ -13,3 +13,6 @@
 !exabeam-platform-table-record-create table_id=123 attributes=`{"attributeName":["val1","val2"]}` interval_in_seconds=2
 
 !exabeam-platform-context-table-delete table_id=123
+
+!exabeam-platform-correlation-rule-list name_contains="brute force" limit=2
+!exabeam-platform-correlation-rule-list rule_id=4e775ff5-78c1-4b2d-81fd-26be2632f042
