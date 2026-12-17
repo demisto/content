@@ -919,26 +919,26 @@ Retrieve all user account data.
 | CBP.UserDisable.ID | String | The ID of the user in Carbon Black. |
 | CBP.UserDisable.Name | String | The name of the user account. |
 
-### cbp-file-local-approve
+### cbp-fileCatalog-local-approve
 
 ***
-Submit a local file approval request for a specific computer.
+Submits a local file approval request for a specific computer.
 
 #### Base Command
 
-`cbp-file-local-approve`
+`cbp-fileCatalog-local-approve`
 
 #### Input
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| computerId | ID of the computer on which to approve the file locally. | Required |
-| fileCatalogId | ID of the file catalog entry to approve locally. | Required |
+| computerId | The ID of the computer on which to approve the file locally. | Required |
+| fileCatalogId | The ID of the file catalog entry to approve locally. | Required |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| CBP.LocalApproval.ComputerID | Number | ID of the computer targeted by the request. |
-| CBP.LocalApproval.FileCatalogID | Number | ID of the file catalog entry targeted by the request. |
-| CBP.LocalApproval.Status | String | Submission status of the local approval request, not the agent's final file state. |
+| CBP.LocalApproval.ComputerID | Number | The ID of the computer targeted by the request. |
+| CBP.LocalApproval.FileCatalogID | Number | The ID of the file catalog entry targeted by the request. |
+| CBP.LocalApproval.Status | String | The Submission status of the local approval request, not the agent's final file state. |
