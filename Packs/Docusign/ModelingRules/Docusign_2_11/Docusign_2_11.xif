@@ -8,7 +8,20 @@ call docusign_common_fields
 | filter check_event_type = "Monitor Events"
 | alter
 // Extract from the field 'os' only the operating system name without version.
-    extract_os_family = arrayindex(regextract(os, "^[A-Za-z]+"),0)
+    extract_os_family = arrayindex(regextract(os, "^[A-Za-z]+"),0),
+    get_action = lowercase(action),
+    get_object = lowercase(object),
+    get_affected_user_id = coalesce(if(affectedUserId != "", affectedUserId, null), if(referencedUserId != "", referencedUserId, null), json_extract_scalar(data, "$.AffectedUserId")),
+    get_envelope_id = json_extract_scalar(data, "$.EnvelopeId"),
+    get_permission_profile_id = if(json_extract_scalar(data, "$.PermissionProfileId") != "", json_extract_scalar(data, "$.PermissionProfileId"), null),
+    get_account_id = if(accountId != "", accountId, null),
+    get_user_id = if(userId != "", userId, null)
+| alter
+    get_is_auth = if(get_action ~= "^(login|logout|logon|logoff|signin|signout)" or get_object ~= "^(login|logout|authentication)", true, false),
+    get_is_entity_management = if((get_object = "account" and get_action ~= "^user") or get_object ~= "^(user|permissionprofile|group)", true, false),
+    get_is_file = if(get_object in ("envelope", "document"), true, false)
+| alter
+    get_has_target_identity = if((get_is_auth and get_user_id != null) or (get_is_entity_management and get_affected_user_id != null), true, false)
 | alter
 /* XDM Model mapping for Monitor Events.
    API: GET - /api/v{version}/datasets/{dataSetName}/stream
@@ -16,15 +29,33 @@ call docusign_common_fields
    Gets customer event data for the organization that owns the integration key.
 */
     xdm.event.id = eventId,
-    xdm.event.type = check_event_type,
+    xdm.event.original_event_type = concat(object, ".", action),
+    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", get_is_file, "file hosting", "saas audit"),
+    xdm.event.tags = if(get_is_auth,
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
     xdm.event.operation = if(
-        action = "Updated", XDM_CONST.OPERATION_TYPE_UPDATE,
-        action = "Created", XDM_CONST.OPERATION_TYPE_CREATE,
-        action = "Deleted", XDM_CONST.OPERATION_TYPE_DELETE,
-        to_string(uppercase(action))
+        get_action ~= "^(login|logon|signin)", XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
+        get_action ~= "^(logout|logoff|signout)", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
+        get_action in ("created", "useradded"), XDM_CONST.OPERATION_TYPE_CREATE,
+        get_action in ("deleted", "userdeleted", "voided"), XDM_CONST.OPERATION_TYPE_DELETE,
+        get_action ~= "^(updated|userupdated|modified|changed)", XDM_CONST.OPERATION_TYPE_UPDATE,
+        get_action = "sent", XDM_CONST.OPERATION_TYPE_SHARE,
+        get_action = "downloaded", XDM_CONST.OPERATION_TYPE_DOWNLOAD,
+        get_action in ("viewed", "opened"), XDM_CONST.OPERATION_TYPE_READ,
+        null
     ),
-    xdm.source.user.identifier = userId,
-    xdm.source.identity.identifier = userId,
+    xdm.event.outcome = if(
+        lowercase(result) = "failed", XDM_CONST.OUTCOME_FAILED,
+        lowercase(result) = "success" or result = null or result = "", XDM_CONST.OUTCOME_SUCCESS,
+        to_string(result)
+    ),
+    xdm.source.user.identifier = get_user_id,
+    xdm.source.identity.identifier = get_user_id,
+    xdm.source.identity.identity_type = if(get_user_id != null, XDM_CONST.IDENTITY_TYPE_USER, null),
+    xdm.source.identity.realm = get_account_id,
+    xdm.source.identity.asset.type_id = if(get_user_id != null, XDM_CONST.ASSET_TYPE_DOCUSIGN_USER, null),
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_DOCUSIGN,
     xdm.source.ipv4 = if(is_ipv4(ipAddress),ipAddress,null),
     xdm.source.ipv6 = if(is_ipv6(ipAddress),ipAddress,null),
     xdm.source.user_agent = userAgent,
@@ -38,17 +69,28 @@ call docusign_common_fields
         extract_os_family contains "Centos", XDM_CONST.OS_FAMILY_CENTOS, 
         extract_os_family
         ),
-    xdm.event.outcome = if(
-    result = "Failed", XDM_CONST.OUTCOME_FAILED,
-    result = "Success", XDM_CONST.OUTCOME_SUCCESS,
-    to_string(result)
-    ),
     xdm.source.location.city = city,
     xdm.source.location.country = country,
     xdm.source.location.latitude = to_float(latitude),
     xdm.source.location.longitude = to_float(longitude),
+    xdm.target.user.identifier = if(get_is_auth, get_user_id, get_is_entity_management, get_affected_user_id, null),
+    xdm.target.identity.identifier = if(get_is_auth, get_user_id, get_is_entity_management, get_affected_user_id, null),
+    xdm.target.identity.identity_type = if(get_has_target_identity, XDM_CONST.IDENTITY_TYPE_USER, null),
+    xdm.target.identity.realm = if(get_has_target_identity, get_account_id, null),
+    xdm.target.identity.asset.type_id = if(get_has_target_identity, XDM_CONST.ASSET_TYPE_DOCUSIGN_USER, null),
+    xdm.target.asset.provider = if(get_has_target_identity, XDM_CONST.PROVIDER_DOCUSIGN, null),
     xdm.target.resource.type = object,
+    xdm.target.resource.id = coalesce(get_envelope_id, get_permission_profile_id),
+    xdm.target.resource.name = if(get_is_auth, "DocuSign", null),
     xdm.target.resource.value = data -> {},
+    xdm.entity_management.target.type = if(
+        get_object ~= "^group", XDM_CONST.ENTITY_TYPE_GROUP,
+        get_object ~= "^permissionprofile", XDM_CONST.ENTITY_TYPE_ROLE,
+        null),
+    xdm.entity_management.target.id = if(get_is_entity_management, get_permission_profile_id, null),
+    xdm.entity_management.entity.id = if(get_is_entity_management, get_affected_user_id, null),
+    xdm.entity_management.entity.sub_type = if(get_is_entity_management and get_affected_user_id != null, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
+    xdm.auth.service = if(get_is_auth, "SP", null),
     xdm.network.http.browser = browser,
     xdm.observer.name = site,
     xdm.observer.type = source;
@@ -58,16 +100,17 @@ call docusign_common_fields
 | alter
     extract_group_name = arraymap(groupList -> [], "@element" -> groupName)
 | alter
-/* XDM Model mapping for User Info Events.
-    API: GET - /restapi/v2.1/accounts/{accountId}/users/{userId}
-   References: https://developers.docusign.com/docs/esign-rest-api/reference/users/users/
-   Gets the user information for a specified user using a userId (GUID). To find a user based on their email address, use the list endpoint.
-*/
-    xdm.event.type = check_event_type,
+    xdm.event.type = "saas audit",
+    xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
+    xdm.event.original_event_type = check_event_type,
+    xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.target.user.username = userName,
     xdm.target.identity.username = userName,
     xdm.target.user.identifier = userId,
     xdm.target.identity.identifier = userId,
+    xdm.target.identity.identity_type = if(userId != null, XDM_CONST.IDENTITY_TYPE_USER, null),
+    xdm.target.identity.asset.type_id = if(userId != null, XDM_CONST.ASSET_TYPE_DOCUSIGN_USER, null),
+    xdm.target.asset.provider = XDM_CONST.PROVIDER_DOCUSIGN,
     xdm.target.user.is_disabled = if(userStatus = "Active", to_boolean(FALSE), to_boolean(TRUE)),
     xdm.target.identity.is_disabled = if(userStatus = "Active", to_boolean(FALSE), to_boolean(TRUE)),
     xdm.target.user.upn = email,

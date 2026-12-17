@@ -1,0 +1,8 @@
+{
+    "elasticsearch_elasticsearch_raw": {
+        "rawJSON": {
+            "type": "string",
+            "is_array": false
+        }
+    }
+}

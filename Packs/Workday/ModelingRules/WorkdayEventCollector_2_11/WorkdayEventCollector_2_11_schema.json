@@ -169,6 +169,10 @@
         "user_name": {
             "type": "string",
             "is_array": false
+        },
+        "workday_account_reference": {
+            "type": "string",
+            "is_array": false
         }
     }
 }

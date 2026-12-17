@@ -1,0 +1,92 @@
+{
+    "snowflake_snowflake_raw": {
+        "_source_log_type": {
+            "type": "string",
+            "is_array": false
+        },
+        "EVENT_ID": {
+            "type": "string",
+            "is_array": false
+        },
+        "EVENT_TYPE": {
+            "type": "string",
+            "is_array": false
+        },
+        "USER_NAME": {
+            "type": "string",
+            "is_array": false
+        },
+        "CLIENT_IP": {
+            "type": "string",
+            "is_array": false
+        },
+        "REPORTED_CLIENT_TYPE": {
+            "type": "string",
+            "is_array": false
+        },
+        "REPORTED_CLIENT_VERSION": {
+            "type": "string",
+            "is_array": false
+        },
+        "FIRST_AUTHENTICATION_FACTOR": {
+            "type": "string",
+            "is_array": false
+        },
+        "SECOND_AUTHENTICATION_FACTOR": {
+            "type": "string",
+            "is_array": false
+        },
+        "IS_SUCCESS": {
+            "type": "string",
+            "is_array": false
+        },
+        "ERROR_CODE": {
+            "type": "string",
+            "is_array": false
+        },
+        "ERROR_MESSAGE": {
+            "type": "string",
+            "is_array": false
+        },
+        "QUERY_ID": {
+            "type": "string",
+            "is_array": false
+        },
+        "SESSION_ID": {
+            "type": "string",
+            "is_array": false
+        },
+        "QUERY_TYPE": {
+            "type": "string",
+            "is_array": false
+        },
+        "QUERY_TEXT": {
+            "type": "string",
+            "is_array": false
+        },
+        "EXECUTION_STATUS": {
+            "type": "string",
+            "is_array": false
+        },
+        "USER_TYPE": {
+            "type": "string",
+            "is_array": false
+        },
+        "ROLE_NAME": {
+            "type": "string",
+            "is_array": false
+        },
+        "DATABASE_NAME": {
+            "type": "string",
+            "is_array": false
+        },
+        "SCHEMA_NAME": {
+            "type": "string",
+            "is_array": false
+        },
+        "WAREHOUSE_NAME": {
+            "type": "string",
+            "is_array": false
+        }
+    }
+}
