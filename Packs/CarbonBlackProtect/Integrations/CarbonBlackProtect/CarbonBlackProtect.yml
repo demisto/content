@@ -1554,7 +1554,7 @@ script:
     - contextPath: CBP.UserDelete.Name
       description: The name of the user account.
     description: Sends request to delete user account.
-  - name: cbp-file-local-approve
+  - name: cbp-fileCatalog-local-approve
     arguments:
     - name: computerId
       required: true
