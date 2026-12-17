@@ -1,0 +1,62 @@
+category: Vulnerability Management
+provider: Discern Security
+sectionorder:
+- Connect
+commonfields:
+  id: Discern Security MCP
+  version: -1
+configuration:
+- name: credentials
+  type: 9
+  display: Client ID
+  displaypassword: Client Secret
+  required: true
+  section: Connect
+  additionalinfo: The client ID and client secret of a Discern confidential MCP client. Register one in the Discern console under Account > MCP Setup.
+- name: base_url
+  section: Connect
+  display: Server URL
+  type: 0
+  required: false
+  defaultvalue: https://mcp.discernsecurity.com/mcp
+  advanced: true
+  additionalinfo: The Discern MCP server URL. Change it only if Discern support asks you to.
+- name: token_endpoint
+  section: Connect
+  display: Token Endpoint
+  type: 0
+  required: false
+  defaultvalue: https://api.discernsecurity.com/accounts/auth/mcp/token
+  advanced: true
+  additionalinfo: The Discern OAuth 2.0 token endpoint. Change it only if Discern support asks you to.
+description: Connect Cortex agents to the Discern Security MCP server and use its read-only tools to query devices, users, applications, vulnerabilities and security-control coverage.
+display: Discern Security MCP
+name: Discern Security MCP
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of available tools in the Discern Security MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+    - name: arguments
+      description: Parameters for the tool execution.
+    description: Calls a specific tool on the Discern Security MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  - arguments: []
+    description: Test the authentication configuration with the Discern Security MCP server.
+    name: discern-security-mcp-auth-test
+    outputs: []
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.14782130
+  mcp: true
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
