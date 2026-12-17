@@ -33,7 +33,6 @@ from Azure import (
     aks_cluster_addon_update_command,
     cosmosdb_update_command,
     remove_member_from_group_command,
-    get_azure_client,
     remove_member_from_role,
     postgres_server_update_command,
     extract_azure_resource_info,
@@ -60,11 +59,9 @@ from Azure import (
     DEFAULT_RESOURCE,
     DEFAULT_SCOPE,
     TokenScope,
-    get_command_resource,
     STORAGE_RESOURCE,
     STORAGE_SCOPE,
     STORAGE_DATE_FORMAT,
-    get_command_and_token_scopes,
     create_set_tags_request_body,
     nsg_security_rules_list_command,
     sql_servers_list_command,
@@ -81,6 +78,19 @@ from MicrosoftApiModule import Resources
 from requests import Response
 from requests.structures import CaseInsensitiveDict
 from COOCApiModule import CloudTypes
+from AzureCOOCApiModule import AzureIntegration
+
+
+def get_azure_client(params: dict, args: dict, command: str) -> AzureClient:
+    """Build the Azure client for ``command`` the same way ``main()`` does, via ``AzureIntegration.get_client``.
+
+    ``Azure.AzureClient`` is looked up at call time, so tests can patch it with ``mocker.patch("Azure.AzureClient")``.
+    """
+
+    class PatchableAzureIntegration(Azure.AzureCOOCIntegration):
+        client_class = Azure.AzureClient
+
+    return PatchableAzureIntegration(command, args, params).get_client()
 
 
 INTEGRATION_DIR = Path(__file__).parent
@@ -1834,19 +1844,20 @@ def test_main_function_success(mocker):
         return_value={"account_name": "teststorage", "sku": "Standard_LRS", "kind": "StorageV2", "location": "eastus"},
     )
 
-    # mock is_gov_account
-    mocker.patch("Azure.is_gov_account", return_value=False)
+    # Marketplace path (no connector)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
 
-    # Mock return_results
-    mock_return_results = mocker.patch("Azure.return_results")
+    # Mock return_results (called by CloudIntegration.run)
+    mock_return_results = mocker.patch("COOCApiModule.return_results")
 
-    # Mock AzureClient
+    # Mock the client class that main() builds (AzureCOOCIntegration.client_class)
     mock_client = mocker.Mock()
-    mocker.patch("Azure.AzureClient", return_value=mock_client)
+    mocker.patch.object(Azure.AzureCOOCIntegration, "client_class", return_value=mock_client)
 
-    # Mock storage_account_update_command to return a CommandResults object
+    # Replace the handler in COMMANDS_MAPPING with a mock that returns a CommandResults object
     mock_cmd_result = mocker.Mock()
-    mock_storage_account_update = mocker.patch("Azure.storage_account_update_command", return_value=mock_cmd_result)
+    mock_storage_account_update = mocker.Mock(return_value=mock_cmd_result)
+    mocker.patch.dict(Azure.COMMANDS_MAPPING, {"azure-storage-account-update": mock_storage_account_update})
 
     # Call main function
     main()
@@ -1940,11 +1951,10 @@ def test_get_azure_client_no_token(mocker, mock_params):
     """
     # Setup mocks
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
+    command = "azure-nsg-security-rule-update"
 
-    mocker.patch("Azure.get_connector_id", return_value="connector-123")  # Platform path
-    mocker.patch("Azure.get_from_args_or_params", return_value="mocked_subscription_id")
-    mocker.patch("Azure.get_cloud_credentials", return_value={})  # No token
+    mocker.patch("COOCApiModule.get_connector_id", return_value="connector-123")  # Platform path
+    mocker.patch("COOCApiModule.get_cloud_credentials", return_value={})  # No token
 
     # Test without credentials and no token
     params = mock_params.copy()
@@ -1964,9 +1974,9 @@ def test_get_azure_client_marketplace_missing_secret(mocker, mock_params):
     Then: The function should raise a clear DemistoException about the missing Client Secret.
     """
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
+    command = "azure-nsg-security-rule-update"
 
-    mocker.patch("Azure.get_connector_id", return_value=None)  # Marketplace path
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)  # Marketplace path
 
     params = mock_params.copy()
     params["credentials"] = {}
@@ -1986,11 +1996,11 @@ def test_get_azure_client_with_stored_credentials(mocker, mock_params):
     """
     # Setup mocks
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
+    command = "azure-nsg-security-rule-update"
     mock_client = mocker.Mock()
 
-    mocker.patch("Azure.get_connector_id", return_value=None)  # Marketplace path
-    mock_get_managed = mocker.patch("Azure.get_azure_managed_identities_client_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)  # Marketplace path
+    mock_get_managed = mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
     # Test with credentials (stored credentials path)
@@ -2020,6 +2030,7 @@ def test_get_azure_client_with_stored_credentials(mocker, mock_params):
         auth_code=None,
         redirect_uri=None,
         managed_identities_client_id=mock_get_managed.return_value,
+        connector_id=None,
     )
 
 
@@ -2031,14 +2042,13 @@ def test_get_azure_client_with_cloud_credentials_azure_command(mocker, mock_para
     """
     # Setup mocks
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
+    command = "azure-nsg-security-rule-update"
     mock_client = mocker.Mock()
     mock_token = "mock_access_token"
 
-    mocker.patch("Azure.get_connector_id", return_value="connector-123")  # Platform path
-    mock_get_managed = mocker.patch("Azure.get_azure_managed_identities_client_id", return_value=None)
-    mocker.patch("Azure.get_from_args_or_params", return_value="test_subscription_id")
-    mocker.patch("Azure.get_cloud_credentials", return_value={"access_token": mock_token})
+    mocker.patch("COOCApiModule.get_connector_id", return_value="connector-123")  # Platform path
+    mock_get_managed = mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
+    mock_get_cloud_credentials = mocker.patch("COOCApiModule.get_cloud_credentials", return_value={"access_token": mock_token})
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
     # Test without stored credentials (cloud credentials path)
@@ -2051,8 +2061,8 @@ def test_get_azure_client_with_cloud_credentials_azure_command(mocker, mock_para
     # Verify results
     assert result == mock_client
 
-    # Verify cloud credentials were retrieved with correct parameters
-    Azure.get_cloud_credentials.assert_called_once_with(CloudTypes.AZURE.value, "test_subscription_id", scopes=["DEFAULT"])
+    # Verify cloud credentials were retrieved for the subscription_id argument
+    mock_get_cloud_credentials.assert_called_once_with(CloudTypes.AZURE.value, "arg_subscription_id", scopes=["DEFAULT"])
 
     # Verify AzureClient was instantiated with correct parameters including headers
     expected_headers = {"Authorization": f"Bearer {mock_token}", "Content-Type": "application/json", "Accept": "application/json"}
@@ -2072,6 +2082,7 @@ def test_get_azure_client_with_cloud_credentials_azure_command(mocker, mock_para
         auth_code=None,
         redirect_uri=None,
         managed_identities_client_id=mock_get_managed.return_value,
+        connector_id="connector-123",
     )
 
 
@@ -2083,10 +2094,9 @@ def test_get_azure_client_no_token_raises_exception(mocker, mock_params):
     """
     # Setup mocks
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
-    mocker.patch("Azure.get_connector_id", return_value="connector-123")  # Platform path
-    mocker.patch("Azure.get_from_args_or_params", return_value="test_subscription_id")
-    mocker.patch("Azure.get_cloud_credentials", return_value={})  # No access_token
+    command = "azure-nsg-security-rule-update"
+    mocker.patch("COOCApiModule.get_connector_id", return_value="connector-123")  # Platform path
+    mocker.patch("COOCApiModule.get_cloud_credentials", return_value={})  # No access_token
 
     # Test without credentials and no token
     params = mock_params.copy()
@@ -2107,9 +2117,10 @@ def test_get_azure_client_insecure_and_proxy_settings(mocker, mock_params):
     """
     # Setup mocks
     args = {"subscription_id": "arg_subscription_id"}
-    command = "command"
+    command = "azure-nsg-security-rule-update"
     mock_client = mocker.Mock()
 
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)  # Marketplace path
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
     # Test with insecure and proxy settings
@@ -2140,9 +2151,9 @@ def test_get_azure_client_missing_optional_params(mocker):
     # Setup mocks
     args = {}
     mock_client = mocker.Mock()
-    command = "command"
+    command = "azure-nsg-security-rule-update"
 
-    mocker.patch("Azure.get_connector_id", return_value=None)  # Marketplace path
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)  # Marketplace path
     mock_azure_client_constructor = mocker.patch("Azure.AzureClient", return_value=mock_client)
 
     # Mandatory params for Client Credentials present; optional fields omitted.
@@ -2289,63 +2300,32 @@ def test_azure_client_handle_azure_error_404(mocker, client):
 
 def test_azure_client_handle_azure_error_using_return_multiple_permissions_error_function(mocker):
     """
-    Test the permission lookup logic and return_multiple_permissions_error call in handle_azure_error.
-
-    Tests:
-    1. Permission found via API function mapping
-    2. Permission found via fallback method
+    Given: A 403 error raised while running a command.
+    When: handle_azure_error is called.
+    Then: find_missing_permissions is called with the current command and the error, and its result is reported
+          through return_multiple_permissions_error.
     """
     from Azure import AzureClient
 
-    mock_get_permissions_from_api = mocker.patch("Azure.get_permissions_from_api_function_name")
-    mock_get_permissions_from_required = mocker.patch("Azure.get_permissions_from_required_role_permissions_list")
-    mock_return_multiple_permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
+    mocker.patch.object(demisto, "command", return_value="azure-nsg-network-interfaces-list")
+    mock_find_missing_permissions = mocker.patch(
+        "AzureCOOCApiModule.find_missing_permissions", return_value=["Microsoft.Network/networkInterfaces/read"]
+    )
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
     client = AzureClient("tenant_id", "client_id", "client_secret")
 
-    # Test case 1: Permission found via API function mapping
-    mock_get_permissions_from_api.return_value = ["Microsoft.Network/networkInterfaces/read"]
-    mock_get_permissions_from_required.return_value = None
-    exception_403 = Exception("403 Forbidden: Access denied")
-
     client.handle_azure_error(
-        e=exception_403,
+        e=Exception("403 Forbidden: Access denied"),
         resource_name="test-nic",
         resource_type="Network Interface",
         api_function_name="list_networks_interfaces_request",
         subscription_id="sub123",
     )
 
-    mock_get_permissions_from_api.assert_called_with("list_networks_interfaces_request", "403 forbidden: access denied")
-    mock_get_permissions_from_required.assert_not_called()
-
-    expected_error_entries = [
-        {"account_id": "sub123", "message": "403 forbidden: access denied", "name": "Microsoft.Network/networkInterfaces/read"}
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
-
-    mock_get_permissions_from_api.reset_mock()
-    mock_get_permissions_from_required.reset_mock()
-    mock_return_multiple_permissions_error.reset_mock()
-
-    # Test case 2: Permission found via fallback method
-    mock_get_permissions_from_api.return_value = None
-    mock_get_permissions_from_required.return_value = ["Microsoft.Storage/storageAccounts/write"]
-    exception_401 = Exception("401 Unauthorized")
-
-    client.handle_azure_error(
-        e=exception_401,
-        resource_name="test-storage",
-        resource_type="Storage Account",
-        api_function_name="storage_account_update_request",
-        subscription_id="sub456",
+    mock_find_missing_permissions.assert_called_once_with("azure-nsg-network-interfaces-list", "403 forbidden: access denied")
+    mock_return_multiple_permissions_error.assert_called_once_with(
+        [{"account_id": "sub123", "message": "403 forbidden: access denied", "name": "Microsoft.Network/networkInterfaces/read"}]
     )
-
-    mock_get_permissions_from_api.assert_called_with("storage_account_update_request", "401 unauthorized")
-    mock_get_permissions_from_required.assert_called_with("401 unauthorized")
-    expected_error_entries = [
-        {"account_id": "sub456", "message": "401 unauthorized", "name": "Microsoft.Storage/storageAccounts/write"}
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
 
 
 def test_azure_client_handle_azure_error_400(mocker, client):
@@ -2394,11 +2374,11 @@ def test_azure_client_http_request_with_headers(mocker, mock_params):
     # Setup mocks
     headers = {"Authorization": "Bearer token", "Content-Type": "application/json"}
     mock_base_client = mocker.Mock()
-    mocker.patch("Azure.get_proxydome_token", return_value="proxy_token")
-    mocker.patch("Azure.BaseClient", return_value=mock_base_client)
+    mocker.patch("AzureCOOCApiModule.get_proxydome_token", return_value="proxy_token")
+    mocker.patch("AzureCOOCApiModule.BaseClient", return_value=mock_base_client)
 
     # Create client with headers
-    client = AzureClient(headers=headers)
+    client = AzureClient(headers=headers, connector_id="connector-123")
 
     # Call the function
     client.http_request(method="GET", url_suffix="/test", params={"param1": "value1"})
@@ -2421,7 +2401,7 @@ def test_azure_client_http_request_without_headers(mocker, mock_params):
     """
     # Setup mocks
     mock_ms_client = mocker.Mock()
-    mocker.patch("Azure.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client without headers
     client = AzureClient()
@@ -2449,7 +2429,7 @@ def test_azure_client_http_request_api_version_override(mocker, mock_params):
     """
     # Setup mocks
     mock_ms_client = mocker.Mock()
-    mocker.patch("Azure.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client
     client = AzureClient()
@@ -2472,9 +2452,9 @@ def test_azure_client_initialization_without_refresh_token(mocker):
     Then: The client should not modify the integration context.
     """
     # Mock integration context functions
-    mocker.patch("Azure.get_integration_context", return_value={})
-    mock_set_context = mocker.patch("Azure.set_integration_context")
-    mocker.patch("Azure.MicrosoftClient")
+    mocker.patch("AzureCOOCApiModule.get_integration_context", return_value={})
+    mock_set_context = mocker.patch("AzureCOOCApiModule.set_integration_context")
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient")
 
     # Initialize client without refresh token
     AzureClient(app_id="test_app_id")
@@ -2493,11 +2473,11 @@ def test_azure_client_http_request_with_base_client(mocker):
     headers = {"Authorization": "Bearer token", "Content-Type": "application/json"}
     mock_base_client = mocker.Mock()
     mock_base_client._http_request.return_value = {"result": "success"}
-    mocker.patch("Azure.BaseClient", return_value=mock_base_client)
-    mocker.patch("Azure.get_proxydome_token", return_value="proxy_token")
+    mocker.patch("AzureCOOCApiModule.BaseClient", return_value=mock_base_client)
+    mocker.patch("AzureCOOCApiModule.get_proxydome_token", return_value="proxy_token")
 
     # Create client with headers
-    client = AzureClient(headers=headers)
+    client = AzureClient(headers=headers, connector_id="connector-123")
 
     # Call the function
     result = client.http_request(method="GET", url_suffix="/test")
@@ -2522,7 +2502,7 @@ def test_azure_client_http_request_with_microsoft_client(mocker):
     # Setup mocks
     mock_ms_client = mocker.Mock()
     mock_ms_client.http_request.return_value = {"result": "success"}
-    mocker.patch("Azure.MicrosoftClient", return_value=mock_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
 
     # Create client without headers
     client = AzureClient()
@@ -2541,6 +2521,27 @@ def test_azure_client_http_request_with_microsoft_client(mocker):
         headers=None,
     )
     assert result == {"result": "success"}
+
+
+def test_azure_client_http_request_microsoft_client_sends_storage_headers(mocker):
+    """
+    Given: An Azure client on the marketplace path (no connector ID) with the storage headers set.
+    When: The http_request method is called.
+    Then: MicrosoftClient receives the storage headers merged with the request headers, and no api-version is added.
+    """
+    mock_ms_client = mocker.Mock()
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", return_value=mock_ms_client)
+    client = AzureClient()
+    client.storage_container_set_headers({"x-ms-blob-type": "BlockBlob"})
+
+    client.http_request(method="PUT", full_url="https://account.blob.core.windows.net/container", headers={"Custom": "1"})
+
+    call_kwargs = mock_ms_client.http_request.call_args.kwargs
+    assert call_kwargs["headers"]["x-ms-version"] == client.headers["x-ms-version"]
+    assert "x-ms-date" in call_kwargs["headers"]
+    assert call_kwargs["headers"]["x-ms-blob-type"] == "BlockBlob"
+    assert call_kwargs["headers"]["Custom"] == "1"
+    assert "api-version" not in call_kwargs["params"]
 
 
 def test_azure_client_get_rule(mocker, client):
@@ -3983,142 +3984,113 @@ def test_nsg_security_rule_delete_command(mocker):
     assert "was not found" in result.readable_output
 
 
-def test_get_permissions_from_api_function_name(mocker):
+def test_find_missing_permissions_uses_the_command_permissions(mocker):
     """
-    Given: An API function name and an error message.
-    When: get_permissions_from_api_function_name is called.
-    Then:
-          1. It should return the matching permission found in the error message.
-          2. It should return None if no permission is found in the error message.
-          3. It should be case-insensitive when matching.
-          4. Multiple permissions in function, return all matched permissions.
+    Given: A permission error naming both permissions of azure-acr-update, in upper case.
+    When: find_missing_permissions is called for azure-acr-update.
+    Then: Both permissions of the command are returned, matched case-insensitively.
     """
-    from Azure import get_permissions_from_api_function_name
+    from Azure import find_missing_permissions
 
-    # Test case 1: Permission found in error message
-    api_function_name = "list_networks_interfaces_request"
-    error_msg = "Access denied. Missing permission: Microsoft.Network/networkInterfaces/read"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg)
-    assert result == ["Microsoft.Network/networkInterfaces/read"]
+    error_msg = "Missing MICROSOFT.CONTAINERREGISTRY/REGISTRIES/READ, Microsoft.ContainerRegistry/registries/write permissions"
 
-    # Test case 2: Case-insensitive matching
-    error_msg_upper = "Access denied. Missing permission: MICROSOFT.NETWORK/NETWORKINTERFACES/READ"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg_upper)
-    assert result == ["Microsoft.Network/networkInterfaces/read"]
-
-    # Test case 3: No permission found in error message
-    error_msg_no_match = "Some unrelated error message"
-    result = get_permissions_from_api_function_name(api_function_name, error_msg_no_match)
-    assert result == []
-
-    # Test case 4: Multiple permissions in function, return all matched permissions
-    api_function_name_multi = "acr_update"  # Has both read and write permissions
-    error_msg_write = (
-        "Missing Microsoft.ContainerRegistry/registries/read, Microsoft.ContainerRegistry/registries/write permissions"
-    )
-    result = get_permissions_from_api_function_name(api_function_name_multi, error_msg_write)
-    assert result == ["Microsoft.ContainerRegistry/registries/read", "Microsoft.ContainerRegistry/registries/write"]
+    assert find_missing_permissions("azure-acr-update", error_msg) == [
+        "Microsoft.ContainerRegistry/registries/read",
+        "Microsoft.ContainerRegistry/registries/write",
+    ]
 
 
-def test_get_permissions_from_required_role_permissions_list(mocker):
+def test_find_missing_permissions_falls_back_and_returns_na(mocker):
     """
-    Given: An error message.
-    When: get_permissions_from_required_role_permissions_list is called.
-    Then:
-          1. It should return the first matching permission found in the error message.
-          2. It should return None if no permission is found in the error message.
-          3. It should be case-insensitive when matching.
-          4. It should search through all required role permissions.
+    Given: A permission error naming a permission of another command, and an error naming no permission.
+    When: find_missing_permissions is called for test-module, which has no entry.
+    Then: The permission is found by the search over all the permissions, and ["N/A"] is returned when none is named.
     """
-    from Azure import get_permissions_from_required_role_permissions_list
+    from Azure import find_missing_permissions
 
-    # Test case 1: Permission found in error message
     error_msg = "Access denied. Missing permission: Microsoft.Network/networkSecurityGroups/read"
-    result = get_permissions_from_required_role_permissions_list(error_msg)
-    assert result == ["Microsoft.Network/networkSecurityGroups/read"]
 
-    # Test case 2: Case-insensitive matching
-    error_msg_mixed_case = "Access denied. Missing permission: microsoft.network/networksecuritygroups/READ"
-    result = get_permissions_from_required_role_permissions_list(error_msg_mixed_case)
-    assert result == ["Microsoft.Network/networkSecurityGroups/read"]
-
-    # Test case 3: No permission found in error message
-    error_msg_no_match = "Some completely unrelated error message without permissions"
-    result = get_permissions_from_required_role_permissions_list(error_msg_no_match)
-    assert result == ["N/A"]
-
-    # Test case 4: Empty error message
-    error_msg_empty = ""
-    result = get_permissions_from_required_role_permissions_list(error_msg_empty)
-    assert result == ["N/A"]
+    assert find_missing_permissions("test-module", error_msg) == ["Microsoft.Network/networkSecurityGroups/read"]
+    assert find_missing_permissions("test-module", "Some unrelated error message") == ["N/A"]
 
 
 def test_handle_azure_error_forbidden_text_match(mocker, client):
     """
-    Given: An Azure client and an error containing "forbidden" text.
+    Given: An Azure client running azure-acr-update, and an error containing "forbidden" text.
     When: The handle_azure_error method is called.
-    Then: The function should trigger permission error handling.
+    Then: The function should trigger permission error handling with the permissions of the current command.
     """
-    mock_get_permissions_from_api = mocker.patch(
-        "Azure.get_permissions_from_api_function_name", return_value=["Microsoft.ContainerRegistry/registries/read"]
+    mocker.patch.object(demisto, "command", return_value="azure-acr-update")
+    mock_find_missing_permissions = mocker.patch(
+        "AzureCOOCApiModule.find_missing_permissions", return_value=["Microsoft.ContainerRegistry/registries/read"]
     )
-    mock_get_permissions_from_required = mocker.patch("Azure.get_permissions_from_required_role_permissions_list")
-    mock_return_multiple_permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
-
-    error = Exception("Access forbidden - insufficient privileges")
-    resource_name = "test"
-    resource_type = "test resource"
-    subscription_id = "test-sub"
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     client.handle_azure_error(
-        e=error,
-        resource_name=resource_name,
-        resource_type=resource_type,
+        e=Exception("Access forbidden - insufficient privileges"),
+        resource_name="test",
+        resource_type="test resource",
         api_function_name="acr_update",
-        subscription_id=subscription_id,
+        subscription_id="test-sub",
     )
 
-    mock_get_permissions_from_api.assert_called_once_with("acr_update", "access forbidden - insufficient privileges")
-    mock_get_permissions_from_required.assert_not_called()
-
-    expected_error_entries = [
-        {
-            "account_id": "test-sub",
-            "message": "access forbidden - insufficient privileges",
-            "name": "Microsoft.ContainerRegistry/registries/read",
-        }
-    ]
-    mock_return_multiple_permissions_error.assert_called_once_with(expected_error_entries)
+    mock_find_missing_permissions.assert_called_once_with("azure-acr-update", "access forbidden - insufficient privileges")
+    mock_return_multiple_permissions_error.assert_called_once_with(
+        [
+            {
+                "account_id": "test-sub",
+                "message": "access forbidden - insufficient privileges",
+                "name": "Microsoft.ContainerRegistry/registries/read",
+            }
+        ]
+    )
 
 
 def test_handle_azure_error_permission_error_no_permissions_found(mocker, client):
     """
-    Given: An Azure client and a permission error where no permissions are found.
+    Given: An Azure client and a permission error that names no known permission.
     When: The handle_azure_error method is called.
-    Then: The function should call return_multiple_permissions_error with empty list.
+    Then: The function should call return_multiple_permissions_error with a single "N/A" entry.
     """
-    mock_get_permissions_from_api = mocker.patch("Azure.get_permissions_from_api_function_name", return_value=None)
-    mock_get_permissions_from_required = mocker.patch(
-        "Azure.get_permissions_from_required_role_permissions_list", return_value=["N/A"]
-    )
-    mock_return_multiple_permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
-
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
     error = Exception("403 Forbidden")
-    resource_name = "test-resource"
-    resource_type = "Unknown Resource"
 
     client.handle_azure_error(
         e=error,
-        resource_name=resource_name,
-        resource_type=resource_type,
+        resource_name="test-resource",
+        resource_type="Unknown Resource",
         api_function_name="unknown_function",
     )
 
-    mock_get_permissions_from_api.assert_not_called()
-    mock_get_permissions_from_required.assert_called_once()
     mock_return_multiple_permissions_error.assert_called_once_with(
         [{"account_id": None, "message": str(error).lower(), "name": "N/A"}]
     )
+
+
+def test_every_routed_command_has_permissions():
+    """
+    Given: The commands routed by Azure.py (COMMANDS_MAPPING and the registered commands).
+    When: Looking them up in COMMAND_PERMISSIONS.
+    Then: Every command has a non-empty permissions entry, except the auth helpers and the SAS token command,
+          which makes no Azure API call (it signs the token locally with the account key).
+    """
+    from Azure import COMMAND_PERMISSIONS, COMMANDS_MAPPING, AzureIntegration
+
+    commands_without_permissions = {
+        "test-module",
+        "azure-auth-start",
+        "azure-auth-complete",
+        "azure-auth-test",
+        "azure-auth-reset",
+        "azure-generate-login-url",
+        "azure-storage-container-sas-create",
+    }
+    routed_commands = set(COMMANDS_MAPPING) | set(AzureIntegration._registry)
+    missing = sorted(
+        command for command in routed_commands - commands_without_permissions if not COMMAND_PERMISSIONS.get(command)
+    )
+    assert not missing, f"Commands without permissions in COMMAND_PERMISSIONS: {missing}"
 
 
 def test_handle_azure_error_permission_error_multiple_permissions(mocker, client):
@@ -4127,7 +4099,7 @@ def test_handle_azure_error_permission_error_multiple_permissions(mocker, client
     When: The handle_azure_error method is called.
     Then: The function should call return_multiple_permissions_error with all permissions.
     """
-    mock_return_multiple_permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
+    mock_return_multiple_permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     error = Exception("401 Unauthorized missing Microsoft.Storage/storageAccounts/read")
     resource_name = "test-storage"
@@ -4910,21 +4882,21 @@ class TestGetCommandAndTokenScopes:
     def test_default_command(self):
         """Test that a default command returns DEFAULT_SCOPE and [TokenScope.DEFAULT]."""
         command = "azure-nsg-security-rule-update"
-        client_scope, token_scopes = get_command_and_token_scopes(command)
+        client_scope, token_scopes = AzureIntegration.get_command_and_token_scopes(command)
         assert client_scope == DEFAULT_SCOPE
         assert token_scopes == [TokenScope.DEFAULT]
 
     def test_storage_container_command(self):
         """Test that a storage-container command returns STORAGE_SCOPE and [TokenScope.STORAGE]."""
         command = "azure-storage-container-create"
-        client_scope, token_scopes = get_command_and_token_scopes(command)
+        client_scope, token_scopes = AzureIntegration.get_command_and_token_scopes(command)
         assert client_scope == STORAGE_SCOPE
         assert token_scopes == [TokenScope.STORAGE]
 
     def test_storage_blob_command(self):
         """Test that a storage-container-blob command returns STORAGE_SCOPE and [TokenScope.STORAGE]."""
         command = "azure-storage-container-blob-get"
-        client_scope, token_scopes = get_command_and_token_scopes(command)
+        client_scope, token_scopes = AzureIntegration.get_command_and_token_scopes(command)
         assert client_scope == STORAGE_SCOPE
         assert token_scopes == [TokenScope.STORAGE]
 
@@ -4935,19 +4907,19 @@ class TestGetCommandResource:
     def test_default_command(self):
         """Test that a default command returns DEFAULT_RESOURCE."""
         command = "azure-nsg-security-rule-update"
-        resource = get_command_resource(command)
+        resource = AzureIntegration.get_command_resource(command)
         assert resource == DEFAULT_RESOURCE
 
     def test_storage_container_command(self):
         """Test that a storage-container command returns STORAGE_RESOURCE."""
         command = "azure-storage-container-create"
-        resource = get_command_resource(command)
+        resource = AzureIntegration.get_command_resource(command)
         assert resource == STORAGE_RESOURCE
 
     def test_storage_blob_command(self):
         """Test that a storage-container-blob command returns STORAGE_RESOURCE."""
         command = "azure-storage-container-blob-get"
-        resource = get_command_resource(command)
+        resource = AzureIntegration.get_command_resource(command)
         assert resource == STORAGE_RESOURCE
 
 
@@ -4976,7 +4948,7 @@ def test_get_command_and_token_scopes_storage(command):
         The returned scope equals STORAGE_SCOPE and the token scopes list
         contains only TokenScope.STORAGE.
     """
-    scope, token_scopes = get_command_and_token_scopes(command)
+    scope, token_scopes = AzureIntegration.get_command_and_token_scopes(command)
     assert scope == STORAGE_SCOPE
     assert token_scopes == [TokenScope.STORAGE]
 
@@ -5005,29 +4977,26 @@ def test_get_command_resource_storage(command):
     Then:
         The returned resource equals STORAGE_RESOURCE.
     """
-    resource = get_command_resource(command)
+    resource = AzureIntegration.get_command_resource(command)
     assert resource == STORAGE_RESOURCE
 
 
 class TestGetAzureClient:
     """Tests for the get_azure_client function."""
 
-    @patch("Azure.get_connector_id", return_value="connector-123")
-    @patch("Azure.get_azure_managed_identities_client_id", return_value=None)
-    @patch("Azure.get_from_args_or_params")
-    @patch("Azure.get_cloud_credentials")
+    @patch("COOCApiModule.get_connector_id", return_value="connector-123")
+    @patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
+    @patch("COOCApiModule.get_cloud_credentials")
     @patch("Azure.AzureClient")
     def test_with_cloud_credentials(
         self,
         mock_azure_client,
         mock_get_cloud_credentials,
-        mock_get_from_args_or_params,
         mock_get_managed,
         mock_get_connector_id,
     ):
         """Test get_azure_client with cloud credentials (Platform path)."""
         # Setup mocks
-        mock_get_from_args_or_params.return_value = "test-subscription-id"
         mock_get_cloud_credentials.return_value = {"access_token": "test-token"}
         mock_client = MagicMock()
         mock_azure_client.return_value = mock_client
@@ -5069,24 +5038,22 @@ class TestGetAzureClient:
             auth_code=None,
             redirect_uri=None,
             managed_identities_client_id=None,
+            connector_id="connector-123",
         )
 
-    @patch("Azure.get_connector_id", return_value="connector-123")
-    @patch("Azure.get_azure_managed_identities_client_id", return_value=None)
-    @patch("Azure.get_from_args_or_params")
-    @patch("Azure.get_cloud_credentials")
+    @patch("COOCApiModule.get_connector_id", return_value="connector-123")
+    @patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
+    @patch("COOCApiModule.get_cloud_credentials")
     @patch("Azure.AzureClient")
     def test_with_storage_command(
         self,
         mock_azure_client,
         mock_get_cloud_credentials,
-        mock_get_from_args_or_params,
         mock_get_managed,
         mock_get_connector_id,
     ):
         """Test get_azure_client with a storage command (Platform path)."""
         # Setup mocks
-        mock_get_from_args_or_params.return_value = "test-subscription-id"
         mock_get_cloud_credentials.return_value = {"access_token": "test-token"}
         mock_client = MagicMock()
         mock_azure_client.return_value = mock_client
@@ -5128,6 +5095,7 @@ class TestGetAzureClient:
             auth_code=None,
             redirect_uri=None,
             managed_identities_client_id=None,
+            connector_id="connector-123",
         )
 
 
@@ -6752,7 +6720,7 @@ def test_test_module_device_code_flow(mocker):
     mock_http = mocker.patch.object(client, "http_request", return_value={})
 
     with pytest.raises(DemistoException) as excinfo:
-        Azure.test_module(client)
+        AzureIntegration._test_connectivity(client)
 
     assert "azure-auth-test" in str(excinfo.value)
     mock_http.assert_not_called()
@@ -6768,7 +6736,7 @@ def test_test_module_authorization_code_flow(mocker):
     client = AzureClient(app_id="test_app_id", connection_type="Authorization Code")
     mock_http = mocker.patch.object(client, "http_request", return_value={})
 
-    assert Azure.test_module(client) == "ok"
+    assert AzureIntegration._test_connectivity(client) == "ok"
     mock_http.assert_called_once()
 
 
@@ -6781,7 +6749,7 @@ def test_test_module_client_credentials_ok(mocker, client):
     mocker.patch.object(client, "connection_type", "Client Credentials")
     mocker.patch.object(client, "http_request", return_value={})
 
-    assert Azure.test_module(client) == "ok"
+    assert AzureIntegration._test_connectivity(client) == "ok"
 
 
 def test_test_module_managed_identities_uses_resource_groups(mocker):
@@ -6796,7 +6764,7 @@ def test_test_module_managed_identities_uses_resource_groups(mocker):
     client.subscription_id = "sub-123"
     mock_http = mocker.patch.object(client, "http_request", return_value={})
 
-    assert Azure.test_module(client) == "ok"
+    assert AzureIntegration._test_connectivity(client) == "ok"
 
     mock_http.assert_called_once()
     _, kwargs = mock_http.call_args
@@ -6807,23 +6775,27 @@ def test_test_module_managed_identities_uses_resource_groups(mocker):
 def test_test_connection_success(mocker, client):
     """
     Given: A client whose MicrosoftClient can fetch an access token.
-    When: test_connection is called.
+    When: The azure-auth-test command runs through AzureIntegration.execute_auth_command.
     Then: A success message is returned.
     """
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch.object(AzureIntegration, "get_client", return_value=client)
     mocker.patch.object(client.ms_client, "get_access_token")
 
-    assert "Success" in Azure.test_connection(client)
+    assert "Success" in AzureIntegration("azure-auth-test", {}, {}).execute_auth_command()
 
 
 def test_start_auth(mocker, client):
     """
     Given: A client.
-    When: start_auth is called.
+    When: The azure-auth-start command runs through AzureIntegration.execute_auth_command.
     Then: It returns CommandResults wrapping the MicrosoftClient start_auth output.
     """
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch.object(AzureIntegration, "get_client", return_value=client)
     mocker.patch.object(client.ms_client, "start_auth", return_value="follow these steps")
 
-    result = Azure.start_auth(client)
+    result = AzureIntegration("azure-auth-start", {}, {}).execute_auth_command()
 
     assert result.readable_output == "follow these steps"
 
@@ -6831,12 +6803,14 @@ def test_start_auth(mocker, client):
 def test_complete_auth(mocker, client):
     """
     Given: A client.
-    When: complete_auth is called.
+    When: The azure-auth-complete command runs through AzureIntegration.execute_auth_command.
     Then: It fetches the access token and returns a success message.
     """
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch.object(AzureIntegration, "get_client", return_value=client)
     mock_get_token = mocker.patch.object(client.ms_client, "get_access_token")
 
-    result = Azure.complete_auth(client)
+    result = AzureIntegration("azure-auth-complete", {}, {}).execute_auth_command()
 
     mock_get_token.assert_called_once()
     assert "completed successfully" in result
@@ -6848,15 +6822,15 @@ def test_get_azure_client_device_code_no_secret(mocker, mock_params):
     When: get_azure_client is called.
     Then: It does NOT raise the missing-secret error and builds a client with the Device Code connection type.
     """
-    mocker.patch("Azure.get_connector_id", return_value=None)
-    mocker.patch("Azure.get_azure_managed_identities_client_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
     params["credentials"] = {}
     params["auth_type"] = "Device Code"
 
-    get_azure_client(params, {}, "command")
+    get_azure_client(params, {}, "azure-nsg-security-rule-update")
 
     # The connection_type must be propagated to the client (no missing-secret exception raised).
     _, kwargs = mock_azure_client.call_args
@@ -6872,8 +6846,8 @@ def test_get_azure_client_marketplace_storage_scope(mocker, mock_params):
     """
     from Azure import STORAGE_SCOPE, STORAGE_RESOURCE
 
-    mocker.patch("Azure.get_connector_id", return_value=None)
-    mocker.patch("Azure.get_azure_managed_identities_client_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch("AzureCOOCApiModule.get_azure_managed_identities_client_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
@@ -6905,7 +6879,7 @@ def test_azure_client_client_credentials_does_not_send_resource_to_v2_endpoint(m
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -6935,7 +6909,7 @@ def test_azure_client_device_code_default_resource_derives_management_scope(mock
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(app_id="app", connection_type="Device Code", resource=DEFAULT_RESOURCE)
 
     expected_resource = DEFAULT_RESOURCE.rstrip("/")
@@ -6960,7 +6934,7 @@ def test_azure_client_device_code_storage_resource_derives_storage_scope(mocker)
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(app_id="app", connection_type="Device Code", resource=STORAGE_RESOURCE)
 
     expected_resource = STORAGE_RESOURCE.rstrip("/")
@@ -6984,7 +6958,7 @@ def test_azure_client_client_credentials_gov_endpoint_builds_gov_token_url(mocke
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7009,7 +6983,7 @@ def test_azure_client_client_credentials_default_endpoint_builds_commercial_toke
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7037,7 +7011,7 @@ def test_azure_client_managed_identities_passes_mi_args_to_ms_client(mocker):
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Azure Managed Identities",
@@ -7072,7 +7046,7 @@ def test_azure_client_client_credentials_empty_tenant_builds_token_url_without_n
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Client Credentials",
@@ -7102,7 +7076,7 @@ def test_azure_client_managed_identities_storage_resource_derives_storage_uri(mo
         captured.update(kwargs)
         return mocker.Mock()
 
-    mocker.patch("Azure.MicrosoftClient", side_effect=fake_ms_client)
+    mocker.patch("AzureCOOCApiModule.MicrosoftClient", side_effect=fake_ms_client)
     AzureClient(
         app_id="app",
         connection_type="Azure Managed Identities",
@@ -7123,7 +7097,7 @@ def test_get_azure_client_managed_identities_resolves_client_id(mocker, mock_par
           AzureClient. The Client Credentials missing-secret guard is NOT triggered (no Client Secret
           required for the MI flow).
     """
-    mocker.patch("Azure.get_connector_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
@@ -7131,7 +7105,7 @@ def test_get_azure_client_managed_identities_resolves_client_id(mocker, mock_par
     params["auth_type"] = "Azure Managed Identities"
     params["managed_identities_client_id"] = {"password": "resolved-mi-id"}
 
-    get_azure_client(params, {}, "command")
+    get_azure_client(params, {}, "azure-nsg-security-rule-update")
 
     _, kwargs = mock_azure_client.call_args
     assert kwargs["connection_type"] == "Azure Managed Identities"
@@ -7146,7 +7120,7 @@ def test_get_azure_client_managed_identities_system_assigned(mocker, mock_params
     """
     from MicrosoftApiModule import MANAGED_IDENTITIES_SYSTEM_ASSIGNED
 
-    mocker.patch("Azure.get_connector_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
     mock_azure_client = mocker.patch("Azure.AzureClient", return_value=mocker.Mock())
 
     params = mock_params.copy()
@@ -7154,7 +7128,7 @@ def test_get_azure_client_managed_identities_system_assigned(mocker, mock_params
     params["auth_type"] = "Azure Managed Identities"
     params["managed_identities_client_id"] = {}  # no client id -> system assigned
 
-    get_azure_client(params, {}, "command")
+    get_azure_client(params, {}, "azure-nsg-security-rule-update")
 
     _, kwargs = mock_azure_client.call_args
     assert kwargs["managed_identities_client_id"] == MANAGED_IDENTITIES_SYSTEM_ASSIGNED
@@ -7167,14 +7141,14 @@ def test_get_azure_client_credentials_none(mocker, mock_params):
     Then: It raises a missing-parameter DemistoException (listing the Client Secret) without an
           AttributeError.
     """
-    mocker.patch("Azure.get_connector_id", return_value=None)
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
 
     params = mock_params.copy()
     params["credentials"] = None
     params["auth_type"] = "Client Credentials"
 
     with pytest.raises(DemistoException) as excinfo:
-        get_azure_client(params, {}, "command")
+        get_azure_client(params, {}, "azure-nsg-security-rule-update")
 
     assert "Client Secret" in str(excinfo.value)
     assert "Client Credentials" in str(excinfo.value)
@@ -7202,7 +7176,7 @@ def test_validate_auth_params_missing(auth_type, missing_key, expected_in_messag
     When: validate_auth_params is called.
     Then: It raises a DemistoException naming the missing parameter and the auth type.
     """
-    from Azure import validate_auth_params
+    validate_auth_params = AzureIntegration.validate_auth_params
 
     full_params = {
         "app_id": "app",
@@ -7252,7 +7226,7 @@ def test_validate_auth_params_valid(auth_type, params):
     When: validate_auth_params is called.
     Then: It does not raise.
     """
-    from Azure import validate_auth_params
+    validate_auth_params = AzureIntegration.validate_auth_params
 
     params = {**params, "auth_type": auth_type}
     validate_auth_params(params, auth_type)  # Should not raise
@@ -7264,7 +7238,7 @@ def test_validate_auth_params_managed_identities_system_assigned():
     When: validate_auth_params is called.
     Then: It does not raise, because the system-assigned identity resolves to a sentinel client ID.
     """
-    from Azure import validate_auth_params
+    validate_auth_params = AzureIntegration.validate_auth_params
 
     params = {
         "auth_type": "Azure Managed Identities",
@@ -7285,10 +7259,10 @@ def test_main_auth_reset(mocker):
     mocker.patch.object(demisto, "command", return_value="azure-auth-reset")
     mocker.patch.object(demisto, "params", return_value={})
     mocker.patch.object(demisto, "args", return_value={})
-    mocker.patch("Azure.get_connector_id", return_value=None)
-    mock_reset = mocker.patch("Azure.reset_auth", return_value="reset done")
-    mock_get_client = mocker.patch("Azure.get_azure_client")
-    mocker.patch("Azure.return_results")
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mock_reset = mocker.patch("AzureCOOCApiModule.reset_auth", return_value="reset done")
+    mock_get_client = mocker.patch.object(AzureIntegration, "get_client")
+    mocker.patch("COOCApiModule.return_results")
 
     main()
 
@@ -7370,7 +7344,7 @@ def test_list_tables_command(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     tables = result.outputs["Azure.Storage.Table(val.TableName && val.TableName == obj.TableName)"]
@@ -7397,7 +7371,7 @@ def test_list_tables_command_empty(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     assert result.outputs == {"Azure.Storage(true)": {"TablesNextToken": None}}
@@ -7421,7 +7395,7 @@ def test_list_tables_command_empty_page_with_token(mocker, client, mock_params):
 
     args = {"subscription_id": "mock_subscription_id", "account_name": "mockaccount", "filter": "TableName eq 'x'"}
 
-    result = list_tables_command(client, mock_params, args)
+    result = list_tables_command(client, args)
 
     assert isinstance(result, CommandResults)
     assert result.outputs == {"Azure.Storage(true)": {"TablesNextToken": "next-table-token"}}
@@ -10250,8 +10224,11 @@ def test_firewall_policy_network_rule_collection_exists_not_found(mocker):
 # clock, the OS or the execution order of other tests.
 # ---------------------------------------------------------------------------
 
-# The name of the dict inside main() that maps command name -> handler function.
-DISPATCH_DICT_NAME = "commands_with_params_and_args"
+# The name of the module-level dict in Azure.py that maps command name -> handler function.
+DISPATCH_DICT_NAME = "COMMANDS_MAPPING"
+
+# The integration class whose ``@<class>.register("<command>")`` decorator registers new commands.
+REGISTRY_CLASS_NAME = "AzureIntegration"
 
 # Commands intentionally excluded from these wiring tests.
 #
@@ -10259,9 +10236,9 @@ DISPATCH_DICT_NAME = "commands_with_params_and_args"
 # - Commands marked "deprecated: true" in the yml are excluded as well. They are
 #   kept only so existing playbooks keep working, and are no longer expected to
 #   hold their yml and their implementation in step.
-# - The auth/control commands below are routed by explicit if/elif branches in
-#   main() rather than through the dispatch dict, and expose no yml arguments
-#   or context outputs of the kind these tests inspect.
+# - The auth/control commands below are routed by AzureIntegration (test_module and
+#   execute_auth_command in AzureCOOCApiModule) rather than through the dispatch dict,
+#   and expose no yml arguments or context outputs of the kind these tests inspect.
 QUICK_ACTION_SUFFIX = "-quick-action"
 
 # Arguments that are legitimately not read by the command handler.
@@ -10391,11 +10368,11 @@ def load_py_source_and_tree() -> tuple[str, ast.Module]:
 
 
 def extract_dispatch_map(tree: ast.Module) -> dict[str, str]:
-    """Extract the command -> handler-function-name mapping from main().
+    """Extract the command -> handler-function-name mapping from Azure.py.
 
-    The dispatch dict is a local variable inside main(), which is marked
-    "# pragma: no cover" and cannot be imported or safely executed, so it is
-    lifted straight out of the AST instead.
+    The dispatch dict is lifted straight out of the AST, so Azure.py is never imported
+    or executed. Both a plain assignment and an annotated assignment
+    (``COMMANDS_MAPPING: dict[str, Callable] = {...}``) are supported, at any nesting level.
 
     Args:
         tree (ast.Module): The parsed AST of Azure.py.
@@ -10413,9 +10390,12 @@ def extract_dispatch_map(tree: ast.Module) -> dict[str, str]:
             updating.
     """
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Assign):
+        if isinstance(node, ast.Assign):
+            targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            targets = [node.target.id]
+        else:
             continue
-        targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
         if DISPATCH_DICT_NAME not in targets or not isinstance(node.value, ast.Dict):
             continue
 
@@ -10446,6 +10426,83 @@ def extract_dispatch_map(tree: ast.Module) -> dict[str, str]:
         return dispatch
 
     raise AssertionError(f"Could not find the '{DISPATCH_DICT_NAME}' dict inside Azure.py")
+
+
+def read_register_decorator_command(decorator: ast.expr) -> str | None:
+    """Return the command name of a ``@AzureIntegration.register(...)`` decorator, or None for any other decorator.
+
+    Args:
+        decorator (ast.expr): A decorator node of a function or method.
+
+    Returns:
+        str | None: The registered command name, or None when the decorator is not a register call.
+
+    Raises:
+        AssertionError: If the decorator is a register call whose command name is not a string literal,
+            so its command would otherwise be wrongly reported as unrouted.
+    """
+    if not (
+        isinstance(decorator, ast.Call)
+        and isinstance(decorator.func, ast.Attribute)
+        and decorator.func.attr == "register"
+        and isinstance(decorator.func.value, ast.Name)
+        and decorator.func.value.id == REGISTRY_CLASS_NAME
+    ):
+        return None
+    command_node = decorator.args[0] if decorator.args else None
+    for keyword in decorator.keywords:
+        if keyword.arg == "command_name":
+            command_node = keyword.value
+    unreadable_command_message = (
+        f"Could not read the command name of '@{ast.unparse(decorator)}' in Azure.py. "
+        "The register decorator shape has changed and this test helper needs updating."
+    )
+    assert isinstance(command_node, ast.Constant), unreadable_command_message
+    assert isinstance(command_node.value, str), unreadable_command_message
+    return command_node.value
+
+
+def extract_registered_commands(tree: ast.Module) -> dict[str, str]:
+    """Extract the commands registered with ``@AzureIntegration.register("<command>")`` in Azure.py.
+
+    Module-level functions and methods of any class (e.g. staticmethods of service classes) are read.
+
+    Args:
+        tree (ast.Module): The parsed AST of Azure.py.
+
+    Returns:
+        dict[str, str]: Mapping of registered command name to the name of the decorated function.
+
+    Raises:
+        AssertionError: If a register decorator cannot be read, or the same command is registered twice.
+    """
+    registered: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for decorator in node.decorator_list:
+            command = read_register_decorator_command(decorator)
+            if command is None:
+                continue
+            assert (
+                command not in registered
+            ), f"Command '{command}' is registered twice in Azure.py ({registered[command]} and {node.name})."
+            registered[command] = node.name
+    return registered
+
+
+def build_dispatch_map(tree: ast.Module) -> dict[str, str]:
+    """Return every routed command of Azure.py: the ``COMMANDS_MAPPING`` entries and the registered commands.
+
+    Registered commands take precedence over ``COMMANDS_MAPPING`` entries, matching ``CloudIntegration.execute_command``.
+
+    Args:
+        tree (ast.Module): The parsed AST of Azure.py.
+
+    Returns:
+        dict[str, str]: Mapping of command name to the name of its handler function.
+    """
+    return extract_dispatch_map(tree) | extract_registered_commands(tree)
 
 
 def build_symbol_index(tree: ast.Module) -> dict[str, ast.FunctionDef]:
@@ -10698,8 +10755,8 @@ def py_tree() -> ast.Module:
 
 @pytest.fixture(scope="module")
 def dispatch_map(py_tree: ast.Module) -> dict[str, str]:
-    """Mapping of command name -> handler function name, lifted from main()."""
-    return extract_dispatch_map(py_tree)
+    """Mapping of command name -> handler function name, from COMMANDS_MAPPING and the registered commands."""
+    return build_dispatch_map(py_tree)
 
 
 @pytest.fixture(scope="module")
@@ -11117,6 +11174,146 @@ def test_extract_dispatch_map_raises_when_dict_is_empty():
     # When / Then: the empty dict is reported as a helper problem
     with pytest.raises(AssertionError, match="could not extract any"):
         extract_dispatch_map(ast.parse(source))
+
+
+def test_extract_registered_commands_reads_module_function():
+    """
+    Given:
+        - A module-level function decorated with @AzureIntegration.register("<command>").
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - The command is mapped to the decorated function name.
+    """
+    source = "@AzureIntegration.register('azure-new-command')\n" "def new_command(client, args):\n" "    return None\n"
+
+    assert extract_registered_commands(ast.parse(source)) == {"azure-new-command": "new_command"}
+
+
+def test_extract_registered_commands_reads_service_class_staticmethod():
+    """
+    Given:
+        - A staticmethod of a service class, decorated below @staticmethod and registered with polling=True.
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - The command is mapped to the method name, and the polling keyword is ignored.
+    """
+    source = (
+        "class Storage:\n"
+        "    @staticmethod\n"
+        "    @AzureIntegration.register('azure-storage-new-command', polling=True)\n"
+        "    def new_storage_command(args, client):\n"
+        "        return None\n"
+    )
+
+    assert extract_registered_commands(ast.parse(source)) == {"azure-storage-new-command": "new_storage_command"}
+
+
+def test_extract_registered_commands_reads_command_name_keyword():
+    """
+    Given:
+        - A register decorator that passes the command with the command_name keyword.
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - The keyword command name is read.
+    """
+    source = (
+        "@AzureIntegration.register(command_name='azure-keyword-command')\n"
+        "def keyword_command(client, args):\n"
+        "    return None\n"
+    )
+
+    assert extract_registered_commands(ast.parse(source)) == {"azure-keyword-command": "keyword_command"}
+
+
+def test_extract_registered_commands_ignores_other_decorators():
+    """
+    Given:
+        - Functions decorated with @polling_function and with another class's register decorator.
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - No command is returned.
+    """
+    source = (
+        "@polling_function('azure-polling-command')\n"
+        "def polling_command(args, client):\n"
+        "    return None\n"
+        "@OtherIntegration.register('other-command')\n"
+        "def other_command(client, args):\n"
+        "    return None\n"
+    )
+
+    assert extract_registered_commands(ast.parse(source)) == {}
+
+
+def test_extract_registered_commands_raises_on_unreadable_command_name():
+    """
+    Given:
+        - A register decorator whose command name is a variable rather than a string literal.
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - An AssertionError naming the decorator is raised, instead of the command being dropped.
+    """
+    source = "@AzureIntegration.register(COMMAND_NAME)\ndef unreadable_command(client, args):\n    return None\n"
+
+    with pytest.raises(AssertionError, match="AzureIntegration.register\\(COMMAND_NAME\\)"):
+        extract_registered_commands(ast.parse(source))
+
+
+def test_extract_registered_commands_raises_on_duplicate_command():
+    """
+    Given:
+        - Two functions registered for the same command.
+    When:
+        - extract_registered_commands is called on the tree.
+    Then:
+        - An AssertionError naming both functions is raised.
+    """
+    source = (
+        "@AzureIntegration.register('azure-dup-command')\n"
+        "def first(client, args):\n"
+        "    return None\n"
+        "@AzureIntegration.register('azure-dup-command')\n"
+        "def second(client, args):\n"
+        "    return None\n"
+    )
+
+    with pytest.raises(AssertionError, match="first and second"):
+        extract_registered_commands(ast.parse(source))
+
+
+def test_build_dispatch_map_merges_mapping_and_registered_commands():
+    """
+    Given:
+        - A COMMANDS_MAPPING dict and a registered command, where one command is in both.
+    When:
+        - build_dispatch_map is called on the tree.
+    Then:
+        - Both sources are merged, and the registered handler wins for the command in both,
+          matching the runtime precedence of CloudIntegration.execute_command.
+    """
+    source = (
+        f"{DISPATCH_DICT_NAME} = {{\n"
+        "    'azure-disk-update': disk_update_command,\n"
+        "    'azure-acr-update': acr_update_command,\n"
+        "}\n"
+        "@AzureIntegration.register('azure-acr-update')\n"
+        "def new_acr_update_command(client, args):\n"
+        "    return None\n"
+        "@AzureIntegration.register('azure-new-command')\n"
+        "def new_command(client, args):\n"
+        "    return None\n"
+    )
+
+    assert build_dispatch_map(ast.parse(source)) == {
+        "azure-disk-update": "disk_update_command",
+        "azure-acr-update": "new_acr_update_command",
+        "azure-new-command": "new_command",
+    }
 
 
 def test_build_symbol_index_indexes_module_functions_and_client_methods():
@@ -13059,7 +13256,7 @@ def test_waf_policy_delete_client_method_names_the_permission_quoted_in_a_403(mo
         "'Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/delete' over scope."
     )
     mocker.patch.object(AzureClient, "http_request", side_effect=error)
-    permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
+    permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     client.waf_policy_delete(policy_name="policy1", subscription_id="sub1", resource_group_name="rg1")
 
@@ -13086,7 +13283,7 @@ def test_waf_policy_delete_client_method_falls_back_when_403_names_no_permission
         connection_type="Client Credentials",
     )
     mocker.patch.object(AzureClient, "http_request", side_effect=Exception("Error in API call [403] - Forbidden"))
-    permissions_error = mocker.patch("Azure.return_multiple_permissions_error")
+    permissions_error = mocker.patch("AzureCOOCApiModule.return_multiple_permissions_error")
 
     client.waf_policy_delete(policy_name="policy1", subscription_id="sub1", resource_group_name="rg1")
 
@@ -13772,8 +13969,7 @@ def test_firewall_policy_create_or_update_client_error_is_handled(mocker):
     When:
         - firewall_policy_create_or_update is called.
     Then:
-        - handle_azure_error is invoked with the firewall_policy_create_or_update API function
-          name, so the missing permission can be resolved from API_FUNCTION_TO_PERMISSIONS.
+        - handle_azure_error is invoked with the firewall_policy_create_or_update API function name.
     """
     client = AzureClient(app_id="app", subscription_id="sub1", resource_group_name="rg1")
     mocker.patch.object(client, "http_request", side_effect=Exception("403 Forbidden"))
@@ -16395,6 +16591,42 @@ def test_list_virtual_networks_request_error(mocker, client):
     assert call_kwargs["subscription_id"] == "subid"
 
 
+def test_subscriptions_list_command_is_registered():
+    """
+    Given: The azure-rm-subscriptions-list command.
+    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in COMMAND_PERMISSIONS.
+    Then: It is registered on AzureIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
+          and its permission was stored in COMMAND_PERMISSIONS by register.
+    """
+    from Azure import COMMAND_PERMISSIONS, COMMANDS_MAPPING, AzureIntegration, subscriptions_list_command
+
+    assert AzureIntegration._registry["azure-rm-subscriptions-list"] == (subscriptions_list_command, False)
+    assert "azure-rm-subscriptions-list" not in COMMANDS_MAPPING
+    assert COMMAND_PERMISSIONS["azure-rm-subscriptions-list"] == ["Microsoft.Resources/subscriptions/read"]
+
+
+def test_list_tables_command_is_registered_as_storage_command():
+    """
+    Given: The azure-storage-tables-list command (a storage data-plane command).
+    When: Looking it up in the AzureIntegration registry, in COMMANDS_MAPPING and in the permission and storage lists.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, its permission was stored in
+          COMMAND_PERMISSIONS, and it gets the storage scope (added to STORAGE_SPECIAL_COMMANDS by storage=True).
+    """
+    from Azure import (
+        COMMAND_PERMISSIONS,
+        COMMANDS_MAPPING,
+        STORAGE_SPECIAL_COMMANDS,
+        AzureIntegration,
+        list_tables_command,
+    )
+
+    assert AzureIntegration._registry["azure-storage-tables-list"] == (list_tables_command, False)
+    assert "azure-storage-tables-list" not in COMMANDS_MAPPING
+    assert COMMAND_PERMISSIONS["azure-storage-tables-list"] == ["Microsoft.Storage/storageAccounts/tableServices/tables/read"]
+    assert "azure-storage-tables-list" in STORAGE_SPECIAL_COMMANDS
+    assert AzureIntegration.is_storage_command("azure-storage-tables-list") is True
+
+
 def test_subscriptions_list_command(mocker):
     """
     Given: An Azure client mock and the list_subscriptions_response.json file.
@@ -16410,7 +16642,7 @@ def test_subscriptions_list_command(mocker):
     mock_client = mocker.Mock()
     mock_client.list_subscriptions_request.return_value = mock_response
 
-    result: CommandResults = subscriptions_list_command(mock_client, {}, {})
+    result: CommandResults = subscriptions_list_command(mock_client, {})
 
     subscriptions = result.outputs["Azure.ResourceManagement.Subscriptions(val.id && val.id == obj.id)"]
     assert len(subscriptions) == 2
@@ -16442,7 +16674,7 @@ def test_subscriptions_list_command_with_next_token(mocker):
         "nextLink": next_link,
     }
 
-    result: CommandResults = subscriptions_list_command(mock_client, {}, {"next_token": "page2"})
+    result: CommandResults = subscriptions_list_command(mock_client, {"next_token": "page2"})
 
     assert result.outputs["Azure.ResourceManagement(true)"] == {"SubscriptionsNextToken": next_link}
     mock_client.list_subscriptions_request.assert_called_once_with(next_token="page2")
@@ -16459,7 +16691,7 @@ def test_subscriptions_list_command_empty_response(mocker):
     mock_client = mocker.Mock()
     mock_client.list_subscriptions_request.return_value = {"value": []}
 
-    result: CommandResults = subscriptions_list_command(mock_client, {}, {})
+    result: CommandResults = subscriptions_list_command(mock_client, {})
 
     assert result.outputs is None
     assert result.readable_output == "No subscriptions were found."

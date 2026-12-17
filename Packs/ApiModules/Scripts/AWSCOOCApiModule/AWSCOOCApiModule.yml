@@ -1,0 +1,18 @@
+commonfields:
+  id: AWSCOOCApiModule
+  version: -1
+name: AWSCOOCApiModule
+script: ''
+type: python
+subtype: python3
+tags:
+- infra
+- server
+comment: AWS COOC infrastructure (AWSIntegration, AWSErrorHandler, AWSServices, permission handling), used by the unified AWS integration.
+scripttarget: 0
+dependson: {}
+timeout: 0s
+dockerimage: demisto/boto3py3:1.0.0.14606498
+fromversion: 5.5.0
+tests:
+- No tests (auto formatted)
