@@ -617,7 +617,8 @@ def _get_remote_updated_incident_data_with_entry(
         except Exception as e:
             demisto.debug(f"Doppel - Failed to attach screenshot for {doppel_alert_id}: {e}")
 
-    demisto.debug(f"Successfully returning the updated alert and entries: {updated_doppel_alert, entries}")
+    # Log only the alert id and the entry count: the alert can hold leaked credentials.
+    demisto.debug(f"Successfully returning the updated alert {doppel_alert_id} with {len(entries)} entries.")
     return updated_doppel_alert, entries
 
 
@@ -937,7 +938,8 @@ def doppel_get_alerts_command(client: Client, args: dict[str, Any]) -> CommandRe
                 f"and run the command again. Doppel API response: {str(exception)}"
             )
         raise Exception(f"No alerts were found with the given parameters :- {str(exception)}.")
-    demisto.debug(f"Results received: {results}")
+    # Log only the alert count: the alerts can hold leaked credentials.
+    demisto.debug(f"Results received: {len(results.get('alerts') or [])} alert(s).")
 
     alerts = results.get("alerts")
     title = "Alert Summary"

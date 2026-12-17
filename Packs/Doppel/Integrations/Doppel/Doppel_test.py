@@ -698,6 +698,47 @@ def test_darkweb_alert_mirroring_fills_leak_fields():
     }
 
 
+def _debug_log_text(debug_mock) -> str:
+    """Everything the mocked demisto.debug was called with, as one string."""
+    return " ".join(str(call.args[0]) for call in debug_mock.call_args_list)
+
+
+def test_darkweb_alert_mirroring_keeps_leak_details_out_of_debug_log(mocker):
+    """Incoming mirroring logs the alert id, not the alert, which can hold leaked credentials."""
+    debug_mock = mocker.patch.object(demisto, "debug")
+    mock_client = MagicMock()
+    mock_client.get_alert.return_value = {
+        "id": "TST-1",
+        "queue_state": "doppel_review",
+        "product": "darkweb",
+        "entity_content": {"cred_leaks": dict(CRED_LEAK)},
+        "audit_logs": [],
+    }
+
+    updated_alert, _entries = _get_remote_updated_incident_data_with_entry(mock_client, "TST-1", "2025-02-24T14:30:00.120000Z")
+
+    assert updated_alert["entity_content"] == [CRED_LEAK]
+    logged = _debug_log_text(debug_mock)
+    assert "TST-1" in logged
+    assert CRED_LEAK["password"] not in logged
+    assert CRED_LEAK["email"] not in logged
+
+
+def test_doppel_get_alerts_command_keeps_leak_details_out_of_debug_log(client, mocker):
+    """doppel-get-alerts logs how many alerts were returned, not the alerts."""
+    debug_mock = mocker.patch.object(demisto, "debug")
+    alert = {"id": "TST-1", "product": "darkweb", "entity_content": {"cred_leaks": dict(CRED_LEAK)}}
+    mocker.patch.object(client, "get_alerts", return_value={"alerts": [alert]})
+
+    result = doppel_get_alerts_command(client, {"product": "darkweb"})
+
+    assert result.outputs["alerts"][0]["id"] == "TST-1"
+    logged = _debug_log_text(debug_mock)
+    assert "1 alert(s)" in logged
+    assert CRED_LEAK["password"] not in logged
+    assert CRED_LEAK["email"] not in logged
+
+
 def test_darkweb_mapper_section_keeps_alert_data_out_of_labels():
     """The dark web section does not copy the alert to labels, and reads the leak row for the six leak fields only."""
     mapper = _pack_json("Classifiers/classifier-Doppel_Incoming_Mapper.json")["mapping"]
