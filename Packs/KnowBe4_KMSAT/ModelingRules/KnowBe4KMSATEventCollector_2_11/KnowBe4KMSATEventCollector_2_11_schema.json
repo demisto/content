@@ -1,40 +1,50 @@
 {
-    "knowbe4_kmsat_raw": {
-        "id": {
-          "type": "string",
-          "is_array": false
-        },
-        "risk": {
-          "type": "string",
-          "is_array": false
-        },
-        "occurred_date": {
-            "type": "datetime",
-            "is_array": false
-          },
-        "user": {
-            "type": "string",
-            "is_array": false
-          },
-        "external_id": {
-          "type": "string",
-          "is_array": false
-        },
-        "event_type": {
-          "type": "string",
-          "is_array": false
-        },
-        "account_id": {
-          "type": "string",
-          "is_array": false
-        },
-        "description": {
-          "type": "string",
-          "is_array": false
-        },
-        "source": {
-          "type": "string",
-          "is_array": false
-        }
+  "knowbe4_kmsat_raw": {
+    "dataset_description": "User events from KnowBe4 Security Awareness Training recording training, phishing test, and risk score activity.",
+    "id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique identifier of the event."
+    },
+    "risk": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The risk object with its level, decay mode, and expiry date."
+    },
+    "occurred_date": {
+      "type": "datetime",
+      "is_array": false,
+      "field_description": "The date and time the event occurred."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user object with the email and ID of the user."
+    },
+    "external_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The external ID of the event."
+    },
+    "event_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type object with its ID and name."
+    },
+    "account_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the KnowBe4 account the event belongs to."
+    },
+    "description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The free-text description of the event."
+    },
+    "source": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source system that sent the event."
     }
   }
+}

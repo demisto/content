@@ -1,8 +1,10 @@
 {
-    "tigera_calico_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "tigera_calico_raw": {
+    "dataset_description": "Tigera Calico network policy and flow events for container workloads.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
+  }
 }

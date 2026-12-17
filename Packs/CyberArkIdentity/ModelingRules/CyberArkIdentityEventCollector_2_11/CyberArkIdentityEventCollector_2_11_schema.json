@@ -1,364 +1,455 @@
 {
   "cyberark_identity_raw": {
+    "dataset_description": "CyberArk Identity (Idaptive) audit and authentication events for users and applications.",
     "ID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the event."
     },
     "_vendor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
     },
     "_product": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
     },
     "UserName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user tied to the event."
     },
     "EnrollProfileUser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user whose profile was enrolled."
     },
     "Changer": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who made the change."
     },
     "LicenseType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the license assigned."
     },
     "ImpersonateTargetUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the user being impersonated."
     },
     "RoleId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the role affected by the event."
     },
     "SetPath": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The path of the set affected by the event."
     },
     "JobUniqueId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the background job."
     },
     "ProfileName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the profile affected by the event."
     },
     "Target": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The target of the action."
     },
     "Role": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the role affected by the event."
     },
     "TargetUser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user targeted by the action."
     },
     "MfaResult": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the multi-factor authentication challenge."
     },
     "Value": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new value set by the action."
     },
     "NewEntity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new state of the entity after the change."
     },
     "_TableName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the event table the record comes from."
     },
     "Type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the object affected by the event."
     },
     "HostAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The address of the host the request came from."
     },
     "Result": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the query or action."
     },
     "EntityUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the entity affected by the event."
     },
     "DSName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the directory service."
     },
     "LocalAccountUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the local account affected by the event."
     },
     "OldState": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous state of the object."
     },
     "DeleteReason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason the object was deleted."
     },
     "WhenLogged": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the event was logged."
     },
     "AuthMethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The authentication method used."
     },
     "SyncAction": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The directory sync action performed."
     },
     "Cname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The canonical name of the object."
     },
     "From": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous value before the change."
     },
     "ProxyId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the connector proxy."
     },
     "ApplicationID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the application affected by the event."
     },
     "Level": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level of the event."
     },
     "DSUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the directory service."
     },
     "ImpersonateTargetName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user being impersonated."
     },
     "ObjectType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the object affected by the event."
     },
     "MachineName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the machine the event came from."
     },
     "Tenant": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The tenant the event belongs to."
     },
     "MobileAppType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the mobile application."
     },
     "OldEntity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The previous state of the entity before the change."
     },
     "RequestIsMobileDevice": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the request came from a mobile device."
     },
     "NewState": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new state of the object after the change."
     },
     "EntityName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the entity affected by the event."
     },
     "NormalizedUser": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The normalized name of the user."
     },
     "FailedMessage": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The message describing the failure."
     },
     "RequestHostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the requesting client."
     },
     "ApplicationName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the application in the event."
     },
     "ObjectName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the object affected by the event."
     },
     "ClientAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the client."
     },
     "Key": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The key of the object affected by the event."
     },
     "Description": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The description of the event."
     },
     "OU": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The organizational unit of the object."
     },
     "Alias": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The alias of the tenant or object."
     },
     "ApplicationType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the application in the event."
     },
     "DirectoryServiceUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique identifier of the directory service in the event."
     },
     "UserState": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The current state of the user account."
     },
     "UserGuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The GUID of the user account."
     },
     "Thumbprint": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The certificate thumbprint in the event."
     },
     "DirectoryServicePartnerName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the federation partner for the directory service."
     },
     "AppId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the application in the event."
     },
     "OldLicenseType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The license type before the change."
     },
     "WhenOccurred": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the event occurred."
     },
     "To": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The new value after the change."
     },
     "NewLicenseType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The license type after the change."
     },
     "ReplaceDomain": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The domain that replaced the previous one."
     },
     "ImpersonatorUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the user who impersonated another user."
     },
     "DeviceID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the device in the event."
     },
     "DSType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the directory service."
     },
     "ConnectorUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the cloud connector."
     },
     "MfaReason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason for the multi-factor authentication challenge."
     },
     "EntityType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the entity affected by the event."
     },
     "FromIPAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address the request came from."
     },
     "TargetUserID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user targeted by the action."
     },
     "EventType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of identity event that occurred."
     },
     "Session": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The session the event belongs to."
     },
     "FailureReason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason the action failed."
     },
     "RequestDeviceOS": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system of the requesting device."
     },
     "Uuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the event."
     },
     "AffectedTenant": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The tenant affected by the action."
     },
     "ChangerUuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the user who made the change."
     },
     "PreviousUserState": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The state of the user account before the change."
     },
     "Exception": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The exception message of the failed action."
     },
     "SyncResult": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The result of the directory sync."
     },
     "DeviceName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the device in the event."
     },
     "AppName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the application in the event."
     },
     "EmailAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The email address of the user."
     },
     "SyncActionReason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason for the directory sync action."
     },
     "SessionId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user session."
     }
   }
 }

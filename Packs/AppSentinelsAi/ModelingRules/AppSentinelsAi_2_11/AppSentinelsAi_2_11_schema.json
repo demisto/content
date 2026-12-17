@@ -1,41 +1,50 @@
 {
     "appsentinels_appsentinels_raw": {
+        "dataset_description": "AppSentinels is an application security platform that protects web applications and APIs from business logic attacks.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the AppSentinels audit event."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action performed in the audit event."
         },
         "application": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the application the event relates to."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the audit event."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the audit event."
         },
         "rbac_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The role-based access control ID of the user."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the AppSentinels audit event."
         },
         "user_info": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Information about the user who performed the action."
         },
         "username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The username of the user who performed the action."
         }
     }
 }
-

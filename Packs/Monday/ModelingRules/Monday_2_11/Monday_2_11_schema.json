@@ -1,40 +1,50 @@
 {
-    "monday_monday_raw": {
-      "activity_metadata": {
-        "type": "string",
-        "is_array": false
-      },
-      "data": {
-        "type": "string",
-        "is_array": false
-      },
-      "event": {
-        "type": "string",
-        "is_array": false
-      },
-      "ip_address": {
-        "type": "string",
-        "is_array": false
-      },
-      "user_agent": {
-        "type": "string",
-        "is_array": false
-      },
-      "os_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "os_version": {
-        "type": "string",
-        "is_array": false
-      },
-      "user_id": {
-        "type": "int",
-        "is_array": false
-      },
-      "event_type": {
-        "type": "string",
-        "is_array": false
-      }
+  "monday_monday_raw": {
+    "dataset_description": "Audit and activity logs from monday.com recording logins, board changes, data exports, and other account activity.",
+    "activity_metadata": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details object of the board activity."
+    },
+    "data": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event-specific data of the activity log entry."
+    },
+    "event": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the audit event that occurred."
+    },
+    "ip_address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the user acted from."
+    },
+    "user_agent": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user agent string of the client used."
+    },
+    "os_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system name of the client device."
+    },
+    "os_version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system version of the client device."
+    },
+    "user_id": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The ID of the monday.com user who performed the action."
+    },
+    "event_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the monday.com record."
     }
   }
+}

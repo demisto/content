@@ -1,64 +1,80 @@
 {
-   "reliaquest_greymatter_drp_raw":{
-      "_ENTRY_STATUS":{
-         "type":"string",
-         "is_array":false
+   "reliaquest_greymatter_drp_raw": {
+      "dataset_description": "ReliaQuest GreyMatter Digital Risk Protection alerts and incidents about external exposure.",
+      "_ENTRY_STATUS": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The change status of the record since it was last read."
       },
-      "event_num":{
-         "type":"int",
-         "is_array":false
+      "event_num": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The sequence number of the triage event."
       },
-      "alert":{
-         "type":"string",
-         "is_array":false
+      "alert": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The alert details of the triage item."
       },
-      "state":{
-         "type":"string",
-         "is_array":false
+      "state": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The current state of the triage item."
       },
-      "assets":{
-         "type":"string",
-         "is_array":false
+      "assets": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The assets affected by the alert or incident."
       },
-      "incident":{
-         "type":"string",
-         "is_array":false
+      "incident": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The incident details of the triage item."
       },
-      "risk_type":{
-         "type":"string",
-         "is_array":false
+      "risk_type": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The type of risk the triage item reports."
       },
-      "risk_level":{
-         "type":"string",
-         "is_array":false
+      "risk_level": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The risk level of the triage item."
       },
-      "triage_item":{
-         "type":"string",
-         "is_array":false
+      "triage_item": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The triage item details of the event."
       },
-      "triage_item_id":{
-         "type":"string",
-         "is_array":false
+      "triage_item_id": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique ID of the triage item."
       },
-      "event_action":{
-         "type":"string",
-         "is_array":false
+      "event_action": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The action recorded in the triage event."
       },
-      "mitre_tactics":{
-         "type":"string",
-         "is_array":false
+      "mitre_tactics": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MITRE ATT&CK tactics tied to the alert."
       },
-      "mitre_techniques":{
-         "type":"string",
-         "is_array":false
+      "mitre_techniques": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MITRE ATT&CK techniques tied to the alert."
       },
-      "mitre_ids":{
-         "type":"string",
-         "is_array":false
+      "mitre_ids": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MITRE ATT&CK IDs tied to the alert."
       },
-      "classification":{
-         "type":"string",
-         "is_array":false
+      "classification": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The classification of the alert or incident."
       }
    }
 }

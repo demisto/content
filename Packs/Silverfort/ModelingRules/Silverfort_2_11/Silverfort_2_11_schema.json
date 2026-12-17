@@ -1,88 +1,110 @@
 {
     "silverfort_admin_console_raw": {
+        "dataset_description": "Silverfort authentication and identity protection events from the Admin Console.",
         "rt": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the Silverfort event occurred."
         },
         "cefdeviceeventclassid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Silverfort event type ID."
         },
         "cefseverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the Silverfort event."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message that describes the Silverfort event."
         },
         "app": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication protocol used in the request."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account that initiated the authentication."
         },
         "sntdom": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain of the user who initiated the authentication."
         },
         "shost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the source host of the authentication."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source host of the authentication."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk severity Silverfort assigned to the event."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The outcome Silverfort reached for the authentication."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action Silverfort took on the authentication."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason behind the authentication outcome."
         },
         "cs7": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk factors Silverfort found in the authentication."
         },
         "cs8": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Silverfort policy that matched the authentication."
         },
         "cs9": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The country the authentication came from."
         },
         "cs10": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The city the authentication came from."
         },
         "cs11": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic coordinates the authentication came from."
         },
         "destinationservicename": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the destination service being accessed."
         },
         "dhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the destination host being accessed."
         },
         "dntdom": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain of the destination being accessed."
         }
     }
 }

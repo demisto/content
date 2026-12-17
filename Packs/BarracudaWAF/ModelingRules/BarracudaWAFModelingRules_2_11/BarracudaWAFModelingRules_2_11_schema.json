@@ -1,8 +1,10 @@
 {
   "barracuda_waf_raw": {
+    "dataset_description": "Barracuda Web Application Firewall access and attack log records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

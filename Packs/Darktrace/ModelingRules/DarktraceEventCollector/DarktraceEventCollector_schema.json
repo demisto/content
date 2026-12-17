@@ -1,24 +1,30 @@
 {
     "darktrace_darktrace_raw": {
+        "dataset_description": "Darktrace model breach events raised by its self-learning network threat detection.",
         "model": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Darktrace model that was breached."
         },
         "pbid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the model breach."
         },
         "score": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The breach score of the model breach."
         },
         "device": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device that triggered the model breach."
         },
         "triggeredComponents": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The model components that triggered the breach."
         }
     }
 }

@@ -1,72 +1,90 @@
 {
-  "mcafee_database_security_raw": {
-      "act": {
-          "type": "string",
-          "is_array": false
-      },
-      "src": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst": {
-          "type": "string",
-          "is_array": false
-      },
-      "dproc": {
-          "type": "string",
-          "is_array": false
-      },
-      "duser": {
-          "type": "string",
-          "is_array": false
-      },
-      "shost": {
-          "type": "string",
-          "is_array": false
-      },
-      "suser": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceEventClassId": {
-          "type": "string",
-          "is_array": false
-      },
-      "externalId": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefName": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefSeverity": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs1Label": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs1": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs2Label": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs2": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs3Label": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs3": {
-          "type": "string",
-          "is_array": false
-      }
-  }
+    "mcafee_database_security_raw": {
+        "dataset_description": "Database activity events from McAfee Database Security recording SQL statements, accessed objects, and policy alerts.",
+        "act": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The database operation the product reported."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the database client."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the database connection."
+        },
+        "dproc": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination database process name."
+        },
+        "duser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination database user name."
+        },
+        "shost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host name of the source client machine."
+        },
+        "suser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source user name that ran the statement."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the McAfee Database Security record."
+        },
+        "externalId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the event in McAfee Database Security."
+        },
+        "cefName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
+        },
+        "cefSeverity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The importance of the event as rated by the product."
+        },
+        "cs1Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the DBMS value held in cs1."
+        },
+        "cs1": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The database management system (DBMS) value."
+        },
+        "cs2Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the SQL statement value held in cs2."
+        },
+        "cs2": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The SQL statement value."
+        },
+        "cs3Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the accessed objects value held in cs3."
+        },
+        "cs3": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The accessed objects value."
+        }
+    }
 }

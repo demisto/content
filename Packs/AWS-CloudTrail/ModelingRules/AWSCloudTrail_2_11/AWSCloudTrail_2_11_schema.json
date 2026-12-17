@@ -1,104 +1,130 @@
 {
     "amazon_aws_raw": {
+        "dataset_description": "Raw logs ingested from amazon aws.",
         "_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Text data."
         },
         "additionalEventData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Additional data about the event that is not part of the request or response."
         },
         "awsRegion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The AWS region the request was made to."
         },
         "errorCode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The AWS error code returned when the request failed."
         },
         "errorMessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error message returned when the request failed."
         },
         "eventCategory": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the CloudTrail event."
         },
         "eventID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the CloudTrail event."
         },
         "eventName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the AWS action requested."
         },
         "eventSource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The AWS service the request was made to."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original type of the CloudTrail event."
         },
         "eventVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the CloudTrail log event format."
         },
         "recipientAccountId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the AWS account that received the event."
         },
         "requestID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID the AWS service generated for the request."
         },
         "requestParameters": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The parameters sent with the request."
         },
         "responseElements": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The response elements returned for the request."
         },
         "resources": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The AWS resources accessed in the event."
         },
         "sharedEventID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID CloudTrail shares across accounts for events of the same AWS action."
         },
         "sourceIPAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the request was made from."
         },
         "tlsDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS version and cipher suite of the request."
         },
         "userAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the client that made the request."
         },
         "userIdentity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity of the user or service that made the request."
         },
         "vpcEndpointAccountId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the AWS account that owns the VPC endpoint."
         },
         "vpcEndpointId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the VPC endpoint the request passed through."
         },
         "eventTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the request was completed."
         },
         "start": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The start time of the CloudTrail event."
         }
     }
 }

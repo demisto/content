@@ -1,32 +1,40 @@
 {
     "izoologic_izoologic_raw": {
+        "dataset_description": "Brand protection incidents from iZOOlogic recording phishing, brand abuse, and other digital risk threats.",
         "incidentID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the iZOOlogic incident."
         },
         "incidentType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type and subtype of the reported incident."
         },
         "subIncidentType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subtype of the reported incident."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL associated with the incident."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current status of the incident."
         },
         "threatType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat level of the incident."
         },
         "detectedBy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The entity that detected the incident."
         }
     }
 }

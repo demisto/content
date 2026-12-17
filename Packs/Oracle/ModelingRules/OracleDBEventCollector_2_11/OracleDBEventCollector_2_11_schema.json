@@ -1,36 +1,45 @@
 {
     "oracle_db_raw": {
-      "ACTION_NAME": {
-          "type": "string",
-          "is_array": false
-      },
-      "OS_USERNAME": {
-          "type": "string",
-          "is_array": false
-      },
-      "SQL_TEXT": {
-          "type": "string",
-          "is_array": false
-      },
-      "USERHOST": {
-          "type": "string",
-          "is_array": false
-      },
-      "AUTHENTICATION_TYPE": {
-          "type": "string",
-          "is_array": false
-      },
-      "CLIENT_PROGRAM_NAME": {
-          "type": "string",
-          "is_array": false
-      },
-      "SESSIONID": {
-          "type": "string",
-          "is_array": false
-      },
-      "EVENT_TIMESTAMP_UTC": {
-          "type": "datetime",
-          "is_array": false
-      }
+        "dataset_description": "Unified audit trail records from Oracle Database recording SQL statements, logons, and privileged actions.",
+        "ACTION_NAME": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the audited database action."
+        },
+        "OS_USERNAME": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The operating system user of the database client."
+        },
+        "SQL_TEXT": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The SQL statement that was run."
+        },
+        "USERHOST": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host name of the database client."
+        },
+        "AUTHENTICATION_TYPE": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The method used to authenticate the session."
+        },
+        "CLIENT_PROGRAM_NAME": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The program the client used to connect."
+        },
+        "SESSIONID": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The audit session ID of the connection."
+        },
+        "EVENT_TIMESTAMP_UTC": {
+            "type": "datetime",
+            "is_array": false,
+            "field_description": "The time of the audited event in UTC."
+        }
     }
-  }
+}

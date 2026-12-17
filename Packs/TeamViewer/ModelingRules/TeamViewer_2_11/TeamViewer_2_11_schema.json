@@ -1,24 +1,30 @@
 {
     "teamviewer_tensor_raw": {
+        "dataset_description": "TeamViewer Tensor audit events for account, session, and policy changes.",
         "EventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the TeamViewer record."
         },
         "EventName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the TeamViewer audit event."
         },
         "Author": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the audited action."
         },
         "AffectedItem": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID or name of the item the action changed."
         },
         "EventDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Extra details of the audited action."
         }
     }
 }

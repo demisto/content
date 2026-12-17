@@ -1,380 +1,475 @@
 {
-   "trend_micro_vision_one_raw":{
-      "loggedUser":{
-         "type":"string",
-         "is_array":false
-      },
-      "loggedRole":{
-         "type":"string",
-         "is_array":false
-      },
-      "actResult":{
-         "type":"string",
-         "is_array":false
-      },
-      "app":{
-         "type":"string",
-         "is_array":false
-      },
-      "accessType":{
-         "type":"string",
-         "is_array":false
-      },
-      "category":{
-         "type":"string",
-         "is_array":false
-      },
-      "activity":{
-         "type":"string",
-         "is_array":false
-      },
-      "result":{
-         "type":"string",
-         "is_array":false
-      },
-      "details":{
-         "type":"string",
-         "is_array":false
-      },
-      "source":{
-         "type":"string",
-         "is_array":false
-      },
-      "uuid":{
-         "type":"string",
-         "is_array":false
-      },
-      "detail":{
-         "type":"string",
-         "is_array":false
-      },
-      "filters":{
-         "type":"string",
-         "is_array":false
-      },
-      "endpoint":{
-         "type":"string",
-         "is_array":false
-      },
-      "entityName":{
-         "type":"string",
-         "is_array":false
-      },
-      "blocking":{
-         "type":"string",
-         "is_array":false
-      },
-      "cat":{
-         "type":"string",
-         "is_array":false
-      },
-      "component":{
-         "type":"string",
-         "is_array":false
-      },
-      "deviceGUID":{
-         "type":"string",
-         "is_array":false
-      },
-      "deviceProcessName":{
-         "type":"string",
-         "is_array":false
-      },
-      "deviceMacAddress":{
-         "type":"string",
-         "is_array":false
-      },
-      "dhost":{
-         "type":"string",
-         "is_array":false
-      },
-      "domainName":{
-         "type":"string",
-         "is_array":false
-      },
-      "dpt":{
-         "type":"int",
-         "is_array":false
-      },
-      "dst":{
-         "type":"string",
-         "is_array":false
-      },
-      "endpointGUID":{
-         "type":"string",
-         "is_array":false
-      },
-      "endpointHostName":{
-         "type":"string",
-         "is_array":false
-      },
-      "endpointIp":{
-         "type":"string",
-         "is_array":false
-      },
-      "endpointMacAddress":{
-         "type":"string",
-         "is_array":false
-      },
-      "eventId":{
-         "type":"string",
-         "is_array":false
-      },
-      "eventName":{
-         "type":"string",
-         "is_array":false
-      },
-      "eventSubName":{
-         "type":"string",
-         "is_array":false
-      },
-      "fileName":{
-         "type":"string",
-         "is_array":false
-      },
-      "filePath":{
-         "type":"string",
-         "is_array":false
-      },
-      "fileSize":{
-         "type":"int",
-         "is_array":false
-      },
-      "hostName":{
-         "type":"string",
-         "is_array":false
-      },
-      "httpReferer":{
-         "type":"string",
-         "is_array":false
-      },
-      "interestedMacAddress":{
-         "type":"string",
-         "is_array":false
-      },
-      "malType":{
-         "type":"string",
-         "is_array":false
-      },
-      "mDevice":{
-         "type":"string",
-         "is_array":false
-      },
-      "mitreMapping":{
-         "type":"string",
-         "is_array":false
-      },
-      "mpname":{
-         "type":"string",
-         "is_array":false
-      },
-      "mpver":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectCmd":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectFileHashMd5":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectFileHashSha256":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectFileName":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectFilePath":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectName":{
-         "type":"string",
-         "is_array":false
-      },
-      "objectSigner":{
-         "type":"string",
-         "is_array":false
-      },
-      "pname":{
-         "type":"string",
-         "is_array":false
-      },
-      "processCmd":{
-         "type":"string",
-         "is_array":false
-      },
-      "processFilePath":{
-         "type":"string",
-         "is_array":false
-      },
-      "processName":{
-         "type":"string",
-         "is_array":false
-      },
-      "processPid":{
-         "type":"int",
-         "is_array":false
-      },
-      "processSigner":{
-         "type":"string",
-         "is_array":false
-      },
-      "pver":{
-         "type":"string",
-         "is_array":false
-      },
-      "request":{
-         "type":"string",
-         "is_array":false
-      },
-      "requestClientApplication":{
-         "type":"string",
-         "is_array":false
-      },
-      "rt_utc":{
-         "type":"datetime",
-         "is_array":false
-      },
-      "spt":{
-         "type":"int",
-         "is_array":false
-      },
-      "src":{
-         "type":"string",
-         "is_array":false
-      },
-      "threatName":{
-         "type":"string",
-         "is_array":false
-      },
-      "event_type":{
-         "type":"string",
-         "is_array":false
-      },
-      "id":{
-         "type":"string",
-         "is_array":false
-      },
-      "investigationStatus":{
-         "type":"string",
-         "is_array":false
-      },
-      "workbenchLink":{
-         "type":"string",
-         "is_array":false
-      },
-      "alertProvider":{
-         "type":"string",
-         "is_array":false
-      },
-      "model":{
-         "type":"string",
-         "is_array":false
-      },
-      "score":{
-         "type":"int",
-         "is_array":false
-      },
-      "severity":{
-         "type":"string",
-         "is_array":false
-      },
-      "description":{
-         "type":"string",
-         "is_array":false
+   "trend_micro_vision_one_raw": {
+      "dataset_description": "Trend Micro Vision One workbench alerts, observed attack techniques, detections, and audit logs.",
+      "loggedUser": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The user name of the account that performed the audited action."
+      },
+      "loggedRole": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The role of the account that performed the audited action."
+      },
+      "actResult": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The result of the action the product took."
+      },
+      "app": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The application protocol of the detected traffic."
+      },
+      "accessType": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The kind of access used for the audited action."
+      },
+      "category": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The event type of the Trend Micro Vision One record."
+      },
+      "activity": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The audited activity that was performed."
+      },
+      "result": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The outcome of the audited activity."
+      },
+      "details": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The details of the audited activity."
+      },
+      "source": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The source product or log that reported the record."
+      },
+      "uuid": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique ID of the Vision One record."
+      },
+      "detail": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The details of the observed attack technique."
+      },
+      "filters": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The detection filters that matched the observed technique."
+      },
+      "endpoint": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The endpoint the technique was observed on."
+      },
+      "entityName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the entity the detection relates to."
+      },
+      "blocking": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The blocking status of the detection."
+      },
+      "cat": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The category of the detection."
+      },
+      "component": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The versions of the agent components on the endpoint."
+      },
+      "deviceGUID": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The GUID of the device that reported the detection."
+      },
+      "deviceProcessName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the process on the device that reported the detection."
+      },
+      "deviceMacAddress": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the device that reported the detection."
+      },
+      "dhost": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The host name of the destination host."
+      },
+      "domainName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The domain linked to the detection."
+      },
+      "dpt": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The destination port of the connection."
+      },
+      "dst": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP address of the destination host."
+      },
+      "endpointGUID": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The GUID of the endpoint the detection occurred on."
+      },
+      "endpointHostName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The host name of the endpoint the detection occurred on."
+      },
+      "endpointIp": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP addresses of the endpoint the detection occurred on."
+      },
+      "endpointMacAddress": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the endpoint the detection occurred on."
+      },
+      "eventId": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The ID of the detection event kind."
+      },
+      "eventName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the detection event."
+      },
+      "eventSubName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The subname of the detection event."
+      },
+      "fileName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the detected file."
+      },
+      "filePath": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The path of the detected file."
+      },
+      "fileSize": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The size of the detected file in bytes."
+      },
+      "hostName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The host name of the host the detection occurred on."
+      },
+      "httpReferer": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The HTTP referrer of the detected web request."
+      },
+      "interestedMacAddress": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the host of interest in the detection."
+      },
+      "malType": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The kind of malware that was detected."
+      },
+      "mDevice": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP address of the managed device involved in the detection."
+      },
+      "mitreMapping": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MITRE ATT&CK techniques mapped to the detection."
+      },
+      "mpname": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the product that made the detection."
+      },
+      "mpver": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The version of the product that made the detection."
+      },
+      "objectCmd": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The command line of the object process."
+      },
+      "objectFileHashMd5": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MD5 hash of the file the subject process acted on."
+      },
+      "objectFileHashSha256": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The SHA256 hash of the file the subject process acted on."
+      },
+      "objectFileName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the file the subject process acted on."
+      },
+      "objectFilePath": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The path of the file the subject process acted on."
+      },
+      "objectName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the object the activity acted on."
+      },
+      "objectSigner": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The signer of the object file."
+      },
+      "pname": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the product that reported the record."
+      },
+      "processCmd": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The command line of the subject process."
+      },
+      "processFilePath": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The file path of the subject process."
+      },
+      "processName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the subject process."
+      },
+      "processPid": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The process ID of the subject process."
+      },
+      "processSigner": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The signer of the subject process file."
+      },
+      "pver": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The version of the product that reported the record."
+      },
+      "request": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The URL of the detected web request."
+      },
+      "requestClientApplication": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The user agent of the client that made the request."
+      },
+      "rt_utc": {
+         "type": "datetime",
+         "is_array": false,
+         "field_description": "The time the detection occurred, in UTC."
+      },
+      "spt": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The source port of the connection."
+      },
+      "src": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The IP address of the source host."
+      },
+      "threatName": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the detected threat."
+      },
+      "event_type": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The original Vision One log kind of the record."
+      },
+      "id": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The unique ID of the workbench alert."
+      },
+      "investigationStatus": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The investigation status of the workbench alert."
+      },
+      "workbenchLink": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The link to the alert in the Vision One workbench."
+      },
+      "alertProvider": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The product that raised the workbench alert."
+      },
+      "model": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the detection model that raised the alert."
+      },
+      "score": {
+         "type": "int",
+         "is_array": false,
+         "field_description": "The risk score of the workbench alert."
+      },
+      "severity": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The severity of the alert or detection."
+      },
+      "description": {
+         "type": "string",
+         "is_array": false,
+         "field_description": "The description of the workbench alert."
       },
       "impactScope": {
-          "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The accounts, endpoints, and other entities the alert affects."
       },
       "indicators": {
-          "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The indicators of compromise linked to the alert."
       },
       "matchedRules": {
-          "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The detection rules that matched for the alert."
       },
       "act": {
-          "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The action taken on the detection."
       },
       "behaviorCat": {
-          "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The behavior category of the detection."
       },
       "modelId": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The ID of the detection model that raised the alert."
       },
       "modelType": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The kind of detection model that raised the alert."
       },
       "investigationResult": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The investigation result recorded for the alert."
       },
       "malName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the detected malware."
       },
       "smac": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the source host."
       },
       "senderGUID": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The GUID of the agent that sent the detection."
       },
       "shost": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The host name of the source host."
       },
       "sOSName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The operating system of the source host."
       },
       "vLANId": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The VLAN ID of the detected traffic."
       },
       "dmac": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The MAC address of the destination host."
       },
       "dOSName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The operating system of the destination host."
       },
       "compressedFileSize": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The size of the detected file when compressed, in bytes."
       },
       "filePathName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The full path and name of the detected file."
       },
       "appGroup": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The application group of the detected traffic."
       },
       "overSsl": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "Whether the detected traffic was sent over SSL."
       },
       "ruleName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the rule that matched the detection."
       },
       "status": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The status of the workbench alert."
       }
    }
 }

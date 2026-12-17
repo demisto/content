@@ -1,32 +1,40 @@
 {
   "ibm_storagescale_raw": {
+    "dataset_description": "IBM Storage Scale command line audit records of administrative commands.",
     "command": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The administrative command that was run."
     },
     "arguments": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The arguments passed to the command."
     },
     "node": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cluster node the command ran on."
     },
     "originator": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The interface the command was started from."
     },
     "pid": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The process ID of the command."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user who ran the command."
     },
     "returnCode": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The exit code returned by the command."
     }
   }
 }

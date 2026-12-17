@@ -1,116 +1,145 @@
 {
     "druva_druva_raw": {
+        "dataset_description": "Druva inSync and ransomware recovery events for endpoints and SaaS workloads.",
         "clientOS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the inSync client."
         },
         "clientVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the inSync client."
         },
         "eventDetails": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Additional information describing what happened."
         },
         "eventID": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "eventState": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The processing status of the activity."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Druva event."
         },
         "initiator": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or system that started the activity."
         },
         "inSyncDataSourceID": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identifier of the backed-up device or workload."
         },
         "inSyncUserEmail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the inSync user."
         },
         "inSyncUserID": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric identifier of the Druva user account."
         },
         "inSyncUserName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the Druva user account."
         },
         "ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The public IP address of the user."
         },
         "profileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the inSync profile."
         },
         "severity": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event."
         },
         "inSyncDataSourceName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the backed-up device or workload."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the event."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the files, folders, users, or devices in the activity."
         },
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit trail entry."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The activity type the user performed."
         },
         "feature": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Druva feature the event relates to."
         },
         "syslogSeverity": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The syslog severity level of the event."
         },
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Druva record."
         },
         "timestamp": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the activity occurred."
         },
         "facility": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The syslog facility of the event."
         },
         "profileID": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the inSync profile."
         },
         "globalID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The global ID of the event."
         },
         "productID": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Druva product."
         },
         "syslogFacility": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The syslog facility code of the event."
         }
     }
 }

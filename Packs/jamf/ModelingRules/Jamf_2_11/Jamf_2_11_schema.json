@@ -1,12 +1,15 @@
 {
-    "jamf_pro_raw": {
-      "event": {
-        "type": "string",
-        "is_array": false
-      },
-      "webhook": {
-        "type": "string",
-        "is_array": false
-      }
+  "jamf_pro_raw": {
+    "dataset_description": "Device management events from Jamf Pro webhooks recording computer and mobile device changes.",
+    "event": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event payload object sent by the Jamf Pro webhook."
+    },
+    "webhook": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The webhook details object with its ID, name, and event type."
     }
   }
+}

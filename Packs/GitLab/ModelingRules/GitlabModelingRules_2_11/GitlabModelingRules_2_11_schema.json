@@ -1,36 +1,45 @@
 {
     "gitlab_gitlab_raw": {
+        "dataset_description": "GitLab audit events of user, group, and project activity.",
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit event."
         },
         "_vendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
         },
         "_product": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
         },
         "author_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user ID of the user who triggered the event."
         },
         "entity_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the entity of the audit event."
         },
         "entity_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the entity affected by the event."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The JSON object with additional metadata of the event."
         },
         "created_at": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was triggered."
         }
     }
 }

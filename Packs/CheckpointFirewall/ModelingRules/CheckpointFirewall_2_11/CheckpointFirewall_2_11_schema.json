@@ -1,508 +1,637 @@
 {
     "check_point_vpn_1_firewall_1_raw": {
-      "rt": {
-          "type": "int",
-          "is_array": false
-      },
-      "cefDeviceVersion": {
-          "type": "string",
-          "is_array": false
-      },
-      "outzone": {
-          "type": "string",
-          "is_array": false
-      },            
-      "app": {
-          "type": "string",
-          "is_array": false
-      },
-      "service_id": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs2Label": {
-          "type": "string",
-          "is_array": false
-      },
-      "cs2": {
-          "type": "string",
-          "is_array": false
-      },
-      "src": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst": {
-          "type": "string",
-          "is_array": false
-      },
-      "loguid": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceEventClassId": {
-          "type": "string",
-          "is_array": false
-      },
-      "reason": {
-          "type": "string",
-          "is_array": false
-      },
-      "session_id_": {
-          "type": "string",
-          "is_array": false
-      },
-      "session_id": {
-          "type": "string",
-          "is_array": false
-      },      
-      "proto": {
-          "type": "string",
-          "is_array": false
-      },
-      "duration": {
-          "type": "string",
-          "is_array": false
-      },
-      "dns_type": {
-          "type": "string",
-          "is_array": false
-      },
-      "dns_query": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceVendor": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceProduct": {
-          "type": "string",
-          "is_array": false
-      },
-      "act": {
-          "type": "string",
-          "is_array": false
-      },
-      "shost": {
-          "type": "string",
-          "is_array": false
-      },
-      "suser": {
-          "type": "string",
-          "is_array": false
-      },
-      "spt": {
-          "type": "int",
-          "is_array": false
-      },
-      "inzone": {
-          "type": "string",
-          "is_array": false
-      },
-      "dhost": {
-          "type": "string",
-          "is_array": false
-      },
-      "duser": {
-          "type": "string",
-          "is_array": false
-      },
-      "dpt": {
-          "type": "int",
-          "is_array": false
-      },
-      "cn1": {
-          "type": "int",
-          "is_array": false
-      },
-      "cn2": {
-          "type": "int",
-          "is_array": false
-      },
-      "cn3": {
-          "type": "int",
-          "is_array": false
-      },
-      "cs3": {
-          "type": "string",
-          "is_array": false
-      },
-      "msg": {
-          "type": "string",
-          "is_array": false
-      },
-      "in": {
-          "type": "int",
-          "is_array": false
-      },
-      "out": {
-          "type": "int",
-          "is_array": false
-      },
-        "ifname": {
-          "type": "string",
-          "is_array": false
-      },
-        "origin": {
-          "type": "string",
-          "is_array": false
-      },
-        "action_reason": {
-          "type": "string",
-          "is_array": false
-      },
-        "client_outbound_packets": {
-        "type": "int",
-        "is_array": false
-      },
-        "server_outbound_packets": {
-        "type": "int",
-        "is_array": false
-      },
-        "cn1Label": {
-          "type": "string",
-          "is_array": false
-      },
-        "cn2Label": {
-          "type": "string",
-          "is_array": false
-      },
-        "cn3Label": {
-          "type": "string",
-          "is_array": false
-      },
-        "cs3Label": {
-        "type": "string",
-        "is_array": false
-      }
-    },
-    "check_point_url_filtering_raw": {
+        "dataset_description": "Raw logs from Check Point VPN-1 and Firewall-1.",
         "rt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was recorded by the gateway."
         },
-        "loguid": {
+        "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
-        "cefDeviceEventClassId": {
+        "outzone": {
             "type": "string",
-            "is_array": false
-        },         
+            "is_array": false,
+            "field_description": "The security zone of the outbound interface."
+        },
         "app": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application detected in the traffic."
         },
         "service_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Update-service identifier associated with the KB, indicating which update service provided it."
         },
         "cs2Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the rule name value held in cs2."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the rule that matched the connection."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the connection."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the connection."
+        },
+        "loguid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Check Point record."
+        },
+        "reason": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The reason the event was generated."
+        },
+        "session_id_": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The alternate ID of the network session."
+        },
+        "session_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the network session."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
         },
         "duration": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The duration of the connection."
         },
-        "request": {
+        "dns_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the DNS query."
         },
-        "requestMethod": {
+        "dns_query": {
             "type": "string",
-            "is_array": false
-        },
-        "cp_severity": {
-            "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain name queried in the DNS request."
         },
         "cefDeviceVendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
         },
         "cefDeviceProduct": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the gateway took on the connection."
         },
         "shost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source host name of the connection."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source user name of the connection."
+        },
+        "spt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The source port of the connection."
+        },
+        "inzone": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The security zone of the inbound interface."
+        },
+        "dhost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination host name of the connection."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination user name of the connection."
         },
         "dpt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the connection."
+        },
+        "cn1": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The elapsed time of the connection in seconds."
+        },
+        "cn2": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The ICMP type of the packet."
+        },
+        "cn3": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The ICMP code of the packet."
+        },
+        "cs3": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The type of protection that handled the connection."
+        },
+        "msg": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
+        },
+        "in": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of bytes received by the source."
+        },
+        "out": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of bytes sent by the source."
+        },
+        "ifname": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the gateway interface the traffic passed through."
+        },
+        "origin": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the gateway that generated the log."
+        },
+        "action_reason": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The reason for the action taken on the connection."
+        },
+        "client_outbound_packets": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of packets sent by the client."
+        },
+        "server_outbound_packets": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of packets sent by the server."
+        },
+        "cn1Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the elapsed time in seconds value held in cn1."
+        },
+        "cn2Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the ICMP type value held in cn2."
+        },
+        "cn3Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the ICMP code value held in cn3."
+        },
+        "cs3Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the protection type value held in cs3."
         }
-      },
-  "check_point_smartdefense_raw": {
-    "rt": {
-        "type": "int",
-        "is_array": false
     },
-    "cs1Label": {
-        "type": "string",
-        "is_array": false
-    },
-    "cs1": {
-        "type": "string",
-        "is_array": false
-    },
-    "cs4Label": {
-        "type": "string",
-        "is_array": false
-    },
-    "cs4": {
-        "type": "string",
-        "is_array": false
-    },
-    "flexString2Label": {
-        "type": "string",
-        "is_array": false
-    },
-    "flexString2": {
-        "type": "string",
-        "is_array": false
-    },
-    "loguid": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceEventClassId": {
-        "type": "string",
-        "is_array": false
-    },
-    "session_id": {
-        "type": "string",
-        "is_array": false
-    },
-    "proto": {
-        "type": "int",
-        "is_array": false
-    },
-    "cefSeverity": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceVendor": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceProduct": {
-        "type": "string",
-        "is_array": false
-    },
-    "act": {
-        "type": "string",
-        "is_array": false
-    },
-    "shost": {
-        "type": "string",
-        "is_array": false
-    },
-    "suser": {
-        "type": "string",
-        "is_array": false
-    },
-    "src": {
-        "type": "string",
-        "is_array": false
-    },
-    "dst": {
-        "type": "string",
-        "is_array": false
-    },
-    "spt": {
-        "type": "int",
-        "is_array": false
-    },
-    "dhost": {
-        "type": "string",
-        "is_array": false
-    },
-    "duser": {
-        "type": "string",
-        "is_array": false
-    },
-    "dpt": {
-        "type": "int",
-        "is_array": false
-    }
-  },
-  "check_point_application_control_raw": {
-    "rt": {
-        "type": "int",
-        "is_array": false
-    },
-    "loguid": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceEventClassId": {
-        "type": "string",
-        "is_array": false
-    },
-    "proto": {
-        "type": "string",
-        "is_array": false
-    },
-    "app": {
-        "type": "string",
-        "is_array": false
-    },
-    "service_id": {
-        "type": "string",
-        "is_array": false
-    },
-    "cs2Label": {
-        "type": "string",
-        "is_array": false
-    },
-    "cs2": {
-        "type": "string",
-        "is_array": false
-    },
-    "duration": {
-        "type": "string",
-        "is_array": false
-    },
-    "request": {
-        "type": "string",
-        "is_array": false
-    },
-    "requestMethod": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefSeverity": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceVendor": {
-        "type": "string",
-        "is_array": false
-    },
-    "cefDeviceProduct": {
-        "type": "string",
-        "is_array": false
-    },
+    "check_point_url_filtering_raw": {
+        "dataset_description": "Raw logs from Check Point URL Filtering blade.",
+        "rt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The time the event was recorded by the gateway."
+        },
+        "loguid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Check Point record."
+        },
+        "app": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The application detected in the traffic."
+        },
+        "service_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the service used by the connection."
+        },
+        "cs2Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the rule name value held in cs2."
+        },
+        "cs2": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the rule that matched the connection."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the connection."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the connection."
+        },
+        "proto": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
+        },
+        "duration": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The duration of the connection."
+        },
+        "request": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The URL the request was made to."
+        },
+        "requestMethod": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
+        },
+        "cp_severity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The severity Check Point assigned to the event."
+        },
+        "cefDeviceVendor": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
+        },
+        "cefDeviceProduct": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
+        },
         "act": {
-        "type": "string",
-        "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the gateway took on the connection."
+        },
+        "shost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source host name of the connection."
+        },
+        "suser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source user name of the connection."
+        },
+        "duser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination user name of the connection."
+        },
+        "dpt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The destination port of the connection."
+        }
     },
-    "src": {
-        "type": "string",
-        "is_array": false
+    "check_point_smartdefense_raw": {
+        "dataset_description": "Raw logs from Check Point SmartDefense (IPS) blade.",
+        "rt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The time the event was recorded by the gateway."
+        },
+        "cs1Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the threat prevention rule name value held in cs1."
+        },
+        "cs1": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the threat prevention rule that matched."
+        },
+        "cs4Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the protection name value held in cs4."
+        },
+        "cs4": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the IPS protection that detected the attack."
+        },
+        "flexString2Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the attack information value held in flexString2."
+        },
+        "flexString2": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The description of the detected attack."
+        },
+        "loguid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Check Point record."
+        },
+        "session_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the network session."
+        },
+        "proto": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
+        },
+        "cefSeverity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the gateway."
+        },
+        "cefDeviceVendor": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
+        },
+        "cefDeviceProduct": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
+        },
+        "act": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the gateway took on the connection."
+        },
+        "shost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source host name of the connection."
+        },
+        "suser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source user name of the connection."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the connection."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the connection."
+        },
+        "spt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The source port of the connection."
+        },
+        "dhost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination host name of the connection."
+        },
+        "duser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination user name of the connection."
+        },
+        "dpt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The destination port of the connection."
+        }
     },
-    "dst": {
-        "type": "string",
-        "is_array": false
+    "check_point_application_control_raw": {
+        "dataset_description": "Raw logs from Check Point Application Control blade.",
+        "rt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The time the event was recorded by the gateway."
+        },
+        "loguid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Check Point record."
+        },
+        "proto": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
+        },
+        "app": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The application detected in the traffic."
+        },
+        "service_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the service used by the connection."
+        },
+        "cs2Label": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key name for the rule name value held in cs2."
+        },
+        "cs2": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the rule that matched the connection."
+        },
+        "duration": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The duration of the connection."
+        },
+        "request": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The URL the request was made to."
+        },
+        "requestMethod": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
+        },
+        "cefSeverity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the gateway."
+        },
+        "cefDeviceVendor": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
+        },
+        "cefDeviceProduct": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
+        },
+        "act": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the gateway took on the connection."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the connection."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the connection."
+        },
+        "shost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source host name of the connection."
+        },
+        "suser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source user name of the connection."
+        },
+        "dhost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination host name of the connection."
+        },
+        "duser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination user name of the connection."
+        },
+        "dpt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The destination port of the connection."
+        }
     },
-    "shost": {
-        "type": "string",
-        "is_array": false
-    },
-    "suser": {
-        "type": "string",
-        "is_array": false
-    },
-    "dhost": {
-        "type": "string",
-        "is_array": false
-    },
-    "duser": {
-        "type": "string",
-        "is_array": false
-    },
-    "dpt": {
-        "type": "int",
-        "is_array": false
+    "check_point_identity_awareness_raw": {
+        "dataset_description": "Check Point Identity Awareness log records of user authentication and identity mapping.",
+        "rt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The time the event was recorded by the gateway."
+        },
+        "loguid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Check Point record."
+        },
+        "cs5": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The authentication method used for the identity event."
+        },
+        "auth_status": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The status of the authentication attempt."
+        },
+        "act": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action reported for the identity event."
+        },
+        "reason": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The reason the event was generated."
+        },
+        "cefDeviceVendor": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
+        },
+        "cefDeviceProduct": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the connection."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the connection."
+        },
+        "suser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source user name of the connection."
+        },
+        "cs3": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The type of protection that detected the event."
+        },
+        "duser": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination user name of the connection."
+        }
     }
-  },
-  "check_point_identity_awareness_raw": {
-    "rt": {
-      "type": "int",
-      "is_array": false
-    },
-    "loguid": {
-      "type": "string",
-      "is_array": false
-    },
-    "cefDeviceEventClassId": {
-      "type": "string",
-      "is_array": false
-    },
-    "cs5": {
-      "type": "string",
-      "is_array": false
-    },
-    "auth_status": {
-      "type": "string",
-      "is_array": false
-    },
-    "act": {
-      "type": "string",
-      "is_array": false
-    },
-    "reason": {
-      "type": "string",
-      "is_array": false
-    },
-    "cefDeviceVendor": {
-      "type": "string",
-      "is_array": false
-    },
-    "cefDeviceProduct": {
-      "type": "string",
-      "is_array": false
-    },
-    "src": {
-      "type": "string",
-      "is_array": false
-    },
-    "dst": {
-      "type": "string",
-      "is_array": false
-    },
-    "suser": {
-      "type": "string",
-      "is_array": false
-    },
-    "cs3": {
-      "type": "string",
-      "is_array": false
-    },
-    "duser": {
-      "type": "string",
-      "is_array": false
-    }
-  }
 }

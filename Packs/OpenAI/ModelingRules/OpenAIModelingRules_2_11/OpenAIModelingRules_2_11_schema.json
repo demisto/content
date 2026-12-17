@@ -1,182 +1,228 @@
 {
     "openai_admin_audit_raw": {
+        "dataset_description": "Organization audit logs from OpenAI recording API key, user, project, and settings changes.",
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of audited event."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or API key that performed the action."
         },
         "object": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object type of the audit log entry."
         },
         "effective_at": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Unix time in seconds when the event took effect."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit log entry."
         },
         "project": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The project the event applies to."
         },
         "login": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the sign-in attempt."
         },
         "logout": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the sign-out attempt."
         },
         "api_key_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new API key."
         },
         "api_key_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the API key."
         },
         "api_key_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the removed API key."
         },
         "invite_sent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the invitation that went out."
         },
         "invite_accepted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the invitation that the user took."
         },
         "invite_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the withdrawn invitation."
         },
         "user_added": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new organization member."
         },
         "user_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the organization member."
         },
         "user_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the removed organization member."
         },
         "project_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new project."
         },
         "project_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the project."
         },
         "project_archived": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the project moved to the archive."
         },
         "service_account_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new service account."
         },
         "service_account_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the service account."
         },
         "service_account_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the removed service account."
         },
         "role_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new role."
         },
         "role_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the role."
         },
         "group_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new group."
         },
         "group_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the group."
         },
         "certificate_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new certificate."
         },
         "certificate_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the certificate."
         },
         "certificate_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the removed certificate."
         },
         "ip_allowlist_created": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the new IP allowlist."
         },
         "ip_allowlist_deleted": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the removed IP allowlist."
         },
         "organization_updated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The changes made to the organization settings."
         }
     },
     "openai_chatgpt_compliance_raw": {
+        "dataset_description": "Compliance audit records from OpenAI ChatGPT Enterprise recording workspace and user activity.",
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of audited event."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or API key that performed the action."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action that was audited."
         },
         "action_result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the audited action."
         },
         "action_privilege": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The privilege level needed for the action."
         },
         "principal": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The workload identity principal involved."
         },
         "request_metadata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request details with IP address and user agent."
         },
         "workspace_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the ChatGPT workspace involved."
         },
         "conversation_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the ChatGPT conversation involved."
         },
         "event_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the compliance event."
         },
         "timestamp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred."
         }
     }
 }

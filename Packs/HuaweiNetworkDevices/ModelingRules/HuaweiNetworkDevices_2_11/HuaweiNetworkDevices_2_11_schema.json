@@ -1,8 +1,10 @@
 {
-    "huawei_network_devices_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "huawei_network_devices_raw": {
+    "dataset_description": "Huawei switch and router system and security event records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

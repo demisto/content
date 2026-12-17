@@ -1,100 +1,125 @@
 {
     "msft_azure_aks_raw": {
+        "dataset_description": "Azure Kubernetes Service control-plane and audit log records for managed Kubernetes clusters.",
         "Type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Log Analytics table the record belongs to."
         },
         "properties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The JSON properties object with resource-specific details of the record."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The diagnostic log category of the record."
         },
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Azure resource ID of the cluster that emitted the record."
         },
         "operationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation recorded in the log entry."
         },
         "TenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Log Analytics workspace ID the record is associated with."
         },
         "Stream": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The output stream the log line was written to."
         },
         "Category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The diagnostic category of the AKS log record."
         },
         "PodName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the pod emitting the audit event."
         },
         "kind": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of the Kubernetes object or event in the record."
         },
         "Level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The audit level at which the event was recorded."
         },
         "RequestObject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kubernetes API object from the request in object format."
         },
         "ResponseObject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kubernetes API object returned in the response."
         },
         "AuditId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique audit ID generated for each request."
         },
         "Stage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request handling stage at which the audit event was generated."
         },
         "RequestUri": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI of the request made by the client to the server."
         },
         "Verb": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kubernetes verb associated with the request."
         },
         "User": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authenticated user metadata of the requesting client."
         },
         "SourceIps": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of source IP addresses for the originating request."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent presented by the originating client."
         },
         "ObjectRef": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kubernetes object reference the event was targeted for."
         },
         "ResponseStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The response status for the request with the response code."
         },
         "Annotations": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "An unstructured key-value map associated with the audit event."
         },
         "Message": {
             "type": "string",
-            "is_array": false
-        }   
+            "is_array": false,
+            "field_description": "The log message text of the record."
+        }
     }
 }

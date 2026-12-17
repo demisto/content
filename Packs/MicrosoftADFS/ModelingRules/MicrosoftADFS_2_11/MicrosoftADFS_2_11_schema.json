@@ -1,80 +1,100 @@
 {
     "microsoft_adfs_raw": {
+        "dataset_description": "Windows event log records from Microsoft Active Directory Federation Services recording federated sign-ins and token issuance.",
         "time_created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event record was created."
         },
         "_collector_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Text data."
         },
         "event_data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific data fields of the Windows event."
         },
         "event_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event ID of the record."
         },
         "record_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sequential record number of the event in the log."
         },
         "host_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the AD FS server."
         },
         "opcode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation code of the Windows event."
         },
         "event_result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the logged operation."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user account details tied to the event."
         },
         "provider_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Windows event provider."
         },
         "process_pid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the process that logged the event."
         },
         "process_thread_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the thread that logged the event."
         },
         "log_level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the Windows event."
         },
         "channel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event log channel of the record."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The rendered message text of the event."
         },
         "computer_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the computer that logged the event."
         },
         "task": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The task category of the Windows event."
         },
         "event_action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action name of the Windows event."
         },
         "activity_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The activity ID that links related events."
         }
     }
 }

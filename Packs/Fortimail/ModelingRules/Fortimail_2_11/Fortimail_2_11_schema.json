@@ -1,92 +1,115 @@
 {
-    "fortinet_fortimail_raw": {        
+    "fortinet_fortimail_raw": {
+        "dataset_description": "Fortinet FortiMail email security records of message delivery, filtering, and threats.",
         "Classifier": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The FortiMail classifier that categorized the message."
         },
         "Disposition": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action applied to the message."
         },
         "From": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The envelope sender address of the message."
         },
         "Header_From": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sender address in the message header."
         },
         "To": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The recipient address of the message."
         },
         "Subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email."
         },
         "Message_ID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID assigned to the email by the sending system."
         },
         "Session_ID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the mail session."
         },
         "Client_IP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the sending mail client."
         },
         "Location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic location of the sending client."
         },
         "Client_Name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the sending mail client."
         },
         "Direction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The direction of the mail flow."
         },
         "Policy_ID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the policy applied to the message."
         },
         "Domain": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The protected domain of the message."
         },
         "Destination_IP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the destination mail server."
         },
         "Log_ID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the log entry."
         },
         "Message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message text of the log entry."
         },
         "Level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log level of the entry."
         },
         "Endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The endpoint the message relates to."
         },
         "Subtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subtype of the log entry."
         },
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "parsed_fields": {
             "type": "string",
-            "is_array": false
-        }                            
+            "is_array": false,
+            "field_description": "Key-value fields parsed from the log message."
+        }
     }
 }

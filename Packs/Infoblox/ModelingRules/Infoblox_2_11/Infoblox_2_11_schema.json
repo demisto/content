@@ -1,48 +1,60 @@
 {
     "infoblox_infoblox_raw": {
-      "_raw_log": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceEventClassId": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefName": {
-          "type": "string",
-          "is_array": false
-      },
-      "cat": {
-          "type": "string",
-          "is_array": false
-      },
-      "src": {
-          "type": "string",
-          "is_array": false
-      },
-      "spt": {
-          "type": "int",
-          "is_array": false
-      },
-      "act": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst": {
-          "type": "string",
-          "is_array": false
-      },
-      "msg": {
-          "type": "string",
-          "is_array": false
-      },
-      "dpt": {
-          "type": "int",
-          "is_array": false
-      },
-      "fqdn": {
-          "type": "string",
-          "is_array": false
-      }
+        "dataset_description": "Infoblox NIOS DNS, DHCP, and threat protection event records.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
+        },
+        "cefDeviceEventClassId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor identifier of the threat rule."
+        },
+        "cefName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
+        },
+        "cat": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The category the product assigned to the event."
+        },
+        "src": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The source IP address of the query."
+        },
+        "spt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The source port of the query."
+        },
+        "act": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the product took on the query."
+        },
+        "dst": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The destination IP address of the query."
+        },
+        "msg": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
+        },
+        "dpt": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The destination port of the query."
+        },
+        "fqdn": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The fully qualified domain name in the query."
+        }
     }
-  }
+}

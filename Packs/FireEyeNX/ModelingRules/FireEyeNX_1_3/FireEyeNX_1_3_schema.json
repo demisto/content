@@ -1,76 +1,95 @@
 {
-    "fireeye_mps_raw": {
-      "rt": {
-        "type": "int",
-        "is_array": false
-      },
-      "dpt": {
-        "type": "int",
-        "is_array": false
-      },
-      "spt": {
-        "type": "int",
-        "is_array": false
-      },
-      "act": {
-        "type": "string",
-        "is_array": false
-      },
-      "dst": {
-        "type": "string",
-        "is_array": false
-      },
-      "src": {
-        "type": "string",
-        "is_array": false
-      },
-      "dmac": {
-        "type": "string",
-        "is_array": false
-      },
-      "smac": {
-        "type": "string",
-        "is_array": false
-      },
-      "dproc": {
-        "type": "string",
-        "is_array": false
-      },
-      "fname": {
-        "type": "string",
-        "is_array": false
-      },
-      "proto": {
-        "type": "string",
-        "is_array": false
-      },
-      "dvchost": {
-        "type": "string",
-        "is_array": false
-      },
-      "request": {
-        "type": "string",
-        "is_array": false
-      },
-      "filePath": {
-        "type": "string",
-        "is_array": false
-      },
-      "fileHash": {
-        "type": "string",
-        "is_array": false
-      },
-      "fileType": {
-        "type": "string",
-        "is_array": false
-      },
-      "requestMethod": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs1": {
-        "type": "string",
-        "is_array": false
-      }
+  "fireeye_mps_raw": {
+    "dataset_description": "Trellix (FireEye) Network Security alerts on advanced network threats and malware.",
+    "rt": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The time the alert was recorded."
+    },
+    "dpt": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The destination port of the alert traffic."
+    },
+    "spt": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The source port of the alert traffic."
+    },
+    "act": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action the appliance took on the alert traffic."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the alert traffic."
+    },
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the alert traffic."
+    },
+    "dmac": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination MAC address of the alert traffic."
+    },
+    "smac": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source MAC address of the alert traffic."
+    },
+    "dproc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the destination process."
+    },
+    "fname": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the file in the alert."
+    },
+    "proto": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP protocol of the alert traffic."
+    },
+    "dvchost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the appliance that raised the alert."
+    },
+    "request": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL requested in the alert traffic."
+    },
+    "filePath": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The full path of the file in the alert."
+    },
+    "fileHash": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MD5 hash of the file in the alert."
+    },
+    "fileType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The MIME type of the file in the alert."
+    },
+    "requestMethod": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The HTTP method of the request."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the detected malware."
     }
   }
+}

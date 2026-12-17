@@ -1,68 +1,85 @@
 {
     "microsoft_amsi_raw": {
+        "dataset_description": "Windows Antimalware Scan Interface (AMSI) events recording content scans and detected malicious scripts.",
         "event_data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific data fields of the AMSI event."
         },
         "event_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event ID of the record."
         },
         "provider_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Windows event provider."
         },
         "record_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The sequential record number of the event in the log."
         },
         "os_subtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system version of the host."
         },
         "process_cmd": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line of the scanned process."
         },
         "process_md5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MD5 hash of the process executable."
         },
         "process_path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file path of the process executable."
         },
         "process_sha256": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA-256 hash of the process executable."
         },
         "process_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the scanned process."
         },
         "process_pid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the scanned process."
         },
         "process_thread_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the thread that logged the event."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The rendered message text of the event."
         },
         "log_level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the Windows event."
         },
         "opcode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation code of the Windows event."
         },
         "time_created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event record was created."
         }
     }
 }

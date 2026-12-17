@@ -1,8 +1,10 @@
 {
-    "nginx_nginx_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "nginx_nginx_raw": {
+    "dataset_description": "Web server access and error records from NGINX.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

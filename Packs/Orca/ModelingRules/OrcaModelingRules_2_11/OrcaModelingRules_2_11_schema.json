@@ -1,40 +1,50 @@
 {
   "orca_security_raw": {
+    "dataset_description": "Cloud security alerts from Orca Security recording risks found on cloud assets.",
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The text describing the alert."
     },
     "data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The alert data with its title and MITRE details."
     },
     "cloud_account_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of cloud account the asset lives in."
     },
     "account_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the cloud account involved."
     },
     "model": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The data model of the affected asset."
     },
     "state": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The alert state with its ID and severity."
     },
     "cloud_provider": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud provider of the affected asset."
     },
     "category": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the alert."
     },
     "type_string": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Orca Security record."
     }
   }
 }

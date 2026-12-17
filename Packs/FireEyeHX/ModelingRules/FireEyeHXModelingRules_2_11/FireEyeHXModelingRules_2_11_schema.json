@@ -1,190 +1,238 @@
 {
     "fireeye_hx_raw": {
+        "dataset_description": "Trellix (FireEye) Endpoint Security alerts on endpoint threats and indicators.",
         "event_values": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key-value details of the endpoint event."
         },
         "_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the log."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of endpoint event."
         },
         "condition": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The indicator condition that matched."
         },
         "appliance": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HX appliance that reported the event."
         },
         "indicator": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The indicator of compromise that matched."
         },
         "event_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detection source of the alert."
         },
         "subtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subtype of the alert."
         },
         "resolution": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resolution applied to the alert."
         },
         "md5values": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MD5 hashes found in the alert."
         },
         "cs1Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs1."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
         },
         "cs2Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the FireEye agent version value held in cs2."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The FireEye agent version value."
         },
         "cs3Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the containment action value held in cs3."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The containment action value."
         },
         "cs4Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs4."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4Label."
         },
         "cs6Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the target OS value held in cs6."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The target OS value."
         },
         "cs7Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs7."
         },
         "cs7": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs7Label."
         },
         "cs8Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs8."
         },
         "cs8": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs8Label."
         },
         "cs9Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs9."
         },
         "cs9": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs9Label."
         },
         "cs10Label": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The key name for the value held in cs10."
         },
         "cs10": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs10Label."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the endpoint."
         },
         "dhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination host name of the endpoint."
         },
         "categoryOutcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The outcome category of the event."
         },
         "dmac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination MAC address of the endpoint."
         },
         "dntdom": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination Windows domain of the endpoint."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the device that produced the event."
         },
         "externalId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the event in the product that produced it."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Trellix Endpoint Security record."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "categoryTupleDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category description of the event."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source user name of the activity."
         },
         "fname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file in the event."
         },
         "filePath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path of the file in the event."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL the request was made to."
         },
         "cefVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the CEF format the event was written in."
         }
     },
     "fireeye_hx_audit_raw": {
+        "dataset_description": "Trellix (FireEye) Endpoint Security audit records of administrative activity.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

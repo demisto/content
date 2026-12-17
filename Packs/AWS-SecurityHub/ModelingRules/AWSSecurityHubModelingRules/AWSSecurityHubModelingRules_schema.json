@@ -1,44 +1,55 @@
 {
-    "aws_security_hub_raw": {
-      "Id": {
-        "type": "string",
-        "is_array": false
-      },
-      "ProductName": {
-        "type": "string",
-        "is_array": false
-      },
-      "Region": {
-        "type": "string",
-        "is_array": false
-      },
-      "AwsAccountId": {
-        "type": "string",
-        "is_array": false
-      },
-      "Types": {
-        "type": "string",
-        "is_array": false
-      },
-      "Severity": {
-        "type": "string",
-        "is_array": false
-      },
-      "Title": {
-        "type": "string",
-        "is_array": false
-      },
-      "Description": {
-        "type": "string",
-        "is_array": false
-      },
-      "Resources": {
-        "type": "string",
-        "is_array": false
-      },
-      "Compliance": {
-        "type": "string",
-        "is_array": false
-      }
+  "aws_security_hub_raw": {
+    "dataset_description": "AWS Security Hub is a cloud security posture management service that aggregates and prioritizes security findings across AWS accounts.",
+    "Id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the Security Hub finding."
+    },
+    "ProductName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the product that generated the finding."
+    },
+    "Region": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The AWS region where the finding was generated."
+    },
+    "AwsAccountId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the AWS account the finding applies to."
+    },
+    "Types": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The types that classify the finding."
+    },
+    "Severity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the finding."
+    },
+    "Title": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The title of the finding."
+    },
+    "Description": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The description of the finding."
+    },
+    "Resources": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The AWS resources the finding relates to."
+    },
+    "Compliance": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The compliance status of the finding."
     }
   }
+}

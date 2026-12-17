@@ -1,16 +1,20 @@
 {
     "manageengine_admanager_raw": {
-    "_raw_log": {
-        "type": "string",
-        "is_array": false
-    },
-    "_vendor": {
-      "type": "string",
-      "is_array": false
-    },
-    "_product": {
-      "type": "string",
-      "is_array": false
+        "dataset_description": "Active Directory management events from ManageEngine ADManager Plus recording object changes and admin actions.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
+        },
+        "_vendor": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
+        },
+        "_product": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The product name of the observing device/agent. May be defined only in Parsing Rules."
+        }
     }
-  }
 }

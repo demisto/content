@@ -1,12 +1,15 @@
 {
   "vmware_nsx_raw": {
+    "dataset_description": "VMware NSX virtual networking, firewall, and security events.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
     "parsed_fields": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The key-value pairs parsed from the NSX log line."
     }
   }
 }

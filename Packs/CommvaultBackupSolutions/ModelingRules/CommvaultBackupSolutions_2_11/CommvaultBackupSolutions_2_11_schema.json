@@ -1,84 +1,105 @@
 {
     "commvault_backupsolution_raw": {
+        "dataset_description": "Commvault backup and recovery alerts, events, and audit records.",
         "alert": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The alert details of the event."
         },
         "alert_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the raised alert."
         },
         "alert_rule_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the rule that raised the alert."
         },
         "alertdescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the alert."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event."
         },
         "commcell": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The CommCell environment the event relates to."
         },
         "commcellname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the CommCell environment."
         },
         "computer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The computer the event relates to."
         },
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client machine the event relates to."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the event."
         },
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Additional details of the event."
         },
         "detected_criteria": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The criteria that triggered the alert."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the event."
         },
         "event_code": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Commvault code identifying the kind of event."
         },
         "operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation recorded in the event."
         },
         "program": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The program that generated the event."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user tied to the event."
         },
         "event_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "opid": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the operation recorded in the event."
         },
         "alert_id": {
             "type": "int",
-            "is_array": false
-        }        
+            "is_array": false,
+            "field_description": "The unique ID of the alert."
+        }
     }
 }

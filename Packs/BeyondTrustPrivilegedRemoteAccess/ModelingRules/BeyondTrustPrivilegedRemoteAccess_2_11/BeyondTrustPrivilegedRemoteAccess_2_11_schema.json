@@ -1,9 +1,10 @@
 {
-    "beyondtrust_pra_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "beyondtrust_pra_raw": {
+    "dataset_description": "BeyondTrust Privileged Remote Access session and audit activity records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
-  
+}

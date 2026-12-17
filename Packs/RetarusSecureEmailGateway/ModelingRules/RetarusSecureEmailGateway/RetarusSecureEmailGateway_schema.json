@@ -1,56 +1,70 @@
 {
     "retarus_secure_email_gateway_raw": {
+        "dataset_description": "Forensic email events from Retarus Secure Email Gateway recording message delivery and threat detections.",
         "ts": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time of the message event with its time zone."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version number of the API."
         },
         "host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the API server."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed kind of email event."
         },
         "sourceIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the system that relayed the message."
         },
         "recipient": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SMTP envelope recipient of the message."
         },
         "sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SMTP envelope sender of the message."
         },
         "direction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the message was inbound or outbound."
         },
         "rmxId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Retarus unique message ID."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The delivery or threat status of the message."
         },
         "class": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Retarus Secure Email Gateway record."
         },
         "mimeId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MIME message ID of the email."
         },
         "metaData": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The metadata specific to the event type."
         }
     }
 }

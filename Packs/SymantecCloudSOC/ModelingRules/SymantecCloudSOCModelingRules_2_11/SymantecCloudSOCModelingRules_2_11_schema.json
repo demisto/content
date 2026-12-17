@@ -1,68 +1,85 @@
 {
-    "symantec_cloud_soc_raw": {
-      "severity": {
-        "type": "string",
-        "is_array": false
-      },
-      "locations": {
-        "type": "string",
-        "is_array": false
-      },
-      "city": {
-        "type": "string",
-        "is_array": false
-      },
-      "country": {
-        "type": "string",
-        "is_array": false
-      },
-      "latitude": {
-        "type": "string",
-        "is_array": false
-      },
-      "longitude": {
-        "type": "string",
-        "is_array": false
-      },
-      "activity_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "object_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "service": {
-        "type": "string",
-        "is_array": false
-      },
-      "user_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "user": {
-        "type": "string",
-        "is_array": false
-      },
-      "type": {
-        "type": "string",
-        "is_array": false
-      },
-      "browsers": {
-        "type": "string",
-        "is_array": false
-      },
-      "devices": {
-        "type": "string",
-        "is_array": false
-      },
-      "host": {
-        "type": "string",
-        "is_array": false
-      },
-      "hosts": {
-        "type": "string",
-        "is_array": false
-      }
+  "symantec_cloud_soc_raw": {
+    "dataset_description": "Symantec CloudSOC investigate and audit events for cloud application activity.",
+    "severity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the CloudSOC event."
+    },
+    "locations": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The list of locations linked to the activity."
+    },
+    "city": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The city the activity came from."
+    },
+    "country": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The country the activity came from."
+    },
+    "latitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The latitude of the location the activity came from."
+    },
+    "longitude": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The longitude of the location the activity came from."
+    },
+    "activity_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of activity the user performed."
+    },
+    "object_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of object the activity affected."
+    },
+    "service": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud application the activity took place in."
+    },
+    "user_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the user who performed the activity."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the user who performed the activity."
+    },
+    "type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the Symantec CloudSOC record."
+    },
+    "browsers": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The browsers the activity was performed from."
+    },
+    "devices": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The devices the activity was performed from."
+    },
+    "host": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host the activity was performed from."
+    },
+    "hosts": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The hosts linked to the activity."
     }
   }
+}

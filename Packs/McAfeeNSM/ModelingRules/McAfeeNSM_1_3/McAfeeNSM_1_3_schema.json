@@ -1,8 +1,10 @@
 {
   "mcafee_nsm_raw": {
+    "dataset_description": "Intrusion prevention events from McAfee Network Security Manager recording detected attacks and sensor alerts.",
     "_raw_log": {
-        "type": "string",
-        "is_array": false
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

@@ -1,114 +1,143 @@
 {
-    "qualys_qualys_raw": {
+  "qualys_qualys_raw": {
+    "dataset_description": "Activity log, asset, and vulnerability detection records from Qualys Vulnerability Management.",
     "User_Name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The login name of the user who performed the action."
     },
     "User_Role": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Qualys role of the user who performed the action."
     },
     "User_IP": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address the user acted from."
     },
     "Action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action the user performed."
     },
     "Module": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Qualys module where the action took place."
     },
     "Details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The extra details about the action."
     },
     "event_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Qualys record."
     }
+  },
+  "qualys_assets_raw": {
+    "dataset_description": "Host asset and vulnerability detection records from Qualys Vulnerability Management.",
+    "ID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Qualys host record ID."
     },
-    "qualys_assets_raw":{
-        "ID": {
-          "type": "string",
-          "is_array": false
-        },
-        "ASSET_ID": {
-          "type": "string",
-          "is_array": false
-        },
-        "IP": {
-          "type": "string",
-          "is_array": false
-        },
-        "IPV6": {
-          "type": "string",
-          "is_array": false
-        },
-        "TRACKING_METHOD": {
-          "type": "string",
-          "is_array": false
-        },
-        "NETWORK_ID": {
-          "type": "string",
-          "is_array": false
-        },
-        "OS": {
-          "type": "string",
-          "is_array": false
-        },
-        "OS_CPE": {
-          "type": "string",
-          "is_array": false
-        },
-        "DNS_DATA": {
-          "type": "string",
-          "is_array": false
-        },
-        "CLOUD_PROVIDER": {
-          "type": "string",
-          "is_array": false
-        },
-        "DETECTION": {
-          "type": "string",
-          "is_array": false
-        },
-        "METADATA": {
-          "type": "string",
-          "is_array": false
-        },
-        "NETBIOS": {
-          "type": "string",
-          "is_array": false
-        },
-        "QG_HOSTID": {
-          "type": "string",
-          "is_array": false
-        },
-        "TAG": {
-          "type": "string",
-          "is_array": false
-        },
-        "CLOUD_PROVIDER_TAGS": {
-          "type": "string",
-          "is_array": false
-        },
-        "event_type": {
-          "type": "string",
-          "is_array": false
-        },
-        "CLOUD_SERVICE": {
-          "type": "string",
-          "is_array": false
-        },
-        "EC2_INSTANCE_ID": {
-          "type": "string",
-          "is_array": false
-        },
-        "CLOUD_RESOURCE_ID": {
-          "type": "string",
-          "is_array": false
-        }
+    "ASSET_ID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the asset in Qualys."
+    },
+    "IP": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv4 address of the host."
+    },
+    "IPV6": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IPv6 address of the host."
+    },
+    "TRACKING_METHOD": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The method Qualys uses to track the host."
+    },
+    "NETWORK_ID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the Qualys network the host belongs to."
+    },
+    "OS": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system of the host."
+    },
+    "OS_CPE": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The CPE name of the host operating system."
+    },
+    "DNS_DATA": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The DNS host name and domain details of the host."
+    },
+    "CLOUD_PROVIDER": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud provider hosting the asset."
+    },
+    "DETECTION": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vulnerability detection found on the host."
+    },
+    "METADATA": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud metadata of the host."
+    },
+    "NETBIOS": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The NetBIOS name of the host."
+    },
+    "QG_HOSTID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Qualys agent host ID."
+    },
+    "TAG": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The asset tags assigned to the host."
+    },
+    "CLOUD_PROVIDER_TAGS": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The tags assigned to the host by the cloud provider."
+    },
+    "event_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the Qualys record."
+    },
+    "CLOUD_SERVICE": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud service hosting the asset."
+    },
+    "EC2_INSTANCE_ID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The AWS EC2 instance ID of the host."
+    },
+    "CLOUD_RESOURCE_ID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The resource ID of the host in the cloud provider."
     }
+  }
 }

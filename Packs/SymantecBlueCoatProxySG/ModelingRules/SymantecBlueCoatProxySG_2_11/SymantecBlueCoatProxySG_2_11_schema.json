@@ -1,16 +1,20 @@
 {
-    "symantec_bluecoatproxysg_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields": {
-        "type": "string",
-        "is_array": false
-      },
-      "raw_log_cleaned": {
-        "type": "string",
-        "is_array": false
-      }
+  "symantec_bluecoatproxysg_raw": {
+    "dataset_description": "Symantec Blue Coat ProxySG web proxy access and security events.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
+    "parsed_fields": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The key-value pairs parsed from the ProxySG log line."
+    },
+    "raw_log_cleaned": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ProxySG log line with framing characters removed."
     }
   }
+}

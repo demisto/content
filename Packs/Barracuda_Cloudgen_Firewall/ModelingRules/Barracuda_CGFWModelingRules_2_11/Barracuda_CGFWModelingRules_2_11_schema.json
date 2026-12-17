@@ -1,16 +1,20 @@
 {
   "barracuda_cgfw_raw": {
+    "dataset_description": "Barracuda CloudGen Firewall security and traffic log records.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
-  "parsedFields1": {
+    "parsedFields1": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Key-value fields parsed from the first part of the log message."
     },
-  "parsedFields2": {
+    "parsedFields2": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Key-value fields parsed from the second part of the log message."
     }
   }
 }

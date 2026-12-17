@@ -1,12 +1,15 @@
 {
   "iis_iis_raw": {
+    "dataset_description": "Web server access records from Microsoft IIS recording HTTP requests and responses.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     },
     "parsed_fields": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The fields parsed out of the IIS log line."
     }
   }
 }

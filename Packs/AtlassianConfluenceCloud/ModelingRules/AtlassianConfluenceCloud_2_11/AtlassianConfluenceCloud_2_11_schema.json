@@ -1,52 +1,65 @@
 {
-    "atlassian_confluence_raw": {        
+    "atlassian_confluence_raw": {
+        "dataset_description": "Atlassian Confluence Cloud is a team workspace for creating, organizing and sharing documentation and knowledge.",
         "changedvalues": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The values changed by the audited action."
         },
         "associatedobjects": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The objects associated with the audited action."
         },
         "affectedobject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The object affected by the audited action."
         },
         "sysadmin": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether a system administrator performed the action."
         },
         "superadmin": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether a super administrator performed the action."
         },
         "parsed_fields_changed_values_old": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The previous values changed by the audited action."
         },
         "parsed_fields_changed_values_new": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The new values set by the audited action."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the audit record."
         },
         "author": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the audited action."
         },
         "summary": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The summary of the audited action."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Confluence record."
         },
         "remoteaddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IPv4 address of the user who performed the action."
         }
     }
 }

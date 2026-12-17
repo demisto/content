@@ -1,8 +1,10 @@
 {
-    "ivanti_connect_secure_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "ivanti_connect_secure_raw": {
+    "dataset_description": "Access and system events from Ivanti Connect Secure VPN gateways recording user sessions, authentication, and admin activity.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

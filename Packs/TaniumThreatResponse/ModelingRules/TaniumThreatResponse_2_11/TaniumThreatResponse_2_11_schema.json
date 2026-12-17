@@ -1,8 +1,10 @@
 {
     "tanium_threat_response_raw": {
-      "_raw_log": {
-          "type": "string",
-          "is_array": false
+        "dataset_description": "Tanium Threat Response alerts and endpoint investigation events.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

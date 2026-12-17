@@ -1,136 +1,170 @@
 {
-    "forcepoint_email_security_raw": {
-      "trueSrc": {
-        "type": "string",
-        "is_array": false
-      },
-      "src": {
-        "type": "string",
-        "is_array": false
-      },
-      "dst": {
-        "type": "string",
-        "is_array": false
-      },
-      "dvc": {
-        "type": "string",
-        "is_array": false
-      },
-      "fnameAndfileHash": {
-        "type": "string",
-        "is_array": false
-      },
-      "spriv": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefName": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceEventClassId": {
-        "type": "string",
-        "is_array": false
-      },
-      "hybridSpamScore": {
-        "type": "string",
-        "is_array": false
-      },
-      "localSpamScore": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefSeverity": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceVersion": {
-        "type": "string",
-        "is_array": false
-      },
-      "dvchost": {
-        "type": "string",
-        "is_array": false
-      },
-      "messageId": {
-        "type": "string",
-        "is_array": false
-      },
-      "suser": {
-        "type": "string",
-        "is_array": false
-      },
-      "duser": {
-        "type": "string",
-        "is_array": false
-      },
-      "from": {
-        "type": "string",
-        "is_array": false
-      },
-      "to": {
-        "type": "string",
-        "is_array": false
-      },
-      "cc": {
-        "type": "string",
-        "is_array": false
-      },
-      "in": {
-        "type": "string",
-        "is_array": false
-      },
-      "act": {
-        "type": "string",
-        "is_array": false
-      },
-      "url": {
-        "type": "string",
-        "is_array": false
-      },
-      "cat": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs1": {
-        "type": "string",
-        "is_array": false
-      },
-      "exceptionReason": {
-        "type": "string",
-        "is_array": false
-      },
-      "msg": {
-        "type": "string",
-        "is_array": false
-      },
-      "x_mailer": {
-        "type": "string",
-        "is_array": false
-      },
-      "externalId": {
-        "type": "string",
-        "is_array": false
-      },
-      "reason": {
-        "type": "string",
-        "is_array": false
-      },
-      "page": {
-        "type": "string",
-        "is_array": false
-      },
-      "element": {
-        "type": "string",
-        "is_array": false
-      },
-      "app": {
-        "type": "string",
-        "is_array": false
-      },
-      "deliveryCode": {
-        "type": "string",
-        "is_array": false
-      }
+  "forcepoint_email_security_raw": {
+    "dataset_description": "Forcepoint Email Security connection, message, policy, and delivery records.",
+    "trueSrc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The true source IP address of the email sender."
+    },
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source IP address of the email."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination IP address of the email."
+    },
+    "dvc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the email appliance."
+    },
+    "fnameAndfileHash": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message attachments with their file hashes and scan results."
+    },
+    "spriv": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The privileges of the source user."
+    },
+    "cefName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The human-readable name of the event type."
+    },
+    "cefDeviceEventClassId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor identifier of the event type."
+    },
+    "hybridSpamScore": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The spam score from the email hybrid service."
+    },
+    "localSpamScore": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The on-premises email spam score."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the event as rated by the product."
+    },
+    "cefDeviceVersion": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The version of the product that produced the event."
+    },
+    "dvchost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The fully qualified domain name of the email appliance."
+    },
+    "messageId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID number of the email message."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name of the envelope sender."
+    },
+    "duser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The destination user name of the recipient."
+    },
+    "from": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The address in the message From header."
+    },
+    "to": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The address in the message To header."
+    },
+    "cc": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The address in the message Cc header."
+    },
+    "in": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The size of the inbound email in bytes."
+    },
+    "act": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The policy action result or delivery status of the message."
+    },
+    "url": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL found in the message."
+    },
+    "cat": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the antispam tool."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the detected virus."
+    },
+    "exceptionReason": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The reason for the policy exception."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The subject of the email message."
+    },
+    "x_mailer": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The mail client named in the X-Mailer header."
+    },
+    "externalId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The connection ID of the email session."
+    },
+    "reason": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The reason for the connection result."
+    },
+    "page": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The page or file path referenced in the event."
+    },
+    "element": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The HTTP header element of the event."
+    },
+    "app": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The transport protocol of the connection."
+    },
+    "deliveryCode": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The delivery status code of the message."
     }
   }
+}

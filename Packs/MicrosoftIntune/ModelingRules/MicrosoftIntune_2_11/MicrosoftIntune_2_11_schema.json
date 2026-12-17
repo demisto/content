@@ -1,40 +1,50 @@
 {
     "msft_intune_raw": {
+        "dataset_description": "Audit and operational events from Microsoft Intune recording device management and admin activity.",
         "properties": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific properties of the Intune record."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Microsoft Intune record."
         },
         "tenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Intune tenant."
         },
         "callerIpAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the request to Intune came from."
         },
         "_collector_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Text data."
         },
         "operationName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operation that was performed."
         },
         "resultType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the operation."
         },
         "identity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity of the user who performed the operation."
         },
         "time": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred."
         }
     }
 }

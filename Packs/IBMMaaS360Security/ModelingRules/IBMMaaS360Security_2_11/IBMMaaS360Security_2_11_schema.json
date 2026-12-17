@@ -1,60 +1,75 @@
 {
-    "ibm_maas360_security_raw": {
-      "IP_Address": {
-        "type": "string",
-        "is_array": false
-      },
-      "source_log_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "Performed_By": {
-        "type": "string",
-        "is_array": false
-      },
-      "E_mail": {
-        "type": "string",
-        "is_array": false
-      },
-      "Operation_Type": {
-        "type": "string",
-        "is_array": false
-      },
-      "Username": {
-        "type": "string",
-        "is_array": false
-      },
-      "First_Name": {
-        "type": "string",
-        "is_array": false
-      },
-      "Middle_Name": {
-        "type": "string",
-        "is_array": false
-      },
-      "Last_Name": {
-        "type": "string",
-        "is_array": false
-      },
-      "Auth_Status": {
-        "type": "string",
-        "is_array": false
-      },
-      "Operating_System": {
-        "type": "string",
-        "is_array": false
-      },
-      "Browser_Version": {
-        "type": "string",
-        "is_array": false
-      },
-      "Roles_Added": {
-        "type": "string",
-        "is_array": false
-      },
-      "Roles_Deleted": {
-        "type": "string",
-        "is_array": false
-      }
+  "ibm_maas360_security_raw": {
+    "dataset_description": "IBM MaaS360 security and administrator audit events for managed devices.",
+    "IP_Address": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the action came from."
+    },
+    "source_log_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the IBM MaaS360 record."
+    },
+    "Performed_By": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The administrator who performed the operation."
+    },
+    "E_mail": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the affected user."
+    },
+    "Operation_Type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of administrative operation performed."
+    },
+    "Username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user tied to the event."
+    },
+    "First_Name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The first name of the affected user."
+    },
+    "Middle_Name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The middle name of the affected user."
+    },
+    "Last_Name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The last name of the affected user."
+    },
+    "Auth_Status": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The result of the authentication attempt."
+    },
+    "Operating_System": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system of the client device."
+    },
+    "Browser_Version": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The browser and version used for the session."
+    },
+    "Roles_Added": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The roles granted to the user."
+    },
+    "Roles_Deleted": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The roles removed from the user."
     }
   }
+}

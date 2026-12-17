@@ -1,124 +1,155 @@
 {
     "cloudflare_waf_raw": {
-      "EdgeResponseBytes": {
-          "type": "int",
-          "is_array": false
+        "dataset_description": "Cloudflare HTTP request and firewall event records for protected zones.",
+        "EdgeResponseBytes": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of bytes returned by the Cloudflare edge to the client."
         },
-      "EdgePathingOp": {
-          "type": "string",
-          "is_array": false
+        "EdgePathingOp": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The pathing operation the edge applied to the request."
         },
-      "EdgeServerIP": {
-          "type": "string",
-          "is_array": false
+        "EdgeServerIP": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the edge server that handled the request."
         },
-      "OriginIP": {
-          "type": "string",
-          "is_array": false
+        "OriginIP": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the origin server."
         },
-      "EdgeResponseStatus": {
-          "type": "int",
-          "is_array": false
+        "EdgeResponseStatus": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The HTTP status code returned by Cloudflare to the client."
         },
-      "OriginResponseStatus": {
-          "type": "int",
-          "is_array": false
+        "OriginResponseStatus": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The HTTP status code returned by the origin server."
         },
-      "ClientRequestMethod": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestMethod": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The HTTP method of the client request."
         },
-      "ClientASN": {
-          "type": "int",
-          "is_array": false
+        "ClientASN": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The autonomous system number of the client."
         },
-      "ClientCountry": {
-          "type": "string",
-          "is_array": false
+        "ClientCountry": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The country of the client IP address."
         },
-      "ClientDeviceType": {
-          "type": "string",
-          "is_array": false
+        "ClientDeviceType": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The type of device the client used."
         },
-      "ClientRegionCode": {
-          "type": "string",
-          "is_array": false
+        "ClientRegionCode": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The region code of the client IP address."
         },
-      "ClientRequestBytes": {
-          "type": "int",
-          "is_array": false
+        "ClientRequestBytes": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The number of bytes in the client request."
         },
-      "ClientRequestHost": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestHost": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host requested by the client."
         },
-      "ClientRequestScheme": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestScheme": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The URL scheme requested by the client."
         },
-      "ClientRequestURI": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestURI": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The URI requested by the client."
         },
-      "ClientRequestReferer": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestReferer": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The HTTP referrer of the client request."
         },
-      "ClientRequestUserAgent": {
-          "type": "string",
-          "is_array": false
+        "ClientRequestUserAgent": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The user agent string sent by the client in the HTTP request."
         },
-      "ClientSSLCipher": {
-          "type": "string",
-          "is_array": false
+        "ClientSSLCipher": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The TLS cipher used by the client connection."
         },
-      "ClientSSLProtocol": {
-          "type": "string",
-          "is_array": false
+        "ClientSSLProtocol": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The TLS protocol version used by the client connection."
         },
-      "ClientSrcPort": {
-          "type": "int",
-          "is_array": false
+        "ClientSrcPort": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The source port of the client connection."
         },
-      "RayID": {
-          "type": "string",
-          "is_array": false
+        "RayID": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique Cloudflare ID of the request."
         },
-      "RequestHeaders": {
-          "type": "string",
-          "is_array": false
+        "RequestHeaders": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The HTTP headers of the client request."
         },
-      "WAFAttackScore": {
-          "type": "int",
-          "is_array": false
+        "WAFAttackScore": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The overall WAF attack score of the request."
         },
-      "ZoneName": {
-          "type": "string",
-          "is_array": false
+        "ZoneName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the Cloudflare zone the request was sent to."
         },
-      "securityaction": {
-          "type": "string",
-          "is_array": false
+        "securityaction": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the security rule took on the request."
         },
-      "clientip": {
-        "type": "string",
-        "is_array": false
-      },
-      "securityruledescription": {
-        "type": "string",
-        "is_array": false
-      },
-      "securityruleid": {
-        "type": "string",
-        "is_array": false
-      },
-      "edgeendtimestamp": {
-        "type": "datetime",
-        "is_array": false
-      },
-      "Datetime": {
-        "type": "string",
-        "is_array": false
-      }
+        "clientip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the client."
+        },
+        "securityruledescription": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The description of the security rule that matched."
+        },
+        "securityruleid": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the security rule that matched."
+        },
+        "edgeendtimestamp": {
+            "type": "datetime",
+            "is_array": false,
+            "field_description": "The time the edge finished processing the request."
+        },
+        "Datetime": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The time the firewall event occurred."
+        }
     }
 }

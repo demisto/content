@@ -1,148 +1,185 @@
 {
     "cybelangel_platform_raw": {
+        "dataset_description": "CybelAngel external attack surface reports on exposed assets, data leaks, and threats.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the report."
         },
         "report_content": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Markdown body of the report."
         },
         "abstract": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The short summary of the report."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the report."
         },
         "incident_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the incident the report belongs to."
         },
         "ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the exposed asset."
         },
         "liveness": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reachability state of the exposed asset."
         },
         "machine_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the infected machine."
         },
         "malware_location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file path of the malware on the infected machine."
         },
         "malware_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the detected malware family."
         },
         "port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The port of the exposed service."
         },
         "report_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the CybelAngel report."
         },
         "risks": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of risks identified in the report."
         },
         "severity": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the report."
         },
         "threat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain or asset flagged as the threat."
         },
-        "title":{
+        "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the report."
         },
         "city": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The city of the exposed asset."
         },
         "location": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic location of the exposed asset."
         },
         "hostnames": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host names tied to the exposed asset."
         },
         "tags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tags attached to the report."
         },
         "asset_urls": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URLs of the affected assets."
         },
         "report_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the CybelAngel report."
         },
         "domain": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain of the affected asset."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current state of the report."
         },
         "registrant_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the domain registrant."
         },
         "registrant_organisation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The organization of the domain registrant."
         },
         "mx": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The mail exchanger records of the domain."
         },
         "ns": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name server records of the domain."
         },
         "abuse_email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The abuse contact email of the domain registrar."
         },
         "country": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The country of the exposed asset."
         },
         "ip_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the domain or asset."
         },
         "alert_ids": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the alerts tied to the report."
         },
         "email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address found in the report."
         },
         "user_machine_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The machine name of the affected user."
         },
         "user_session": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The session details of the affected user."
         },
         "SOURCE_LOG_TYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the CybelAngel record."
         }
     }
 }

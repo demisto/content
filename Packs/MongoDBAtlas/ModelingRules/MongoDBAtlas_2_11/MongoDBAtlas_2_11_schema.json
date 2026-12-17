@@ -1,136 +1,170 @@
 {
-    "mongodb_atlas_raw": {
-      "source_log_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "acknowledgementComment": {
-        "type": "string",  
-        "is_array": false
-      },
-      "acknowledgingUsername": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertConfigId": {
-        "type": "string",
-        "is_array": false
-      },
-      "eventTypeName": {
-        "type": "string",
-        "is_array": false
-      },
-      "groupId": {
-        "type": "string",
-        "is_array": false
-      },
-      "id": {
-        "type": "string",
-        "is_array": false
-      },
-      "links": {
-        "type": "string",
-        "is_array": false
-      },
-      "status": {
-        "type": "string",
-        "is_array": false
-      },
-      "_ENTRY_STATUS": {
-        "type": "string",
-        "is_array": false
-      },
-      "apiKeyId": {
-        "type": "string",
-        "is_array": false
-      },
-      "isGlobalAdmin": {
-        "type": "string",
-        "is_array": false
-      },
-      "publicKey": {
-        "type": "string",
-        "is_array": false
-      },
-      "remoteAddress": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetPublicKey": {
-        "type": "string",
-        "is_array": false
-      },
-      "userId": {
-        "type": "string",
-        "is_array": false
-      },
-      "username": {
-        "type": "string",
-        "is_array": false
-      },
-      "targetUsername": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertId": {
-        "type": "string",
-        "is_array": false
-      },
-      "collection": {
-        "type": "string",
-        "is_array": false
-      },
-      "database": {
-        "type": "string",
-        "is_array": false
-      },
-      "opType": {
-        "type": "string",
-        "is_array": false
-      },
-      "hostname": {
-        "type": "string",
-        "is_array": false
-      },
-      "port": {
-        "type": "string",
-        "is_array": false
-      },
-      "replicaSetName": {
-        "type": "string",
-        "is_array": false
-      },
-      "userAlias": {
-        "type": "string",
-        "is_array": false
-      },
-      "clusterName": {
-        "type": "string",
-        "is_array": false
-      },
-      "whitelistEntry": {
-        "type": "string",
-        "is_array": false
-      },
-      "applicationId": {
-        "type": "string",
-        "is_array": false
-      },
-      "applicationName": {
-        "type": "string",
-        "is_array": false
-      },
-      "linkToDetails": {
-        "type": "string",
-        "is_array": false
-      },
-      "diffs": {
-        "type": "string",
-        "is_array": false
-      },
-      "dbUserUsername": {
-        "type": "string",
-        "is_array": false
-      }                            
+  "mongodb_atlas_raw": {
+    "dataset_description": "Alerts and audit events from MongoDB Atlas recording cluster, database user, and project activity.",
+    "source_log_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event type of the MongoDB Atlas record."
+    },
+    "acknowledgementComment": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The comment left when the alert was acknowledged."
+    },
+    "acknowledgingUsername": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user who acknowledged the alert."
+    },
+    "alertConfigId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the alert configuration that raised the alert."
+    },
+    "eventTypeName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Atlas event type."
+    },
+    "groupId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the Atlas project the event belongs to."
+    },
+    "id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the alert or event."
+    },
+    "links": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The list of API links related to the record."
+    },
+    "status": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The current status of the alert."
+    },
+    "_ENTRY_STATUS": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The internal state flag of the stored record."
+    },
+    "apiKeyId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the API key that performed the action."
+    },
+    "isGlobalAdmin": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the acting user is a global Atlas administrator."
+    },
+    "publicKey": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The public part of the API key that performed the action."
+    },
+    "remoteAddress": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the action came from."
+    },
+    "targetPublicKey": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The public part of the API key the action affected."
+    },
+    "userId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the user who performed the action."
+    },
+    "username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the person who performed the action."
+    },
+    "targetUsername": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the account the action affected."
+    },
+    "alertId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the alert tied to the event."
+    },
+    "collection": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The database collection involved in the event."
+    },
+    "database": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The database involved in the event."
+    },
+    "opType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The database operation type that was performed."
+    },
+    "hostname": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the cluster node involved."
+    },
+    "port": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The port of the cluster node involved."
+    },
+    "replicaSetName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the replica set involved."
+    },
+    "userAlias": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display alias of the user involved."
+    },
+    "clusterName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Atlas cluster involved."
+    },
+    "whitelistEntry": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP access list entry that was changed."
+    },
+    "applicationId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the Atlas application involved."
+    },
+    "applicationName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Atlas application involved."
+    },
+    "linkToDetails": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The web link to the event details in Atlas."
+    },
+    "diffs": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The list of changes made by the action."
+    },
+    "dbUserUsername": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the database user involved."
     }
+  }
 }

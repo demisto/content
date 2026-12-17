@@ -1,28 +1,35 @@
 {
     "google_apigee_raw": {
+        "dataset_description": "Google Apigee audit records of API proxy and organization management activity.",
         "operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The management operation performed."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the management request."
         },
         "requestUri": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URI of the management request."
         },
         "responseCode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP response code of the request."
         },
         "SOURCE_LOG_TYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Google Apigee record."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who made the request."
         }
     }
 }

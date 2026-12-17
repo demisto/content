@@ -1,8 +1,10 @@
 {
-    "dell_emc_unity_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "dell_emc_unity_raw": {
+    "dataset_description": "Dell EMC Unity storage array system, alert, and audit records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

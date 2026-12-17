@@ -1,164 +1,205 @@
 {
   "mcafee_epo_raw": {
+    "dataset_description": "McAfee ePolicy Orchestrator threat events reported by managed endpoint security products.",
     "AnalyzerContentVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The content version of the analyzer that detected the threat."
     },
     "AgentGUID": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The GUID of the McAfee agent."
     },
     "AnalyzerHostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the analyzer that detected the threat."
     },
     "AnalyzerMAC": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the analyzer host."
     },
     "AnalyzerName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the product that detected the threat."
     },
     "AnalyzerRuleName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the rule that detected the threat."
     },
     "AnalyzerVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the product that detected the threat."
     },
     "AutoID": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the threat event in ePO."
     },
     "FileMD5Hash": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MD5 hash of the detected file."
     },
     "IPAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the managed system."
     },
     "IPHostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the managed system."
     },
     "NodeName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the managed system node."
     },
     "OSPlatform": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The platform of the managed system operating system."
     },
     "OSType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The operating system of the managed system."
     },
     "SourceFilePath": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The file path of the threat source."
     },
     "SourceHostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the threat source."
     },
     "SourceMAC": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the threat source."
     },
     "SourceParentProcessName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The parent process of the threat source."
     },
     "SourcePort": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The port of the threat source."
     },
     "SourceProcessHash": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hash of the threat source process."
     },
     "SourceProcessName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The process name of the threat source."
     },
     "SourceUserName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the threat source."
     },
     "TargetFileName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The file name of the threat target."
     },
     "TargetHash": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The hash of the threat target file."
     },
     "TargetHostName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the threat target."
     },
     "TargetMAC": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MAC address of the threat target."
     },
     "TargetName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the threat target object."
     },
     "TargetPath": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The path of the threat target object."
     },
     "TargetPort": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The port of the threat target."
     },
     "TargetProcessName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The process name of the threat target."
     },
     "TargetSigned": {
       "type": "boolean",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the threat target executable is signed."
     },
     "TargetSigner": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The signer of the threat target executable."
     },
     "TargetURL": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URL of the threat target."
     },
     "TargetUserName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the threat target."
     },
     "ThreatActionTaken": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action taken on the threat."
     },
     "ThreatCategory": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The classification of the detected malware or attack."
     },
     "ThreatEventID": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ePO event ID of the threat."
     },
     "ThreatHandled": {
       "type": "boolean",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the threat was handled."
     },
     "ThreatName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the detected threat."
     },
     "ThreatSeverity": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The severity level assigned to the detection."
     }
   }
 }

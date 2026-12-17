@@ -1,100 +1,125 @@
 {
     "nvidia_openshell_raw": {
+        "dataset_description": "Security events in OCSF format from NVIDIA OpenShell recording sandbox network, process, and policy activity.",
         "class_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF class name of the event."
         },
         "activity_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF activity name of the event."
         },
         "type_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF type name of the event."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the event."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the activity."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable message of the event."
         },
         "metadata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The OCSF metadata of the event."
         },
         "device": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device details of the sandbox host."
         },
         "container": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the sandbox container."
         },
         "dst_endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination endpoint of the connection."
         },
         "proxy_endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The proxy endpoint that handled the connection."
         },
         "unmapped": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra event fields not mapped to OCSF."
         },
         "state": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The state of the sandbox or connection."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action taken on the activity."
         },
         "disposition": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The final disposition of the activity."
         },
         "status_detail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the activity status."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The process or user that performed the activity."
         },
         "src_endpoint": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source endpoint of the connection."
         },
         "firewall_rule": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The firewall rule that matched the activity."
         },
         "http_request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the HTTP request."
         },
         "api": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the API call."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user tied to the activity."
         },
         "resources": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resources affected by the activity."
         },
         "auth_protocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication protocol used."
         }
     }
 }

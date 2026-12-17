@@ -1,84 +1,105 @@
 {
     "proofpoint_tap_raw": {
+        "dataset_description": "Message and click events from Proofpoint Targeted Attack Protection recording email threats blocked or delivered.",
         "ccAddresses": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email addresses in the CC header, without friendly names."
         },
         "fromAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address in the From header, without a friendly name."
         },
         "GUID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the message within PPS."
         },
         "messageID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Message-ID header value of the email."
         },
         "messageParts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of each body and attachment part of the email."
         },
         "messageTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the email was delivered or quarantined."
         },
         "recipient": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email addresses of the recipients."
         },
         "sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SMTP envelope sender address with a hashed user part."
         },
         "senderIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the sending server."
         },
         "subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email, if available."
         },
         "threatsInfoMap": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of each threat detected in the email."
         },
         "clickIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The external IP address of the user who clicked the link."
         },
         "clickTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the user clicked the URL."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The malicious URL that was clicked."
         },
         "userAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The User-Agent header of the clicker's HTTP request."
         },
         "threatURL": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A link to the TAP Dashboard entry for the threat."
         },
         "threatID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the detected threat."
         },
         "classification": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category of the malicious URL."
         },
         "_vendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the observing device/agent. May be defined only in Parsing Rules."
         },
         "_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Text data."
         }
     }
 }

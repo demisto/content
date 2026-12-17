@@ -1,48 +1,60 @@
 {
   "exabeam_threat_center_raw": {
+    "dataset_description": "Exabeam Threat Center alerts from behavioral analytics and threat detection.",
     "alertId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the alert."
     },
     "name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the alert."
     },
     "priority": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The priority of the alert."
     },
     "useCases": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The use cases the alert belongs to."
     },
     "rules": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The detection rules that triggered the alert."
     },
     "mitres": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The MITRE ATT&CK tactics and techniques of the alert."
     },
     "srcIp": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the source host."
     },
     "srcHost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the source host."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user tied to the alert."
     },
     "destIp": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the destination host."
     },
     "destHost": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The host name of the destination host."
     }
   }
 }

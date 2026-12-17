@@ -1,60 +1,75 @@
 {
-    "microsoft_ata_raw": {
-      "app": {
-          "type": "string",
-          "is_array": false
-      },
-      "msg": {
-          "type": "string",
-          "is_array": false
-      },
-      "shost": {
-          "type": "string",
-          "is_array": false
-      },
-      "suser": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefName": {
-          "type": "string",
-          "is_array": false
-      },
-      "externalId": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefSeverity": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefDeviceVendor": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceProduct": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceVersion": {
-        "type": "string",
-        "is_array": false
-      },
-      "cefDeviceEventClassId": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs1": {
-        "type": "string",
-        "is_array": false
-      },
-      "cs1Label": {
-        "type": "string",
-        "is_array": false
-      },
-      "request": {
-        "type": "string",
-        "is_array": false
-      }
+  "microsoft_ata_raw": {
+    "dataset_description": "Suspicious activity and health alerts from Microsoft Advanced Threat Analytics.",
+    "app": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The application-level protocol of the traffic."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The free-text message with details of the event."
+    },
+    "shost": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source host name involved in the activity."
+    },
+    "suser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The source user name involved in the activity."
+    },
+    "cefName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The human-readable name of the event type."
+    },
+    "externalId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the event in Microsoft ATA."
+    },
+    "cefSeverity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The importance of the event as rated by the product."
+    },
+    "cefDeviceVendor": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor of the product that produced the event."
+    },
+    "cefDeviceProduct": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the product that produced the event."
+    },
+    "cefDeviceVersion": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The version of the product that produced the event."
+    },
+    "cefDeviceEventClassId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The vendor identifier of the event type."
+    },
+    "cs1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "A vendor-defined value whose meaning is named by cs1Label."
+    },
+    "cs1Label": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The key name for the value held in cs1."
+    },
+    "request": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URL the request was made to."
     }
   }
+}

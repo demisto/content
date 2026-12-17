@@ -1,8 +1,10 @@
 {
     "cisco_nexus_raw": {
+        "dataset_description": "Cisco Nexus switch system and interface event records.",
         "_raw_log": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
-  }
+}

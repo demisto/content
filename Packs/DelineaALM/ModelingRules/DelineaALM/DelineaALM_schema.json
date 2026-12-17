@@ -1,8 +1,10 @@
 {
     "thycotic_alm_raw": {
-          "cefName": {
+        "dataset_description": "Delinea Account Lifecycle Manager events of service account governance activity.",
+        "cefName": {
             "type": "string",
-            "is_array": false
-          }
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
+        }
     }
 }

@@ -1,325 +1,405 @@
 {
-
     "salesforce_realtime_raw": {
+        "dataset_description": "Real-time event monitoring records from Salesforce recording logins, API calls, data access, and security events.",
         "api_object_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Salesforce event object the record came from."
         },
         "salesforce_domain": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Salesforce org domain."
         },
         "UserId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the user who performed the action."
         },
         "Username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The login name of the user who performed the action."
         },
         "EventIdentifier": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "LoginKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The string that ties events to one login session."
         },
         "ConnectedAppId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the connected app used."
         },
         "Application": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application used to access the org."
         },
         "Query": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The query that was run."
         },
         "UserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent string of the client."
         },
         "SourceIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the request came from."
         },
         "Client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client service that made the request."
         },
         "Platform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system platform of the client."
         },
         "PolicyId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the transaction security policy evaluated."
         },
         "PolicyOutcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the transaction security policy."
         },
         "SessionKey": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user session ID."
         },
         "EventUuid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The universally unique ID of the event."
         },
         "UserType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of user license."
         },
         "DelegatedUsername": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who logged in as another user."
         },
         "Browser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The browser used for the activity."
         },
         "TargetUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address of the accessed resource."
         },
         "FileAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action performed on the file."
         },
         "FileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file involved."
         },
         "ContentSize": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the file content in bytes."
         },
         "FileType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The format of the file involved."
         },
         "PageUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address of the page involved."
         },
         "Operation": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operation that was performed."
         },
         "AppName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the app involved."
         },
         "DeviceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the device used."
         },
         "DeviceModel": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The model of the device used."
         },
         "DeviceSessionId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID that links activity from one mobile app login."
         },
         "Duration": {
             "type": "float",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The duration of the action."
         },
         "EffectivePageTimeDeviationReason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason the measured page load time deviates."
         },
         "OsName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system of the device used."
         },
         "ReportId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the report involved."
         },
         "Name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The display name of the accessed report or record."
         },
         "ExportFileFormat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The format of the exported file."
         },
         "Status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result status of the event."
         },
         "ListViewId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the list view involved."
         },
         "OperationStatus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the operation."
         },
         "Message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message text of the event."
         },
         "RecordId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the record involved."
         },
         "QueriedEntities": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The entities read by the query."
         },
         "PermissionList": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The permissions involved in the event."
         },
         "ParentIdList": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IDs of the parent records involved."
         },
         "Activity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The activity that was performed."
         },
         "City": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The city the request came from."
         },
         "Country": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The country the request came from."
         },
         "Latitude": {
             "type": "float",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The latitude of the request location."
         },
         "Longitude": {
             "type": "float",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The longitude of the request location."
         },
         "IdentityUsed": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity used to authenticate."
         },
         "AuthSessionId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the authenticated session."
         },
         "ErrorCode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error returned by the action."
         },
         "InitiatedBy": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or process that started the action."
         },
         "AppId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The bundle ID of the app involved."
         },
         "SamlEntityUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SAML entity web address used for sign-in."
         },
         "LoginUrl": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address used to sign in."
         },
         "Summary": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A short summary of the event."
         },
         "Uri": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The web address of the request."
         },
         "Report": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The report involved in the event."
         },
         "EmailAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address involved in the event."
         },
         "AppPackageIdentifier": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The bundle ID of the mobile app used."
         },
         "AppVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the app used."
         },
         "DeviceIdentifier": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the device used."
         },
         "EventDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text explaining the event."
         },
         "EnforcedAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action enforced by the security policy."
         },
         "ScreenDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text describing the screen the user viewed."
         },
         "SoqlCommands": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SOQL commands that were run."
         },
         "ForwardedForIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address from the X-Forwarded-For header."
         },
         "LoginLatitude": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The latitude of the sign-in location."
         },
         "LoginLongitude": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The longitude of the sign-in location."
         },
         "EventDate": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred."
         },
-        "PreviousPlatform":{
+        "PreviousPlatform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The platform used in the prior session."
         },
-        "CurrentPlatform":{
+        "CurrentPlatform": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The platform used in the active session."
         },
-        "PreviousUserAgent":{
+        "PreviousUserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent used in the prior session."
         },
-        "CurrentUserAgent":{
+        "CurrentUserAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent used in the active session."
         },
-        "CurrentIp":{
+        "CurrentIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address used in the active session."
         },
-        "Subdivision":{
+        "Subdivision": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The state or region the request came from."
         },
-        "LoginType":{
+        "LoginType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of sign-in performed."
         },
         "LoginSubtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The detailed kind of sign-in performed."
         }
     }
 }

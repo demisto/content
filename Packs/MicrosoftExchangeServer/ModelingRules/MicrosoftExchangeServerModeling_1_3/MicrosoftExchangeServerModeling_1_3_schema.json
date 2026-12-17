@@ -1,68 +1,85 @@
 {
     "msft_exchange_raw": {
+        "dataset_description": "Message tracking records from Microsoft Exchange Server recording email delivery and routing events.",
         "date_time": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the message tracking event occurred."
         },
         "client_ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that sent the message."
         },
         "client_hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the client that sent the message."
         },
         "server_ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the server that handled the message."
         },
         "server_hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the server that handled the message."
         },
         "event_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Microsoft Exchange Server record."
         },
         "internal_message_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The internal ID Exchange assigned to the message."
         },
         "message_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message ID from the email header."
         },
         "network_message_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network-wide ID of the message across servers."
         },
         "recipient_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email addresses of the recipients."
         },
         "message_subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email."
         },
         "sender_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the sender."
         },
         "return_path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The return path address of the email."
         },
         "message_info": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra details about the message event."
         },
         "tenant_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Exchange tenant."
         },
         "schema_version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the log record format."
         }
     }
 }
