@@ -267,8 +267,7 @@ class GitHubIntegrationClient(GitHubClient):
 
     No `X-GitHub-Api-Version` header is sent, so GitHub serves its default API version, which the integration's
     commands and outputs are built on (older GitHub Enterprise Server versions also reject versions they do not know).
-    Under the Unified Connector Platform BaseClient injects the brokered token on every request, so a GitHub App
-    installation token is refreshed as it expires.
+    Under the Unified Connector Platform BaseClient injects the brokered token on every request.
     """
 
     def __init__(self, base_url: str, token: str | None, verify: bool, proxy: bool, user: str | None, repository: str | None):
@@ -2578,8 +2577,8 @@ def run_github():
         verify = not params.get("insecure", False)
         token = (params.get("api_token") or {}).get("password", "") or params.get("token") or ""
         if not token and not should_use_ucp_auth():
-            # Under the Unified Connector Platform the connector brokers the token (a personal access token or a
-            # GitHub App installation token) and BaseClient injects it on every request.
+            # Under the Unified Connector Platform the connector brokers the personal access token and BaseClient
+            # injects it on every request.
             token = get_github_app_token(params, base_url, verify)
 
         client = GitHubIntegrationClient(
