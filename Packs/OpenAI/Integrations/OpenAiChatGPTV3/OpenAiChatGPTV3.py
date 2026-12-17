@@ -1653,12 +1653,28 @@ def parse_event_types_to_fetch(raw_event_types: Any) -> list[str]:
     return event_types_to_fetch
 
 
-def parse_integration_params(params: dict[str, Any]) -> dict[str, Any]:
+COLLECTOR_COMMANDS = ("fetch-events", "openai-get-events")
+
+
+def should_validate_collector_config(command: str, params: dict[str, Any]) -> bool:
+    """Return True when the event-collector settings are relevant for this execution.
+
+    The event-types/credentials cross-check only matters when events are collected: the collector
+    commands, or `test-module` on an instance with "Fetch events" enabled. Chat/GPT commands must
+    not be blocked by collector settings (e.g. the default event types selection, which is hidden
+    in XSOAR) that the instance does not use.
+    """
+    if command in COLLECTOR_COMMANDS:
+        return True
+    return command == "test-module" and argToBoolean(params.get("isFetchEvents") or False)
+
+
+def parse_integration_params(params: dict[str, Any], validate_collector: bool = True) -> dict[str, Any]:
     """Parse the connection/credential settings into a config dict for the `OpenAiClient`.
 
     Collector run-time params (event types, max-fetch, first-fetch) are parsed by
-    `parse_collector_params`. The cred-vs-events correlation check runs here so
-    misconfigured instances fail at save-time.
+    `parse_collector_params`. When `validate_collector` is True, the cred-vs-events correlation
+    check runs here so misconfigured collector instances fail early.
     """
     base_url = (params.get("url") or "https://api.openai.com/").rstrip("/") + "/"
     api_key = _extract_credential(params.get("apikey"))
@@ -1671,11 +1687,14 @@ def parse_integration_params(params: dict[str, Any]) -> dict[str, Any]:
     proxy = argToBoolean(params.get("proxy", False))
 
     event_types_to_fetch = parse_event_types_to_fetch(params.get("event_types_to_fetch"))
-    validate_event_types_credentials_correlation(
-        event_types_to_fetch=event_types_to_fetch,
-        admin_api_key=admin_api_key,
-        compliance_api_key=compliance_api_key,
-    )
+    if validate_collector:
+        validate_event_types_credentials_correlation(
+            event_types_to_fetch=event_types_to_fetch,
+            admin_api_key=admin_api_key,
+            compliance_api_key=compliance_api_key,
+        )
+    else:
+        demisto.debug("[Validation] Skipping event collector credentials check (not a collector execution).")
 
     demisto.debug(f"[Config] URL: {base_url} | ChatGPT URL: {chatgpt_base_url}")
     demisto.debug(f"[Config] Model: {model or '<none>'} | verify={verify} | proxy={proxy}")
@@ -2602,7 +2621,7 @@ def main() -> None:  # pragma: no cover
         # Backfill GPT chat args from instance params when missing.
         setup_args(args, params)
 
-        config = parse_integration_params(params)
+        config = parse_integration_params(params, validate_collector=should_validate_collector_config(command, params))
 
         client = OpenAiClient(
             url=config["base_url"],

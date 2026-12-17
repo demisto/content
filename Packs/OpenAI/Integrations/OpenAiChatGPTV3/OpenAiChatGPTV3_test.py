@@ -42,6 +42,7 @@ from OpenAiChatGPTV3 import (
     parse_event_types_to_fetch,
     parse_first_fetch_to_datetime,
     parse_integration_params,
+    should_validate_collector_config,
     selected_audit_enabled,
     selected_compliance_event_types,
     send_message_command,
@@ -3028,3 +3029,34 @@ def test_get_compliance_log_content_handles_empty_body(mocker, body):
 
 
 # endregion
+
+
+def test_parse_integration_params_skips_collector_validation_when_disabled():
+    """Chat-only instance with default (all) event types and no collector keys must not raise (XSUP-83720)."""
+    params = {
+        "apikey": {"password": "chat-key"},
+        "event_types_to_fetch": ["OpenAI Audit logs", "Compliance Audit"],
+    }
+
+    config = parse_integration_params(params, validate_collector=False)
+
+    assert config["api_key"] == "chat-key"
+    with pytest.raises(DemistoException, match="Admin API Key"):
+        parse_integration_params(params)
+
+
+@pytest.mark.parametrize(
+    "command, params, expected",
+    [
+        pytest.param("gpt-send-message", {"isFetchEvents": True}, False, id="chat-command"),
+        pytest.param("gpt-list-models", {}, False, id="chat-command-no-params"),
+        pytest.param("test-module", {}, False, id="test-module-fetch-disabled"),
+        pytest.param("test-module", {"isFetchEvents": False}, False, id="test-module-fetch-false"),
+        pytest.param("test-module", {"isFetchEvents": True}, True, id="test-module-fetch-enabled"),
+        pytest.param("fetch-events", {}, True, id="fetch-events"),
+        pytest.param("openai-get-events", {}, True, id="get-events"),
+    ],
+)
+def test_should_validate_collector_config(command, params, expected):
+    """The collector credentials check runs only for collector executions."""
+    assert should_validate_collector_config(command, params) is expected
