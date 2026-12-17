@@ -1,0 +1,82 @@
+{
+    "rootIndicators": [
+        "example.org"
+    ],
+    "scanDate": "2025-04-16 04:13:28",
+    "score": 8.9,
+    "detailedList": [
+        {
+            "actual_score": 8.6,
+            "passed": 45,
+            "type": "DNS & Domains",
+            "critical": 1,
+            "high": 0,
+            "medium": 6,
+            "low": 6
+        }
+    ],
+    "graphIndicators": [
+        "smtp.example.org",
+        "sub1.example.org",
+        "[hash_1]",
+        "[hash_2]",
+        "[hash_3]",
+        "198.51.100.23",
+        "translated-domain1.example",
+        "www.example.org",
+        "example.org",
+        "[hash_4]",
+        "app.example.org",
+        "[hash_5]",
+        "2001:db8::19d",
+        "2001:db8::212",
+        "pop.example.org",
+        "203.0.113.42",
+        "cloud.example.org",
+        "translated-domain2.example",
+        "mail.example.org",
+        "dev.example.org"
+    ],
+    "additionalIndicators": [],
+    "newGraph": [],
+    "newAdditional": [],
+    "errors": [
+        {
+            "category": "Vulnerabilities",
+            "type": "Vulners Git Config",
+            "status": "Critical severity",
+            "reason": "Open .git configuration discovered on dev.example.org (dev.example.org/.git/config)",
+            "asset": "dev.example.org",
+            "path": [
+                {
+                    "name": "example.org",
+                    "type": "Domain",
+                    "degree": "90"
+                },
+                {
+                    "name": "dev.example.org",
+                    "type": "Domain",
+                    "degree": "8",
+                    "edge": "HAS_PARENT"
+                }
+            ],
+            "value": "dev.example.org",
+            "last_seen": "09 Apr 2025",
+            "first_seen": "31 May 2024"
+        }
+    ],
+    "companyId": "company-id-placeholder",
+    "footprint": {
+        "ssl_count": 5,
+        "dom_count": 12,
+        "ip_count": 6
+    },
+    "totalChecks": {
+        "passed": 253,
+        "critical": 3,
+        "high": 6,
+        "medium": 7,
+        "low": 6
+    },
+    "id": "scan-id-placeholder"
+}

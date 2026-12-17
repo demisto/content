@@ -1,0 +1,29 @@
+{
+    "id": "gib-asm-issues-by-category",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Issues by Category",
+    "dataType": "incidents",
+    "widgetType": "bar",
+    "query": "type:\"GIB ASM Issue\" and -status:closed",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "byFrom": "days",
+            "fromValue": 30
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "type:\"GIB ASM Issue\" and -status:closed",
+        "groupBy": [
+            "gibasmcategory"
+        ],
+        "timeFrame": "days"
+    },
+    "size": 8,
+    "description": "Open Group-IB ASM issue incidents created in the dashboard date range, by ASM category."
+}
