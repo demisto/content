@@ -3254,8 +3254,32 @@ def panorama_get_url_category(url_cmd: str, url: str, target: Optional[str] = No
     return [url_category for url_category in PAN_DB_URL_FILTERING_CATEGORIES if url_category in result]
 
 
+def _get_context_entries_by_value(context_path: str, key: str, value: Any, field: str | None = None) -> Any:
+    """
+    Returns the context entries under context_path whose key equals value, keeping the result shapes of demisto.dt:
+    None when nothing matches, a single item when one entry matches, and a list when several entries match.
+    If field is given, the field value of each matching entry is returned instead of the entry itself.
+    """
+    context_entries = argToList(demisto.get(demisto.context() or {}, context_path))
+    matches: list = [entry for entry in context_entries if isinstance(entry, dict) and entry.get(key) == str(value)]
+    if field is not None:
+        field_values: list = []
+        for match in matches:
+            if match.get(field) is None:
+                continue
+            match_value = match[field]
+            if isinstance(match_value, list) and len(matches) > 1:
+                field_values.extend(match_value)
+            else:
+                field_values.append(match_value)
+        matches = field_values
+    if not matches:
+        return None
+    return matches[0] if len(matches) == 1 else matches
+
+
 def populate_url_filter_category_from_context(category: str):
-    url_filter_category = demisto.dt(demisto.context(), f'Panorama.URLFilter(val.Category === "{category}")')
+    url_filter_category = _get_context_entries_by_value("Panorama.URLFilter", "Category", category)
     if not url_filter_category:
         return []
 
@@ -5042,7 +5066,7 @@ def panorama_register_ip_tag_command(args: dict):
     # update context only if IPs are persistent
     if persistent == "1":
         # get existing IPs for this tag
-        context_ips = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").IPs')
+        context_ips = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "IPs")
 
         if context_ips:
             all_ips = ips + context_ips
@@ -5153,7 +5177,7 @@ def panorama_register_user_tag_command(args: dict):
     result = panorama_register_user_tag(tag, users, timeout)
 
     # get existing Users for this tag
-    context_users = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").Users')
+    context_users = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "Users")
 
     if context_users:
         all_users = users + context_users
@@ -5945,7 +5969,7 @@ def panorama_get_logs_command(args: dict):
     job_ids = argToList(args.get("job_id"))
     for job_id in job_ids:
         result = panorama_get_traffic_logs(job_id)
-        log_type_dt = demisto.dt(demisto.context(), f'Panorama.Monitor(val.JobID === "{job_id}").LogType')
+        log_type_dt = _get_context_entries_by_value("Panorama.Monitor", "JobID", job_id, "LogType")
         if isinstance(log_type_dt, list):
             log_type = log_type_dt[0]
         else:
