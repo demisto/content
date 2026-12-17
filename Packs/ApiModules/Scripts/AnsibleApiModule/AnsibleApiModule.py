@@ -250,6 +250,27 @@ def clean_ansi_codes(input_str: str) -> str:
     return re.sub(r"\x1b\[.*?m", "", input_str)
 
 
+# Matches the "<host> | <STATUS> => {" line that starts the JSON result of an ad-hoc module run.
+ANSIBLE_RESULT_LINE_REGEX = re.compile(r"^[^\n|]+\| [A-Z]+!? => \{", re.MULTILINE)
+
+
+def extract_ansible_result_section(stdout: str) -> str:
+    """
+    Return the part of an ansible-runner event stdout that starts at the "<host> | <STATUS> => {" result line.
+
+    Since ansible-core 2.19, a failed task prints an "[ERROR]: Task failed: ..." block before the result line.
+    That block includes a Python repr of the task (single-quoted dict), so it must be skipped before parsing.
+
+    Parameters:
+    - stdout (str): The stdout of a runner_on_ok / runner_on_failed / runner_on_unreachable event.
+
+    Returns:
+    - str: The stdout starting at the result line, or the original stdout if no result line is found.
+    """
+    match = ANSIBLE_RESULT_LINE_REGEX.search(stdout)
+    return stdout[match.start() :] if match else stdout
+
+
 def generic_ansible(
     integration_name: str,
     command: str,
@@ -334,18 +355,19 @@ def generic_ansible(
         # demisto.log("%s: %s\n" % (each_host_event['event'], each_host_event))
         if each_host_event["event"] in ["runner_on_ok", "runner_on_unreachable", "runner_on_failed"]:
             # parse results
-            raw_str_to_parse = "{" + each_host_event["stdout"].split("{", 1)[1]
+            result_stdout = extract_ansible_result_section(each_host_event["stdout"])
+            raw_str_to_parse = "{" + result_stdout.split("{", 1)[1]
             str_to_parse = clean_ansi_codes(input_str=raw_str_to_parse)
             try:
                 result = json.loads(str_to_parse)
             except JSONDecodeError as e:  # pragma: no cover
-                demisto.debug(e)
+                demisto.debug(f"Failed to parse the response as JSON: {e}. Response: {str_to_parse}")
                 demisto.debug("failed to parse response as JSON, will try to clean it from special characters and parse again")
                 ansi_escape = re.compile(r"(?:\x1B[@-_]|[\x80-\x9F])[0-?]*[ -/]*[@-~]")
                 str_to_parse = ansi_escape.sub("", str_to_parse)
                 result = json.loads(str_to_parse)
-            host = each_host_event["stdout"].split("|", 1)[0].strip()
-            status = each_host_event["stdout"].replace("=>", "|").split("|", 3)[1]
+            host = result_stdout.split("|", 1)[0].strip()
+            status = result_stdout.replace("=>", "|").split("|", 3)[1]
 
             # if successful build outputs
             if each_host_event["event"] == "runner_on_ok":

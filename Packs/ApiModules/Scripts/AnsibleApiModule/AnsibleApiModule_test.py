@@ -2,7 +2,14 @@ import os
 import unittest
 from unittest.mock import patch
 
-from AnsibleApiModule import clean_ansi_codes, dict2md, generate_ansible_inventory, generic_ansible, rec_ansible_key_strip
+from AnsibleApiModule import (
+    clean_ansi_codes,
+    dict2md,
+    extract_ansible_result_section,
+    generate_ansible_inventory,
+    generic_ansible,
+    rec_ansible_key_strip,
+)
 from test_data.ansible_inventory import (
     ANSIBLE_INVENTORY_HOSTS_CSV_LIST,
     ANSIBLE_INVENTORY_HOSTS_LIST,
@@ -342,6 +349,81 @@ def test_generic_ansible_with_problematic_stdout():
 
         assert CommandResults.readable_output == expected_readable
         assert CommandResults.outputs == expected_outputs
+
+
+# Output format of ansible-core >= 2.19: a "[ERROR]: Task failed" block, including a Python repr
+# of the task, is printed before the "host | STATUS => {json}" result line.
+ANSIBLE_2_19_FAILED_STDOUT = (
+    "[ERROR]: Task failed: Module failed: Resource group myResourceGroup not found\n"
+    "Origin: <adhoc 'azure_rm_resourcegroup_info' task>\n"
+    "\n"
+    "{'action': 'azure_rm_resourcegroup_info', 'args': {'name': 'myResourceGroup'}, 'timeout': 0, 'async_val': 0, [...]\n"
+    "\n"
+    "localhost | FAILED! => {\n"
+    '    "changed": false,\n'
+    '    "msg": "Resource group myResourceGroup not found"\n'
+    "}"
+)
+
+
+def test_generic_ansible_failed_event_with_error_preamble(mocker):
+    """
+    Given:
+    - ansible-core >= 2.19 output for a failed local (cloud) module, where an "[ERROR]: Task failed" block
+      containing a single-quoted Python dict is printed before the JSON result.
+    When:
+    - generic_ansible parses the runner_on_failed event.
+    Then:
+    - The JSON result is parsed (no JSONDecodeError) and the module's error message is returned to the user.
+    """
+    mock_ansible_results = Object()
+    mock_ansible_results.events = [{"event": "runner_on_failed", "stdout": ANSIBLE_2_19_FAILED_STDOUT}]
+    return_error_mock = mocker.patch("AnsibleApiModule.return_error")
+
+    with patch("ansible_runner.run", return_value=mock_ansible_results):
+        generic_ansible("Azure", "azure_rm_resourcegroup_info", {"name": "myResourceGroup"}, {}, "local")
+
+    return_error_mock.assert_called_once_with(
+        "Host localhost failed running command\nError Details: Resource group myResourceGroup not found"
+    )
+
+
+def test_generic_ansible_ok_event_with_warning_containing_braces():
+    """
+    Given:
+    - A successful run whose stdout has a line containing '{' printed before the "host | SUCCESS => {" result line.
+    When:
+    - generic_ansible parses the runner_on_ok event.
+    Then:
+    - The JSON result after the result line is parsed, and the host and status come from the result line.
+    """
+    stdout = (
+        "[WARNING]: Deprecated option {'api_profile': 'latest'}\n"
+        'localhost | SUCCESS => {\n    "changed": false,\n    "resourcegroups": [{"name": "myResourceGroup"}]\n}'
+    )
+    mock_ansible_results = Object()
+    mock_ansible_results.events = [{"event": "runner_on_ok", "stdout": stdout}]
+
+    with patch("ansible_runner.run", return_value=mock_ansible_results):
+        command_results = generic_ansible("Azure", "azure_rm_resourcegroup_info", {"name": "myResourceGroup"}, {}, "local")
+
+    assert command_results.outputs == [
+        {"changed": False, "resourcegroups": [{"name": "myResourceGroup"}], "status": "SUCCESS"}
+    ]
+    assert command_results.readable_output.startswith("#  SUCCESS \n")
+
+
+def test_extract_ansible_result_section_without_result_line():
+    """
+    Given:
+    - stdout that has no "host | STATUS => {" line.
+    When:
+    - extract_ansible_result_section is called.
+    Then:
+    - The stdout is returned unchanged, keeping the previous parsing behavior.
+    """
+    stdout = '{"changed": false}'
+    assert extract_ansible_result_section(stdout) == stdout
 
 
 class TestCleanAnsiCodes(unittest.TestCase):
