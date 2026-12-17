@@ -1,0 +1,76 @@
+{
+    "findings": [
+        {
+            "category_uid": 2,
+            "class_uid": 2004,
+            "activity_id": 1,
+            "activity_name": "Create",
+            "time": 1795200127512,
+            "severity_id": 5,
+            "severity": "Critical",
+            "status_id": 1,
+            "status": "New",
+            "is_alert": true,
+            "finding_info": {
+                "uid": "alert-4711",
+                "title": "SunSpec WMaxLimPct write above limit",
+                "desc": "Write to WMaxLimPct (model 123) of 140 is above the permitted maximum of 100.",
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "analytic": {
+                    "uid": "measurement_violation",
+                    "name": "SunSpec WMaxLimPct write above limit",
+                    "type": "Rule",
+                    "type_id": 1
+                },
+                "attacks": [
+                    "T0836 - Modify Parameter"
+                ]
+            },
+            "metadata": {
+                "product": {
+                    "name": "DERSec Sentry",
+                    "vendor_name": "DERSec",
+                    "version": "2.2.0"
+                },
+                "version": "1.9.0",
+                "profiles": [
+                    "incident"
+                ]
+            },
+            "evidences": [
+                {
+                    "src_endpoint": {
+                        "ip": "192.0.2.10",
+                        "port": 50211
+                    },
+                    "dst_endpoint": {
+                        "ip": "192.0.2.20",
+                        "port": 502
+                    },
+                    "connection_info": {
+                        "protocol_name": "SunSpec Modbus"
+                    }
+                }
+            ],
+            "resources": [
+                {
+                    "uid": "inv-12",
+                    "name": "Inverter 12",
+                    "type": "PV Inverter"
+                }
+            ],
+            "unmapped": {
+                "site_name": "Example Solar Site",
+                "sentry_id": "edge-01",
+                "rule_group": "write_limit",
+                "action": "alert"
+            }
+        }
+    ],
+    "total": 1,
+    "errors": []
+}

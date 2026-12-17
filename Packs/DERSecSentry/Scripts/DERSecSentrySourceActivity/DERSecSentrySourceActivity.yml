@@ -1,0 +1,75 @@
+commonfields:
+  id: DERSecSentrySourceActivity
+  version: -1
+name: DERSecSentrySourceActivity
+comment: Counts the DERSec Sentry issues from the source address of the current issue created in the time window before it, and the distinct DER devices they target. When both counts reach their thresholds, the source is likely a compromised engineering workstation or a scanning host, and the script raises the current issue to High.
+type: python
+subtype: python3
+script: '-'
+tags:
+- DERSec Sentry
+enabled: true
+args:
+- name: source_ip
+  description: The source address to check. Default is the source address of the current issue.
+- name: window_minutes
+  description: How many minutes before the current issue's creation time to search.
+  defaultValue: "60"
+- name: min_detections
+  description: The number of detections from the source, including the current issue, that meets the threshold.
+  defaultValue: "5"
+- name: min_devices
+  description: The number of distinct target devices that meets the threshold.
+  defaultValue: "2"
+- name: min_severity
+  description: The lowest issue severity that counts as a detection.
+  auto: PREDEFINED
+  predefined:
+  - Informational
+  - Low
+  - Medium
+  - High
+  - Critical
+  defaultValue: Medium
+- name: raise_severity
+  description: Whether to raise the current issue to High when the thresholds are met.
+  auto: PREDEFINED
+  predefined:
+  - "true"
+  - "false"
+  defaultValue: "true"
+outputs:
+- contextPath: DERSecSentry.SourceActivity.SourceIP
+  description: The source address that was checked.
+  type: String
+- contextPath: DERSecSentry.SourceActivity.WindowMinutes
+  description: How many minutes before the current issue's creation time the search read.
+  type: Number
+- contextPath: DERSecSentry.SourceActivity.Detections
+  description: The number of DERSec Sentry issues from the source at or above the minimum severity, including the current issue.
+  type: Number
+- contextPath: DERSecSentry.SourceActivity.Devices
+  description: The distinct target devices of those issues.
+  type: String
+- contextPath: DERSecSentry.SourceActivity.Sites
+  description: The sites of those issues.
+  type: String
+- contextPath: DERSecSentry.SourceActivity.Protocols
+  description: The protocols of those issues.
+  type: String
+- contextPath: DERSecSentry.SourceActivity.IssueIDs
+  description: The IDs of those issues.
+  type: String
+- contextPath: DERSecSentry.SourceActivity.ThresholdMet
+  description: Whether the detection and device counts both reached their thresholds.
+  type: Boolean
+- contextPath: DERSecSentry.SourceActivity.SeverityRaised
+  description: Whether the script raised the current issue to High.
+  type: Boolean
+scripttarget: 0
+timeout: '0'
+runas: DBotWeakRole
+dockerimage: demisto/python3:3.12.16.15577199
+fromversion: 6.10.0
+tests:
+- DERSecSentrySourceActivity - Test

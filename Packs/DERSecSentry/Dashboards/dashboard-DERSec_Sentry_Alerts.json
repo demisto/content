@@ -1,0 +1,172 @@
+{
+    "description": "DERSec Sentry alerts by severity, site, protocol and device type.",
+    "fromDate": "0001-01-01T00:00:00Z",
+    "fromDateLicense": "0001-01-01T00:00:00Z",
+    "id": "DERSec Sentry Alerts",
+    "isPredefined": true,
+    "layout": [
+        {
+            "forceRange": false,
+            "h": 2,
+            "i": "615d6782-9d46-541c-8328-e6ac39bc458c",
+            "id": "615d6782-9d46-541c-8328-e6ac39bc458c",
+            "w": 6,
+            "x": 0,
+            "y": 0,
+            "reflectDimensions": true,
+            "widget": {
+                "dataType": "incidents",
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "days",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": 30,
+                        "toValue": null
+                    },
+                    "toDate": "0001-01-01T00:00:00Z"
+                },
+                "description": "Displays DERSec Sentry alerts from the last 30 days by severity.",
+                "id": "dersec-sentry-alerts-by-severity",
+                "isPredefined": true,
+                "name": "DERSec Sentry Alerts by Severity",
+                "params": {
+                    "groupBy": [
+                        "severity"
+                    ]
+                },
+                "query": "type:\"DERSec Sentry Alert\" and -category:job",
+                "version": -1,
+                "widgetType": "pie"
+            }
+        },
+        {
+            "forceRange": false,
+            "h": 2,
+            "i": "f0ca8e90-2852-5987-934e-1e1229b57e9a",
+            "id": "f0ca8e90-2852-5987-934e-1e1229b57e9a",
+            "w": 6,
+            "x": 6,
+            "y": 0,
+            "reflectDimensions": true,
+            "widget": {
+                "dataType": "incidents",
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "days",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": 30,
+                        "toValue": null
+                    },
+                    "toDate": "0001-01-01T00:00:00Z"
+                },
+                "description": "Displays DERSec Sentry alerts from the last 30 days by site.",
+                "id": "dersec-sentry-alerts-by-site",
+                "isPredefined": true,
+                "name": "DERSec Sentry Alerts by Site",
+                "params": {
+                    "groupBy": [
+                        "dersecsentrysite"
+                    ]
+                },
+                "query": "type:\"DERSec Sentry Alert\" and -category:job",
+                "version": -1,
+                "widgetType": "bar"
+            }
+        },
+        {
+            "forceRange": false,
+            "h": 2,
+            "i": "13556a5e-f6e1-5d70-881a-9f3d317095a2",
+            "id": "13556a5e-f6e1-5d70-881a-9f3d317095a2",
+            "w": 6,
+            "x": 0,
+            "y": 2,
+            "reflectDimensions": true,
+            "widget": {
+                "dataType": "incidents",
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "days",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": 30,
+                        "toValue": null
+                    },
+                    "toDate": "0001-01-01T00:00:00Z"
+                },
+                "description": "Displays DERSec Sentry alerts from the last 30 days by application protocol.",
+                "id": "dersec-sentry-alerts-by-protocol",
+                "isPredefined": true,
+                "name": "DERSec Sentry Alerts by Protocol",
+                "params": {
+                    "groupBy": [
+                        "dersecsentryprotocol"
+                    ]
+                },
+                "query": "type:\"DERSec Sentry Alert\" and -category:job",
+                "version": -1,
+                "widgetType": "bar"
+            }
+        },
+        {
+            "forceRange": false,
+            "h": 2,
+            "i": "69f55e1d-d980-52ee-bf0d-172f7560bfc9",
+            "id": "69f55e1d-d980-52ee-bf0d-172f7560bfc9",
+            "w": 6,
+            "x": 6,
+            "y": 2,
+            "reflectDimensions": true,
+            "widget": {
+                "dataType": "incidents",
+                "dateRange": {
+                    "fromDate": "0001-01-01T00:00:00Z",
+                    "fromDateLicense": "0001-01-01T00:00:00Z",
+                    "period": {
+                        "by": "",
+                        "byFrom": "days",
+                        "byTo": "",
+                        "field": "",
+                        "fromValue": 30,
+                        "toValue": null
+                    },
+                    "toDate": "0001-01-01T00:00:00Z"
+                },
+                "description": "Displays DERSec Sentry alerts from the last 30 days by target device type.",
+                "id": "dersec-sentry-alerts-by-device-type",
+                "isPredefined": true,
+                "name": "DERSec Sentry Alerts by Device Type",
+                "params": {
+                    "groupBy": [
+                        "dersecsentrydevicetype"
+                    ]
+                },
+                "query": "type:\"DERSec Sentry Alert\" and -category:job",
+                "version": -1,
+                "widgetType": "bar"
+            }
+        }
+    ],
+    "name": "DERSec Sentry Alerts",
+    "period": {
+        "byFrom": "days",
+        "fromValue": 30
+    },
+    "toDate": "0001-01-01T00:00:00Z",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "marketplaces": [
+        "xsoar"
+    ]
+}

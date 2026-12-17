@@ -1,0 +1,309 @@
+{
+    "id": "DERSec Sentry Alert",
+    "name": "DERSec Sentry Alert",
+    "group": "incident",
+    "description": "Shows the DERSec Sentry detection, the site and device it concerns, and the network addresses involved.",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "detailsV2": {
+        "tabs": [
+            {
+                "id": "dersecsentry",
+                "name": "DERSec Sentry",
+                "type": "custom",
+                "hidden": false,
+                "sections": [
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "hideName": false,
+                        "i": "dersecsentry-d31d22cf-b820-548d-aac2-94e79df08e38",
+                        "isVisible": true,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "name",
+                                "height": 22,
+                                "id": "5dcdd687-77e3-5dc0-8e6d-4df06e544cb5",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "severity",
+                                "height": 22,
+                                "id": "ced51fb7-21a8-5d65-b914-34249282f378",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentryseverity",
+                                "height": 22,
+                                "id": "b6b2c750-c84e-5603-8b49-97be521ea220",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "occurred",
+                                "height": 22,
+                                "id": "914737bf-f8ec-521b-90cf-b2a4e864849c",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "type",
+                                "height": 22,
+                                "id": "da378df5-ca5c-5c3f-ac39-27b6f05baf46",
+                                "index": 4,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentryrulegroup",
+                                "height": 22,
+                                "id": "5190f51d-c161-5ce3-8ccd-e8cfe684ac58",
+                                "index": 5,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrysignatureid",
+                                "height": 22,
+                                "id": "2a06b271-9869-5a42-9da6-5bd9df275937",
+                                "index": 6,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrycategory",
+                                "height": 22,
+                                "id": "a4c9c5a2-7f2a-5321-9b12-a8272985d2fd",
+                                "index": 7,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentryaction",
+                                "height": 22,
+                                "id": "09f465e7-0627-53e8-88bc-813af274ae01",
+                                "index": 8,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentryalertid",
+                                "height": 22,
+                                "id": "3a2100cd-9786-5980-a23a-2a8802a7d6dd",
+                                "index": 9,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ],
+                        "maxW": 3,
+                        "minH": 1,
+                        "moved": false,
+                        "name": "Detection",
+                        "static": false,
+                        "w": 1,
+                        "x": 0,
+                        "y": 0
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "hideName": false,
+                        "i": "dersecsentry-888102cc-d448-5053-8075-e22a6af4ec72",
+                        "isVisible": true,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrysite",
+                                "height": 22,
+                                "id": "41c08d4e-de7c-5db2-af9a-0d00e89cdd26",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrynode",
+                                "height": 22,
+                                "id": "d272f01d-eedd-5b70-a674-6fb2ed8a9427",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrydevicename",
+                                "height": 22,
+                                "id": "26b4f7ed-942f-5daf-bb3a-1b2fe4243162",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrydeviceid",
+                                "height": 22,
+                                "id": "1186e2ac-1480-54ff-9699-4b91c724e04e",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrydevicetype",
+                                "height": 22,
+                                "id": "f71c2cb9-7fae-5639-81c3-c48b05b1c30e",
+                                "index": 4,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentryprotocol",
+                                "height": 22,
+                                "id": "6df74aa3-6ebb-583a-8e06-22a7d59d583d",
+                                "index": 5,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ],
+                        "maxW": 3,
+                        "minH": 1,
+                        "moved": false,
+                        "name": "Site and Device",
+                        "static": false,
+                        "w": 1,
+                        "x": 1,
+                        "y": 0
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "hideName": false,
+                        "i": "dersecsentry-a037bf9a-d950-5bd8-a6b8-cdfd44587935",
+                        "isVisible": true,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrysourceip",
+                                "height": 22,
+                                "id": "678f785a-ccc6-5fc6-b796-e024aa98ffb3",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrysourceport",
+                                "height": 22,
+                                "id": "9ef9ba4d-f1ff-583d-a339-06c2b7387284",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrydestinationip",
+                                "height": 22,
+                                "id": "324871ff-cc94-5545-a3fc-ace6aa6346fa",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "dersecsentrydestinationport",
+                                "height": 22,
+                                "id": "0e8c4192-b33c-5ef2-b657-cabf26ec09bb",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ],
+                        "maxW": 3,
+                        "minH": 1,
+                        "moved": false,
+                        "name": "Network",
+                        "static": false,
+                        "w": 1,
+                        "x": 2,
+                        "y": 0
+                    },
+                    {
+                        "displayType": "CARD",
+                        "h": 2,
+                        "hideName": false,
+                        "i": "dersecsentry-ec78ee02-dbc0-5e70-8337-2b08037eff71",
+                        "items": [
+                            {
+                                "endCol": 6,
+                                "fieldId": "details",
+                                "height": 106,
+                                "id": "86385db8-1270-5edb-a033-2b71e002e137",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ],
+                        "maxW": 3,
+                        "minH": 1,
+                        "moved": false,
+                        "name": "Description",
+                        "static": false,
+                        "w": 3,
+                        "x": 0,
+                        "y": 2
+                    },
+                    {
+                        "h": 2,
+                        "i": "dersecsentry-26fa98ca-f9e6-5652-b410-3f8a995e37ee",
+                        "name": "Work Plan",
+                        "type": "workplan",
+                        "w": 2,
+                        "x": 0,
+                        "y": 4
+                    },
+                    {
+                        "h": 2,
+                        "i": "dersecsentry-6d035478-0265-572e-8043-3325fd51cfdd",
+                        "name": "Notes",
+                        "type": "notes",
+                        "w": 1,
+                        "x": 2,
+                        "y": 4
+                    }
+                ]
+            },
+            {
+                "id": "warRoom",
+                "name": "War Room",
+                "type": "warRoom"
+            },
+            {
+                "id": "workPlan",
+                "name": "Work Plan",
+                "type": "workPlan"
+            },
+            {
+                "id": "canvas",
+                "name": "Canvas",
+                "type": "canvas"
+            }
+        ]
+    }
+}

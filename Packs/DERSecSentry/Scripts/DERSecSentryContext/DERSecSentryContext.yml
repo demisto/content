@@ -1,0 +1,89 @@
+commonfields:
+  id: DERSecSentryContext
+  version: -1
+name: DERSecSentryContext
+comment: Reads the DERSec Sentry context of the current issue from its custom fields and its description, fills the empty DERSec Sentry custom fields, writes a summary to the War Room, and returns the values in context.
+type: python
+subtype: python3
+script: '-'
+tags:
+- DERSec Sentry
+enabled: true
+args:
+- name: update_fields
+  description: Whether to fill the empty DERSec Sentry custom fields of the current issue.
+  auto: PREDEFINED
+  predefined:
+  - "true"
+  - "false"
+  defaultValue: "true"
+- name: description
+  description: The text to read the Sentry context from. Default is the description of the current issue.
+outputs:
+- contextPath: DERSecSentry.Context.AlertID
+  description: The ID of the alert in the DERSec Sentry.
+  type: String
+- contextPath: DERSecSentry.Context.Site
+  description: The site where the alert was raised.
+  type: String
+- contextPath: DERSecSentry.Context.Sentry
+  description: The DERSec Sentry node that raised the alert.
+  type: String
+- contextPath: DERSecSentry.Context.Protocol
+  description: The application protocol of the traffic that raised the alert.
+  type: String
+- contextPath: DERSecSentry.Context.DeviceID
+  description: The ID of the target device in the DERSec Sentry inventory.
+  type: String
+- contextPath: DERSecSentry.Context.DeviceName
+  description: The name of the target device.
+  type: String
+- contextPath: DERSecSentry.Context.DeviceType
+  description: The type of the target device, for example PV inverter.
+  type: String
+- contextPath: DERSecSentry.Context.RuleGroup
+  description: The rule group of the detection.
+  type: String
+- contextPath: DERSecSentry.Context.SignatureID
+  description: The signature or rule ID of the detection.
+  type: String
+- contextPath: DERSecSentry.Context.Category
+  description: The alert category.
+  type: String
+- contextPath: DERSecSentry.Context.Action
+  description: The action the DERSec Sentry took.
+  type: String
+- contextPath: DERSecSentry.Context.SourceIP
+  description: The source IP address.
+  type: String
+- contextPath: DERSecSentry.Context.SourcePort
+  description: The source port.
+  type: Number
+- contextPath: DERSecSentry.Context.DestinationIP
+  description: The destination IP address.
+  type: String
+- contextPath: DERSecSentry.Context.DestinationPort
+  description: The destination port.
+  type: Number
+- contextPath: DERSecSentry.Context.SentrySeverity
+  description: The severity reported by the DERSec Sentry, including Informational.
+  type: String
+- contextPath: DERSecSentry.Context.MITRE
+  description: The MITRE ATT&CK techniques of the detection.
+  type: String
+- contextPath: DERSecSentry.Context.Impact
+  description: The impact reported by the DERSec Sentry.
+  type: String
+- contextPath: DERSecSentry.Context.Confidence
+  description: The confidence reported by the DERSec Sentry.
+  type: String
+- contextPath: DERSecSentry.Context.Message
+  description: The alert message without the Sentry context.
+  type: String
+scripttarget: 0
+timeout: '0'
+runas: DBotWeakRole
+dockerimage: demisto/python3:3.12.16.15577199
+fromversion: 6.10.0
+tests:
+- DERSecSentryContext - Test

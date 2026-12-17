@@ -1,0 +1,59 @@
+{
+    "name": "DERSec Sentry",
+    "description": "Brings DERSec Sentry detections from distributed energy resource (DER) sites into XSIAM and XSOAR as issues, with triage and response playbooks.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "author": "DER Security",
+    "url": "https://dersec.io",
+    "email": "support@dersec.io",
+    "githubUser": [
+        "dersecure"
+    ],
+    "categories": [
+        "Network Security"
+    ],
+    "tags": [
+        "Security",
+        "Network",
+        "Alerts",
+        "IoT",
+        "Incident Response",
+        "MITRE ATT&CK",
+        "Security Analytics"
+    ],
+    "useCases": [
+        "Network Security",
+        "Incident Response",
+        "Hunting",
+        "Asset Management"
+    ],
+    "keywords": [
+        "DER",
+        "OT",
+        "ICS",
+        "Energy",
+        "Utility",
+        "Solar",
+        "Inverter",
+        "Battery",
+        "EV Charger",
+        "Microgrid",
+        "SunSpec",
+        "Modbus",
+        "DNP3",
+        "IEEE 2030.5",
+        "OCPP",
+        "IEC 61850",
+        "OPC UA",
+        "OCSF"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ],
+    "dependencies": {}
+}

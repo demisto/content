@@ -1,0 +1,23 @@
+{
+    "trigger_id": "1cb2ccb1aafd43d3a4aae0ca8e95a67d",
+    "trigger_name": "DERSec Sentry - Triage",
+    "playbook_id": "DERSec Sentry - Triage",
+    "description": "Runs DERSec Sentry - Triage on DERSec Sentry Alert issues. Triage summarizes the Sentry context, checks the source address for activity against several devices, and runs DERSec Sentry - High Severity Response on High and Critical issues.",
+    "suggestion_reason": "Recommended for issues from the DERSec Sentry.",
+    "is_auto_enabled": false,
+    "alerts_filter": {
+        "filter": {
+            "AND": [
+                {
+                    "SEARCH_FIELD": "alert_type",
+                    "SEARCH_TYPE": "EQ",
+                    "SEARCH_VALUE": "DERSec Sentry Alert"
+                }
+            ]
+        }
+    },
+    "fromVersion": "8.4.0",
+    "supportedModules": [
+        "xsiam"
+    ]
+}

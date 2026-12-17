@@ -1,0 +1,36 @@
+{
+    "devices": [
+        {
+            "id": "inv-12",
+            "name": "Inverter 12",
+            "type": "pv_inverter",
+            "device_type_display": "PV Inverter",
+            "identity_key": "mac:00:00:5e:00:53:12",
+            "site_id": "site-solar",
+            "site_name": "Example Solar Site",
+            "protocols": [
+                "SunSpec Modbus"
+            ],
+            "device_class": "inverter",
+            "purdue_level": 1,
+            "hostname": null,
+            "os_family": null,
+            "os_version": null,
+            "primary_ip": "192.0.2.20",
+            "mac_address": "00:00:5e:00:53:12",
+            "vendor": "Example Vendor",
+            "source": "passive",
+            "zone_id": null,
+            "zone_name": null,
+            "forwarder_id": "edge-01",
+            "replay_job_id": "",
+            "deleted_at": null,
+            "deleted_by": null,
+            "cpe": null,
+            "vulnerabilities": null
+        }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 50
+}
