@@ -1,4 +1,5 @@
 import pytest
+from CommonServerPython import DemistoException
 from MicrosoftApiModule import MicrosoftClient, NotFoundError
 from MicrosoftGraphGroups import (
     MsGraphClient,
@@ -236,3 +237,20 @@ def test_list_members(mocker):
         params={"$top": None, "$count": "true"},
         headers={"ConsistencyLevel": "eventual"},
     )
+
+
+@pytest.mark.parametrize("method_name, kwargs", [("list_groups", {}), ("list_members", {"group_id": "123"})])
+def test_pagination_rejects_next_link_on_other_host(mocker, method_name, kwargs):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Graph host.
+    When:
+        - Calling list_groups or list_members.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    client = create_ms_graph_client()
+    http_request = mocker.patch.object(MicrosoftClient, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        getattr(client, method_name)(next_link="https://other.example/x", **kwargs)
+    http_request.assert_not_called()

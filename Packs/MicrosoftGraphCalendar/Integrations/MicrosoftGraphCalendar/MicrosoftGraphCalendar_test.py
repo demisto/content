@@ -257,3 +257,33 @@ MOCK_EVENT_JSON = {
     "type": "singleInstance",
     "webLink": "",
 }
+
+
+@pytest.mark.parametrize("method_name", ["list_calendars", "list_events"])
+def test_pagination_rejects_next_link_on_other_host(mocker, method_name):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Graph host.
+    When:
+        - Calling list_calendars or list_events.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    client = MsGraphClient(
+        tenant_id="tenant-id",
+        auth_id="auth_id",
+        enc_key="enc_key",
+        app_name="ms-graph-calendar",
+        base_url="https://graph.microsoft.com/v1.0/",
+        verify=False,
+        proxy=False,
+        default_user="user",
+        self_deployed=True,
+        certificate_thumbprint=None,
+        private_key=None,
+        managed_identities_client_id=None,
+    )
+    http_request = mocker.patch.object(client.ms_client, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        getattr(client, method_name)(user="user", next_link="https://other.example/x")
+    http_request.assert_not_called()

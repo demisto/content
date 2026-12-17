@@ -3,11 +3,13 @@ import re
 
 # pylint: disable=E9010, E9011
 import traceback
+from urllib.parse import urlparse
 
 import demistomock as demisto  # noqa: F401
 import requests
 from CommonServerPython import *  # noqa: F401
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from urllib3.util import parse_url
 
 from CommonServerUserPython import *
 
@@ -793,6 +795,25 @@ class MicrosoftClient(BaseClient):
         self.managed_identities_client_id = managed_identities_client_id
         self.managed_identities_resource_uri = managed_identities_resource_uri
 
+    def validate_next_link(self, next_link: str) -> str:
+        """
+        Validate that a pagination link uses HTTPS and points at the same host as the client's base URL.
+
+        Args:
+            next_link (str): The pagination link provided as a command argument.
+
+        Returns:
+            str: The validated link.
+
+        Raises:
+            DemistoException: If the link is not an HTTPS URL pointing at the configured host.
+        """
+        expected_host = urlparse(self._base_url or "").hostname or ""
+        if not is_https_link_on_host(next_link, expected_host):
+            demisto.debug(f"Rejected next link, {expected_host=}")
+            raise DemistoException("Invalid next link: it must be the link returned by a previous call to the same command.")
+        return next_link
+
     @staticmethod
     def is_command_executed_from_integration():
         ctx = demisto.callingContext.get("context", {})
@@ -1474,6 +1495,32 @@ class NotFoundError(Exception):
 
     def __init__(self, message):
         self.message = message
+
+
+def is_https_link_on_host(link: str, expected_host: str) -> bool:
+    """
+    Check that a link uses HTTPS and points at the expected host.
+
+    Links with a backslash or with user info are rejected, and the host must be the same when
+    parsed by both urllib and urllib3 (which is what requests uses to send the request).
+
+    Args:
+        link (str): The link to check.
+        expected_host (str): The expected hostname.
+
+    Returns:
+        bool: True if the link is an HTTPS URL on the expected host.
+    """
+    if not link or not expected_host or "\\" in link:
+        return False
+    expected_host = expected_host.lower()
+    parsed = urlparse(link)
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.hostname != expected_host:
+        return False
+    try:
+        return (parse_url(link).host or "").lower() == expected_host
+    except Exception:
+        return False
 
 
 def calculate_next_request_time(delay_request_counter: int) -> float:

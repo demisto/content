@@ -491,7 +491,9 @@ class MsGraphClient:
 
     def list_users(self, properties, page_url, filters):
         if page_url:
-            response = self.ms_client.http_request(method="GET", url_suffix="users", full_url=page_url)
+            response = self.ms_client.http_request(
+                method="GET", url_suffix="users", full_url=self.ms_client.validate_next_link(page_url)
+            )
         else:
             response = self.ms_client.http_request(
                 method="GET",
@@ -700,7 +702,7 @@ class MsGraphClient:
             https://learn.microsoft.com/en-us/graph/api/microsoftauthenticatorauthenticationmethod-list?view=graph-rest-1.0&tabs=http
         """
         if page_url:
-            response = self.ms_client.http_request(method="GET", full_url=page_url)
+            response = self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(page_url))
         else:
             url_suffix = f"users/{quote(user_id)}/authentication/microsoftAuthenticatorMethods"
             params = {}
@@ -754,7 +756,7 @@ class MsGraphClient:
             https://learn.microsoft.com/en-us/graph/api/authentication-list-phonemethods?view=graph-rest-1.0&tabs=http
         """
         if page_url:
-            response = self.ms_client.http_request(method="GET", full_url=page_url)
+            response = self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(page_url))
         else:
             url_suffix = f"users/{quote(user_id)}/authentication/phoneMethods"
             response = self.ms_client.http_request(method="GET", url_suffix=url_suffix)
@@ -914,7 +916,7 @@ class MsGraphClient:
             https://learn.microsoft.com/en-us/graph/api/user-list-owneddevices?view=graph-rest-1.0&tabs=http
         """
         if page_url:
-            response = self.ms_client.http_request(method="GET", full_url=page_url)
+            response = self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(page_url))
         else:
             suffix_url = f"users/{quote(user_id)}/ownedDevices"
             response = self.ms_client.http_request(
@@ -1146,7 +1148,9 @@ def change_password_user_on_premise_command(
         demisto.debug(f"Checking status for {user} at: {polling_url}")
 
         # Poll the status URL (returns the longRunningOperation object)
-        status_response = client.ms_client.http_request(method="GET", full_url=polling_url, resp_type="json")
+        status_response = client.ms_client.http_request(
+            method="GET", full_url=client.ms_client.validate_next_link(polling_url), resp_type="json"
+        )
         demisto.debug(f"Got {status_response=}")
 
         operation_status = status_response.get("status", "unknown")

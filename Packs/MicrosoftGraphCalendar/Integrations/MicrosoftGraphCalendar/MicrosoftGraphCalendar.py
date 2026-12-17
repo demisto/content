@@ -208,7 +208,7 @@ class MsGraphClient:
         """
         params = {"$orderby": order_by} if order_by else {}
         if next_link:  # pagination
-            calendars = self.ms_client.http_request(method="GET", full_url=next_link)
+            calendars = self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(next_link))
         elif filter_by:
             calendars = self.ms_client.http_request(
                 method="GET", url_suffix=f"users/{user}/calendars?$filter={filter_by}&$top={top}", params=params
@@ -241,7 +241,7 @@ class MsGraphClient:
         calendar_url = f"{user}/calendars/{calendar_id}" if calendar_id else user
         params = {"$orderby": order_by} if order_by else {}
         if next_link:  # pagination
-            events = self.ms_client.http_request(method="GET", full_url=next_link)
+            events = self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(next_link))
         elif filter_by:
             events = self.ms_client.http_request(
                 method="GET", url_suffix=f"users/{calendar_url}/events?$filter={filter_by}&$top={top}", params=params

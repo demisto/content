@@ -140,7 +140,7 @@ class Client:
             response (dict): API response from AzureRiskyUsers.
         """
         if skip_token:
-            return self.ms_client.http_request(method="GET", full_url=skip_token)
+            return self.ms_client.http_request(method="GET", full_url=self.ms_client.validate_next_link(skip_token))
 
         params = remove_empty_elements(
             {
