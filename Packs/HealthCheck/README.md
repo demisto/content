@@ -1,4 +1,4 @@
-# System Diagnostics and Health Check (Version 3.5.1)
+# System Diagnostics and Health Check (Version 3.5.2)
 
 The **System Diagnostics and Health Check** pack automatically reviews your platform configuration, server operations, and content health to detect issues and enforce best practices across Palo Alto Networks Cortex environments.
 
@@ -6,7 +6,7 @@ Starting with **Version 3.5.0**, the pack introduces comprehensive support for *
 
 ---
 
-## What's New in Version 3.5.1
+## What's New in Version 3.5.2
 
 * **Cortex XSIAM Support**: End-to-end health evaluation for XSIAM environments.
 * **Dedicated Platform Playbooks**:
