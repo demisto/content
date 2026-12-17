@@ -32,7 +32,7 @@ configuration:
   required: false
   type: 0
   section: Collect
-description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly — set it up from the connector page instead.
+description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
 display: Cisco Meraki v2 (Standard Connector)
 name: CiscoMerakiv2StandardConnector
 script:

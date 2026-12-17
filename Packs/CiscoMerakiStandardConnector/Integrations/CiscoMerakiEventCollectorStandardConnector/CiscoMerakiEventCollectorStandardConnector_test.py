@@ -50,6 +50,7 @@ def demisto_error(mocker):
 def ucp_auth(mocker):
     """Simulate connector-brokered (UCP) API key credentials, without BaseClient injecting a real credential."""
     mocker.patch.object(CiscoMerakiApiModule, "should_use_ucp_auth", return_value=True)
+    mocker.patch(f"{INTEGRATION}.should_use_ucp_auth", return_value=True)
     mocker.patch.object(CiscoMerakiApiModule, "ucp_credentials_are_oauth", return_value=False)
     mocker.patch.object(CommonServerPython, "should_use_ucp_auth", return_value=False)
 
@@ -145,6 +146,43 @@ def test_fetch_windowed_saves_next_url_when_budget_reached(client, requests_mock
     assert len(events) == 3
     assert state["next_url"] == next_link
     assert state["window_end"] == "2026-01-01T12:00:00Z"
+
+
+def test_fetch_windowed_trims_to_the_limit_and_resumes_the_same_page(client, requests_mock):
+    """
+    Given: a first page of 3 events and a limit of 2 that is reached in the middle of the page.
+    When:  fetching twice.
+    Then:  the first cycle returns exactly 2 events and saves the same page with page_skip 2;
+           the second cycle requests that page again and returns only the third event.
+    """
+    url = f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges"
+    page = [config_change(f"2026-01-01T11:1{i}:00Z", label) for i, label in enumerate("abc")]
+    requests_mock.get(url, json=page)
+    events, state = fetch_windowed_events(client, WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES], {}, 2, NOW)
+    assert [event["label"] for event in events] == ["a", "b"]
+    assert state["page_skip"] == 2
+    assert state["next_url"].startswith(url)
+
+    events, state = fetch_windowed_events(client, WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES], state, 2, NOW)
+    assert [event["label"] for event in events] == ["c"]
+    assert "next_url" not in state
+    assert state["last_window_end"] == "2026-01-01T12:00:00Z"
+
+
+def test_fetch_network_events_trims_to_the_limit(client, requests_mock):
+    """
+    Given: one network whose page returns 3 events and a limit of 2.
+    When:  fetching network events.
+    Then:  exactly 2 events are returned and the cursor stops at the newest kept event.
+    """
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}])
+    requests_mock.get(
+        f"{BASE_URL}/networks/N1/events",
+        json={"events": [{"occurredAt": f"2026-01-01T11:4{i}:00Z", "i": i} for i in range(3)]},
+    )
+    events, state = fetch_network_events(client, [], {}, 2, NOW)
+    assert [event["i"] for event in events] == [0, 1]
+    assert state["cursors"]["N1:switch"]["starting_after"] == "2026-01-01T11:41:00Z"
 
 
 @pytest.mark.parametrize(
@@ -279,6 +317,30 @@ def test_fetch_network_events_uses_cache_and_filters(client, requests_mock):
     assert set(new_state["cursors"]) == {"N2:switch"}
 
 
+def test_fetch_network_events_seeds_unreached_targets(client, requests_mock):
+    """
+    Given: two networks and a budget that only the first one uses up.
+    When:  fetching network events twice, an hour apart.
+    Then:  the network not reached in the first cycle keeps the start fixed on first sight.
+    """
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}, {"id": "N2", "productTypes": ["switch"]}])
+    requests_mock.get(
+        f"{BASE_URL}/networks/N1/events", json={"events": [{"occurredAt": f"2026-01-01T11:4{i}:00Z", "n": 1} for i in range(3)]}
+    )
+    n2_mock = requests_mock.get(f"{BASE_URL}/networks/N2/events", json={"events": []})
+    _, state = fetch_network_events(client, [], {}, 3, NOW)
+    assert state["cursors"]["N2:switch"] == {"starting_after": format_meraki_time(NOW - timedelta(hours=1))}
+    fetch_network_events(client, [], state, 3, NOW + timedelta(hours=1))
+    assert n2_mock.last_request.qs["startingafter"] == [format_meraki_time(NOW - timedelta(hours=1)).lower()]
+
+
+def test_fetch_events_by_type_drops_state_of_deselected_types(client, requests_mock):
+    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/apiRequests", json=[])
+    last_run = {CONFIGURATION_CHANGES: {"last_window_end": "2025-01-01T00:00:00Z"}}
+    _, next_run, _ = fetch_events_by_type(client, [API_REQUESTS], [], last_run, 10, NOW)
+    assert set(next_run) == {API_REQUESTS}
+
+
 def test_fetch_network_events_shared_budget_rotates(client, requests_mock):
     mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}, {"id": "N2", "productTypes": ["switch"]}])
     requests_mock.get(
@@ -318,12 +380,10 @@ def test_fetch_network_events_failing_network_keeps_cursor_and_continues(client,
 def test_fetch_events_by_type_independent_state(client, requests_mock):
     requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges", json=[config_change("2026-01-01T11:30:00Z")])
     requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/apiRequests", json=[{"ts": "2026-01-01T11:31:00Z"}])
-    events_by_type, next_run, errors = fetch_events_by_type(
-        client, [CONFIGURATION_CHANGES, API_REQUESTS], [], {"other": 1}, 10, NOW
-    )
+    events_by_type, next_run, errors = fetch_events_by_type(client, [CONFIGURATION_CHANGES, API_REQUESTS], [], {}, 10, NOW)
     assert events_by_type[CONFIGURATION_CHANGES][0]["_source_log_type"] == CONFIGURATION_CHANGES
     assert events_by_type[API_REQUESTS][0]["_time"] == "2026-01-01T11:31:00Z"
-    assert set(next_run) == {"other", CONFIGURATION_CHANGES, API_REQUESTS}
+    assert set(next_run) == {CONFIGURATION_CHANGES, API_REQUESTS}
     assert errors == []
 
 
@@ -376,6 +436,31 @@ def test_get_events_command_reports_errors(client, requests_mock):
     results = get_events_command(client, {"event_types": "API requests"}, [])
     assert results[-1].entry_type == EntryType.ERROR
     assert API_REQUESTS in results[-1].readable_output
+
+
+def test_get_events_command_pushes_all_types_in_one_call(client, requests_mock, mocker):
+    send = mocker.patch(f"{INTEGRATION}.send_events_to_xsiam")
+    requests_mock.get(
+        f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges", json=[config_change("2026-01-01T11:30:00Z", "1")]
+    )
+    requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/apiRequests", json=[{"ts": "2026-01-01T11:31:00Z"}])
+    get_events_command(client, {"event_types": "Configuration changes,API requests", "should_push_events": "true"}, [])
+    send.assert_called_once()
+    assert len(send.call_args.args[0]) == 2
+
+
+def test_main_without_connector_credentials(mocker):
+    """
+    Given: the collector configured outside the connector (no UCP credential).
+    When:  running any command.
+    Then:  the error tells the user to configure it from the connector.
+    """
+    mocker.patch(f"{INTEGRATION}.should_use_ucp_auth", return_value=False)
+    return_error = mock_main(mocker, "test-module", {"organization_id": ORG_ID})
+
+    main()
+
+    assert "Configure it from the connector page" in return_error.call_args.args[0]
 
 
 def test_get_events_command_does_not_push_by_default(client, requests_mock, mocker):

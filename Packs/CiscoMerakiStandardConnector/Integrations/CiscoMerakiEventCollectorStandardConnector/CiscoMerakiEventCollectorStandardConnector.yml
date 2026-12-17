@@ -55,7 +55,7 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: '10000'
-description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly — set it up from the connector page instead.
+description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
 display: Cisco Meraki Event Collector (Standard Connector)
 name: CiscoMerakiEventCollectorStandardConnector
 script:

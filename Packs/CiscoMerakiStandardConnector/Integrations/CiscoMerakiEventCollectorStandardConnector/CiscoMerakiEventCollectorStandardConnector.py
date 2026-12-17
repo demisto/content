@@ -1,12 +1,13 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
-from CiscoMerakiApiModule import *  # noqa: E402
+from CiscoMerakiApiModule import *
 
 """ Imports """
 import hashlib
 import http
 import json
+import urllib.parse
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -166,9 +167,6 @@ class CiscoMerakiEventCollectorClient(MerakiBaseClient):
         demisto.debug(f"[API] GET {url_suffix} returned {response.status_code}; next page available: {'next' in response.links}.")
         return response.json(), response.links
 
-    def get_organization(self) -> dict[str, Any]:
-        return self._http_request(method="GET", url_suffix=f"organizations/{self.organization_id}")
-
     def list_networks(self) -> list[dict[str, Any]]:
         page, links = self.get_page(url_suffix=f"organizations/{self.organization_id}/networks", params={"perPage": 100000})
         networks: list[dict[str, Any]] = list(page or [])
@@ -192,6 +190,9 @@ def fetch_windowed_events(
 
     A cycle either resumes a saved `next_url` inside its saved window, or opens a new window
     [last t1 (or now - 1 hour), now] clamped to the type's maximum lookback.
+    The cycle never returns more than `max_events`: when the limit is reached in the middle of a page,
+    the rest of that page is left for the next cycle, which requests the same page again and skips
+    the events already sent (`page_skip`).
 
     Returns:
         tuple: The new events and the next state for this type.
@@ -199,9 +200,12 @@ def fetch_windowed_events(
     log_prefix = f"[Fetch][{event_type.name}]"
     previous_hashes = set(state.get("boundary_hashes") or [])
     next_url = state.get("next_url")
+    skip = 0
     if next_url:
+        skip = int(state.get("page_skip") or 0)
         window_start, window_end = state["window_start"], state["window_end"]
-        demisto.debug(f"{log_prefix} Resuming the saved window {window_start} - {window_end}.")
+        demisto.debug(f"{log_prefix} Resuming the saved window {window_start} - {window_end} (skipping {skip} sent events).")
+        current_url = next_url
         page, links = client.call_link(next_url)
     else:
         earliest = now - event_type.max_lookback
@@ -210,33 +214,47 @@ def fetch_windowed_events(
         params = {
             "t0": window_start,
             "t1": window_end,
-            "perPage": max(3, min(event_type.max_page_size, max_events)),
+            "perPage": max(Client.MIN_PAGE_SIZE, min(event_type.max_page_size, max_events)),
             **dict(event_type.extra_params),
         }
+        url_suffix = event_type.url_template.format(organization_id=client.organization_id)
+        current_url = f"{client._base_url.rstrip('/')}/{url_suffix}?{urllib.parse.urlencode(params)}"
         demisto.debug(f"{log_prefix} Opening the window {window_start} - {window_end} (perPage {params['perPage']}).")
-        page, links = client.get_page(
-            url_suffix=event_type.url_template.format(organization_id=client.organization_id), params=params
-        )
+        page, links = client.get_page(url_suffix=url_suffix, params=params)
 
     events: list[dict[str, Any]] = []
     duplicates = 0
     pages = 1
+    resume_skip = 0
     while True:
-        for event in page or []:
-            if event_hash(event) in previous_hashes:
+        raw_events = list(page or [])
+        for index in range(skip, len(raw_events)):
+            if len(events) >= max_events:
+                # Trim: the rest of this page is fetched again next cycle, skipping what was sent.
+                resume_skip = index
+                break
+            if event_hash(raw_events[index]) in previous_hashes:
                 duplicates += 1
             else:
-                events.append(event)
+                events.append(raw_events[index])
+        skip = 0
+        if resume_skip:
+            next_url = current_url
+            break
         next_url = next_link(links)
         if not next_url or len(events) >= max_events:
             break
+        current_url = next_url
         page, links = client.call_link(next_url)
         pages += 1
 
     if next_url:
-        demisto.debug(f"{log_prefix} Reached the limit of {max_events}; saving the next page link to resume next cycle.")
+        demisto.debug(
+            f"{log_prefix} Reached the limit of {max_events}; saving the page link (skip {resume_skip}) to resume next cycle."
+        )
         new_state = {
             "next_url": next_url,
+            "page_skip": resume_skip,
             "window_start": window_start,
             "window_end": window_end,
             "boundary_hashes": list(previous_hashes),
@@ -310,6 +328,10 @@ def fetch_network_events(
     """
     targets, network_cache = get_network_targets(client, network_ids, state, now)
     cursors: dict[str, Any] = dict(state.get("cursors") or {})
+    # Fix the start of every target on first sight, so a target not reached this cycle does not slide to now - 1 hour.
+    first_start = format_meraki_time(now - FIRST_FETCH_LOOKBACK)
+    for network_id, product_type in targets:
+        cursors[f"{network_id}:{product_type}"] = cursors.get(f"{network_id}:{product_type}") or {"starting_after": first_start}
     rotation = state.get("rotation", 0) % len(targets) if targets else 0
     events: list[dict[str, Any]] = []
 
@@ -320,7 +342,7 @@ def fetch_network_events(
         key = f"{network_id}:{product_type}"
         try:
             network_events, cursors[key] = fetch_single_network_events(
-                client, network_id, product_type, cursors.get(key) or {}, remaining, now
+                client, network_id, product_type, cursors[key], remaining, now
             )
         except Exception as exc:  # noqa: BLE001 - one failing network must not stop the others
             message = f"network {network_id} ({product_type}): {exc}"
@@ -353,7 +375,7 @@ def fetch_single_network_events(
     params = {
         "productType": product_type,
         "startingAfter": starting_after,
-        "perPage": max(3, min(NETWORK_EVENTS_MAX_PAGE_SIZE, max_events)),
+        "perPage": max(Client.MIN_PAGE_SIZE, min(NETWORK_EVENTS_MAX_PAGE_SIZE, max_events)),
     }
     events: list[dict[str, Any]] = []
     page, links = client.get_page(url_suffix=f"networks/{network_id}/events", params=params)
@@ -364,6 +386,9 @@ def fetch_single_network_events(
         if not next_url or not page_events or len(events) >= max_events:
             break
         page, links = client.call_link(next_url)
+    # The cursor moves only to the newest kept event, so trimmed events are fetched next cycle.
+    # Assumes the API returns events oldest first.
+    events = events[:max_events]
 
     demisto.debug(
         f"[Fetch][{NETWORK_EVENTS}] Network {network_id} ({product_type}): {len(events)} events after {starting_after}."
@@ -411,7 +436,8 @@ def fetch_events_by_type(
     """
     now = now or utc_now()
     events_by_type: dict[str, list[dict[str, Any]]] = {}
-    next_run = dict(last_run)
+    # Keep state only for the selected types, so a type selected again later starts fresh instead of backfilling.
+    next_run = {name: value for name, value in last_run.items() if name in event_types}
     errors: list[str] = []
 
     for event_type in event_types:
@@ -470,15 +496,14 @@ def get_events_command(
 
     results: list[CommandResults | str] = []
     for event_type, events in events_by_type.items():
-        events = events[:limit]
-        if argToBoolean(args.get("should_push_events", False)):
-            send_events_to_xsiam(events, vendor=VENDOR, product=PRODUCT)
         results.append(
             CommandResults(
                 readable_output=tableToMarkdown(f"Cisco Meraki {event_type} events", events, removeNull=True),
                 raw_response=events,
             )
         )
+    if argToBoolean(args.get("should_push_events", False)):
+        send_events_to_xsiam([event for events in events_by_type.values() for event in events], vendor=VENDOR, product=PRODUCT)
     if errors:
         results.append(CommandResults(readable_output=format_fetch_errors(errors), entry_type=EntryType.ERROR))
     return results
@@ -519,10 +544,12 @@ def main() -> None:
     demisto.debug(f"[Main] Command being called is {command}")
 
     try:
-        # Not required for test-module: the connector tests the connection before the Organization ID is entered.
+        if not should_use_ucp_auth():
+            raise DemistoException(
+                "This integration gets its credential from the Cisco Meraki connector. Configure it from the connector page."
+            )
         organization_id = params.get("organization_id") or ""
         network_ids = argToList(params.get("network_ids"))
-        # The connector brokers the credential (UCP); MerakiBaseClient selects the UCP auth mode.
         client = CiscoMerakiEventCollectorClient(organization_id=organization_id, base_url=resolve_meraki_base_url(params))
 
         if command == "test-module":
