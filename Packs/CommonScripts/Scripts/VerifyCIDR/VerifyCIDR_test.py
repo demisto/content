@@ -2,7 +2,8 @@ import demistomock as demisto
 import pytest
 from VerifyCIDR import is_valid_cidr, main
 
-invalid_host_bit = ("190.0.0.0/1", False)
+valid_host_bit = ("190.0.0.0/1", True)
+valid_host_bit_15 = ("10.0.0.1/15", True)
 valid_network = ("200.200.200.200/29", True)
 invalid_network = ("300.0.0.0", False)
 
@@ -10,7 +11,8 @@ invalid_network = ("300.0.0.0", False)
 @pytest.mark.parametrize(
     "cidr_input, expected_output",
     [
-        invalid_host_bit,
+        valid_host_bit,
+        valid_host_bit_15,
         valid_network,
         invalid_network,
     ],
@@ -30,10 +32,11 @@ def test_is_valid_cidr(cidr_input, expected_output):
 @pytest.mark.parametrize(
     "cidr_input, expected_output",
     [
-        ("190.0.0.0/1,200.200.200.200/29,300.0.0.0", ["", "200.200.200.200/29", ""]),
-        ("200.200.200.200/29,190.0.0.0/1", ["200.200.200.200/29", ""]),
+        ("190.0.0.0/1,200.200.200.200/29,300.0.0.0", ["190.0.0.0/1", "200.200.200.200/29", ""]),
+        ("200.200.200.200/29,190.0.0.0/1", ["200.200.200.200/29", "190.0.0.0/1"]),
         ("200.200.200.200/29", ["200.200.200.200/29"]),
-        ("190.0.0.0/1", [""]),
+        ("10.0.0.1/15", ["10.0.0.1/15"]),
+        ("300.0.0.0/15", [""]),
     ],
 )
 def test_main(mocker, cidr_input, expected_output):
