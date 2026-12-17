@@ -1,0 +1,41 @@
+name: Crytica Performance Alert
+severity: SEV_030_MEDIUM
+xql_query: |
+  datamodel dataset = crytica_alert_raw
+  | filter xdm.alert.original_threat_id in ("2001", "2002", "2003", "2004")
+  | alter crytica_description = xdm.alert.description
+  | fields xdm.*, crytica_description
+alert_name: Crytica Performance Alert
+alert_category: OTHER
+alert_description: $crytica_description
+alert_fields: {}
+execution_mode: REAL_TIME
+search_window:
+suppression_enabled: false
+dataset: alerts
+mitre_defs: {}
+investigation_query_link: |-
+  datamodel dataset = crytica_alert_raw
+  | filter xdm.alert.original_alert_id = "$xdm.alert.original_alert_id"
+  | fields _time,
+           xdm.alert.name,
+           xdm.alert.severity,
+           xdm.alert.description,
+           xdm.alert.original_alert_id,
+           xdm.alert.original_threat_id,
+           xdm.event.operation,
+           xdm.event.outcome,
+           xdm.target.host.hostname,
+           xdm.target.host.os,
+           xdm.target.resource.name,
+           xdm.target.resource.value,
+           xdm.observer.name,
+           xdm.session_context_id,
+           crytica_measurement_type, crytica_measured_value,
+           crytica_q1_value, crytica_q2_value, crytica_q3_value,
+           crytica_iqr_value, crytica_min_value, crytica_max_value, crytica_sample_size
+drilldown_query_timeframe: ALERT
+mapping_strategy: AUTO
+description: Generate alerts for Crytica RDAi scan and transmission performance events.
+global_rule_id: 22a9afa6-47bc-45aa-8d41-0fd8ca6f67ca
+fromversion: 6.10.0

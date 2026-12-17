@@ -1,0 +1,38 @@
+name: Crytica Threat Alerts
+severity: SEV_040_HIGH
+xql_query: |
+  datamodel dataset = crytica_alert_raw
+  | filter xdm.alert.original_threat_id in ("1004", "1008", "1016", "1032", "1064", "1128")
+  | alter crytica_description = xdm.alert.description
+  | fields xdm.*, crytica_description
+alert_name: Crytica Threat Alerts
+alert_category: TAMPERING
+alert_description: $crytica_description
+alert_fields: {}
+execution_mode: REAL_TIME
+search_window:
+suppression_enabled: false
+dataset: alerts
+mitre_defs: {}
+investigation_query_link: |-
+  datamodel dataset = crytica_alert_raw
+  | filter xdm.alert.original_alert_id = "$xdm.alert.original_alert_id"
+  | fields _time,
+           xdm.alert.name,
+           xdm.alert.severity,
+           xdm.alert.description,
+           xdm.alert.original_alert_id,
+           xdm.alert.original_threat_id,
+           xdm.event.operation,
+           xdm.event.outcome,
+           xdm.target.host.hostname,
+           xdm.target.host.os,
+           xdm.target.file.path,
+           xdm.target.resource.value,
+           xdm.observer.name,
+           xdm.session_context_id
+drilldown_query_timeframe: ALERT
+mapping_strategy: AUTO
+description: Generate security alerts for Crytica RDAi file integrity events.
+global_rule_id: b0f718f1-a983-4a21-96de-dc387aad8bf9
+fromversion: 6.10.0

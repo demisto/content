@@ -1,0 +1,138 @@
+// Crytica Alerts -> Cortex XSIAM parsing rule
+//
+// Purpose:
+// - Parse Crytica HTTP Event Collector JSON into real dataset columns at ingest time.
+// - Use these flat `crytica_*` columns for Real Time correlation rules.
+// - Keep the existing `crytica_alert_raw` dataset and raw JSON intact.
+//
+// Notes:
+// - Parsing rules apply only to newly ingested events after the rule is saved.
+// - `event` and `fields` are JSON objects on `crytica_alert_raw`; `fields` is escaped
+//   because it is also an XQL stage name.
+[INGEST:vendor="crytica", product="alert", target_dataset="crytica_alert_raw", no_hit=keep]
+filter event != null and json_extract_scalar(to_string(event), "$.alert_id") != null
+// --- source event time -------------------------------------------------------
+| alter
+    crytica_time_epoch = to_number(time),
+    crytica_alert_event_epoch = to_number(json_extract_scalar(to_string(event), "$.alert_event_timestamp")),
+    _time = to_timestamp(to_integer(coalesce(to_number(json_extract_scalar(to_string(event), "$.alert_event_timestamp")), to_number(time)) * 1000000), "MICROS")
+// --- alert identity and classification --------------------------------------
+| alter
+    crytica_alert_id = coalesce(
+        json_extract_scalar(to_string(event), "$.alert_id"),
+        json_extract_scalar(to_string(event), "$.id")
+    ),
+    crytica_event_id = json_extract_scalar(to_string(event), "$.id"),
+    crytica_alert_type_id = coalesce(
+        json_extract_scalar(to_string(event), "$.alert_type_id"),
+        json_extract_scalar(to_string(event), "$.signature_id")
+    ),
+    crytica_signature_id = json_extract_scalar(to_string(event), "$.signature_id"),
+    crytica_alert_type_name = json_extract_scalar(to_string(event), "$.alert_type_name"),
+    crytica_alert_type_description = json_extract_scalar(to_string(event), "$.alert_type_description"),
+    crytica_alert_category_id = json_extract_scalar(to_string(event), "$.alert_category_id"),
+    crytica_alert_category_name = json_extract_scalar(to_string(event), "$.alert_category_name"),
+    crytica_alert_category_description = json_extract_scalar(to_string(event), "$.alert_category_description"),
+    crytica_alert_subcategory_id = json_extract_scalar(to_string(event), "$.alert_subcategory_id"),
+    crytica_alert_subcategory_name = json_extract_scalar(to_string(event), "$.alert_subcategory_name"),
+    crytica_alert_subcategory_description = json_extract_scalar(to_string(event), "$.alert_subcategory_description")
+// --- alert text, severity, and outcome --------------------------------------
+| alter
+    crytica_alert_name = coalesce(
+        json_extract_scalar(to_string(event), "$.signature"),
+        json_extract_scalar(to_string(event), "$.alert_type_name")
+    ),
+    crytica_alert_message = coalesce(
+        json_extract_scalar(to_string(event), "$.alert_message"),
+        json_extract_scalar(to_string(event), "$.description"),
+        json_extract_scalar(to_string(event), "$.body"),
+        json_extract_scalar(to_string(event), "$.subject")
+    ),
+    crytica_alert_description = coalesce(
+        json_extract_scalar(to_string(event), "$.description"),
+        json_extract_scalar(to_string(event), "$.alert_type_description"),
+        json_extract_scalar(to_string(event), "$.alert_message")
+    ),
+    crytica_alert_severity = lowercase(json_extract_scalar(to_string(event), "$.severity")),
+    crytica_alert_priority = lowercase(json_extract_scalar(to_string(event), "$.priority")),
+    crytica_xdm_alert_severity = if(
+        lowercase(json_extract_scalar(to_string(event), "$.severity")) = "critical", "High",
+        lowercase(json_extract_scalar(to_string(event), "$.severity")) = "high", "High",
+        lowercase(json_extract_scalar(to_string(event), "$.severity")) = "medium", "Medium",
+        lowercase(json_extract_scalar(to_string(event), "$.severity")) = "low", "Low",
+        lowercase(json_extract_scalar(to_string(event), "$.severity")) = "informational", "Low",
+        null
+    ),
+    crytica_status = lowercase(json_extract_scalar(to_string(event), "$.status")),
+    crytica_event_outcome = if(
+        lowercase(json_extract_scalar(to_string(event), "$.status")) = "success", "SUCCESS",
+        json_extract_scalar(to_string(event), "$.status") = null, null,
+        json_extract_scalar(to_string(event), "$.status") = "", null,
+        "FAILED"
+    )
+// --- event and object context ------------------------------------------------
+| alter
+    crytica_app = json_extract_scalar(to_string(event), "$.app"),
+    crytica_vendor_product = json_extract_scalar(to_string(event), "$.vendor_product"),
+    crytica_event_type = json_extract_scalar(to_string(event), "$.type"),
+    crytica_ids_type = json_extract_scalar(to_string(event), "$.ids_type"),
+    crytica_change_type = json_extract_scalar(to_string(event), "$.change_type"),
+    crytica_category = json_extract_scalar(to_string(event), "$.category"),
+    crytica_subject = json_extract_scalar(to_string(event), "$.subject"),
+    crytica_body = json_extract_scalar(to_string(event), "$.body"),
+    crytica_object = json_extract_scalar(to_string(event), "$.object"),
+    crytica_object_path = json_extract_scalar(to_string(event), "$.object_path"),
+    crytica_element_name = json_extract_scalar(to_string(event), "$.element_name"),
+    crytica_file_name = json_extract_scalar(to_string(event), "$.file_name"),
+    crytica_file_path = json_extract_scalar(to_string(event), "$.file_path"),
+    crytica_file_create_epoch = to_number(json_extract_scalar(to_string(event), "$.file_create_time")),
+    crytica_element_create_epoch = to_number(json_extract_scalar(to_string(event), "$.element_create_date")),
+    crytica_target_path = coalesce(
+        json_extract_scalar(to_string(event), "$.file_path"),
+        json_extract_scalar(to_string(event), "$.object_path"),
+        json_extract_scalar(to_string(event), "$.object"),
+        json_extract_scalar(to_string(event), "$.element_name")
+    )
+// --- device and monitor context ---------------------------------------------
+| alter
+    crytica_host = coalesce(
+        json_extract_scalar(to_string(event), "$.dest"),
+        json_extract_scalar(to_string(event), "$.device_name"),
+        host
+    ),
+    crytica_dest = json_extract_scalar(to_string(event), "$.dest"),
+    crytica_device_id = json_extract_scalar(to_string(event), "$.device_id"),
+    crytica_device_uid = json_extract_scalar(to_string(event), "$.device_uid"),
+    crytica_device_name = json_extract_scalar(to_string(event), "$.device_name"),
+    crytica_device_os_type_name = json_extract_scalar(to_string(event), "$.device_os_type_name"),
+    crytica_os = coalesce(
+        json_extract_scalar(to_string(event), "$.os"),
+        json_extract_scalar(to_string(event), "$.device_os_type_name"),
+        json_extract_scalar(to_string(`fields`), "$.device_os_flavor"),
+        json_extract_scalar(to_string(`fields`), "$.device_os_description")
+    ),
+    crytica_monitor_id = json_extract_scalar(to_string(event), "$.monitor_id"),
+    crytica_device_net_loc_name = json_extract_scalar(to_string(event), "$.device_net_loc_name")
+// --- statistical context; zero-valued on threat alerts ----------------------
+| alter
+    crytica_measurement_type = to_integer(json_extract_scalar(to_string(event), "$.measurement_type")),
+    crytica_measured_value = to_integer(json_extract_scalar(to_string(event), "$.measured_value")),
+    crytica_q1_value = to_integer(json_extract_scalar(to_string(event), "$.q1_value")),
+    crytica_q2_value = to_integer(json_extract_scalar(to_string(event), "$.q2_value")),
+    crytica_q3_value = to_integer(json_extract_scalar(to_string(event), "$.q3_value")),
+    crytica_iqr_value = to_integer(json_extract_scalar(to_string(event), "$.iqr_value")),
+    crytica_min_value = to_integer(json_extract_scalar(to_string(event), "$.min_value")),
+    crytica_max_value = to_integer(json_extract_scalar(to_string(event), "$.max_value")),
+    crytica_sample_size = to_integer(json_extract_scalar(to_string(event), "$.sample_size"))
+// --- scan/module context from the top-level fields object --------------------
+| alter
+    crytica_scan_id = json_extract_scalar(to_string(`fields`), "$.scan_id"),
+    crytica_scan_epoch = to_number(json_extract_scalar(to_string(`fields`), "$.scan_date")),
+    crytica_scanned_elements = to_integer(json_extract_scalar(to_string(`fields`), "$.scanned_elements")),
+    crytica_total_elements = to_integer(json_extract_scalar(to_string(`fields`), "$.total_elements")),
+    crytica_scan_scope = json_extract_scalar(to_string(`fields`), "$.scan_scope"),
+    crytica_scan_alerts_counter = to_integer(json_extract_scalar(to_string(`fields`), "$.scan_alerts_counter")),
+    crytica_device_os_type_id = to_integer(json_extract_scalar(to_string(`fields`), "$.device_os_type_id")),
+    crytica_device_processor_type_id = to_integer(json_extract_scalar(to_string(`fields`), "$.device_processor_type_id")),
+    crytica_device_processor_type_name = json_extract_scalar(to_string(`fields`), "$.device_processor_type_name"),
+    crytica_device_net_loc_ip = json_extract_scalar(to_string(`fields`), "$.device_net_loc_ip");
