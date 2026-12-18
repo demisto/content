@@ -248,6 +248,8 @@ tasks:
         simple: ${inputs.opt_timeout}
       run_as_root:
         simple: ${inputs.run_as_root}
+      user_tags:
+        simple: ${inputs.user_tags}
       case_id:
         simple: ${inputs.case_id}
       create_case:
@@ -742,6 +744,11 @@ inputs:
   required: false
   description: Whether to change the extension to a valid one.
   playbookInputQuery:
+- key: user_tags
+  value: {}
+  required: false
+  description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+  playbookInputQuery:
 - key: case_id
   value: {}
   required: false
@@ -780,6 +787,7 @@ inputSections:
   - opt_network_residential_proxy_geo
   - opt_privacy_type
   - opt_timeout
+  - user_tags
   name: Options
   description: ""
 - inputs:

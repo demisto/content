@@ -63,8 +63,13 @@ def get_teamspace_parameters(params: dict) -> dict[str, str]:
 
 
 def get_analysis_arguments(params: dict, args: dict) -> dict:
-    """Resolve case precedence without forwarding disabled or conflicting options."""
+    """Prepare optional tags and resolve Teamspace case selection for a new analysis."""
     analysis_args = args.copy()
+    tags = argToList(analysis_args.pop("user_tags", None), transform=lambda tag: str(tag).strip())
+    user_tags = ",".join(tag for tag in tags if tag)
+    if user_tags:
+        analysis_args["user_tags"] = user_tags
+
     case_id = analysis_args.pop("case_id", None)
     create_case = analysis_args.pop("create_case", False)
     for name in ("team_id", "customer_id", "new_case", "view_as_no_case"):

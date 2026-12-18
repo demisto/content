@@ -238,6 +238,8 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      user_tags:
+        simple: ${inputs.user_tags}
       case_id:
         simple: ${inputs.case_id}
       create_case:
@@ -703,6 +705,11 @@ inputs:
   required: false
   description: 'The timeout value. Size range: 10-660.'
   playbookInputQuery:
+- key: user_tags
+  value: {}
+  required: false
+  description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+  playbookInputQuery:
 - key: case_id
   value: {}
   required: false
@@ -739,6 +746,7 @@ inputSections:
   - opt_network_residential_proxy_geo
   - opt_privacy_type
   - opt_timeout
+  - user_tags
   name: Options
   description: ""
 outputSections:

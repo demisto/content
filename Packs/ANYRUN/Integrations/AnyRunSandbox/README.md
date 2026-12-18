@@ -61,6 +61,12 @@ With Teamspace enabled, the six detonation commands and their XSOAR/XDR playbook
 When Teamspace is disabled, both case inputs are ignored. Empty or whitespace-only Case IDs
 are treated as absent. Case selection applies only to analysis submission.
 
+## User tags
+
+Use `user_tags` to label new file and URL analyses. Tags do not require Teamspace.
+Enter tags as a comma-separated string in a detonation command or in the playbook's Options section.
+For example, `!anyrun-detonate-url-windows obj_url="https://example.com" user_tags="phishing,triage-1"` adds two tags to the analysis.
+
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
@@ -98,6 +104,7 @@ Perform File analysis using Windows VM.
 | obj_ext_cmd | Optional command line. | Optional |
 | obj_force_elevation | Forces the file to execute with elevated privileges and an elevated token (for PE32, PE32+, PE64 files only). Default is False. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
@@ -136,6 +143,7 @@ Perform URL analysis using Windows VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 240. | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox, Internet Explorer, Microsoft Edge. Default is Google Chrome. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
@@ -174,6 +182,7 @@ Perform File analysis using Linux VM.
 | obj_ext_cmd | Optional command line.                                                                                                                          | Optional |
 | run_as_root | Run file with superuser privileges. Default is True.                                                                                            | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                                     | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
@@ -210,6 +219,7 @@ Perform URL analysis using Linux VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120.                                                                            | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox. Default is Google Chrome.                                   | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                    | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
@@ -244,6 +254,7 @@ Perform File analysis using Android VM.
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
 | obj_ext_cmd | Optional command line. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
@@ -277,6 +288,7 @@ Perform URL analysis using Android VM.
 | opt_network_residential_proxy_geo | Residential proxy geo location option. Example: US, AU. Default is fastest. | Optional |
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 

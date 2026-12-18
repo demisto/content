@@ -211,6 +211,11 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
     - name: case_id
       prettyname: Case ID
       description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
@@ -370,6 +375,11 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
     - name: case_id
       prettyname: Case ID
       description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
@@ -527,6 +537,11 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
     - name: case_id
       prettyname: Case ID
       description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
@@ -666,6 +681,11 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
     - name: case_id
       prettyname: Case ID
       description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
@@ -780,6 +800,11 @@ script:
       - 'false'
     - description: 'Optional command line.'
       name: obj_ext_cmd
+      required: false
+      type: String
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
       required: false
       type: String
     - name: case_id
@@ -904,6 +929,11 @@ script:
       predefined:
       - 'Google Chrome'
       - 'Mozilla Firefox'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
     - name: case_id
       prettyname: Case ID
       description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.

@@ -55,7 +55,21 @@ def test_disabled_teamspace_does_not_validate_supplied_values(enabled: bool | st
     assert args["case_id"] == 123  # The caller's arguments are not changed.
 
 
-CASE_SELECTIONS = [
+SUBMISSION_OPTIONS = [
+    pytest.param({}, {"user_tags": " SOC, triage-1, "}, {"user_tags": "SOC,triage-1"}, id="tags-without-teamspace"),
+    pytest.param(
+        {"enable_teamspace": "Disabled"},
+        {"user_tags": ["SOC", " triage-1 "]},
+        {"user_tags": "SOC,triage-1"},
+        id="tags-from-list",
+    ),
+    pytest.param(
+        {"enable_teamspace": "Enabled"},
+        {"case_id": "case", "user_tags": "phishing"},
+        {"caseId": "case", "user_tags": "phishing"},
+        id="tags-with-case",
+    ),
+    pytest.param({}, {"user_tags": " , "}, {}, id="blank-tags"),
     pytest.param({}, {}, {}, id="legacy-defaults"),
     pytest.param({"enable_teamspace": "Disabled"}, {"case_id": "case", "create_case": True}, {}, id="disabled"),
     pytest.param(
@@ -95,15 +109,15 @@ def request_fields(request: Any) -> dict:
     "os_name,connector_type", [("windows", WindowsConnector), ("linux", LinuxConnector), ("android", AndroidConnector)]
 )
 @pytest.mark.parametrize("analysis_type", ["file", "url"])
-@pytest.mark.parametrize("settings,case_args,expected", CASE_SELECTIONS)
-def test_detonation_sends_only_selected_teamspace_fields(
+@pytest.mark.parametrize("settings,submission_args,expected", SUBMISSION_OPTIONS)
+def test_detonation_sends_selected_tags_and_teamspace_fields(
     mocker: Any,
     requests_mock: Any,
     os_name: str,
     connector_type: type,
     analysis_type: str,
     settings: dict,
-    case_args: dict,
+    submission_args: dict,
     expected: dict,
 ) -> None:
     params = {"credentials": {"password": "test-key"}, "team_id": "team", "customer_id": "customer", **settings}
@@ -117,7 +131,8 @@ def test_detonation_sends_only_selected_teamspace_fields(
         sandbox, "get_file_content", side_effect=lambda args: {**args, "file_content": b"sample", "filename": "sample.txt"}
     )
     requests_mock.post("https://api.any.run/v1/analysis", json={"data": {"taskid": "task-id"}})
-    args = {**case_args, **({"obj_url": "https://example.com"} if analysis_type == "url" else {})}
+    args = {**submission_args, **({"obj_url": "https://example.com"} if analysis_type == "url" else {})}
+    original_args = args.copy()
 
     getattr(sandbox, f"detonate_{analysis_type}_{os_name}")(params, args)
 
@@ -129,11 +144,11 @@ def test_detonation_sends_only_selected_teamspace_fields(
         expected_fields = {
             key: str(value).lower() if isinstance(value, bool) else value for key, value in expected_fields.items()
         }
-    teamspace_fields = {"teamId", "customerId", "caseId", "newCase", "viewAsNoCase"}
-    assert {key: fields[key] for key in fields.keys() & teamspace_fields} == expected_fields
+    submission_fields = {"user_tags", "teamId", "customerId", "caseId", "newCase", "viewAsNoCase"}
+    assert {key: fields[key] for key in fields.keys() & submission_fields} == expected_fields
     assert "create_case" not in fields
     assert requests_mock.call_count == 1
-    assert args == {**case_args, **({"obj_url": "https://example.com"} if analysis_type == "url" else {})}
+    assert args == original_args
 
 
 @pytest.mark.parametrize("enabled", ["Enabled", "Disabled"])
