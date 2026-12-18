@@ -1,0 +1,329 @@
+id: Update Live Briefs - Dataminr CTTI
+version: -1
+name: Update Live Briefs - Dataminr CTTI
+description: Copies this issue's live brief and its timestamp onto the older open issues of the same CTTI event. The copied brief links to the newer alert.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: c35ef3f5-f5d1-5252-b543-001a4fb2c782
+    type: start
+    task:
+      id: c35ef3f5-f5d1-5252-b543-001a4fb2c782
+      version: -1
+      name: ''
+      description: ''
+      type: start
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '1':
+    id: '1'
+    taskid: c21370f3-2d31-5a4a-bea4-2c8a50051d74
+    type: condition
+    task:
+      id: c21370f3-2d31-5a4a-bea4-2c8a50051d74
+      version: -1
+      name: Is a live brief, its timestamp and an Event ID present?
+      description: Checks that this issue has a live brief to copy, its timestamp and an Event ID.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '5'
+      'yes':
+      - '2'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttilivebrief
+            iscontext: true
+          right:
+            value: {}
+      - - operator: isNotEqualString
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttilivebrief
+            iscontext: true
+          right:
+            value:
+              simple: N/A
+      - - operator: isAfter
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttiintelagentstimestamp
+            iscontext: true
+          right:
+            value:
+              simple: '0001-01-02T00:00:00Z'
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: eventid
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 200
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '2':
+    id: '2'
+    taskid: 0f7dc0c3-0da4-5445-98aa-df54507e8114
+    type: regular
+    task:
+      id: 0f7dc0c3-0da4-5445-98aa-df54507e8114
+      version: -1
+      name: Search older open issues of the same event
+      description: Searches the older open Dataminr CTTI Alert issues of the same CTTI event.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: SearchIncidentsV2
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      limit:
+        complex:
+          root: inputs.number_of_incidents_to_update
+      query:
+        simple: -status:closed type:"Dataminr CTTI Alert" eventid:"${alert.eventid}" occurred:<${alert.occurred}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '3':
+    id: '3'
+    taskid: 174e9234-ac25-5654-8dcf-f37aee19048e
+    type: condition
+    task:
+      id: 174e9234-ac25-5654-8dcf-f37aee19048e
+      version: -1
+      name: Found any?
+      description: Checks whether any older issue was found.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '5'
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: foundIncidents
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '4':
+    id: '4'
+    taskid: e6608e1c-e3d7-54a1-a37f-d378b0ac192e
+    type: regular
+    task:
+      id: e6608e1c-e3d7-54a1-a37f-d378b0ac192e
+      version: -1
+      name: Copy the latest live brief to them
+      description: commands.local.cmd.set.incident
+      type: regular
+      iscommand: true
+      brand: Builtin
+      script: Builtin|||setIncident
+    nexttasks:
+      '#none#':
+      - '6'
+    scriptarguments:
+      id:
+        complex:
+          root: foundIncidents
+          accessor: id
+      dataminrcttilivebrief:
+        complex:
+          root: alert
+          accessor: dataminrcttilivebrief
+      dataminrcttiintelagentstimestamp:
+        complex:
+          root: alert
+          accessor: dataminrcttiintelagentstimestamp
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 220,
+          "y": 800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '5':
+    id: '5'
+    taskid: 9b4c5439-f48e-5b26-8739-e4418c263dab
+    type: regular
+    task:
+      id: 9b4c5439-f48e-5b26-8739-e4418c263dab
+      version: -1
+      name: Nothing to update
+      description: Prints text to the War Room (Markdown supported).
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: Print
+    nexttasks:
+      '#none#':
+      - '6'
+    scriptarguments:
+      value:
+        simple: No other open issue for this CTTI event.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 680,
+          "y": 800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '6':
+    id: '6'
+    taskid: 93c96ef5-d0db-54b4-a313-f308608cec13
+    type: title
+    task:
+      id: 93c96ef5-d0db-54b4-a313-f308608cec13
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1000
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 1000,
+        "width": 840,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+inputs:
+- key: number_of_incidents_to_update
+  value:
+    simple: '100'
+  required: false
+  description: The number of older issues of the same event to update with the latest live brief.
+  playbookInputQuery: null
+outputs: []
+tests:
+- No tests (auto formatted)
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam

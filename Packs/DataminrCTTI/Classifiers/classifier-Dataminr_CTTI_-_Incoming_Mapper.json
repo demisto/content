@@ -1,0 +1,409 @@
+{
+    "description": "Incoming Mapper for Dataminr CTTI.",
+    "feed": false,
+    "id": "Dataminr CTTI - Incoming Mapper",
+    "name": "Dataminr CTTI - Incoming Mapper",
+    "type": "mapping-incoming",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "mapping": {
+        "Dataminr CTTI Alert": {
+            "dontMapEventToLabels": false,
+            "internalMapping": {
+                "Alert Name": {
+                    "complex": {
+                        "filters": [],
+                        "root": "issue_name",
+                        "transformers": []
+                    }
+                },
+                "details": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.headline",
+                        "transformers": []
+                    }
+                },
+                "Description": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.headline",
+                        "transformers": []
+                    }
+                },
+                "External Link": {
+                    "complex": {
+                        "filters": [],
+                        "root": "appLinks",
+                        "transformers": [],
+                        "accessor": "detail"
+                    }
+                },
+                "Event ID": {
+                    "complex": {
+                        "filters": [],
+                        "root": "eventId",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Alert ID": {
+                    "complex": {
+                        "filters": [],
+                        "root": "alertId",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Alert Severity": {
+                    "complex": {
+                        "filters": [],
+                        "root": "severity_name",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Alert Timestamp": {
+                    "complex": {
+                        "filters": [],
+                        "root": "alert_time",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Alert Topics": {
+                    "complex": {
+                        "filters": [],
+                        "root": "classification.topics",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Matched Companies": {
+                    "complex": {
+                        "filters": [],
+                        "root": "classification.companies",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Matched Saved Searches": {
+                    "complex": {
+                        "filters": [],
+                        "root": "matchedSavedSearches",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Entity Vulnerabilities": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.vulnerability",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity Threat Actors": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.threatActor",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity Malware": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.malware",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity IP Addresses": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.ipAddress",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity URLs": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.url",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity ASNs": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.asOrg",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Entity Hashes": {
+                    "complex": {
+                        "filters": [],
+                        "root": "cyberEntities.hashValue",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "id"
+                    }
+                },
+                "Dataminr CTTI Source Name": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.source",
+                        "transformers": [],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Source URL": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.source",
+                        "transformers": [],
+                        "accessor": "expandedHref"
+                    }
+                },
+                "Dataminr CTTI Source Channels": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.source",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "channels"
+                    }
+                },
+                "Dataminr CTTI Source Text": {
+                    "complex": {
+                        "filters": [],
+                        "root": "source_text",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Event Location Name": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.location",
+                        "transformers": [],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Event Location Radius": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.location",
+                        "transformers": [],
+                        "accessor": "probabilityRadius"
+                    }
+                },
+                "Dataminr CTTI Event Location Places": {
+                    "complex": {
+                        "filters": [],
+                        "root": "coreAlert.location.places",
+                        "transformers": [
+                            {
+                                "operator": "join",
+                                "args": {
+                                    "separator": {
+                                        "isContext": false,
+                                        "value": {
+                                            "simple": ", "
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "accessor": "name"
+                    }
+                },
+                "Dataminr CTTI Event Location Coordinates": {
+                    "complex": {
+                        "filters": [],
+                        "root": "location_coordinates",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Live Brief": {
+                    "complex": {
+                        "filters": [],
+                        "root": "live_brief_md",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Intel Agents Summary": {
+                    "complex": {
+                        "filters": [],
+                        "root": "intel_agents_md",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Predictive Intelligence": {
+                    "complex": {
+                        "filters": [],
+                        "root": "predictive_md",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Mitigations": {
+                    "complex": {
+                        "filters": [],
+                        "root": "mitigations_md",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Intel Agents Timestamp": {
+                    "complex": {
+                        "filters": [],
+                        "root": "intel_updated_at",
+                        "transformers": []
+                    }
+                },
+                "Dataminr CTTI Media": {
+                    "complex": {
+                        "filters": [],
+                        "root": "media_md",
+                        "transformers": []
+                    }
+                }
+            }
+        },
+        "dbot_classification_incident_type_all": {
+            "dontMapEventToLabels": false,
+            "internalMapping": {
+                "Alert ID": {
+                    "simple": "alertId"
+                }
+            }
+        }
+    }
+}

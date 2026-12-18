@@ -1,0 +1,37 @@
+[
+    {
+        "entity": "d41d8cd98f00b204e9800998ecf8427e",
+        "payload": {
+            "hashType": "MD5",
+            "hashValue": "d41d8cd98f00b204e9800998ecf8427e"
+        }
+    },
+    {
+        "entity": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+        "payload": {
+            "hashType": "SHA1",
+            "hashValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        }
+    },
+    {
+        "entity": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "payload": {
+            "hashType": "SHA256",
+            "hashValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+    },
+    {
+        "entity": "/etc/passwd",
+        "payload": {
+            "hashType": "filepath",
+            "hashValue": "/etc/passwd"
+        }
+    },
+    {
+        "entity": "invoice.pdf",
+        "payload": {
+            "hashType": "filepath",
+            "hashValue": "invoice.pdf"
+        }
+    }
+]

@@ -1,0 +1,35 @@
+{
+    "trigger_id": "b962d4d2abc941448e8ac3d3f9d697ac",
+    "trigger_name": "Enrich Issue - Dataminr CTTI",
+    "playbook_id": "Enrich Issue - Dataminr CTTI",
+    "description": "Runs the Enrich Issue - Dataminr CTTI playbook on every new Dataminr CTTI Alert issue, including correlation-rule issues that carry a Dataminr CTTI Alert ID.",
+    "suggestion_reason": "Recommended for Dataminr CTTI Alert issues.",
+    "alerts_filter": {
+        "filter": {
+            "OR": [
+                {
+                    "AND": [
+                        {
+                            "SEARCH_FIELD": "alert_type",
+                            "SEARCH_TYPE": "EQ",
+                            "SEARCH_VALUE": "Dataminr CTTI Alert"
+                        }
+                    ]
+                },
+                {
+                    "AND": [
+                        {
+                            "SEARCH_FIELD": "dataminrcttialertid",
+                            "SEARCH_TYPE": "NIS_EMPTY",
+                            "SEARCH_VALUE": "&lt;No Value&gt;"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "xsiam"
+    ]
+}
