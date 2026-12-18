@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from Palo_Alto_Networks_Enterprise_DLP import (
     exemption_eligible_command,
     fetch_incidents,
     fetch_notifications,
+    get_incident_details_command,
     main,
     parse_created_date,
     parse_dlp_report,
@@ -356,6 +358,175 @@ def test_update_incident_exemption_granted(requests_mock, response, expected_out
 
     assert result.outputs_prefix == "Exemption"
     assert result.outputs == expected_output
+
+
+INCIDENT_DETAILS_ROW = {
+    "id": "07442240-28ce-4bc0-af65-7b8b761998ee",
+    "tsg_id": "1858263978",
+    "control_point": "NGFW",
+    "created_date": 1792735127026000,
+    "modified_date": 1792735127026000,
+    "status": "New",
+    "severity": "5",
+    "direction": "upload",
+    "report_id": "2064009363",
+    "source_region": "US",
+    "source": "192.0.2.10",
+    "destination": "198.51.100.20",
+    "url": "https://dlptest.com/wp-admin/admin-ajax.php",
+    "action": "alert",
+    "asset_name": "ssn_test.txt",
+    "asset_hash": "9734cca15c68a9712e95e7f6d0270d1107ca55f6ec78d8515cb76a0532da6503",
+    "asset_size": 1428.0,
+    "app_type": "web-browsing",
+    "data_profiles": [{"id": "11995187", "is_parent": True, "name": "Simple SSN", "version": 1}],
+    "device_info": {"ip": "192.0.2.10", "serial_number": "024401000051"},
+    "user_id": "dlp_auto_user_51",
+}
+INCIDENT_DETAILS_URL = DLP_URL.replace("/v1/", "/v4/api/incidents/")
+
+
+def test_get_incident_details(requests_mock):
+    """
+    Given:
+        - An existing incident.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - The incident is requested from the v4 API with the access token.
+        - The whole incident is returned in the context under DLP.IncidentDetails.
+        - The human readable output shows the main attributes, with the dates in ISO 8601 format.
+    """
+    incident_id = INCIDENT_DETAILS_ROW["id"]
+    response = {"rows": [INCIDENT_DETAILS_ROW], "status": "READY", "total_rows": 1}
+    requests_mock.get(f"{INCIDENT_DETAILS_URL}{incident_id}", json=response)
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    result = get_incident_details_command(client, {"incident_id": incident_id})
+
+    assert requests_mock.last_request.headers["Authorization"].startswith("Bearer ")
+    assert result.outputs_prefix == "DLP.IncidentDetails"
+    assert result.outputs_key_field == "id"
+    assert result.outputs == INCIDENT_DETAILS_ROW
+    assert result.raw_response == response
+    assert INCIDENT_DETAILS_ROW["asset_hash"] in result.readable_output
+    assert "2026-10-23T05:58:47.026000+00:00" in result.readable_output
+    assert "1792735127026000" not in result.readable_output
+
+
+def test_get_incident_details_not_found(requests_mock):
+    """
+    Given:
+        - An incident ID that does not exist, for which the API returns no rows.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - A message is returned and the context is not updated.
+    """
+    requests_mock.get(f"{INCIDENT_DETAILS_URL}abc", json={"rows": [], "status": "READY", "total_rows": 0})
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    result = get_incident_details_command(client, {"incident_id": "abc"})
+
+    assert result.readable_output == "No incident was found with the ID abc."
+    assert result.outputs is None
+
+
+def test_get_incident_details_pending(requests_mock):
+    """
+    Given:
+        - The API reports that the details are not ready and returns no rows.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - An error asking to try again is raised, instead of reporting that the incident does not exist.
+    """
+    requests_mock.get(f"{INCIDENT_DETAILS_URL}abc", json={"rows": [], "status": "PENDING"})
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    with pytest.raises(DemistoException, match="not ready yet"):
+        get_incident_details_command(client, {"incident_id": "abc"})
+
+
+@pytest.mark.parametrize(
+    "status_code, body, expected_error",
+    [
+        (400, {"error": "Invalid parameter: incident id"}, "got status code 400. Invalid parameter: incident id"),
+        (500, {"message": "Internal error"}, "got status code 500. Internal error"),
+        (400, None, "got status code 400. Could not determine the error reason."),
+    ],
+)
+def test_get_incident_details_api_error(requests_mock, status_code, body, expected_error):
+    """
+    Given:
+        - The API rejects the request.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - An error with the status code and the API message is raised.
+    """
+    requests_mock.get(f"{INCIDENT_DETAILS_URL}abc", status_code=status_code, json=body)
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    with pytest.raises(DemistoException, match=expected_error):
+        get_incident_details_command(client, {"incident_id": "abc"})
+
+
+@pytest.mark.parametrize("args", [{}, {"incident_id": ""}, {"incident_id": "   "}, {"incident_id": None}])
+def test_get_incident_details_missing_incident_id(requests_mock, args):
+    """
+    Given:
+        - No incident ID.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - An error is raised and no request is sent.
+    """
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    with pytest.raises(DemistoException, match="The incident_id argument is required"):
+        get_incident_details_command(client, args)
+
+    assert not requests_mock.called
+
+
+def test_get_incident_details_encodes_incident_id(requests_mock):
+    """
+    Given:
+        - An incident ID that contains characters that are not valid in a URL path segment.
+    When:
+        - Running the pan-dlp-get-incident-details command.
+    Then:
+        - The ID is encoded and cannot change the path of the request.
+    """
+    requests_mock.get(re.compile(f"{INCIDENT_DETAILS_URL}.*"), json={"rows": []})
+    client = Client(DLP_URL, AUTH_URL, CREDENTIALS, True, False)
+
+    get_incident_details_command(client, {"incident_id": "a/b?c=d"})
+
+    assert requests_mock.last_request.url == f"{INCIDENT_DETAILS_URL}a%2Fb%3Fc%3Dd"
+
+
+def test_get_incident_details_main(requests_mock, mocker):
+    """
+    Given:
+        - The pan-dlp-get-incident-details command is called through the integration entry point.
+    When:
+        - Running main.
+    Then:
+        - The incident details are returned to the war room.
+    """
+    incident_id = INCIDENT_DETAILS_ROW["id"]
+    requests_mock.get(f"{INCIDENT_DETAILS_URL}{incident_id}", json={"rows": [INCIDENT_DETAILS_ROW], "status": "READY"})
+    mocker.patch.object(demisto, "command", return_value="pan-dlp-get-incident-details")
+    mocker.patch.object(demisto, "args", return_value={"incident_id": incident_id})
+    mocker.patch.object(demisto, "params", return_value={"credentials": CREDENTIALS})
+    mocker.patch.object(demisto, "results")
+
+    main()
+
+    entry = demisto.results.call_args_list[0][0][0]
+    assert entry["EntryContext"] == {"DLP.IncidentDetails(val.id && val.id == obj.id)": INCIDENT_DETAILS_ROW}
 
 
 def test_get_dlp_report(requests_mock, mocker):

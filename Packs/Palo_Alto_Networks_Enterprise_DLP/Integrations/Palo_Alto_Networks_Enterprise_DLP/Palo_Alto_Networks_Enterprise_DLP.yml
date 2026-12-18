@@ -366,6 +366,139 @@ script:
       description: The exemption duration, for example "30 minutes" or "2.0 hours", only available for "EXCEPTION_GRANTED".
       type: string
     description: Updates a DLP incident with user feedback.
+  - name: pan-dlp-get-incident-details
+    arguments:
+    - name: incident_id
+      required: true
+      description: The ID of the incident to get the details of (the PAN DLP Incident ID incident field).
+    outputs:
+    - contextPath: DLP.IncidentDetails.id
+      description: The incident ID.
+      type: string
+    - contextPath: DLP.IncidentDetails.tsg_id
+      description: The ID of the tenant service group (TSG) the incident belongs to.
+      type: string
+    - contextPath: DLP.IncidentDetails.control_point
+      description: The channel the incident was detected on, for example NGFW, PRISMA_ACCESS, ENDPOINT_DLP, SAAS_API or EMAIL_DLP.
+      type: string
+    - contextPath: DLP.IncidentDetails.status
+      description: The incident status.
+      type: string
+    - contextPath: DLP.IncidentDetails.severity
+      description: The incident severity, from 1 (Informational) to 5 (Critical).
+      type: string
+    - contextPath: DLP.IncidentDetails.action
+      description: The action taken on the activity, for example block or alert.
+      type: string
+    - contextPath: DLP.IncidentDetails.created_date
+      description: The time the incident was created, in microseconds since the epoch.
+      type: number
+    - contextPath: DLP.IncidentDetails.modified_date
+      description: The time the incident was last modified, in microseconds since the epoch.
+      type: number
+    - contextPath: DLP.IncidentDetails.report_id
+      description: The ID of the DLP report of the scan that created the incident. It can be used with the pan-dlp-get-report command.
+      type: string
+    - contextPath: DLP.IncidentDetails.report_date
+      description: The time of the scan, in microseconds since the epoch.
+      type: number
+    - contextPath: DLP.IncidentDetails.source_region
+      description: The region where the incident was created.
+      type: string
+    - contextPath: DLP.IncidentDetails.source
+      description: The source IP address of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.destination
+      description: The destination IP address of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.url
+      description: The URL of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.direction
+      description: The direction of the activity, upload or download.
+      type: string
+    - contextPath: DLP.IncidentDetails.asset_id
+      description: The ID of the asset (file) of the incident.
+      type: string
+    - contextPath: DLP.IncidentDetails.asset_name
+      description: The name of the file of the incident.
+      type: string
+    - contextPath: DLP.IncidentDetails.asset_hash
+      description: The SHA-256 hash of the file of the incident.
+      type: string
+    - contextPath: DLP.IncidentDetails.asset_size
+      description: The size of the file of the incident, in bytes.
+      type: number
+    - contextPath: DLP.IncidentDetails.app_id
+      description: The ID of the application of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.app_name
+      description: The name of the application of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.app_type
+      description: The application type of the activity, for example web-browsing or office365.
+      type: string
+    - contextPath: DLP.IncidentDetails.app_tags
+      description: The tags of the application of the activity.
+      type: unknown
+    - contextPath: DLP.IncidentDetails.data_profiles.id
+      description: The ID of a data profile that matched.
+      type: string
+    - contextPath: DLP.IncidentDetails.data_profiles.name
+      description: The name of a data profile that matched.
+      type: string
+    - contextPath: DLP.IncidentDetails.data_profiles.version
+      description: The version of a data profile that matched.
+      type: number
+    - contextPath: DLP.IncidentDetails.data_profiles.is_parent
+      description: Whether the data profile is the parent profile of the incident.
+      type: boolean
+    - contextPath: DLP.IncidentDetails.data_patterns
+      description: The data patterns that matched, with their detection counts per confidence level.
+      type: unknown
+    - contextPath: DLP.IncidentDetails.policy.policy_type
+      description: The type of the policy of the incident, for example network.
+      type: string
+    - contextPath: DLP.IncidentDetails.device_info.ip
+      description: The IP address of the device.
+      type: string
+    - contextPath: DLP.IncidentDetails.device_info.serial_number
+      description: The serial number of the firewall.
+      type: string
+    - contextPath: DLP.IncidentDetails.device_info.loggedin_users
+      description: The users logged in to the device.
+      type: unknown
+    - contextPath: DLP.IncidentDetails.user_id
+      description: The ID of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.user_email
+      description: The email address of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.user_name
+      description: The name of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.user_location
+      description: The location of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.user_department
+      description: The department of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.user_manager
+      description: The manager of the user of the activity.
+      type: string
+    - contextPath: DLP.IncidentDetails.exception_rule_results
+      description: The results of the exception rules that were evaluated for the incident.
+      type: unknown
+    - contextPath: DLP.IncidentDetails.category
+      description: The incident category, available for SaaS API incidents.
+      type: string
+    - contextPath: DLP.IncidentDetails.tag
+      description: The incident tag, available for SaaS API incidents.
+      type: string
+    - contextPath: DLP.IncidentDetails.resolved_by
+      description: The user who resolved the incident, available for SaaS API incidents.
+      type: string
+    description: Gets the details of a DLP incident, including attributes that fetched incidents do not include, such as the file hash, URL, direction, source and destination IP addresses, user details and device information. The attributes returned depend on the incident channel.
   - name: pan-dlp-exemption-eligible
     arguments:
     - name: data_profile
