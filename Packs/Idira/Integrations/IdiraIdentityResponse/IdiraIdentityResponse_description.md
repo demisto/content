@@ -17,7 +17,7 @@ Complete the following steps in Identity Administration before configuring the i
 
 ### Step 2: Grant the service user the required rights
 
-Assign the service user a role that grants **system-administrator** or **user-management** rights. Identity workforce actions (lock/disable user, force logout, expire password, remove role) require these rights.
+Assign the service user a role that grants **user-management** rights. Identity workforce actions (lock/disable user, force logout, expire password, remove role) require these rights. Some commands, such as removing a user from a role, may require additional permissions.
 
 Privilege Cloud actions (account, session, and credential commands) also require the relevant Safe permissions (List Accounts, Initiate CPM operations, Add account), and Secure Infrastructure Access (SIA) policy actions require the `DpaAdmin` role.
 

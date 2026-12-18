@@ -7,7 +7,7 @@ This is the default integration for this content pack when configured by the Dat
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Identity URL | The Idira Identity tenant FQDN used for OAuth2 authentication and Identity workforce actions \(for example, https://abc1234.id.cyberark.cloud\). | True |
-| Client ID | The username of the service user, without the domain. The service user is configured as an OAuth confidential client and has system-administrator or user-management rights. | True |
+| Client ID | The username of the service user, without the domain. The service user is configured as an OAuth confidential client and has user-management rights. Some commands, such as removing a user from a role, may require additional permissions. | True |
 | Client Secret | The service user password for OAuth2 client_credentials authentication. | True |
 | Privilege Cloud URL | The Idira Privilege Cloud PVWA host \(for example, https://abc1234.privilegecloud.cyberark.cloud\). Required only for the account, session, and credential commands. | False |
 | Secure Infrastructure Access (SIA) URL | The Idira Secure Infrastructure Access host \(for example, https://abc1234.dpa.cyberark.cloud\). Required only for the disable-access-policy and enable-access-policy commands. | False |

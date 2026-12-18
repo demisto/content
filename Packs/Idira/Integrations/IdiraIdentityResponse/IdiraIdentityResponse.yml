@@ -20,7 +20,7 @@ configuration:
   required: true
   type: 0
   section: Connect
-  additionalinfo: The username of the service user, without the domain. The service user is configured as an OAuth confidential client and has system-administrator or user-management rights.
+  additionalinfo: The username of the service user, without the domain. The service user is configured as an OAuth confidential client and has user-management rights. Some commands, such as removing a user from a role, may require additional permissions.
 - name: credentials
   display: Client Secret (Service User Password)
   displaypassword: Client Secret

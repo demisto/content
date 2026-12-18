@@ -271,7 +271,7 @@ class Client(ContentClient):
         if status_code == 403:
             return DemistoException(
                 f"Insufficient permissions: {error}. Identity workforce actions require "
-                "system-administrator or user-management rights."
+                "user-management rights, and some commands may require additional permissions."
             )
         if status_code == 404:
             return DemistoException(

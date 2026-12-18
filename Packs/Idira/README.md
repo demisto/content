@@ -28,7 +28,7 @@ The correlation rules query the `cyberark_isp_raw` dataset, which is not collect
 
 ## Authentication
 
-The integration requests a Bearer token from `https://<tenant>.id.cyberark.cloud/oauth2/platformtoken` using the OAuth 2.0 **client-credentials** flow and sends it on every Identity API call. Identity workforce actions require a service user with **system-administrator** or **user-management** rights.
+The integration requests a Bearer token from `https://<tenant>.id.cyberark.cloud/oauth2/platformtoken` using the OAuth 2.0 **client-credentials** flow and sends it on every Identity API call. Identity workforce actions require a service user with **user-management** rights. Some commands, such as removing a user from a role, may require additional permissions.
 
 Complete the service-user setup in Identity Administration before configuring the integration instance. See the **Idira Identity Response** integration description for the full step-by-step configuration.
 
