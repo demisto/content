@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The integration now collects audit events from the Keeper Admin REST API and authenticates with an API key (scope SIEM:1) instead of a username, password and Keeper Commander device registration. The `keeper-security-register-start`, `keeper-security-register-complete` and `keeper-security-register-test` commands were removed, and modeling rule fields that the API does not return (for example record, team or node identifiers, and result codes) are no longer mapped. Update the instance configuration with a new API key."
+}
