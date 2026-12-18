@@ -1089,7 +1089,7 @@ def build_incident(alert: dict, kind: str, include_event_context: bool) -> dict:
     raw.update({k: v for k, v in derived.items() if v not in (None, "")})
     incident: dict[str, Any] = {
         "name": name,
-        "severity": ALERT_LEVEL_TO_INCIDENT_SEVERITY.get(level, 0),
+        "severity": ALERT_LEVEL_TO_INCIDENT_SEVERITY.get(level or 0, 0),
         "rawJSON": json.dumps(raw),
     }
     if parsed_time:

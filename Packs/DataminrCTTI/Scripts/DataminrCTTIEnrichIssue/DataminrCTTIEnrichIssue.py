@@ -339,7 +339,7 @@ def link_indicators(values: list[str]) -> None:
         except Exception:
             if attempt == LINK_ATTEMPTS:
                 raise
-            time.sleep(LINK_RETRY_SECONDS)
+            time.sleep(LINK_RETRY_SECONDS)  # pylint: disable=E9003
 
 
 def fetch_entities(entity_type: str, ids: list[str]) -> list[dict]:

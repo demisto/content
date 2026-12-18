@@ -125,6 +125,7 @@ def test_asset_rules_say_to_keep_high_and_up_fetched():
         assert m.ASSET_BEFORE in rule["before"]
     assert "Alert Severities" in m.ASSET_BEFORE
 
+
 def test_no_query_line_is_indented():
     """The deployed script once re-indented multi-line literals, which changed the imported queries."""
     for rule in m.RULES:
@@ -142,11 +143,34 @@ def test_the_predefined_names_match_the_rules():
 
 # Every key Import requires (from its error when one is missing); rule_id is assigned on import.
 IMPORT_KEYS = {
-    "alert_category", "dataset", "investigation_query_link", "suppression_enabled", "simple_schedule",
-    "execution_mode", "alert_type", "xql_query", "severity", "mitre_defs", "mapping_strategy", "name", "crontab",
-    "suppression_fields", "lookup_mapping", "alert_description", "timezone", "alert_name", "search_window",
-    "user_defined_category", "suppression_duration", "user_defined_severity", "is_enabled", "alert_domain",
-    "description", "alert_fields", "action", "drilldown_query_timeframe",
+    "alert_category",
+    "dataset",
+    "investigation_query_link",
+    "suppression_enabled",
+    "simple_schedule",
+    "execution_mode",
+    "alert_type",
+    "xql_query",
+    "severity",
+    "mitre_defs",
+    "mapping_strategy",
+    "name",
+    "crontab",
+    "suppression_fields",
+    "lookup_mapping",
+    "alert_description",
+    "timezone",
+    "alert_name",
+    "search_window",
+    "user_defined_category",
+    "suppression_duration",
+    "user_defined_severity",
+    "is_enabled",
+    "alert_domain",
+    "description",
+    "alert_fields",
+    "action",
+    "drilldown_query_timeframe",
 }
 
 
