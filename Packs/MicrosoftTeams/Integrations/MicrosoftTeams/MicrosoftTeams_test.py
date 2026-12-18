@@ -1995,6 +1995,130 @@ def test_chat_update_command(mocker, requests_mock, chat_id, chat_type, expected
 
 
 @pytest.mark.parametrize(
+    "user_data, expected_user_type",
+    [
+        ({"id": "1", "userType": "Member"}, "Member"),
+        ({"id": "1", "userType": "Guest"}, "Guest"),
+        # userType set - indicators are ignored (e.g. B2B "external member" invited as Member)
+        ({"id": "1", "userType": "Member", "creationType": "Invitation", "externalUserState": "Accepted"}, "Member"),
+        # userType missing - no guest indicators
+        ({"id": "1", "userType": None, "userPrincipalName": "user@example.com", "creationType": None}, "Member"),
+        ({"id": "1"}, "Member"),
+        # userType missing - guest indicators
+        ({"id": "1", "userType": None, "creationType": "Invitation"}, "Guest"),
+        ({"id": "1", "userType": None, "externalUserState": "PendingAcceptance"}, "Guest"),
+        ({"id": "1", "userType": None, "userPrincipalName": "user_partner.com#EXT#@example.onmicrosoft.com"}, "Guest"),
+        ({"id": "1", "userType": None, "userPrincipalName": "user_partner.com#ext#@example.onmicrosoft.com"}, "Guest"),
+    ],
+)
+def test_get_user_type(user_data, expected_user_type):
+    """
+    Given:
+      - A user object with userType set, or with userType missing and with/without B2B guest indicators
+    When:
+      - Calling get_user_type
+    Then:
+      - Ensure an explicit userType is returned as is
+      - Ensure a missing userType is inferred as Guest only when a guest indicator is present, otherwise Member
+    """
+    from MicrosoftTeams import get_user_type
+
+    assert get_user_type(user_data) == expected_user_type
+
+
+@pytest.mark.parametrize(
+    "user_type, expected_role",
+    [
+        ("Member", "owner"),
+        ("Guest", "guest"),
+        (None, "owner"),
+        ("", "owner"),
+        ("UnknownType", "owner"),
+    ],
+)
+def test_get_user_role(user_type, expected_role):
+    """
+    Given:
+      - A userType of Member, Guest, None, empty or unrecognized
+    When:
+      - Calling get_user_role
+    Then:
+      - Ensure a valid role is always returned, never None
+    """
+    from MicrosoftTeams import get_user_role
+
+    assert get_user_role(user_type) == expected_role
+
+
+def test_get_user_selects_user_type_fields(requests_mock):
+    """
+    Given:
+      - A user identifier
+    When:
+      - Calling get_user with the default select fields
+    Then:
+      - Ensure the fields required to infer a missing userType are requested
+    """
+    from MicrosoftTeams import get_user
+
+    requests_mock.get("https://graph.microsoft.com/v1.0/users", json={"value": [{"id": "user_id"}]})
+
+    get_user("user@example.com")
+
+    select = requests_mock.request_history[0].qs["$select"][0]
+    for field in ("id", "usertype", "userprincipalname", "creationtype", "externaluserstate"):
+        assert field in select.replace(" ", "").split(",")
+
+
+@pytest.mark.parametrize(
+    "user_data, expected_role",
+    [
+        ({"id": "user_id", "userType": None, "userPrincipalName": "user@example.com"}, "owner"),
+        ({"id": "user_id", "userType": None, "creationType": "Invitation"}, "guest"),
+    ],
+)
+def test_message_send_to_chat_user_without_user_type(mocker, requests_mock, user_data, expected_role):
+    """
+    Given:
+      - A user whose userType is null (internal account, or a guest identified by B2B indicators)
+    When:
+      - Resolving a user as the chat for a oneOnOne chat (microsoft-teams-message-send-to-chat flow)
+    Then:
+      - Ensure the chat is created with a valid role and not "roles": [null],
+        which Graph rejects with a 500 InternalServerError
+    """
+    from MicrosoftTeams import get_chat_id_and_type
+
+    mocker.patch("MicrosoftTeams.get_signed_in_user", return_value={"id": "caller_id"})
+    mocker.patch("MicrosoftTeams.get_user", return_value=[user_data])
+    requests_mock.get("https://graph.microsoft.com/v1.0/chats/", json={"value": []})
+    requests_mock.post("https://graph.microsoft.com/v1.0/chats", json={"id": "chat_id", "chatType": "oneOnOne"})
+
+    get_chat_id_and_type("user@example.com")
+
+    members = requests_mock.request_history[-1].json()["members"]
+    assert members[1]["roles"] == [expected_role]
+
+
+def test_add_user_to_chat_user_without_user_type(requests_mock):
+    """
+    Given:
+      - A userType of None
+    When:
+      - Calling add_user_to_chat
+    Then:
+      - Ensure the member is sent with "roles": ["owner"] and not "roles": [null]
+    """
+    from MicrosoftTeams import add_user_to_chat
+
+    requests_mock.post("https://graph.microsoft.com/v1.0/chats/chat_id/members", json={})
+
+    add_user_to_chat("chat_id", None, "user_id", share_history=True)
+
+    assert requests_mock.request_history[0].json()["roles"] == ["owner"]
+
+
+@pytest.mark.parametrize(
     "chat, member, expected_exit, expected_warning, expected_result, mocked_get_user",
     [
         (
