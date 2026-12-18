@@ -1,0 +1,105 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmdarkwebmentions",
+    "closeForm": true,
+    "content": true,
+    "description": "Darkweb posts that name the issue's asset, one row per post: when it was posted, the forum or channel, the author, the topic, and an excerpt of at most 300 characters around the first mention of the asset, or the opening of a post whose text does not contain it. The excerpt is untrusted text.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmdarkwebmentions",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Darkweb Mentions",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "threshold": 72,
+    "type": "grid",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "columns": [
+        {
+            "displayName": "Posted",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "datetime",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 160
+        },
+        {
+            "displayName": "Forum",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "forum",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 150
+        },
+        {
+            "displayName": "Author",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "nickname",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 150
+        },
+        {
+            "displayName": "Topic",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "topic",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 220
+        },
+        {
+            "displayName": "Excerpt",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "message",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 600
+        }
+    ],
+    "defaultRows": [],
+    "propagationLabels": [
+        "all"
+    ]
+}
