@@ -27,6 +27,8 @@ This playbook does not use any scripts.
 | **Name** | **Description** | **Default Value** | **Required** |
 | --- | --- | --- | --- |
 | UserID | The Idira Identity user unique ID. Defaults to the user ID of the issue. Use the idira-identity-response-get-user-by-name command to resolve a username to its unique ID. | ${issue.userid} | Required |
+| AutoLogout | Whether to log the user out automatically, without manual approval. Possible values: True, False. When False, an analyst must approve the logout before it runs. | False | Optional |
+| ProtectedUsers | A comma-separated list of user IDs that must never be locked or logged out by this playbook, for example administrators and service accounts. Use the same identifier format as UserID. If the user is on this list, the playbook skips the action. |  | Optional |
 
 ## Playbook Outputs
 

@@ -13,7 +13,7 @@ The **Idira** pack lets you trigger response actions in the Idira Identity Secur
 ## This pack includes
 
 * The **Idira Identity Response** integration, which authenticates to the Idira Identity Security Platform Shared Services (ISPSS) using the OAuth 2.0 client-credentials flow and calls the Identity workforce, Privilege Cloud, and SIA APIs to run containment actions.
-* Playbooks that run a single containment action on the issue's user (`${issue.userid}` by default):
+* Playbooks that run a single containment action. Each asks for manual approval before acting; set `AutoLock`, `AutoUnlock`, or `AutoLogout` to `True` to skip the approval. Lock and All Logout default to the issue's user (`${issue.userid}`) and take a `ProtectedUsers` list (administrators, service accounts) that is never acted on. Unlock has no default user and is run manually or from a parent playbook:
   * **Idira - Lock User** - locks the user.
   * **Idira - Unlock User** - reverses a lock or disable.
   * **Idira - All Logout** - ends all of the user's active sessions and cookies.
