@@ -63,11 +63,7 @@ def kv_fields(data: dict, skip: frozenset | set = frozenset()) -> list[dict[str,
     Returns:
         A list of ``{"fields": <Capitalized key>, "values": <value>}`` rows.
     """
-    return [
-        {"fields": key.capitalize(), "values": value}
-        for key, value in data.items()
-        if key not in skip
-    ]
+    return [{"fields": key.capitalize(), "values": value} for key, value in data.items() if key not in skip]
 
 
 def parse_date(value: str | None):
@@ -81,21 +77,15 @@ class Client(ContentClient):
     def _extract_json(self, response: Any, ok_statuses: tuple[int, ...]) -> dict:
         if isinstance(response, dict):
             return response
-        if getattr(response, "status_code", None) in ok_statuses and getattr(
-            response, "content", None
-        ):
+        if getattr(response, "status_code", None) in ok_statuses and getattr(response, "content", None):
             return response.json()
         return {}
 
-    def call_get_request(
-        self, end_point: str, params: dict | None = None, headers: dict | None = None
-    ) -> dict:
+    def call_get_request(self, end_point: str, params: dict | None = None, headers: dict | None = None) -> dict:
         """Call the API with a GET request and return the JSON response."""
         if not headers:
             headers = {"X-Request-ID": str(uuid.uuid4())}
-        response = self._http_request(
-            method="GET", url_suffix=end_point, params=params, headers=headers
-        )
+        response = self._http_request(method="GET", url_suffix=end_point, params=params, headers=headers)
         return self._extract_json(response, (200,))
 
     def populate_custom_fields(self, data: dict) -> dict:
@@ -129,20 +119,14 @@ class Client(ContentClient):
             The incident dict. Severity is always critical (compromised credentials).
         """
 
-        occurred_date = parse_date(
-            event.get("lastModifiedDate") or event.get("createdDate")
-        )
-        breach_date = parse_date(
-            (event.get("compromisedDetails") or {}).get("breachDate", "")
-        )
+        occurred_date = parse_date(event.get("lastModifiedDate") or event.get("createdDate"))
+        breach_date = parse_date((event.get("compromisedDetails") or {}).get("breachDate", ""))
 
         return {
             "type": event.get("categoryLabel", ""),
             "name": event.get("title", ""),
             "occurred": occurred_date.strftime(DATE_FORMAT) if occurred_date else None,
-            "datetimeofthebreach": (
-                breach_date.strftime(DATE_FORMAT) if breach_date else None
-            ),
+            "datetimeofthebreach": (breach_date.strftime(DATE_FORMAT) if breach_date else None),
             "severity": IncidentSeverity.CRITICAL,
             "rawJSON": json.dumps(event),
             "category": event.get("category", ""),
@@ -171,9 +155,7 @@ class Client(ContentClient):
             remaining = 1  # at least the first page
 
             while remaining > 0:
-                response = self.call_get_request(
-                    api_path, params=params, headers=headers
-                )
+                response = self.call_get_request(api_path, params=params, headers=headers)
                 events = response.get("data") or []
                 meta_data = response.get("metaData") or {}
 
@@ -184,17 +166,8 @@ class Client(ContentClient):
                 if total_pages is not None:
                     remaining = total_pages - (page + 1)
                 else:
-                    demisto.debug(
-                        f"{api_path}: totalPages missing, falling back to isLast/hasNext"
-                    )
-                    remaining = (
-                        0
-                        if (
-                            meta_data.get("isLast", True)
-                            or not meta_data.get("hasNext")
-                        )
-                        else 1
-                    )
+                    demisto.debug(f"{api_path}: totalPages missing, falling back to isLast/hasNext")
+                    remaining = 0 if (meta_data.get("isLast", True) or not meta_data.get("hasNext")) else 1
 
                 if not events:  # safety: an empty page means nothing more to read
                     break
@@ -220,9 +193,7 @@ def test_module(client: Client) -> str:
         res = client.call_get_request(_TEST_PATH)
     except DemistoException as e:
         if "Forbidden" in str(e) or "Unauthorized" in str(e):
-            raise DemistoException(
-                "Authorization Error: make sure API Key is correctly set"
-            ) from e
+            raise DemistoException("Authorization Error: make sure API Key is correctly set") from e
         raise
 
     if not res or not res.get("isOrgActive", False):
@@ -233,9 +204,7 @@ def test_module(client: Client) -> str:
     return "ok"
 
 
-def fetch_incidents(
-    client: Client, first_fetch: str, max_fetch: int, params: dict, last_run: dict
-) -> None:
+def fetch_incidents(client: Client, first_fetch: str, max_fetch: int, params: dict, last_run: dict) -> None:
     """Fetch new alerts since the last run and push them to XSOAR as incidents.
 
     The last-run timestamp is captured in UTC *before* querying the API so alerts created
@@ -260,9 +229,7 @@ def fetch_incidents(
     request_params = {
         "size": max_fetch,
         "after": int(after.timestamp() * 1000),
-        "includeThirdParty": argToBoolean(
-            params.get("includeThirdPartyCompromisedAccounts", False)
-        ),
+        "includeThirdParty": argToBoolean(params.get("includeThirdPartyCompromisedAccounts", False)),
     }
     incidents = client.get_incidents(req_params=request_params)
 

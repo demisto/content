@@ -7,7 +7,9 @@
     "url": "https://www.cyfirma.com",
     "email": "integrations@cyfirma.com",
     "created": "2026-12-01T00:00:00Z",
-    "githubUser": ["mohanreddy2121"],
+    "githubUser": [
+        "mohanreddy2121"
+    ],
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],
@@ -38,5 +40,7 @@
         "xsiam"
     ],
     "defaultDataSource": "Cyfirma",
-    "itemPrefix": ["CYFIRMA"]
+    "itemPrefix": [
+        "CYFIRMA"
+    ]
 }
