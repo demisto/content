@@ -20,18 +20,21 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
    | Incidents Fetch Interval| False|
    | Forwarding Rule| False|
    | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| False|
+   | Webhook Listener Username| False|
 
 4. Click **Test** to validate the URLs, token, and connection.
 
+### Access token renewal
+
 Outbound Commvault API requests use an access token that is renewed with the refresh token (`/V4/AccessToken/Renew`).
-The configured access and refresh tokens are used for the first renewal. After each renewal, the new access token,
-the new refresh token, and the earlier of the access token and refresh token expiry times are saved in the integration context.
+The configured access and refresh tokens are used for the first renewal. After each renewal, the new token pair and the earlier of the two expiry times are saved in the integration context.
 The access token is renewed on the next outbound request when its saved expiry is missing or within one minute.
-This also applies to API calls made by long-running Syslog and Webhook listeners; no background refresh runs while the listener is idle.
-Renewal invalidates the previous tokens, so the configured tokens stop working after the first renewal.
+This also applies to API calls made by the long-running Syslog and Webhook listeners; no background refresh runs while a listener is idle.
+
+Every renewal invalidates the previous tokens, so the configured tokens stop working after the first renewal.
+If two executions of the same instance renew at the same time, the second one uses an outdated refresh token and fails.
+Renewal failures stop the outbound request, so renew the tokens before the refresh token expires.
 To use different tokens, update both the access token and the refresh token in the instance configuration.
-Renewal failures stop the outbound request. Renew the tokens before the refresh token expires.
-Every renewal invalidates the previous tokens. If two executions of the same instance renew at the same time, the second one uses an outdated refresh token and fails. In that case, update both tokens in the instance configuration.
 
 ##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
 ##### Note :- Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
@@ -63,7 +66,7 @@ There are no input arguments for this command.
 ### commvault-security-get-generate-token
 
 ***
-Generate Token
+Renews the access token using the refresh token
 
 #### Base Command
 
@@ -77,7 +80,7 @@ There are no input arguments for this command.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether successfully generated access token or not | 
+| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether the access token was renewed successfully or not | 
 
 ### commvault-security-set-disable-saml-provider
 

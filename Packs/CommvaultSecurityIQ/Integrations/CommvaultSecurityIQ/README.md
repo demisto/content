@@ -26,17 +26,19 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
 
 **Note:** When using `Forwarding Rule = Webhook`, you must set **Webhook Listener Credentials** (username + password). The Commvault Cloud webhook sender must be configured to present these same credentials to Cortex using HTTP Basic Auth. To use a custom header API token instead of Basic Auth, set the username to `_header:<HeaderName>` (for example, `_header:X-Commvault-Token`) and put the token in the password field.
 
-## Commands
+### Access token renewal
 
 Outbound Commvault API requests use an access token that is renewed with the refresh token (`/V4/AccessToken/Renew`).
-The configured access and refresh tokens are used for the first renewal. After each renewal, the new access token,
-the new refresh token, and the earlier of the access token and refresh token expiry times are saved in the integration context.
+The configured access and refresh tokens are used for the first renewal. After each renewal, the new token pair and the earlier of the two expiry times are saved in the integration context.
 The access token is renewed on the next outbound request when its saved expiry is missing or within one minute.
-This also applies to API calls made by long-running Syslog and Webhook listeners; no background refresh runs while the listener is idle.
-Renewal invalidates the previous tokens, so the configured tokens stop working after the first renewal.
+This also applies to API calls made by the long-running Syslog and Webhook listeners; no background refresh runs while a listener is idle.
+
+Every renewal invalidates the previous tokens, so the configured tokens stop working after the first renewal.
+If two executions of the same instance renew at the same time, the second one uses an outdated refresh token and fails.
+Renewal failures stop the outbound request, so renew the tokens before the refresh token expires.
 To use different tokens, update both the access token and the refresh token in the instance configuration.
-Renewal failures stop the outbound request. Renew the tokens before the refresh token expires.
-Every renewal invalidates the previous tokens. If two executions of the same instance renew at the same time, the second one uses an outdated refresh token and fails. In that case, update both tokens in the instance configuration.
+
+## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
@@ -63,7 +65,7 @@ There are no input arguments for this command.
 ### commvault-security-get-generate-token
 
 ***
-Generate Token
+Renews the access token using the refresh token
 
 #### Base Command
 
@@ -77,7 +79,7 @@ There are no input arguments for this command.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether successfully generated access token or not |
+| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether the access token was renewed successfully or not |
 
 ### commvault-security-set-disable-saml-provider
 

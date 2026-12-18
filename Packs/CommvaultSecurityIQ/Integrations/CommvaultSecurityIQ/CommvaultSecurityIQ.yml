@@ -104,12 +104,12 @@ script:
       description: Status returned after calling disable data aging API.
       type: string
   - deprecated: false
-    description: Generate Token.
+    description: Renews the access token using the refresh token.
     execution: false
     name: commvault-security-get-generate-token
     outputs:
     - contextPath: CommvaultSecurityIQ.GenerateToken
-      description: Status indicating whether successfully generated access token or not.
+      description: Status indicating whether the access token was renewed successfully or not.
       type: string
   - deprecated: false
     description: Disable SAML provider.
