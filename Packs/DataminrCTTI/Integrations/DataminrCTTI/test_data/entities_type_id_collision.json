@@ -1,0 +1,16 @@
+{
+    "cyberEntities": {
+        "malware": [
+            {
+                "id": "shared-identifier-001",
+                "name": "Shared Malware"
+            }
+        ],
+        "threatActor": [
+            {
+                "id": "shared-identifier-001",
+                "name": "Shared Actor"
+            }
+        ]
+    }
+}

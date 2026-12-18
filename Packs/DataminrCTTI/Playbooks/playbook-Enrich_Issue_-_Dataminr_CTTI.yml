@@ -1,0 +1,886 @@
+id: Enrich Issue - Dataminr CTTI
+version: -1
+name: Enrich Issue - Dataminr CTTI
+description: 'Runs on Dataminr CTTI Alert issues. Each enrichment is its own task and can be turned off: match reasons, a live brief refresh when the fetched alert had none, and one task each for vulnerabilities, malware (with YARA rules), threat actors and IOCs (IP addresses, URLs, ASNs, hashes). The entity tasks create the TIM indicators and link them to the issue. Then Update Live Briefs - Dataminr CTTI copies the newest live brief onto older open issues of the same event. The tasks share the instance''s CTTI API key, so running side by side gives control, not speed.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: a317abe8-c02c-5ed5-adca-3ed19a24bebc
+    type: start
+    task:
+      id: a317abe8-c02c-5ed5-adca-3ed19a24bebc
+      version: -1
+      name: ''
+      description: ''
+      type: start
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '1':
+    id: '1'
+    taskid: 906dd9e8-6fd4-5082-a0de-e6298d187f6e
+    type: condition
+    task:
+      id: 906dd9e8-6fd4-5082-a0de-e6298d187f6e
+      version: -1
+      name: Is Dataminr CTTI integration enabled?
+      description: Checks that an active Dataminr CTTI integration instance exists.
+      type: condition
+      iscommand: false
+      brand: ''
+      scriptName: Exists
+    nexttasks:
+      '#default#':
+      - '2'
+      'yes':
+      - '10'
+      - '12'
+      - '14'
+      - '16'
+      - '18'
+      - '20'
+    scriptarguments:
+      value:
+        complex:
+          root: modules
+          filters:
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: modules.brand
+                iscontext: true
+              right:
+                value:
+                  simple: Dataminr CTTI
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: modules.state
+                iscontext: true
+              right:
+                value:
+                  simple: active
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 200
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '2':
+    id: '2'
+    taskid: ace108f4-1c7d-5a46-a001-2291af5e30a3
+    type: regular
+    task:
+      id: ace108f4-1c7d-5a46-a001-2291af5e30a3
+      version: -1
+      name: Integration is not enabled
+      description: Prints text to the War Room (Markdown supported).
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: Print
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      value:
+        simple: Dataminr CTTI integration is not enabled.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 2930,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '10':
+    id: '10'
+    taskid: 1c767dbc-d5e5-53e8-967d-27c5f7a1e598
+    type: condition
+    task:
+      id: 1c767dbc-d5e5-53e8-967d-27c5f7a1e598
+      version: -1
+      name: Are there saved searches?
+      description: Runs the match_reasons section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '11'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttimatchedsavedsearches
+            iscontext: true
+          right:
+            value: {}
+      - - operator: isNotEqualString
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttimatchedsavedsearches
+            iscontext: true
+          right:
+            value:
+              simple: none
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '11':
+    id: '11'
+    taskid: 6072f4d2-fb02-5d38-960a-1ef6f24ceff0
+    type: regular
+    task:
+      id: 6072f4d2-fb02-5d38-960a-1ef6f24ceff0
+      version: -1
+      name: Match reasons
+      description: Runs DataminrCTTIEnrichIssue with section=match_reasons. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: match_reasons
+      alert_id:
+        complex:
+          root: alert
+          accessor: dataminrcttialertid
+      saved_search:
+        complex:
+          root: alert
+          accessor: dataminrcttimatchedsavedsearches
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '12':
+    id: '12'
+    taskid: 94a1cf0e-b7bc-5cf9-9ce2-d50cc8c48f8f
+    type: condition
+    task:
+      id: 94a1cf0e-b7bc-5cf9-9ce2-d50cc8c48f8f
+      version: -1
+      name: Is the live brief missing?
+      description: Runs the live_brief_refresh section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '13'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttilivebrief
+            iscontext: true
+        - operator: isEqualString
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttilivebrief
+            iscontext: true
+          right:
+            value:
+              simple: N/A
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: eventid
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 530,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '13':
+    id: '13'
+    taskid: fa4de8ef-2265-5a4a-803c-5c6759edbc25
+    type: regular
+    task:
+      id: fa4de8ef-2265-5a4a-803c-5c6759edbc25
+      version: -1
+      name: Refresh the live brief
+      description: Runs DataminrCTTIEnrichIssue with section=live_brief_refresh. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: live_brief_refresh
+      event_id:
+        complex:
+          root: alert
+          accessor: eventid
+      alert_url:
+        complex:
+          root: alert
+          accessor: externallink
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 530,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '14':
+    id: '14'
+    taskid: 247d0e1c-6e7e-53a9-8c78-d76fd32a3d1a
+    type: condition
+    task:
+      id: 247d0e1c-6e7e-53a9-8c78-d76fd32a3d1a
+      version: -1
+      name: Is vulnerability data present?
+      description: Runs the vulnerabilities section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '15'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientityvulnerabilities
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1010,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '15':
+    id: '15'
+    taskid: 8a58990c-86ba-5f8d-a88b-1af5fa940be1
+    type: regular
+    task:
+      id: 8a58990c-86ba-5f8d-a88b-1af5fa940be1
+      version: -1
+      name: Vulnerabilities
+      description: Runs DataminrCTTIEnrichIssue with section=vulnerabilities. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: vulnerabilities
+      vulnerabilities:
+        complex:
+          root: alert
+          accessor: dataminrcttientityvulnerabilities
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 1010,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '16':
+    id: '16'
+    taskid: d2d1a6fd-73eb-51e4-b6f1-db6bf9f03086
+    type: condition
+    task:
+      id: d2d1a6fd-73eb-51e4-b6f1-db6bf9f03086
+      version: -1
+      name: Is malware data present?
+      description: Runs the malware section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '17'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientitymalware
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1490,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '17':
+    id: '17'
+    taskid: 3a72cf09-7fb9-5e28-a075-46b5f7a48837
+    type: regular
+    task:
+      id: 3a72cf09-7fb9-5e28-a075-46b5f7a48837
+      version: -1
+      name: Malware
+      description: Runs DataminrCTTIEnrichIssue with section=malware. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: malware
+      malware:
+        complex:
+          root: alert
+          accessor: dataminrcttientitymalware
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 1490,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '18':
+    id: '18'
+    taskid: 961bbe60-a594-50b1-83e9-a788df27f826
+    type: condition
+    task:
+      id: 961bbe60-a594-50b1-83e9-a788df27f826
+      version: -1
+      name: Is threat actor data present?
+      description: Runs the threat_actors section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '19'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientitythreatactors
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1970,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '19':
+    id: '19'
+    taskid: c5f7cbd5-6a2e-538c-9585-cc59d4d8982b
+    type: regular
+    task:
+      id: c5f7cbd5-6a2e-538c-9585-cc59d4d8982b
+      version: -1
+      name: Threat actors
+      description: Runs DataminrCTTIEnrichIssue with section=threat_actors. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: threat_actors
+      threat_actors:
+        complex:
+          root: alert
+          accessor: dataminrcttientitythreatactors
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 1970,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '20':
+    id: '20'
+    taskid: 4288a263-0d80-573d-9685-98a6f11815bf
+    type: condition
+    task:
+      id: 4288a263-0d80-573d-9685-98a6f11815bf
+      version: -1
+      name: Is IOC data present?
+      description: Runs the iocs section only when the issue has its data.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '21'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientityipaddresses
+            iscontext: true
+          right:
+            value: {}
+        - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientityurls
+            iscontext: true
+          right:
+            value: {}
+        - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientityasns
+            iscontext: true
+          right:
+            value: {}
+        - operator: isNotEmpty
+          left:
+            value:
+              complex:
+                root: alert
+                accessor: dataminrcttientityhashes
+            iscontext: true
+          right:
+            value: {}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 2450,
+          "y": 400
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '21':
+    id: '21'
+    taskid: f767bda7-fc7f-5986-a843-b8c00ffd05e2
+    type: regular
+    task:
+      id: f767bda7-fc7f-5986-a843-b8c00ffd05e2
+      version: -1
+      name: IOCs (IP addresses, URLs, ASNs, hashes)
+      description: Runs DataminrCTTIEnrichIssue with section=iocs. Turn this task off to skip it.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DataminrCTTIEnrichIssue
+    nexttasks:
+      '#error#':
+      - '40'
+      '#none#':
+      - '30'
+    continueonerror: true
+    scriptarguments:
+      section:
+        simple: iocs
+      ip_addresses:
+        complex:
+          root: alert
+          accessor: dataminrcttientityipaddresses
+      urls:
+        complex:
+          root: alert
+          accessor: dataminrcttientityurls
+      asns:
+        complex:
+          root: alert
+          accessor: dataminrcttientityasns
+      hashes:
+        complex:
+          root: alert
+          accessor: dataminrcttientityhashes
+    separatecontext: false
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 2450,
+          "y": 600
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '30':
+    id: '30'
+    taskid: 9b0506ac-1674-537d-8a8f-10bdb713066d
+    type: title
+    task:
+      id: 9b0506ac-1674-537d-8a8f-10bdb713066d
+      version: -1
+      name: Enrichment done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#none#':
+      - '31'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 900
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '31':
+    id: '31'
+    taskid: 51234169-2490-589e-a223-d79f25149104
+    type: playbook
+    task:
+      id: 51234169-2490-589e-a223-d79f25149104
+      version: -1
+      name: Update Live Briefs - Dataminr CTTI
+      description: ''
+      type: playbook
+      iscommand: false
+      brand: ''
+      playbookName: Update Live Briefs - Dataminr CTTI
+    nexttasks:
+      '#none#':
+      - '3'
+    separatecontext: true
+    scriptarguments:
+      number_of_incidents_to_update:
+        complex:
+          root: inputs.number_of_incidents_to_update
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 1050
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '3':
+    id: '3'
+    taskid: efa24e8a-b960-5da3-a387-48704813ae21
+    type: title
+    task:
+      id: efa24e8a-b960-5da3-a387-48704813ae21
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 1300
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '40':
+    id: '40'
+    taskid: f32f66e8-e356-55b2-bfb1-54756c8eac1f
+    type: regular
+    task:
+      id: f32f66e8-e356-55b2-bfb1-54756c8eac1f
+      version: -1
+      name: Report the failed enrichment
+      description: Prints text to the War Room (Markdown supported).
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: Print
+    nexttasks:
+      '#none#':
+      - '30'
+    scriptarguments:
+      value:
+        simple: A Dataminr CTTI enrichment task failed. Its error is in the War Room; the other enrichments still ran.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 1290,
+          "y": 750
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 1350,
+        "width": 3330,
+        "x": 50,
+        "y": 50
+      }
+    }
+  }
+inputs:
+- key: number_of_incidents_to_update
+  value:
+    simple: '100'
+  required: false
+  description: The number of older issues of the same event to update with the latest live brief.
+  playbookInputQuery: null
+outputs: []
+tests:
+- No tests (auto formatted)
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+- platform
+supportedModules:
+- xsiam

@@ -5952,6 +5952,18 @@
             "integrations": "CertificateManagerSaaS",
             "playbookID": "CertificateManagerSaaS - Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "Dataminr CTTI",
+            "playbookID": "DataminrCTTI-Test",
+            "fromversion": "6.10.0",
+            "marketplaces": "marketplacev2"
+        },
+        {
+            "integrations": "Dataminr CTTI",
+            "playbookID": "DataminrCTTIEntityLookup-Test",
+            "fromversion": "6.10.0",
+            "marketplaces": "marketplacev2"
         }
     ],
     "skipped_tests": {

@@ -1,0 +1,20 @@
+[
+  {
+    "entity": "apt28",
+    "payload": {
+      "name": "APT28",
+      "aliases": [
+        "Fancy Bear"
+      ],
+      "countryOfOrigin": "Russia",
+      "dataSourceReferences": [
+        {
+          "reference": "https://report.example/apt28"
+        },
+        "https://report.example/apt28-2"
+      ],
+      "description": "Example threat actor.",
+      "ttps": []
+    }
+  }
+]
