@@ -31,3 +31,5 @@ sentinelone-update-uam-alert-verdict alert_ids=123c4ef5-6fb7-8b9e-0fff-a6c89e88b
 sentinelone-update-uam-alert-status alert_ids=123c4ef5-6fb7-8b9e-0fff-a6c89e88ba89 status=New
 sentinelone-export-full-threat-timeline threat_id=134264860000354262
 sentinelone-export-threat-events threat_id=134264860000354262
+sentinelone-get-platform-rules tags=emergingThreat scope_level=account scope_id=100000000000000001 limit=50
+sentinelone-get-uam-alerts-by-rule-name rule_name="Potential Yurei Ransomware Execution" scope_level=account scope_id=100000000000000001 limit=50
