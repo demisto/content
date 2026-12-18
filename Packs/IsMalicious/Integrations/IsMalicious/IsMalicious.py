@@ -45,20 +45,37 @@ class Client(BaseClient):
         return result
 
 
+# evidence.recommendedAction is the API's decision for the indicator. evidence.verdict is the
+# risk level (critical, high, medium, low, safe, unknown), not a malicious/suspicious/clean verdict.
+ACTION_TO_DBOT: dict[str, tuple[int, str]] = {
+    "block": (Common.DBotScore.BAD, "malicious"),
+    "escalate": (Common.DBotScore.BAD, "high risk"),
+    "review": (Common.DBotScore.SUSPICIOUS, "suspicious"),
+    # Absence of detections is never a good score.
+    "monitor": (Common.DBotScore.NONE, "low risk"),
+    "allow": (Common.DBotScore.NONE, "not listed"),
+}
+RISK_LEVEL_TO_DBOT: dict[str, tuple[int, str]] = {
+    "critical": (Common.DBotScore.BAD, "high risk"),
+    "high": (Common.DBotScore.BAD, "high risk"),
+    "medium": (Common.DBotScore.SUSPICIOUS, "suspicious"),
+}
+
+
 def dbot_verdict(response: dict[str, Any]) -> tuple[int, str]:
-    """Honor server evidence; absence of detections is never a good score."""
+    """Map the API's recommended action to a DBot score; absence of detections is never a good score."""
     if response.get("lookupStatus") == "unknown" or response.get("delisted") is True:
         return Common.DBotScore.NONE, "unknown"
-    evidence = response.get("evidence") or {}
-    verdict = evidence.get("verdict") if isinstance(evidence, dict) else None
-    if verdict == "malicious":
-        return Common.DBotScore.BAD, verdict
-    if verdict == "suspicious":
-        return Common.DBotScore.SUSPICIOUS, verdict
-    if verdict in ("clean", "benign"):
-        return Common.DBotScore.GOOD, verdict
-    if verdict is None and response.get("malicious") is True:
+    evidence = response.get("evidence")
+    evidence = evidence if isinstance(evidence, dict) else {}
+    action = evidence.get("recommendedAction")
+    if isinstance(action, str) and action in ACTION_TO_DBOT:
+        return ACTION_TO_DBOT[action]
+    if response.get("malicious") is True:
         return Common.DBotScore.BAD, "malicious"
+    risk_level = evidence.get("verdict")
+    if isinstance(risk_level, str) and risk_level in RISK_LEVEL_TO_DBOT:
+        return RISK_LEVEL_TO_DBOT[risk_level]
     return Common.DBotScore.NONE, "unknown"
 
 

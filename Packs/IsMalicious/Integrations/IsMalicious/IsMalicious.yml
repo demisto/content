@@ -64,7 +64,7 @@ script:
       type: String
     - &id003
       contextPath: IsMalicious.Check.Verdict
-      description: Server-evidence-derived verdict; unknown remains unknown.
+      description: Verdict derived from the API's recommended action (evidence.recommendedAction). One of malicious, high risk, suspicious, low risk, not listed or unknown.
       type: String
     - &id004
       contextPath: IsMalicious.Check.RiskScore
