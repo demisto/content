@@ -1,0 +1,19 @@
+{
+    "id": "223e4567-e89b-12d3-a456-426614174000",
+    "name": "My Category",
+    "description": "Example category",
+    "included_predefined_categories": [
+        "500"
+    ],
+    "included_url_lists": [],
+    "excluded_url_lists": [],
+    "included_destination_profiles": [
+        "123e4567-e89b-12d3-a456-426614174000"
+    ],
+    "excluded_destination_profiles": [],
+    "status": "applied",
+    "create_by": "admin@example.com",
+    "create_time": "2026-12-01T10:00:00Z",
+    "modify_by": "admin@example.com",
+    "modify_time": "2026-12-02T10:00:00Z"
+}
