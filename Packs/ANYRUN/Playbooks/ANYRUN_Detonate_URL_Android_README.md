@@ -43,6 +43,8 @@ This playbook does not use any sub-playbooks.
 | opt_network_residential_proxy_geo | The residential proxy geo location option, for example US, AU. | fastest | Optional |
 | opt_privacy_type | The privacy settings. Supports: public, bylink, owner, byteam. | bylink | Optional |
 | opt_timeout | The timeout value. Size range: 10-660. | 120 | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | | Optional |
+| create_case | Create a new case if Case ID is empty. Ignored when Teamspace is disabled. | false | Optional |
 
 ## Playbook Outputs
 

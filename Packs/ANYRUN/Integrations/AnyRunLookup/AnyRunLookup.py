@@ -6,7 +6,7 @@ from anyrun.connectors import LookupConnector
 import demistomock as demisto
 from CommonServerPython import *
 
-VERSION = "PA-XSOAR:2.5.0"
+VERSION = "PA-XSOAR:2.6.0"
 
 DBOT_SCORE_TYPE_RESOLVER = {
     "destination_ip": DBotScoreType.IP,
@@ -31,10 +31,22 @@ VERDICT_RESOLVER = {
 }
 
 
+def get_teamspace_parameters(params: dict) -> dict[str, str]:
+    """Return instance scope only when Teamspace is enabled."""
+    if params.get("enable_teamspace") != "Enabled":
+        return {}
+    return {name: value for name in ("team_id", "customer_id") if (value := (params.get(name) or "").strip())}
+
+
 def test_module(params: dict) -> str:  # pragma: no cover
     """Performs ANY.RUN API call to verify integration is operational"""
     try:
-        with LookupConnector(get_authentication(params), integration=VERSION, verify_ssl=not params.get("insecure")) as connector:
+        with LookupConnector(
+            get_authentication(params),
+            integration=VERSION,
+            verify_ssl=not params.get("insecure"),
+            **get_teamspace_parameters(params),
+        ) as connector:
             connector.check_authorization()
             return "ok"
     except RunTimeException as exception:
@@ -239,7 +251,9 @@ def get_enrichment(params: dict, indicator_type: str, args: str):
     indicators = argToList(args)
     results = []
 
-    with LookupConnector(get_authentication(params), integration=VERSION, verify_ssl=not params.get("insecure")) as connector:
+    with LookupConnector(
+        get_authentication(params), integration=VERSION, verify_ssl=not params.get("insecure"), **get_teamspace_parameters(params)
+    ) as connector:
         for indicator in indicators:
             intelligence = connector.get_intelligence(**{indicator_type: indicator}, lookup_depth=180)
             results.append(parse_results(intelligence, params.get("integrationReliability", ""), indicator, indicator_type))
@@ -260,7 +274,9 @@ def get_intelligence(params: dict, args: dict) -> None:  # pragma: no cover
     except ValueError:
         raise ValueError("The value of the lookup_depth parameter must be an integer-like")
 
-    with LookupConnector(get_authentication(params), integration=VERSION, verify_ssl=not params.get("insecure")) as connector:
+    with LookupConnector(
+        get_authentication(params), integration=VERSION, verify_ssl=not params.get("insecure"), **get_teamspace_parameters(params)
+    ) as connector:
         intelligence = connector.get_intelligence(**args)
 
     return_results(fileResult("anyrun_lookup_summary.json", json.dumps(intelligence).encode()))

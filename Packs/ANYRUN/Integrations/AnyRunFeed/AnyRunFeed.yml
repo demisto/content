@@ -113,11 +113,35 @@ configuration:
   required: false
   section: Collect
   additionalinfo: The Traffic Light Protocol (TLP) designation to apply to indicators fetched from the feed
+- display: Enable Teamspace
+  name: enable_teamspace
+  type: 15
+  defaultvalue: Disabled
+  options:
+  - Disabled
+  - Enabled
+  required: false
+  section: Connect
+  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored. If Team ID and Customer ID are hidden when reopening an enabled instance, select Disabled and then Enabled to display them.
+- display: Team ID
+  name: team_id
+  type: 0
+  required: false
+  hidden: true
+  section: Connect
+  additionalinfo: Optional Teamspace team ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+- display: Customer ID
+  name: customer_id
+  type: 0
+  required: false
+  hidden: true
+  section: Connect
+  additionalinfo: Optional Teamspace customer ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
 description: Threat Intelligence Feeds provide data on the known indicators of compromise such as malicious IPs, URLs, Domains.
 display: ANY.RUN TI Feed
 name: ANY.RUN TI Feed
 script:
-  dockerimage: demisto/anyrun-sdk:1.0.0.14990175
+  dockerimage: demisto/anyrun-sdk:1.0.0.15744606
   subtype: python3
   runonce: false
   script: '-'
@@ -129,3 +153,15 @@ fromversion: 6.0.0
 supportedModules:
 - agentix
 - xsiam
+triggers:
+- conditions:
+  - name: enable_teamspace
+    operator: not_equal
+    value: Enabled
+  effects:
+  - name: team_id
+    action:
+      hidden: true
+  - name: customer_id
+    action:
+      hidden: true

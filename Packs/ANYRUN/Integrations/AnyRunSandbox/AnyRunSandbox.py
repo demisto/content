@@ -13,7 +13,7 @@ from anyrun.connectors.sandbox.operation_systems import (
 import demistomock as demisto
 from CommonServerPython import *
 
-VERSION = "PA-XSOAR:2.5.0"
+VERSION = "PA-XSOAR:2.6.0"
 
 SCORE_TO_VERDICT = {0: "Unknown", 1: "Suspicious", 2: "Malicious"}
 XDR_REPUTATION = {0: "UNKNOWN", 1: "SUSPICIOUS", 2: "BAD"}
@@ -55,6 +55,33 @@ DEFAULT_ROOT_URL = "any.run"
 IOC_EXPIRATION_DAYS = 30
 
 
+def get_teamspace_parameters(params: dict) -> dict[str, str]:
+    """Return instance scope only when Teamspace is enabled."""
+    if params.get("enable_teamspace") != "Enabled":
+        return {}
+    return {name: value for name in ("team_id", "customer_id") if (value := (params.get(name) or "").strip())}
+
+
+def get_analysis_arguments(params: dict, args: dict) -> dict:
+    """Resolve case precedence without forwarding disabled or conflicting options."""
+    analysis_args = args.copy()
+    case_id = analysis_args.pop("case_id", None)
+    create_case = analysis_args.pop("create_case", False)
+    for name in ("team_id", "customer_id", "new_case", "view_as_no_case"):
+        analysis_args.pop(name, None)
+    if params.get("enable_teamspace") != "Enabled":
+        return analysis_args
+
+    case_id = (case_id or "").strip()
+    if case_id:
+        analysis_args["case_id"] = case_id
+    elif argToBoolean(create_case or False):
+        analysis_args["new_case"] = True
+    else:
+        analysis_args["view_as_no_case"] = True
+    return analysis_args
+
+
 def test_module(params: dict) -> str:  # pragma: no cover
     """Performs ANY.RUN API call to verify integration is operational"""
     try:
@@ -62,6 +89,7 @@ def test_module(params: dict) -> str:  # pragma: no cover
             get_authentication(params),
             trust_env=argToBoolean(params.get("proxy", False)),
             root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+            **get_teamspace_parameters(params),
         ) as connector:
             connector.check_authorization()
             return "ok"
@@ -126,11 +154,12 @@ def start_analyse(
     :param connector: ANY.RUN connector instance
     :return: Task uuid
     """
+    args = get_analysis_arguments(params, args)
     if analysis_type == "file":
         args = get_file_content(args)
-        task_uuid = connector.run_file_analysis(**args)
+        task_uuid = connector.run_file_analysis(**args, queue_parallel=True)
     else:
-        task_uuid = connector.run_url_analysis(**args)
+        task_uuid = connector.run_url_analysis(**args, queue_parallel=True)
 
     root_url = params.get("root_url") or DEFAULT_ROOT_URL
 
@@ -157,6 +186,7 @@ def detonate_entity_windows(params: dict, args: dict, analysis_type: str) -> Non
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         start_analyse(params, args, analysis_type, connector)
 
@@ -168,6 +198,7 @@ def detonate_entity_linux(params: dict, args: dict, analysis_type: str) -> None:
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         start_analyse(params, args, analysis_type, connector)
 
@@ -179,6 +210,7 @@ def detonate_entity_android(params: dict, args: dict, analysis_type: str) -> Non
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         start_analyse(params, args, analysis_type, connector)
 
@@ -216,6 +248,7 @@ def delete_task(params: dict, args: dict) -> None:  # pragma: no cover
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         connector.delete_task(task_uuid)
 
@@ -231,6 +264,7 @@ def download_analysis_sample(params: dict, args: dict, download_type: str) -> No
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         if download_type == "pcap":
             return_results(fileResult(f"{task_uuid}_traffic_dump.pcap", connector.download_pcap(task_uuid)))
@@ -247,6 +281,7 @@ def get_analysis_verdict(params: dict, args: dict) -> None:  # pragma: no cover
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         for _ in connector.get_task_status(task_uuid):
             pass
@@ -269,6 +304,7 @@ def get_user_limits(params: dict) -> None:  # pragma: no cover
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         user_limits = connector.get_user_limits()
 
@@ -288,6 +324,7 @@ def get_analysis_history(params: dict, args: dict) -> None:  # pragma: no cover
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+        **get_teamspace_parameters(params),
     ) as connector:
         analysis_history = connector.get_analysis_history(**args)
 
@@ -417,6 +454,7 @@ def get_analysis_report(params: dict, args: dict) -> None:  # pragma: no cover
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not params.get("insecure"),
         root_url=root_url,
+        **get_teamspace_parameters(params),
     ) as connector:
         if report_format == "summary":
             report_format = "json"

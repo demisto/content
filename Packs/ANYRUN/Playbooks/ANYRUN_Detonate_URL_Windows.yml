@@ -2,9 +2,7 @@ id: ANYRUN Detonate Url Windows
 version: -1
 fromversion: 6.0.0
 name: ANYRUN Detonate Url Windows
-description: This playbook submits a URL extracted from an indicator to the ANY.RUN
-  cloud sandbox for dynamic analysis in an Windows environment. It automates the analysis
-  of potentially malicious URLs on Windows OS.
+description: This playbook submits a URL extracted from an indicator to the ANY.RUN cloud sandbox for dynamic analysis in an Windows environment. It automates the analysis of potentially malicious URLs on Windows OS.
 starttaskid: "0"
 tasks:
   "0":
@@ -252,6 +250,10 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -343,8 +345,7 @@ tasks:
       id: 953830ac-79b0-42f2-83c9-509386fcfe8e
       version: -1
       name: Is there any URL to detonate?
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'.
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'.
       type: condition
       iscommand: false
       brand: ""
@@ -387,8 +388,7 @@ tasks:
       id: 6bda10d8-8658-450e-9c09-071864fe4814
       version: -1
       name: Is there an active ANY.RUN instance?
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'.
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'.
       scriptName: IsIntegrationAvailable
       type: condition
       iscommand: false
@@ -425,8 +425,7 @@ tasks:
       id: ef81e54c-6bc4-4b82-b668-f9c1801aee6a
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Check whether the values provided in arguments are equal. If either
-        of the arguments are missing, no is returned.
+      description: Check whether the values provided in arguments are equal. If either of the arguments are missing, no is returned.
       type: condition
       iscommand: false
       brand: ""
@@ -470,8 +469,7 @@ tasks:
       id: 6ec11986-da4b-4bc3-b41e-f8375fe86c7b
       version: -1
       name: '[ANY.RUN] Get analysis verdict'
-      description: 'Returns a threat level text. Possible values: No threats detected,
-        Suspicious activity, Malicious activity'
+      description: 'Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity'
       script: '|||anyrun-get-analysis-verdict'
       type: regular
       iscommand: true
@@ -753,12 +751,28 @@ inputs:
   required: false
   description: Whether to change the extension to a valid one.
   playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - obj_url
   - Using
   name: General (Inputs group)
-  description: Generic group for inputs
+  description: "Generic group for inputs"
 - inputs:
   - env_locale
   - env_bitness
@@ -799,8 +813,6 @@ outputs:
   description: The IOCs extracted from the ANY.RUN report.
   type: Unknown
 quiet: true
-tests:
-- No tests (auto formatted)
 marketplaces:
 - xsoar
 - platform
@@ -813,3 +825,5 @@ supportedModules:
 - edr
 - cloud
 - cloud_runtime_security
+tests:
+- No tests (auto formatted)

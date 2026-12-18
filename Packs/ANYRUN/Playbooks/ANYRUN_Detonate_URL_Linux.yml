@@ -2,9 +2,7 @@ id: ANYRUN Detonate Url Linux
 version: -1
 name: ANYRUN Detonate Url Linux
 fromversion: 6.0.0
-description: This playbook submits a URL extracted from an indicator to the
-  ANY.RUN cloud sandbox for dynamic analysis in an Linux environment.
-  It automates the analysis of potentially malicious URLs on Linux OS.
+description: This playbook submits a URL extracted from an indicator to the ANY.RUN cloud sandbox for dynamic analysis in an Linux environment. It automates the analysis of potentially malicious URLs on Linux OS.
 starttaskid: "0"
 tasks:
   "0":
@@ -246,6 +244,10 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -337,8 +339,7 @@ tasks:
       id: cd868d33-64f3-4b5a-9fff-6cbd8277c790
       version: -1
       name: Is there any URL to detonate?
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'.
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'.
       type: condition
       iscommand: false
       brand: ""
@@ -381,8 +382,7 @@ tasks:
       id: 6bda10d8-8658-450e-9c09-071864fe4814
       version: -1
       name: Is there an active ANY.RUN instance?
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'.
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'.
       scriptName: IsIntegrationAvailable
       type: condition
       iscommand: false
@@ -419,8 +419,7 @@ tasks:
       id: b4ff7512-562f-4330-aaaf-ded4e269e842
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Check whether the values provided in arguments are equal. If either
-        of the arguments are missing, no is returned.
+      description: Check whether the values provided in arguments are equal. If either of the arguments are missing, no is returned.
       type: condition
       iscommand: false
       brand: ""
@@ -464,8 +463,7 @@ tasks:
       id: 6568ad76-4026-49cf-b8c0-2f94ff3542cb
       version: -1
       name: '[ANY.RUN] Get analysis verdict'
-      description: 'Returns a threat level text. Possible values: No threats detected,
-        Suspicious activity, Malicious activity'
+      description: 'Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity'
       script: '|||anyrun-get-analysis-verdict'
       type: regular
       iscommand: true
@@ -650,91 +648,107 @@ inputs:
     simple: ${URL.Data}
   required: false
   description: 'The target URL. Size range: 5-512. For example, (http/https)://(your-link).'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_os
   value:
     simple: ubuntu
   required: false
   description: 'The operating system. Possible values are ubuntu or debian.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "120"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_browser
   value:
     simple: Google Chrome
   required: false
   description: 'The browser name. Possible values are Google Chrome or Mozilla Firefox.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_extension
   value:
     simple: "true"
   required: false
   description: Whether to change the extension to a valid one.
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - obj_url
   - Using
   name: General (Inputs group)
-  description: Generic group for inputs
+  description: "Generic group for inputs"
 - inputs:
   - env_locale
   - env_os
@@ -771,7 +785,6 @@ outputs:
 - contextPath: ANYRUN.IOCs
   description: The IOCs extracted from the ANY.RUN report.
   type: Unknown
-sourceplaybookid: 52d278a0-2905-4a37-8379-4853a06f65d8
 quiet: true
 marketplaces:
 - xsoar
@@ -785,3 +798,4 @@ supportedModules:
 - edr
 - cloud
 - cloud_runtime_security
+sourceplaybookid: 52d278a0-2905-4a37-8379-4853a06f65d8

@@ -254,6 +254,10 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -504,8 +508,7 @@ tasks:
       id: dc6964fa-f3ea-4505-8d62-c3f2d0d54f6f
       version: -1
       name: Are endpoint ID and file path provided for endpoint retrieval?
-      description: Checks whether the minimum inputs are available to retrieve the
-        file from a Cortex XDR endpoint when no explicit file EntryID was provided.
+      description: Checks whether the minimum inputs are available to retrieve the file from a Cortex XDR endpoint when no explicit file EntryID was provided.
       type: condition
       iscommand: false
       brand: ""
@@ -555,9 +558,7 @@ tasks:
       id: 803fca7c-4575-4230-89aa-f391384863fd
       version: -1
       name: '[XDR] Retrieve file from endpoint'
-      description: Starts a Cortex Core IR file retrieval action for the requested
-        Windows path. The task uses built-in polling arguments, so a separate core-action-status-get
-        task is not required.
+      description: Starts a Cortex Core IR file retrieval action for the requested Windows path. The task uses built-in polling arguments, so a separate core-action-status-get task is not required.
       script: '|||core-retrieve-files'
       type: regular
       iscommand: true
@@ -716,8 +717,7 @@ tasks:
       id: fdfe7d07-bd04-4224-8100-9cfb211fdf61
       version: -1
       name: '[XDR] Select original file EntryID by file name'
-      description: Selects the extracted original sample by matching File.Name to
-        the basename extracted from the file_path playbook input, then stores its EntryID in SelectedOriginalFile.EntryID.
+      description: Selects the extracted original sample by matching File.Name to the basename extracted from the file_path playbook input, then stores its EntryID in SelectedOriginalFile.EntryID.
       scriptName: SetAndHandleEmpty
       type: regular
       iscommand: false
@@ -903,8 +903,7 @@ tasks:
       id: 1df3e3cf-14c1-44c9-81f5-b842c44fe688
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
-      description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling
-        core-add-indicator-rule.
+      description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling core-add-indicator-rule.
       type: condition
       iscommand: false
       brand: ""
@@ -1165,150 +1164,166 @@ inputs:
   description: |-
     The name of the ANY.RUN Cloud Sandbox integration instance to use for running commands in this playbook.
     If left empty and more than one instance is enabled, the playbook automatically selects the first active instance instead of running commands on every enabled instance.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_entry_id
   value: {}
   required: false
   description: The existing War Room file EntryID. If provided, endpoint retrieval is skipped and this file is submitted to ANY.RUN.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: endpoint_id
   value:
     simple: ${issue.xdmsourceagentidentifier}
   required: false
   description: The ID of the Cortex XDR endpoint or agent. Used only when file_entry_id is not provided.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_path
   value:
     simple: ${issue.initiatorpath}
   required: false
   description: The full path to the file on the endpoint. Used to retrieve the file and to extract the file name that selects the original file after the archive is unzipped.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: retrieve_timeout_seconds
   value:
     simple: "240"
   required: false
   description: The time, in seconds, after which polling for the Cortex XDR file retrieval stops.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: retrieve_poll_interval_seconds
   value:
     simple: "30"
   required: false
   description: The interval, in seconds, between status checks of the Cortex XDR file retrieval action.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_bitness
   value:
     simple: "64"
   required: false
   description: 'The bitness of the operating system. Possible values are 32 or 64.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_version
   value:
     simple: "10"
   required: false
   description: 'The version of the operating system. Possible values are 7, 10, or 11.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_type
   value:
     simple: complete
   required: false
   description: The environment preset type. You can select the **development** environment for Windows 10 x64. For all other cases, the **complete** environment is required.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "240"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_automated_interactivity
   value:
     simple: "true"
   required: false
   description: Whether to enable automated interactivity.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_cmd
   value: {}
   required: false
   description: The optional command line.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_startfolder
   value:
     simple: temp
   required: false
   description: 'The directory from which to start the file analysis. Possible values are desktop, home, downloads, appdata, temp, windows, or root.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_force_elevation
   value:
     simple: "false"
   required: false
   description: Whether to force the file to execute with elevated privileges and an elevated token (for PE32, PE32+, PE64 files only).
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_extension
   value:
     simple: "true"
   required: false
   description: Whether to change the extension to a valid one.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: AutoAddIOCsToXDR
   value:
     simple: "true"
   required: false
   description: 'Whether to automatically add malicious and suspicious ANY.RUN IOCs to Cortex XDR IOC rules. IOCs with an Unknown reputation are always excluded. Set to false to disable.'
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - AutoAddIOCsToXDR
   - Using
@@ -1318,7 +1333,7 @@ inputSections:
   - retrieve_timeout_seconds
   - retrieve_poll_interval_seconds
   name: Sample and Instance Selection
-  description: Optionally select the ANY.RUN instance with the Using input. If file_entry_id is provided, the playbook uses it directly. Otherwise, it retrieves the file from the Cortex XDR endpoint using endpoint_id and file_path, then selects the extracted file by filename.
+  description: "Optionally select the ANY.RUN instance with the Using input. If file_entry_id is provided, the playbook uses it directly. Otherwise, it retrieves the file from the Cortex XDR endpoint using endpoint_id and file_path, then selects the extracted file by filename."
 - inputs:
   - env_locale
   - env_bitness

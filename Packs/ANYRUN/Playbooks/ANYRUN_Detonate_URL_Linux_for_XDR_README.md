@@ -48,6 +48,8 @@ This playbook does not use any sub-playbooks.
 | opt_timeout | The timeout value. Size range: 10-660. | 120 | Optional |
 | obj_ext_browser | The browser name. Supports: Google Chrome, Mozilla Firefox. | Google Chrome | Optional |
 | obj_ext_extension | Whether to change the extension to a valid one. | True | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | | Optional |
+| create_case | Create a new case if Case ID is empty. Ignored when Teamspace is disabled. | false | Optional |
 
 ## Playbook Outputs
 

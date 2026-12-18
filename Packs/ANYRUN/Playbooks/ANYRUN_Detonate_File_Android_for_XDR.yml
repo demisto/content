@@ -240,6 +240,10 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -533,13 +537,7 @@ tasks:
       id: ffa693e3-dc2c-4452-8705-4b74ddd3cf5d
       version: -1
       name: '[XDR] Add ANY.RUN IOCs to XDR IOC rules'
-      description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined,
-        disregard any other provided arguments, as the ioc_object takes precedence.
-        Validates the indicator parameters when ioc_object is used. If `vendor_name`,
-        `vendor_reputation`, and `vendor_reliability` are used, only a single vendor
-        is supported. For multiple vendors, utilize an `ioc_object` in JSON format.
-        Adding a rule with the same indicator, but with different parameters, will
-        update the existing rule.
+      description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined, disregard any other provided arguments, as the ioc_object takes precedence. Validates the indicator parameters when ioc_object is used. If `vendor_name`, `vendor_reputation`, and `vendor_reliability` are used, only a single vendor is supported. For multiple vendors, utilize an `ioc_object` in JSON format. Adding a rule with the same indicator, but with different parameters, will update the existing rule.
       script: Cortex Core - IR|||core-add-indicator-rule
       type: regular
       iscommand: true
@@ -576,8 +574,7 @@ tasks:
       id: b7be7c2b-ad87-46bc-8d84-5bede2a22632
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
-      description: Checks whether the ANY.RUN IOC report returned an ioc_object that
-        can be uploaded to Cortex XDR IOC rules.
+      description: Checks whether the ANY.RUN IOC report returned an ioc_object that can be uploaded to Cortex XDR IOC rules.
       type: condition
       iscommand: false
       brand: ""
@@ -678,90 +675,106 @@ inputs:
   description: |-
     The name of the ANY.RUN Cloud Sandbox integration instance to use for running commands in this playbook.
     If left empty and more than one instance is enabled, the playbook automatically selects the first active instance instead of running commands on every enabled instance.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_entry_id
   value: {}
   required: false
   description: The existing War Room file EntryID to submit to ANY.RUN Android analysis.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "240"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_cmd
   value: {}
   required: false
   description: The optional command line.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: AutoAddIOCsToXDR
   value:
     simple: "true"
   required: false
   description: 'Whether to automatically add malicious and suspicious ANY.RUN IOCs to Cortex XDR IOC rules. IOCs with an Unknown reputation are always excluded. Set to false to disable.'
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - AutoAddIOCsToXDR
   - Using
   - file_entry_id
   name: Sample and Instance Selection
-  description: Optionally select the ANY.RUN instance with the Using input and provide an existing War Room file EntryID. Cortex endpoint file retrieval is not used for Android analysis.
+  description: "Optionally select the ANY.RUN instance with the Using input and provide an existing War Room file EntryID. Cortex endpoint file retrieval is not used for Android analysis."
 - inputs:
   - env_locale
   name: ANY.RUN Environment

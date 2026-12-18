@@ -28,6 +28,30 @@ configuration:
   section: Connect
   defaultvalue: any.run
   additionalinfo: The base domain for the ANY.RUN connection. Enter the domain only (for example, any.run), without http://, https://, or a trailing slash. Using an alternative domain requires special access.
+- display: Enable Teamspace
+  name: enable_teamspace
+  type: 15
+  defaultvalue: Disabled
+  options:
+  - Disabled
+  - Enabled
+  required: false
+  section: Connect
+  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored. If Team ID and Customer ID are hidden when reopening an enabled instance, select Disabled and then Enabled to display them.
+- display: Team ID
+  name: team_id
+  type: 0
+  required: false
+  hidden: true
+  section: Connect
+  additionalinfo: Optional Teamspace team ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+- display: Customer ID
+  name: customer_id
+  type: 0
+  required: false
+  hidden: true
+  section: Connect
+  additionalinfo: Optional Teamspace customer ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
 description: ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool for detection, monitoring, and research of cyber threats in real time.
 display: ANY.RUN Cloud Sandbox
 name: ANY.RUN Cloud Sandbox
@@ -78,8 +102,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -87,8 +111,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -96,8 +120,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -110,8 +134,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -119,8 +143,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -149,8 +173,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'The directory from which to start the file analysis.'
       name: obj_ext_startfolder
@@ -176,8 +200,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to change the extension to a valid one.'
       name: obj_ext_extension
@@ -185,8 +209,23 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-windows
     description: 'Performs file analysis using a Windows VM.'
     outputs:
@@ -238,8 +277,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -247,8 +286,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -256,8 +295,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -270,8 +309,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -279,8 +318,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -309,8 +348,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -329,8 +368,23 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-windows
     description: 'Performs URL analysis using a Windows VM.'
     outputs:
@@ -354,8 +408,8 @@ script:
       required: false
       type: String
       predefined:
-        - 'ubuntu'
-        - 'debian'
+      - 'ubuntu'
+      - 'debian'
     - auto: PREDEFINED
       description: 'Whether to enable network connection.'
       name: opt_network_connect
@@ -363,8 +417,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -372,8 +426,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -381,8 +435,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -395,8 +449,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -404,8 +458,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -435,8 +489,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'The directory from which to start the file analysis.'
       name: obj_ext_startfolder
@@ -462,8 +516,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to change the extension to a valid one.'
       name: obj_ext_extension
@@ -471,8 +525,23 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-linux
     description: 'Performs file analysis using a Linux VM.'
     outputs:
@@ -496,8 +565,8 @@ script:
       required: false
       type: String
       predefined:
-        - 'ubuntu'
-        - 'debian'
+      - 'ubuntu'
+      - 'debian'
     - auto: PREDEFINED
       description: 'Whether to enable network connection.'
       name: opt_network_connect
@@ -505,8 +574,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -514,8 +583,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -523,8 +592,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -537,8 +606,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -546,8 +615,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -577,8 +646,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -595,8 +664,23 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-linux
     description: 'Performs URL analysis using a Linux VM.'
     outputs:
@@ -620,8 +704,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -629,8 +713,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -638,8 +722,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -652,8 +736,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -661,8 +745,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -692,12 +776,27 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'Optional command line.'
       name: obj_ext_cmd
       required: false
       type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-android
     description: 'Performs file analysis using an Android VM.'
     outputs:
@@ -721,8 +820,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -730,8 +829,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -739,8 +838,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -753,8 +852,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -762,8 +861,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -793,8 +892,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -805,6 +904,21 @@ script:
       predefined:
       - 'Google Chrome'
       - 'Mozilla Firefox'
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-android
     description: 'Performs a URL analysis using an Android VM.'
     outputs:
@@ -852,8 +966,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The number of tasks to skip.'
       name: skip
       defaultValue: '0'
@@ -938,8 +1052,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     name: anyrun-get-analysis-report
     description: 'Returns the analysis report summary.'
     outputs:
@@ -1673,7 +1787,7 @@ script:
     - contextPath: ANYRUN.SandboxAnalysisReportVerdict
       description: "The analysis verdict."
       type: String
-  dockerimage: demisto/anyrun-sdk:1.0.0.14990175
+  dockerimage: demisto/anyrun-sdk:1.0.0.15744606
   subtype: python3
   runonce: false
   script: '-'
@@ -1681,3 +1795,15 @@ script:
 tests:
 - No tests
 fromversion: 6.0.0
+triggers:
+- conditions:
+  - name: enable_teamspace
+    operator: not_equal
+    value: Enabled
+  effects:
+  - name: team_id
+    action:
+      hidden: true
+  - name: customer_id
+    action:
+      hidden: true

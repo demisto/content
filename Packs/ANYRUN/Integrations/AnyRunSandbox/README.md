@@ -41,6 +41,26 @@ Integration is officially supported from XSOAR 8.x
 | Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
 | Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
 
+## Teamspace
+
+Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
+These fields are hidden initially and appear when you select **Enabled** on clients that support conditional fields.
+When reopening an enabled instance, the fields may remain hidden. Select **Disabled**, then **Enabled**, to display them.
+Leave either ID empty to use the server default. When Teamspace is disabled (the default),
+the IDs are ignored even if values were previously saved.
+
+With Teamspace enabled, the six detonation commands and their XSOAR/XDR playbooks accept
+`case_id` and `create_case`:
+
+| Case ID | Create Case | Behavior |
+| --- | --- | --- |
+| Provided | Either | Submit to the existing case. |
+| Empty | true | Create a new case for each analysis submission. |
+| Empty | false (default) | Submit outside a case. |
+
+When Teamspace is disabled, both case inputs are ignored. Empty or whitespace-only Case IDs
+are treated as absent. Case selection applies only to analysis submission.
+
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
@@ -78,6 +98,8 @@ Perform File analysis using Windows VM.
 | obj_ext_cmd | Optional command line. | Optional |
 | obj_force_elevation | Forces the file to execute with elevated privileges and an elevated token (for PE32, PE32+, PE64 files only). Default is False. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 
@@ -114,6 +136,8 @@ Perform URL analysis using Windows VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 240. | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox, Internet Explorer, Microsoft Edge. Default is Google Chrome. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 
@@ -150,6 +174,8 @@ Perform File analysis using Linux VM.
 | obj_ext_cmd | Optional command line.                                                                                                                          | Optional |
 | run_as_root | Run file with superuser privileges. Default is True.                                                                                            | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                                     | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 
@@ -184,6 +210,8 @@ Perform URL analysis using Linux VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120.                                                                            | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox. Default is Google Chrome.                                   | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                    | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 
@@ -216,6 +244,8 @@ Perform File analysis using Android VM.
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
 | obj_ext_cmd | Optional command line. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 
@@ -247,6 +277,8 @@ Perform URL analysis using Android VM.
 | opt_network_residential_proxy_geo | Residential proxy geo location option. Example: US, AU. Default is fastest. | Optional |
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
 
 #### Context Output
 

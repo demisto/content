@@ -61,6 +61,8 @@ This playbook does not use any sub-playbooks.
 | obj_ext_startfolder | The directory from which to start the file analysis. Supports: desktop, home, downloads, appdata, temp, windows, root. | temp | Optional |
 | obj_force_elevation | Whether to force the file to execute with elevated privileges and an elevated token \(for PE32, PE32\+, PE64 files only\). | False | Optional |
 | obj_ext_extension | Whether to change the extension to a valid one. | True | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | | Optional |
+| create_case | Create a new case if Case ID is empty. Ignored when Teamspace is disabled. | false | Optional |
 
 ## Playbook Outputs
 

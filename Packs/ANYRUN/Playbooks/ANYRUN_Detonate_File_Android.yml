@@ -2,9 +2,7 @@ id: ANYRUN Detonate File Android
 version: -1
 fromversion: 6.0.0
 name: ANYRUN Detonate File Android
-description: This playbook submits a file extracted from an incident attachment to
-  the ANY.RUN cloud sandbox for dynamic analysis in an Android environment. It helps
-  to automate malware detonation and behavior observation on Android OS.
+description: This playbook submits a file extracted from an incident attachment to the ANY.RUN cloud sandbox for dynamic analysis in an Android environment. It helps to automate malware detonation and behavior observation on Android OS.
 starttaskid: "0"
 tasks:
   "0":
@@ -242,6 +240,10 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -376,8 +378,7 @@ tasks:
       id: 6bda10d8-8658-450e-9c09-071864fe4814
       version: -1
       name: Is there an active ANY.RUN instance?
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'.
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'.
       scriptName: IsIntegrationAvailable
       type: condition
       iscommand: false
@@ -414,8 +415,7 @@ tasks:
       id: be694bfa-d555-4531-850b-37f0f4c46ff6
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Check whether the values provided in arguments are equal. If either
-        of the arguments are missing, no is returned.
+      description: Check whether the values provided in arguments are equal. If either of the arguments are missing, no is returned.
       type: condition
       iscommand: false
       brand: ""
@@ -459,8 +459,7 @@ tasks:
       id: 26000f51-4da0-4701-979a-61120a246d81
       version: -1
       name: '[ANY.RUN] Get analysis verdict'
-      description: 'Returns a threat level text. Possible values: No threats detected,
-        Suspicious activity, Malicious activity'
+      description: 'Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity'
       script: '|||anyrun-get-analysis-verdict'
       type: regular
       iscommand: true
@@ -711,12 +710,28 @@ inputs:
   required: false
   description: The optional command line.
   playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - file
   - Using
   name: General (Inputs group)
-  description: Generic group for inputs
+  description: "Generic group for inputs"
 - inputs:
   - env_locale
   name: Environment
@@ -752,8 +767,6 @@ outputs:
   description: The IOCs extracted from the ANY.RUN report.
   type: Unknown
 quiet: true
-tests:
-- No tests (auto formatted)
 marketplaces:
 - xsoar
 - platform
@@ -766,3 +779,5 @@ supportedModules:
 - edr
 - cloud
 - cloud_runtime_security
+tests:
+- No tests (auto formatted)

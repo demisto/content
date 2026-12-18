@@ -1,5 +1,27 @@
+from typing import Any
+
 import pytest
+import AnyRunFeed as feed
 from AnyRunFeed import extract_indicator_data, convert_indicators
+
+
+@pytest.mark.parametrize("enabled", ["Enabled", "Disabled", None, "", False, "false"])
+@pytest.mark.parametrize("operation", ["test_module", "fetch_indicators_command"])
+def test_feed_operations_use_only_enabled_teamspace_scope(mocker: Any, enabled: bool | str | None, operation: str) -> None:
+    factory = mocker.patch.object(feed, "FeedsConnector")
+    mocker.patch.object(feed.FeedsIterator, "taxii_stix", return_value=[])
+    mocker.patch.object(feed, "get_timestamp", return_value="2025-01-01")
+    mocker.patch.object(feed, "update_timestamp")
+    params = {"enable_teamspace": enabled, "team_id": " team ", "customer_id": " customer "}
+    getattr(feed, operation)(params)
+    expected = {"team_id": "team", "customer_id": "customer"} if enabled == "Enabled" else {}
+    assert {key: value for key, value in factory.call_args.kwargs.items() if key in ("team_id", "customer_id")} == expected
+
+
+@pytest.mark.parametrize("enabled", ["Disabled", None, ""])
+def test_feed_empty_ids_and_disabled_invalid_values(enabled: str | None) -> None:
+    assert feed.get_teamspace_parameters({"enable_teamspace": "Enabled", "team_id": "", "customer_id": " "}) == {}
+    assert feed.get_teamspace_parameters({"enable_teamspace": enabled, "team_id": 123, "customer_id": False}) == {}
 
 
 @pytest.fixture(scope="module")
