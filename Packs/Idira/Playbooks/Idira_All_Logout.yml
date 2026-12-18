@@ -1,0 +1,297 @@
+id: Idira - All Logout
+version: -1
+name: Idira - All Logout
+description: Ends all of the user's active sessions and cookies in the Idira Identity Security Platform, forcing them to sign in again.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 879c78c5-d213-4f68-9007-505bc311b223
+    type: start
+    task:
+      id: 879c78c5-d213-4f68-9007-505bc311b223
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '5'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": -110
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '1':
+    id: '1'
+    taskid: 6c8c8651-f19a-49b9-8bf9-c986c94bc7c7
+    type: regular
+    task:
+      id: 6c8c8651-f19a-49b9-8bf9-c986c94bc7c7
+      version: -1
+      name: Log out all user sessions
+      description: Ends all of the user's active sessions and cookies, forcing them to sign in again.
+      script: IdiraIdentityResponse|||idira-identity-response-force-logout
+      type: regular
+      iscommand: true
+      brand: IdiraIdentityResponse
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      user_id:
+        simple: ${inputs.UserID}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 640
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '2':
+    id: '2'
+    taskid: a58ac264-07b2-46f2-939c-e2937fc78206
+    type: title
+    task:
+      id: a58ac264-07b2-46f2-939c-e2937fc78206
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ''
+      description: ''
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 820
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '5':
+    id: '5'
+    taskid: 2339f386-1872-40bb-b7a9-557383cc0d21
+    type: condition
+    task:
+      id: 2339f386-1872-40bb-b7a9-557383cc0d21
+      version: -1
+      name: Is the user on the protected users list?
+      description: Checks whether the user is on the list of users that must never be locked or logged out.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '4'
+      'yes':
+      - '6'
+    separatecontext: false
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: inList
+          left:
+            value:
+              simple: inputs.UserID
+            iscontext: true
+          right:
+            value:
+              simple: inputs.ProtectedUsers
+            iscontext: true
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '6':
+    id: '6'
+    taskid: 379bf8e0-f6fa-42e7-b3f4-821ec1fbbe79
+    type: title
+    task:
+      id: 379bf8e0-f6fa-42e7-b3f4-821ec1fbbe79
+      version: -1
+      name: Protected user - action skipped
+      type: title
+      iscommand: false
+      brand: ''
+      description: The user is on the protected users list, so no action was taken.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 100,
+          "y": 230
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '4':
+    id: '4'
+    taskid: 33a3dd0a-b91f-47cf-9c96-f0e1583784b5
+    type: condition
+    task:
+      id: 33a3dd0a-b91f-47cf-9c96-f0e1583784b5
+      version: -1
+      name: Is AutoLogout enabled?
+      description: Checks whether the action is allowed to run without manual approval.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '3'
+      'yes':
+      - '1'
+    separatecontext: false
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: inputs.AutoLogout
+            iscontext: true
+          right:
+            value:
+              simple: 'true'
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 230
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '3':
+    id: '3'
+    taskid: e96c49a9-2b22-45d9-81f8-d11f25e1d0ee
+    type: condition
+    task:
+      id: e96c49a9-2b22-45d9-81f8-d11f25e1d0ee
+      version: -1
+      name: Approve logging out the user?
+      description: Manually approve or deny ending all of the user's active sessions.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '2'
+      'Yes':
+      - '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 420
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 995,
+        "width": 730,
+        "x": 100,
+        "y": -110
+      }
+    }
+  }
+inputs:
+- key: UserID
+  value:
+    simple: ${issue.userid}
+  required: true
+  description: The Idira Identity user unique ID. Defaults to the user ID of the issue. Use the idira-identity-response-get-user-by-name command to resolve a username to its unique ID.
+  playbookInputQuery:
+- key: AutoLogout
+  value:
+    simple: 'False'
+  required: false
+  description: 'Whether to log the user out automatically, without manual approval. Possible values: True, False. When False, an analyst must approve the logout before it runs.'
+  playbookInputQuery:
+- key: ProtectedUsers
+  value: {}
+  required: false
+  description: A comma-separated list of user IDs that must never be locked or logged out by this playbook, for example administrators and service accounts. Use the same identifier format as UserID. If the user is on this list, the playbook skips the action.
+  playbookInputQuery:
+inputSections:
+- inputs:
+  - UserID
+  - AutoLogout
+  - ProtectedUsers
+  name: General (Inputs group)
+  description: Generic group for inputs
+outputSections:
+- outputs: []
+  name: General (Outputs group)
+  description: Generic group for outputs
+outputs: []
+tests:
+- No tests (auto formatted)
+marketplaces:
+- marketplacev2
+- platform
+fromversion: 8.11.0
