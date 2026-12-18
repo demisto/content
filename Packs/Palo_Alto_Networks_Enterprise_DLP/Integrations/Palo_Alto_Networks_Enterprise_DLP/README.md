@@ -141,6 +141,80 @@ Updates a DLP incident with user feedback.
 | Exemption.success | boolean | Whether the exemption was granted, only available for "EXCEPTION_GRANTED". |
 | Exemption.duration | string | The exemption duration, for example "30 minutes" or "2.0 hours", only available for "EXCEPTION_GRANTED". |
 
+### pan-dlp-get-incident-details
+
+***
+Gets the details of a DLP incident, including attributes that fetched incidents do not include, such as the file hash, URL, direction, source and destination IP addresses, user details and device information. The attributes returned depend on the incident channel.
+
+#### Base Command
+
+`pan-dlp-get-incident-details`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| incident_id | The ID of the incident to get the details of (the PAN DLP Incident ID incident field). | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| DLP.IncidentDetails.id | String | The incident ID. |
+| DLP.IncidentDetails.tsg_id | String | The ID of the tenant service group (TSG) the incident belongs to. |
+| DLP.IncidentDetails.control_point | String | The channel the incident was detected on, for example NGFW, PRISMA_ACCESS, ENDPOINT_DLP, SAAS_API or EMAIL_DLP. |
+| DLP.IncidentDetails.status | String | The incident status. |
+| DLP.IncidentDetails.severity | String | The incident severity, from 1 (Informational) to 5 (Critical). |
+| DLP.IncidentDetails.action | String | The action taken on the activity, for example block or alert. |
+| DLP.IncidentDetails.created_date | Number | The time the incident was created, in microseconds since the epoch. |
+| DLP.IncidentDetails.modified_date | Number | The time the incident was last modified, in microseconds since the epoch. |
+| DLP.IncidentDetails.report_id | String | The ID of the DLP report of the scan that created the incident. It can be used with the pan-dlp-get-report command. |
+| DLP.IncidentDetails.report_date | Number | The time of the scan, in microseconds since the epoch. |
+| DLP.IncidentDetails.source_region | String | The region where the incident was created. |
+| DLP.IncidentDetails.source | String | The source IP address of the activity. |
+| DLP.IncidentDetails.destination | String | The destination IP address of the activity. |
+| DLP.IncidentDetails.url | String | The URL of the activity. |
+| DLP.IncidentDetails.direction | String | The direction of the activity, upload or download. |
+| DLP.IncidentDetails.asset_id | String | The ID of the asset (file) of the incident. |
+| DLP.IncidentDetails.asset_name | String | The name of the file of the incident. |
+| DLP.IncidentDetails.asset_hash | String | The SHA-256 hash of the file of the incident. |
+| DLP.IncidentDetails.asset_size | Number | The size of the file of the incident, in bytes. |
+| DLP.IncidentDetails.app_id | String | The ID of the application of the activity. |
+| DLP.IncidentDetails.app_name | String | The name of the application of the activity. |
+| DLP.IncidentDetails.app_type | String | The application type of the activity, for example web-browsing or office365. |
+| DLP.IncidentDetails.app_tags | Unknown | The tags of the application of the activity. |
+| DLP.IncidentDetails.data_profiles.id | String | The ID of a data profile that matched. |
+| DLP.IncidentDetails.data_profiles.name | String | The name of a data profile that matched. |
+| DLP.IncidentDetails.data_profiles.version | Number | The version of a data profile that matched. |
+| DLP.IncidentDetails.data_profiles.is_parent | Boolean | Whether the data profile is the parent profile of the incident. |
+| DLP.IncidentDetails.data_patterns | Unknown | The data patterns that matched, with their detection counts per confidence level. |
+| DLP.IncidentDetails.policy.policy_type | String | The type of the policy of the incident, for example network. |
+| DLP.IncidentDetails.device_info.ip | String | The IP address of the device. |
+| DLP.IncidentDetails.device_info.serial_number | String | The serial number of the firewall. |
+| DLP.IncidentDetails.device_info.loggedin_users | Unknown | The users logged in to the device. |
+| DLP.IncidentDetails.user_id | String | The ID of the user of the activity. |
+| DLP.IncidentDetails.user_email | String | The email address of the user of the activity. |
+| DLP.IncidentDetails.user_name | String | The name of the user of the activity. |
+| DLP.IncidentDetails.user_location | String | The location of the user of the activity. |
+| DLP.IncidentDetails.user_department | String | The department of the user of the activity. |
+| DLP.IncidentDetails.user_manager | String | The manager of the user of the activity. |
+| DLP.IncidentDetails.exception_rule_results | Unknown | The results of the exception rules that were evaluated for the incident. |
+| DLP.IncidentDetails.category | String | The incident category, available for SaaS API incidents. |
+| DLP.IncidentDetails.tag | String | The incident tag, available for SaaS API incidents. |
+| DLP.IncidentDetails.resolved_by | String | The user who resolved the incident, available for SaaS API incidents. |
+
+#### Command Example
+
+```!pan-dlp-get-incident-details incident_id=07442240-28ce-4bc0-af65-7b8b761998ee```
+
+#### Human Readable Output
+
+>### DLP incident 07442240-28ce-4bc0-af65-7b8b761998ee
+>
+>|Incident ID|Channel|Status|Severity|Action|Created|Modified|Report ID|Asset Name|Asset Hash|Asset Size|Application|User ID|Source|Destination|URL|Direction|Region|
+>|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+>| 07442240-28ce-4bc0-af65-7b8b761998ee | NGFW | New | 5 | alert | 2026-10-23T05:58:47.026000+00:00 | 2026-10-23T05:58:47.026000+00:00 | 2064009363 | ssn_test.txt | 9734cca15c68a9712e95e7f6d0270d1107ca55f6ec78d8515cb76a0532da6503 | 1428.0 | web-browsing | dlp_auto_user_51 | 192.0.2.10 | 198.51.100.20 | https://dlptest.com/wp-admin/admin-ajax.php | upload | US |
+
 ### pan-dlp-exemption-eligible
 
 ***

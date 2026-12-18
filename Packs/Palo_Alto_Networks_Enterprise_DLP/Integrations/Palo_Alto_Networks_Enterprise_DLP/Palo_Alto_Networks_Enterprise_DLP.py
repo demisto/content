@@ -103,6 +103,29 @@ START_TIMESTAMP_KEY = "start_timestamp"
 LAST_IDS_KEY = "last_ids"  # Legacy key (list[str]) — kept for migration only
 LAST_IDS_TIMESTAMPS_KEY = "last_ids_timestamps"  # New key: dict[str, int] mapping incident_id → committedAt epoch
 LOCAL_LAST_RUN: dict[str, Any] = {}  # In memory last run object during long running execution
+# The attributes of an incident shown in the human readable output of the incident details command, mapped to their titles.
+INCIDENT_DETAILS_TABLE_COLUMNS = {
+    "id": "Incident ID",
+    "control_point": "Channel",
+    "status": "Status",
+    "severity": "Severity",
+    "action": "Action",
+    "created_date": "Created",
+    "modified_date": "Modified",
+    "report_id": "Report ID",
+    "asset_name": "Asset Name",
+    "asset_hash": "Asset Hash",
+    "asset_size": "Asset Size",
+    "app_type": "Application",
+    "user_id": "User ID",
+    "user_email": "User Email",
+    "source": "Source",
+    "destination": "Destination",
+    "url": "URL",
+    "direction": "Direction",
+    "source_region": "Region",
+}
+INCIDENT_DETAILS_DATE_FIELDS = {"created_date", "modified_date"}
 # The incident feedback API names some regions differently from the v4 incident inventory,
 # which the fetch copies into the incident region field. The other region codes match.
 FEEDBACK_REGION_ALIASES = {"sg": "ap", "fr": "par", "ch": "sui", "sa": "sau"}
@@ -373,6 +396,20 @@ class Client(BaseClient):
         query_string = urllib.parse.urlencode({"token": token, "offset": offset, "pageSize": page_size})
         return self._get_dlp_api_call(full_url=f"{self._v4_incidents_url()}?{query_string}")
 
+    def get_incident_details(self, incident_id: str) -> tuple[dict[str, Any], int]:
+        """Get the details of a single incident from the v4 incident inventory API.
+
+        Unlike the rows of the incident list, the details include the file hash, the URL, the direction,
+        the source and destination IP addresses, the user details and the device information.
+
+        Args:
+            incident_id: The ID of the incident.
+
+        Returns:
+            (response_json, status_code) — the response contains ``rows`` with the incident, and ``status``.
+        """
+        return self._get_dlp_api_call(full_url=f"{self._v4_incidents_url()}/{urllib.parse.quote(incident_id, safe='')}")
+
     def update_dlp_incident(
         self,
         incident_id: str,
@@ -560,6 +597,59 @@ def get_dlp_report_command(client: Client, args: dict) -> CommandResults:
     service_name = args.get("service_name")
     report_json, _ = client.get_dlp_report(report_id, fetch_snippets, service_name)
     return parse_dlp_report(report_json)
+
+
+def get_incident_details_command(client: Client, args: dict) -> CommandResults:
+    """
+    Retrieves the details of a DLP incident.
+    Args:
+        client: DLP client
+        args: Command arguments
+
+    Returns: The incident details, or a message when no incident was found.
+    """
+    incident_id = (args.get("incident_id") or "").strip()
+    if not incident_id:
+        raise DemistoException("The incident_id argument is required.")
+
+    response, status_code = client.get_incident_details(incident_id)
+    if status_code not in (200, 201):
+        error_message = response.get("error") or response.get("message") or "Could not determine the error reason."
+        raise DemistoException(
+            f"Failed to get the details of incident {incident_id}, got status code {status_code}. {error_message}"
+        )
+
+    rows = response.get("rows") or []
+    if not rows:
+        if response.get("status") == "PENDING":
+            raise DemistoException(f"The details of incident {incident_id} are not ready yet. Try again in a few seconds.")
+        return CommandResults(readable_output=f"No incident was found with the ID {incident_id}.")
+
+    incident = rows[0]
+    return CommandResults(
+        outputs_prefix="DLP.IncidentDetails",
+        outputs_key_field="id",
+        outputs=incident,
+        readable_output=tableToMarkdown(
+            f"DLP incident {incident_id}",
+            [incident_details_to_table_row(incident)],
+            headers=list(INCIDENT_DETAILS_TABLE_COLUMNS.values()),
+            removeNull=True,
+        ),
+        raw_response=response,
+    )
+
+
+def incident_details_to_table_row(incident: dict[str, Any]) -> dict[str, Any]:
+    """Select the main attributes of an incident for the human readable output, with the dates in ISO 8601 format."""
+    row: dict[str, Any] = {}
+    for field, title in INCIDENT_DETAILS_TABLE_COLUMNS.items():
+        value = incident.get(field)
+        if field in INCIDENT_DETAILS_DATE_FIELDS and value:
+            parsed = parse_created_date(value)
+            value = parsed.isoformat() if parsed else value
+        row[title] = value
+    return row
 
 
 def test(client: Client, params: dict):
@@ -1184,6 +1274,8 @@ def main():
             demisto.setLastRun(next_run)
         elif command == "pan-dlp-update-incident":
             return_results(update_incident_command(client, args))
+        elif command == "pan-dlp-get-incident-details":
+            return_results(get_incident_details_command(client, args))
         elif command == "pan-dlp-exemption-eligible":
             return_results(exemption_eligible_command(args, params))
         elif command == "pan-dlp-slack-message":

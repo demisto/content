@@ -1,3 +1,4 @@
 !pan-dlp-get-report report_id=3165792284
 !pan-dlp-get-report report_id=3165792284 fetch_snippets=true
 !pan-dlp-get-report report_id=3165792284 service_name=prisma-saas
+!pan-dlp-get-incident-details incident_id=07442240-28ce-4bc0-af65-7b8b761998ee
