@@ -5,28 +5,35 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
 
    | **Parameter**| **Required**|
    | ---| ---|
-   | Long running instance| False|
+   | Enable inbound forwarding| False|
    | Mapper (incoming)| True|
    | Commvault Webservice Url| True|
-   | Commvault API Token| True|
-   | Azure KeyVault Url| False|
-   | Azure KeyVault Tenant ID| False|
-   | Azure KeyVault Client ID| False|
-   | Azure KeyVault Client Secret| False|
+   | Commvault Access Token| True|
+   | Commvault Refresh Token| True|
    | Port mapping (&lt;port&gt; or &lt;host port&gt;:&lt;docker port&gt;)| False|
    | Incident type| False|
    | Fetch incidents| False|
    | Incidents Fetch Interval| False|
    | Forwarding Rule| False|
    | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| False|
-   | Max events to fetch| False|
    | Webhook Listener Username| False|
 
-##### Note :- If "Fetch Incidents" parameter is selected then make sure "Long running instance" capability of the integration is disabled
+##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
+
+##### Note :- Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
 
 ##### Note :- Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper"
 
 **Note:** When using `Forwarding Rule = Webhook`, you must set **Webhook Listener Credentials** (username + password). The Commvault Cloud webhook sender must be configured to present these same credentials to Cortex using HTTP Basic Auth. To use a custom header API token instead of Basic Auth, set the username to `_header:<HeaderName>` (for example, `_header:X-Commvault-Token`) and put the token in the password field.
+
+### Access token renewal
+
+The integration renews the access token automatically with the refresh token, so you only enter both tokens once when you configure the instance.
+
+- Each renewal replaces the previous tokens. The configured tokens stop working after the first renewal, and the new ones are stored by the integration.
+- Do not run the same instance from two places at the same time, since a second renewal would fail with an outdated refresh token.
+- To use different tokens, update both the access token and the refresh token in the instance configuration.
+- Renew the tokens before the refresh token expires.
 
 ## Commands
 
@@ -55,7 +62,7 @@ There are no input arguments for this command.
 ### commvault-security-get-generate-token
 
 ***
-Generate Token
+Renews the access token using the refresh token
 
 #### Base Command
 
@@ -69,26 +76,7 @@ There are no input arguments for this command.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether successfully generated access token or not |
-
-### commvault-security-get-access-token-from-keyvault
-
-***
-Read the access token from KeyVault
-
-#### Base Command
-
-`commvault-security-get-access-token-from-keyvault`
-
-#### Input
-
-There are no input arguments for this command.
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| CommvaultSecurityIQ.GetAccessToken | string | Status returned after getting the access token from KeyVault |
+| CommvaultSecurityIQ.GenerateToken | string | Status indicating whether the access token was renewed successfully or not |
 
 ### commvault-security-set-disable-saml-provider
 
