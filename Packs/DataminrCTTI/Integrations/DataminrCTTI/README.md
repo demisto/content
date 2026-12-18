@@ -163,7 +163,7 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 
 #### Command example
 
-```!dataminrctti-alerts-get since="7 days" limit=2```
+```!dataminrctti-alerts-get since="7 days" limit=1```
 
 #### Context Example
 
@@ -171,155 +171,6 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 {
     "DataminrCTTI": {
         "Alerts": [
-            {
-                "alertId": "08777186495904413429-1797608100000-1",
-                "alertTimestamp": "2026-12-18T15:44:59.465Z",
-                "eventId": "08777186495904413429-1797608100000-1",
-                "schemaVersion": "1.0",
-                "coreAlert": {
-                    "headline": "U.S. Department of Justice hacked using CVE-2026-142748 NemesIIS vulnerability and ARTEX AI framework: Local Source via VK.",
-                    "source": {
-                        "name": "VK",
-                        "href": "https://r.dataminr.com/AOABRyQyxQqBsLoMehOLQq",
-                        "text": "Министерство юстиции США взломали с помощью ИИ и уязвимости NemesIIS \n \nВ Министерстве юстиции США сообщили о взломе системы экстренного оповещения сотрудников. Известно, что для атаки хакеры использовали критическую уязвимость NemesIIS (CVE-2026-142748) и агентный ИИ-фреймворк ARTEX. В итоге в руки...",
-                        "channels": [
-                            "chatter"
-                        ],
-                        "englishText": "The U.S. Department of Justice Was Hacked Using AI and a NemesIIS Vulnerability The U.S. Department of Justice reported that its emergency alert system for employees had been compromised. It is known that the hackers exploited a critical vulnerability in NemesIIS (CVE-2026-142748) and the ARTEX agen...",
-                        "expandedHref": "https://www.example.com/post/1"
-                    },
-                    "severity": {
-                        "level": 3,
-                        "label": "High"
-                    },
-                    "parentAlertId": "08777186495904413429-1797608100000-1",
-                    "subHeadline": {
-                        "title": null,
-                        "content": []
-                    }
-                },
-                "cyberEntities": {
-                    "vulnerability": [
-                        {
-                            "id": "CVE-2026-142748",
-                            "cvssScore": 9.8,
-                            "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-                            "exploitable": true,
-                            "knownExploitedDate": "2026-12-08T00:00:00Z",
-                            "epssScore": 99.8,
-                            "publishedDate": "2026-12-08T18:23:30Z",
-                            "description": "Improper control of generation of code ('code injection') in .NET Framework allows an unauthorized attacker to execute code over a network.",
-                            "products": [
-                                {
-                                    "productName": "comos web",
-                                    "productVendor": "siemens"
-                                },
-                                {
-                                    "productName": "desigo cc",
-                                    "productVendor": "siemens",
-                                    "productVersion": "10.0"
-                                }
-                            ],
-                            "updatedAt": "2026-12-18T15:45:09.669333+00:00"
-                        }
-                    ],
-                    "malware": [],
-                    "threatActor": [],
-                    "url": [],
-                    "ipAddress": [],
-                    "hashValue": [],
-                    "asOrg": []
-                },
-                "classification": {
-                    "topics": [
-                        {
-                            "id": "963128",
-                            "name": "Vendor Vulnerabilities"
-                        },
-                        {
-                            "id": "853086",
-                            "name": "Cybersecurity - Threats & Vulnerabilities"
-                        }
-                    ]
-                },
-                "realTimeIntelligence": {
-                    "tacticalPredictiveIntelligence": {
-                        "report": [
-                            {
-                                "type": "CYBER",
-                                "title": "Active exploitation escalation",
-                                "timeframe": "Immediate-ongoing",
-                                "confidence": 88,
-                                "probability": "High",
-                                "likelyNextAction": "More opportunistic scanning and exploitation attempts against exposed Siemens/ASP.NET/IIS deployments are likely to increase over coming days."
-                            },
-                            {
-                                "type": "CYBER",
-                                "title": "Weaponization for credential theft",
-                                "timeframe": "1-7 days",
-                                "confidence": 72,
-                                "probability": "Medium",
-                                "likelyNextAction": "Attackers may shift from initial RCE to harvesting credentials/tokens from IIS/.NET environments and adjacent services."
-                            }
-                        ],
-                        "summary": [
-                            {
-                                "type": "CYBER",
-                                "content": "Prioritize patching/mitigation for affected IIS/.NET and Siemens components; verify exposure on internet-facing hosts first."
-                            },
-                            {
-                                "type": "CYBER",
-                                "content": "Hunt for NemesIIS-style code-injection/RCE indicators in IIS logs, .NET error traces, and unusual ASP.NET module activity."
-                            }
-                        ],
-                        "version": "current",
-                        "timestamp": "2026-12-18T15:44:56.074536733Z"
-                    },
-                    "agenticContext": [
-                        {
-                            "summary": [
-                                {
-                                    "type": "CYBER",
-                                    "title": "CVE-2026-142748 severity and exploit landscape",
-                                    "content": "CVE-2026-142748 affects .NET Framework and allows unauthenticated code execution over a network. It currently carries a CVSS score of 9.8, Critical, and an EPSS score of 99.8%, at the 99.9th percentile; public weaponized exploits exist. Earliest known exploitation of this vulnerability dates to Dece..."
-                                },
-                                {
-                                    "type": "CYBER",
-                                    "title": "Reported exposure",
-                                    "content": "The affected system was used for employee emergency notifications. The intrusion may have exposed data belonging to employees of federal law enforcement agencies."
-                                }
-                            ],
-                            "version": "current",
-                            "timestamp": "2026-12-18T15:44:58.461148449Z"
-                        }
-                    ],
-                    "entityIds": [
-                        {
-                            "id": "CVE-2026-142748",
-                            "entityType": "ENTITY_VULNERABILITY"
-                        }
-                    ],
-                    "updatedAt": "2026-12-18T15:45:09.661Z"
-                },
-                "matchedSavedSearches": [
-                    {
-                        "id": "16b77075-b3a7-4d54-8281-16084ff4129a",
-                        "name": "Vulnerabilities in Common OT Products"
-                    },
-                    {
-                        "id": "2288e063-d53c-41ea-af71-cd15aaf0e730",
-                        "name": "Vulnerabilities in Common Products"
-                    }
-                ],
-                "links": {
-                    "realTimeIntelligence": "/public/v1/real-time-intelligence/08777186495904413429-1797608100000-1"
-                },
-                "exposureState": "unknown",
-                "exposureStateUpdatedAt": "2026-12-18T15:45:09.803697Z",
-                "appLinks": {
-                    "detail": "https://demo.ctti.us.dataminr.com/alert/08777186495904413429-1797608100000-1"
-                }
-            },
             {
                 "alertId": "310890348929593355352-1797607955000-1",
                 "alertTimestamp": "2026-12-18T15:44:20.850Z",
@@ -466,7 +317,6 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 >
 >|Alert ID|Alert Name|Alert Time|Severity|
 >|---|---|---|---|
->| [08777186495904413429-1797608100000-1](https://demo.ctti.us.dataminr.com/alert/08777186495904413429-1797608100000-1) | U.S. Department of Justice hacked using CVE-2026-142748 NemesIIS vulnerability and ARTEX AI framework: Local Source via VK. | 2026-12-18T15:44:59.465Z | High |
 >| [310890348929593355352-1797607955000-1](https://demo.ctti.us.dataminr.com/alert/310890348929593355352-1797607955000-1) | Hitachi JP1/Integrated Management vulnerable to command injection, tracked as CVE-2026-107438: Local Source via VK. | 2026-12-18T15:44:20.850Z | Low |
 
 ### dataminrctti-match-reasons-get

@@ -1,6 +1,6 @@
 {
     "name": "Dataminr CTTI",
-    "description": "Fetch Dataminr Client Tailored Threat Intelligence (CTTI) alerts into Cortex XSIAM, raise issues with a correlation rule, enrich them with the live brief, intel agents and entity context, and create TIM indicators.",
+    "description": "Fetch Dataminr Client Tailored Threat Intelligence (CTTI) alerts into Cortex XSIAM, raise an issue for each alert, enrich it with the live brief, intel agents and entity context, and create TIM indicators.",
     "support": "partner",
     "currentVersion": "1.0.0",
     "created": "2026-09-08T18:16:35Z",
