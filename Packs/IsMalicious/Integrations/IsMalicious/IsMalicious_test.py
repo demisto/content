@@ -241,7 +241,17 @@ def test_key_and_secret_send_encoded_value(monkeypatch, requests_mock):
     IsMalicious.main()
 
     assert requests_mock.last_request.headers["X-API-KEY"] == ENCODED
+    assert requests_mock.last_request.headers["User-Agent"] == "ismalicious-xsoar/1.0.1 (+https://ismalicious.com)"
     IsMalicious.return_results.assert_called_once_with("ok")
+
+
+def test_user_agent_names_the_pack_version():
+    import json
+    from pathlib import Path
+
+    metadata = json.loads((Path(IsMalicious.__file__).resolve().parents[2] / "pack_metadata.json").read_text())
+    assert metadata["currentVersion"] == IsMalicious.PACK_VERSION
+    assert f"ismalicious-xsoar/{metadata['currentVersion']} (+https://ismalicious.com)" == IsMalicious.USER_AGENT
 
 
 def test_unauthorized_reports_api_message(requests_mock):

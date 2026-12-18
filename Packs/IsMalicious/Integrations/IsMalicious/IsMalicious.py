@@ -12,6 +12,10 @@ import requests
 import re
 
 API_URL = "https://api.ismalicious.com"
+# The pack version (pack_metadata.json), sent in the User-Agent so the API can tell this integration's
+# calls apart and point a refused credential to the right fields.
+PACK_VERSION = "1.0.1"
+USER_AGENT = f"ismalicious-xsoar/{PACK_VERSION} (+https://ismalicious.com)"
 HASH_PATTERN = re.compile(r"^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$")
 MISSING_CREDENTIAL = "The X-API-KEY value, or the API key and its API secret, is required."
 KEY_WITHOUT_SECRET = (
@@ -252,7 +256,7 @@ def main() -> None:  # pragma: no cover
             base_url=API_URL,
             verify=True,
             proxy=params.get("proxy", False),
-            headers={"X-API-KEY": credential, "Accept": "application/json"},
+            headers={"X-API-KEY": credential, "Accept": "application/json", "User-Agent": USER_AGENT},
         )
         command = demisto.command()
         if command == "test-module":
