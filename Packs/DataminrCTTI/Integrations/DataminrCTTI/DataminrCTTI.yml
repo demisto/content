@@ -9,7 +9,7 @@ commonfields:
   id: Dataminr CTTI
   version: -1
 configuration:
-- additionalinfo: The CTTI API URL for your tenant, ending in /api (for example https://demo.ctti.us.dataminr.com/api).
+- additionalinfo: The CTTI API URL for your tenant, ending in /api.
   display: Server URL
   name: url
   required: true
@@ -143,11 +143,10 @@ description: Fetch Dataminr Client Tailored Threat Intelligence (CTTI) alerts as
   them and create TIM indicators from their cyber entities. Each fetched alert becomes a Dataminr
   CTTI Alert issue, with no correlation rule to create. Keep the Enrich Issue - Dataminr CTTI
   playbook trigger enabled so each new issue is enriched.
-supportlevelheader: xsoar
 script:
   commands:
-  - description: List the CTTI saved searches visible to this API key, so real names/UUIDs
-      can be copied into "Saved searches" instead of retyped.
+  - description: List the CTTI saved searches visible to this API key, with the names and IDs
+      to use in the Saved Searches parameter.
     execution: false
     name: dataminrctti-saved-searches-get
     outputs:
@@ -158,7 +157,7 @@ script:
       description: The saved search display name.
       type: String
   - name: dataminrctti-alerts-get
-    description: Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
+    description: Search CTTI alerts. Does not create issues.
     arguments:
     - name: since
       description: The start of the window, for example "24 hours" or an ISO timestamp.
@@ -186,7 +185,7 @@ script:
       description: The alert headline.
       type: String
   - name: dataminrctti-match-reasons-get
-    description: Explain why an alert matches a saved search, with one POST /alerts/match-reasons call.
+    description: Explain why an alert matches a saved search.
     arguments:
     - name: alert_id
       description: The alert ID. In an issue's War Room it defaults to the issue's Dataminr CTTI Alert ID.
@@ -258,7 +257,7 @@ script:
     - name: entity_id
       required: true
       description: The entity ID or value, for example an IP or a CVE ID.
-    description: Get one CTTI entity with one POST /entity/bulk call.
+    description: Get one CTTI entity.
     name: dataminrctti-entity-get
     outputs:
     - contextPath: DataminrCTTI.Entity.type
@@ -287,7 +286,7 @@ script:
       required: true
       isArray: true
       description: The comma-separated entity IDs, up to 100.
-    description: Get up to 100 CTTI entities of one type with one POST /entity/bulk call. Unknown IDs are left out.
+    description: Get up to 100 CTTI entities of one type. Unknown IDs are left out.
     name: dataminrctti-entity-bulk-get
     outputs:
     - contextPath: DataminrCTTI.Entity.type
@@ -344,13 +343,12 @@ script:
       description: The CTTI entity ID the indicator came from.
       type: String
   - arguments:
-    - description: The IPs to check, comma-separated. Looked up via a single
-        batched /entity/bulk call regardless of how many are given.
+    - description: The IPs to check, comma-separated.
+      default: true
       isArray: true
       name: ip
       required: true
-    description: Check whether one or more IPs are known to Dataminr CTTI. Batch-aware --
-      always one API call per invocation, never one per value.
+    description: Check whether one or more IPs are known to Dataminr CTTI.
     name: ip
     outputs:
     - contextPath: DataminrCTTI.IP.value
@@ -393,13 +391,12 @@ script:
       description: The reliability of the source providing the intelligence data.
       type: String
   - arguments:
-    - description: The URLs or domains to check, comma-separated. Looked up via a
-        single batched /entity/bulk call regardless of how many are given.
+    - description: The URLs or domains to check, comma-separated.
+      default: true
       isArray: true
       name: url
       required: true
-    description: Check whether one or more URLs/domains are known to Dataminr CTTI.
-      Batch-aware -- always one API call per invocation, never one per value.
+    description: Check whether one or more URLs or domains are known to Dataminr CTTI.
     name: url
     outputs:
     - contextPath: DataminrCTTI.URL.value
@@ -442,13 +439,12 @@ script:
       description: The reliability of the source providing the intelligence data.
       type: String
   - arguments:
-    - description: The file hashes to check, comma-separated (MD5/SHA1/SHA256).
-        Looked up via a single batched /entity/bulk call regardless of how many are given.
+    - description: The file hashes to check, comma-separated (MD5, SHA1 or SHA256).
+      default: true
       isArray: true
       name: file
       required: true
     description: Check whether one or more file hashes are known to Dataminr CTTI.
-      Batch-aware -- always one API call per invocation, never one per value.
     name: file
     outputs:
     - contextPath: DataminrCTTI.File.value
@@ -482,13 +478,12 @@ script:
       description: The reliability of the source providing the intelligence data.
       type: String
   - arguments:
-    - description: The CVE IDs to check, comma-separated. Looked up via a single
-        batched /entity/bulk call regardless of how many are given.
+    - description: The CVE IDs to check, comma-separated.
+      default: true
       isArray: true
       name: cve
       required: true
-    description: Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware --
-      always one API call per invocation, never one per value.
+    description: Check whether one or more CVEs are known to Dataminr CTTI.
     name: cve
     outputs:
     - contextPath: DataminrCTTI.CVE.value
@@ -632,5 +627,6 @@ supportedModules:
 - xsiam
 fromversion: 6.10.0
 tests:
-- No tests (auto formatted)
+- DataminrCTTI-Test
+- DataminrCTTIEntityLookup-Test
 defaultmapperin: Dataminr CTTI - Incoming Mapper

@@ -1385,7 +1385,7 @@ def _tim_alert(alert_id, ip):
         ("ipAddress", "192.0.2.10", {}, "IP"),
         ("ipAddress", "2001:db8:1234:1a00::", {}, "IPv6"),
         ("ipAddress", "192.0.2.0/24", {}, "CIDR"),
-        ("url", "eva.csaebo.sk", {}, "Domain"),
+        ("url", "eva.example.org", {}, "Domain"),
         ("url", "https://evil.example.com/payload", {}, "URL"),
         ("vulnerability", "CVE-2021-23263", {}, "CVE"),
         ("malware", "blackcat", {}, "Malware"),

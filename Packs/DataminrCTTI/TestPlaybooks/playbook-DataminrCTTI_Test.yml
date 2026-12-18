@@ -116,6 +116,8 @@ tasks:
       iscommand: false
       brand: ''
     nexttasks:
+      '#default#':
+      - '9'
       'yes':
       - '4'
     conditions:
@@ -160,7 +162,7 @@ tasks:
       - '5'
     scriptarguments:
       since:
-        simple: 1 day
+        simple: 7 days
       limit:
         simple: '5'
     separatecontext: false
@@ -192,6 +194,8 @@ tasks:
       iscommand: false
       brand: ''
     nexttasks:
+      '#default#':
+      - '9'
       'yes':
       - '6'
     conditions:
@@ -270,6 +274,8 @@ tasks:
       iscommand: false
       brand: ''
     nexttasks:
+      '#default#':
+      - '9'
       'yes':
       - '8'
     conditions:
@@ -324,13 +330,45 @@ tasks:
     quietmode: 0
     isoversize: false
     isautoswitchedtoquietmode: false
+  '9':
+    id: '9'
+    taskid: 1a6bea3b-387f-5525-9eb5-4a1f79ff37c6
+    type: regular
+    task:
+      id: 1a6bea3b-387f-5525-9eb5-4a1f79ff37c6
+      version: -1
+      name: Print Error
+      description: Prints an error entry with a given message
+      scriptName: PrintErrorEntry
+      type: regular
+      iscommand: false
+      brand: ''
+    scriptarguments:
+      message:
+        simple: A Dataminr CTTI check returned no data. See the previous task's output.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 850,
+          "y": 1250
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
 view: |-
   {
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
         "height": 1300,
-        "width": 380,
+        "width": 780,
         "x": 50,
         "y": 50
       }

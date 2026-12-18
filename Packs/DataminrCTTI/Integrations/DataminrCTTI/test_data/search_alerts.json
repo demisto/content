@@ -7,7 +7,7 @@
       "alertId": "411414857406405944533-1783610902597-1",
       "alertTimestamp": "2026-07-09 15:29:32.46+00",
       "appLinks": {
-        "detail": "https://demo.ctti.us.dataminr.com/alert/411414857406405944533-1783610902597-1"
+        "detail": "https://ctti.example.com/alert/411414857406405944533-1783610902597-1"
       },
       "classification": {
         "topics": [
@@ -41,7 +41,7 @@
             "sensor"
           ],
           "expandedHref": "https://www.example.com/host/1",
-          "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+          "href": "https://r.example.com/KQPnfLudJdCFYVCMzCacp7",
           "name": "Shodan",
           "timestamp": "2026-07-09T15:28:22.597Z"
         }

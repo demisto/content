@@ -1,7 +1,7 @@
 """Dataminr CTTI Related Issues.
 
 Dynamic layout section: lists the other issues that share this issue's CTTI event id.
-XSIAM layouts cannot show the linked-incidents section (validator LO107), so this
+XSIAM layouts cannot show the linked-incidents section, so this
 script fills that card instead.
 """
 

@@ -18,7 +18,7 @@ The **Dataminr CTTI** integration fetches the CTTI alerts that match your saved 
 | Item | Purpose |
 | --- | --- |
 | **Dataminr CTTI** integration | Fetches CTTI alerts (a first-fetch backfill, then the live stream). An alert fetched in the last 7 days is not fetched again. Also has the War Room commands, including `ip`, `url`, `file`, `cve` and `dataminrctti-ioc-enrich`. |
-| **Dataminr CTTI - Incoming Mapper** and the **Dataminr CTTI Alert** issue type | Fill the issue fields from the alert. With **Include Event Context** on (the default), the live brief, intel agents, predictive intelligence, mitigations and media are filled when the alert is fetched. |
+| **Dataminr CTTI - Incoming Mapper** and the **Dataminr CTTI Alert** issue type | Fill the issue fields from the alert. With **Include Event Context** on (the default), the live brief, intel agents, predictive intelligence and mitigations are filled when the alert is fetched. |
 | **Dataminr CTTI Alert** layout | Incident Info, Alert Data and Cyber Context (the live brief and intel agents, then one table per entity type), plus the other issues of the same CTTI event. |
 | **DataminrCTTICorrelationRules** script | Hands out three optional correlation rules as files to import, which match alerts against your own data. |
 | **Enrich Issue - Dataminr CTTI** playbook and trigger | Enriches every new Dataminr CTTI Alert issue, one task per enrichment. The trigger is on by default. |
@@ -33,7 +33,7 @@ The **Dataminr CTTI** integration fetches the CTTI alerts that match your saved 
 
 1. Configure a **Dataminr CTTI** instance: Server URL (ending in `/api`), API Key, Saved Searches, **Alert Severities** (High, Critical and Urgent by default), and **Fetch alerts** on. **Alert type** is `Dataminr CTTI Alert` and the mapper is `Dataminr CTTI - Incoming Mapper`.
 2. Issues: each fetched alert becomes an issue. You do not create a rule; Cortex XSIAM lists this as *Dataminr CTTI Alerts (automatically generated)* on **Detection Rules > Correlations**. To choose which levels become issues, see below.
-3. On **Automation Rules**, check that the **Enrich Issue - Dataminr CTTI** trigger is enabled (it is by default) with the condition **Type = Dataminr CTTI Alert** OR **Dataminr CTTI Alert ID is not empty**, so the asset-rule issues are enriched too. If it is missing, add it from **View Recommendations**. The integration's README has the full setup steps.
+3. On **Automation Rules**, check that the **Enrich Issue - Dataminr CTTI** trigger is enabled (it is by default) with the condition **Type = Dataminr CTTI Alert** OR **Dataminr CTTI Alert ID is not empty**, so issues from the optional correlation rules are enriched too. If it is missing, add it from **View Recommendations**. The integration's README has the full setup steps.
 
 ## Choose which severities become issues
 

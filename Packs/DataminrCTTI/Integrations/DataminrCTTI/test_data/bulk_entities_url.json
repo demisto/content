@@ -1,6 +1,6 @@
 [
   {
-    "entity": "_domainkey.fitbilt.com",
+    "entity": "_domainkey.example.net",
     "payload": {
       "CAL": [
         {
@@ -17,7 +17,7 @@
         "issuedByCommonName": "YE1",
         "issuedByOrg": "Let's Encrypt",
         "issuedDate": "2026-06-15T15:03:45Z",
-        "issuedToCommonName": "*.fitbilt.com"
+        "issuedToCommonName": "*.example.net"
       },
       "domainRegistration": {
         "creationDate": "2025-06-15T00:00:00Z",
@@ -28,9 +28,9 @@
         ],
         "registrarName": "NameCheap, Inc."
       },
-      "id": "_domainkey.fitbilt.com",
-      "rawUrl": "_domainkey.fitbilt[.]com",
-      "url": "_domainkey.fitbilt.com"
+      "id": "_domainkey.example.net",
+      "rawUrl": "_domainkey.example[.]net",
+      "url": "_domainkey.example.net"
     }
   }
 ]

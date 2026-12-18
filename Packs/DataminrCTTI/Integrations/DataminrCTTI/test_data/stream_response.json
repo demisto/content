@@ -8,7 +8,7 @@
                 "alertId": "411414857406405944533-1783610902597-1",
                 "alertTimestamp": "2026-07-09 15:29:32.46+00",
                 "appLinks": {
-                    "detail": "https://demo.ctti.us.dataminr.com/alert/411414857406405944533-1783610902597-1"
+                    "detail": "https://ctti.example.com/alert/411414857406405944533-1783610902597-1"
                 },
                 "classification": {
                     "topics": [
@@ -42,7 +42,7 @@
                             "sensor"
                         ],
                         "expandedHref": "https://www.example.com/host/1",
-                        "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+                        "href": "https://r.example.com/KQPnfLudJdCFYVCMzCacp7",
                         "name": "Shodan",
                         "timestamp": "2026-07-09T15:28:22.597Z"
                     }
@@ -125,13 +125,13 @@
                 "alertId": "261314092479407908500-1782602872316-1",
                 "alertTimestamp": "2026-07-09 16:02:11.13+00",
                 "appLinks": {
-                    "detail": "https://demo.ctti.us.dataminr.com/alert/261314092479407908500-1782602872316-1"
+                    "detail": "https://ctti.example.com/alert/261314092479407908500-1782602872316-1"
                 },
                 "classification": {
                     "companies": [
                         {
                             "id": "lhyqu3qb72epimnw5vfadmtfti",
-                            "name": "SWAN, a.s."
+                            "name": "Example Networks"
                         }
                     ],
                     "topics": [
@@ -160,7 +160,7 @@
                             "lat": 35.7754301,
                             "lng": -78.6377795
                         },
-                        "name": "100 E Davie St, Raleigh, NC 27601, USA",
+                        "name": "Raleigh, NC, USA",
                         "places": [
                             {
                                 "level": "city",
@@ -187,7 +187,7 @@
                             "sensor"
                         ],
                         "expandedHref": "https://www.example.com/host/1",
-                        "href": "https://r.dataminr.com/KQPnfLudJdCFYVCMzCacp7",
+                        "href": "https://r.example.com/KQPnfLudJdCFYVCMzCacp7",
                         "name": "Shodan",
                         "timestamp": "2026-07-09T15:28:22.597Z"
                     }
@@ -232,8 +232,8 @@
                     ],
                     "url": [
                         {
-                            "id": "eva.csaebo.sk",
-                            "url": "eva.csaebo.sk"
+                            "id": "eva.example.org",
+                            "url": "eva.example.org"
                         }
                     ],
                     "vulnerability": [

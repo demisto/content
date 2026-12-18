@@ -6,8 +6,8 @@ This is the default integration for this content pack when configured by the Dat
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL | The CTTI API URL for your tenant, ending in /api \(for example https://demo.ctti.us.dataminr.com/api\). | True |
-| API Key | The CTTI API key, created in CTTI under Server Configuration -&amp;gt; API Keys. | True |
+| Server URL | The CTTI API URL for your tenant, ending in /api. | True |
+| API Key | The CTTI API key, created in CTTI under Server Configuration -> API Keys. | True |
 | Use system proxy settings | Indicates whether to use the system proxy settings to connect to the API. | False |
 | Trust any certificate (not secure) | Indicates whether to allow connections without verifying SSL certificate's validity. | False |
 | Saved Searches | The comma-separated saved search names or UUIDs to fetch alerts for \(up to 50\). Leave empty to stream all stream-enabled saved searches; the first-fetch backfill covers all of the key's saved searches. | False |
@@ -44,7 +44,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### dataminrctti-saved-searches-get
 
 ***
-List the CTTI saved searches visible to this API key, so real names/UUIDs can be copied into "Saved searches" instead of retyped.
+List the CTTI saved searches visible to this API key, with the names and IDs to use in the Saved Searches parameter.
 
 #### Base Command
 
@@ -73,7 +73,6 @@ There are no input arguments for this command.
         "SavedSearches": [
             {
                 "id": "c639bd82-b01c-4d6b-aaaf-07cb2aaae8a0",
-                "userId": "1",
                 "type": "saved",
                 "name": "Attack Technique: Exploit Public-Facing Application",
                 "description": "Cyberattacks from Threat actors through Exploit Public-Facing Application technique",
@@ -106,15 +105,7 @@ There are no input arguments for this command.
                 "isStarred": false,
                 "isShared": false,
                 "createdAt": "2026-08-21T13:05:06.237Z",
-                "updatedAt": "2026-08-21T13:05:06.237Z",
-                "integrations": [
-                    {
-                        "integrationId": "61e139c7-7d5d-48d8-8e4b-bac91a696316"
-                    },
-                    {
-                        "integrationId": "101a3cde-7d9a-46d7-9e06-8047dee5d7a5"
-                    }
-                ]
+                "updatedAt": "2026-08-21T13:05:06.237Z"
             }
         ]
     }
@@ -130,13 +121,12 @@ There are no input arguments for this command.
 >| c639bd82-b01c-4d6b-aaaf-07cb2aaae8a0 | Attack Technique: Exploit Public-Facing Application |
 >| a2109498-effc-49c7-b367-e002a79503bd | Attack Technique: Exfiltration Over Web Service |
 >| 7bc32711-4dfa-46da-afda-e939bb97a833 | Iran-Affiliated Threat Actors |
->| a3b38601-a743-4116-a288-f1fbb3b8399c | GCP Sidekick Stack Vulnerabilities |
 >| 933dea22-27d0-4f19-adbd-163bd5353076 | Most Common Operational Technology Vendors |
 
 ### dataminrctti-alerts-get
 
 ***
-Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
+Search CTTI alerts. Does not create issues.
 
 #### Base Command
 
@@ -180,7 +170,7 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
                     "headline": "Hitachi JP1/Integrated Management vulnerable to command injection, tracked as CVE-2026-107438: Local Source via VK.",
                     "source": {
                         "name": "VK",
-                        "href": "https://r.dataminr.com/Gy1j0DbpqUuBkzlS7pSZAi",
+                        "href": "https://r.example.com/Gy1j0DbpqUuBkzlS7pSZAi",
                         "text": "CVE-2026-107438: инъекция команд в Hitachi JP1/Integrated Management\n\nhttps://www.example.com/post/3",
                         "channels": [
                             "chatter"
@@ -303,7 +293,7 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
                 "exposureState": "unknown",
                 "exposureStateUpdatedAt": "2026-12-18T15:44:29.688121Z",
                 "appLinks": {
-                    "detail": "https://demo.ctti.us.dataminr.com/alert/310890348929593355352-1797607955000-1"
+                    "detail": "https://ctti.example.com/alert/310890348929593355352-1797607955000-1"
                 }
             }
         ]
@@ -317,12 +307,12 @@ Search CTTI alerts with one POST /alerts/search call. Does not ingest anything.
 >
 >|Alert ID|Alert Name|Alert Time|Severity|
 >|---|---|---|---|
->| [310890348929593355352-1797607955000-1](https://demo.ctti.us.dataminr.com/alert/310890348929593355352-1797607955000-1) | Hitachi JP1/Integrated Management vulnerable to command injection, tracked as CVE-2026-107438: Local Source via VK. | 2026-12-18T15:44:20.850Z | Low |
+>| [310890348929593355352-1797607955000-1](https://ctti.example.com/alert/310890348929593355352-1797607955000-1) | Hitachi JP1/Integrated Management vulnerable to command injection, tracked as CVE-2026-107438: Local Source via VK. | 2026-12-18T15:44:20.850Z | Low |
 
 ### dataminrctti-match-reasons-get
 
 ***
-Explain why an alert matches a saved search, with one POST /alerts/match-reasons call.
+Explain why an alert matches a saved search.
 
 #### Base Command
 
@@ -618,7 +608,7 @@ Get real-time intelligence (live brief, agentic context, predictive intelligence
 ### dataminrctti-entity-get
 
 ***
-Get one CTTI entity with one POST /entity/bulk call.
+Get one CTTI entity.
 
 #### Base Command
 
@@ -674,7 +664,7 @@ Get one CTTI entity with one POST /entity/bulk call.
 ### dataminrctti-entity-bulk-get
 
 ***
-Get up to 100 CTTI entities of one type with one POST /entity/bulk call. Unknown IDs are left out.
+Get up to 100 CTTI entities of one type. Unknown IDs are left out.
 
 #### Base Command
 
@@ -859,7 +849,7 @@ Looks up Dataminr CTTI entities of one type and creates TIM indicators for them.
 ### ip
 
 ***
-Check whether one or more IPs are known to Dataminr CTTI. Batch-aware -- always one API call per invocation, never one per value.
+Check whether one or more IPs are known to Dataminr CTTI.
 
 #### Base Command
 
@@ -869,7 +859,7 @@ Check whether one or more IPs are known to Dataminr CTTI. Batch-aware -- always 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| ip | The IPs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
+| ip | The IPs to check, comma-separated. | Required |
 
 #### Context Output
 
@@ -931,7 +921,7 @@ Check whether one or more IPs are known to Dataminr CTTI. Batch-aware -- always 
 ### url
 
 ***
-Check whether one or more URLs/domains are known to Dataminr CTTI. Batch-aware -- always one API call per invocation, never one per value.
+Check whether one or more URLs or domains are known to Dataminr CTTI.
 
 #### Base Command
 
@@ -941,7 +931,7 @@ Check whether one or more URLs/domains are known to Dataminr CTTI. Batch-aware -
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | The URLs or domains to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
+| url | The URLs or domains to check, comma-separated. | Required |
 
 #### Context Output
 
@@ -1008,7 +998,7 @@ Check whether one or more URLs/domains are known to Dataminr CTTI. Batch-aware -
 ### file
 
 ***
-Check whether one or more file hashes are known to Dataminr CTTI. Batch-aware -- always one API call per invocation, never one per value.
+Check whether one or more file hashes are known to Dataminr CTTI.
 
 #### Base Command
 
@@ -1018,7 +1008,7 @@ Check whether one or more file hashes are known to Dataminr CTTI. Batch-aware --
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| file | The file hashes to check, comma-separated (MD5/SHA1/SHA256). Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
+| file | The file hashes to check, comma-separated (MD5, SHA1 or SHA256). | Required |
 
 #### Context Output
 
@@ -1083,7 +1073,7 @@ Check whether one or more file hashes are known to Dataminr CTTI. Batch-aware --
 ### cve
 
 ***
-Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware -- always one API call per invocation, never one per value.
+Check whether one or more CVEs are known to Dataminr CTTI.
 
 #### Base Command
 
@@ -1093,7 +1083,7 @@ Check whether one or more CVEs are known to Dataminr CTTI. Batch-aware -- always
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| cve | The CVE IDs to check, comma-separated. Looked up via a single batched /entity/bulk call regardless of how many are given. | Required |
+| cve | The CVE IDs to check, comma-separated. | Required |
 
 #### Context Output
 

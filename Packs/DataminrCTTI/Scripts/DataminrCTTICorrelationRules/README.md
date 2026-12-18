@@ -4,7 +4,7 @@ Hands out the optional Dataminr CTTI correlation rules as files to import on the
 | --- | --- | --- |
 | Monitored Organization Named in Alert | A High or above alert names an organization in your list. | A lookup dataset `dataminr_ctti_assets` (column `org_name`). |
 | Vulnerability Matching Asset Inventory | A CVE in a High or above alert is on one of your endpoints. | Vulnerability assessment (`va_endpoints`). |
-| Indicator Observed In Telemetry | An IP address in a High or above alert is in your endpoint network events. | Network events in `xdr_data`. |
+| Indicator Observed In Telemetry | A public IP address in a High or above alert is in your endpoint network events. | Network events in `xdr_data`. |
 
 Run it in the **Playground** (Investigation & Response > Automation > Playground) or in any issue's War Room:
 

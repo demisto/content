@@ -1,9 +1,8 @@
 """Dataminr CTTI for Cortex XSIAM.
 
-Fetches Dataminr Client Tailored Threat Intelligence alerts as incidents. On XSIAM the
-fetched alerts are stored in the integration's alert dataset, and a correlation rule
-over that dataset raises the issues (``!DataminrCTTICorrelationRules`` hands one out).
-The "Enrich Issue - Dataminr CTTI" playbook then enriches each issue and creates its
+Fetches Dataminr Client Tailored Threat Intelligence alerts and creates a Dataminr CTTI
+Alert issue for each alert at the levels selected in Alert Severities. The "Enrich Issue -
+Dataminr CTTI" playbook, started by its trigger, then enriches each issue and creates its
 TIM indicators through this integration's commands.
 
 CTTI is read two ways:
@@ -1173,7 +1172,7 @@ def map_url(value: str) -> str:
     """Domain unless the value is genuinely a URL.
 
     Every observed CTTI `url` entity is a bare hostname with no scheme and no path
-    (``eva.csaebo.sk``, ``_domainkey.fitbilt.com``), and the payload carries
+    (``eva.example.org``, ``_domainkey.example.net``), and the payload carries
     domainRegistration / certificate blocks -- DNS and TLS artifacts, not web
     resources. XSOAR's URL type is strict, so defaulting to
     Domain avoids a large class of invalid indicators.

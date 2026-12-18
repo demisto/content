@@ -1,6 +1,8 @@
 Runs on Dataminr CTTI Alert issues. Each enrichment is its own task and can be turned off: match reasons, a live brief refresh when the fetched alert had none, and one task each for vulnerabilities, malware (with YARA rules), threat actors and IOCs (IP addresses, URLs, ASNs, hashes). The entity tasks create the TIM indicators and link them to the issue. Then Update Live Briefs - Dataminr CTTI copies the newest live brief onto older open issues of the same event. The tasks share the instance's CTTI API key, so running side by side gives control, not speed.
 
-The **Enrich Issue - Dataminr CTTI** trigger starts this playbook on every new Dataminr CTTI Alert issue (the trigger is on by default). Which alerts become issues is decided by the correlation rule, not here.
+The **Enrich Issue - Dataminr CTTI** trigger starts this playbook on every new Dataminr CTTI Alert issue (the trigger is on by default). Which alerts become issues is set by the instance's **Alert Severities** parameter, not here.
+
+It first checks that a Dataminr CTTI instance is enabled. If none is, it writes a War Room note and stops.
 
 | **Task** | **Runs when** | **Writes** |
 | --- | --- | --- |
