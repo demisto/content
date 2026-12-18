@@ -1,7 +1,7 @@
 {
     "id": "incident_cyfirmaalertdetails",
     "version": -1,
-    "fromVersion": "6.0.0",
+    "fromVersion": "6.10.0",
     "modified": "2026-10-23T15:05:52.278493277Z",
     "name": "CYFIRMA - Alert Details",
     "ownerOnly": false,
@@ -10,7 +10,6 @@
     "closeForm": false,
     "editForm": true,
     "required": false,
-    "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,
     "isReadOnly": true,
     "useAsKpi": false,
@@ -39,11 +38,12 @@
         "CYFIRMA - Domain IP Vulnerabilities",
         "CYFIRMA - IP Domain Reputation",
         "CYFIRMA - OpenPorts",
-        "CYFIRMA - Certificates"
+        "CYFIRMA - Certificates",
+        "CYFIRMA - Confidential Files"
     ],
     "associatedToAll": false,
     "unmapped": false,
-    "unsearchable": false,
+    "unsearchable": true,
     "caseInsensitive": true,
     "columns": [
         {

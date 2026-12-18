@@ -184,7 +184,7 @@ def test_identify_sdo(client):
 
 def test_identify_bare_observable(client):
     assert client.identify_feed_type({"type": "ipv4-addr", "value": "1.2.3.4"}) == ("1.2.3.4", FeedIndicatorType.IP)
-    assert client.identify_feed_type({"type": "domain-name", "name": "a.com"}) == ("a.com", FeedIndicatorType.Domain)
+    assert client.identify_feed_type({"type": "domain-name", "name": "example.com"}) == ("example.com", FeedIndicatorType.Domain)
 
 
 def test_identify_unknown_type(client):

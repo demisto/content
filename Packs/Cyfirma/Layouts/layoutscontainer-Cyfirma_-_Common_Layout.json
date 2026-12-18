@@ -1,7 +1,7 @@
 {
     "id": "CYFIRMA - Common Layout",
     "version": -1,
-    "fromVersion": "6.0.0",
+    "fromVersion": "6.10.0",
     "name": "CYFIRMA - Common Layout",
     "system": false,
     "group": "incident",

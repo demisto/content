@@ -9,6 +9,7 @@ sectionorder:
 commonfields:
   id: Cyfirma Compromised Accounts
   version: -1
+defaultclassifier: CYFIRMA - Incident Classifier
 configuration:
 - defaultvalue: https://api.cyfirma.com
   display: API URL (e.g. https://api.cyfirma.com)

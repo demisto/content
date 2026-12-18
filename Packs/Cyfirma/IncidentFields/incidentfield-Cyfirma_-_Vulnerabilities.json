@@ -1,7 +1,7 @@
 {
     "id": "incident_cyfirmavulnerabilities",
     "version": -1,
-    "fromVersion": "6.0.0",
+    "fromVersion": "6.10.0",
     "modified": "2026-10-22T15:09:17.326075547Z",
     "name": "CYFIRMA - Vulnerabilities",
     "ownerOnly": false,
@@ -11,7 +11,6 @@
     "closeForm": false,
     "editForm": true,
     "required": false,
-    "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,
     "isReadOnly": true,
     "useAsKpi": false,
@@ -26,7 +25,7 @@
     ],
     "associatedToAll": false,
     "unmapped": false,
-    "unsearchable": false,
+    "unsearchable": true,
     "caseInsensitive": true,
     "columns": [
         {

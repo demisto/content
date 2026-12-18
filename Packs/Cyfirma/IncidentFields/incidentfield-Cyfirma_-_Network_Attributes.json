@@ -1,7 +1,7 @@
 {
     "id": "incident_cyfirmanetworkattributes",
     "version": -1,
-    "fromVersion": "6.0.0",
+    "fromVersion": "6.10.0",
     "modified": "2026-10-23T15:05:52.278494097Z",
     "name": "CYFIRMA - Network Attributes",
     "ownerOnly": false,
@@ -10,7 +10,6 @@
     "closeForm": false,
     "editForm": true,
     "required": false,
-    "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,
     "isReadOnly": false,
     "useAsKpi": false,
@@ -30,7 +29,7 @@
     ],
     "associatedToAll": false,
     "unmapped": false,
-    "unsearchable": false,
+    "unsearchable": true,
     "caseInsensitive": true,
     "columns": [
         {

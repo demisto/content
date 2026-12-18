@@ -9,6 +9,7 @@ sectionorder:
 commonfields:
   id: Cyfirma
   version: -1
+defaultclassifier: CYFIRMA - Incident Classifier
 configuration:
 - display: API URL (e.g. https://api.cyfirma.com)
   name: url
@@ -202,7 +203,7 @@ script:
   type: python
   subtype: python3
   dockerimage: demisto/fastapi:0.163.1.14846051
-fromversion: 6.9.0
+fromversion: 6.10.0
 marketplaces:
 - xsoar
 - marketplacev2

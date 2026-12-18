@@ -59,7 +59,7 @@ def test_render_empty_scalar_not_configured(value):
 
 
 def test_render_markdown_link_cleaned():
-    assert render("Url", "[x.com](https://x.com)") == ["Url: x.com"]
+    assert render("Url", "[example.com](https://example.com)") == ["Url: example.com"]
 
 
 def test_render_flat_list():

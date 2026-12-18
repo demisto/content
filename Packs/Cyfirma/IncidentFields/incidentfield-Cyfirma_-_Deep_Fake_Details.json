@@ -1,7 +1,7 @@
 {
     "id": "incident_cyfirmadeepfakedetails",
     "version": -1,
-    "fromVersion": "6.0.0",
+    "fromVersion": "6.10.0",
     "modified": "2026-11-17T12:57:02.736472327Z",
     "name": "CYFIRMA - Deep Fake Details",
     "ownerOnly": false,
@@ -10,7 +10,6 @@
     "closeForm": false,
     "editForm": true,
     "required": false,
-    "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,
     "isReadOnly": true,
     "useAsKpi": false,
@@ -31,7 +30,7 @@
     ],
     "associatedToAll": false,
     "unmapped": false,
-    "unsearchable": false,
+    "unsearchable": true,
     "caseInsensitive": true,
     "columns": [
         {

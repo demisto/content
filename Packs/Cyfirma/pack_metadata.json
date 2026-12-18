@@ -7,6 +7,7 @@
     "url": "https://www.cyfirma.com",
     "email": "integrations@cyfirma.com",
     "created": "2026-12-01T00:00:00Z",
+    "githubUser": ["mohanreddy2121"],
     "categories": [
         "Data Enrichment & Threat Intelligence"
     ],
@@ -22,48 +23,20 @@
         "Asset Management"
     ],
     "keywords": [
-        "Attack Surface",
-        "DeCYFIR",
-        "Cyfirma"
+        "Cyfirma",
+        "Cyfirma Threat Intelligence",
+        "Threat Intelligence Management",
+        "External Threat Landscape Management",
+        "Threat Intelligence Platform"
     ],
-    "dependencies": {
-        "DefaultPlaybook": {
-            "mandatory": false,
-            "display_name": "Default"
-        },
-        "CommonPlaybooks": {
-            "mandatory": true,
-            "display_name": "Common Playbooks"
-        },
-        "CommonScripts": {
-            "mandatory": true,
-            "display_name": "Common Scripts"
-        },
-        "CommonTypes": {
-            "mandatory": true,
-            "display_name": "Common Types"
-        },
-        "CoreAlertFields": {
-            "mandatory": true,
-            "display_name": "Core Alert Fields"
-        }
-    },
-    "displayedImages": [
-        "DefaultPlaybook",
-        "CommonPlaybooks",
-        "CommonScripts",
-        "CommonTypes",
-        "CoreAlertFields"
-    ],
+    "dependencies": {},
     "marketplaces": [
         "xsoar",
-        "marketplacev2",
-        "xsoar_saas",
-        "platform"
+        "marketplacev2"
     ],
     "supportedModules": [
-        "agentix",
         "xsiam"
     ],
-    "defaultDataSource": "Cyfirma Attack Surface"
+    "defaultDataSource": "Cyfirma",
+    "itemPrefix": ["CYFIRMA"]
 }
