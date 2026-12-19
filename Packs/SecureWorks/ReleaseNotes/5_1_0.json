@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The TaegisXDR v2 integration is deprecated in favour of Taegis XDR v3. To move, create a Taegis XDR v3 instance and point existing playbooks and automations at it. Command names are unchanged. The v3 instance replaces the fixed region list with required API base URL and XDR base URL parameters (https Taegis endpoints), and incident mirroring and the close options are off by default."
+}

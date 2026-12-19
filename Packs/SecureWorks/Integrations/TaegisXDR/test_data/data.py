@@ -20,10 +20,7 @@ TAEGIS_ASSET = {
     "firstDiskSerial": "\\x98765",
     "hostId": "110d1fd3a23c95c0120d0d10451cb001",
     "hostnames": [
-        {
-            "hostname": "WIN-DESKTOP",
-            "id": "1236c34a-18ab-32c0-a584-8e5a32e617b8"
-        }
+        {"hostname": "WIN-DESKTOP", "id": "1236c34a-18ab-32c0-a584-8e5a32e617b8"}
     ],
     "id": "123abc12-1111-22b2-3333-44446632c8fd",
     "ingestTime": "2023-01-15T08:01:35Z",
@@ -38,14 +35,8 @@ TAEGIS_ASSET = {
     "sensorVersion": "2.8.5.0",
     "systemType": "NT_SERVER",
     "systemVolumeSerial": "\\x33363336323333333036",
-    "tags": [
-        {
-            "__typename": "Tag",
-            "key": "",
-            "tag": "SERVER:TestMachine"
-        }
-    ],
-    "updatedAt": "2022-05-23T01:20:16.295598Z"
+    "tags": [{"__typename": "Tag", "key": "", "tag": "SERVER:TestMachine"}],
+    "updatedAt": "2022-05-23T01:20:16.295598Z",
 }
 
 TAEGIS_COMMENT = {
@@ -90,28 +81,26 @@ TAEGIS_INVESTIGATION = {
     "url": f"{TAEGIS_URL}/investigations/c2e09554-833e-41a1-bc9d-8160aec0d70d",
 }
 
-TAEGIS_PLAYBOOK_EXECUTION_ID = "UGxheWJvb2tFeGVjdXRpb246ZjkxNWYzMjMtZDFlNS00MWQ2LTg4NzktYzE4ZTBhMmYzZmNh"
+TAEGIS_PLAYBOOK_EXECUTION_ID = (
+    "UGxheWJvb2tFeGVjdXRpb246ZjkxNWYzMjMtZDFlNS00MWQ2LTg4NzktYzE4ZTBhMmYzZmNh"
+)
 TAEGIS_PLAYBOOK_EXECUTION = {
     "createdAt": "2022-02-10T13:51:24Z",
     "executionTime": 1442,
     "id": TAEGIS_PLAYBOOK_EXECUTION_ID,
     "inputs": {
-        "PagerDuty": {
-            "dedup_key": "25f16f6c-dbc1-4efe-85a7-385e73f94efc"
-        },
+        "PagerDuty": {"dedup_key": "25f16f6c-dbc1-4efe-85a7-385e73f94efc"},
         "alert": {
             "description": "Please, verify the login was authorized.",
             "message": "Test Alert: Successful Login for User",
             "severity": 0.9,
-            "uuid": "25f16f6c-dbc1-4efe-85a7-385e73f94efc"
+            "uuid": "25f16f6c-dbc1-4efe-85a7-385e73f94efc",
         },
-        "event": "create"
+        "event": "create",
     },
     "instance": {
         "name": "My Playbook Instance",
-        "playbook": {
-            "name": "My Playbook Name"
-        }
+        "playbook": {"name": "My Playbook Name"},
     },
     "outputs": "25f16f6c-dbc1-4efe-85a7-385e73f94efc",
     "state": "Completed",
@@ -119,9 +108,13 @@ TAEGIS_PLAYBOOK_EXECUTION = {
     "url": f"{TAEGIS_URL}/automations/playbook-executions/{TAEGIS_PLAYBOOK_EXECUTION_ID}",
 }
 
-TAEGIS_PLAYBOOK_EXECUTION_ID = "UGxheWJvb2tFeGVjdXRpb246M2NiM2FmYWItYTZiNy00ZWNmLTk1NDUtY2JlNjg1OTdhODY1"
+TAEGIS_PLAYBOOK_EXECUTION_ID = (
+    "UGxheWJvb2tFeGVjdXRpb246M2NiM2FmYWItYTZiNy00ZWNmLTk1NDUtY2JlNjg1OTdhODY1"
+)
 
-TAEGIS_PLAYBOOK_INSTANCE_ID = "UGxheWJvb2tJbnN0YW5jZTphZDNmNzBlZi1mN2U0LTQ0OWYtODJiMi1hYWQwMjQzZTA2NTg="
+TAEGIS_PLAYBOOK_INSTANCE_ID = (
+    "UGxheWJvb2tJbnN0YW5jZTphZDNmNzBlZi1mN2U0LTQ0OWYtODJiMi1hYWQwMjQzZTA2NTg="
+)
 
 TAEGIS_USER = {
     "email": "testuser@email.com",
@@ -141,25 +134,14 @@ EXECUTE_PLAYBOOK_RESPONSE = {
 
 EXECUTE_PLAYBOOK_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "must be defined",
-            "path": [
-                "variables",
-                "id"
-            ]
-        }
-    ]
+    "errors": [{"message": "must be defined", "path": ["variables", "id"]}],
 }
-
 
 
 FETCH_ALERTS_RESPONSE = {
     "data": {
         "alertsServiceSearch": {
-            "alerts": {
-                "list": [TAEGIS_ALERT]
-            },
+            "alerts": {"list": [TAEGIS_ALERT]},
             "total_results": 1,
         }
     }
@@ -168,33 +150,19 @@ FETCH_ALERTS_RESPONSE = {
 FETCH_ALERTS_BY_ID_RESPONSE = {
     "data": {
         "alertsServiceRetrieveAlertsById": {
-            "alerts": {
-                "list": [TAEGIS_ALERT]
-            },
+            "alerts": {"list": [TAEGIS_ALERT]},
             "total_results": 1,
         }
     }
 }
 
-FETCH_ASSETS_RESPONSE = {
-    "data": {
-        "searchAssetsV2": {
-            "assets": [TAEGIS_ASSET]
-        }
-    }
-}
+FETCH_ASSETS_RESPONSE = {"data": {"searchAssetsV2": {"assets": [TAEGIS_ASSET]}}}
 
 FETCH_ASSETS_BAD_RESPONSE = {
     "data": {},
     "errors": [
-        {
-            "message": "Cannot query requested field",
-            "path": [
-                "input",
-                "unknown_id"
-            ]
-        }
-    ]
+        {"message": "Cannot query requested field", "path": ["input", "unknown_id"]}
+    ],
 }
 
 CREATE_COMMENT_RESPONSE = {
@@ -212,22 +180,14 @@ CREATE_UPDATE_COMMENT_BAD_RESPONSE = {
             "message": "Comment cannot be empty",
             "path": [
                 "comment",
-            ]
+            ],
         }
-    ]
+    ],
 }
 
-FETCH_COMMENT_RESPONSE = {
-    "data": {
-        "comment": TAEGIS_COMMENT
-    }
-}
+FETCH_COMMENT_RESPONSE = {"data": {"comment": TAEGIS_COMMENT}}
 
-FETCH_COMMENTS_RESPONSE = {
-    "data": {
-        "commentsByParent": [TAEGIS_COMMENT]
-    }
-}
+FETCH_COMMENTS_RESPONSE = {"data": {"commentsByParent": [TAEGIS_COMMENT]}}
 
 FETCH_COMMENTS_BAD_RESPONSE = {
     "data": {},
@@ -236,9 +196,9 @@ FETCH_COMMENTS_BAD_RESPONSE = {
             "message": "Comment not found",
             "path": [
                 "comment",
-            ]
+            ],
         }
-    ]
+    ],
 }
 
 UPDATE_COMMENT_RESPONSE = {
@@ -249,72 +209,35 @@ UPDATE_COMMENT_RESPONSE = {
     }
 }
 
-FETCH_ENDPOINT_RESPONSE = {
-    "data": {
-        "assetEndpointInfo": TAEGIS_ENDPOINT
-    }
-}
+FETCH_ENDPOINT_RESPONSE = {"data": {"assetEndpointInfo": TAEGIS_ENDPOINT}}
 
 FETCH_ENDPOINT_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "failed to fetch endpoint",
-            "path": []
-        }
-    ]
+    "errors": [{"message": "failed to fetch endpoint", "path": []}],
 }
 
-FETCH_INCIDENTS_RESPONSE = {
-    "data": {
-        "allInvestigations": [TAEGIS_INVESTIGATION]
-    }
-}
+FETCH_INCIDENTS_RESPONSE = {"data": {"allInvestigations": [TAEGIS_INVESTIGATION]}}
 
 FETCH_INCIDENTS_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "failed to fetch investigations",
-            "path": []
-        }
-    ]
+    "errors": [{"message": "failed to fetch investigations", "path": []}],
 }
 
-FETCH_INVESTIGATION_RESPONSE = {
-    "data": {
-        "investigation": TAEGIS_INVESTIGATION
-    }
-}
+FETCH_INVESTIGATION_RESPONSE = {"data": {"investigation": TAEGIS_INVESTIGATION}}
 
-FETCH_INVESTIGATIONS = {
-    "data": {
-        "allInvestigations": [TAEGIS_INVESTIGATION]
-    }
-}
+FETCH_INVESTIGATIONS = {"data": {"allInvestigations": [TAEGIS_INVESTIGATION]}}
 
 FETCH_INVESTIGATION_ALERTS_RESPONSE = {
-    "data": {
-        "investigationAlerts": {
-            "alerts": [TAEGIS_ALERT]
-        }
-    }
+    "data": {"investigationAlerts": {"alerts": [TAEGIS_ALERT]}}
 }
 
 FETCH_PLAYBOOK_EXECUTION_RESPONSE = {
-    "data": {
-        "playbookExecution": TAEGIS_PLAYBOOK_EXECUTION
-    }
+    "data": {"playbookExecution": TAEGIS_PLAYBOOK_EXECUTION}
 }
 
 FETCH_PLAYBOOK_EXECUTION_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "failed to execute playbook",
-            "path": []
-        }
-    ]
+    "errors": [{"message": "failed to execute playbook", "path": []}],
 }
 
 CREATE_INVESTIGATION_RESPONSE = {
@@ -341,15 +264,7 @@ FETCH_USER_RESPONSE = {
 
 FETCH_USERS_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "invalid format",
-            "path": [
-                "variables",
-                "id"
-            ]
-        }
-    ]
+    "errors": [{"message": "invalid format", "path": ["variables", "id"]}],
 }
 
 FETCH_USERS_RESPONSE = {
@@ -370,16 +285,10 @@ INVESTIGATION_ARCHIVE_RESPONSE = {
 
 INVESTIGATION_ARCHIVE_ALREADY_COMPLETE = {
     "data": {},
-    "errors": [
-        {
-            "message": "sql: no rows in result set"
-        }
-    ]
+    "errors": [{"message": "sql: no rows in result set"}],
 }
 
-INVESTIGATION_NOT_ARCHIVED_RESPONSE = {
-    'data': None, 'errors': [{'Offset': 182}]
-}
+INVESTIGATION_NOT_ARCHIVED_RESPONSE = {"data": None, "errors": [{"Offset": 182}]}
 
 INVESTIGATION_UNARCHIVE_RESPONSE = {
     "data": {
@@ -399,35 +308,19 @@ ISOLATE_ASSET_RESPONSE = {
 
 ISOLATE_ASSET_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "invalid format",
-            "path": [
-                "variables",
-                "id"
-            ]
-        }
-    ]
+    "errors": [{"message": "invalid format", "path": ["variables", "id"]}],
 }
 
 UPDATE_ALERT_STATUS_RESPONSE = {
     "data": {
         "alertsServiceUpdateResolutionInfo": {
             "reason": "feedback updates successfully applied",
-            "resolution_status": "SUCCESS"
+            "resolution_status": "SUCCESS",
         }
     }
 }
 
 UPDATE_ALERT_STATUS_BAD_RESPONSE = {
     "data": {},
-    "errors": [
-        {
-            "message": "invalid format",
-            "path": [
-                "variables",
-                "id"
-            ]
-        }
-    ]
+    "errors": [{"message": "invalid format", "path": ["variables", "id"]}],
 }
