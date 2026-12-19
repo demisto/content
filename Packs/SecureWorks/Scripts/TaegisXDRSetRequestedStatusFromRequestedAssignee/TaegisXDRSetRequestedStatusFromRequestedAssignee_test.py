@@ -100,9 +100,7 @@ def test_main_requested_secureworks_sets_awaiting_action(mocker):
 
     main()
 
-    execute_command_mock.assert_called_once_with(
-        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
-    )
+    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
 
 
 def test_main_requested_customer_from_secureworks_sets_awaiting_action(mocker):
@@ -119,9 +117,7 @@ def test_main_requested_customer_from_secureworks_sets_awaiting_action(mocker):
 
     main()
 
-    execute_command_mock.assert_called_once_with(
-        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
-    )
+    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
 
 
 def test_main_customer_takes_ownership_sets_active(mocker):
@@ -138,9 +134,7 @@ def test_main_customer_takes_ownership_sets_active(mocker):
 
     main()
 
-    execute_command_mock.assert_called_once_with(
-        "setIncident", {"taegisxdrrequestedstatus": "ACTIVE"}
-    )
+    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "ACTIVE"})
 
 
 def test_main_handoff_between_specific_users_sets_awaiting_action(mocker):
@@ -157,9 +151,7 @@ def test_main_handoff_between_specific_users_sets_awaiting_action(mocker):
 
     main()
 
-    execute_command_mock.assert_called_once_with(
-        "setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"}
-    )
+    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "AWAITING_ACTION"})
 
 
 def test_main_take_from_queue_sets_active(mocker):
@@ -176,6 +168,4 @@ def test_main_take_from_queue_sets_active(mocker):
 
     main()
 
-    execute_command_mock.assert_called_once_with(
-        "setIncident", {"taegisxdrrequestedstatus": "ACTIVE"}
-    )
+    execute_command_mock.assert_called_once_with("setIncident", {"taegisxdrrequestedstatus": "ACTIVE"})

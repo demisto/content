@@ -30,19 +30,12 @@
                     "simple": "id"
                 },
                 "serviceDeskType": {
-                    "simple": "Cortex XSOAR"
+                    "simple": "\"Cortex XSOAR\""
                 },
                 "status": {
                     "complex": {
                         "filters": [],
                         "root": "taegisxdrcasestatus",
-                        "transformers": []
-                    }
-                },
-                "taegisxdrassigneeoptionsdata": {
-                    "complex": {
-                        "filters": [],
-                        "root": "taegisxdrassigneeoptionsdata",
                         "transformers": []
                     }
                 },

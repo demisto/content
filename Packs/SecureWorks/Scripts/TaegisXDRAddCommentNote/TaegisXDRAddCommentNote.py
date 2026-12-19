@@ -95,16 +95,8 @@ def main():
     # Get the Taegis investigation ID from the incident mirror ID.
     incident = demisto.incident() or {}
     inner = incident.get("incident") or incident.get("Incident") or incident
-    custom = (
-        (inner.get("CustomFields") or inner.get("customFields") or {})
-        if isinstance(inner, dict)
-        else {}
-    )
-    investigation_id = (
-        (inner.get("dbotMirrorId") if isinstance(inner, dict) else None)
-        or custom.get("dbotMirrorId")
-        or ""
-    )
+    custom = (inner.get("CustomFields") or inner.get("customFields") or {}) if isinstance(inner, dict) else {}
+    investigation_id = (inner.get("dbotMirrorId") if isinstance(inner, dict) else None) or custom.get("dbotMirrorId") or ""
     investigation_id = str(investigation_id).strip() if investigation_id else ""
 
     if not investigation_id:
@@ -158,6 +150,4 @@ if __name__ in ("__main__", "__builtin__", "builtins"):
         main()
     except Exception as e:
         demisto.debug(traceback.format_exc())
-        return_error(
-            f"Failed to execute TaegisXDRAddCommentNote. Error: {str(e)}", error=e
-        )
+        return_error(f"Failed to execute TaegisXDRAddCommentNote. Error: {str(e)}", error=e)

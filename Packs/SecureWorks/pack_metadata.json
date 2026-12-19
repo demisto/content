@@ -1,11 +1,11 @@
 {
     "name": "Secureworks",
-    "description": "Provides access to the Secureworks CTP and Sophos Taegis XDR systems, including Taegis XDR case ingestion, bi-directional mirroring, and assignee and status management.",
+    "description": "Provides access to the Sophos Taegis XDR systems, including Taegis XDR case ingestion, bi-directional mirroring, and assignee and status management.",
     "support": "partner",
     "currentVersion": "5.1.0",
-    "author": "Secureworks",
+    "author": "Sophos",
     "url": "https://ctpx.secureworks.com",
-    "email": "support@secureworks.com",
+    "email": "support@sophos.com",
     "created": "2020-04-14T00:00:00Z",
     "categories": [
         "Case Management",
@@ -27,7 +27,8 @@
     "keywords": [
         "taegis",
         "xdr",
-        "secureworks"
+        "secureworks",
+        "sophos"
     ],
     "marketplaces": [
         "xsoar",

@@ -47,6 +47,4 @@ if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main()
     except Exception as e:
-        return_error(
-            f"Failed to execute TaegisXDRCaseStatusOpenOptions. Error: {str(e)}"
-        )
+        return_error(f"Failed to execute TaegisXDRCaseStatusOpenOptions. Error: {str(e)}")

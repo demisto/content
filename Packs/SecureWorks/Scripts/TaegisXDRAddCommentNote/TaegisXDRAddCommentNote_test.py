@@ -13,9 +13,7 @@ def test_format_comment_without_user():
 
 
 def test_current_user_from_calling_context(mocker):
-    mocker.patch.object(
-        demisto, "callingContext", {"context": {"User": {"name": "alice"}}}
-    )
+    mocker.patch.object(demisto, "callingContext", {"context": {"User": {"name": "alice"}}})
     assert _current_user() == "alice"
 
 
@@ -37,9 +35,7 @@ def test_main_no_note_returns_prompt(mocker):
 
 def test_main_adds_comment_without_assign(mocker):
     mocker.patch.object(demisto, "args", return_value={"note": "investigating now"})
-    mocker.patch.object(
-        demisto, "callingContext", {"context": {"User": {"name": "alice"}}}
-    )
+    mocker.patch.object(demisto, "callingContext", {"context": {"User": {"name": "alice"}}})
     return_results_mock = mocker.patch("TaegisXDRAddCommentNote.return_results")
     execute_command_mock = mocker.patch.object(demisto, "executeCommand")
 
@@ -75,9 +71,7 @@ def test_main_assign_success(mocker):
     )
     mocker.patch.object(demisto, "callingContext", {})
     mocker.patch.object(demisto, "incident", return_value={"dbotMirrorId": "inv-123"})
-    execute_command_mock = mocker.patch.object(
-        demisto, "executeCommand", return_value=[{"Type": 1, "Contents": "ok"}]
-    )
+    execute_command_mock = mocker.patch.object(demisto, "executeCommand", return_value=[{"Type": 1, "Contents": "ok"}])
     return_results_mock = mocker.patch("TaegisXDRAddCommentNote.return_results")
 
     main()

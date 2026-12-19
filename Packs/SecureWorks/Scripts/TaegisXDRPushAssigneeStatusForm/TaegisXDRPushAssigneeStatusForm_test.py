@@ -58,9 +58,7 @@ def test_main_pushes_assignee_and_status_then_resets_placeholders(mocker):
         },
     )
     push_result = [{"Type": 1, "Contents": "pushed"}]
-    execute_command_mock = mocker.patch.object(
-        demisto, "executeCommand", return_value=push_result
-    )
+    execute_command_mock = mocker.patch.object(demisto, "executeCommand", return_value=push_result)
     return_results_mock = mocker.patch("TaegisXDRPushAssigneeStatusForm.return_results")
 
     main()

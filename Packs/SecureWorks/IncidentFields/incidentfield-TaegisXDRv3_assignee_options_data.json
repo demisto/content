@@ -9,7 +9,7 @@
     "cliName": "taegisxdrassigneeoptionsdata",
     "type": "longText",
     "closeForm": false,
-    "editForm": true,
+    "editForm": false,
     "required": false,
     "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,

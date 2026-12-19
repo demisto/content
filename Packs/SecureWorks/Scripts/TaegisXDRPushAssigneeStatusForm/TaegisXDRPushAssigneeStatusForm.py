@@ -37,20 +37,10 @@ def main():
     if not isinstance(custom, dict):
         custom = {}
 
-    assignee_raw = (
-        (custom.get(REQUESTED_ASSIGNEE_KEY) or "").strip()
-        if custom.get(REQUESTED_ASSIGNEE_KEY)
-        else ""
-    )
-    status_raw = (
-        (custom.get(REQUESTED_STATUS_KEY) or "").strip()
-        if custom.get(REQUESTED_STATUS_KEY)
-        else ""
-    )
+    assignee_raw = (custom.get(REQUESTED_ASSIGNEE_KEY) or "").strip() if custom.get(REQUESTED_ASSIGNEE_KEY) else ""
+    status_raw = (custom.get(REQUESTED_STATUS_KEY) or "").strip() if custom.get(REQUESTED_STATUS_KEY) else ""
     # Treat placeholders as empty so we don't push them to Taegis
-    assignee_id = (
-        assignee_raw if assignee_raw and assignee_raw != PLACEHOLDER_ASSIGNEE else ""
-    )
+    assignee_id = assignee_raw if assignee_raw and assignee_raw != PLACEHOLDER_ASSIGNEE else ""
     status = status_raw if status_raw and status_raw != PLACEHOLDER_STATUS else ""
 
     if not assignee_id and not status:
@@ -123,6 +113,4 @@ if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main()
     except Exception as e:
-        return_error(
-            f"Failed to execute TaegisXDRPushAssigneeStatusForm. Error: {str(e)}"
-        )
+        return_error(f"Failed to execute TaegisXDRPushAssigneeStatusForm. Error: {str(e)}")

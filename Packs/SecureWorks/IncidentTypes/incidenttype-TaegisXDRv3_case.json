@@ -27,13 +27,23 @@
         "fieldCliNameToExtractSettings": {
             "taegisxdrcaseentities": {
                 "extractAsIsIndicatorTypeId": "",
-                "isExtractingAllIndicatorTypes": true,
-                "extractIndicatorTypesIDs": []
+                "isExtractingAllIndicatorTypes": false,
+                "extractIndicatorTypesIDs": [
+                    "IP",
+                    "Domain",
+                    "URL",
+                    "File"
+                ]
             },
             "taegisxdrkeyfindings": {
                 "extractAsIsIndicatorTypeId": "",
-                "isExtractingAllIndicatorTypes": true,
-                "extractIndicatorTypesIDs": []
+                "isExtractingAllIndicatorTypes": false,
+                "extractIndicatorTypesIDs": [
+                    "IP",
+                    "Domain",
+                    "URL",
+                    "File"
+                ]
             }
         }
     }

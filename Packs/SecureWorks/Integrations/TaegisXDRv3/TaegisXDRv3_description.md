@@ -39,7 +39,7 @@ See [Adding API Credentials](https://docs.taegis.secureworks.com/apis/api_authen
 
 ### Base URLs
 
-Taegis XDR is hosted on region-specific endpoints. Both URLs below must match your tenant's region and must **not** include a trailing slash:
+Taegis XDR is hosted on region-specific endpoints. Both URLs below are required, default to the US1 Taegis endpoints, must match your tenant's region, must be `https://` Taegis endpoints (the Client ID and Client Secret are sent to the API base URL), and must **not** include a trailing slash:
 
 - **API base URL**: the REST/GraphQL API endpoint for your region, e.g. `https://api.ctpx.secureworks.com`.
 - **XDR base URL**: the Taegis XDR web UI endpoint for your region, e.g. `https://ctpx.secureworks.com`. Used to build clickable links back to investigations and alerts.
@@ -49,3 +49,7 @@ See [XDR GraphQL APIs Authentication](https://docs.taegis.secureworks.com/apis/a
 ### Tenant ID
 
 Optional. If your API credentials are scoped to a single tenant, this field can usually be left blank. If you use multi-tenant credentials, supply the specific Tenant ID you want this instance to act against.
+
+### Data sent to Taegis XDR
+
+Mirroring is off by default. When you enable outgoing mirroring, the following leave Cortex XSOAR and are written to Taegis XDR: incident close notes and the close reason (when **Close the Taegis XDR case when the Cortex XSOAR incident is closed** is enabled), the **Taegis XDR Key Findings** field, War Room entries that carry the **Comment Entry Tag To Taegis** tag, and assignee, status, and priority changes.
