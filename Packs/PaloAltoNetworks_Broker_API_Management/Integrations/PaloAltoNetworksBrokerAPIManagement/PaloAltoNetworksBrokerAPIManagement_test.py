@@ -1254,8 +1254,12 @@ def test_appliance_command_with_access_token(mocker, params):
     http_request = mocker.patch.object(ApplianceClient, "_http_request", return_value={"reply": None})
 
     ntp_update_command(
-        {"broker_addresses": "https://broker1.example.com:4443", "ntp_servers": "pool.ntp.org", "get_token": "false",
-         "access_token": "tok"},
+        {
+            "broker_addresses": "https://broker1.example.com:4443",
+            "ntp_servers": "pool.ntp.org",
+            "get_token": "false",
+            "access_token": "tok",
+        },
         params,
     )
 
@@ -1393,7 +1397,8 @@ def test_vm_backup_command(mocker, tenant_client):
     file_name, content = file_result.call_args.args
     backup = json.loads(content)
     assert file_entry == {"File": "backup"}
-    assert file_name.startswith("broker_backup_C3D4E5F6_") and file_name.endswith("Z.json")
+    assert file_name.startswith("broker_backup_C3D4E5F6_")
+    assert file_name.endswith("Z.json")
     assert backup["backup_format_version"] == 1
     assert backup["device_name"] == "broker-kvm-01"
     assert backup["broker_settings"]["webui_port"] == "4443"

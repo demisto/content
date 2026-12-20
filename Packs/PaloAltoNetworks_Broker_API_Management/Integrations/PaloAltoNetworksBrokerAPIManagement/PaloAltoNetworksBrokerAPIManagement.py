@@ -3,7 +3,7 @@ import json
 import re
 import traceback
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Any
 
 from pydantic import AnyUrl, SecretStr, validator  # pylint: disable=no-name-in-module
@@ -988,7 +988,7 @@ def vm_backup_command(client: TenantClient, args: dict[str, Any]) -> list[Comman
             demisto.debug(f"[Backup] Reading {applet_name} on {device_id} failed: {traceback.format_exc()}")
             failed.append({"applet": applet_name, "error": extract_error_message(error)})
 
-    created_at = datetime.now(timezone.utc)
+    created_at = datetime.now(UTC)
     backup = {
         "backup_format_version": BACKUP_FORMAT_VERSION,
         "created_at": created_at.isoformat(),
