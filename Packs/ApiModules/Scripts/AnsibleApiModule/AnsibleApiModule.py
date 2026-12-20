@@ -361,6 +361,7 @@ def generic_ansible(
             try:
                 result = json.loads(str_to_parse)
             except JSONDecodeError as e:  # pragma: no cover
+                demisto.debug(traceback.format_exc())
                 demisto.debug(f"Failed to parse the response as JSON: {e}. Response: {str_to_parse}")
                 demisto.debug("failed to parse response as JSON, will try to clean it from special characters and parse again")
                 ansi_escape = re.compile(r"(?:\x1B[@-_]|[\x80-\x9F])[0-?]*[ -/]*[@-~]")
