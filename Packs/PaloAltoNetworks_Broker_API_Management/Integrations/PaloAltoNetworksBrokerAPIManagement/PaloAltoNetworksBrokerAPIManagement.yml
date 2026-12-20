@@ -625,12 +625,142 @@ script:
       description: A comma-separated list of broker device IDs.
       required: true
       isArray: true
+  - name: broker-tenant-vm-backup
+    description: Backs up the full configuration of a broker (broker settings and the settings of every active applet) to a JSON file in the War Room. Use the file with broker-tenant-vm-restore. Passwords, private keys, and certificate files are not returned by the API and are not in the file.
+    arguments:
+    - name: device_id
+      description: The device ID of the broker to back up.
+      required: true
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Backup.device_id
+      description: The device ID of the backed-up broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.device_name
+      description: The name of the backed-up broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.file_name
+      description: The name of the backup file.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.applets
+      description: The applets whose settings are in the backup.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.skipped_applets
+      description: The active applets that cannot be backed up, by display name (for example, DSPM Database).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.failed_applets.applet
+      description: An applet whose settings could not be read.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Backup.failed_applets.error
+      description: The error returned for the applet.
+      type: String
+    - contextPath: File.Name
+      description: The file name.
+      type: String
+    - contextPath: File.EntryID
+      description: The War Room entry ID of the file.
+      type: String
+    - contextPath: File.Size
+      description: The file size in bytes.
+      type: Number
+    - contextPath: File.SHA256
+      description: The SHA256 hash of the file.
+      type: String
+    - contextPath: File.Type
+      description: The file type.
+      type: String
+  - name: broker-tenant-vm-restore
+    description: Restores broker settings, applet settings, or both from a broker-tenant-vm-backup file, onto the same broker or onto another one. Applets that are not active on the target are activated. Certificates, the proxy password, and applet passwords and keys are not in the backup; the results list the applet fields to set again.
+    execution: true
+    arguments:
+    - name: backup_entry_id
+      description: The War Room entry ID of the backup file.
+      required: true
+    - name: device_id
+      description: The device ID of the broker to restore onto. Default is the broker the backup was taken from.
+    - name: restore_scope
+      description: What to restore.
+      auto: PREDEFINED
+      predefined:
+      - both
+      - broker_settings
+      - applet_settings
+      defaultValue: both
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.Restore.device_id
+      description: The device ID of the broker restored onto.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.action_id
+      description: The action ID of the broker settings change. Use it with broker-tenant-action-status-get.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.applets.applet
+      description: The applet name.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.applets.operation
+      description: How the applet settings were applied (update or activate).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.applets.status
+      description: The status the API returned for the applet.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.applets.error
+      description: The error, when the applet could not be restored.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.Restore.applets.fields_to_reenter
+      description: The applet fields that hold a password or key and must be set again.
+      type: String
+  - name: broker-tenant-applet-replicate
+    description: Copies the full configuration of one or more applets from a source broker to one or more target brokers, addressed by device name. An applet that is active on a target has its configuration replaced; an applet that is not active is activated with the same configuration. Applet passwords and keys are not returned by the API; the results list the fields to set again.
+    execution: true
+    arguments:
+    - name: source_device_name
+      description: The device name of the broker to copy from.
+      required: true
+    - name: target_device_names
+      description: A comma-separated list of device names of the brokers to copy to.
+      required: true
+      isArray: true
+    - name: applet_names
+      description: A comma-separated list of the applets to copy. Default is every applet active on the source broker.
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - syslog
+      - kafka
+      - db
+      - ftp
+      - file
+      - csv
+      - wec
+      - netflow
+      - network_mapper
+      - local_agent_settings
+    outputs:
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.source_device_id
+      description: The device ID of the source broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.target_device_name
+      description: The device name of the target broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.target_device_id
+      description: The device ID of the target broker.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.applet
+      description: The applet name.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.operation
+      description: How the configuration was applied (update or activate).
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.status
+      description: The status the API returned.
+      type: String
+    - contextPath: PaloAltoNetworksBroker.AppletReplication.fields_to_reenter
+      description: The applet fields that hold a password or key and must be set again on the target.
+      type: String
   - name: broker-appliance-initial-password-reset
     description: Replaces the factory admin password of one or more brokers. Does not use the default admin password from the integration settings.
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: current_password
@@ -642,10 +772,10 @@ script:
       required: true
       secret: true
   - name: broker-appliance-token-create
-    description: Gets a 10-minute access token from one or more brokers. The token is shown in the War Room.
+    description: Gets a 10-minute access token from one or more brokers. The token is shown in the War Room. Other appliance commands sign in by themselves; use this command to check the admin password, or to get a token for manual API calls or for commands run with get_token=false.
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
@@ -663,11 +793,21 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: registration_token
       description: The registration token from broker-tenant-registration-token-create.
@@ -698,22 +838,42 @@ script:
     description: Downloads the local log bundle of one or more brokers to the War Room.
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
   - name: broker-appliance-network-interface-update
-    description: Configures or disables a network interface on one or more brokers.
+    description: 'Configures or disables a network interface on one or more brokers, through the on-appliance API (the brokers themselves, not the Cortex tenant). WARNING: a wrong configuration can make a broker unreachable, and console recovery may be required. Runs only with confirm=true.'
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: interface_name
       description: The interface name (for example, eth1).
@@ -742,16 +902,33 @@ script:
       - 'true'
       - 'false'
       defaultValue: 'false'
+    - name: confirm
+      description: Set to true to confirm that a wrong configuration can make the broker unreachable and may need console recovery. The command does not run otherwise.
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
   - name: broker-appliance-internal-subnet-update
     description: Sets the internal subnet of one or more brokers. The broker is unavailable for 30-60 seconds while its services restart.
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: docker_subnet
       description: The parent address pool CIDR (for example, 172.20.0.0/18).
@@ -761,11 +938,21 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: proxy_type
       description: The proxy protocol. "none" disables the proxy.
@@ -797,11 +984,21 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: ntp_servers
       description: A comma-separated list of 1 to 10 NTP server hostnames or IP addresses.
@@ -812,11 +1009,21 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: ssl_certificate
       description: The PEM-encoded certificate chain text.
@@ -834,11 +1041,21 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker hostnames or IP addresses.
+      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
       required: true
       isArray: true
     - name: admin_password
-      description: The broker admin password. Overrides the Default Broker Admin Password setting.
+      description: The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false.
+      secret: true
+    - name: get_token
+      description: Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+    - name: access_token
+      description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
     - name: ca_bundle
       description: The PEM-encoded CA bundle text.
