@@ -93,6 +93,15 @@ def provider(raw: dict[str, Any], flag: str) -> str:
     return detail.get("provider_name") or detail.get("provider") or ""
 
 
+def venue(raw: dict[str, Any]) -> str:
+    """The venue the address's network serves (an airport, a hotel, a campus) and its kind, where the plan answers it."""
+    place = raw.get("place")
+    if raw.get("is_place") is not True or not isinstance(place, dict) or not place.get("name"):
+        return ""
+    kind = (place.get("category") or "").replace("_", " ")
+    return f"{place['name']} ({kind})" if kind else place["name"]
+
+
 def ip_result(client: Client, ip: str, raw: dict[str, Any]) -> CommandResults:
     suspicious, informational = detections(raw)
     partial = any(raw.get(f"is_{flag}") is None for flag in UNCHECKED_FLAGS)
@@ -136,6 +145,7 @@ def ip_result(client: Client, ip: str, raw: dict[str, Any]) -> CommandResults:
         "VPN provider": vpn_provider or None,
         "Country": location.get("country_name"),
         "City": location.get("city"),
+        "Place": venue(raw) or None,
         "ASN": f"AS{asn['asn']}" if asn.get("asn") else None,
         "AS owner": asn.get("name"),
         "Company": company.get("name"),

@@ -190,3 +190,22 @@ def test_domain_lookup_not_a_domain(client):
     """Given a value that is no domain, when the domain lookup runs, then it fails before any request."""
     with pytest.raises(ValueError, match="not a domain name"):
         domain_lookup_command(client, {"domain": "https://github.com/x"})
+
+
+def test_ip_place_shows_the_venue(client, requests_mock):
+    """
+    Given an address whose network serves a venue, when ip runs, then the war room names the venue and its kind,
+    and an address that serves none shows no place.
+    """
+    campus = util_load_json("ip_relay.json") | {
+        "is_place": True,
+        "place": {"category": "university", "name": "Princeton University", "city": "Princeton", "country": "US"},
+    }
+    requests_mock.get(f"{BASE_URL}128.112.0.1", json=campus)
+    requests_mock.get(f"{BASE_URL}104.28.228.77", json=util_load_json("ip_relay.json") | {"is_place": False, "place": {}})
+
+    [venue, none] = ip_command(client, {"ip": "128.112.0.1,104.28.228.77"})
+
+    assert "| Princeton University (university) |" in venue.readable_output
+    assert venue.outputs["place"]["name"] == "Princeton University"
+    assert "Place" not in none.readable_output

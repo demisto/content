@@ -53,7 +53,7 @@ name: InternetData
 script:
   commands:
   - name: ip
-    description: Returns an IP address's location, network, company and abuse contact, and whether it is a VPN, proxy, Tor exit, privacy relay or hosting. A VPN, proxy or Tor exit scores the address Suspicious.
+    description: Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor exit, privacy relay or hosting. A VPN, proxy or Tor exit scores the address Suspicious.
     arguments:
     - name: ip
       description: A comma-separated list of IP addresses, IPv4 or IPv6. A private or reserved address is skipped.
@@ -154,6 +154,9 @@ script:
     - contextPath: InternetData.IP.is_anycast
       description: Whether the address is announced from many places at once.
       type: Boolean
+    - contextPath: InternetData.IP.is_place
+      description: Whether the address's network serves a venue, such as an airport, a hotel or a campus. Absent when the key's plan leaves out the place.
+      type: Boolean
     - contextPath: InternetData.IP.vpn.provider_name
       description: The VPN provider's name, empty when the range is unattributed.
       type: String
@@ -162,6 +165,12 @@ script:
       type: String
     - contextPath: InternetData.IP.location.city
       description: The city the address is in.
+      type: String
+    - contextPath: InternetData.IP.place.name
+      description: The venue the address's network serves, empty when it serves none.
+      type: String
+    - contextPath: InternetData.IP.place.category
+      description: The kind of venue, such as airport, hotel or university.
       type: String
     - contextPath: InternetData.IP.asn.asn
       description: The autonomous system number announcing the address.
