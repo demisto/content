@@ -1,6 +1,6 @@
 ## Glean MCP
 
-Enter your Glean **Instance ID**, the name of your Glean instance. For example, if your Glean backend host is `acme-be.glean.com`, your Instance ID is `acme`.
+Enter your Glean **Instance ID**, the name of your Glean instance. For example, if your Glean backend host is `example-be.glean.com`, your Instance ID is `example`.
 
 Select one of the following authentication types.
 

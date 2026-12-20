@@ -4,7 +4,7 @@ Use this integration to connect Cortex to a Glean instance through its built-in 
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Instance ID | Your Glean instance name (for example, `acme` if your Glean backend host is `acme-be.glean.com`). | True |
+| Instance ID | Your Glean instance name (for example, `example` if your Glean backend host is `example-be.glean.com`). | True |
 | Server name | The name of the Glean MCP server. Default: `default`. | False |
 | Authentication Type | `OAuth 2.0 Dynamic Client Registration` (default) or `Bearer`. | True |
 | Redirect URL or Authorization Code | Required for OAuth. Paste the full redirect URL after you run `!glean-mcp-generate-login-url` and sign in. | False |

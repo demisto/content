@@ -8,7 +8,7 @@ import demistomock as demisto
 from CommonServerPython import CommandResults
 from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
 
-INSTANCE_ID = "test"
+INSTANCE_ID = "example"
 BEARER_AUTH_TYPE = "Bearer"
 
 
@@ -49,7 +49,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The per-instance MCP endpoint on the '-be' backend host is returned.
         """
-        assert build_glean_mcp_url(INSTANCE_ID, "finance") == "https://test-be.glean.com/mcp/finance"
+        assert build_glean_mcp_url(INSTANCE_ID, "finance") == "https://example-be.glean.com/mcp/finance"
 
     def test_defaults_server_name_to_default(self):
         """
@@ -57,7 +57,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The server name defaults to "default".
         """
-        assert build_glean_mcp_url(INSTANCE_ID, "") == "https://test-be.glean.com/mcp/default"
+        assert build_glean_mcp_url(INSTANCE_ID, "") == "https://example-be.glean.com/mcp/default"
 
     def test_strips_whitespace_from_instance_id(self):
         """
@@ -65,7 +65,7 @@ class TestBuildGleanMcpUrl:
         When: build_glean_mcp_url is called.
         Then: The whitespace is removed from the host.
         """
-        assert build_glean_mcp_url(f" {INSTANCE_ID} ", "") == "https://test-be.glean.com/mcp/default"
+        assert build_glean_mcp_url(f" {INSTANCE_ID} ", "") == "https://example-be.glean.com/mcp/default"
 
 
 class TestDropUnderscoreInputProperties:
@@ -162,7 +162,7 @@ class TestMain:
         kwargs = client_cls.call_args.kwargs
         assert kwargs["auth_type"] == DEFAULT_AUTH_TYPE
         assert kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
-        assert kwargs["base_url"] == "https://test-be.glean.com/mcp/default"
+        assert kwargs["base_url"] == "https://example-be.glean.com/mcp/default"
 
     @pytest.mark.asyncio
     async def test_test_module_dcr_raises_login_guidance(self, mocker: MockerFixture):

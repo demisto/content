@@ -14,7 +14,7 @@ DEFAULT_AUTH_TYPE = AuthMethods.DYNAMIC_CLIENT_REGISTRATION.value
 
 
 def build_glean_mcp_url(instance_id: str, server_name: str) -> str:
-    """Builds the per-instance Glean MCP endpoint from the instance ID, for example 'acme' -> https://acme-be.glean.com/mcp/default."""
+    """Builds the per-instance Glean MCP endpoint from the instance ID, for example 'example' -> https://example-be.glean.com/mcp/default."""
     return f"https://{instance_id.strip()}-be.glean.com/mcp/{server_name or DEFAULT_SERVER_NAME}"
 
 
@@ -56,7 +56,7 @@ async def list_tools_command(client: Client) -> CommandResults:
     return result
 
 
-async def main() -> None:  # pragma: no cover
+async def main() -> None:
     params = demisto.params()
     args = demisto.args()
     command = demisto.command()
