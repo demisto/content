@@ -9,7 +9,7 @@ Select one of the following authentication types.
 1. Set **Authentication Type** to **OAuth 2.0 Dynamic Client Registration** and save the integration instance.
 2. Run the integration command `!glean-mcp-generate-login-url` from the Playground and open the link it returns.
 3. Sign in to Glean. After you sign in, the browser shows "This site can't be reached" on `127.0.0.1`. This is expected.
-4. Copy the full URL from the browser's address bar into the **Redirect URL or Authorization Code** parameter and save the integration instance.
+4. Copy the full URL from the browser's address bar into the **Callback URL** parameter and save the integration instance.
 5. Run the integration command `!glean-mcp-auth-test` from the Playground to verify the configuration.
 
 ### Bearer

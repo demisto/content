@@ -288,7 +288,7 @@ class TestMain:
         """
         Given: The glean-mcp-generate-login-url command.
         When: Main processes the command.
-        Then: generate_login_url is called with the loopback redirect URI.
+        Then: generate_login_url is called with the loopback redirect URI and names the Callback URL parameter.
         """
         patch_client(mocker)
         generate_mock = mocker.patch(
@@ -301,7 +301,25 @@ class TestMain:
 
         assert generate_mock.await_args is not None
         assert generate_mock.await_args.kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
+        assert generate_mock.await_args.kwargs["auth_code_param_display"] == "Callback URL"
         mock_results.assert_called_once_with({"login_url": "https://example.com"})
+
+    @pytest.mark.asyncio
+    async def test_callback_url_is_passed_to_client(self, mocker: MockerFixture):
+        """
+        Given: An instance with the Callback URL parameter set to the full redirect URL.
+        When: Main processes a command.
+        Then: The full URL is passed to the client as the authorization response.
+        """
+        callback_url = f"{GLEAN_REDIRECT_URI}?code=test-code&state=test-state"
+        client_cls = patch_client(mocker)
+        client_cls.return_value.list_tools = AsyncMock(return_value=list_tools_result([]))
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID, "callback_url": {"password": callback_url}})
+        mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        assert client_cls.call_args.kwargs["auth_code"] == callback_url
 
     @pytest.mark.asyncio
     async def test_unknown_command_reports_error(self, mocker: MockerFixture):

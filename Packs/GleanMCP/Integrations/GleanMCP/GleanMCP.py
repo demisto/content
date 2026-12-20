@@ -72,7 +72,7 @@ async def main() -> None:
             command_prefix=COMMAND_PREFIX,
             auth_type=auth_type,
             token=token,
-            auth_code=params.get("auth_code", {}).get("password") or "",
+            auth_code=params.get("callback_url", {}).get("password") or "",
             redirect_uri=GLEAN_REDIRECT_URI,
             verify=not argToBoolean(params.get("insecure", False)),
         )
@@ -83,7 +83,7 @@ async def main() -> None:
                 raise DemistoException(
                     "\nTest module is unavailable for OAuth 2.0 Dynamic Client Registration. "
                     f"Please use the **!{COMMAND_PREFIX}-auth-test** command to test connectivity "
-                    "after setting the Redirect URL or Authorization Code.",
+                    "after setting the Callback URL.",
                 )
             return_results(await client.test_connection())
 
@@ -97,7 +97,14 @@ async def main() -> None:
             return_results(await client.test_connection(auth_test=True))
 
         elif command == f"{COMMAND_PREFIX}-generate-login-url":
-            return_results(await generate_login_url(client._oauth_handler, auth_type=auth_type, redirect_uri=GLEAN_REDIRECT_URI))
+            return_results(
+                await generate_login_url(
+                    client._oauth_handler,
+                    auth_type=auth_type,
+                    redirect_uri=GLEAN_REDIRECT_URI,
+                    auth_code_param_display="Callback URL",
+                )
+            )
 
         else:
             raise NotImplementedError(f"Command {command} is not implemented")

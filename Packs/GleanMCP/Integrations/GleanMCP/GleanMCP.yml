@@ -29,16 +29,14 @@ configuration:
       - OAuth 2.0 Dynamic Client Registration
       - Bearer
     additionalinfo: The authentication type to use. OAuth 2.0 Dynamic Client Registration is recommended. Use Bearer only if your Glean administrator disables dynamic client registration.
-  - name: auth_code
+  - name: callback_url
     type: 9
-    displaypassword: Redirect URL or Authorization Code
+    displaypassword: Callback URL
     hiddenusername: true
     section: Connect
     additionalinfo: |
-      Paste the full redirect URL you were sent to after running the `!glean-mcp-generate-login-url` command and signing in to Glean.
+      The full URL your browser was redirected to after running the `!glean-mcp-generate-login-url` command and signing in to Glean. It starts with `http://127.0.0.1:8000/callback?code=`.
       Providing the full URL lets Cortex verify the `state` parameter, which protects against CSRF attacks.
-      Pasting only the authorization code still works, but this verification is skipped.
-      Support for pasting only the authorization code is deprecated and will be removed in a future version.
   - name: token
     type: 9
     displaypassword: API Token
