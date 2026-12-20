@@ -1,0 +1,29 @@
+{
+    "id": "gib-asm-closed-by-reason",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Closed by Reason",
+    "dataType": "incidents",
+    "widgetType": "pie",
+    "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Asset\" or type:\"GIB ASM Leak\") and status:closed",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "byFrom": "days",
+            "fromValue": 30
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "(type:\"GIB ASM Issue\" or type:\"GIB ASM Asset\" or type:\"GIB ASM Leak\") and status:closed",
+        "groupBy": [
+            "rawCloseReason"
+        ],
+        "timeFrame": "days"
+    },
+    "size": 6,
+    "description": "Closed Group-IB ASM issue, asset and leak incidents created in the dashboard date range, by close reason: Resolved (solved in ASM, or an asset confirmed), False Positive (false positive in ASM, or an asset rejected), Other (ignored in ASM), or any other reason an analyst chose."
+}
