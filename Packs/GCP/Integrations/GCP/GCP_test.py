@@ -7711,6 +7711,44 @@ def test_validate_polling_args_non_positive_input_raises(polling_args, expected_
 
 
 # gcp-compute-zone-operation-wait / gcp-compute-region-operation-wait / gcp-compute-global-operation-wait
+def test_gcp_compute_zone_operation_wait_is_registered_as_polling():
+    """
+    Given: The gcp-compute-zone-operation-wait command.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered on GCPIntegration as a polling handler (args first), is no longer in COMMANDS_MAPPING,
+          and its permission was added to COMMAND_REQUIREMENTS by register.
+    """
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, gcp_compute_zone_operation_wait
+
+    assert GCPIntegration._registry["gcp-compute-zone-operation-wait"] == (gcp_compute_zone_operation_wait, True)
+    assert "gcp-compute-zone-operation-wait" not in COMMANDS_MAPPING
+    assert COMMAND_REQUIREMENTS["gcp-compute-zone-operation-wait"] == (GCPServices.COMPUTE, ["compute.zoneOperations.get"])
+
+
+def test_gcp_compute_zone_operation_wait_dispatched_with_args_first(mocker):
+    """
+    Given: A GCPIntegration running the registered polling command gcp-compute-zone-operation-wait.
+    When: execute_command is called.
+    Then: The handler receives (args, client) with the client built by get_client, and returns the operation.
+    """
+    from GCP import GCPIntegration
+
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    args = {"project_id": "test-project", "zone": "us-central1-a", "operation_name": "operation-123"}
+    mock_compute = mocker.Mock()
+    mock_compute.zoneOperations.return_value.get.return_value.execute.return_value = {"name": "operation-123", "status": "DONE"}
+    integration = GCPIntegration("gcp-compute-zone-operation-wait", args, {})
+    get_client = mocker.patch.object(GCPIntegration, "get_client", return_value=mock_compute)
+
+    result = integration.execute_command({})
+
+    get_client.assert_called_once_with()
+    mock_compute.zoneOperations.return_value.get.assert_called_once_with(
+        project="test-project", zone="us-central1-a", operation="operation-123"
+    )
+    assert "operation-123 completed successfully" in result.readable_output
+
+
 def test_gcp_compute_zone_operation_wait_done(mocker):
     """
     Given: A mocked GCP compute client returning a zonal operation with a DONE status.
@@ -7734,11 +7772,8 @@ def test_gcp_compute_zone_operation_wait_done(mocker):
     mock_compute.zoneOperations.return_value = mock_zone_operations
     mock_zone_operations.get.return_value.execute.return_value = mock_response
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "zone": "us-central1-a", "operation_name": "operation-123"}
-    result = gcp_compute_zone_operation_wait(args, mock_creds)
+    result = gcp_compute_zone_operation_wait(args, mock_compute)
 
     mock_zone_operations.get.assert_called_once_with(project="test-project", zone="us-central1-a", operation="operation-123")
     assert result.scheduled_command is None
@@ -7761,15 +7796,12 @@ def test_gcp_compute_zone_operation_wait_not_done_schedules_poll(mocker):
     mock_compute.zoneOperations.return_value = mock_zone_operations
     mock_zone_operations.get.return_value.execute.return_value = {"name": "operation-123", "status": "RUNNING"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {
         "project_id": "test-project",
         "zone": "us-central1-a",
         "operation_name": "operation-123",
     }
-    result = gcp_compute_zone_operation_wait(args, mock_creds)
+    result = gcp_compute_zone_operation_wait(args, mock_compute)
 
     assert result.scheduled_command is not None
     assert result.scheduled_command._command == "gcp-compute-zone-operation-wait"
@@ -7798,13 +7830,10 @@ def test_gcp_compute_zone_operation_wait_done_with_error_raises(mocker):
         "error": {"errors": [{"code": "RESOURCE_NOT_FOUND", "message": "The resource was not found."}]},
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "zone": "us-central1-a", "operation_name": "operation-123"}
 
     with pytest.raises(DemistoException, match="Operation operation-123 completed with an error"):
-        gcp_compute_zone_operation_wait(args, mock_creds)
+        gcp_compute_zone_operation_wait(args, mock_compute)
 
 
 def test_gcp_compute_zone_operation_wait_extracts_zone_from_url(mocker):
@@ -7820,15 +7849,12 @@ def test_gcp_compute_zone_operation_wait_extracts_zone_from_url(mocker):
     mock_compute.zoneOperations.return_value = mock_zone_operations
     mock_zone_operations.get.return_value.execute.return_value = {"name": "operation-123", "status": "DONE"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {
         "project_id": "test-project",
         "zone": "https://www.googleapis.com/compute/v1/projects/test-project/zones/us-central1-a",
         "operation_name": "operation-123",
     }
-    gcp_compute_zone_operation_wait(args, mock_creds)
+    gcp_compute_zone_operation_wait(args, mock_compute)
 
     mock_zone_operations.get.assert_called_once_with(project="test-project", zone="us-central1-a", operation="operation-123")
 
@@ -7849,13 +7875,10 @@ def test_gcp_compute_zone_operation_wait_non_positive_polling_args_raise(mocker,
     from GCP import gcp_compute_zone_operation_wait, DemistoException
 
     mock_compute = mocker.Mock()
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "zone": "us-central1-a", "operation_name": "operation-123"} | polling_args
 
     with pytest.raises(DemistoException, match=expected_error):
-        gcp_compute_zone_operation_wait(args, mock_creds)
+        gcp_compute_zone_operation_wait(args, mock_compute)
     mock_compute.zoneOperations.assert_not_called()
 
 

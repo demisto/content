@@ -6641,20 +6641,21 @@ def _compute_operation_poll_result(
     )
 
 
+@GCPIntegration.register("gcp-compute-zone-operation-wait", polling=True, permissions=["compute.zoneOperations.get"])
 @polling_function(
     name="gcp-compute-zone-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_zone_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_zone_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a zonal Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id', 'zone' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6665,10 +6666,8 @@ def gcp_compute_zone_operation_wait(args: dict[str, Any], creds: Credentials) ->
     zone = extract_zone_name(args.get("zone"))
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.zoneOperations(),  # pylint: disable=E1101
+        operations_resource=client.zoneOperations(),  # pylint: disable=E1101
         request_kwargs={"project": project_id, "zone": zone, "operation": operation_name},
         command_name="gcp-compute-zone-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
@@ -8284,7 +8283,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-compute-region-get": gcp_compute_region_get,
     "gcp-compute-zone-get": gcp_compute_zone_get,
     "gcp-compute-zones-list": gcp_compute_zones_list,
-    "gcp-compute-zone-operation-wait": gcp_compute_zone_operation_wait,
     "gcp-compute-region-operation-wait": gcp_compute_region_operation_wait,
     "gcp-compute-global-operation-wait": gcp_compute_global_operation_wait,
     "gcp-compute-networks-list": gcp_compute_networks_list,
