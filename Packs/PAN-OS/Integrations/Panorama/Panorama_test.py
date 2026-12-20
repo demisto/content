@@ -10433,3 +10433,120 @@ def test_panorama_upload_content_update_file_command_uses_basename(mocker):
     assert copy_mock.call_args[0][1] == "firmware.bin"
     # Assert os.remove was called
     remove_mock.assert_called_once_with("firmware.bin")
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        pytest.param("my-object", "'my-object'", id="plain value"),
+        pytest.param("it's", '"it\'s"', id="single quote only"),
+        pytest.param('say "hi"', "'say \"hi\"'", id="double quote only"),
+        pytest.param("a'b\"c", "concat('a', \"'\", 'b\"c')", id="both quote types"),
+    ],
+)
+def test_xpath_literal(value, expected):
+    """
+    Given:
+    - Values with and without quote characters.
+
+    When:
+    - Converting the value to an XPath string literal.
+
+    Then:
+    - Make sure the value can not break out of the literal.
+    """
+    from Panorama import xpath_literal
+
+    assert xpath_literal(value) == expected
+
+
+def test_xml_escape():
+    """
+    Given:
+    - A value containing XML special characters.
+
+    When:
+    - Escaping the value for XML.
+
+    Then:
+    - Make sure all the special characters are escaped.
+    """
+    from Panorama import xml_escape
+
+    assert xml_escape("""x"/><a>'&""") == "x&quot;/&gt;&lt;a&gt;&apos;&amp;"
+
+
+def test_panorama_commit_escapes_arguments(mocker):
+    """
+    Given:
+    - Commit arguments containing injected XML.
+
+    When:
+    - Running panorama_commit.
+
+    Then:
+    - Make sure the injected XML is escaped and no extra element is sent to Panorama.
+    """
+    import Panorama
+
+    mock_request = mocker.patch.object(Panorama, "http_request", return_value={})
+    Panorama.panorama_commit(
+        {
+            "device-group": "x</member></device-group><admin><member>attacker-admin</member></admin><device-group><member>x",
+            "template": "t</member></template><admin><member>attacker-admin</member></admin><template><member>t",
+            "admin_name": "a</member></admin><admin><member>attacker-admin",
+            "description": "</description><force></force><description>",
+        }
+    )
+
+    cmd = mock_request.call_args.kwargs["body"]["cmd"]
+    assert "<member>attacker-admin</member>" not in cmd
+    assert "<force>" not in cmd
+    assert cmd.count("<admin>") == 1
+    assert cmd.count("<device-group>") == 1
+
+
+def test_panorama_push_to_device_group_escapes_arguments(mocker):
+    """
+    Given:
+    - A serial number and description containing injected XML.
+
+    When:
+    - Running panorama_push_to_device_group.
+
+    Then:
+    - Make sure the injected XML is escaped.
+    """
+    import Panorama
+
+    mocker.patch.object(Panorama, "DEVICE_GROUP", 'dg"/></device-group><admin><member>attacker-admin</member></admin>')
+    mock_request = mocker.patch.object(Panorama, "http_request", return_value={})
+    Panorama.panorama_push_to_device_group(
+        {"serial_number": 'sn"/><entry name="x', "description": "</description><force></force><description>"}
+    )
+
+    cmd = mock_request.call_args.kwargs["body"]["cmd"]
+    assert "<admin>" not in cmd
+    assert "<force>" not in cmd
+    assert cmd.count("<entry ") == 2
+
+
+def test_object_command_xpath_escapes_name(mocker):
+    """
+    Given:
+    - An address name that tries to break out of the XPath predicate.
+
+    When:
+    - Running pan_os_edit_address.
+
+    Then:
+    - Make sure the name stays inside a single XPath string literal.
+    """
+    import Panorama
+
+    mock_request = mocker.patch.object(Panorama, "http_request", return_value={})
+    mocker.patch.object(Panorama, "XPATH_OBJECTS", "/config/shared/")
+    Panorama.pan_os_edit_address("x'] | /config/devices/entry | entry[@name='y", "1.1.1.1", "fqdn", False)
+
+    xpath = mock_request.call_args.kwargs["params"]["xpath"]
+    assert xpath.startswith("/config/shared/address/entry[@name=\"x'] | /config/devices/entry | entry[@name='y\"]/")
