@@ -52,7 +52,9 @@ args:
   - D - Not usually reliable
   - E - Unreliable
   - F - Reliability cannot be judged
-comment: Predict phishing URLs using a pre-trained model.
+comment: |-
+  Predict phishing URLs using a pre-trained model.
+  Note: The extraction output is limited to 1000 values per indicator type.
 commonfields:
   id: DBotPredictURLPhishing
   version: -1
