@@ -10,7 +10,7 @@ configuration:
     display: Instance ID
     section: Connect
     required: true
-    additionalinfo: Your Glean instance name (for example, 'example' if your Glean backend host is example-be.glean.com).
+    additionalinfo: The Glean instance name (for example, 'example' if your Glean backend host is example-be.glean.com).
   - name: server_name
     type: 0
     display: Server name
