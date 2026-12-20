@@ -407,9 +407,7 @@ def test_generic_ansible_ok_event_with_warning_containing_braces():
     with patch("ansible_runner.run", return_value=mock_ansible_results):
         command_results = generic_ansible("Azure", "azure_rm_resourcegroup_info", {"name": "myResourceGroup"}, {}, "local")
 
-    assert command_results.outputs == [
-        {"changed": False, "resourcegroups": [{"name": "myResourceGroup"}], "status": "SUCCESS"}
-    ]
+    assert command_results.outputs == [{"changed": False, "resourcegroups": [{"name": "myResourceGroup"}], "status": "SUCCESS"}]
     assert command_results.readable_output.startswith("#  SUCCESS \n")
 
 
