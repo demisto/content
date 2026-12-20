@@ -7,6 +7,9 @@ comment: 'Used to extract indicators from Word files (DOC, DOCX).
   The script does not extract data from macros (e.g., embedded code).
 
 
+  Note: The extraction output is limited to 1000 values per indicator type.
+
+
   This automation runs using the default Limited User role, unless you explicitly change the permissions.
 
   For more information, see the section about permissions here:
