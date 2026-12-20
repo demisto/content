@@ -21224,11 +21224,11 @@ script:
     description: "Retrieves a list of the public and private hosted zones that are associated with the AWS account. Route53 is a global service. Required IAM permission: route53:ListHostedZones."
     arguments:
     - name: account_id
-      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
     - name: region
-      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
       auto: PREDEFINED
@@ -21285,7 +21285,10 @@ script:
       - PrivateHostedZone
     outputs:
     - contextPath: AWS.Route53.HostedZones.Id
-      description: The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix.
+      description: The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix.
+      type: String
+    - contextPath: AWS.Route53.HostedZones.ShortId
+      description: The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands.
       type: String
     - contextPath: AWS.Route53.HostedZones.Name
       description: The name of the domain.
@@ -21321,11 +21324,11 @@ script:
     description: "Retrieves a list of the hosted zones associated with the AWS account, sorted in ASCII order by domain name (labels reversed). Route53 is a global service. Required IAM permission: route53:ListHostedZonesByName."
     arguments:
     - name: account_id
-      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
     - name: region
-      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
       auto: PREDEFINED
@@ -21376,7 +21379,10 @@ script:
       defaultValue: '50'
     outputs:
     - contextPath: AWS.Route53.HostedZones.Id
-      description: The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix.
+      description: The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix.
+      type: String
+    - contextPath: AWS.Route53.HostedZones.ShortId
+      description: The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands.
       type: String
     - contextPath: AWS.Route53.HostedZones.Name
       description: The name of the domain.
@@ -21418,11 +21424,11 @@ script:
     description: "Lists the resource record sets in a specified hosted zone. Route53 is a global service. Required IAM permission: route53:ListResourceRecordSets."
     arguments:
     - name: account_id
-      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
     - name: region
-      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
       auto: PREDEFINED
@@ -21586,11 +21592,11 @@ script:
     execution: true
     arguments:
     - name: account_id
-      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
     - name: region
-      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
+      description: The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
       required: false
       required:platform: true
       auto: PREDEFINED

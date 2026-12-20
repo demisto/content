@@ -7362,8 +7362,8 @@ Retrieves a list of the public and private hosted zones that are associated with
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
-| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
 | limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
 | next_token | The token for the next page of hosted zones. Use the value of AWS.Route53.HostedZonesNextToken from the previous response. | Optional |
 | delegation_set_id | The ID of a reusable delegation set. If provided, only the hosted zones that are associated with this delegation set are returned. | Optional |
@@ -7373,7 +7373,8 @@ Retrieves a list of the public and private hosted zones that are associated with
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix. |
+| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix. |
+| AWS.Route53.HostedZones.ShortId | String | The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands. |
 | AWS.Route53.HostedZones.Name | String | The name of the domain. |
 | AWS.Route53.HostedZones.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
 | AWS.Route53.HostedZones.Config.Comment | String | The comment that was included about the hosted zone. |
@@ -7401,9 +7402,10 @@ Retrieves a list of the public and private hosted zones that are associated with
                         "Comment": "Example zone b",
                         "PrivateZone": false
                     },
-                    "Id": "Z0000000EXAMPLEB",
+                    "Id": "/hostedzone/Z0000000EXAMPLEB",
                     "Name": "example-b.com.",
-                    "ResourceRecordSetCount": 2
+                    "ResourceRecordSetCount": 2,
+                    "ShortId": "Z0000000EXAMPLEB"
                 }
             ],
             "HostedZonesNextToken": "Z0000000EXAMPLEB"
@@ -7416,9 +7418,9 @@ Retrieves a list of the public and private hosted zones that are associated with
 
 >### AWS Route53 Hosted Zones
 >
->|Id|Name|Resource Record Set Count|Config|
->|---|---|---|---|
->| Z0000000EXAMPLEB | example-b.com. | 2 | **Comment**: Example zone b<br>**PrivateZone**: false |
+>|Id|Name|Resource Record Set Count|
+>|---|---|---|
+>| /hostedzone/Z0000000EXAMPLEB | example-b.com. | 2 |
 
 ### aws-route53-hosted-zones-by-name-list
 
@@ -7433,8 +7435,8 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
-| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
 | dns_name | The domain name to start listing hosted zones from, in ASCII order. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName. | Optional |
 | hosted_zone_id | The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument. | Optional |
 | limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
@@ -7443,7 +7445,8 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, without the /hostedzone/ prefix. |
+| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix. |
+| AWS.Route53.HostedZones.ShortId | String | The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands. |
 | AWS.Route53.HostedZones.Name | String | The name of the domain. |
 | AWS.Route53.HostedZones.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
 | AWS.Route53.HostedZones.Config.Comment | String | The comment that was included about the hosted zone. |
@@ -7473,9 +7476,10 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
                         "Comment": "Example zone a",
                         "PrivateZone": false
                     },
-                    "Id": "Z0000000EXAMPLEA",
+                    "Id": "/hostedzone/Z0000000EXAMPLEA",
                     "Name": "example-a.com.",
-                    "ResourceRecordSetCount": 8
+                    "ResourceRecordSetCount": 8,
+                    "ShortId": "Z0000000EXAMPLEA"
                 }
             ],
             "HostedZonesDNSName": "example-a.com",
@@ -7490,9 +7494,9 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 
 >### AWS Route53 Hosted Zones By Name
 >
->|Id|Name|Resource Record Set Count|Config|
->|---|---|---|---|
->| Z0000000EXAMPLEA | example-a.com. | 8 | **Comment**: Example zone a<br>**PrivateZone**: false |
+>|Id|Name|Resource Record Set Count|
+>|---|---|---|
+>| /hostedzone/Z0000000EXAMPLEA | example-a.com. | 8 |
 
 ### aws-route53-resource-record-sets-list
 
@@ -7507,8 +7511,8 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
-| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
 | hosted_zone_id | The ID of the hosted zone that contains the resource record sets to list. The /hostedzone/ prefix is optional. | Required |
 | start_record_name | The first name in the lexicographic ordering of resource record sets to list. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordName. | Optional |
 | start_record_type | The type of resource record set to begin the listing from. Requires the start_record_name argument. To retrieve the next page, use the value of AWS.Route53.RecordSetsNextRecordType. Possible values are: A, AAAA, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SOA, SPF, SRV, SSHFP, SVCB, TLSA, TXT. | Optional |
@@ -7593,10 +7597,10 @@ Lists the resource record sets in a specified hosted zone. Route53 is a global s
 
 >### AWS Route53 Record Sets in hosted zone Z0000000EXAMPLEA
 >
->|Name|Type|TTL|Resource Records|
->|---|---|---|---|
->| example-a.com. | NS | 172800 | **Value**: ns-1.awsdns-example.org.<br>**Value**: ns-2.awsdns-example.co.uk.<br>**Value**: ns-3.awsdns-example.com.<br>**Value**: ns-4.awsdns-example.net. |
->| example-a.com. | SOA | 900 | **Value**: ns-1.awsdns-example.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400 |
+>|Name|Type|TTL|
+>|---|---|---|
+>| example-a.com. | NS | 172800 |
+>| example-a.com. | SOA | 900 |
 
 ### aws-route53-resource-record-set-change
 
@@ -7611,8 +7615,8 @@ Creates, updates (UPSERT), or deletes a single resource record set in a hosted z
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
-| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0 and Cortex Cloud). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
+| account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
 | hosted_zone_id | The ID of the hosted zone that contains the resource record set. The /hostedzone/ prefix is optional. | Required |
 | action | The action to perform. CREATE creates a new record set, UPSERT creates the record set or updates it if it exists, and DELETE deletes an existing record set. Possible values are: CREATE, UPSERT, DELETE. | Required |
 | name | The name of the record, for example, www.example.com. | Required |

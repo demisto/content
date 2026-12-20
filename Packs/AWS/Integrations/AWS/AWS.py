@@ -11420,7 +11420,7 @@ class Route53:
     RECORD_SETS_MAX_ITEMS = 300
     MAX_RECORD_WEIGHT = 255
     HOSTED_ZONE_ID_PREFIX = "/hostedzone/"
-    HOSTED_ZONES_HEADERS = ["Id", "Name", "ResourceRecordSetCount", "Config"]
+    HOSTED_ZONES_HEADERS = ["Id", "Name", "ResourceRecordSetCount"]
     ROUTING_POLICY_ARGS = {
         "weight": ["weight"],
         "latency": ["record_region"],
@@ -11436,21 +11436,21 @@ class Route53:
             "geo_proximity_bias",
         ],
     }
-    RECORD_SETS_HEADERS = ["Name", "Type", "TTL", "ResourceRecords", "AliasTarget", "SetIdentifier"]
+    RECORD_SETS_HEADERS = ["Name", "Type", "TTL", "AliasTarget", "SetIdentifier"]
 
     @staticmethod
-    def _strip_hosted_zone_ids(hosted_zones: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
+    def _add_short_hosted_zone_ids(hosted_zones: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
         """
-        Returns copies of the hosted zones, with the /hostedzone/ prefix removed from their IDs, so that every hosted zone ID
-        in the context is a plain ID that can be used as is in the other Route53 commands.
+        Returns copies of the hosted zones with a ShortId field, which is the hosted zone ID without the /hostedzone/ prefix.
+        The original Id is kept as returned by the API.
 
         Args:
             hosted_zones (list[Dict[str, Any]]): The hosted zones returned by the API.
 
         Returns:
-            list[Dict[str, Any]]: The hosted zones with plain IDs.
+            list[Dict[str, Any]]: The hosted zones with both the original Id and the ShortId.
         """
-        return [{**zone, "Id": zone.get("Id", "").removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)} for zone in hosted_zones]
+        return [{**zone, "ShortId": zone.get("Id", "").removeprefix(Route53.HOSTED_ZONE_ID_PREFIX)} for zone in hosted_zones]
 
     @staticmethod
     def hosted_zones_list_command(client: BotoClient, args: Dict[str, Any]) -> CommandResults | None:
@@ -11486,7 +11486,7 @@ class Route53:
             return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
 
         response = serialize_response_with_datetime_encoding(response)
-        hosted_zones = Route53._strip_hosted_zone_ids(response.get("HostedZones", []))
+        hosted_zones = Route53._add_short_hosted_zone_ids(response.get("HostedZones", []))
         next_marker = response.get("NextMarker")
         print_debug_logs(client, f"{len(hosted_zones)=}, {bool(next_marker)=}")
         # Outputs are intentionally not cleaned, so a missing NextMarker is written as null and clears a stale token.
@@ -11545,7 +11545,7 @@ class Route53:
             return AWSErrorHandler.handle_response_error(response, args.get("account_id"))
 
         response = serialize_response_with_datetime_encoding(response)
-        hosted_zones = Route53._strip_hosted_zone_ids(response.get("HostedZones", []))
+        hosted_zones = Route53._add_short_hosted_zone_ids(response.get("HostedZones", []))
         print_debug_logs(client, f"{len(hosted_zones)=}, {response.get('IsTruncated')=}")
         # Outputs are intentionally not cleaned, so missing next-page values are written as null and clear stale values.
         next_page_outputs = {
@@ -11785,7 +11785,7 @@ class Route53:
         alias_hosted_zone_id = args.get("alias_target_hosted_zone_id")
         alias_dns_name = args.get("alias_target_dns_name")
         alias_evaluate_target_health = arg_to_bool_or_none(args.get("alias_target_evaluate_target_health"))
-        uses_alias = any(arg is not None for arg in (alias_hosted_zone_id, alias_dns_name, alias_evaluate_target_health))
+        uses_alias = any(arg not in (None, "") for arg in (alias_hosted_zone_id, alias_dns_name, alias_evaluate_target_health))
 
         if resource_records and uses_alias:
             raise DemistoException("Provide either the resource_records argument or the alias target arguments, not both.")
@@ -11848,7 +11848,6 @@ class Route53:
                 }
             ),
         }
-        # Log only non-sensitive fields: record names and values can reveal customer domains and infrastructure.
         print_debug_logs(
             client,
             f"Changing a resource record set with record keys: {list(record_set.keys())} and {action=}, "

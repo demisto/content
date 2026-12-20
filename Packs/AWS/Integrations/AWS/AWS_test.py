@@ -6562,15 +6562,15 @@ ROUTE53_HOSTED_ZONE = {
     "Config": {"Comment": "test zone", "PrivateZone": False},
     "ResourceRecordSetCount": 3,
 }
-ROUTE53_HOSTED_ZONE_PLAIN_ID = {**ROUTE53_HOSTED_ZONE, "Id": "Z111111QQQQQQQ"}
+ROUTE53_HOSTED_ZONE_WITH_SHORT_ID = {**ROUTE53_HOSTED_ZONE, "ShortId": "Z111111QQQQQQQ"}
 
 
 def test_route53_hosted_zones_list_command_success(mocker):
     """
     Given: A mocked Route53 client returning one hosted zone and a NextMarker.
     When: hosted_zones_list_command is called with limit, next_token, delegation_set_id and hosted_zone_type.
-    Then: It calls list_hosted_zones with MaxItems as a string and Marker, and outputs the zones with a plain ID
-          and the next token.
+    Then: It calls list_hosted_zones with MaxItems as a string and Marker, and outputs the zones with the original Id,
+          the ShortId without the /hostedzone/ prefix, and the next token.
     """
     from AWS import Route53
 
@@ -6593,11 +6593,12 @@ def test_route53_hosted_zones_list_command_success(mocker):
     mock_client.list_hosted_zones.assert_called_once_with(
         Marker="Z000000", DelegationSetId="N123", HostedZoneType="PrivateHostedZone", MaxItems="10"
     )
-    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_PLAIN_ID]
+    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_WITH_SHORT_ID]
     assert result.outputs["AWS.Route53(true)"] == {"HostedZonesNextToken": "Z222222"}
     assert "example.com." in result.readable_output
-    assert "Z111111QQQQQQQ" in result.readable_output
-    assert ROUTE53_HOSTED_ZONE["Id"] == "/hostedzone/Z111111QQQQQQQ"
+    assert "/hostedzone/Z111111QQQQQQQ" in result.readable_output
+    assert "test zone" not in result.readable_output
+    assert "ShortId" not in ROUTE53_HOSTED_ZONE
 
 
 def test_route53_hosted_zones_list_command_max_limit_last_page(mocker):
@@ -6662,7 +6663,7 @@ def test_route53_hosted_zones_by_name_list_command_success(mocker):
     Given: A mocked Route53 client returning one hosted zone, the requested DNSName and next-page values.
     When: hosted_zones_by_name_list_command is called with dns_name, hosted_zone_id and limit.
     Then: It calls list_hosted_zones_by_name with the right kwargs and outputs the DNSName, NextDNSName
-          and NextHostedZoneId, with the hosted zone ID without the prefix.
+          and NextHostedZoneId, with the original hosted zone Id and the ShortId.
     """
     from AWS import Route53
 
@@ -6682,7 +6683,7 @@ def test_route53_hosted_zones_by_name_list_command_success(mocker):
     mock_client.list_hosted_zones_by_name.assert_called_once_with(
         DNSName="example.com", HostedZoneId="Z111111QQQQQQQ", MaxItems="1"
     )
-    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_PLAIN_ID]
+    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_WITH_SHORT_ID]
     assert result.outputs["AWS.Route53(true)"] == {
         "HostedZonesDNSName": "example.com",
         "HostedZonesNextDNSName": "next.example.com.",
@@ -6819,9 +6820,10 @@ def test_route53_resource_record_sets_list_command_success(mocker):
         "RecordSetsNextRecordType": "TXT",
         "RecordSetsNextRecordIdentifier": "weighted-2",
     }
-    assert "1.1.1.1" in result.readable_output
     assert "mybucket.s3-website-us-east-1.amazonaws.com." in result.readable_output
     assert "weighted-1" in result.readable_output
+    assert "1.1.1.1" not in result.readable_output
+    assert record_sets[0]["ResourceRecords"] == [{"Value": "1.1.1.1"}, {"Value": "2.2.2.2"}]
 
 
 def test_route53_resource_record_sets_list_command_last_page(mocker):
@@ -7052,6 +7054,34 @@ def test_route53_resource_record_set_change_command_alias_default_evaluate_targe
 
     record_set = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]["Changes"][0]["ResourceRecordSet"]
     assert record_set["AliasTarget"]["EvaluateTargetHealth"] is False
+
+
+def test_route53_resource_record_set_change_command_empty_alias_args_ignored(mocker):
+    """
+    Given: A CREATE action with resource_records and ttl, and alias target arguments passed as empty strings.
+    When: resource_record_set_change_command is called.
+    Then: The empty alias arguments are treated as not provided, so a simple record is sent without an AliasTarget.
+    """
+    from AWS import Route53
+
+    mock_client = mocker.Mock()
+    mock_client.change_resource_record_sets.return_value = _route53_change_response()
+    args = {
+        "hosted_zone_id": "Z1",
+        "action": "CREATE",
+        "name": "example.com",
+        "type": "A",
+        "ttl": "300",
+        "resource_records": '["192.0.2.1"]',
+        "alias_target_hosted_zone_id": "",
+        "alias_target_dns_name": "",
+    }
+
+    Route53.resource_record_set_change_command(mock_client, args)
+
+    record_set = mock_client.change_resource_record_sets.call_args[1]["ChangeBatch"]["Changes"][0]["ResourceRecordSet"]
+    assert record_set["ResourceRecords"] == [{"Value": "192.0.2.1"}]
+    assert "AliasTarget" not in record_set
 
 
 def test_route53_resource_record_set_change_command_value_with_comma(mocker):
@@ -7314,18 +7344,21 @@ def test_build_pagination_kwargs_limit_is_a_number_by_default():
     assert build_pagination_kwargs({"limit": "10"}) == {"MaxResults": 10}
 
 
-def test_route53_strip_hosted_zone_ids():
+def test_route53_add_short_hosted_zone_ids():
     """
     Given: Hosted zones with and without the /hostedzone/ prefix in their IDs.
-    When: Route53._strip_hosted_zone_ids is called.
-    Then: The prefix is removed from the returned zones, and the input zones are not modified.
+    When: Route53._add_short_hosted_zone_ids is called.
+    Then: Each returned zone keeps its original Id and gets a ShortId without the prefix, and the input zones are not modified.
     """
     from AWS import Route53
 
     zones = [ROUTE53_HOSTED_ZONE, {"Id": "Z2", "Name": "b.com."}]
 
-    assert Route53._strip_hosted_zone_ids(zones) == [ROUTE53_HOSTED_ZONE_PLAIN_ID, {"Id": "Z2", "Name": "b.com."}]
-    assert zones[0]["Id"] == "/hostedzone/Z111111QQQQQQQ"
+    assert Route53._add_short_hosted_zone_ids(zones) == [
+        ROUTE53_HOSTED_ZONE_WITH_SHORT_ID,
+        {"Id": "Z2", "Name": "b.com.", "ShortId": "Z2"},
+    ]
+    assert "ShortId" not in zones[0]
 
 
 def test_route53_commands_registered():
