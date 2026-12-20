@@ -34,7 +34,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
     * **Registration ID**: From the authentication process.
         * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
-        * To connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance, specify the commercial token retrieval URL: `REGISTRATION_ID@https://cortex-gateway.paloaltonetworks.com`.
+    * **Use commercial gateway (FedRAMP tenants only)**: Select to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.
@@ -56,6 +56,15 @@ In order for the integration to work, the following domains need to be accessibl
   * `cortex-gateway.paloaltonetworks.com`
   * `cortex-gateway-federal.paloaltonetworks.com` (FedRAMP tenants)
 
+### Connecting a FedRAMP Tenant to a Commercial Strata Logging Service Instance
+
+By default, a FedRAMP tenant connects to the FedRAMP Cortex Gateway. To connect to a commercial (non-FedRAMP) instance, select **Use commercial gateway (FedRAMP tenants only)**. This works with both authentication methods and shows which instances use the commercial gateway.
+
+Alternatively, specify the token retrieval URL in the **Registration ID** parameter. This takes precedence over the checkbox:
+
+* Client Secret: `REGISTRATION_ID@https://cortex-gateway.paloaltonetworks.com`
+* Authentication Token: `REGISTRATION_ID@https://oproxy.demisto.ninja`
+
 ### Legacy OProxy Authentication (Deprecated)
 
 The legacy OProxy authentication uses an **Authentication Token** instead of a **Client Secret**.
@@ -66,7 +75,7 @@ The legacy OProxy authentication uses an **Authentication Token** instead of a *
 * Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
 * The integration selects the authentication method by the configured secret. Provide either a **Client Secret** or an **Authentication Token**, but not both.
 * Replacing an **Authentication Token** with a **Client Secret** in an existing instance triggers a new authentication.
-* To connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance, specify the commercial token retrieval URL in the **Registration ID** parameter: `REGISTRATION_ID@https://oproxy.demisto.ninja`.
+* To connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance, see [Connecting a FedRAMP Tenant to a Commercial Strata Logging Service Instance](#connecting-a-fedramp-tenant-to-a-commercial-strata-logging-service-instance).
 * The `oproxy.demisto.ninja` domain must be accessible.
 
 ## Fetched Incidents Data
