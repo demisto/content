@@ -1790,7 +1790,7 @@ script:
       description: The list of matching GRA events (fields vary by data source and expression).
       type: Unknown
     description: 'Search GRA events. With gra.alertid or gra.incidentid, dates are optional. For other searches, omitted dates use the last 24 hours. Prefer single quotes in expression, e.g. gra.alertid=''AL-123''.'
-  dockerimage: demisto/python3:3.12.14.13053055
+  dockerimage: demisto/python3:3.12.16.15725557
   isfetch: true
   subtype: python3
 fromversion: 5.0.0
