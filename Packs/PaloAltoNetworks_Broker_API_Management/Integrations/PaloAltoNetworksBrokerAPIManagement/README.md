@@ -721,7 +721,7 @@ Replaces the factory admin password of one or more brokers. Does not use the def
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | current_password | The factory admin password. | Required |
 | new_password | The new admin password. | Required |
 
@@ -732,6 +732,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-initial-password-reset broker_addresses=broker-01.example.com current_password="Example-Factory-Passw0rd!" new_password="Example-New-Passw0rd!"```
+
 ### broker-appliance-token-create
 
 ***
@@ -745,7 +746,7 @@ Gets a 10-minute access token from one or more brokers. The token is shown in th
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
 
 #### Context Output
@@ -758,6 +759,7 @@ Gets a 10-minute access token from one or more brokers. The token is shown in th
 #### Command example
 
 ```!broker-appliance-token-create broker_addresses=broker-01.example.com```
+
 ### broker-appliance-register
 
 ***
@@ -771,7 +773,7 @@ Registers one or more brokers to a Cortex tenant.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -789,6 +791,7 @@ Registers one or more brokers to a Cortex tenant.
 #### Command example
 
 ```!broker-appliance-register broker_addresses=broker-01.example.com,broker-02.example.com registration_token=test-id-001 enforced=false keep_persistence=false```
+
 ### broker-appliance-log-bundle-download
 
 ***
@@ -802,7 +805,7 @@ Downloads the local log bundle of one or more brokers to the War Room.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -814,6 +817,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-log-bundle-download broker_addresses=broker-01.example.com```
+
 ### broker-appliance-network-interface-update
 
 ***
@@ -827,7 +831,7 @@ Configures or disables a network interface on one or more brokers, through the o
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -847,6 +851,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-network-interface-update broker_addresses=broker-01.example.com interface_name=eth1 interface_type=static address=192.0.2.42 netmask=255.255.255.0 gateway=192.0.2.1 dns_servers=192.0.2.53 is_admin=false confirm=true```
+
 ### broker-appliance-internal-subnet-update
 
 ***
@@ -860,7 +865,7 @@ Sets the internal subnet of one or more brokers. The broker is unavailable for 3
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -873,6 +878,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-internal-subnet-update broker_addresses=broker-01.example.com docker_subnet=172.20.0.0/18```
+
 ### broker-appliance-proxy-update
 
 ***
@@ -886,7 +892,7 @@ Configures the outbound proxy of one or more brokers.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -904,6 +910,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-proxy-update broker_addresses=broker-01.example.com proxy_type=http proxy_host=proxy.example.com proxy_port=3128 proxy_user=broker-svc```
+
 ### broker-appliance-ntp-update
 
 ***
@@ -917,7 +924,7 @@ Replaces the NTP servers of one or more brokers.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -930,6 +937,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-ntp-update broker_addresses=broker-01.example.com,broker-02.example.com ntp_servers="pool.ntp.org,time.example.com"```
+
 ### broker-appliance-ssl-certificate-update
 
 ***
@@ -943,7 +951,7 @@ Installs a custom SSL serving certificate on one or more brokers. The certificat
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
@@ -960,6 +968,7 @@ There is no context output for this command.
 #### Command example
 
 ```!broker-appliance-ssl-certificate-update broker_addresses=broker-01.example.com ssl_certificate_entry_id=12345@abc ssl_key_entry_id=12346@abc ssl_key_name=custom-broker-cert```
+
 ### broker-appliance-trusted-ca-update
 
 ***
@@ -973,7 +982,7 @@ Installs a custom trusted CA bundle on one or more brokers. The CA bundle is req
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
 | get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
 | access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |

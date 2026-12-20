@@ -760,7 +760,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: current_password
@@ -775,7 +775,7 @@ script:
     description: Gets a 10-minute access token from one or more brokers. The token is shown in the War Room. Other appliance commands sign in by themselves; use this command to check the admin password, or to get a token for manual API calls or for commands run with get_token=false.
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -793,7 +793,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -838,7 +838,7 @@ script:
     description: Downloads the local log bundle of one or more brokers to the War Room.
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -859,7 +859,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -914,7 +914,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -938,7 +938,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -984,7 +984,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -1009,7 +1009,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
@@ -1041,7 +1041,7 @@ script:
     execution: true
     arguments:
     - name: broker_addresses
-      description: A comma-separated list of broker addresses with their port, for example https://192.0.2.10:4443. When an address has no scheme, https:// is added.
+      description: A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added.
       required: true
       isArray: true
     - name: admin_password
