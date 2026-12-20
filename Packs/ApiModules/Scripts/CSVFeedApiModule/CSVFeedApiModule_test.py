@@ -587,3 +587,250 @@ def test_get_indicators_command(mocker):
         False,
         True,  # This verifies that enrichment_excluded is set to True
     )
+
+
+@pytest.mark.parametrize(
+    "score_mapping, expected_rules",
+    [
+        (None, []),
+        ("", []),
+        (
+            "0-4:Unknown, 5-7:Suspicious ,8-10:Bad",
+            [((0.0, 4.0), 0), ((5.0, 7.0), 2), ((8.0, 10.0), 3)],
+        ),
+        ("10-8:bad", [((8.0, 10.0), 3)]),
+        ("5:2,1.5-2.5:Good", [((5.0, 5.0), 2), ((1.5, 2.5), 1)]),
+        ("High:Bad,Medium:suspicious", [("high", 3), ("medium", 2)]),
+        ("-1-0:Good", [((-1.0, 0.0), 1)]),
+        ("8-10:Malicious,1-3:benign", [((8.0, 10.0), 3), ((1.0, 3.0), 1)]),
+    ],
+)
+def test_parse_score_mapping(score_mapping, expected_rules):
+    """
+    Given:
+    - A Score Mapping parameter with numeric ranges, single numbers, text values, or no value.
+
+    When:
+    - Parsing the Score Mapping parameter.
+
+    Then:
+    - Validate the parsed rules have the expected matchers and DBot scores.
+    """
+    assert parse_score_mapping(score_mapping) == expected_rules
+
+
+@pytest.mark.parametrize("score_mapping", ["8-10", ":Bad", "8-10:Evil", "8-10:4"])
+def test_parse_score_mapping_invalid(score_mapping):
+    """
+    Given:
+    - An invalid Score Mapping parameter (missing verdict, missing source value, or unknown verdict).
+
+    When:
+    - Parsing the Score Mapping parameter.
+
+    Then:
+    - Validate a ValueError is raised.
+    """
+    with pytest.raises(ValueError):
+        parse_score_mapping(score_mapping)
+
+
+@pytest.mark.parametrize(
+    "source_value, expected_score",
+    [
+        ("9", 3),
+        (" 8.0 ", 3),
+        ("4", 0),
+        ("6.5", 2),
+        ("11", None),
+        ("HIGH", 3),
+        ("", None),
+        (None, None),
+        ("unrelated", None),
+    ],
+)
+def test_calculate_indicator_score(source_value, expected_score):
+    """
+    Given:
+    - A source score value from a CSV row.
+
+    When:
+    - Calculating the indicator score with numeric and text rules.
+
+    Then:
+    - Validate the DBot score of the first matching rule is returned, or None when no rule matches.
+    """
+    rules = parse_score_mapping("0-4:Unknown,5-7:Suspicious,8-10:Bad,high:Bad")
+    assert calculate_indicator_score(source_value, rules) == expected_score
+
+
+@pytest.mark.parametrize(
+    "score_field, score_mapping",
+    [("score", None), (None, "8-10:Bad"), ("  ", "8-10:Bad")],
+)
+def test_client_score_params_must_be_set_together(score_field, score_mapping):
+    """
+    Given:
+    - Only one of Score Field Name and Score Mapping is set.
+
+    When:
+    - Creating the client.
+
+    Then:
+    - Validate a ValueError is raised.
+    """
+    with pytest.raises(ValueError, match="must be set together"):
+        Client(url="https://ipstack.com", score_field=score_field, score_mapping=score_mapping)
+
+
+def test_fetch_indicators_with_score_mapping(requests_mock):
+    """
+    Given:
+    - A CSV feed with a score column, and Score Field Name / Score Mapping set.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate indicators whose score matches a rule get the mapped DBot score.
+    - Validate indicators with no matching rule have no score key, so the instance reputation applies.
+    """
+    csv_content = "1.1.1.1,9\n2.2.2.2,6\n3.3.3.3,\n4.4.4.4,42"
+    requests_mock.get("https://ipstack.com", content=csv_content.encode("utf8"))
+    client = Client(
+        url="https://ipstack.com",
+        fieldnames="value,score",
+        score_field="score",
+        score_mapping="0-4:Unknown,5-7:Suspicious,8-10:Bad",
+    )
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    scores = {indicator["value"]: indicator.get("score") for indicator in indicators}
+    assert scores == {"1.1.1.1": 3, "2.2.2.2": 2, "3.3.3.3": None, "4.4.4.4": None}
+    assert "score" not in indicators[2]
+    assert indicators[0]["rawJSON"]["score"] == "9"
+
+
+def test_fetch_indicators_without_score_mapping(requests_mock):
+    """
+    Given:
+    - A CSV feed with a score column, and no Score Field Name / Score Mapping.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate no indicator has a score key (existing behavior is unchanged).
+    """
+    requests_mock.get("https://ipstack.com", content=b"1.1.1.1,9\n2.2.2.2,6")
+    client = Client(url="https://ipstack.com", fieldnames="value,score")
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    assert len(indicators) == 2
+    assert all("score" not in indicator for indicator in indicators)
+
+
+def test_module_test_command_score_field_not_in_feed(requests_mock):
+    """
+    Given:
+    - Score Field Name is set to a field that does not exist in the CSV feed.
+
+    When:
+    - Running test-module.
+
+    Then:
+    - Validate a clear error is raised that lists the available fields.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,risk\n1.1.1.1,9")
+    client = Client(url="https://ipstack.com", score_field="score", score_mapping="8-10:Bad")
+
+    with pytest.raises(DemistoException, match='Score Field Name "score" was not found.*Available fields: value, risk'):
+        module_test_command(client, {})
+
+
+def test_module_test_command_score_field_in_feed(requests_mock):
+    """
+    Given:
+    - Score Field Name is set to a field that exists in the CSV feed.
+
+    When:
+    - Running test-module.
+
+    Then:
+    - Validate test-module succeeds.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,score\n1.1.1.1,9")
+    client = Client(url="https://ipstack.com", score_field="score", score_mapping="8-10:Bad")
+
+    assert module_test_command(client, {})[0] == "ok"
+
+
+def test_fetch_indicators_without_fieldnames_reads_header_row(requests_mock):
+    """
+    Given:
+    - A CSV feed with a header row, and no Field Names configured.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate the header row is used as the field names, so indicators get their values and fields.
+    """
+    requests_mock.get("https://ipstack.com", content=b"value,score\n1.1.1.1,9\n2.2.2.2,6")
+    client = Client(url="https://ipstack.com")
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    assert [indicator["value"] for indicator in indicators] == ["1.1.1.1", "2.2.2.2"]
+    assert indicators[0]["rawJSON"]["score"] == "9"
+
+
+def test_client_empty_ignore_regex_is_ignored(requests_mock):
+    """
+    Given:
+    - Ignore Regex is an empty string.
+
+    When:
+    - Creating the client and fetching indicators.
+
+    Then:
+    - Validate no ignore regex is set, so no line is skipped.
+    """
+    requests_mock.get("https://ipstack.com", content=b"1.1.1.1\n2.2.2.2")
+    client = Client(url="https://ipstack.com", fieldnames="value", ignore_regex="")
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False)
+
+    assert client.ignore_regex is None
+    assert len(indicators) == 2
+
+
+def test_fetch_indicators_relationships_not_carried_over(requests_mock):
+    """
+    Given:
+    - A CSV feed where only the first row has a related entity, and relationships enabled.
+
+    When:
+    - Fetching indicators.
+
+    Then:
+    - Validate the relationship is created only for the first indicator and not copied to the next one.
+    """
+    feed_url_to_config = {
+        "https://ipstack.com": {
+            "fieldnames": ["value", "a"],
+            "indicator_type": "IP",
+            "relationship_entity_b_type": "IP",
+            "relationship_name": "resolved-from",
+            "mapping": {"relationship_entity_b": ("a", r".*used\s+by\s(.*?)\s", None)},
+        }
+    }
+    requests_mock.get("https://ipstack.com", content=b"1.1.1.1,Domain used by Test c&c\n2.2.2.2,")
+    client = Client(url="https://ipstack.com", feed_url_to_config=feed_url_to_config)
+
+    indicators, _ = fetch_indicators_command(client, default_indicator_type="IP", auto_detect=False, create_relationships=True)
+
+    assert len(indicators[0]["relationships"]) == 1
+    assert indicators[1]["relationships"] == []
