@@ -94,6 +94,8 @@ marketplaces:
 - platform
 supportedModules:
 - xsiam
+- cloud_runtime_security
+- data_security
 fromversion: 8.15.0
 tests:
 - No tests (auto formatted)
