@@ -147,6 +147,8 @@ tasks:
       '#none#':
       - "29"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         complex:
           root: Sigma

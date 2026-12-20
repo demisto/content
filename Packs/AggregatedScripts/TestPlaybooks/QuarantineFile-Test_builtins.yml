@@ -1807,7 +1807,7 @@ tasks:
       brand: Cortex XDR - IR
     scriptarguments:
       endpoint_ids:
-        simple: ${Core.Endpoint.endpoint_id}
+        simple: ${PaloAltoNetworksXDR.Endpoint.endpoint_id}
       file_path:
         simple: C:\\Users\\Public\\Downloads\\${file_to_quarantine}
     separatecontext: false

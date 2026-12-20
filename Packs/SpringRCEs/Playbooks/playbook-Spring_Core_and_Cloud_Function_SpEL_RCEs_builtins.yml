@@ -1552,6 +1552,8 @@ tasks:
       '#none#':
       - "20"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         simple: |-
           dataset = xdr_data
@@ -1600,6 +1602,8 @@ tasks:
       '#none#':
       - "20"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         simple: "config case_sensitive = false |\ndataset = xdr_data \n| alter ct\
           \ = current_time() \n| alter diff = timestamp_diff(ct, _time, \"DAY\")\n\

@@ -56,6 +56,14 @@ tasks:
     conditions:
     - label: "yes"
       condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: GenericXQLQuery.status
+            iscontext: true
+          right:
+            value:
+              simple: SUCCESS
       - - operator: isNotEmpty
           left:
             value:
@@ -229,6 +237,8 @@ tasks:
       '#none#':
       - "3"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         simple: "config case_sensitive = false \n| dataset = xdr_data \n| filter (event_type = ENUM.FILE and event_sub_type = ENUM.FILE_WRITE) or (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START)\n| filter action_process_image_name contains \"${inputs.Filename}\" or action_file_name contains \"${inputs.Filename}\"\n| fields action_process_image_name as procname, action_process_image_sha256 as procsha256, action_process_image_path as procpath, action_file_name as filename, action_file_sha256 as filesha256, action_file_path as filepath, event_type as eventtype, event_sub_type as event_sub_type, action_process_image_md5 as procmd5, action_file_md5 as filemd5"
       query_name:

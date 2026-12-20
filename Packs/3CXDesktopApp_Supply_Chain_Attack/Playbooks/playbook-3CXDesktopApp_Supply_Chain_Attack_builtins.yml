@@ -497,7 +497,7 @@ tasks:
       retry-interval:
         simple: "2"
       tags:
-        simple: CVE-2022-41040, CVE-2022-41082, MSDT, ProxyNotShell
+        simple: 3CX, 3CXDesktopApp, SmoothOperator, Supply Chain
       type:
         simple: File
       value:
@@ -550,7 +550,7 @@ tasks:
       retry-interval:
         simple: "2"
       tags:
-        simple: CVE-2022-41040, CVE-2022-41082, MSDT, ProxyNotShell
+        simple: 3CX, 3CXDesktopApp, SmoothOperator, Supply Chain
       type:
         simple: Domain
       value:
@@ -603,7 +603,7 @@ tasks:
       retry-interval:
         simple: "2"
       tags:
-        simple: CVE-2022-41040, CVE-2022-41082, MSDT, ProxyNotShell
+        simple: 3CX, 3CXDesktopApp, SmoothOperator, Supply Chain
       type:
         simple: URL
       value:
@@ -1173,6 +1173,8 @@ tasks:
       '#none#':
       - "90"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         simple: "config case_sensitive = false\n| dataset = xdr_data\n| filter event_type = PROCESS and action_process_signature_vendor contains \"3cx\" and action_process_image_name = \"3CXDesktopApp.exe\"\n| fields agent_hostname, action_process_image_name, action_process_signature_vendor \n| dedup agent_hostname, action_process_image_name, action_process_signature_vendor"
       query_name:
@@ -1214,6 +1216,8 @@ tasks:
       '#none#':
       - "105"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         simple: "dataset = xdr_data | filter\ndst_action_external_hostname ~=\".*akamaicontainer.com|.*akamaitechcloudservices.com|.*azuredeploystore.com|.*azureonlinecloud.com|.*azureonlinestorage.com|.*dunamistrd.com|.*glcloudservice.com|.*journalide.org|.*msedgepackageinfo.com|.*msstorageazure.com|.*msstorageboxes.com|.*officeaddons.com|.*officestoragebox.com|.*pbxcloudeservices.com|.*pbxphonenetwork.com|.*pbxsources.com|.*qwepoi123098.com|.*sbmsa.wiki|.*sourceslabs.com|.*visualstudiofactory.com|.*zacharryblogs.com\" OR\ndns_query_name ~=\".*akamaicontainer.com|.*akamaitechcloudservices.com|.*azuredeploystore.com|.*azureonlinecloud.com|.*azureonlinestorage.com|.*dunamistrd.com|.*glcloudservice.com|.*journalide.org|.*msedgepackageinfo.com|.*msstorageazure.com|.*msstorageboxes.com|.*officeaddons.com|.*officestoragebox.com|.*pbxcloudeservices.com|.*pbxphonenetwork.com|.*pbxsources.com|.*qwepoi123098.com|.*sbmsa.wiki|.*sourceslabs.com|.*visualstudiofactory.com|.*zacharryblogs.com\" OR\naction_external_hostname ~=\".*akamaicontainer.com|.*akamaitechcloudservices.com|.*azuredeploystore.com|.*azureonlinecloud.com|.*azureonlinestorage.com|.*dunamistrd.com|.*glcloudservice.com|.*journalide.org|.*msedgepackageinfo.com|.*msstorageazure.com|.*msstorageboxes.com|.*officeaddons.com|.*officestoragebox.com|.*pbxcloudeservices.com|.*pbxphonenetwork.com|.*pbxsources.com|.*qwepoi123098.com|.*sbmsa.wiki|.*sourceslabs.com|.*visualstudiofactory.com|.*zacharryblogs.com\" \n| fields agent_hostname, agent_version,causality_actor_process_image_path, actor_process_image_path, action_file_path, action_file_sha256, action_module_path,action_module_sha256,dst_action_external_hostname, dns_query_name,action_external_hostname, action_remote_ip, event_id"
       query_name:

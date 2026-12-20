@@ -98,6 +98,14 @@ tasks:
     conditions:
     - label: "yes"
       condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: GenericXQLQuery.status
+            iscontext: true
+          right:
+            value:
+              simple: SUCCESS
       - - operator: isNotEmpty
           left:
             value:
@@ -409,6 +417,8 @@ tasks:
       '#none#':
       - "3"
     scriptarguments:
+      timeout_in_seconds:
+        simple: "600"
       query:
         complex:
           root: ProcessToSearch
