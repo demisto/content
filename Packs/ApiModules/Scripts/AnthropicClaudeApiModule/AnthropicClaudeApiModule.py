@@ -274,9 +274,19 @@ class AnthropicClient(BaseClient):
             options[ArgAndParamNames.TOP_P] = float(top_p)
 
         demisto.debug(f"anthropic-claude Using options for message: {options=}")
-        return self._http_request(
-            method="POST", url_suffix=AnthropicClient.MESSAGES_ENDPOINT, json_data=options, headers=self.headers
-        )
+        try:
+            return self._http_request(
+                method="POST", url_suffix=AnthropicClient.MESSAGES_ENDPOINT, json_data=options, headers=self.headers
+            )
+        except DemistoException as e:
+            if e.res is not None and e.res.status_code == 404:
+                raise DemistoException(
+                    f"The Anthropic API did not find the model '{self.model}'. Anthropic may have retired it. "
+                    "Select a current model in the 'Model' parameter, or enter a current model ID in the "
+                    f"'Model (Optional - overrides selected choice)' parameter. Original error: {e}",
+                    res=e.res,
+                ) from e
+            raise
 
 
 class ComplianceClient(BaseClient):

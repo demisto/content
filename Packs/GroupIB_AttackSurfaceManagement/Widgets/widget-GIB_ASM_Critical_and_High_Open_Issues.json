@@ -1,0 +1,46 @@
+{
+    "id": "gib-asm-critical-high-open-issues",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Critical and High Open Issues",
+    "dataType": "incidents",
+    "widgetType": "number",
+    "query": "type:\"GIB ASM Issue\" and -status:closed and (severity:Critical or severity:High)",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "by": "",
+            "byFrom": "",
+            "byTo": "",
+            "field": "",
+            "fromValue": null,
+            "toValue": null
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "type:\"GIB ASM Issue\" and -status:closed and (severity:Critical or severity:High)",
+        "colors": {
+            "isEnabled": true,
+            "type": "above",
+            "items": {
+                "#1DB846": {
+                    "value": 0
+                },
+                "#EF9700": {
+                    "value": 1
+                },
+                "#D13C3C": {
+                    "value": 10
+                }
+            }
+        },
+        "sort": [],
+        "timeFrame": "hours"
+    },
+    "size": 1,
+    "description": "Open Group-IB ASM issue incidents of severity Critical or High, regardless of the date range of the GIB ASM Overview dashboard. Green at zero, amber from one, red from ten."
+}
