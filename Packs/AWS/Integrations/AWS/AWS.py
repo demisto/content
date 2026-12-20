@@ -12335,15 +12335,6 @@ def health_check(credentials: dict, account_id: str, connector_id: str) -> list[
         return internal_error
 
 
-# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
-def cspm_health_check_scenario_test_command(args: dict) -> CommandResults:
-    """TEMPORARY - runs the test-module health check with a mocked scenario (see run_health_check_scenario).
-
-    AWS uses the same health check for every capability, so there are no cloud-* scenarios.
-    """
-    return run_health_check_scenario(args, CloudTypes.AWS.value, health_check, health_check, {})
-
-
 def register_proxydome_header(boto_client: BotoClient) -> None:
     """
     Register ProxyDome authentication header for all AWS API requests.
@@ -12629,12 +12620,6 @@ def main():  # pragma: no cover
     handle_proxy()
 
     try:
-        # TEMPORARY - tenant testing only. Do NOT merge.
-        if (
-            scenario_args := resolve_health_check_scenario_args(command, args, "aws-cspm-health-check-scenario-test")
-        ) is not None:
-            return return_results(cspm_health_check_scenario_test_command(scenario_args))
-
         connector_id = get_connector_id()
         # Without a connector (e.g. Cortex XSOAR / XSIAM instance) there are no capabilities, so it is Automation.
         is_all_commands_allowed = get_is_all_commands_allowed() if connector_id else True

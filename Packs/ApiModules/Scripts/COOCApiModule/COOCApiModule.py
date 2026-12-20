@@ -118,6 +118,20 @@ class HealthCheck:
             """
             return EntryType.ERROR if HealthStatus.ERROR in [error.classification for error in self.errors] else EntryType.WARNING
 
+        # TEMPORARY - tenant testing only. Do NOT merge.
+        # Forces the CSPM Remediation health check to always fail, to verify the error reaches the backend.
+        if self.capability == Capability.CSPM_REMEDIATION:
+            demisto.info("[COOC_HEALTHCHECK] [COOC API] [TEMP] Forcing an error on the CSPM Remediation health check")
+            self.errors.append(
+                HealthCheckError(
+                    account_id=account_id,
+                    connector_id=self.connector_id,
+                    message="Forced CSPM Remediation health check error (temporary test).",
+                    error_type=ErrorType.CONNECTIVITY_ERROR,
+                    capability=self.capability,
+                )
+            )
+
         demisto.debug(
             f"[COOC_HEALTHCHECK] [COOC API] Summarizing health check: connector_id={self.connector_id}, {account_id=}, "
             f"capability={self.capability}, errors_count={len(self.errors)}"
@@ -638,203 +652,3 @@ def get_timeout(timeout: int | str | None) -> tuple[int, int]:
             "timeout followed after a comma (for example 60,10). If a connect timeout is "
             "not specified, a default of 10 seconds will be used."
         )
-
-
-# ---------------------------------------------------------------------------------------------------------------
-# TEMPORARY - tenant testing of the health check flow only. Do NOT merge.
-# Used by the <cloud>-cspm-health-check-scenario-test commands on the tmp/...-healthcheck-tenant-test branch.
-# ---------------------------------------------------------------------------------------------------------------
-import copy  # noqa: E402  # TEMPORARY, part of the scenario test block
-
-HEALTH_CHECK_SCENARIO_CAPABILITIES: dict[str, dict | None] = {
-    "cspm_only": {"automation": False, "cspm_remediation": True},
-    "automation_only": {"automation": True, "cspm_remediation": False},
-    "both": {"automation": True, "cspm_remediation": True},
-    "none": None,  # The platform sends no capability metadata.
-}
-
-
-class ScenarioPatchedNames:
-    """Temporarily replaces names in a namespace (a module's globals), and restores them on exit."""
-
-    def __init__(self, namespace: dict, **replacements: Any):
-        self.namespace = namespace
-        self.replacements = replacements
-        self.originals: dict[str, Any] = {}
-
-    def __enter__(self):
-        self.originals = {name: self.namespace[name] for name in self.replacements}
-        self.namespace.update(self.replacements)
-
-    def __exit__(self, *exc_info):
-        self.namespace.update(self.originals)
-
-
-class _NoPatch:
-    def __enter__(self):
-        return None
-
-    def __exit__(self, *exc_info):
-        return None
-
-
-def _scenario_raise(error: Exception) -> Callable[..., Any]:
-    def _raise(*args, **kwargs):
-        raise error
-
-    return _raise
-
-
-def _scenario_permission_error(name: str) -> Callable[[str, str], HealthCheckError]:
-    return lambda account_id, connector_id: HealthCheckError(
-        account_id=account_id,
-        connector_id=connector_id,
-        message=f"Missing permission {name}",
-        error_type=ErrorType.PERMISSION_ERROR,
-        name=name,
-    )
-
-
-def run_health_check_scenario(
-    args: dict,
-    cloud_type: str,
-    automation_check: Callable[[dict, str, str], Any],
-    cspm_check: Callable[[dict, str, str], Any],
-    cloud_scenarios: dict[str, Callable[[], Any]],
-) -> CommandResults:
-    """TEMPORARY - runs the test-module health check flow with a mocked scenario, for tenant testing only.
-
-    The flow is the same as ``test-module``: the connector capabilities choose the check and the capability,
-    then ``run_health_check_for_accounts`` runs it and builds the entry. Only the inputs named by the scenario
-    are mocked.
-
-    Args:
-        args (dict): ``scenario`` (default ``real``) and ``capabilities`` (default ``connector``).
-        cloud_type (str): The cloud provider type (AWS, GCP, AZURE).
-        automation_check (Callable): The integration's Automation health check (``health_check``).
-        cspm_check (Callable): The integration's CSPM health check (``cspm_remediation_health_check``).
-        cloud_scenarios (dict[str, Callable]): Scenario name to a factory returning a context manager that mocks
-            the cloud API used by the CSPM health check.
-
-    Returns:
-        CommandResults: Exactly what ``test-module`` returns for the scenario.
-    """
-    scenario = args.get("scenario") or "real"
-    capabilities = args.get("capabilities") or "connector"
-    connector_id = get_connector_id()
-    if not connector_id:
-        raise DemistoException("The scenario test command needs a cloud connector: no connector ID in the calling context.")
-
-    module_globals = globals()
-    platform_scenarios: dict[str, Callable[[], Any]] = {
-        "cts-failure": lambda: ScenarioPatchedNames(
-            module_globals,
-            get_cloud_credentials=_scenario_raise(DemistoException("Scenario test: CTS failed to return credentials")),
-        ),
-        "cts-no-token": lambda: ScenarioPatchedNames(module_globals, get_cloud_credentials=lambda *args, **kwargs: {}),
-        "no-accounts": lambda: ScenarioPatchedNames(module_globals, get_accounts_by_connector_id=lambda *args, **kwargs: []),
-    }
-    check_scenarios: dict[str, Callable[[dict, str, str], Any]] = {
-        "check-success": lambda creds, account_id, connector_id: None,
-        "check-permission-warning": lambda creds, account_id, connector_id: _scenario_permission_error(
-            "scenario.test.permission"
-        )(account_id, connector_id),
-        "check-multiple-warnings": lambda creds, account_id, connector_id: [
-            _scenario_permission_error("scenario.test.first")(account_id, connector_id),
-            _scenario_permission_error("scenario.test.second")(account_id, connector_id),
-        ],
-        "check-connectivity-error": lambda creds, account_id, connector_id: HealthCheckError(
-            account_id=account_id,
-            connector_id=connector_id,
-            message="Scenario test: failed to connect to the cloud",
-            error_type=ErrorType.CONNECTIVITY_ERROR,
-        ),
-        "check-crash": _scenario_raise(RuntimeError("Scenario test: unexpected crash in the health check")),
-    }
-    valid_scenarios = ["real", *platform_scenarios, *check_scenarios, *cloud_scenarios]
-    if scenario not in valid_scenarios:
-        raise DemistoException(f"Unknown scenario '{scenario}'. Valid scenarios: {', '.join(valid_scenarios)}.")
-    if capabilities != "connector" and capabilities not in HEALTH_CHECK_SCENARIO_CAPABILITIES:
-        raise DemistoException(
-            f"Unknown capabilities '{capabilities}'. Valid values: connector, {', '.join(HEALTH_CHECK_SCENARIO_CAPABILITIES)}."
-        )
-
-    original_context = demisto.callingContext
-    if capabilities != "connector":
-        context = copy.deepcopy(original_context)
-        cloud_info = context.setdefault("context", {}).setdefault("CloudIntegrationInfo", {})
-        if (metadata := HEALTH_CHECK_SCENARIO_CAPABILITIES[capabilities]) is None:
-            cloud_info.pop("metadata", None)
-        else:
-            cloud_info["metadata"] = metadata
-        demisto.callingContext = context
-    try:
-        is_all_commands_allowed = get_is_all_commands_allowed()
-        if scenario in cloud_scenarios and is_all_commands_allowed:
-            raise DemistoException(
-                f"The '{scenario}' scenario mocks the CSPM health check, but the connector capabilities resolve to "
-                f"Automation. Run it with capabilities=cspm_only."
-            )
-        health_check_func = check_scenarios.get(scenario) or (automation_check if is_all_commands_allowed else cspm_check)
-        demisto.debug(f"[COOC API] Health check scenario test: {scenario=}, {capabilities=}, {is_all_commands_allowed=}")
-        patch = (platform_scenarios.get(scenario) or cloud_scenarios.get(scenario) or _NoPatch)()
-        with patch:
-            return run_health_check_for_accounts(
-                connector_id, cloud_type, health_check_func, get_health_check_capability(is_all_commands_allowed)
-            )
-    finally:
-        demisto.callingContext = original_context
-
-
-HEALTH_CHECK_SCENARIO_CONTEXT_KEY = "cspm_health_check_scenario_test"
-
-
-def resolve_health_check_scenario_args(command: str, args: dict, scenario_command: str) -> dict | None:
-    """TEMPORARY - returns the scenario args to run instead of the command, or None to run the command normally.
-
-    - ``scenario_command`` with ``persist=true`` saves the scenario in the integration context, so the connector's
-      own health check (``test-module``) runs it too. ``scenario=real persist=true`` removes the saved scenario.
-    - ``test-module`` returns the saved scenario, if there is one.
-    Only this key of the integration context is changed, other data (e.g. tokens) is kept.
-
-    Args:
-        command (str): The command being executed.
-        args (dict): The command arguments.
-        scenario_command (str): The name of the integration's scenario test command.
-
-    Returns:
-        dict | None: The scenario args to run, or None to run the command normally.
-    """
-    log_prefix = "[COOC API] [SCENARIO TEST]"
-    if command == scenario_command:
-        demisto.info(f"{log_prefix} {command=}, {args=}")
-        if not argToBoolean(args.get("persist", False)):
-            demisto.info(f"{log_prefix} persist is false, nothing is saved, test-module is not affected")
-            return args
-        integration_context = get_integration_context() or {}
-        demisto.info(f"{log_prefix} integration context keys before saving: {list(integration_context)}")
-        if (args.get("scenario") or "real") == "real":
-            integration_context.pop(HEALTH_CHECK_SCENARIO_CONTEXT_KEY, None)
-            demisto.info(f"{log_prefix} Removed the saved scenario, test-module runs the real health check")
-        else:
-            integration_context[HEALTH_CHECK_SCENARIO_CONTEXT_KEY] = {
-                "scenario": args.get("scenario"),
-                "capabilities": args.get("capabilities") or "connector",
-            }
-            demisto.info(f"{log_prefix} Saving the scenario {integration_context[HEALTH_CHECK_SCENARIO_CONTEXT_KEY]}")
-        set_integration_context(integration_context)
-        read_back = (get_integration_context() or {}).get(HEALTH_CHECK_SCENARIO_CONTEXT_KEY)
-        demisto.info(f"{log_prefix} Saved scenario read back after saving: {read_back}")
-        return args
-    if command == "test-module":
-        integration_context = get_integration_context() or {}
-        saved_args = integration_context.get(HEALTH_CHECK_SCENARIO_CONTEXT_KEY)
-        demisto.info(
-            f"{log_prefix} test-module: connector_id={get_connector_id()}, "
-            f"integration context keys: {list(integration_context)}, saved scenario: {saved_args}"
-        )
-        if saved_args:
-            demisto.info(f"{log_prefix} test-module runs the saved health check scenario {saved_args}")
-            return saved_args
-        demisto.info(f"{log_prefix} test-module found no saved scenario, running the real health check")
-    return None
