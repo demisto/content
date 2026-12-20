@@ -20,13 +20,16 @@ from PaloAltoNetworksBrokerAPIManagement import (
     applet_activate_command,
     applet_deactivate_command,
     applet_get_command,
+    applet_replicate_command,
     applet_update_command,
     appliance_log_bundle_download_command,
     build_appliance_proxy_body,
     build_broker_update_fields,
     build_bulk_results,
+    broker_settings_from_record,
     build_interface_body,
     extract_error_message,
+    fields_to_reenter,
     file_name_from_response,
     initial_password_reset_command,
     install_image_get_command,
@@ -35,9 +38,11 @@ from PaloAltoNetworksBrokerAPIManagement import (
     log_bundle_generate_command,
     log_bundle_status_get_command,
     main,
+    load_backup,
     mark_errors_if_all_failed,
     network_interface_update_command,
     network_mapper_scan_run_command,
+    normalize_broker_address,
     ntp_update_command,
     parse_applet_config,
     proxy_update_command,
@@ -45,6 +50,7 @@ from PaloAltoNetworksBrokerAPIManagement import (
     register_command,
     registration_token_create_command,
     resolve_admin_password,
+    resolve_sign_in,
     resolve_text_input,
     run_for_each,
     ssl_certificate_update_command,
@@ -52,9 +58,11 @@ from PaloAltoNetworksBrokerAPIManagement import (
     token_create_command,
     trusted_ca_update_command,
     validate_port,
+    vm_backup_command,
     vm_delete_command,
     vm_list_command,
     vm_reboot_command,
+    vm_restore_command,
     vm_shutdown_command,
     vm_update_command,
     vm_upgrade_command,
@@ -280,17 +288,23 @@ def test_appliance_client_bearer_requests(mocker, method_name, call_args, expect
 
 
 @pytest.mark.parametrize(
-    "broker_address",
-    ["broker.example.com", "https://broker.example.com", "http://broker.example.com/", "broker.example.com/"],
+    "broker_address, expected",
+    [
+        ("broker.example.com", "https://broker.example.com"),
+        ("https://broker.example.com:4443", "https://broker.example.com:4443"),
+        ("HTTPS://broker.example.com/", "HTTPS://broker.example.com"),
+        ("http://broker.example.com/", "http://broker.example.com"),
+        (" broker.example.com:4443/ ", "https://broker.example.com:4443"),
+    ],
 )
-def test_appliance_client_normalizes_broker_address(broker_address):
+def test_appliance_client_normalizes_broker_address(broker_address, expected):
     """
-    Given: a broker address with or without a scheme or trailing slash.
+    Given: a broker address with or without a scheme, port, or trailing slash.
     When: an appliance client is created.
-    Then: the base URL is https://<host> without a duplicated scheme.
+    Then: the address is used as given, with https:// added only when there is no scheme.
     """
-    client = ApplianceClient(broker_address, verify=False, proxy=False)
-    assert client._base_url == "https://broker.example.com"
+    assert normalize_broker_address(broker_address) == expected
+    assert ApplianceClient(broker_address, verify=False, proxy=False)._base_url == expected
 
 
 def test_appliance_client_bootstrap_requests(mocker):
@@ -995,6 +1009,7 @@ def test_network_interface_update_command(mocker, params):
             "gateway": "192.0.2.1",
             "dns_servers": "192.0.2.53",
             "is_admin": "true",
+            "confirm": "true",
         },
         params,
     )
@@ -1209,6 +1224,402 @@ def test_main_error(mocker):
 
     assert "Failed to execute broker-tenant-vm-list command" in return_error.call_args.args[0]
     assert "boom" in return_error.call_args.args[0]
+
+
+# endregion
+
+
+# region Sign-in switch and confirmation
+
+
+def test_resolve_sign_in(params):
+    """
+    Given: the get_token and access_token arguments.
+    When: the sign-in method is resolved.
+    Then: get_token true uses the admin password, false uses the access token, and false without a token fails.
+    """
+    assert resolve_sign_in({}, params) == ("example-admin-password", None)
+    assert resolve_sign_in({"get_token": "false", "access_token": "tok"}, params) == (None, "tok")
+    with pytest.raises(DemistoException, match="access_token is required"):
+        resolve_sign_in({"get_token": "false"}, params)
+
+
+def test_appliance_command_with_access_token(mocker, params):
+    """
+    Given: get_token false and an access token.
+    When: an appliance command runs.
+    Then: no sign-in call is made and the token is sent as the Bearer token.
+    """
+    generate_token = mocker.patch.object(ApplianceClient, "generate_token")
+    http_request = mocker.patch.object(ApplianceClient, "_http_request", return_value={"reply": None})
+
+    ntp_update_command(
+        {"broker_addresses": "https://broker1.example.com:4443", "ntp_servers": "pool.ntp.org", "get_token": "false",
+         "access_token": "tok"},
+        params,
+    )
+
+    generate_token.assert_not_called()
+    assert http_request.call_args.kwargs["headers"] == {"Authorization": "Bearer tok"}
+
+
+def test_appliance_log_bundle_download_with_access_token(mocker, params, mock_file_result):
+    """
+    Given: get_token false and an access token.
+    When: broker-appliance-log-bundle-download runs.
+    Then: no sign-in call is made and the bundle is downloaded.
+    """
+    generate_token = mocker.patch.object(ApplianceClient, "generate_token")
+    mocker.patch.object(ApplianceClient, "issue_log_bundle", return_value=binary_response(b"logs", "bundle.tar.gz"))
+
+    results = appliance_log_bundle_download_command(
+        {"broker_addresses": "broker1.example.com", "get_token": "false", "access_token": "tok"}, params
+    )
+
+    generate_token.assert_not_called()
+    assert results == [{"File": "bundle.tar.gz", "Contents": b"logs"}]
+
+
+@pytest.mark.parametrize("confirm", [None, "false"])
+def test_network_interface_update_requires_confirm(mocker, params, confirm):
+    """
+    Given: broker-appliance-network-interface-update without confirm=true.
+    When: the command runs.
+    Then: it fails before any call to the broker.
+    """
+    generate_token = mocker.patch.object(ApplianceClient, "generate_token")
+    args = {"broker_addresses": "broker1.example.com", "interface_name": "eth1", "interface_type": "dhcp"}
+    if confirm is not None:
+        args["confirm"] = confirm
+
+    with pytest.raises(DemistoException, match="set confirm=true"):
+        network_interface_update_command(args, params)
+    generate_token.assert_not_called()
+
+
+# endregion
+
+# region Backup, restore, and replicate
+
+
+def backup_file(mocker, tmp_path, backup: dict[str, Any]) -> None:
+    """Make demisto.getFilePath return a file that holds the backup."""
+    path = tmp_path / "backup.json"
+    path.write_text(json.dumps(backup), encoding="utf-8")
+    mocker.patch.object(demisto, "getFilePath", return_value={"path": str(path), "name": "backup.json"})
+
+
+def test_broker_settings_from_record():
+    """
+    Given: a broker record from the broker list.
+    When: the restore settings are built from it.
+    Then: the fields are in the edit-broker format, without empty values and without certificates.
+    """
+    record = load_fixture("broker_backup_source")["reply"][0]
+    assert broker_settings_from_record(record) == {
+        "name": "broker-kvm-01",
+        "webui_port": "4443",
+        "ntp": ["pool.ntp.org", "time.example.com"],
+        "internal_network": "172.17.0.1/16",
+        "auto_upgrade": True,
+        "upgrade_window": {"days": ["Saturday", "Sunday"], "schedule": "specific", "timezone": "Europe/Paris"},
+        "allow_monitoring": False,
+        "ssh_enabled": False,
+        "welcome_message": "Authorized users only.",
+        "ssh_keys": [],
+    }
+
+
+def test_broker_settings_from_record_with_fqdn_and_proxy():
+    """
+    Given: a broker record with an FQDN, a proxy, and SSH enabled.
+    When: the restore settings are built from it.
+    Then: the FQDN, the proxy without a password, and SSH are included.
+    """
+    record = {
+        "device_name": "broker-02",
+        "fqdn": "broker-02.example.com",
+        "proxy_server": {"type": "http", "host": "proxy.example.com", "port": "8080", "user": "svc", "pass": "x"},
+        "ssh_access": {"type": "enabled", "ssh_public_keys": ["ssh-ed25519 AAAA ops@example.com"]},
+    }
+    assert broker_settings_from_record(record) == {
+        "name": "broker-02",
+        "fqdn": "broker-02.example.com",
+        "proxy": {"type": "http", "host": "proxy.example.com", "port": "8080", "user": "svc"},
+        "ssh_enabled": True,
+        "ssh_keys": ["ssh-ed25519 AAAA ops@example.com"],
+    }
+
+
+@pytest.mark.parametrize(
+    "applet_name, config, expected",
+    [
+        ("db", {}, ["password"]),
+        ("wec", {}, []),
+        ("syslog", {"syslog_data_sources": [{"protocol": "udp"}]}, []),
+        ("syslog", {"syslog_data_sources": [{"protocol": "secure_TCP"}]}, ["server_cert", "private_key", "ca_cert"]),
+        ("local_agent_settings", {"proxy": None}, []),
+        ("local_agent_settings", {"proxy": {"host": "proxy.example.com"}}, ["proxy password"]),
+    ],
+)
+def test_fields_to_reenter(applet_name, config, expected):
+    """
+    Given: an applet and its copied settings.
+    When: the fields to set again are listed.
+    Then: only the secret fields that the settings use are listed.
+    """
+    assert fields_to_reenter(applet_name, config) == expected
+
+
+def test_vm_backup_command(mocker, tenant_client):
+    """
+    Given: a broker with the DB, WEC, and DSPM Database applets active, where WEC fails to read.
+    When: broker-tenant-vm-backup runs.
+    Then: the file holds the broker settings and the DB settings, DSPM Database is skipped, and WEC is listed as failed.
+    """
+    list_brokers = mocker.patch.object(TenantClient, "list_brokers", return_value=load_fixture("broker_backup_source"))
+
+    def get_applet(device_id: str, applet_name: str) -> dict[str, Any]:
+        if applet_name == "wec":
+            raise error_with_body({"reply": {"description": "Internal error"}})
+        return load_fixture("applet_get_db")
+
+    mocker.patch.object(TenantClient, "get_applet", side_effect=get_applet)
+    file_result = mocker.patch(f"{MODULE}.fileResult", return_value={"File": "backup"})
+
+    file_entry, summary = vm_backup_command(tenant_client, {"device_id": "C3D4E5F6"})
+
+    list_brokers.assert_called_once_with({"id": ["C3D4E5F6"]})
+    file_name, content = file_result.call_args.args
+    backup = json.loads(content)
+    assert file_entry == {"File": "backup"}
+    assert file_name.startswith("broker_backup_C3D4E5F6_") and file_name.endswith("Z.json")
+    assert backup["backup_format_version"] == 1
+    assert backup["device_name"] == "broker-kvm-01"
+    assert backup["broker_settings"]["webui_port"] == "4443"
+    assert list(backup["applets"]) == ["db"]
+    assert list(backup["applets"]["db"]) == ["database_connection"]
+    assert backup["skipped_applets"] == ["DSPM Database"]
+    assert backup["failed_applets"] == [{"applet": "wec", "error": "Internal error"}]
+    assert summary.outputs_prefix == "PaloAltoNetworksBroker.Backup"
+    assert summary.outputs["file_name"] == file_name
+    assert summary.outputs["applets"] == ["db"]
+    assert "DSPM Database" in summary.readable_output
+
+
+def test_vm_backup_command_unknown_broker(mocker, tenant_client):
+    """
+    Given: a device ID with no broker.
+    When: broker-tenant-vm-backup runs.
+    Then: a readable error is raised.
+    """
+    mocker.patch.object(TenantClient, "list_brokers", return_value={"reply": None})
+    with pytest.raises(DemistoException, match="No broker found with device ID X1"):
+        vm_backup_command(tenant_client, {"device_id": "X1"})
+
+
+@pytest.mark.parametrize(
+    "content, error",
+    [("not json", "not valid JSON"), (json.dumps({"device_id": "A1"}), "not a backup made by broker-tenant-vm-backup")],
+)
+def test_load_backup_errors(mocker, tmp_path, content, error):
+    """
+    Given: a file that is not valid JSON, or JSON that is not a backup.
+    When: the backup is loaded.
+    Then: a readable error is raised.
+    """
+    path = tmp_path / "file.json"
+    path.write_text(content, encoding="utf-8")
+    mocker.patch.object(demisto, "getFilePath", return_value={"path": str(path)})
+    with pytest.raises(DemistoException, match=error):
+        load_backup("1@1")
+
+
+BACKUP = {
+    "backup_format_version": 1,
+    "device_id": "C3D4E5F6",
+    "device_name": "broker-kvm-01",
+    "broker_settings": {"name": "broker-kvm-01", "ntp": ["pool.ntp.org"]},
+    "applets": {"db": {"database_connection": []}, "wec": {"collected_events": []}},
+}
+
+
+def test_vm_restore_command(mocker, tmp_path, tenant_client):
+    """
+    Given: a backup with broker settings and the db and wec applets, and a target where only db is active.
+    When: broker-tenant-vm-restore runs onto another broker.
+    Then: the settings are sent, db is updated, wec is activated, and the db password is listed to set again.
+    """
+    backup_file(mocker, tmp_path, BACKUP)
+    target = {"reply": [{"device_id": "TARGET1", "device_name": "broker-02", "apps": [{"name": "DB", "status": "Connected"}]}]}
+    list_brokers = mocker.patch.object(TenantClient, "list_brokers", return_value=target)
+    edit_broker = mocker.patch.object(TenantClient, "edit_broker", return_value=load_fixture("broker_action"))
+    edit_applet = mocker.patch.object(TenantClient, "edit_applet", return_value={"reply": {"status": "updating"}})
+    activate_applet = mocker.patch.object(TenantClient, "activate_applet", return_value={"reply": {"status": "activating"}})
+
+    result = vm_restore_command(tenant_client, {"backup_entry_id": "1@1", "device_id": "TARGET1"})
+
+    list_brokers.assert_called_once_with({"id": ["TARGET1"]})
+    edit_broker.assert_called_once_with("TARGET1", BACKUP["broker_settings"])
+    edit_applet.assert_called_once_with("TARGET1", "db", {"request_data": {"database_connection": []}})
+    activate_applet.assert_called_once_with("TARGET1", "wec", {"request_data": {"collected_events": []}})
+    assert result.outputs["device_id"] == "TARGET1"
+    assert result.outputs["action_id"] == load_fixture("broker_action")["reply"]["action_id"]
+    assert result.outputs["applets"] == [
+        {"applet": "db", "operation": "update", "status": "updating", "error": None, "fields_to_reenter": "password"},
+        {"applet": "wec", "operation": "activate", "status": "activating", "error": None, "fields_to_reenter": None},
+    ]
+    assert result.entry_type == EntryType.NOTE
+    assert "certificates" in result.readable_output
+
+
+def test_vm_restore_command_applets_only_to_original_broker(mocker, tmp_path, tenant_client):
+    """
+    Given: restore_scope applet_settings and no device_id.
+    When: broker-tenant-vm-restore runs.
+    Then: the backup's own broker is the target, broker settings are not sent, and a failed applet does not stop the next.
+    """
+    backup_file(mocker, tmp_path, BACKUP)
+    list_brokers = mocker.patch.object(TenantClient, "list_brokers", return_value={"reply": [{"device_id": "C3D4E5F6"}]})
+    edit_broker = mocker.patch.object(TenantClient, "edit_broker")
+    mocker.patch.object(
+        TenantClient,
+        "activate_applet",
+        side_effect=[error_with_body({"reply": {"description": "Missing password"}}), {"reply": {"status": "activating"}}],
+    )
+
+    result = vm_restore_command(tenant_client, {"backup_entry_id": "1@1", "restore_scope": "applet_settings"})
+
+    list_brokers.assert_called_once_with({"id": ["C3D4E5F6"]})
+    edit_broker.assert_not_called()
+    assert result.outputs["action_id"] is None
+    assert result.outputs["applets"][0]["error"] == "Missing password"
+    assert result.outputs["applets"][1]["status"] == "activating"
+    assert result.entry_type == EntryType.NOTE
+
+
+def test_vm_restore_command_all_failed_is_error(mocker, tmp_path, tenant_client):
+    """
+    Given: a backup with broker settings only, and a broker settings change that fails.
+    When: broker-tenant-vm-restore runs.
+    Then: the result is an error entry.
+    """
+    backup_file(mocker, tmp_path, {**BACKUP, "applets": {}})
+    mocker.patch.object(TenantClient, "list_brokers", return_value={"reply": [{"device_id": "C3D4E5F6"}]})
+    mocker.patch.object(TenantClient, "edit_broker", side_effect=error_with_body({"reply": {"description": "Disconnected"}}))
+
+    result = vm_restore_command(tenant_client, {"backup_entry_id": "1@1"})
+
+    assert result.entry_type == EntryType.ERROR
+    assert "Disconnected" in result.readable_output
+
+
+def test_vm_restore_command_invalid_scope(tenant_client):
+    """
+    Given: an unknown restore_scope.
+    When: broker-tenant-vm-restore runs.
+    Then: a readable error is raised.
+    """
+    with pytest.raises(DemistoException, match="restore_scope must be one of"):
+        vm_restore_command(tenant_client, {"backup_entry_id": "1@1", "restore_scope": "all"})
+
+
+SOURCE = {"device_id": "SRC1", "device_name": "broker-src", "apps": [{"name": "DB"}, {"name": "Network Scanner"}]}
+
+
+def test_applet_replicate_command(mocker, tenant_client):
+    """
+    Given: a source with db and network_mapper active, a target with db active, and an unknown target name.
+    When: broker-tenant-applet-replicate runs with no applet_names.
+    Then: db is updated and network_mapper activated on the target, and the unknown target gets an error row.
+    """
+    target = {"device_id": "TGT1", "device_name": "broker-tgt", "apps": [{"name": "DB"}]}
+    list_brokers = mocker.patch.object(TenantClient, "list_brokers", side_effect=[{"reply": [SOURCE]}, {"reply": [target]}])
+    mocker.patch.object(
+        TenantClient,
+        "get_applet",
+        side_effect=[load_fixture("applet_get_db"), {"reply": {"network_mapper_parameters": {"scan": "x"}}}],
+    )
+    edit_applet = mocker.patch.object(TenantClient, "edit_applet", return_value={"reply": {"status": "updating"}})
+    activate_applet = mocker.patch.object(TenantClient, "activate_applet", return_value={"reply": {"status": "activating"}})
+
+    result = applet_replicate_command(
+        tenant_client, {"source_device_name": "broker-src", "target_device_names": "BROKER-TGT,broker-missing"}
+    )
+
+    assert list_brokers.call_args_list[0].args == ({"name": ["broker-src"]},)
+    assert list_brokers.call_args_list[1].args == ({"name": ["BROKER-TGT", "broker-missing"]},)
+    db_body = edit_applet.call_args.args[2]
+    assert list(db_body["request_data"]) == ["database_connection"]
+    activate_applet.assert_called_once_with(
+        "TGT1", "network_mapper", {"request_data": {"network_mapper_parameters": {"scan": "x"}}}
+    )
+    assert [(row["applet"], row["operation"], row["fields_to_reenter"]) for row in result.outputs] == [
+        ("db", "update", "password"),
+        ("network_mapper", "activate", None),
+    ]
+    assert result.outputs[0]["source_device_id"] == "SRC1"
+    assert result.outputs[0]["target_device_id"] == "TGT1"
+    assert "No broker found with this device name." in result.readable_output
+    assert result.entry_type == EntryType.NOTE
+
+
+def test_applet_replicate_command_inactive_applet_and_source_as_target(mocker, tenant_client):
+    """
+    Given: an applet that is not active on the source, and the source among the targets.
+    When: broker-tenant-applet-replicate runs.
+    Then: every row is an error and the result is an error entry; nothing is changed.
+    """
+    mocker.patch.object(TenantClient, "list_brokers", side_effect=[{"reply": [SOURCE]}, {"reply": [SOURCE]}])
+    activate_applet = mocker.patch.object(TenantClient, "activate_applet")
+
+    result = applet_replicate_command(
+        tenant_client, {"source_device_name": "broker-src", "target_device_names": "broker-src", "applet_names": "wec"}
+    )
+
+    activate_applet.assert_not_called()
+    assert result.entry_type == EntryType.ERROR
+    assert "The target is the source broker." in result.readable_output
+
+
+def test_applet_replicate_command_inactive_applet_on_source(mocker, tenant_client):
+    """
+    Given: an applet_names value that is not active on the source.
+    When: broker-tenant-applet-replicate runs.
+    Then: the target row says the applet is not active on the source.
+    """
+    target = {"device_id": "TGT1", "device_name": "broker-tgt", "apps": []}
+    mocker.patch.object(TenantClient, "list_brokers", side_effect=[{"reply": [SOURCE]}, {"reply": [target]}])
+
+    result = applet_replicate_command(
+        tenant_client, {"source_device_name": "broker-src", "target_device_names": "broker-tgt", "applet_names": "wec"}
+    )
+
+    assert result.outputs[0]["error"] == "The applet is not active on broker-src."
+
+
+@pytest.mark.parametrize("reply", [None, [SOURCE, {**SOURCE, "device_id": "SRC2"}]])
+def test_applet_replicate_command_source_must_be_one_broker(mocker, tenant_client, reply):
+    """
+    Given: a source name that matches no broker, or several.
+    When: broker-tenant-applet-replicate runs.
+    Then: a readable error is raised.
+    """
+    mocker.patch.object(TenantClient, "list_brokers", return_value={"reply": reply})
+    with pytest.raises(DemistoException, match="must match exactly one broker"):
+        applet_replicate_command(tenant_client, {"source_device_name": "broker-*", "target_device_names": "broker-tgt"})
+
+
+def test_applet_replicate_command_nothing_to_copy(mocker, tenant_client):
+    """
+    Given: a source with no applet that can be copied, and no applet_names.
+    When: broker-tenant-applet-replicate runs.
+    Then: a readable error is raised.
+    """
+    source = {"device_id": "SRC1", "device_name": "broker-src", "apps": [{"name": "DSPM Fileshare"}]}
+    mocker.patch.object(TenantClient, "list_brokers", return_value={"reply": [source]})
+    with pytest.raises(DemistoException, match="No applet that can be copied"):
+        applet_replicate_command(tenant_client, {"source_device_name": "broker-src", "target_device_names": "broker-tgt"})
 
 
 # endregion
