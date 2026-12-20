@@ -42,7 +42,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by saved query.
@@ -85,7 +85,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather user info by saved query.
@@ -122,7 +122,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather user info by email address.
@@ -159,7 +159,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather user info by email address using regex.
@@ -196,7 +196,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather user info by username.
@@ -233,7 +233,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather user info by username using regex.
@@ -270,7 +270,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by hostname.
@@ -313,7 +313,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by hostname using regex.
@@ -356,7 +356,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by IP address.
@@ -399,7 +399,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by IP address using regex.
@@ -442,7 +442,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by MAC address.
@@ -485,7 +485,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather device info by MAC address using regex.
@@ -603,7 +603,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather devices info by AQL query.
@@ -646,7 +646,7 @@ script:
     - description: The maximum number of results to return.
       name: max_results
       defaultValue: "50"
-    - description: Comma separated list of Axonius fields to return.
+    - description: A comma-separated list of Axonius fields to return. Each one is a fully qualified field name (specific_data.data.hostname), the name of an aggregated field (hostname), or an adapter field (aws:aws_device_type).
       isArray: true
       name: fields
     description: Gather users info by AQL query.
@@ -954,7 +954,7 @@ script:
     - contextPath: Axonius.GroupedVulnerabilities.average_cvss_score
       description: The average CVSS score across all instances of this CVE.
       type: Number
-  dockerimage: demisto/axonius:1.1.0.8767810
+  dockerimage: demisto/python3:3.12.16.15587674
   runonce: false
   script: '-'
   subtype: python3
