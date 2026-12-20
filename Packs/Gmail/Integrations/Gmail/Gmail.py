@@ -9,6 +9,9 @@ from CommonServerUserPython import *
 import base64
 import concurrent.futures
 import copy
+import http.client
+import importlib
+import traceback
 import itertools as it
 import json
 import mimetypes
@@ -2719,6 +2722,55 @@ def forwarding_address_list_command() -> CommandResults:
 """FETCH INCIDENTS"""
 
 
+def _optional_error_types(module_name: str, names: tuple[str, ...]) -> tuple[type, ...]:
+    """Returns the exception classes that exist in the given module (empty if the module or a class is missing)."""
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError:
+        return ()
+    return tuple(error_type for name in names if isinstance(error_type := getattr(module, name, None), type))
+
+
+# Errors caused by the content of one specific email (httplib2 >= 0.32 rejects responses that decompress too much).
+EMAIL_SPECIFIC_ERROR_TYPES: tuple[type, ...] = _optional_error_types(
+    "httplib2.decode", ("DecodeRatioError", "DecodeLimitError")
+) + (httplib2.FailedToDecompressContent,)
+# Network and authentication errors. These are not about one email, so they must fail the fetch.
+TRANSIENT_ERROR_TYPES: tuple[type, ...] = (
+    (OSError, http.client.HTTPException, httplib2.HttpLib2Error)
+    + _optional_error_types("oauth2client.client", ("Error",))
+    + _optional_error_types("google.auth.exceptions", ("GoogleAuthError",))
+)
+EMAIL_SPECIFIC_HTTP_STATUS_CODES = (400, 404)
+
+
+def is_email_specific_error(error: Exception, during_parsing: bool = False) -> bool:
+    """
+    Checks whether an error is caused by one specific email, so that email can be skipped during fetch.
+    Network, authentication, quota and server errors are not email-specific: they must fail the fetch,
+    so no email is skipped because of a temporary problem.
+
+    Args:
+        error (Exception): The error raised while retrieving or parsing an email.
+        during_parsing (bool): Whether the error was raised while parsing the retrieved email.
+
+    Returns:
+        bool: True if the email can be skipped.
+    """
+    if isinstance(error, EMAIL_SPECIFIC_ERROR_TYPES):
+        return True
+    if isinstance(error, HttpError):
+        status_code = getattr(error, "status_code", None) or getattr(getattr(error, "resp", None), "status", None)
+        try:
+            return int(status_code) in EMAIL_SPECIFIC_HTTP_STATUS_CODES  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return False
+    if isinstance(error, TRANSIENT_ERROR_TYPES):
+        return False
+    # Any other error while parsing an email that was retrieved successfully is caused by that email.
+    return during_parsing
+
+
 def fetch_incidents():
     params = demisto.params()
     user_key = params.get("queryUserKey")
@@ -2732,6 +2784,7 @@ def fetch_incidents():
     page_token = last_run.get("page_token") or None
     ignore_ids: List[str] = last_run.get("ignore_ids") or []
     ignore_list_used = last_run.get("ignore_list_used") or False  # can we reset the ignore list if we haven't used it
+    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails") or False)
     # handle first time fetch - gets current GMT time -1 day
     if not last_fetch:
         last_fetch = dateparser.parse(date_string=FETCH_TIME, settings={"TIMEZONE": "UTC"})
@@ -2763,8 +2816,22 @@ def fetch_incidents():
             demisto.info(f"Ignoring msg id: {msg_id} as it is in the ignore list")
             ignore_list_used = True
             continue
-        msg_result = service.users().messages().get(id=msg_id, userId=user_key).execute()
-        incident, occurred, is_valid_date = mail_to_incident(msg_result, service, user_key)
+        during_parsing = False
+        try:
+            msg_result = service.users().messages().get(id=msg_id, userId=user_key).execute()
+            during_parsing = True
+            incident, occurred, is_valid_date = mail_to_incident(msg_result, service, user_key)
+        except Exception as e:
+            # By default, fail the whole fetch so the error is visible. When skip_unparsable_emails is enabled,
+            # skip only an email whose error is caused by that email, so one bad email can't block the fetch on every run.
+            if not skip_unparsable_emails or not is_email_specific_error(e, during_parsing=during_parsing):
+                raise
+            error_msg = f"Skipping email with message ID {msg_id}: it could not be retrieved or parsed during fetch. Error: {e}"
+            demisto.error(f"GMAIL: {error_msg}\n{traceback.format_exc()}")
+            demisto.updateModuleHealth(error_msg, is_error=False)
+            ignore_ids.append(msg_id)
+            ignore_list_used = True
+            continue
         if not is_valid_date:  # if  we can't trust the date store the msg id in the ignore list
             demisto.info(f'appending to ignore list msg id: {msg_id}. name: {incident.get("name")}')
             ignore_list_used = True
