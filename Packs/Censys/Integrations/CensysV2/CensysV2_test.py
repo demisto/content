@@ -1,10 +1,18 @@
 import json
+import time
+from urllib.parse import parse_qsl
 
 import pytest
 from CensysV2 import (
     CENSYS_API_URL,
     ENDPOINTS,
     ERRORS,
+    IP_REPUTATION_SEARCH_FIELDS,
+    IP_SEARCH_FIELDS,
+    OAUTH_DEFAULT_EXPIRES_IN,
+    OAUTH_EARLY_EXPIRY_TIME,
+    OAUTH_SCOPE,
+    OAUTH_TOKEN_URL,
     OUTPUT_PREFIX,
     VALID_RELATED_INFRA_IOC_TYPE,
     VALID_TRANSPORT_PROTOCOL,
@@ -18,6 +26,8 @@ from CensysV2 import (
     censys_view_command,
     domain_command,
     get_dbot_score,
+    get_ip_dbot_score,
+    get_reputation_dbot_score,
     handle_exceptions,
     ip_command,
     main,
@@ -35,6 +45,25 @@ def util_load_json(path):
 @pytest.fixture()
 def client():
     return Client(base_url="https://api.platform.censys.io", api_token="test_token")
+
+
+@pytest.fixture()
+def oauth_client():
+    return Client(
+        base_url="https://api.platform.censys.io",
+        use_oauth=True,
+        client_id="test_client_id",
+        client_secret="test_client_secret",
+    )
+
+
+@pytest.fixture()
+def integration_context(mocker):
+    """Mocks the integration context with an in-memory dictionary."""
+    context: dict = {}
+    mocker.patch("CensysV2.get_integration_context", side_effect=lambda: context)
+    mocker.patch("CensysV2.set_integration_context", side_effect=context.update)
+    return context
 
 
 def test_censys_view_command_host(client, requests_mock):
@@ -217,6 +246,61 @@ def test_ip_command(client, requests_mock):
     assert result.indicator.dbot_score.malicious_description is not None
     assert "Matched malicious labels:" in result.indicator.dbot_score.malicious_description
     assert "malicious" in result.indicator.dbot_score.malicious_description
+
+
+@pytest.mark.parametrize(
+    "params,expected_fields",
+    [
+        ({}, None),
+        ({"host_reputation_score": True}, None),
+        ({"premium_access": True}, IP_SEARCH_FIELDS),
+        ({"premium_access": True, "host_reputation_score": True}, IP_SEARCH_FIELDS + IP_REPUTATION_SEARCH_FIELDS),
+    ],
+)
+def test_ip_command_search_fields(client, requests_mock, params, expected_fields):
+    """
+    Given:
+        - Different combinations of the "premium_access" and "host_reputation_score" parameters.
+    When:
+        - Running the ip command using the search API.
+    Then:
+        - Ensure the host reputation fields are requested only when both parameters are enabled.
+    """
+    search_mock = requests_mock.post(
+        "https://api.platform.censys.io/v3/global/search/query", json=util_load_json("ip_command_response.json")
+    )
+
+    ip_command(client, {"ip": "127.0.0.1"}, params)
+
+    assert search_mock.last_request.json().get("fields") == expected_fields
+
+
+def test_ip_command_with_service_labels(client, requests_mock):
+    """
+    Given:
+        - An IP address with the DATABASE label only on a service, and no host labels.
+        - DATABASE configured as a malicious label in params.
+    When:
+        - Running the ip command.
+    Then:
+        - Ensure the DBotScore is BAD based on the service label.
+    """
+    args = {"ip": "127.0.0.1"}
+    params = {
+        "integration_reliability": "C - Fairly reliable",
+        "malicious_labels": "DATABASE",
+        "malicious_labels_threshold": 1,
+    }
+    mock_res = util_load_json("ip_command_response.json")
+    resource = mock_res["result"]["hits"][0]["host_v1"]["resource"]
+    resource["labels"] = []
+    resource["services"] = [{"port": 3306, "protocol": "MYSQL", "labels": [{"value": "DATABASE"}]}]
+    requests_mock.post("https://api.platform.censys.io/v3/global/search/query", json=mock_res)
+
+    results = ip_command(client, args, params)
+
+    assert results[0].indicator.dbot_score.score == Common.DBotScore.BAD
+    assert results[0].indicator.dbot_score.malicious_description == "Matched malicious labels: DATABASE"
 
 
 def test_domain_command(client, requests_mock):
@@ -495,6 +579,117 @@ def test_get_dbot_score():
     assert description == "Matched suspicious labels: suspicious, warn"
 
 
+@pytest.mark.parametrize(
+    "params, reputation_label, expected_score, expected_description",
+    [
+        ({"host_reputation_score": True}, "MALICIOUS", Common.DBotScore.BAD, "Censys host reputation label: MALICIOUS"),
+        (
+            {"host_reputation_score": "true"},
+            "suspicious",
+            Common.DBotScore.SUSPICIOUS,
+            "Censys host reputation label: SUSPICIOUS",
+        ),
+        ({"host_reputation_score": True}, "benign", Common.DBotScore.GOOD, "Censys host reputation label: BENIGN"),
+        ({"host_reputation_score": True}, "INACTIVE", Common.DBotScore.NONE, None),
+        ({"host_reputation_score": True}, "HONEYPOT", Common.DBotScore.NONE, None),
+        ({"host_reputation_score": True}, "", Common.DBotScore.NONE, None),
+        ({"host_reputation_score": False}, "MALICIOUS", Common.DBotScore.NONE, None),
+        ({}, "MALICIOUS", Common.DBotScore.NONE, None),
+    ],
+)
+def test_get_reputation_dbot_score(params, reputation_label, expected_score, expected_description):
+    """
+    Given:
+        - The "host_reputation_score" parameter and a host reputation label.
+    When:
+        - Running get_reputation_dbot_score.
+    Then:
+        - Ensure only the MALICIOUS, SUSPICIOUS and BENIGN labels are scored, and only when the parameter is enabled.
+    """
+    score, description = get_reputation_dbot_score(params, reputation_label)
+
+    assert score == expected_score
+    assert description == expected_description
+
+
+@pytest.mark.parametrize(
+    "labels, reputation_label, expected_score, expected_description",
+    [
+        (["bad"], "SUSPICIOUS", Common.DBotScore.BAD, "Matched malicious labels: bad"),
+        (["warn"], "MALICIOUS", Common.DBotScore.BAD, "Censys host reputation label: MALICIOUS"),
+        (
+            ["bad"],
+            "MALICIOUS",
+            Common.DBotScore.BAD,
+            "Matched malicious labels: bad; Censys host reputation label: MALICIOUS",
+        ),
+        (["clean"], "SUSPICIOUS", Common.DBotScore.SUSPICIOUS, "Censys host reputation label: SUSPICIOUS"),
+        (["clean"], "BENIGN", Common.DBotScore.GOOD, "Censys host reputation label: BENIGN"),
+        (["warn"], "BENIGN", Common.DBotScore.SUSPICIOUS, "Matched suspicious labels: warn"),
+        (["clean"], "INACTIVE", Common.DBotScore.NONE, None),
+    ],
+)
+def test_get_ip_dbot_score(labels, reputation_label, expected_score, expected_description):
+    """
+    Given:
+        - Label scoring and host reputation scoring enabled.
+        - A host resource with labels and a reputation label.
+    When:
+        - Running get_ip_dbot_score.
+    Then:
+        - Ensure the highest score is returned and the descriptions of equal scores are combined.
+    """
+    params = {
+        "host_reputation_score": True,
+        "malicious_labels": "bad",
+        "suspicious_labels": "warn",
+        "malicious_labels_threshold": 1,
+        "suspicious_labels_threshold": 1,
+    }
+    resource = {"labels": [{"value": label} for label in labels], "reputation": {"label": reputation_label}}
+
+    score, description = get_ip_dbot_score(params, resource)
+
+    assert score == expected_score
+    assert description == expected_description
+
+
+@pytest.mark.parametrize(
+    "host_labels, service_labels, expected_score, expected_description",
+    [
+        ([], [["DATABASE"]], Common.DBotScore.BAD, "Matched malicious labels: DATABASE"),
+        (["IPV6"], [["REMOTE_ACCESS"], ["DATABASE"]], Common.DBotScore.BAD, "Matched malicious labels: DATABASE, IPV6"),
+        ([], [["CAMERA"], []], Common.DBotScore.SUSPICIOUS, "Matched suspicious labels: CAMERA"),
+        ([], [["WEB_UI"]], Common.DBotScore.NONE, None),
+    ],
+)
+def test_get_ip_dbot_score_with_service_labels(host_labels, service_labels, expected_score, expected_description):
+    """
+    Given:
+        - Label scoring enabled.
+        - A host resource with host labels and service labels.
+    When:
+        - Running get_ip_dbot_score.
+    Then:
+        - Ensure both host labels and service labels are used to calculate the score.
+    """
+    params = {
+        "malicious_labels": "DATABASE,IPV6",
+        "suspicious_labels": "CAMERA",
+        "malicious_labels_threshold": 1,
+        "suspicious_labels_threshold": 1,
+    }
+    resource = {
+        "labels": [{"value": label} for label in host_labels],
+        "services": [{"labels": [{"value": label} for label in labels]} for labels in service_labels],
+    }
+
+    score, description = get_ip_dbot_score(params, resource)
+
+    assert score == expected_score
+    assert description == expected_description
+
+
 def test_handle_exceptions():
     """
     Given:
@@ -545,6 +740,247 @@ def test_handle_exceptions():
         handle_exceptions(e, results, execution_metrics, "item5")
 
 
+@pytest.fixture()
+def valid_cached_token(oauth_client):
+    """Builds a cached token for the OAuth client, relative to the test run time and never shared between tests."""
+    return {"access_token": "cached_access_token", "expire": time.time() + 1000, "client_id": "test_client_id"}
+
+
+@pytest.mark.parametrize(
+    "token_overrides, use_existing_token",
+    [
+        pytest.param(None, True, id="no cached token"),
+        pytest.param(lambda: {"expire": time.time() - 1}, True, id="expired cached token"),
+        pytest.param(lambda: {"client_id": "other_client_id"}, True, id="cached token of different client ID"),
+        pytest.param(dict, False, id="use_existing_token is False"),
+    ],
+)
+def test_generate_oauth_token_generates_new_token_when_no_valid_cached_token(
+    oauth_client, requests_mock, integration_context, valid_cached_token, token_overrides, use_existing_token
+):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - No valid cached access token for the client, or use_existing_token is False.
+    When:
+        - Calling generate_oauth_token.
+    Then:
+        - Ensure a new access token is requested using the client credentials grant.
+        - Ensure the new access token is returned and stored in the integration context.
+    """
+    # Given
+    if token_overrides:
+        integration_context["oauth_token"] = {**valid_cached_token, **token_overrides()}
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+
+    # When
+    token = oauth_client.generate_oauth_token(use_existing_token=use_existing_token)
+
+    # Then
+    assert token == "new_access_token"
+    assert token_mock.call_count == 1
+    assert token_mock.last_request.headers["Authorization"] == "Basic dGVzdF9jbGllbnRfaWQ6dGVzdF9jbGllbnRfc2VjcmV0"
+    assert dict(parse_qsl(token_mock.last_request.text)) == {
+        "grant_type": "client_credentials",
+        "scope": OAUTH_SCOPE,
+        "audience": CENSYS_API_URL,
+    }
+    assert integration_context["oauth_token"]["access_token"] == "new_access_token"
+    assert integration_context["oauth_token"]["client_id"] == "test_client_id"
+    assert "test_client_secret" not in str(integration_context["oauth_token"])
+
+
+def test_generate_oauth_token_reuses_valid_cached_token(oauth_client, requests_mock, integration_context, valid_cached_token):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - A valid cached access token for the same client ID.
+    When:
+        - Calling generate_oauth_token.
+    Then:
+        - Ensure the cached access token is returned without requesting a new one.
+    """
+    # Given
+    integration_context["oauth_token"] = valid_cached_token
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+
+    # When
+    token = oauth_client.generate_oauth_token()
+
+    # Then
+    assert token == "cached_access_token"
+    assert token_mock.call_count == 0
+
+
+def test_generate_oauth_token_uses_default_expiry_when_expires_in_missing(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - A token response without "expires_in".
+    When:
+        - Calling generate_oauth_token.
+    Then:
+        - Ensure the token expiry is calculated using the default expiry time minus the early expiry buffer.
+    """
+    # Given
+    requests_mock.post(OAUTH_TOKEN_URL, json={"access_token": "new_access_token"})
+    expected_expire = time.time() + OAUTH_DEFAULT_EXPIRES_IN - OAUTH_EARLY_EXPIRY_TIME
+
+    # When
+    oauth_client.generate_oauth_token()
+
+    # Then
+    assert integration_context["oauth_token"]["expire"] == pytest.approx(expected_expire, abs=5)
+
+
+def test_generate_oauth_token_raises_error_when_access_token_missing(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - A token response without "access_token".
+    When:
+        - Calling generate_oauth_token.
+    Then:
+        - Ensure a DemistoException is raised.
+    """
+    # Given
+    requests_mock.post(OAUTH_TOKEN_URL, json={"token_type": "Bearer"})
+
+    # When / Then
+    with pytest.raises(DemistoException, match=ERRORS["OAUTH_TOKEN_NOT_FOUND"]):
+        oauth_client.generate_oauth_token()
+
+
+def test_http_request_regenerates_oauth_token_and_retries_on_401(
+    oauth_client, requests_mock, integration_context, valid_cached_token
+):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication and a cached access token.
+        - The API returns 401 for the cached access token and 200 for the new access token.
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure a new access token is generated and the request is retried once with it.
+        - Ensure the response of the retried request is returned.
+    """
+    # Given
+    integration_context["oauth_token"] = valid_cached_token
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+    api_mock = requests_mock.get(
+        f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}",
+        [{"status_code": 401, "json": {}}, {"status_code": 200, "json": {"result": "success"}}],
+    )
+
+    # When
+    result = oauth_client.http_request("GET", ENDPOINTS["HOST_ENRICHMENT"].format("0.0.0.1"))
+
+    # Then
+    assert result == {"result": "success"}
+    assert token_mock.call_count == 1
+    assert api_mock.call_count == 2
+    assert api_mock.request_history[0].headers["Authorization"] == "Bearer cached_access_token"
+    assert api_mock.request_history[1].headers["Authorization"] == "Bearer new_access_token"
+
+
+def test_http_request_raises_error_when_retry_with_new_oauth_token_returns_401(
+    oauth_client, requests_mock, integration_context, valid_cached_token
+):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - The API returns 401 for both the cached and the newly generated access token.
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure the request is retried only once and a DemistoException is raised.
+    """
+    # Given
+    integration_context["oauth_token"] = valid_cached_token
+    requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+    api_mock = requests_mock.get(f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}", status_code=401, json={})
+
+    # When / Then
+    with pytest.raises(DemistoException) as e:
+        oauth_client.http_request("GET", ENDPOINTS["HOST_ENRICHMENT"].format("0.0.0.1"))
+    assert e.value.res.status_code == 401
+    assert api_mock.call_count == 2
+
+
+def test_http_request_does_not_retry_on_401_for_api_token_auth(client, requests_mock):
+    """
+    Given:
+        - A client configured with API Token authentication.
+        - The API returns 401.
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure the request is not retried, no OAuth token is requested and a DemistoException is raised.
+    """
+    # Given
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+    api_mock = requests_mock.get(f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}", status_code=401, json={})
+
+    # When / Then
+    with pytest.raises(DemistoException) as e:
+        client.http_request("GET", ENDPOINTS["HOST_ENRICHMENT"].format("0.0.0.1"))
+    assert e.value.res.status_code == 401
+    assert api_mock.call_count == 1
+    assert api_mock.last_request.headers["Authorization"] == "Bearer test_token"
+    assert token_mock.call_count == 0
+
+
+def test_http_request_does_not_retry_when_oauth_token_generation_fails(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication and invalid client credentials.
+        - The token endpoint returns 401 "invalid_client".
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure the token is requested only once, the API is not called and a DemistoException is raised.
+    """
+    # Given
+    token_mock = requests_mock.post(
+        OAUTH_TOKEN_URL,
+        status_code=401,
+        json={"error": "invalid_client", "error_description": "Client authentication failed."},
+    )
+    api_mock = requests_mock.get(f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}", json={})
+
+    # When / Then
+    with pytest.raises(DemistoException) as e:
+        oauth_client.http_request("GET", ENDPOINTS["HOST_ENRICHMENT"].format("0.0.0.1"))
+    assert e.value.res.status_code == 401
+    assert token_mock.call_count == 1
+    assert api_mock.call_count == 0
+
+
+def test_http_request_does_not_retry_on_non_401_error_for_oauth(
+    oauth_client, requests_mock, integration_context, valid_cached_token
+):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication and a cached access token.
+        - The API returns 403.
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure the request is not retried, no new token is requested and a DemistoException is raised.
+    """
+    # Given
+    integration_context["oauth_token"] = valid_cached_token
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+    api_mock = requests_mock.get(f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}", status_code=403, json={})
+
+    # When / Then
+    with pytest.raises(DemistoException) as e:
+        oauth_client.http_request("GET", ENDPOINTS["HOST_ENRICHMENT"].format("0.0.0.1"))
+    assert e.value.res.status_code == 403
+    assert api_mock.call_count == 1
+    assert token_mock.call_count == 0
+
+
 def test_test_module_success(client, requests_mock):
     """
     Given:
@@ -562,16 +998,14 @@ def test_test_module_success(client, requests_mock):
 def test_test_module_premium_error(client):
     """
     Given:
-        - Premium labels selected without premium access.
+        - Malicious labels selected without the "premium_access" (label scoring) parameter.
     When:
         - Running test-module.
     Then:
         - Ensure DemistoException is raised.
     """
     params = {"premium_access": False, "malicious_labels": "bad"}
-    with pytest.raises(
-        DemistoException, match="The 'Determine IP score by label' feature only works for Censys paid subscribers"
-    ):
+    with pytest.raises(DemistoException, match="Malicious or suspicious labels are selected"):
         censys_test_module(client, params)
 
 
@@ -612,23 +1046,103 @@ def test_test_module_premium_permission_error(client, requests_mock):
         censys_test_module(client, params)
 
 
-def test_test_module_unauthorized_error(client, requests_mock):
+@pytest.mark.parametrize(
+    "client_fixture, expected_credentials",
+    [
+        ("client", "'API Token'"),
+        ("oauth_client", "'Client ID' and 'Client Secret'"),
+    ],
+)
+def test_test_module_unauthorized_error(request, requests_mock, integration_context, client_fixture, expected_credentials):
     """
     Given:
+        - A client configured with API Token or OAuth 2.0 authentication.
         - A 401 error during test-module.
     When:
         - Running test-module.
     Then:
-        - Ensure a descriptive DemistoException is raised.
+        - Ensure a descriptive DemistoException is raised that names the credentials of the selected authentication type.
     """
+    test_client = request.getfixturevalue(client_fixture)
     params = {"premium_access": False}
+    requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
     requests_mock.post(
         "https://api.platform.censys.io/v3/global/search/query",
         status_code=401,
         json={"error": {"code": 401, "status": "Unauthorized", "message": "Access credentials are invalid"}},
     )
-    with pytest.raises(DemistoException, match="401 Unauthorized: Access credentials are invalid"):
-        censys_test_module(client, params)
+    with pytest.raises(
+        DemistoException,
+        match=f"401 Unauthorized: Access credentials are invalid. Please verify your {expected_credentials}",
+    ):
+        censys_test_module(test_client, params)
+
+
+def test_test_module_oauth_ignores_cached_token(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication.
+        - A valid cached access token for the same Client ID in the integration context.
+    When:
+        - Running test-module.
+    Then:
+        - Ensure a new access token is generated instead of reusing the cached one.
+        - Ensure the search request uses the new access token.
+    """
+    integration_context["oauth_token"] = {
+        "access_token": "cached_access_token",
+        "expire": time.time() + 3600,
+        "client_id": "test_client_id",
+    }
+    token_mock = requests_mock.post(OAUTH_TOKEN_URL, json=util_load_json("oauth_token_response.json"))
+    search_mock = requests_mock.post("https://api.platform.censys.io/v3/global/search/query", json={"result": {"hits": []}})
+
+    assert censys_test_module(oauth_client, {"premium_access": False}) == "ok"
+    assert token_mock.call_count == 1
+    assert search_mock.last_request.headers["Authorization"] == "Bearer new_access_token"
+
+
+def test_test_module_oauth_invalid_credentials_with_cached_token(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication and an invalid Client Secret.
+        - A valid cached access token for the same Client ID in the integration context.
+    When:
+        - Running test-module.
+    Then:
+        - Ensure the cached token is not used and a descriptive DemistoException is raised for the invalid credentials.
+    """
+    integration_context["oauth_token"] = {
+        "access_token": "cached_access_token",
+        "expire": time.time() + 3600,
+        "client_id": "test_client_id",
+    }
+    requests_mock.post(OAUTH_TOKEN_URL, status_code=401, json={"error": "invalid_client"})
+    search_mock = requests_mock.post("https://api.platform.censys.io/v3/global/search/query", json={"result": {"hits": []}})
+
+    with pytest.raises(
+        DemistoException,
+        match="401 Unauthorized: Access credentials are invalid. Please verify your 'Client ID' and 'Client Secret'",
+    ):
+        censys_test_module(oauth_client, {"premium_access": False})
+    assert search_mock.call_count == 0
+
+
+def test_test_module_oauth_token_endpoint_unexpected_error(oauth_client, requests_mock, integration_context):
+    """
+    Given:
+        - A client configured with OAuth 2.0 authentication and a token endpoint returning 404.
+    When:
+        - Running test-module.
+    Then:
+        - Ensure the original DemistoException is re-raised.
+    """
+    # Given
+    requests_mock.post(OAUTH_TOKEN_URL, status_code=404, json={"error": "not_found"})
+
+    # When / Then
+    with pytest.raises(DemistoException, match="404"):
+        censys_test_module(oauth_client, {"premium_access": False})
 
 
 def test_test_module_forbidden_error(client, requests_mock):
@@ -1150,6 +1664,90 @@ def test_main_error(mocker):
 
     # Then
     mock_return_error.assert_called()
+
+
+@pytest.mark.parametrize(
+    "params, expected_error",
+    [
+        pytest.param(
+            {"authentication_type": "OAuth 2.0", "oauth_credentials": {"password": "test_client_secret"}},
+            ERRORS["MISSING_OAUTH_CREDENTIALS"],
+            id="OAuth 2.0 without Client ID",
+        ),
+        pytest.param(
+            {"authentication_type": "OAuth 2.0", "oauth_credentials": {"identifier": "test_client_id"}},
+            ERRORS["MISSING_OAUTH_CREDENTIALS"],
+            id="OAuth 2.0 without Client Secret",
+        ),
+        pytest.param(
+            {"authentication_type": "API Token", "oauth_credentials": {"identifier": "id", "password": "secret"}},
+            ERRORS["MISSING_API_TOKEN"],
+            id="API Token without API Token",
+        ),
+    ],
+)
+def test_main_raises_error_when_credentials_missing_for_selected_auth_type(mocker, params, expected_error):
+    """
+    Given:
+        - Integration parameters missing the credentials of the selected authentication type.
+    When:
+        - Running main.
+    Then:
+        - Ensure return_error is called with the missing credentials error.
+    """
+    # Given
+    import demistomock as demisto
+
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "params", return_value=params)
+    mock_return_error = mocker.patch("CensysV2.return_error")
+    mock_client = mocker.patch("CensysV2.Client")
+
+    # When
+    main()
+
+    # Then
+    mock_return_error.assert_called_once_with(f"Failed to execute test-module command.\nError:\n{expected_error}")
+    mock_client.assert_not_called()
+
+
+def test_main_creates_oauth_client_with_trimmed_credentials(mocker):
+    """
+    Given:
+        - Integration parameters with OAuth 2.0 authentication type and Client ID and Client Secret with surrounding spaces.
+    When:
+        - Running main.
+    Then:
+        - Ensure the client is created for OAuth 2.0 authentication with the trimmed Client ID and Client Secret.
+    """
+    # Given
+    import demistomock as demisto
+
+    params = {
+        "authentication_type": "OAuth 2.0",
+        "oauth_credentials": {"identifier": " test_client_id ", "password": " test_client_secret "},
+        "organization_id": "test_org_id",
+    }
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "results")
+    mocker.patch("CensysV2.test_module", return_value="ok")
+    mock_client = mocker.patch("CensysV2.Client")
+
+    # When
+    main()
+
+    # Then
+    mock_client.assert_called_once_with(
+        base_url=CENSYS_API_URL,
+        api_token="",
+        org_id="test_org_id",
+        verify=True,
+        proxy=False,
+        use_oauth=True,
+        client_id="test_client_id",
+        client_secret="test_client_secret",
+    )
 
 
 def test_search_certs_command_with_fields(client, requests_mock):
@@ -2249,6 +2847,36 @@ def test_ip_command_host_enrichment_success(client, requests_mock):
     assert results[0].readable_output == hr_output
 
 
+@pytest.mark.parametrize(
+    "reputation_label,expected_score",
+    [
+        ("MALICIOUS", Common.DBotScore.BAD),
+        ("SUSPICIOUS", Common.DBotScore.SUSPICIOUS),
+        ("BENIGN", Common.DBotScore.GOOD),
+    ],
+)
+def test_ip_command_host_enrichment_reputation_score(client, requests_mock, reputation_label, expected_score):
+    """
+    Given:
+        - An IP address with the MALICIOUS, SUSPICIOUS or BENIGN host reputation label.
+        - The "use_host_enrichment" and "host_reputation_score" parameters enabled.
+    When:
+        - Running the ip command.
+    Then:
+        - Ensure the IP indicator is scored based on the host reputation label.
+    """
+    args = {"ip": "0.0.0.1"}
+    params = {"use_host_enrichment": True, "host_reputation_score": True}
+    enrichment_res = util_load_json("ip_enrichment_response.json")
+    enrichment_res["result"]["resource"]["reputation"]["label"] = reputation_label
+    requests_mock.get(f"{CENSYS_API_URL}/{ENDPOINTS['HOST_ENRICHMENT'].format('0.0.0.1')}", json=enrichment_res)
+
+    results = ip_command(client, args, params)
+
+    assert results[0].indicator.dbot_score.score == expected_score
+    assert results[0].indicator.dbot_score.malicious_description == f"Censys host reputation label: {reputation_label}"
+
+
 @pytest.mark.parametrize("failure_response", [{"status_code": 404, "json": {"error": "Not Found"}}, {"json": {"result": {}}}])
 def test_ip_command_host_enrichment_with_fallback_to_search(client, requests_mock, failure_response, capfd):
     """
@@ -2366,3 +2994,120 @@ def test_ip_command_host_enrichment_all_ips_fail(client, requests_mock, capfd):
     assert search_mock.call_count == 1
     assert search_mock.last_request.json()["query"] == 'host.ip="0.0.0.1" or host.ip="0.0.0.2"'
     assert [result.outputs["ip"] for result in results if result.outputs_prefix == "Censys.IP"] == ["0.0.0.1", "0.0.0.2"]
+
+
+@pytest.mark.parametrize("response_type", ["content", "response", "text"])
+def test_http_request_response_types(client, requests_mock, response_type):
+    """
+    Given:
+        - A non-JSON response type.
+    When:
+        - Calling http_request.
+    Then:
+        - Ensure the response is returned in the requested format.
+    """
+    requests_mock.get(f"{CENSYS_API_URL}/test", text="ok")
+
+    result = client.http_request("GET", "test", response_type=response_type)
+
+    expected = {"content": b"ok", "response": "ok", "text": "ok"}[response_type]
+    assert (result.text if response_type == "response" else result) == expected
+
+
+def test_http_request_invalid_json(client, requests_mock):
+    """
+    Given:
+        - An API response that is not valid JSON.
+    When:
+        - Calling http_request with the default JSON response type.
+    Then:
+        - Ensure a DemistoException is raised with the parse error message.
+    """
+    requests_mock.get(f"{CENSYS_API_URL}/test", text="invalid")
+
+    with pytest.raises(DemistoException, match=ERRORS["INVALID_OBJECT"].format("json", "invalid")):
+        client.http_request("GET", "test")
+
+
+def test_censys_rescan_command_initiate_web_property(client, requests_mock):
+    """
+    Given:
+        - Valid arguments for initiating a rescan of a Web Property.
+    When:
+        - Running censys_rescan_command.
+    Then:
+        - Ensure the rescan request is sent with the web_origin target.
+    """
+    args = {"ioc_type": "Web Property", "ioc_value": "example.com", "port": "443"}
+    api_responses = util_load_json("rescan_api_response.json")
+    rescan_mock = requests_mock.post(f"{CENSYS_API_URL}/{ENDPOINTS['INITIATE_RESCAN']}", json=api_responses["rescan_initiate"])
+
+    censys_rescan_command(client, args)
+
+    assert rescan_mock.last_request.json()["target"] == {"web_origin": {"hostname": "example.com", "port": 443}}
+
+
+def test_domain_command_search_invalid_hits(client, mocker):
+    """
+    Given:
+        - A domain.
+        - The search endpoint returns a response without "hits".
+    When:
+        - Running the domain command.
+    Then:
+        - Ensure the error is handled and reported in the results.
+    """
+    mocker.patch("CensysV2.censys_search_with_pagination", return_value={"result": {}})
+
+    results = domain_command(client, {"domain": "example.com"}, {})
+
+    assert "Unexpected response: 'hits' path not found" in results[0].readable_output
+
+
+def test_main_commands_trim_args(mocker):
+    """
+    Given:
+        - The cen-host-history-list and cen-rescan commands with an argument containing surrounding spaces.
+    When:
+        - Running main.
+    Then:
+        - Ensure the argument is trimmed and the command results are returned.
+    """
+    import demistomock as demisto
+
+    args = {"host_id": " 0.0.0.1 "}
+    mock_command = mocker.patch.object(demisto, "command", return_value="cen-host-history-list")
+    mocker.patch.object(demisto, "args", return_value=args)
+    mocker.patch.object(demisto, "params", return_value={"api_token": {"password": "token"}})
+    mock_results = mocker.patch.object(demisto, "results")
+    mocker.patch("CensysV2.censys_host_history_list_command", return_value="history_results")
+    mocker.patch("CensysV2.run_polling_command", return_value="rescan_results")
+
+    main()
+    mock_command.return_value = "cen-rescan"
+    main()
+
+    assert args == {"host_id": "0.0.0.1"}
+    assert mock_results.call_args_list == [mocker.call("history_results"), mocker.call("rescan_results")]
+
+
+def test_entry_point(mocker):
+    """
+    Given:
+        - The integration module executed as the main script.
+    When:
+        - Running the module.
+    Then:
+        - Ensure main is invoked.
+    """
+    import runpy
+
+    import demistomock as demisto
+
+    mocker.patch.object(demisto, "command", return_value="unknown-command")
+    mocker.patch.object(demisto, "params", return_value={"api_token": {"password": "test_token"}})
+    mock_debug = mocker.patch.object(demisto, "debug")
+
+    runpy.run_module("CensysV2", run_name="__main__")
+
+    mock_debug.assert_any_call("Command being called is unknown-command")

@@ -593,6 +593,166 @@ class TestCategoryCommands:
         # Only 2 calls: GET + 1 failed PUT. No retry.
         assert api_request_mock.call_count == 2
 
+    def test_update_preserves_existing_category_fields(self, mock_client, mocker):
+        """
+        Given: A category in Zscaler that already has dbCategorizedUrls, keywords,
+            keywordsRetainingParentCategory, ipRangesRetainingParentCategory, and description.
+        When: zia_category_update_command is called with only url and action=ADD_TO_LIST.
+        Then: The PUT payload preserves all existing fields from the GET response
+            instead of omitting and wiping them.
+        """
+        current_cat = {
+            "id": "CUSTOM_36",
+            "configuredName": "XSOAR_BLOCK_URL",
+            "superCategory": "USER_DEFINED",
+            "customCategory": True,
+            "urls": ["existing.com"],
+            "ipRanges": ["1.2.3.4/32"],
+            "dbCategorizedUrls": [".wgfnv.es", "api.connect-webex.com"],
+            "keywords": ["kw1"],
+            "keywordsRetainingParentCategory": ["parent_kw1"],
+            "ipRangesRetainingParentCategory": ["10.0.0.1/32"],
+            "description": "Production Block Category",
+        }
+        api_request_mock = mocker.patch.object(mock_client, "api_request", side_effect=[current_cat, None])
+        zia_category_update_command(
+            mock_client,
+            {"category_id": "CUSTOM_36", "url": "block.shark.com", "action": "ADD_TO_LIST"},
+        )
+        put_call = api_request_mock.call_args_list[1]
+        payload = put_call.kwargs.get("data") or put_call.args[2]
+        assert payload["urls"] == ["existing.com", "block.shark.com"]
+        assert payload["ipRanges"] == ["1.2.3.4/32"]
+        assert payload["dbCategorizedUrls"] == [".wgfnv.es", "api.connect-webex.com"]
+        assert payload["keywords"] == ["kw1"]
+        assert payload["keywordsRetainingParentCategory"] == ["parent_kw1"]
+        assert payload["ipRangesRetainingParentCategory"] == ["10.0.0.1/32"]
+        assert payload["description"] == "Production Block Category"
+
+    @pytest.mark.parametrize(
+        "action,expected_db_urls,expected_keywords",
+        [
+            ("ADD_TO_LIST", ["retain1.com", "retain2.com", "retain3.com"], ["kw1", "kw2"]),
+            ("REMOVE_FROM_LIST", ["retain1.com"], ["kw1"]),
+            ("OVERWRITE", ["retain2.com", "retain3.com"], ["kw2"]),
+        ],
+    )
+    def test_update_merges_optional_list_fields_by_action(self, mock_client, mocker, action, expected_db_urls, expected_keywords):
+        """
+        Given: A category with existing dbCategorizedUrls and keywords.
+        When: zia_category_update_command is called with db_categorized_urls and keywords
+            for ADD_TO_LIST, REMOVE_FROM_LIST, or OVERWRITE.
+        Then: The action is applied to dbCategorizedUrls and keywords consistently.
+        """
+        current_cat = {
+            "id": "CUSTOM_36",
+            "configuredName": "XSOAR_BLOCK_URL",
+            "superCategory": "USER_DEFINED",
+            "customCategory": True,
+            "urls": ["existing.com"],
+            "ipRanges": [],
+            "dbCategorizedUrls": ["retain1.com", "retain2.com"],
+            "keywords": ["kw1", "kw2"],
+        }
+        api_request_mock = mocker.patch.object(mock_client, "api_request", side_effect=[current_cat, None])
+        zia_category_update_command(
+            mock_client,
+            {
+                "category_id": "CUSTOM_36",
+                "url": "existing.com",
+                "db_categorized_urls": "retain2.com,retain3.com",
+                "keywords": "kw2",
+                "action": action,
+            },
+        )
+        put_call = api_request_mock.call_args_list[1]
+        payload = put_call.kwargs.get("data") or put_call.args[2]
+        assert payload["dbCategorizedUrls"] == expected_db_urls
+        assert payload["keywords"] == expected_keywords
+
+    def test_update_with_only_db_categorized_urls_succeeds(self, mock_client, mocker):
+        """
+        Given: A category with existing urls and dbCategorizedUrls.
+        When: zia_category_update_command is called with db_categorized_urls only (no url or ip).
+        Then: The command succeeds, preserves urls, and updates dbCategorizedUrls.
+        """
+        current_cat = {
+            "id": "CUSTOM_36",
+            "configuredName": "XSOAR_BLOCK_URL",
+            "superCategory": "USER_DEFINED",
+            "customCategory": True,
+            "urls": ["existing.com"],
+            "ipRanges": [],
+            "dbCategorizedUrls": ["retain1.com"],
+        }
+        api_request_mock = mocker.patch.object(mock_client, "api_request", side_effect=[current_cat, None])
+        result = zia_category_update_command(
+            mock_client,
+            {
+                "category_id": "CUSTOM_36",
+                "db_categorized_urls": "block.shark.com",
+                "action": "ADD_TO_LIST",
+            },
+        )
+        assert "successfully updated" in result.readable_output
+        put_call = api_request_mock.call_args_list[1]
+        payload = put_call.kwargs.get("data") or put_call.args[2]
+        assert payload["urls"] == ["existing.com"]
+        assert payload["dbCategorizedUrls"] == ["retain1.com", "block.shark.com"]
+
+    def test_update_retries_and_sanitizes_db_categorized_urls_and_double_encoded_entities(self, mock_client, mocker):
+        """
+        Given: A category whose urls and dbCategorizedUrls contain single and double
+            HTML-encoded entities, and Zscaler rejects the first PUT with
+            INVALID_INPUT_ARGUMENT "URLs must not contain HTML content".
+        When: zia_category_update_command is called.
+        Then: The retry decodes HTML entities in both urls and dbCategorizedUrls.
+        """
+        current_cat = {
+            "id": "CUSTOM_52",
+            "configuredName": "XSOAR_BLOCK_URL",
+            "superCategory": "USER_DEFINED",
+            "customCategory": True,
+            "urls": [".docs.google.com/uc?export=download&amp;amp;amp;id=1"],
+            "ipRanges": [],
+            "dbCategorizedUrls": [".drive.google.com/uc?export=download&amp;id=2"],
+        }
+        html_err = DemistoException(
+            "The request failed with error 400.\nMessage: "
+            '{"code":"INVALID_INPUT_ARGUMENT","message":"URLs must not contain HTML content"}'
+        )
+        api_request_mock = mocker.patch.object(
+            mock_client,
+            "api_request",
+            side_effect=[current_cat, html_err, None],
+        )
+        zia_category_update_command(
+            mock_client,
+            {"category_id": "CUSTOM_52", "url": "arunkumar1.com", "action": "ADD_TO_LIST"},
+        )
+        assert api_request_mock.call_count == 3
+        retry_call = api_request_mock.call_args_list[2]
+        retry_payload = retry_call.kwargs.get("data") or retry_call.args[2]
+        assert retry_payload["urls"] == [
+            ".docs.google.com/uc?export=download&id=1",
+            "arunkumar1.com",
+        ]
+        assert retry_payload["dbCategorizedUrls"] == [
+            ".drive.google.com/uc?export=download&id=2",
+        ]
+
+    def test_update_invalid_action_raises(self, mock_client):
+        """
+        Given: An unsupported action value.
+        When: zia_category_update_command is called.
+        Then: A DemistoException is raised indicating valid actions.
+        """
+        with pytest.raises(DemistoException, match="Invalid action"):
+            zia_category_update_command(
+                mock_client,
+                {"category_id": "CUSTOM_52", "url": "example.com", "action": "INVALID"},
+            )
+
 
 class TestUrlSanitization:
     @pytest.mark.parametrize(
@@ -1471,3 +1631,81 @@ class TestClientBaseUrl:
             base_url="https://api.example.com/zia/api/v1",
         )
         assert client._base_url == "https://api.example.com/zia/api/v1"
+
+
+def _listed(readable_output: str) -> list[str]:
+    """Returns the entries of a denylist readable output (lines formatted as '- <entry>')."""
+    return [line[2:] for line in readable_output.splitlines() if line.startswith("- ")]
+
+
+class TestDenylistResponseShapes:
+    def test_list_new_shape(self, mock_client, mocker):
+        """
+        Given: ZIA returns the denylist only under blacklistUrlsDetailsList as {type, url} objects.
+        When: zia_denylist_list_command is called, with and without filters.
+        Then: The entries are listed, filter/query work, and the old key is not required.
+        """
+        data = {
+            "blacklistUrlsDetailsList": [
+                {"type": "MALWARE", "url": "1.2.3.4"},
+                {"type": "MALWARE", "url": ".evil.com"},
+            ]
+        }
+        _patch_api(mocker, mock_client, data)
+        assert _listed(zia_denylist_list_command(mock_client, {}).readable_output) == ["1.2.3.4", ".evil.com"]
+        ip_only = zia_denylist_list_command(mock_client, {"filter": "ip"}).readable_output
+        assert _listed(ip_only) == ["1.2.3.4"]
+        assert "No items found" not in zia_denylist_list_command(mock_client, {"query": "evil"}).readable_output
+
+    def test_list_new_shape_wins_over_old(self, mock_client, mocker):
+        """
+        Given: A response with both keys.
+        When: zia_denylist_list_command is called.
+        Then: The new key is used.
+        """
+        data = {"blacklistUrls": ["old.com"], "blacklistUrlsDetailsList": [{"type": "MALWARE", "url": "new.com"}]}
+        _patch_api(mocker, mock_client, data)
+        out = zia_denylist_list_command(mock_client, {}).readable_output
+        assert _listed(out) == ["new.com"]
+
+    def test_list_empty_or_missing(self, mock_client, mocker):
+        """
+        Given: A response with neither key, or an empty new-key list.
+        When: zia_denylist_list_command is called.
+        Then: 'No items found.' is returned and nothing raises.
+        """
+        for data in ({}, {"blacklistUrlsDetailsList": []}, {"blacklistUrls": None}):
+            _patch_api(mocker, mock_client, data)
+            assert "No items found." in zia_denylist_list_command(mock_client, {}).readable_output
+
+    def test_list_old_shape_with_entries(self, mock_client, mocker):
+        """
+        Given: A response in the previous shape, with entries under blacklistUrls only.
+        When: zia_denylist_list_command is called.
+        Then: The entries are listed (old behavior is preserved).
+        """
+        _patch_api(mocker, mock_client, {"blacklistUrls": ["old.com", "5.6.7.8"]})
+        out = zia_denylist_list_command(mock_client, {}).readable_output
+        assert _listed(out) == ["old.com", "5.6.7.8"]
+
+    @pytest.mark.parametrize("args", [{}, {"filter": "ip"}, {"query": "a"}])
+    def test_list_skips_malformed_items(self, mock_client, mocker, args):
+        """
+        Given: A new-shape response with items missing url, with a null/empty url, or that are not objects.
+        When: zia_denylist_list_command is called with and without filter/query.
+        Then: Malformed items are dropped and the command does not raise.
+        """
+        data = {"blacklistUrlsDetailsList": [{"type": "MALWARE"}, {"url": None}, {"url": ""}, 5, {"url": "a.com"}, "1.2.3.4"]}
+        _patch_api(mocker, mock_client, data)
+        out = zia_denylist_list_command(mock_client, args).readable_output
+        assert "None" not in out
+
+    def test_list_non_list_new_key_falls_back(self, mock_client, mocker):
+        """
+        Given: blacklistUrlsDetailsList is not a list while blacklistUrls holds entries.
+        When: zia_denylist_list_command is called.
+        Then: The old key is used and the string is not iterated per character.
+        """
+        _patch_api(mocker, mock_client, {"blacklistUrlsDetailsList": "abc", "blacklistUrls": ["fallback.com"]})
+        out = zia_denylist_list_command(mock_client, {}).readable_output
+        assert _listed(out) == ["fallback.com"]
