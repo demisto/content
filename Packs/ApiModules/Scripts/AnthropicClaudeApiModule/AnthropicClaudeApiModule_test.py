@@ -59,7 +59,7 @@ def build_compliance_client() -> ComplianceClient:
 
 
 def build_llm_client() -> AnthropicClient:
-    return AnthropicClient(url=BASE_URL, api_key="llm-key", model="claude-3-haiku-20240307", proxy=False, verify=False)
+    return AnthropicClient(url=BASE_URL, api_key="llm-key", model="claude-sonnet-5-5", proxy=False, verify=False)
 
 
 def load_test_data(filename: str) -> dict:
@@ -758,7 +758,7 @@ def test_module_test_compliance_other_error_raises(mocker):
 def test_anthropic_client_constructor_sets_llm_headers():
     client = build_llm_client()
     assert client.api_key == "llm-key"
-    assert client.model == "claude-3-haiku-20240307"
+    assert client.model == "claude-sonnet-5-5"
     assert client.headers["x-api-key"] == "llm-key"
     assert client.headers["Content-Type"] == "application/json"
     assert client.headers["anthropic-version"]  # populated to the module constant
@@ -800,7 +800,7 @@ def test_send_message_command_happy_path(mocker):
         client,
         "get_messages",
         return_value={
-            "model": "claude-3-haiku-20240307",
+            "model": "claude-sonnet-5-5",
             "content": [{"type": "text", "text": "hi there"}],
             "usage": {"input_tokens": 5, "output_tokens": 2},
         },
@@ -839,3 +839,55 @@ def test_module_test_llm_other_error_raises(mocker):
     mocker.patch.object(client, "get_messages", side_effect=DemistoException("500 Server Error"))
     with pytest.raises(DemistoException):
         module_test_llm(client, params={"max_tokens": "1024"})
+
+
+def test_get_messages_model_not_found_raises_actionable_error(requests_mock):
+    """
+    Given:
+        - An LLM client configured with a model that Anthropic has retired.
+    When:
+        - The Messages API responds with 404 not_found_error.
+    Then:
+        - The raised error names the model, says it may be retired, and points to the model parameters.
+    """
+    retired_model = "claude-sonnet-4-5"
+    client = AnthropicClient(url=BASE_URL, api_key="llm-key", model=retired_model, proxy=False, verify=False)
+    requests_mock.post(
+        f"{BASE_URL}v1/messages",
+        status_code=404,
+        json={"type": "error", "error": {"type": "not_found_error", "message": f"model: {retired_model}"}},
+    )
+
+    with pytest.raises(DemistoException) as exc_info:
+        client.get_messages(chat_context=[{"role": "user", "content": "test"}], completion_params={})
+
+    message = str(exc_info.value)
+    assert f"did not find the model '{retired_model}'" in message
+    assert "retired" in message
+    assert "Model (Optional - overrides selected choice)" in message
+    assert "not_found_error" in message
+    assert exc_info.value.res.status_code == 404
+
+
+def test_get_messages_other_http_error_is_not_rewritten(requests_mock):
+    """
+    Given:
+        - An LLM client.
+    When:
+        - The Messages API responds with a non-404 error (400 invalid_request_error).
+    Then:
+        - The original error is raised unchanged, without the retired-model hint.
+    """
+    client = build_llm_client()
+    requests_mock.post(
+        f"{BASE_URL}v1/messages",
+        status_code=400,
+        json={"type": "error", "error": {"type": "invalid_request_error", "message": "temperature is not supported"}},
+    )
+
+    with pytest.raises(DemistoException) as exc_info:
+        client.get_messages(chat_context=[{"role": "user", "content": "test"}], completion_params={"temperature": "0.5"})
+
+    message = str(exc_info.value)
+    assert "invalid_request_error" in message
+    assert "retired" not in message
