@@ -122,39 +122,8 @@ def test_resolve_service_command_without_dash_raises():
 
 
 # ---------------------------------------------------------------------------
-# execute_mapped_command / get_client
+# get_client
 # ---------------------------------------------------------------------------
-
-
-def test_execute_mapped_command_regular_command_passes_creds_first(mocker):
-    """
-    Given: A regular command.
-    When: execute_mapped_command is called.
-    Then: The handler is called with (creds, args).
-    """
-    integration = build_integration(mocker, args={"project_id": "p1"})
-    creds = MagicMock()
-    mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
-    handler = MagicMock(return_value="result")
-
-    assert integration.execute_mapped_command(handler) == "result"
-    handler.assert_called_once_with(creds, {"project_id": "p1"})
-
-
-def test_execute_mapped_command_polling_command_passes_args_first(mocker):
-    """
-    Given: A polling command.
-    When: execute_mapped_command is called.
-    Then: The handler is called with (args, creds).
-    """
-    mocker.patch.object(GCPIntegration, "polling_commands", frozenset({"gcp-compute-zone-operation-wait"}))
-    integration = build_integration(mocker, command="gcp-compute-zone-operation-wait", args={"project_id": "p1"})
-    creds = MagicMock()
-    mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
-    handler = MagicMock(return_value="result")
-
-    assert integration.execute_mapped_command(handler) == "result"
-    handler.assert_called_once_with({"project_id": "p1"}, creds)
 
 
 def test_get_client_builds_client_for_command_service(mocker):

@@ -890,11 +890,11 @@ def test_compute_network_tag_set_add_and_error(mocker):
 def test_storage_bucket_policy_delete_aliases_are_registered_with_same_permissions():
     """
     Given: The gcp-storage-bucket-policy-delete command and its three quick-action names.
-    When: Looking them up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: All four names are registered to the same non-polling handler, none is left in COMMANDS_MAPPING, and every
+    When: Looking them up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: All four names are registered to the same non-polling handler, and every
           name has the base command's permissions (the quick actions inherit them from the base command).
     """
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, storage_bucket_policy_delete
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices, storage_bucket_policy_delete
 
     command_names = [
         "gcp-storage-bucket-policy-delete",
@@ -905,21 +905,19 @@ def test_storage_bucket_policy_delete_aliases_are_registered_with_same_permissio
     expected_permissions = ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"]
     for command_name in command_names:
         assert GCPIntegration._registry[command_name] == (storage_bucket_policy_delete, False)
-        assert command_name not in COMMANDS_MAPPING
         assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, expected_permissions)
 
 
 def test_storage_bucket_object_download_is_registered():
     """
     Given: The gcp-storage-bucket-object-download command.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, and keeps its permission.
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, and keeps its permission.
     """
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, storage_bucket_object_download
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices, storage_bucket_object_download
 
     command_name = "gcp-storage-bucket-object-download"
     assert GCPIntegration._registry[command_name] == (storage_bucket_object_download, False)
-    assert command_name not in COMMANDS_MAPPING
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, ["storage.objects.get"])
 
 
@@ -5679,14 +5677,13 @@ class TestGCPComputeRegionsList:
     def test_gcp_compute_regions_list_is_registered(self):
         """
         Given: The gcp-compute-regions-list command.
-        When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-        Then: It is registered on GCPIntegration as a non-polling handler, is no longer in COMMANDS_MAPPING,
+        When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+        Then: It is registered on GCPIntegration as a non-polling handler,
               and its permission was added to COMMAND_REQUIREMENTS by register.
         """
-        from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, gcp_compute_regions_list
+        from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices, gcp_compute_regions_list
 
         assert GCPIntegration._registry["gcp-compute-regions-list"] == (gcp_compute_regions_list, False)
-        assert "gcp-compute-regions-list" not in COMMANDS_MAPPING
         assert COMMAND_REQUIREMENTS["gcp-compute-regions-list"] == (GCPServices.COMPUTE, ["compute.regions.list"])
 
     def test_gcp_compute_regions_list_default_limit(self, mocker):
@@ -7439,14 +7436,13 @@ def test_validate_polling_args_non_positive_input_raises(polling_args, expected_
 def test_gcp_compute_zone_operation_wait_is_registered_as_polling():
     """
     Given: The gcp-compute-zone-operation-wait command.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered on GCPIntegration as a polling handler (args first), is no longer in COMMANDS_MAPPING,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered on GCPIntegration as a polling handler (args first),
           and its permission was added to COMMAND_REQUIREMENTS by register.
     """
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, gcp_compute_zone_operation_wait
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices, gcp_compute_zone_operation_wait
 
     assert GCPIntegration._registry["gcp-compute-zone-operation-wait"] == (gcp_compute_zone_operation_wait, True)
-    assert "gcp-compute-zone-operation-wait" not in COMMANDS_MAPPING
     assert COMMAND_REQUIREMENTS["gcp-compute-zone-operation-wait"] == (GCPServices.COMPUTE, ["compute.zoneOperations.get"])
 
 
@@ -7617,14 +7613,13 @@ def test_gcp_compute_zone_operation_wait_non_positive_polling_args_raise(mocker,
 def test_compute_operation_wait_commands_are_registered_as_polling(command_name, handler_name, permissions):
     """
     Given: The regional and global Compute operation wait commands.
-    When: Looking them up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: Each is registered as a polling handler (args first), is no longer in COMMANDS_MAPPING, and keeps its permission.
+    When: Looking them up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: Each is registered as a polling handler (args first), and keeps its permission.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), True)
-    assert command_name not in COMMANDS_MAPPING
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
 
 
@@ -8583,7 +8578,7 @@ def test_compute_disk_type_get_propagates_error(mocker):
 # its outputs are implemented as declared.
 #
 # The comparison is PER-COMMAND: each YML command is resolved to its handler
-# function via the module-level COMMANDS_MAPPING, and only that handler function's body
+# function via its @GCPIntegration.register decorator, and only that handler function's body
 # is inspected for `args.get("...")` reads and `outputs_prefix="..."` literals.
 #
 # Matching is STRICT and verbatim: an argument declared in the YML must appear
@@ -8600,7 +8595,7 @@ def test_compute_disk_type_get_propagates_error(mocker):
 #   * Non-obvious read/write forms (`args["x"]` subscripts, `outputs_prefix`
 #     declared as a function parameter default) are matched structurally.
 # The single deliberate exception is
-# test_command_map_parser_ignores_commented_out_entries, which MUST stay on
+# test_commented_out_commands_are_not_registered, which MUST stay on
 # regex precisely because it asserts something about comments.
 #
 # Quick-action commands (names ending in "-quick-action") and the built-in
@@ -8633,53 +8628,6 @@ def _build_yml_spec() -> dict:
 
 # Command specifications derived once from the integration YML.
 _YML_SPEC = _build_yml_spec()
-
-
-def _parse_command_map(tree: ast.Module) -> dict:
-    """Parse the module-level ``COMMANDS_MAPPING`` dict, mapping command name -> handler name.
-
-    The source is read via the AST rather than a regex, so commented-out entries
-    (such as the "currently unsupported" block at the end of the dict) are excluded
-    by construction, and only the real top-level ``COMMANDS_MAPPING`` literal is
-    considered - a stray ``"gcp-x": handler,`` pair elsewhere in the file is ignored.
-
-    Skips test-module, quick-action entries and handlers that are not plain named
-    functions, which we cannot introspect.
-
-    Returns:
-        dict mapping command_name -> handler_function_name.
-    """
-    mapping: dict = {}
-    found_literal = False
-    for node in tree.body:
-        # COMMANDS_MAPPING is an annotated assignment:
-        #   COMMANDS_MAPPING: dict[str, Callable] = {...}
-        if isinstance(node, ast.AnnAssign):
-            target, value = node.target, node.value
-        elif isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target, value = node.targets[0], node.value
-        else:
-            continue
-        if not (isinstance(target, ast.Name) and target.id == "COMMANDS_MAPPING"):
-            continue
-        if not isinstance(value, ast.Dict):
-            continue
-        found_literal = True
-        for key, handler in zip(value.keys, value.values):
-            if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
-                continue
-            # Only plain named functions can be resolved to a body; this skips lambdas.
-            if not isinstance(handler, ast.Name):
-                continue
-            if not _is_included_command(key.value):
-                continue
-            mapping[key.value] = handler.id
-
-    # Guard against silent drift: if COMMANDS_MAPPING is renamed, moved or built dynamically, it would silently
-    # parse as empty. The dict may legitimately be empty once every command is registered with
-    # @GCPIntegration.register, so only its existence is asserted here; _COMMAND_MAP asserts that something is wired.
-    assert found_literal, "Could not find the COMMANDS_MAPPING dict literal in GCP.py - the parser is out of sync with the source"
-    return mapping
 
 
 def _top_level_functions(tree: ast.Module) -> dict:
@@ -8889,10 +8837,10 @@ def _collect_output_prefixes(function_node: ast.AST, seen: set) -> set:
 
 
 # Derived once from the single parse of GCP.py and reused by every check below.
-# Commands are wired either in COMMANDS_MAPPING or with @GCPIntegration.register.
-_COMMAND_MAP = _parse_command_map(_PY_TREE) | _parse_registered_commands(_PY_TREE)
+# Every command is wired with @GCPIntegration.register.
+_COMMAND_MAP = _parse_registered_commands(_PY_TREE)
 # Guard against silent drift: an empty combined map would make every consumer test pass vacuously.
-assert _COMMAND_MAP, "Found no commands wired in GCP.py (neither in COMMANDS_MAPPING nor with @GCPIntegration.register)"
+assert _COMMAND_MAP, "Found no commands registered with @GCPIntegration.register in GCP.py"
 _FUNCTION_NODES = _top_level_functions(_PY_TREE)
 
 
@@ -8917,26 +8865,27 @@ def test_parse_registered_commands_reads_register_decorators():
     assert _parse_registered_commands(ast.parse(source)) == {"gcp-sample-list": "sample_list", "gcp-sample-get": "sample_get"}
 
 
-def test_command_map_parser_ignores_commented_out_entries():
+def test_commented_out_commands_are_not_registered():
     """
-    Given: A command_map in GCP.py containing a commented-out block of currently
-           unsupported commands.
-    When: Parsing the command_map with _parse_command_map.
-    Then: No commented-out entry is reported as wired, so a command that is enabled
+    Given: GCP.py containing a commented-out block of currently unsupported commands.
+    When: Parsing the registered commands with _parse_registered_commands.
+    Then: No commented-out entry is reported as registered, so a command that is enabled
           in the YML but left commented in the .py is still caught as missing.
     """
     # This is the one check that MUST scan the raw text rather than the AST: the
     # AST cannot see comments at all, so only a text scan can enumerate the
-    # commented-out entries we expect to be absent from the parsed map.
+    # commented-out entries we expect to be absent from the registered commands.
     commented_out = set(re.findall(r'^\s*#\s*"([a-z0-9][a-z0-9\-]*)"\s*:', _PY_SOURCE, flags=re.MULTILINE))
     leaked = sorted(commented_out & _COMMAND_MAP.keys())
 
-    assert not leaked, f"The following commands are commented out in GCP.py but were parsed as wired in the command_map: {leaked}"
+    assert (
+        not leaked
+    ), f"The following commands are commented out in GCP.py but were registered with @GCPIntegration.register: {leaked}"
 
 
-def test_command_map_handlers_resolve_to_real_functions():
+def test_registered_handlers_resolve_to_real_functions():
     """
-    Given: The handler names referenced by the command_map in GCP.py.
+    Given: The handler names registered with @GCPIntegration.register in GCP.py.
     When: Resolving each of them against the top-level functions in the same file.
     Then: Every handler must resolve to a real function node, so that a renamed or
           deleted handler cannot make the arg/output checks pass vacuously against
@@ -8945,7 +8894,7 @@ def test_command_map_handlers_resolve_to_real_functions():
     unresolved = sorted({handler for handler in _COMMAND_MAP.values() if handler not in _FUNCTION_NODES})
 
     assert not unresolved, (
-        "The following handlers are referenced by the command_map in GCP.py but do "
+        "The following handlers are registered in GCP.py but do "
         f"not resolve to a top-level function in that file: {unresolved}"
     )
 
@@ -8953,13 +8902,13 @@ def test_command_map_handlers_resolve_to_real_functions():
 def test_yml_commands_are_wired_in_py():
     """
     Given: The integration YML declaring command names.
-    When: Comparing against the COMMANDS_MAPPING entries and @GCPIntegration.register commands in the .py.
+    When: Comparing against the @GCPIntegration.register commands in the .py.
     Then: Every non-quick-action YML command must be wired in the .py.
     """
     missing = sorted(name for name in _YML_SPEC if name not in _COMMAND_MAP)
     assert (
         not missing
-    ), f"The following commands are declared in GCP.yml but are NOT wired in the command_map in GCP.py: {missing}"
+    ), f"The following commands are declared in GCP.yml but are NOT registered with @GCPIntegration.register in GCP.py: {missing}"
 
 
 def test_yml_args_match_py_handler_verbatim():
@@ -8979,7 +8928,7 @@ def test_yml_args_match_py_handler_verbatim():
         handler_node = _FUNCTION_NODES.get(handler)
         if handler_node is None:
             # An unresolvable handler is reported by
-            # test_command_map_handlers_resolve_to_real_functions.
+            # test_registered_handlers_resolve_to_real_functions.
             continue
         handler_args = _extract_args_get(handler_node)
         for arg_name in _YML_SPEC[command_name]["args"]:
@@ -9273,16 +9222,15 @@ _RM_ORGANIZATION_RESPONSE = {
 def test_resource_manager_iam_bigquery_commands_are_registered(command_name, handler_name, service_name, permissions):
     """
     Given: A Resource Manager, IAM or BigQuery command that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the expected
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the expected
           service, and keeps exactly the permissions it declared before the migration.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     handler = getattr(GCP, handler_name)
     assert GCPIntegration._registry[command_name] == (handler, False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices[service_name]
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices[service_name], permissions)
 
@@ -9865,16 +9813,15 @@ def test_container_operation_get_api_error_propagates(mocker):
 def test_container_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A GKE / Container command (or one of the security-update aliases and quick actions) that was migrated.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the CONTAINER service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the CONTAINER service,
           and has its permissions. The two security-update quick actions had no entry before and now inherit the base
           command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.CONTAINER
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.CONTAINER, permissions)
 
@@ -10402,16 +10349,15 @@ def test_container_cluster_security_update_api_error_propagates(mocker):
 def test_storage_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Cloud Storage command (including aliases and quick actions) that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the STORAGE service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the STORAGE service,
           and has its permissions. The two metadata-update quick actions had no entry before and now inherit the
           base command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.STORAGE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, permissions)
 
@@ -11315,15 +11261,14 @@ def _mock_kms_client(mocker):
 def test_kms_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Cloud KMS command that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the KMS service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the KMS service,
           and keeps exactly the permissions it declared before the migration.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.KMS
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.KMS, permissions)
 
@@ -15430,15 +15375,14 @@ def test_logging_log_entries_list_next_token(mocker):
 def test_logging_and_cloud_functions_commands_are_registered(command_name, handler_name, service_name, permissions):
     """
     Given: A Logging, Cloud Run or Cloud Functions command that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the expected
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the expected
           service (the execute command must resolve to the v1 Cloud Functions API), and keeps its permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices[service_name]
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices[service_name], permissions)
 
@@ -15942,15 +15886,14 @@ def test_cloud_run_permission_error_reports_declared_permission(mocker, command_
 def test_compute_firewalls_addresses_networks_regions_zones_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the COMPUTE service,
           and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
 
@@ -15986,15 +15929,14 @@ def test_compute_firewalls_addresses_networks_regions_zones_commands_are_registe
 def test_compute_disks_disktypes_snapshots_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the COMPUTE service,
           and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
 
@@ -16071,15 +16013,14 @@ def test_compute_disks_disktypes_snapshots_commands_are_registered(command_name,
 def test_compute_images_machinetypes_instances_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the COMPUTE service,
           and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
 
@@ -16131,14 +16072,13 @@ def test_compute_images_machinetypes_instances_commands_are_registered(command_n
 def test_compute_subnets_operations_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
-    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
-    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+    When: Looking it up in the GCPIntegration registry and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, resolves to the COMPUTE service,
           and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
     """
     import GCP
-    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+    from GCP import COMMAND_REQUIREMENTS, GCPIntegration, GCPServices
 
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
-    assert command_name not in COMMANDS_MAPPING
     assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)

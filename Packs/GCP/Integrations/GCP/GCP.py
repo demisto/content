@@ -8316,9 +8316,7 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
     )
 
 
-# All commands are registered with @GCPIntegration.register and take (client, args), so this mapping is empty.
-# It is kept only because GCPIntegration.run() accepts a legacy (creds, args) mapping.
-# The following commands are currently unsupported:
+# The following commands are currently unsupported (not registered):
 # # Compute Engine commands
 # "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
 # "gcp-iam-project-deny-policy-create": iam_project_deny_policy_create,
@@ -8328,12 +8326,11 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
 # "gcp-admin-user-update": admin_user_update,
 # "gcp-admin-user-password-reset": admin_user_password_reset,
 # "gcp-admin-user-signout": admin_user_signout,
-COMMANDS_MAPPING: dict[str, Callable] = {}
 
 
 def main():  # pragma: no cover
     try:
-        GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+        GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run({})
     except Exception as e:
         demisto.error(traceback.format_exc())
         return_error(f"Failed to execute {demisto.command()} command.\nError:\n{e!s}", error=e)

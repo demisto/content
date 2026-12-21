@@ -102,25 +102,6 @@ class GCPServices(Enum):
         """
         return self._api_endpoint
 
-    def build(self, credentials) -> Resource:
-        """Build a Google API client for this service.
-
-        Used by existing handlers, which take ``(creds, args)`` and build their own client. New commands
-        should register with ``@GCPIntegration.register`` and receive the client from ``get_client()``.
-
-        Args:
-            credentials: Google credentials (service account or CTS access token).
-
-        Returns:
-            The Google API client of this service.
-        """
-        # Existing handlers get only (creds, args), with no GCPIntegration instance. So the deployment path
-        # (connector ID) and the proxy and SSL params are read from the execution context here. Inside a
-        # single execution they are the same values that GCPIntegration was created with.
-        return GCPIntegration.build_service_client(
-            self, credentials, is_platform_path=bool(get_connector_id()), params=demisto.params()
-        )
-
 
 # Command requirements mapping: command name -> (GCP_Service_Enum, [Required_Permissions]).
 # Filled at import time by @GCPIntegration.register(..., permissions=[...]) (see add_command_permissions).
@@ -146,8 +127,6 @@ class GCPIntegration(CloudIntegration):
 
     - **Registered commands** (``@GCPIntegration.register``): ``(client, args)``, or ``(args, client)``
       when registered with ``polling=True``.
-    - **Existing commands** (``commands_mapping``): ``(creds, args)``. They build their own client via
-      ``GCPServices.<SERVICE>.build(creds)``.
     """
 
     cloud_type = CloudTypes.GCP.value
@@ -312,22 +291,6 @@ class GCPIntegration(CloudIntegration):
         # Not a 401/403, or no JSON body: return the original error.
         return_error(f"Failed to execute command {command_name}. Error: {str(error)}")
 
-    def execute_mapped_command(self, handler: Callable) -> Any:
-        """Call a ``commands_mapping`` command with Google credentials instead of a client: ``(args, creds)``
-        for polling commands (see ``is_polling_command``), ``(creds, args)`` otherwise.
-
-        Args:
-            handler: The ``commands_mapping`` handler of ``self.command``.
-
-        Returns:
-            The result of the handler.
-        """
-        creds = self._get_google_credentials()
-        if self.is_polling_command():
-            demisto.debug(f"[GCP] The {self.command=} is a polling command, calling it with args as the first argument.")
-            return handler(self.args, creds)
-        return handler(creds, self.args)
-
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
@@ -346,7 +309,7 @@ class GCPIntegration(CloudIntegration):
 
     @staticmethod
     def build_service_client(service: GCPServices, credentials, is_platform_path: bool, params: dict) -> Resource:
-        """Build the Google API client for ``service``. Shared by ``get_service_client`` and ``GCPServices.build``.
+        """Build the Google API client for ``service``.
 
         - **Marketplace path** (Cortex XSOAR / Cortex XSIAM): requests go through an ``AuthorizedHttp``
           over a custom ``httplib2.Http`` transport, so the *Use system proxy settings* and
