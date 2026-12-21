@@ -17,7 +17,7 @@ API_KEY_HEADER = "tppl-api-key"  # guardrails-disable-line
 # Must track `currentVersion` in pack_metadata.json. Identifies this integration to CyberArk, whose
 # server-side request logs are the only place usage can be aggregated across customers.
 # The platform injects the installed pack version at runtime; the literal is only the fallback outside it.
-PACK_VERSION = get_pack_version() or "1.0.0"
+PACK_VERSION = get_pack_version() or "1.0.1"
 USER_AGENT = f"CortexXSOAR-CertificateManagerSaaS/{PACK_VERSION}"
 
 USER_ACCOUNTS_URL_SUFFIX = "/v1/useraccounts"
@@ -177,7 +177,8 @@ def main() -> None:  # pragma: no cover
         else:
             raise NotImplementedError(f"Command '{command}' is not implemented.")
     except Exception as error:
-        return_error(f"Failed to execute {command} command.\nError:\n{error}")
+        demisto.debug(traceback.format_exc())
+        return_error(f"Failed to execute {command} command.\nError:\n{error}", error=error)
 
 
 """ ENTRY POINT """

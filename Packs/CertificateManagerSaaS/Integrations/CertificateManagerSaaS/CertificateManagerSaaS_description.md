@@ -1,3 +1,5 @@
+## Certificate Manager SaaS
+
 Search, inspect and act on the certificates held in CyberArk Certificate Manager SaaS (formerly Venafi TLS Protect Cloud) without leaving the investigation workspace.
 
 ## Before you start

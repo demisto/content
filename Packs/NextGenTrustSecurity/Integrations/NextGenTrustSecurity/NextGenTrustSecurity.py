@@ -23,7 +23,7 @@ DEFAULT_TOKEN_URL = "https://auth.apps.paloaltonetworks.com/auth/v1/oauth2/acces
 EXPIRY_THRESHOLDS_URL_SUFFIX = "/outagedetection/v1/inventorymonitoringconfig/CERTIFICATE_EXPIRATION"
 # Must track `currentVersion` in pack_metadata.json. The platform injects the installed pack version at
 # runtime; the literal is only the fallback outside it.
-PACK_VERSION = get_pack_version() or "1.0.0"
+PACK_VERSION = get_pack_version() or "1.0.1"
 USER_AGENT = f"CortexXSOAR-NextGenTrustSecurity/{PACK_VERSION}"
 # SCM tokens live about 15 minutes. Refreshing a minute early keeps a token from lapsing between the
 # cache check and the request that uses it.

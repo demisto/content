@@ -1119,6 +1119,26 @@ def api_errors(response: requests.Response) -> list[dict[str, Any]]:
     return [error for error in errors if isinstance(error, dict)] if isinstance(errors, list) else []
 
 
+def not_found_message(response: requests.Response) -> str:
+    """Explain an HTTP 404, quoting the service's own error when it sent one.
+
+    The service answers an unknown object, such as a certificate id, with an `errors` body (code 10051),
+    and a path it doesn't serve with an empty body.
+
+    Args:
+        response: The failing response.
+
+    Returns:
+        str: The message for the user.
+    """
+    details = [
+        f"{error['message']} (error {error['code']})" if error.get("code") else str(error["message"])
+        for error in api_errors(response)
+        if error.get("message")
+    ]
+    return f"Not found (HTTP 404): {'; '.join(details)}" if details else NOT_FOUND_MESSAGE
+
+
 def seal_passphrase(passphrase: str, edge_key: dict[str, Any]) -> str:
     """Encrypt a passphrase for the VSatellite that holds a private key.
 
@@ -1308,9 +1328,11 @@ class CertificateManagerClient(BaseClient):
         Raises:
             DemistoException: Always.
         """
-        messages = {404: NOT_FOUND_MESSAGE, **self.product.http_error_messages}
-        default = f"Request to {self.product.name} failed with HTTP {response.status_code}: {response.text}"
-        raise DemistoException(messages.get(response.status_code, default))
+        if message := self.product.http_error_messages.get(response.status_code):
+            raise DemistoException(message)
+        if response.status_code == 404:
+            raise DemistoException(not_found_message(response))
+        raise DemistoException(f"Request to {self.product.name} failed with HTTP {response.status_code}: {response.text}")
 
     def stop_retrying(self) -> None:
         """Make the next requests single-shot, before a write that must never be sent twice.
