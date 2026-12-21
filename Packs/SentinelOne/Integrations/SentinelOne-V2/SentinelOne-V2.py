@@ -1613,6 +1613,55 @@ class Client(BaseClient):
         )
         return (response or {}).get("data", {})
 
+    def add_uam_alert_note_request(self, alert_id: str, note: str) -> dict:
+        """
+        Add a note to a UAM alert via GraphQL mutation
+
+        Args:
+            alert_id: The UAM alert ID
+            note: The note text
+
+        Returns:
+            Dictionary containing the mutation response
+        """
+        graphql_endpoint = "unifiedalerts/graphql"
+
+        query = """
+        mutation AddNote($alertId: String!, $noteValue: String!) {
+            alertTriggerActions(
+                filter: { or: [ { and: [ { fieldId: "id", stringEqual: { value: $alertId } } ] } ] },
+                actions: [ { id: "S1/alert/addNote", payload: { note: { value: $noteValue } } } ]
+            ) {
+                __typename
+                ... on ActionsTriggered {
+                    actions {
+                        actionId
+                        alertCount
+                        success {
+                            id
+                        }
+                        failure {
+                            id
+                            errorType
+                            errorMessage
+                        }
+                        skip {
+                            id
+                        }
+                    }
+                }
+            }
+        }
+        """
+
+        demisto.debug(f"S1 UAM GraphQL Mutation - Add note for ID: {alert_id}")
+        response = self._http_request(
+            method="POST",
+            url_suffix=graphql_endpoint,
+            json_data={"query": query, "variables": {"alertId": alert_id, "noteValue": note}},
+        )
+        return (response or {}).get("data", {})
+
     def get_uam_alert_by_id(self, alert_id: str) -> dict:
         """
         Fetch a single UAM alert by ID using GraphQL query.
@@ -2505,6 +2554,52 @@ def update_uam_alert_status(client: Client, args: dict) -> CommandResults:
     return CommandResults(
         readable_output=tableToMarkdown(
             "Sentinel One - Update UAM Alerts Status",
+            context_entries,
+            metadata=meta,
+            removeNull=True,
+        ),
+        outputs_prefix="SentinelOne.UAMAlert",
+        outputs_key_field="ID",
+        outputs=context_entries,
+        raw_response=context_entries,
+    )
+
+
+def add_uam_alert_note(client: Client, args: dict) -> CommandResults:
+    """
+    Adds a note to a group of UAM Alerts.
+    """
+    alert_ids = argToList(args.get("alert_ids"))
+    note = (args.get("note") or "").strip()
+
+    if not note:
+        raise DemistoException("The note cannot be empty.")
+
+    context_entries = []
+    affected_count = 0
+
+    for alert_id in alert_ids:
+        response = client.add_uam_alert_note_request(alert_id, note)
+        actions = (response.get("alertTriggerActions") or {}).get("actions") or []
+        success = any(action.get("success") for action in actions)
+
+        if success:
+            affected_count += 1
+        else:
+            failures = [failure for action in actions for failure in action.get("failure") or []]
+            demisto.debug(f"UAM alert note was not added to [{alert_id}]: {failures or 'no success or failure items returned'}")
+
+        context_entries.append({"ID": alert_id, "Note": note, "Updated": success})
+
+    meta = (
+        f"Total of {affected_count} out of {len(alert_ids)} UAM alerts were updated with the note successfully."
+        if affected_count > 0
+        else "No notes were added."
+    )
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            "Sentinel One - Add UAM Alerts Note",
             context_entries,
             metadata=meta,
             removeNull=True,
@@ -7186,6 +7281,7 @@ def main():
             "sentinelone-get-service-users": get_service_users_command,
             "sentinelone-threat-download-from-cloud": threat_download_from_cloud,
             "sentinelone-update-uam-alert-status": update_uam_alert_status,
+            "sentinelone-add-uam-alert-note": add_uam_alert_note,
             "sentinelone-update-uam-alert-verdict": update_uam_alert_analyst_verdict,
             "sentinelone-get-uam-alerts-by-rule-name": get_uam_alerts_by_rule_name,
             "sentinelone-export-full-threat-timeline": export_full_threat_timeline,

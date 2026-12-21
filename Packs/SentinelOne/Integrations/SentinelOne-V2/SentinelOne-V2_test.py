@@ -2618,6 +2618,119 @@ def test_update_uam_alert_status(mocker, requests_mock):
     assert command_results.outputs == [{"ID": UAM_ALERT_ID, "Status": "Resolved", "Updated": True}]
 
 
+def test_add_uam_alert_note(mocker, requests_mock):
+    """
+    Given
+        - a UAM alert ID and a note
+    When
+        - running sentinelone-add-uam-alert-note
+    Then
+        - the AddNote mutation is sent with the alert ID and the note as variables
+        - the alert is reported as updated
+    """
+    requests_mock.post(
+        GRAPHQL_URL,
+        json={
+            "data": {
+                "alertTriggerActions": {
+                    "__typename": "ActionsTriggered",
+                    "actions": [
+                        {
+                            "actionId": "S1/alert/addNote",
+                            "alertCount": 1,
+                            "success": [{"id": UAM_ALERT_ID}],
+                            "failure": [],
+                            "skip": [],
+                        }
+                    ],
+                }
+            }
+        },
+    )
+    mocker.patch.object(demisto, "params", return_value=BASE_PARAMS)
+    mocker.patch.object(demisto, "command", return_value="sentinelone-add-uam-alert-note")
+    mocker.patch.object(demisto, "args", return_value={"alert_ids": UAM_ALERT_ID, "note": "  Confirmed as a false positive.  "})
+    mocker.patch.object(sentinelone_v2, "return_results")
+    main()
+
+    body = requests_mock.last_request.json()
+    assert body["variables"] == {"alertId": UAM_ALERT_ID, "noteValue": "Confirmed as a false positive."}
+    assert 'id: "S1/alert/addNote"' in body["query"]
+
+    command_results = sentinelone_v2.return_results.call_args_list[0].args[0]
+    assert command_results.outputs == [{"ID": UAM_ALERT_ID, "Note": "Confirmed as a false positive.", "Updated": True}]
+    assert "1 out of 1" in command_results.readable_output
+
+
+def test_add_uam_alert_note_to_several_alerts_with_one_failure(requests_mock):
+    """
+    Given
+        - two UAM alert IDs, where the API rejects the note for the second one
+    When
+        - running sentinelone-add-uam-alert-note
+    Then
+        - one mutation is sent per alert
+        - only the first alert is reported as updated
+    """
+    requests_mock.post(
+        GRAPHQL_URL,
+        [
+            {"json": {"data": {"alertTriggerActions": {"actions": [{"success": [{"id": "a1"}], "failure": []}]}}}},
+            {
+                "json": {
+                    "data": {
+                        "alertTriggerActions": {
+                            "actions": [{"success": [], "failure": [{"id": "a2", "errorType": "X", "errorMessage": "denied"}]}]
+                        }
+                    }
+                }
+            },
+        ],
+    )
+
+    result = sentinelone_v2.add_uam_alert_note(_make_client(), {"alert_ids": "a1,a2", "note": "text"})
+
+    assert requests_mock.call_count == 2
+    assert result.outputs == [
+        {"ID": "a1", "Note": "text", "Updated": True},
+        {"ID": "a2", "Note": "text", "Updated": False},
+    ]
+    assert "1 out of 2" in result.readable_output
+
+
+def test_add_uam_alert_note_with_no_actions_in_the_response(requests_mock):
+    """
+    Given
+        - a response without any triggered action
+    When
+        - running sentinelone-add-uam-alert-note
+    Then
+        - the alert is reported as not updated, without raising
+    """
+    requests_mock.post(GRAPHQL_URL, json={"data": {"alertTriggerActions": None}})
+
+    result = sentinelone_v2.add_uam_alert_note(_make_client(), {"alert_ids": UAM_ALERT_ID, "note": "text"})
+
+    assert result.outputs == [{"ID": UAM_ALERT_ID, "Note": "text", "Updated": False}]
+    assert "No notes were added." in result.readable_output
+
+
+@pytest.mark.parametrize("note", ["", "   ", None])
+def test_add_uam_alert_note_rejects_an_empty_note(requests_mock, note):
+    """
+    Given
+        - an empty or blank note
+    When
+        - running sentinelone-add-uam-alert-note
+    Then
+        - an error is raised and no request is sent
+    """
+    with pytest.raises(sentinelone_v2.DemistoException, match="note cannot be empty"):
+        sentinelone_v2.add_uam_alert_note(_make_client(), {"alert_ids": UAM_ALERT_ID, "note": note})
+
+    assert requests_mock.call_count == 0
+
+
 def test_update_uam_alert_verdict(mocker, requests_mock):
     requests_mock.post(
         GRAPHQL_URL,

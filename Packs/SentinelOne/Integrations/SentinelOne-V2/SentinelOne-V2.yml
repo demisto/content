@@ -2044,6 +2044,26 @@ script:
       description: Name of the status performed on the alerts.
       type: String
   - arguments:
+    - name: alert_ids
+      required: true
+      description: A comma-separated list of UAM alert IDs.
+      isArray: true
+    - name: note
+      required: true
+      description: The note text to add to the UAM alerts.
+    description: Adds a note to a group of UAM alerts. Relevant for API version 2.1.
+    name: sentinelone-add-uam-alert-note
+    outputs:
+    - contextPath: SentinelOne.UAMAlert.ID
+      description: The UAM alert ID.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Note
+      description: The note that was added to the UAM alert.
+      type: String
+    - contextPath: SentinelOne.UAMAlert.Updated
+      description: Whether the note was successfully added.
+      type: Boolean
+  - arguments:
     - name: analyst_verdict
       description: 'UAM alert analyst verdict.'
       required: true

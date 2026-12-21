@@ -33,3 +33,4 @@ sentinelone-export-full-threat-timeline threat_id=134264860000354262
 sentinelone-export-threat-events threat_id=134264860000354262
 sentinelone-get-platform-rules tags=emergingThreat scope_level=account scope_id=100000000000000001 limit=50
 sentinelone-get-uam-alerts-by-rule-name rule_name="Potential Yurei Ransomware Execution" scope_level=account scope_id=100000000000000001 limit=50
+sentinelone-add-uam-alert-note alert_ids=00000000-0000-0000-0000-000000000001 note="Investigated, confirmed as a false positive."

@@ -2442,6 +2442,60 @@ Updates the status for a group of UAM alerts. Relevant for API version 2.1.
 | SentinelOne.UAMAlert.Updated | Boolean | Whether the status was successfully updated. |
 | SentinelOne.UAMAlert.Status | String | Name of the status performed on the alerts. |
 
+### sentinelone-add-uam-alert-note
+
+***
+Adds a note to a group of UAM alerts. Relevant for API version 2.1.
+
+#### Base Command
+
+`sentinelone-add-uam-alert-note`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| alert_ids | A comma-separated list of UAM alert IDs. | Required |
+| note | The note text to add to the UAM alerts. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SentinelOne.UAMAlert.ID | String | The UAM alert ID. |
+| SentinelOne.UAMAlert.Note | String | The note that was added to the UAM alert. |
+| SentinelOne.UAMAlert.Updated | Boolean | Whether the note was successfully added. |
+
+#### Command example
+
+```!sentinelone-add-uam-alert-note alert_ids=00000000-0000-0000-0000-000000000001 note="Investigated, confirmed as a false positive."```
+
+#### Context Example
+
+```json
+{
+    "SentinelOne": {
+        "UAMAlert": [
+            {
+                "ID": "00000000-0000-0000-0000-000000000001",
+                "Note": "Investigated, confirmed as a false positive.",
+                "Updated": true
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Sentinel One - Add UAM Alerts Note
+>
+>Total of 1 out of 1 UAM alerts were updated with the note successfully.
+>
+>|ID|Note|Updated|
+>|---|---|---|
+>| 00000000-0000-0000-0000-000000000001 | Investigated, confirmed as a false positive. | true |
+
 ### sentinelone-export-threat-events
 
 ***
