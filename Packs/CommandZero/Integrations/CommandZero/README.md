@@ -35,8 +35,8 @@ the analyst; it never silently mutates a case.
 | API Key | Your Command Zero API key, issued to an application with the Application role. Starts with "c0.". | True |
 | Organization ID | The UUID of the Command Zero organization this instance works against. Find it in the Command Zero console, shown alongside the API key. An API key may have access to more than one organization, so this must name the one you intend to use. The Test button verifies the key can reach it. | True |
 | Base URL | Use the default unless directed otherwise. | False |
-| Trust any certificate (not secure) |  | False |
-| Use system proxy settings |  | False |
+| Trust any certificate (not secure) | When selected, the integration does not verify the TLS certificate of the Command Zero API. Use only for testing. | False |
+| Use system proxy settings | When selected, requests to the Command Zero API go through the proxy configured in the Cortex server settings. | False |
 
 ### Setting up an instance
 
@@ -70,7 +70,7 @@ List organizations accessible to this API key.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of items to return (1-10000). Default is 50. | Optional |
+| limit | The maximum number of items to return (1-10000). Default is 50. | Optional |
 | filter | OData-style filter expression to narrow results. Supported fields are createdTime, name, role, updatedTime, createdBy/type, createdBy/id, createdBy/name, updatedBy/type, updatedBy/id, and updatedBy/name. Note that id is not filterable. | Optional |
 | next_token | Pagination cursor from a previous response. | Optional |
 
@@ -81,9 +81,9 @@ List organizations accessible to this API key.
 | CommandZero.Organization.id | String | Organization unique identifier. |
 | CommandZero.Organization.name | String | Organization display name. |
 | CommandZero.Organization.role | String | Application role in this organization. |
-| CommandZero.Organization.createdTime | String | When the organization was created. |
-| CommandZero.Organization.updatedTime | String | When the organization was last updated. |
-| CommandZero.OrganizationNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.Organization.createdTime | String | When the organization was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.Organization.updatedTime | String | When the organization was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.PageToken.Organization.nextToken | String | Pagination cursor for the next page of results. |
 
 #### Command example
 
@@ -126,8 +126,8 @@ List investigations in the organization.
 | CommandZero.Investigation.completed | Boolean | True when verdict is ready. |
 | CommandZero.Investigation.verdict | Unknown | Verdict labels. |
 | CommandZero.Investigation.consoleUrl | String | Direct link to the investigation in the console. |
-| CommandZero.Investigation.createdTime | String | When the investigation was created. |
-| CommandZero.InvestigationNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.Investigation.createdTime | String | When the investigation was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.PageToken.Investigation.nextToken | String | Pagination cursor for the next page of results. |
 
 #### Command example
 
@@ -169,14 +169,14 @@ Retrieve a specific investigation by ID.
 | CommandZero.Investigation.verdict | Unknown | Verdict labels. |
 | CommandZero.Investigation.summary | String | Markdown findings summary. |
 | CommandZero.Investigation.description | String | Investigation description. |
-| CommandZero.Investigation.startTime | String | Start of the investigation time window. |
-| CommandZero.Investigation.endTime | String | End of the investigation time window. |
+| CommandZero.Investigation.startTime | String | Start of the investigation time window. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.Investigation.endTime | String | End of the investigation time window. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 | CommandZero.Investigation.impact | String | Assessed impact of the threat. |
 | CommandZero.Investigation.confidenceLevel | String | Confidence in the investigation findings. |
 | CommandZero.Investigation.observables | Unknown | Observables discovered during investigation. |
 | CommandZero.Investigation.consoleUrl | String | Direct link to the investigation in the console. |
-| CommandZero.Investigation.createdTime | String | When the investigation was created. |
-| CommandZero.Investigation.updatedTime | String | When the investigation was last updated. |
+| CommandZero.Investigation.createdTime | String | When the investigation was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.Investigation.updatedTime | String | When the investigation was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
@@ -207,7 +207,7 @@ Wait for a Command Zero investigation to reach a verdict, then write the outcome
 | interval_in_seconds | Seconds between polls. Default is 60. | Optional |
 | timeout_in_seconds | Seconds before polling gives up. Default is 3600. | Optional |
 | post_note | Whether to write the investigation summary to the War Room as a note on completion. Set to false when a later cmdzero-investigation-note call will post a combined note that also covers the response action. Possible values are: true, false. Default is true. | Optional |
-| third_party_actions | JSON array of response actions taken in your own stack, so the note covers the whole containment picture. Each entry may contain system, action, target, status, and reference. Example - [{"system":"ServiceNow","action":"Incident raised", "target":"user@company.com","status":"completed","reference":"INC0012345"}]. | Optional |
+| third_party_actions | JSON array of response actions taken in your own stack, so the note covers the whole containment picture. Each entry may contain system, action, target, status, and reference. Example - [{"system":"ServiceNow","action":"Incident raised", "target":"user@example.com","status":"completed","reference":"INC0012345"}]. | Optional |
 | response_disposition | Why no response action was taken, when none was. Used to make the note say "submitted for analysis only" rather than "the verdict did not qualify" - two materially different statements. Ignored when a response action is reported. Possible values are: investigate-only, not-qualifying. | Optional |
 | related_remediations | JSON array of other Command Zero remediations already recorded against this investigation, listed in the note as context. Map from CommandZero.Remediation after running cmdzero-remediation-list with an investigation_id. | Optional |
 
@@ -225,7 +225,7 @@ Wait for a Command Zero investigation to reach a verdict, then write the outcome
 | CommandZero.Investigation.category | String | Investigation category. |
 | CommandZero.Investigation.observables | Unknown | Observables discovered during investigation. |
 | CommandZero.Investigation.consoleUrl | String | Direct link to the investigation in the console. |
-| CommandZero.Investigation.completedTime | String | When the investigation completed. |
+| CommandZero.Investigation.completedTime | String | When the investigation completed. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
@@ -261,7 +261,7 @@ Write a Command Zero investigation summary to the War Room as a note. Optionally
 | response_action_status | Execution status of the remediation. Map from CommandZero.Remediation.status. | Optional |
 | response_action_reason | Reason the action was blocked or conflicted. Map from CommandZero.Remediation.governanceReason. | Optional |
 | rollback_template_id | Template that reverses the action. Map from CommandZero.Remediation.undoTemplateId. | Optional |
-| third_party_actions | JSON array of response actions taken in your own stack, so the note covers the whole containment picture. Each entry may contain system, action, target, status, and reference. Example - [{"system":"ServiceNow","action":"Incident raised", "target":"user@company.com","status":"completed","reference":"INC0012345"}]. | Optional |
+| third_party_actions | JSON array of response actions taken in your own stack, so the note covers the whole containment picture. Each entry may contain system, action, target, status, and reference. Example - [{"system":"ServiceNow","action":"Incident raised", "target":"user@example.com","status":"completed","reference":"INC0012345"}]. | Optional |
 | response_disposition | Why no response action was taken, when none was. Used to make the note say "submitted for analysis only" rather than "the verdict did not qualify" - two materially different statements. Ignored when a response action is reported. Possible values are: investigate-only, not-qualifying. | Optional |
 | related_remediations | JSON array of other Command Zero remediations already recorded against this investigation, listed in the note as context. Map from CommandZero.Remediation after running cmdzero-remediation-list with an investigation_id. | Optional |
 
@@ -313,8 +313,8 @@ List available remediation templates for this organization.
 | CommandZero.RemediationTemplate.description | String | What this remediation does. |
 | CommandZero.RemediationTemplate.subjectType | String | The subject type this template operates on. |
 | CommandZero.RemediationTemplate.undoTemplateId | String | Template ID to reverse this action. Empty if not reversible. |
-| CommandZero.RemediationTemplate.createdTime | String | When the template was created. |
-| CommandZero.RemediationTemplateNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.RemediationTemplate.createdTime | String | When the template was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.PageToken.RemediationTemplate.nextToken | String | Pagination cursor for the next page of results. |
 
 #### Command example
 
@@ -343,7 +343,7 @@ Execute a remediation action against a subject. The template must match the subj
 | --- | --- | --- |
 | template_id | Remediation template ID. Use cmdzero-remediation-template-list to find available templates. | Required |
 | subject_type | Subject type matching the template (e.g. MICROSOFT_ENTRA_USER_PRINCIPAL_NAME, CROWDSTRIKE_DEVICE_ID). | Required |
-| subject_value | The target value (e.g. user@company.com or a device ID). | Required |
+| subject_value | The target value (e.g. user@example.com or a device ID). | Required |
 | justification | Reason for executing this remediation. Recorded in the Command Zero audit trail. | Required |
 | investigation_id | The investigation this action responds to. Recorded in the justification as a correlation marker, which is the only way to find an action by investigation later - the API has no investigation field on a remediation. Strongly recommended. | Optional |
 | postback_url | URL to receive notification when remediation completes. | Optional |
@@ -367,8 +367,8 @@ Execute a remediation action against a subject. The template must match the subj
 | CommandZero.Remediation.rollbackAvailable | Boolean | True when this remediation can be reversed. |
 | CommandZero.Remediation.undoTemplateId | String | Template ID that reverses this remediation. Empty when the action is not reversible. |
 | CommandZero.Remediation.organizationId | String | Organization that owns this remediation. |
-| CommandZero.Remediation.createdTime | String | When the remediation was created. |
-| CommandZero.Remediation.updatedTime | String | When the remediation was last updated. |
+| CommandZero.Remediation.createdTime | String | When the remediation was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.Remediation.updatedTime | String | When the remediation was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
@@ -420,7 +420,7 @@ Wait for a Command Zero remediation to finish and report its outcome. Remediatio
 | CommandZero.Remediation.subject | Unknown | The target subject of the remediation. |
 | CommandZero.Remediation.error | String | Error message if failed. Empty if no error. |
 | CommandZero.Remediation.result | Unknown | Result of the remediation, when it succeeded. |
-| CommandZero.Remediation.completedTime | String | When the remediation completed. |
+| CommandZero.Remediation.completedTime | String | When the remediation completed. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 | CommandZero.Remediation.consoleUrl | String | Direct link to the remediation in the console. |
 
 #### Command example
@@ -456,7 +456,7 @@ List remediations in the organization. Use investigation_id to find the actions 
 | --- | --- | --- |
 | investigation_id | Find remediations recorded against this investigation. Correlation relies on the marker that cmdzero-remediation-create writes into the justification, so actions raised directly in the Command Zero console will not be found. Cannot be combined with filter. | Optional |
 | subject_type | Filter by subject type, for example MICROSOFT_ENTRA_USER_PRINCIPAL_NAME. Ignored when investigation_id or filter is supplied. | Optional |
-| limit | Maximum number of items to return (1-10000). Default is 50. | Optional |
+| limit | The maximum number of items to return (1-10000). Default is 50. | Optional |
 | filter | OData-style filter expression to narrow results. Supported fields are completedTime, createdTime, error, justification, organizationId, status, subjectType, templateId, updatedTime, createdBy/type, createdBy/id, createdBy/name, updatedBy/type, updatedBy/id, and updatedBy/name. | Optional |
 | next_token | Pagination cursor from a previous response. | Optional |
 
@@ -471,9 +471,9 @@ List remediations in the organization. Use investigation_id to find the actions 
 | CommandZero.Remediation.status | String | Remediation execution status. |
 | CommandZero.Remediation.justification | String | Justification provided when created. |
 | CommandZero.Remediation.error | String | Error message if failed. Empty if no error. |
-| CommandZero.Remediation.createdTime | String | When the remediation was created. |
+| CommandZero.Remediation.createdTime | String | When the remediation was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 | CommandZero.Remediation.consoleUrl | String | Direct link to the remediation in the console. |
-| CommandZero.RemediationNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.PageToken.Remediation.nextToken | String | Pagination cursor for the next page of results. |
 
 ### cmdzero-investigation-template-list
 
@@ -488,7 +488,7 @@ List investigation templates available to the organization. Use this to find the
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of items to return (1-10000). Default is 50. | Optional |
+| limit | The maximum number of items to return (1-10000). Default is 50. | Optional |
 | filter | OData-style filter expression to narrow results. Supported fields are createdTime, description, name, scenario, sensitivity, severity, slidingDate, title, updatedTime, createdBy/type, createdBy/id, createdBy/name, updatedBy/type, updatedBy/id, and updatedBy/name. | Optional |
 | next_token | Pagination cursor from a previous response. | Optional |
 
@@ -503,7 +503,7 @@ List investigation templates available to the organization. Use this to find the
 | CommandZero.InvestigationTemplate.scenario | String | The scenario this template covers. |
 | CommandZero.InvestigationTemplate.leadTypes | Unknown | Lead types this template accepts. Supply matching leads to cmdzero-investigation-create. |
 | CommandZero.InvestigationTemplate.severity | String | Default severity for investigations from this template. |
-| CommandZero.InvestigationTemplateNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.PageToken.InvestigationTemplate.nextToken | String | Pagination cursor for the next page of results. |
 
 ### cmdzero-catalog-type-list
 
@@ -518,7 +518,7 @@ List types in the Command Zero catalog. Use this to find valid type names when b
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of items to return (1-10000). Default is 50. | Optional |
+| limit | The maximum number of items to return (1-10000). Default is 50. | Optional |
 | filter | OData-style filter expression to narrow results. Supported fields are name, description, isAlert, createdTime, updatedTime, createdBy/type, createdBy/name, updatedBy/type, and updatedBy/name. | Optional |
 | next_token | Pagination cursor from a previous response. | Optional |
 
@@ -532,7 +532,7 @@ List types in the Command Zero catalog. Use this to find valid type names when b
 | CommandZero.CatalogType.isAlert | Boolean | True when this type identifies alert metadata. |
 | CommandZero.CatalogType.examples | Unknown | Example values for this type. |
 | CommandZero.CatalogType.fields | Unknown | Field structure for complex types. |
-| CommandZero.CatalogTypeNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.PageToken.CatalogType.nextToken | String | Pagination cursor for the next page of results. |
 
 ### cmdzero-business-context-list
 
@@ -547,7 +547,7 @@ List business context uploads for the organization. Returns metadata such as nam
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| limit | Maximum number of items to return (1-10000). Default is 50. | Optional |
+| limit | The maximum number of items to return (1-10000). Default is 50. | Optional |
 | filter | OData-style filter expression to narrow results. Supported fields are createdTime, description, name, organizationId, recordCount, status, subjectTypes, updatedTime, createdBy/type, createdBy/id, createdBy/name, updatedBy/type, updatedBy/id, and updatedBy/name. Records themselves are not searchable. | Optional |
 | next_token | Pagination cursor from a previous response. | Optional |
 
@@ -560,8 +560,8 @@ List business context uploads for the organization. Returns metadata such as nam
 | CommandZero.BusinessContextUpload.status | String | Processing status. One of processing, ready, or failed. |
 | CommandZero.BusinessContextUpload.recordCount | Number | Number of records in this upload. |
 | CommandZero.BusinessContextUpload.subjectTypes | Unknown | Subject types identified in this upload. |
-| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. |
-| CommandZero.BusinessContextUploadNextToken | String | Pagination cursor for the next page of results. |
+| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.PageToken.BusinessContextUpload.nextToken | String | Pagination cursor for the next page of results. |
 
 #### Command example
 
@@ -601,8 +601,8 @@ Retrieve a single business context upload by ID.
 | CommandZero.BusinessContextUpload.recordCount | Number | Number of records in this upload. |
 | CommandZero.BusinessContextUpload.subjectTypes | Unknown | Subject types identified in this upload. |
 | CommandZero.BusinessContextUpload.error | String | Error message if processing failed. Empty otherwise. |
-| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. |
-| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. |
+| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
@@ -622,7 +622,7 @@ Upload business context to enrich investigations with information about subjects
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | name | A descriptive name identifying the source system and data type, such as "HR User Directory" or "ServiceNow CMDB Servers". | Required |
-| records | JSON array of objects holding your context data. Each object should contain at least one field that maps to a subject type in the schema. Example - [{"email":"user@company.com","department":"Engineering","vip":true}]. | Required |
+| records | JSON array of objects holding your context data. Each object should contain at least one field that maps to a subject type in the schema. Example - [{"email":"user@example.com","department":"Engineering","vip":true}]. | Required |
 | schema | JSON array of annotations mapping paths in your records to Command Zero catalog types. At least two annotations are required, and at least one must map to a subject type such as EMAIL_ADDRESS or HOST_NAME. Example - [{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]. | Required |
 | description | Optional description providing additional context. | Optional |
 
@@ -637,12 +637,12 @@ Upload business context to enrich investigations with information about subjects
 | CommandZero.BusinessContextUpload.recordCount | Number | Number of records in this upload. |
 | CommandZero.BusinessContextUpload.subjectTypes | Unknown | Subject types identified in this upload. |
 | CommandZero.BusinessContextUpload.error | String | Error message if processing failed. Empty otherwise. |
-| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. |
-| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. |
+| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
-```!cmdzero-business-context-upload name="HR User Directory" records=`[{"email":"user@company.com","department":"Engineering","vip":true}]` schema=`[{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]` description="Workday export"```
+```!cmdzero-business-context-upload name="HR User Directory" records=`[{"email":"user@example.com","department":"Engineering","vip":true}]` schema=`[{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]` description="Workday export"```
 
 #### Human Readable Output
 
@@ -669,7 +669,7 @@ Replace an existing business context upload. This completely replaces the previo
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | upload_id | The business context upload ID to replace. | Required |
-| records | JSON array of objects holding your context data. Each object should contain at least one field that maps to a subject type in the schema. Example - [{"email":"user@company.com","department":"Engineering","vip":true}]. | Optional |
+| records | JSON array of objects holding your context data. Each object should contain at least one field that maps to a subject type in the schema. Example - [{"email":"user@example.com","department":"Engineering","vip":true}]. | Optional |
 | schema | JSON array of annotations mapping paths in your records to Command Zero catalog types. At least two annotations are required, and at least one must map to a subject type such as EMAIL_ADDRESS or HOST_NAME. Example - [{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]. | Optional |
 | name | Updated name. The existing name is kept if omitted. | Optional |
 | description | Updated description. The existing description is kept if omitted. | Optional |
@@ -685,12 +685,12 @@ Replace an existing business context upload. This completely replaces the previo
 | CommandZero.BusinessContextUpload.recordCount | Number | Number of records in this upload. |
 | CommandZero.BusinessContextUpload.subjectTypes | Unknown | Subject types identified in this upload. |
 | CommandZero.BusinessContextUpload.error | String | Error message if processing failed. Empty otherwise. |
-| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. |
-| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. |
+| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
-```!cmdzero-business-context-replace upload_id=f47ac10b-58cc-4372-a567-0e02b2c3d479 records=`[{"email":"user@company.com","department":"Platform"}]` schema=`[{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]` ```
+```!cmdzero-business-context-replace upload_id=f47ac10b-58cc-4372-a567-0e02b2c3d479 records=`[{"email":"user@example.com","department":"Platform"}]` schema=`[{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]` ```
 
 Renaming without resubmitting the records is also allowed:
 
@@ -754,8 +754,8 @@ Wait for a business context upload to finish processing. Context is only applied
 | CommandZero.BusinessContextUpload.recordCount | Number | Number of records in this upload. |
 | CommandZero.BusinessContextUpload.subjectTypes | Unknown | Subject types identified in this upload. |
 | CommandZero.BusinessContextUpload.error | String | Error message if processing failed. Empty otherwise. |
-| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. |
-| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. |
+| CommandZero.BusinessContextUpload.createdTime | String | When this upload was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
+| CommandZero.BusinessContextUpload.updatedTime | String | When this upload was last updated. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
@@ -794,9 +794,9 @@ Create a Command Zero investigation from alert data or a template. Alert submiss
 | description | Detailed description of the investigation. Required when submitting alert_type and alert_data without an alert_schema. Otherwise defaults to the alert description. | Optional |
 | category | Category of the investigation, such as Phishing, Malware, or Credential Compromise. | Optional |
 | tags | JSON array of tags to apply to the investigation. Example - ["urgent","vip-user"]. | Optional |
-| nosettle | Prevents automated report generation and settlement notifications when the investigation completes. Use when exercising the integration rather than running a real investigation. Possible values are: true, false. Default is false. | Optional |
+| nosettle | Whether to prevent automated report generation and settlement notifications when the investigation completes. Use when exercising the integration rather than running a real investigation. Possible values are: true, false. Default is false. | Optional |
 | template_id | Investigation template ID for template-based investigations. Use instead of alert_data and alert_schema. | Optional |
-| leads | JSON array of lead objects when using template_id. Example - [{"type":"EMAIL_ADDRESS","value":"user@company.com"}]. | Optional |
+| leads | JSON array of lead objects when using template_id. Example - [{"type":"EMAIL_ADDRESS","value":"user@example.com"}]. | Optional |
 | title | Investigation title. Optional override. | Optional |
 | start_time | ISO 8601 start time for template investigations. | Optional |
 | end_time | ISO 8601 end time for template investigations. | Optional |
@@ -817,11 +817,11 @@ Create a Command Zero investigation from alert data or a template. Alert submiss
 | CommandZero.Investigation.consoleUrl | String | Direct link to the investigation in the console. |
 | CommandZero.Investigation.investigationUrl | String | API URL to retrieve investigation status and results. |
 | CommandZero.Investigation.organizationId | String | Organization that owns this investigation. |
-| CommandZero.Investigation.createdTime | String | When the investigation was created. |
+| CommandZero.Investigation.createdTime | String | When the investigation was created. In ISO 8601 format \(e.g., 2026-01-15T12:34:56Z\). |
 
 #### Command example
 
-```!cmdzero-investigation-create alert_type=EmailMalwareDetected alert_data=`{"alert_title":"Malicious file attached to email","sender":{"email":"attacker@example.com"}}` alert_schema=`[{"path":"alert_title","type":"ALERT_TITLE"},{"path":"sender.email","type":"EMAIL_ADDRESS"}]` title="Malicious file detected in email"```
+```!cmdzero-investigation-create alert_type=EmailMalwareDetected alert_data=`{"alert_title":"Malicious file attached to email","alert_description":"An inbound email contained an attachment whose hash matches a known test malware sample.","sender":{"email":"attacker@example.com"}}` alert_schema=`[{"path":"alert_title","type":"ALERT_TITLE"},{"path":"alert_description","type":"ALERT_DESCRIPTION"},{"path":"sender.email","type":"EMAIL_ADDRESS"}]` title="Malicious file detected in email"```
 
 See [Submitting an alert: the three forms](#submitting-an-alert-the-three-forms)
 before choosing between a catalog type and annotations.
@@ -865,7 +865,7 @@ Response action governance is enforced by Command Zero, not by this
 integration. `cmdzero-remediation-create` reports the outcome and does not
 attempt to work around a decision:
 
-| Outcome | Meaning | Playbook behaviour |
+| Outcome | Meaning | Playbook behavior |
 | --- | --- | --- |
 | `executed` | The action was accepted and is running. | Continue. |
 | `blocked` | A governance policy refused the action (HTTP 403). | Returned as a result, not an error. Record and continue. |
@@ -887,7 +887,7 @@ to wait for.
 
 `status` is an open enumeration. Known values are `success`, `failed`,
 `not_found`, `unchanged` (the subject was already in the desired state), and
-`interrupted`. Any unrecognised value is treated as final rather than polled
+`interrupted`. Any unrecognized value is treated as final rather than polled
 until timeout.
 
 ## Playbooks
@@ -933,7 +933,7 @@ Either way, actions taken in your stack are reported by passing them to
   {
     "system": "ServiceNow",
     "action": "Incident raised",
-    "target": "user@company.com",
+    "target": "user@example.com",
     "status": "completed",
     "reference": "INC0012345"
   },
@@ -1095,7 +1095,7 @@ by metadata — name, status, record count — but not by what is inside them.
 
 > **Watchlists and Exclusions are not yet available in the Command Zero API.**
 > When they are, they belong alongside this. Until then, business context is the
-> only context type this pack can synchronise, and the pre-investigation
+> only context type this pack can synchronize, and the pre-investigation
 > Exclusion check described in the product documentation is not something this
 > integration can apply.
 

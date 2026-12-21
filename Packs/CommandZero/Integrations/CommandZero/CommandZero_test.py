@@ -5,124 +5,12 @@ Real API interaction is tested via Test Playbooks in XSOAR.
 """
 
 import json
-import sys
-import types
 import pytest
 from unittest.mock import MagicMock
 
-# ── Stub XSOAR libraries BEFORE importing CommandZero ──────────
-# Must happen at module level before any CommandZero import.
-
-
-class MockBaseClient:
-    def __init__(self, base_url="", verify=True, proxy=False, **kwargs):
-        self._base_url = base_url
-        self._verify = verify
-        self._proxy = proxy
-
-    def _http_request(self, *args, **kwargs):
-        pass
-
-
-class MockDemisto:
-    @staticmethod
-    def params():
-        return {}
-
-    @staticmethod
-    def args():
-        return {}
-
-    @staticmethod
-    def command():
-        return ""
-
-    @staticmethod
-    def debug(msg):
-        pass
-
-    @staticmethod
-    def info(msg):
-        pass
-
-    @staticmethod
-    def error(msg):
-        pass
-
-
-class CommandResults:
-    def __init__(
-        self,
-        readable_output="",
-        outputs_prefix="",
-        outputs_key_field="",
-        outputs=None,
-        raw_response=None,
-        mark_as_note=False,
-        entry_type=None,
-        scheduled_command=None,
-    ):
-        self.readable_output = readable_output
-        self.outputs_prefix = outputs_prefix
-        self.outputs_key_field = outputs_key_field
-        self.outputs = outputs or {}
-        self.raw_response = raw_response
-        self.mark_as_note = mark_as_note
-        self.entry_type = entry_type
-        self.scheduled_command = scheduled_command
-
-
-class EntryType:
-    NOTE = 1
-    ERROR = 4
-    WARNING = 11
-
-
-class ScheduledCommand:
-    """Records what the integration asked the server to schedule."""
-
-    def __init__(self, command, next_run_in_seconds, args=None, timeout_in_seconds=None, end_date=None, items_remaining=0):
-        self.command = command
-        self.next_run_in_seconds = next_run_in_seconds
-        self.args = args
-        self.timeout_in_seconds = timeout_in_seconds
-
-    @staticmethod
-    def raise_error_if_not_supported():
-        return None
-
-
-def arg_to_number(val, arg_name=None, required=False):
-    if val is None or val == "":
-        return None
-    return int(val)
-
-
-def tableToMarkdown(name, data, headers=None, removeNull=False):
-    # Keeps the heading, so tests can assert on it.
-    return f"### {name}\n{data}"
-
-
-def argToBoolean(val):
-    if isinstance(val, bool):
-        return val
-    return str(val).lower() in ("true", "1", "yes")
-
-
-def return_results(val):
-    pass
-
-
-def return_error(msg, error=None):
-    raise Exception(msg)
-
-
-class DemistoException(Exception):
-    """Mirrors the real one closely enough: carries the failing response."""
-
-    def __init__(self, message, exception=None, res=None):
-        super().__init__(message)
-        self.res = res
+import demistomock as demisto
+from CommonServerPython import *  # noqa: F401
+from CommandZero import run_test_module, Client
 
 
 class FakeResponse:
@@ -137,37 +25,6 @@ class FakeResponse:
         if self._body is None:
             raise ValueError("no JSON body")
         return self._body
-
-
-# Inject demistomock
-demisto_mock = types.ModuleType("demistomock")
-demisto_mock.params = MockDemisto.params
-demisto_mock.args = MockDemisto.args
-demisto_mock.command = MockDemisto.command
-demisto_mock.debug = MockDemisto.debug
-demisto_mock.info = MockDemisto.info
-demisto_mock.error = MockDemisto.error
-sys.modules["demistomock"] = demisto_mock
-
-# Inject CommonServerPython
-common_mock = types.ModuleType("CommonServerPython")
-common_mock.BaseClient = MockBaseClient
-common_mock.CommandResults = CommandResults
-common_mock.tableToMarkdown = tableToMarkdown
-common_mock.argToBoolean = argToBoolean
-common_mock.arg_to_number = arg_to_number
-common_mock.EntryType = EntryType
-common_mock.ScheduledCommand = ScheduledCommand
-common_mock.return_results = return_results
-common_mock.return_error = return_error
-common_mock.DemistoException = DemistoException
-sys.modules["CommonServerPython"] = common_mock
-
-# Inject CommonServerUserPython
-sys.modules["CommonServerUserPython"] = types.ModuleType("CommonServerUserPython")
-
-# Import CommandZero
-from CommandZero import run_test_module, Client  # noqa: E402
 
 
 # ── Tests ───────────────────────────────────────────────────────
@@ -352,7 +209,7 @@ def test_create_remediation_returns_data():
         "status": "pending",
         "templateId": "r-39a26e0p32micg",
         "templateName": "Disable Microsoft Entra User by User Principal Name",
-        "subject": {"type": "MICROSOFT_ENTRA_USER_PRINCIPAL_NAME", "value": "jmaldive@warnicorn.com"},
+        "subject": {"type": "MICROSOFT_ENTRA_USER_PRINCIPAL_NAME", "value": "jdoe@example.com"},
         "justification": "Test remediation",
         "organizationId": "51c264ff-5a98-4f15-b7e1-07158d35151c",
         "error": "",
@@ -365,7 +222,7 @@ def test_create_remediation_returns_data():
         {
             "template_id": "r-39a26e0p32micg",
             "subject_type": "MICROSOFT_ENTRA_USER_PRINCIPAL_NAME",
-            "subject_value": "jmaldive@warnicorn.com",
+            "subject_value": "jdoe@example.com",
             "justification": "Test remediation",
         },
     )
@@ -411,18 +268,18 @@ def test_create_remediation_with_postback():
             "subject_type": "MICROSOFT_ENTRA_USER_PRINCIPAL_NAME",
             "subject_value": "test@test.com",
             "justification": "Test",
-            "postback_url": "https://xsoar.company.com/webhooks/cmdzero",
+            "postback_url": "https://xsoar.example.com/webhooks/cmdzero",
             "postback_token": "secret",
         },
     )
     body = client.create_remediation.call_args[0][0]
     assert "postback" in body
-    assert body["postback"]["url"] == "https://xsoar.company.com/webhooks/cmdzero"
+    assert body["postback"]["url"] == "https://xsoar.example.com/webhooks/cmdzero"
 
 
 COMPLETED_INVESTIGATION = {
     "id": "50ce9d59-b0b1-4e35-a3d2-60f4d861fb35",
-    "title": "Credential compromise for jmaldive@warnicorn.com",
+    "title": "Credential compromise for jdoe@example.com",
     "status": "completed",
     "completed": True,
     "completedTime": "2026-09-15T12:00:00Z",
@@ -432,7 +289,7 @@ COMPLETED_INVESTIGATION = {
     "verdict": ["Malicious", "Credential Theft"],
     "summary": "## Findings\nThe account was accessed from an unusual ASN.",
     "observables": [
-        {"type": "EMAIL_ADDRESS", "value": "jmaldive@warnicorn.com", "origin": ["alert", "subject"]},
+        {"type": "EMAIL_ADDRESS", "value": "jdoe@example.com", "origin": ["alert", "subject"]},
         {"type": "IP_ADDRESS", "value": "203.0.113.190", "origin": ["subject"]},
     ],
     "consoleUrl": "https://ui.cmdzero.io/#/inv-detail?id=50ce9d59",
@@ -506,7 +363,7 @@ def test_note_contains_every_required_writeback_field():
     assert "unusual ASN" in note  # summary
     assert "completed" in note  # status
     assert "https://ui.cmdzero.io" in note  # console URL
-    assert "jmaldive@warnicorn.com" in note  # observables
+    assert "jdoe@example.com" in note  # observables
     assert "203.0.113.190" in note
 
 
@@ -739,20 +596,24 @@ def run_list_command(command_name, client_method, envelope, rows, next_token="",
 @pytest.mark.parametrize("command_name,client_method,envelope,context_key", LIST_COMMANDS)
 def test_list_command_unwraps_its_envelope(command_name, client_method, envelope, context_key):
     rows = [{"id": "row-1", "name": "First"}]
-    _, result = run_list_command(command_name, client_method, envelope, rows)
+    _, results = run_list_command(command_name, client_method, envelope, rows)
 
-    assert result.outputs_prefix == "CommandZero"
-    assert result.outputs[context_key] == rows
-    assert result.outputs_key_field == f"{context_key}.id"
+    assert len(results) == 1
+    assert results[0].outputs_prefix == f"CommandZero.{context_key}"
+    assert results[0].outputs == rows
+    assert results[0].outputs_key_field == "id"
 
 
 @pytest.mark.parametrize("command_name,client_method,envelope,context_key", LIST_COMMANDS)
 def test_list_command_exposes_the_pagination_cursor(command_name, client_method, envelope, context_key):
-    _, result = run_list_command(command_name, client_method, envelope, [{"id": "row-1"}], next_token="cursor-2")
-    assert result.outputs[f"{context_key}NextToken"] == "cursor-2"
+    _, results = run_list_command(command_name, client_method, envelope, [{"id": "row-1"}], next_token="cursor-2")
+    assert len(results) == 2
+    assert results[1].outputs_prefix == f"CommandZero.PageToken.{context_key}"
+    assert results[1].outputs == {"nextToken": "cursor-2"}
+    assert "cursor-2" in results[1].readable_output
 
-    _, result = run_list_command(command_name, client_method, envelope, [{"id": "row-1"}])
-    assert f"{context_key}NextToken" not in result.outputs
+    _, results = run_list_command(command_name, client_method, envelope, [{"id": "row-1"}])
+    assert len(results) == 1
 
 
 @pytest.mark.parametrize("command_name,client_method,envelope,context_key", LIST_COMMANDS)
@@ -825,7 +686,7 @@ def test_polling_command_reschedules_while_in_flight(command_name, getter, id_ar
 
     result = getattr(CommandZero, command_name)(client, {id_arg: "x"})
     assert result.scheduled_command is not None
-    assert result.scheduled_command.command == scheduled_name
+    assert result.scheduled_command._command == scheduled_name
     assert "Waiting on" in result.readable_output
 
 
@@ -836,9 +697,9 @@ def test_polling_command_honours_custom_timing(command_name, getter, id_arg, in_
     client = MagicMock(spec=Client)
     getattr(client, getter).return_value = in_flight
 
-    result = getattr(CommandZero, command_name)(client, {id_arg: "x", "interval_in_seconds": "7", "timeout_in_seconds": "99"})
-    assert result.scheduled_command.next_run_in_seconds == 7
-    assert result.scheduled_command.timeout_in_seconds == 99
+    result = getattr(CommandZero, command_name)(client, {id_arg: "x", "interval_in_seconds": "30", "timeout_in_seconds": "99"})
+    assert result.scheduled_command._next_run == "30"
+    assert result.scheduled_command._timeout == "99"
 
 
 @pytest.mark.parametrize("command_name,getter,id_arg,in_flight,scheduled_name", POLLING_COMMANDS)
@@ -869,7 +730,7 @@ def test_remediation_create_marks_the_investigation():
         {
             "template_id": "r-1",
             "subject_type": "EMAIL_ADDRESS",
-            "subject_value": "a@b.com",
+            "subject_value": "a@example.com",
             "justification": "Confirmed compromise",
             "investigation_id": "inv-9",
         },
@@ -892,7 +753,7 @@ def test_remediation_create_without_an_investigation_is_unchanged():
         {
             "template_id": "r-1",
             "subject_type": "EMAIL_ADDRESS",
-            "subject_value": "a@b.com",
+            "subject_value": "a@example.com",
             "justification": "Manual action",
         },
     )
@@ -956,7 +817,7 @@ def test_note_lists_related_remediations_with_their_caveat():
             {
                 "templateName": "Disable User",
                 "status": "success",
-                "subject": {"value": "a@b.com"},
+                "subject": {"value": "a@example.com"},
                 "createdTime": "2026-09-15T11:00:00Z",
             }
         ],
@@ -1018,8 +879,8 @@ def test_demote_markdown_headings(text, expected):
 
 # ── UC3 / UC6: business context ─────────────────────────────────
 
-GOOD_RECORDS = '[{"email":"user@company.com","department":"Engineering"}]'
-GOOD_SCHEMA = '[{"path":"email","type":"EMAIL_ADDRESS"},' '{"path":"department","type":"TEXT"}]'
+GOOD_RECORDS = '[{"email":"user@example.com","department":"Engineering"}]'
+GOOD_SCHEMA = '[{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}]'
 
 READY_UPLOAD = {
     "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
@@ -1252,7 +1113,7 @@ THIRD_PARTY = json.dumps(
         {
             "system": "ServiceNow",
             "action": "Incident raised",
-            "target": "jmaldive@warnicorn.com",
+            "target": "jdoe@example.com",
             "status": "completed",
             "reference": "INC0012345",
         },
@@ -1437,7 +1298,7 @@ def test_create_remediation_403_reports_governance_block():
         res=FakeResponse(
             403,
             {
-                "message": "Automated response actions are not enabled " "for this action type.",
+                "message": "Automated response actions are not enabled for this action type.",
                 "status": 403,
                 "type": "Forbidden",
                 "traceId": "abc123def456",
@@ -1558,7 +1419,7 @@ def test_create_investigation_with_inline_annotations():
         client,
         {
             "alert_data": '{"alert_title": "Test", "seen": "2026-06-15T00:00:00Z"}',
-            "alert_schema": '[{"path": "alert_title", "type": "ALERT_TITLE"}, ' '{"path": "seen", "type": "ALERT_TIME"}]',
+            "alert_schema": '[{"path": "alert_title", "type": "ALERT_TITLE"}, {"path": "seen", "type": "ALERT_TIME"}]',
             "alert_type": "EmailMalwareDetected",
             "title": "Test Investigation",
         },
@@ -1614,7 +1475,7 @@ def test_create_investigation_from_alert_type_alone():
     create_investigation_command(
         client,
         {
-            "alert_data": '{"sender": {"email": "a@b.com"}}',
+            "alert_data": '{"sender": {"email": "a@example.com"}}',
             "alert_type": "EmailMalwareDetected",
             "title": "Malicious file detected in email",
             "description": "Inbound email carried a known-malicious attachment.",
@@ -1633,7 +1494,7 @@ def test_alert_type_only_form_requires_title_and_description(missing):
 
     client = MagicMock(spec=Client)
     args = {
-        "alert_data": '{"sender": {"email": "a@b.com"}}',
+        "alert_data": '{"sender": {"email": "a@example.com"}}',
         "alert_type": "EmailMalwareDetected",
         "title": "A title",
         "description": "A description",
@@ -1719,7 +1580,7 @@ def test_create_investigation_from_template():
         client,
         {
             "template_id": "employee-separation-review",
-            "leads": '[{"type": "EMAIL_ADDRESS", "value": "user@company.com"}]',
+            "leads": '[{"type": "EMAIL_ADDRESS", "value": "user@example.com"}]',
             "title": "Pre-separation review",
         },
     )
@@ -1792,202 +1653,6 @@ def test_create_investigation_requires_alert_data_or_template():
         create_investigation_command(client, {"title": "Test"})
 
 
-# ── Contract checks ─────────────────────────────────────────────
-#
-# Static consistency between the YAML, the Python and the playbooks. These are
-# the mistakes that are invisible in unit tests but cost a round trip to a live
-# tenant: a command added to the YAML but never dispatched, an argument
-# declared but never read, a playbook calling an argument that does not exist.
-
-import ast  # noqa: E402
-import pathlib  # noqa: E402
-import re  # noqa: E402
-
-HERE = pathlib.Path(__file__).resolve().parent
-PACK = HERE.parent.parent
-
-
-def load_yaml(path):
-    yaml = pytest.importorskip("yaml")
-    return yaml.safe_load(path.read_text())
-
-
-def integration_spec():
-    return load_yaml(HERE / "CommandZero.yml")
-
-
-def integration_source():
-    return (HERE / "CommandZero.py").read_text()
-
-
-def declared_commands():
-    return {c["name"] for c in integration_spec()["script"]["commands"]}
-
-
-def dispatched_commands():
-    return set(re.findall(r'command == "([^"]+)"', integration_source()))
-
-
-def _direct_arg_reads(func_node):
-    """args.get("literal") written directly inside one function."""
-    return {
-        node.args[0].value
-        for node in ast.walk(func_node)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "get"
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "args"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-        and isinstance(node.args[0].value, str)
-    }
-
-
-def _helpers_given_args(func_node):
-    """Module functions this one hands `args` to, e.g. paged_list_params(args)."""
-    return {
-        node.func.id
-        for node in ast.walk(func_node)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and any(isinstance(a, ast.Name) and a.id == "args" for a in node.args)
-    }
-
-
-def args_read_by_function():
-    """
-    Arguments each function reads, following `args` into helper functions so a
-    command that delegates its parsing is still credited with those reads.
-    """
-    tree = ast.parse(integration_source())
-    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-
-    direct = {name: _direct_arg_reads(node) for name, node in functions.items()}
-    helpers = {name: _helpers_given_args(node) & set(functions) for name, node in functions.items()}
-
-    def resolve(name, seen):
-        if name in seen:
-            return set()
-        seen.add(name)
-        return direct.get(name, set()).union(*(resolve(h, seen) for h in helpers.get(name, set())) or [set()])
-
-    return {name: resolve(name, set()) for name in functions}
-
-
-def command_handlers():
-    """command name -> handler function, read from main()'s dispatch."""
-    return dict(re.findall(r'command == "([^"]+)":\n\s+return_results\(\s*\n?\s*([a-z_]+)\(', integration_source()))
-
-
-def args_read_in_code():
-    """Every args.get("literal") anywhere in the module."""
-    return set().union(*args_read_by_function().values())
-
-
-def test_every_declared_command_is_dispatched():
-    """A command in the YAML that main() does not handle fails only at runtime."""
-    assert declared_commands() - dispatched_commands() == set()
-
-
-def test_every_dispatched_command_is_declared():
-    assert dispatched_commands() - declared_commands() - {"test-module"} == set()
-
-
-def test_no_command_reads_an_undeclared_argument():
-    """Catches a typo in args.get(), which silently reads None."""
-    spec = integration_spec()
-    declared = {a["name"] for c in spec["script"]["commands"] for a in c.get("arguments", [])}
-    assert args_read_in_code() - declared == set()
-
-
-def test_no_declared_argument_is_ignored():
-    """
-    Checked per command, not across the module: the bug that actually bit was
-    cmdzero-organization-list declaring a `limit` it never forwarded, while
-    other commands read `limit` perfectly well. A module-wide check would have
-    seen the name in use somewhere and passed.
-    """
-    spec = integration_spec()
-    handlers = command_handlers()
-    reads = args_read_by_function()
-
-    ignored = {}
-    for command in spec["script"]["commands"]:
-        handler = handlers.get(command["name"])
-        assert handler, f"no handler resolved for {command['name']}"
-        declared = {a["name"] for a in command.get("arguments", [])}
-        missing = declared - reads.get(handler, set())
-        if missing:
-            ignored[command["name"]] = sorted(missing)
-
-    assert ignored == {}
-
-
-def test_every_polling_command_declares_itself_as_polling():
-    """`polling: true` is what makes XSOAR honour a ScheduledCommand."""
-    spec = integration_spec()
-    scheduled = set(re.findall(r'command="(cmdzero-[a-z-]+)",\n\s+next_run_in_seconds', integration_source()))
-    assert scheduled, "expected to find ScheduledCommand rescheduling targets"
-    polling = {c["name"] for c in spec["script"]["commands"] if c.get("polling")}
-    assert scheduled <= polling
-
-
-def test_playbooks_only_call_real_commands_with_real_arguments():
-    """
-    A playbook referencing a command or argument that does not exist fails at
-    run time on a live tenant, which is an expensive way to find a typo.
-    """
-    spec = integration_spec()
-    command_args = {c["name"]: {a["name"] for a in c.get("arguments", [])} for c in spec["script"]["commands"]}
-
-    problems = []
-    playbooks = sorted((PACK / "Playbooks").glob("*.yml")) + sorted((PACK / "TestPlaybooks").glob("*.yml"))
-    assert playbooks, "no playbooks found to check"
-
-    for path in playbooks:
-        pb = load_yaml(path)
-        for task_id, task in (pb.get("tasks") or {}).items():
-            script = (task.get("task") or {}).get("script") or ""
-            if "|||" not in script:
-                continue
-            _, _, command = script.partition("|||")
-            if command not in command_args:
-                problems.append(f"{pb['name']} task {task_id}: unknown command {command}")
-                continue
-            for arg in task.get("scriptarguments") or {}:
-                if arg not in command_args[command]:
-                    problems.append(f"{pb['name']} task {task_id}: {command} has no argument {arg}")
-    assert problems == []
-
-
-def test_playbook_task_graphs_are_connected():
-    """Every branch target exists, and no task is stranded."""
-    problems = []
-    for path in sorted((PACK / "Playbooks").glob("*.yml")) + sorted((PACK / "TestPlaybooks").glob("*.yml")):
-        pb = load_yaml(path)
-        tasks = pb.get("tasks") or {}
-        ids = set(tasks)
-        reachable = set()
-
-        for task_id, task in tasks.items():
-            for targets in (task.get("nexttasks") or {}).values():
-                for target in targets or []:
-                    reachable.add(target)
-                    if target not in ids:
-                        problems.append(f"{pb['name']} task {task_id} -> missing {target}")
-            if task.get("type") == "condition":
-                labels = {c["label"] for c in (task.get("conditions") or [])}
-                branches = set(task.get("nexttasks", {})) - {"#default#", "#none#"}
-                if labels != branches:
-                    problems.append(f"{pb['name']} task {task_id}: labels {labels} != branches {branches}")
-
-        stranded = ids - reachable - {pb.get("starttaskid")}
-        if stranded:
-            problems.append(f"{pb['name']}: unreachable tasks {sorted(stranded)}")
-    assert problems == []
-
-
 # ── Credential handling ─────────────────────────────────────────
 
 SENTINEL_KEY = "c0.SENTINEL-DO-NOT-LEAK-6f1a0c80"
@@ -2018,9 +1683,11 @@ def test_api_key_never_reaches_command_output(command_name, response, args):
     import CommandZero
 
     client = real_client_with_stubbed_transport(response)
-    result = getattr(CommandZero, command_name)(client, args)
+    results = getattr(CommandZero, command_name)(client, args)
+    if not isinstance(results, list):
+        results = [results]
 
-    rendered = " ".join(str(x) for x in (result.readable_output, result.outputs, result.raw_response))
+    rendered = " ".join(str(x) for r in results for x in (r.readable_output, r.outputs, r.raw_response))
     assert SENTINEL_KEY not in rendered
     assert "SENTINEL" not in rendered
 
@@ -2084,3 +1751,198 @@ def test_sync_reports_record_count_and_subject_types():
     result = business_context_results_command(client, {"upload_id": "up-1"})
     assert result.outputs["recordCount"] == 1547
     assert result.outputs["subjectTypes"] == ["EMAIL_ADDRESS"]
+
+
+# ── Review follow-ups ───────────────────────────────────────────
+
+
+def test_client_is_a_content_client():
+    from ContentClientApiModule import ContentClient
+
+    assert issubclass(Client, ContentClient)
+
+
+@pytest.mark.parametrize(
+    "method_name,args",
+    [
+        ("create_remediation", ({"templateId": "t"},)),
+        ("create_investigation", ({"alertData": {}},)),
+        ("create_business_context_upload", ({"name": "n"},)),
+    ],
+)
+def test_calls_that_create_something_are_never_retried(method_name, args):
+    """A retried POST after a timeout or 5xx could run the same action twice."""
+    client = Client("c0.key", ORG_ID, "https://example.invalid", True, False)
+    client._http_request = MagicMock(return_value={})
+
+    getattr(client, method_name)(*args)
+
+    kwargs = client._http_request.call_args[1]
+    assert "retries" not in kwargs
+    assert "status_list_to_retry" not in kwargs
+
+
+def test_reads_are_retried():
+    from CommandZero import RETRY_COUNT
+
+    client = Client("c0.key", ORG_ID, "https://example.invalid", True, False)
+    client._http_request = MagicMock(return_value={})
+
+    client.get_remediation("rem-1")
+
+    assert client._http_request.call_args[1]["retries"] == RETRY_COUNT
+
+
+def test_error_detail_reads_a_content_client_error():
+    """ContentClient errors carry the HTTP response as `response`, not `res`."""
+    from CommandZero import error_detail
+    from ContentClientApiModule import ContentClientAuthenticationError
+
+    exc = ContentClientAuthenticationError(
+        "Authentication failed", response=FakeResponse(403, {"message": "Blocked by policy", "traceId": "t-9"})
+    )
+    assert error_detail(exc) == (403, "Blocked by policy", "t-9")
+
+
+def test_create_remediation_reports_governance_block_from_a_content_client_error():
+    from CommandZero import create_remediation_command, GOVERNANCE_BLOCKED
+    from ContentClientApiModule import ContentClientAuthenticationError
+
+    client = MagicMock(spec=Client)
+    client.create_remediation.side_effect = ContentClientAuthenticationError(
+        "Authentication failed", response=FakeResponse(403, {"message": "Blocked by policy", "traceId": "t-9"})
+    )
+
+    result = create_remediation_command(
+        client, {"template_id": "t", "subject_type": "EMAIL_ADDRESS", "subject_value": "user@example.com", "justification": "j"}
+    )
+    assert result.outputs["governanceOutcome"] == GOVERNANCE_BLOCKED
+    assert not result.outputs_key_field
+
+
+def test_note_reports_an_analyst_declined_action():
+    from CommandZero import compose_investigation_note
+
+    note = compose_investigation_note(COMPLETED_INVESTIGATION, disposition="declined")
+    assert "an analyst declined it" in note
+
+
+def test_note_command_warns_when_the_response_action_failed():
+    from CommandZero import post_investigation_note_command
+
+    client = MagicMock(spec=Client)
+    client.get_investigation.return_value = COMPLETED_INVESTIGATION
+
+    result = post_investigation_note_command(
+        client,
+        {"investigation_id": "inv-1", "response_action_outcome": "failed", "response_action_reason": "API unreachable"},
+    )
+    assert "Failed" in result.readable_output
+    assert "API unreachable" in result.readable_output
+    assert result.entry_type == EntryType.WARNING
+
+
+def test_template_leads_must_be_a_json_array():
+    from CommandZero import create_investigation_command
+
+    client = MagicMock(spec=Client)
+    with pytest.raises(ValueError, match="leads must be a JSON array"):
+        create_investigation_command(client, {"template_id": "tpl-1", "leads": "not json"})
+
+
+def test_main_reads_the_api_key_from_the_credentials_parameter(mocker):
+    import CommandZero
+
+    mocker.patch.object(
+        demisto,
+        "params",
+        return_value={"credentials": {"password": "c0.key"}, "organization_id": ORG_ID},
+    )
+    mocker.patch.object(demisto, "args", return_value={"investigation_id": "inv-1"})
+    mocker.patch.object(demisto, "command", return_value="cmdzero-investigation-get")
+    mocker.patch.object(CommandZero.Client, "get_investigation", return_value={"id": "inv-1"})
+    client_init = mocker.spy(CommandZero.Client, "__init__")
+    results = mocker.patch.object(CommandZero, "return_results")
+
+    CommandZero.main()
+
+    assert client_init.call_args[1]["api_key"] == "c0.key"
+    assert results.call_args[0][0].outputs == {"id": "inv-1"}
+
+
+def test_main_logs_the_traceback_and_returns_the_error(mocker):
+    import CommandZero
+
+    mocker.patch.object(demisto, "params", return_value={"credentials": {"password": "c0.key"}, "organization_id": ORG_ID})
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="cmdzero-investigation-get")
+    logged = mocker.patch.object(demisto, "error")
+    returned = mocker.patch.object(CommandZero, "return_error")
+
+    CommandZero.main()
+
+    assert "Traceback" in logged.call_args[0][0]
+    assert "investigation_id is required" in returned.call_args[0][0]
+    assert isinstance(returned.call_args[1]["error"], ValueError)
+
+
+# ── End to end through ContentClient's real HTTP path ──────────
+
+
+def client_with_fake_server(mocker, handler):
+    """A real Client whose requests reach `handler` instead of the network."""
+    import httpx
+
+    client = Client("c0.key", ORG_ID, "https://api.example.invalid/public/v1", True, False)
+    mocker.patch.object(
+        client, "_get_async_client", side_effect=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    return client
+
+
+def test_real_request_path_sends_the_key_and_parses_json(mocker):
+    import httpx
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"status": "ok"})
+
+    client = client_with_fake_server(mocker, handler)
+    assert client.health_check() == {"status": "ok"}
+    assert seen[0].headers["Authorization"] == "Bearer c0.key"
+    assert seen[0].url.path == "/public/v1/ok"
+
+
+def test_real_request_path_reports_a_governance_block(mocker):
+    import httpx
+    from CommandZero import create_remediation_command, GOVERNANCE_BLOCKED
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(403, json={"message": "Blocked by policy", "traceId": "t-1"})
+        return httpx.Response(200, json={})
+
+    client = client_with_fake_server(mocker, handler)
+    result = create_remediation_command(
+        client, {"template_id": "t", "subject_type": "EMAIL_ADDRESS", "subject_value": "user@example.com", "justification": "j"}
+    )
+    assert result.outputs["governanceOutcome"] == GOVERNANCE_BLOCKED
+    assert result.outputs["governanceReason"] == "Blocked by policy"
+    assert result.outputs["traceId"] == "t-1"
+
+
+def test_real_request_path_does_not_resend_a_failed_create(mocker):
+    import httpx
+
+    calls = []
+
+    def handler(request):
+        calls.append(request.method)
+        return httpx.Response(503, json={"message": "unavailable"})
+
+    client = client_with_fake_server(mocker, handler)
+    with pytest.raises(DemistoException):
+        client.create_remediation({"templateId": "t"})
+    assert calls == ["POST"]

@@ -24,7 +24,7 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-        - "1"
+        - '6'
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -89,7 +89,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 195
+          "y": 370
         }
       }
     note: false
@@ -138,7 +138,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 370
+          "y": 545
         }
       }
     note: false
@@ -184,7 +184,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 545
+          "y": 720
         }
       }
     note: false
@@ -230,7 +230,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 720
+          "y": 895
         }
       }
     note: false
@@ -258,7 +258,78 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 895
+          "y": 1070
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '6':
+    id: '6'
+    taskid: ebd4b2fe-feb9-5351-aeab-e01bb3b2f0f1
+    type: condition
+    task:
+      id: ebd4b2fe-feb9-5351-aeab-e01bb3b2f0f1
+      version: -1
+      name: Is the Command Zero integration available?
+      description: Checks that an enabled Command Zero instance exists before the first command runs.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+        - '7'
+      "yes":
+        - "1"
+    scriptarguments:
+      brandname:
+        simple: CommandZero
+    results:
+      - IsIntegrationAvailable
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '7':
+    id: '7'
+    taskid: a4f8e6aa-e97c-5c69-a90b-8090b4007325
+    type: regular
+    task:
+      id: a4f8e6aa-e97c-5c69-a90b-8090b4007325
+      version: -1
+      name: Report that Command Zero is not available
+      description: Stops the playbook with a clear error when no enabled Command Zero instance exists.
+      scriptName: PrintErrorEntry
+      type: regular
+      iscommand: false
+      brand: ''
+    scriptarguments:
+      message:
+        simple: No enabled Command Zero integration instance was found. Add or enable a Command Zero instance in Settings > Integrations, then run the playbook again.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 910,
+          "y": 370
         }
       }
     note: false
@@ -270,10 +341,13 @@ tasks:
     isautoswitchedtoquietmode: false
 view: |-
   {
-    "linkLabelsPosition": {},
+    "linkLabelsPosition": {
+      "6_1_yes": 0.5,
+      "6_7_#default#": 0.5
+    },
     "paper": {
       "dimensions": {
-        "height": 910,
+        "height": 1085,
         "width": 380,
         "x": 450,
         "y": 50
@@ -296,7 +370,7 @@ inputs:
       a playbook assembled, is reshaped and needs annotations instead.
 
       Required unless TemplateId is supplied.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: AlertSchema
     value: {}
     required: false
@@ -309,7 +383,7 @@ inputs:
       expected shape. If the alert has been reshaped on its way into Cortex —
       by a classifier, a mapper, or a playbook — supply annotations instead, so
       Command Zero is told where the values actually are.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: AlertType
     value: {}
     required: false
@@ -317,45 +391,45 @@ inputs:
       The kind of alert this is, for example EmailMalwareDetected. Required
       when AlertSchema is omitted, and when AlertSchema is a JSON array of
       annotations. Must NOT be set when AlertSchema is a catalog type string.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Description
     value: {}
     required: false
     description: |-
       Detailed description of the investigation. Required when submitting
       AlertType and AlertData without an AlertSchema.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: TemplateId
     value: {}
     required: false
     description: |-
       Investigation template ID, for template-based investigations. Use instead
       of AlertData and AlertSchema.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Leads
     value: {}
     required: false
     description: |-
       JSON array of lead objects when using TemplateId. For example
-      [{"type":"EMAIL_ADDRESS","value":"user@company.com"}].
-    playbookInputQuery: null
+      [{"type":"EMAIL_ADDRESS","value":"user@example.com"}].
+    playbookInputQuery:
   - key: Title
     value: {}
     required: false
     description: Optional title override for the investigation.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: PollingInterval
     value:
       simple: "60"
     required: false
     description: Seconds between polls while waiting for the verdict.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: PollingTimeout
     value:
       simple: "3600"
     required: false
     description: Seconds to wait for a verdict before giving up.
-    playbookInputQuery: null
+    playbookInputQuery:
 outputs:
   - contextPath: CommandZero.Investigation.id
     description: Investigation unique identifier.
@@ -384,5 +458,3 @@ outputs:
 tests:
   - Command Zero - Test
 fromversion: 6.10.0
-marketplaces:
-  - xsoar

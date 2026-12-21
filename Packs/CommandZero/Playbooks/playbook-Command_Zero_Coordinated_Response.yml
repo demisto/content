@@ -10,6 +10,11 @@ description: |-
   A single War Room note records the verdict, the Command Zero action, and
   everything your stack did.
 
+  By default an analyst must approve the Command Zero response action in a
+  manual task before it runs. Set AutoRespond to True to run it without
+  approval. If the action fails or does not finish, the playbook posts a note
+  saying so, then continues to your containment tasks.
+
   HOW TO USE THIS PLAYBOOK
 
   1. Make a copy. This ships as a template and is overwritten on pack upgrade.
@@ -19,7 +24,7 @@ description: |-
      "ThirdPartyActions" as a JSON array. Each entry may contain system,
      action, target, status, and reference. For example:
      [{"system":"ServiceNow","action":"Incident raised",
-       "target":"user@company.com","status":"completed",
+       "target":"user@example.com","status":"completed",
        "reference":"INC0012345"}]
   4. Anything in ThirdPartyActions appears in the final note. If you set
      nothing, the note simply omits that section.
@@ -44,7 +49,7 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-        - "1"
+        - '12'
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -106,7 +111,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 195
+          "y": 370
         }
       }
     note: false
@@ -155,7 +160,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 370
+          "y": 545
         }
       }
     note: false
@@ -189,25 +194,25 @@ tasks:
     conditions:
       - label: "Contain"
         condition:
-          - - operator: containsGeneral
-              left:
-                value:
-                  complex:
-                    root: CommandZero.Investigation
-                    accessor: verdict
-                iscontext: true
-              right:
-                value:
-                  complex:
-                    root: inputs.ActionableVerdict
-                iscontext: true
-              ignorecase: true
+          -   - operator: containsGeneral
+                left:
+                  value:
+                    complex:
+                      root: CommandZero.Investigation
+                      accessor: verdict
+                  iscontext: true
+                right:
+                  value:
+                    complex:
+                      root: inputs.ActionableVerdict
+                  iscontext: true
+                ignorecase: true
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 450,
-          "y": 545
+          "y": 720
         }
       }
     note: false
@@ -226,8 +231,8 @@ tasks:
       version: -1
       name: Is a Command Zero response action configured?
       description: |-
-        Skips the native action when no remediation template was supplied, so
-        the playbook can be used for stack-only containment.
+        Checks that RemediationTemplateId, RemediationSubjectType and RemediationSubjectValue are all set.
+        A template without a subject is reported as a failed response action, not as "not configured".
       type: condition
       iscommand: false
       brand: ""
@@ -235,23 +240,45 @@ tasks:
       '#default#':
         - "6"
       "Yes":
-        - "5"
+        - '14'
+      "Incomplete":
+        - '16'
     separatecontext: false
     conditions:
       - label: "Yes"
         condition:
-          - - operator: isNotEmpty
-              left:
-                value:
-                  complex:
-                    root: inputs.RemediationTemplateId
-                iscontext: true
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: inputs.RemediationTemplateId
+                  iscontext: true
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: inputs.RemediationSubjectType
+                  iscontext: true
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: inputs.RemediationSubjectValue
+                  iscontext: true
+      - label: "Incomplete"
+        condition:
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: inputs.RemediationTemplateId
+                  iscontext: true
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 240,
-          "y": 720
+          "y": 895
         }
       }
     note: false
@@ -280,6 +307,8 @@ tasks:
     nexttasks:
       '#none#':
         - "10"
+      '#error#':
+        - '16'
     scriptarguments:
       template_id:
         complex:
@@ -293,15 +322,19 @@ tasks:
       justification:
         complex:
           root: inputs.RemediationJustification
+      investigation_id:
+        complex:
+          root: CommandZero.Investigation
+          accessor: id
     reputationcalc: 0
     separatecontext: false
     continueonerror: true
-    continueonerrortype: ""
+    continueonerrortype: "errorPath"
     view: |-
       {
         "position": {
           "x": 50,
-          "y": 895
+          "y": 1420
         }
       }
     note: false
@@ -335,19 +368,19 @@ tasks:
     conditions:
       - label: "Yes"
         condition:
-          - - operator: isNotEmpty
-              left:
-                value:
-                  complex:
-                    root: CommandZero.Remediation
-                    accessor: id
-                iscontext: true
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: CommandZero.Remediation
+                      accessor: id
+                  iscontext: true
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 50,
-          "y": 1070
+          "y": 1595
         }
       }
     note: false
@@ -376,6 +409,8 @@ tasks:
     nexttasks:
       '#none#':
         - "6"
+      '#error#':
+        - '16'
     scriptarguments:
       remediation_id:
         complex:
@@ -386,12 +421,12 @@ tasks:
     # A remediation that outlives the timeout should not stop containment or
     # suppress the note; the last known status is reported instead.
     continueonerror: true
-    continueonerrortype: ""
+    continueonerrortype: "errorPath"
     view: |-
       {
         "position": {
           "x": 50,
-          "y": 1245
+          "y": 1770
         }
       }
     note: false
@@ -429,7 +464,7 @@ tasks:
       {
         "position": {
           "x": 240,
-          "y": 1420
+          "y": 1945
         }
       }
     note: false
@@ -496,7 +531,7 @@ tasks:
       {
         "position": {
           "x": 240,
-          "y": 1595
+          "y": 2120
         }
       }
     note: false
@@ -538,7 +573,7 @@ tasks:
       {
         "position": {
           "x": 690,
-          "y": 720
+          "y": 895
         }
       }
     note: false
@@ -566,7 +601,206 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 1770
+          "y": 2295
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '12':
+    id: '12'
+    taskid: 572e4337-5c0b-597e-b725-81b82c7c8057
+    type: condition
+    task:
+      id: 572e4337-5c0b-597e-b725-81b82c7c8057
+      version: -1
+      name: Is the Command Zero integration available?
+      description: Checks that an enabled Command Zero instance exists before the first command runs.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+        - '13'
+      "yes":
+        - "1"
+    scriptarguments:
+      brandname:
+        simple: CommandZero
+    results:
+      - IsIntegrationAvailable
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '13':
+    id: '13'
+    taskid: 4802431a-1734-5d17-9ee6-aea2568d4153
+    type: regular
+    task:
+      id: 4802431a-1734-5d17-9ee6-aea2568d4153
+      version: -1
+      name: Report that Command Zero is not available
+      description: Stops the playbook with a clear error when no enabled Command Zero instance exists.
+      scriptName: PrintErrorEntry
+      type: regular
+      iscommand: false
+      brand: ''
+    scriptarguments:
+      message:
+        simple: No enabled Command Zero integration instance was found. Add or enable a Command Zero instance in Settings > Integrations, then run the playbook again.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 910,
+          "y": 370
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '14':
+    id: '14'
+    taskid: 979d8a09-3764-5110-9cba-6b354347f1a0
+    type: condition
+    task:
+      id: 979d8a09-3764-5110-9cba-6b354347f1a0
+      version: -1
+      name: Respond automatically?
+      description: When AutoRespond is True, the response action runs without an analyst. Otherwise an analyst must approve it first.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+        - '15'
+      "Yes":
+        - '5'
+    conditions:
+      - label: "Yes"
+        condition:
+          -   - operator: isTrue
+                left:
+                  value:
+                    complex:
+                      root: inputs.AutoRespond
+                  iscontext: true
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1070
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '15':
+    id: '15'
+    taskid: a92a5623-aec9-5446-9e91-f197aa3c0c66
+    type: condition
+    task:
+      id: a92a5623-aec9-5446-9e91-f197aa3c0c66
+      version: -1
+      name: Approve the Command Zero response action?
+      description: Manual approval. Review the verdict and the response action inputs (RemediationTemplateId, RemediationSubjectType, RemediationSubjectValue), then choose Yes to run the action or No to skip it.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      "Yes":
+        - '5'
+      "No":
+        - '6'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": -160,
+          "y": 1245
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '16':
+    id: '16'
+    taskid: 2facd594-0951-5bf3-b9f6-fc08c76397d6
+    type: regular
+    task:
+      id: 2facd594-0951-5bf3-b9f6-fc08c76397d6
+      version: -1
+      name: Post verdict, response action failed
+      description: Reports that the response action failed, did not finish, or could not be requested because a subject input is empty.
+      script: CommandZero|||cmdzero-investigation-note
+      type: regular
+      iscommand: true
+      brand: CommandZero
+    nexttasks:
+      '#none#':
+        - '6'
+    scriptarguments:
+      investigation_id:
+        complex:
+          root: CommandZero.Investigation
+          accessor: id
+      response_action_outcome:
+        simple: failed
+      response_action_type:
+        complex:
+          root: inputs.RemediationTemplateId
+      response_action_id:
+        complex:
+          root: CommandZero.Remediation
+          accessor: id
+      response_action_status:
+        complex:
+          root: CommandZero.Remediation
+          accessor: status
+      response_action_reason:
+        simple: The response action failed or did not finish, or it could not be requested because RemediationSubjectType or RemediationSubjectValue is empty. See the error entry above in the War Room.
+    reputationcalc: 0
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 510,
+          "y": 1945
         }
       }
     note: false
@@ -584,11 +818,21 @@ view: |-
       "4_5_Yes": 0.4,
       "4_6_#default#": 0.4,
       "10_11_Yes": 0.4,
-      "10_6_#default#": 0.4
+      "10_6_#default#": 0.4,
+      "12_1_yes": 0.5,
+      "12_13_#default#": 0.5,
+      "4_14_Yes": 0.5,
+      "4_16_Incomplete": 0.5,
+      "14_5_Yes": 0.5,
+      "14_15_#default#": 0.5,
+      "15_5_Yes": 0.5,
+      "15_6_No": 0.5,
+      "5_16_#error#": 0.5,
+      "11_16_#error#": 0.5
     },
     "paper": {
       "dimensions": {
-        "height": 1785,
+        "height": 2310,
         "width": 1030,
         "x": 50,
         "y": 50
@@ -611,7 +855,7 @@ inputs:
       a playbook assembled, is reshaped and needs annotations instead.
 
       Required unless TemplateId is supplied.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: AlertSchema
     value: {}
     required: false
@@ -622,7 +866,7 @@ inputs:
       Use a catalog type only when the payload still matches that entry's
       expected shape. If the alert has been reshaped on its way into Cortex,
       supply annotations instead.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: AlertType
     value: {}
     required: false
@@ -630,31 +874,31 @@ inputs:
       The kind of alert this is, for example EmailMalwareDetected. Required
       when AlertSchema is omitted, and when AlertSchema is a JSON array of
       annotations. Must NOT be set when AlertSchema is a catalog type string.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Description
     value: {}
     required: false
     description: |-
       Detailed description of the investigation. Required when submitting
       AlertType and AlertData without an AlertSchema.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: TemplateId
     value: {}
     required: false
     description: |-
       Investigation template ID, for template-based investigations. Use instead
       of AlertData and AlertSchema.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Leads
     value: {}
     required: false
     description: JSON array of lead objects when using TemplateId.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Title
     value: {}
     required: false
     description: Optional title override for the investigation.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: ActionableVerdict
     value:
       simple: Malicious
@@ -663,7 +907,13 @@ inputs:
       The verdict label that qualifies the investigation for containment.
       Command Zero returns verdict as an array of labels; containment runs when
       this value appears among them.
-    playbookInputQuery: null
+    playbookInputQuery:
+  - key: AutoRespond
+    value:
+      simple: 'False'
+    required: false
+    description: Whether to run the Command Zero response action without analyst approval. When False (the default), an analyst must approve the action in a manual task before it runs.
+    playbookInputQuery:
   - key: RemediationTemplateId
     value: {}
     required: false
@@ -671,18 +921,18 @@ inputs:
       Remediation template for the native Command Zero action. Use
       cmdzero-remediation-template-list to find available templates. Leave
       empty to run your own containment tasks without a native action.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: RemediationSubjectType
     value: {}
     required: false
     description: |-
       Subject type for the native action, matching the template's subjectType.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: RemediationSubjectValue
     value: {}
     required: false
     description: The target of the native action.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: RemediationJustification
     value:
       simple: Automated containment following a qualifying Command Zero verdict.
@@ -690,19 +940,19 @@ inputs:
     description: |-
       Justification recorded in the Command Zero audit trail for the native
       action.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: PollingInterval
     value:
       simple: "60"
     required: false
     description: Seconds between polls while waiting for the verdict.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: PollingTimeout
     value:
       simple: "3600"
     required: false
     description: Seconds to wait for a verdict before giving up.
-    playbookInputQuery: null
+    playbookInputQuery:
 outputs:
   - contextPath: CommandZero.Investigation.id
     description: Investigation unique identifier.
@@ -730,5 +980,3 @@ outputs:
 tests:
   - Command Zero - Test
 fromversion: 6.10.0
-marketplaces:
-  - xsoar

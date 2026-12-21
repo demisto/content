@@ -9,11 +9,14 @@ commonfields:
   id: CommandZero
   version: -1
 category: Data Enrichment & Threat Intelligence
+sectionorder:
+- Connect
 
 configuration:
-- display: API Key
-  name: api_key
-  type: 4
+- displaypassword: API Key
+  name: credentials
+  type: 9
+  hiddenusername: true
   required: true
   section: Connect
   additionalinfo: >-
@@ -45,17 +48,25 @@ configuration:
   type: 8
   required: false
   section: Connect
+  advanced: true
+  additionalinfo: >-
+    When selected, the integration does not verify the TLS certificate of
+    the Command Zero API. Use only for testing.
 
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
   section: Connect
+  advanced: true
+  additionalinfo: >-
+    When selected, requests to the Command Zero API go through the proxy
+    configured in the Cortex server settings.
 
 script:
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.15.14069087
+  dockerimage: demisto/fastapi:0.125.0.7178097
   script: '-'
   isfetch: false
   commands:
@@ -63,7 +74,7 @@ script:
     description: List organizations accessible to this API key.
     arguments:
     - name: limit
-      description: Maximum number of items to return (1-10000).
+      description: The maximum number of items to return (1-10000).
       required: false
       defaultValue: "50"
     - name: filter
@@ -87,12 +98,12 @@ script:
       description: Application role in this organization.
       type: String
     - contextPath: CommandZero.Organization.createdTime
-      description: When the organization was created.
+      description: When the organization was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Organization.updatedTime
-      description: When the organization was last updated.
+      description: When the organization was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
-    - contextPath: CommandZero.OrganizationNextToken
+    - contextPath: CommandZero.PageToken.Organization.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -135,9 +146,9 @@ script:
       description: Direct link to the investigation in the console.
       type: String
     - contextPath: CommandZero.Investigation.createdTime
-      description: When the investigation was created.
+      description: When the investigation was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
-    - contextPath: CommandZero.InvestigationNextToken
+    - contextPath: CommandZero.PageToken.Investigation.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -176,10 +187,10 @@ script:
       description: Investigation description.
       type: String
     - contextPath: CommandZero.Investigation.startTime
-      description: Start of the investigation time window.
+      description: Start of the investigation time window. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Investigation.endTime
-      description: End of the investigation time window.
+      description: End of the investigation time window. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Investigation.impact
       description: Assessed impact of the threat.
@@ -194,10 +205,10 @@ script:
       description: Direct link to the investigation in the console.
       type: String
     - contextPath: CommandZero.Investigation.createdTime
-      description: When the investigation was created.
+      description: When the investigation was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Investigation.updatedTime
-      description: When the investigation was last updated.
+      description: When the investigation was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
   - name: cmdzero-investigation-results
     description: >-
@@ -237,7 +248,7 @@ script:
         covers the whole containment picture. Each entry may contain system,
         action, target, status, and reference. Example -
         [{"system":"ServiceNow","action":"Incident raised",
-        "target":"user@company.com","status":"completed","reference":"INC0012345"}].
+        "target":"user@example.com","status":"completed","reference":"INC0012345"}].
       required: false
     - name: response_disposition
       description: >-
@@ -250,6 +261,8 @@ script:
       predefined:
       - investigate-only
       - not-qualifying
+      - not-configured
+      - declined
     - name: related_remediations
       description: >-
         JSON array of other Command Zero remediations already recorded
@@ -289,7 +302,7 @@ script:
       description: Direct link to the investigation in the console.
       type: String
     - contextPath: CommandZero.Investigation.completedTime
-      description: When the investigation completed.
+      description: When the investigation completed. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
   - name: cmdzero-investigation-note
@@ -304,14 +317,16 @@ script:
       required: true
     - name: response_action_outcome
       description: >-
-        Governance outcome of the response action.
-        Map from CommandZero.Remediation.governanceOutcome.
+        Outcome of the response action. Map from
+        CommandZero.Remediation.governanceOutcome, or use failed when the
+        action could not be requested or did not finish.
       required: false
       auto: PREDEFINED
       predefined:
       - executed
       - blocked
       - conflict
+      - failed
     - name: response_action_type
       description: >-
         Name of the response action taken.
@@ -343,7 +358,7 @@ script:
         covers the whole containment picture. Each entry may contain system,
         action, target, status, and reference. Example -
         [{"system":"ServiceNow","action":"Incident raised",
-        "target":"user@company.com","status":"completed","reference":"INC0012345"}].
+        "target":"user@example.com","status":"completed","reference":"INC0012345"}].
       required: false
     - name: response_disposition
       description: >-
@@ -356,6 +371,8 @@ script:
       predefined:
       - investigate-only
       - not-qualifying
+      - not-configured
+      - declined
     - name: related_remediations
       description: >-
         JSON array of other Command Zero remediations already recorded
@@ -416,9 +433,9 @@ script:
       description: Template ID to reverse this action. Empty if not reversible.
       type: String
     - contextPath: CommandZero.RemediationTemplate.createdTime
-      description: When the template was created.
+      description: When the template was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
-    - contextPath: CommandZero.RemediationTemplateNextToken
+    - contextPath: CommandZero.PageToken.RemediationTemplate.nextToken
       description: Pagination cursor for the next page of results.
       type: String
   - name: cmdzero-remediation-create
@@ -441,7 +458,7 @@ script:
     - name: subject_value
       description: >-
         The target value
-        (e.g. user@company.com or a device ID).
+        (e.g. user@example.com or a device ID).
       required: true
     - name: justification
       description: >-
@@ -515,10 +532,10 @@ script:
       description: Organization that owns this remediation.
       type: String
     - contextPath: CommandZero.Remediation.createdTime
-      description: When the remediation was created.
+      description: When the remediation was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Remediation.updatedTime
-      description: When the remediation was last updated.
+      description: When the remediation was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
   - name: cmdzero-remediation-results
     description: >-
@@ -563,7 +580,7 @@ script:
       description: Result of the remediation, when it succeeded.
       type: Unknown
     - contextPath: CommandZero.Remediation.completedTime
-      description: When the remediation completed.
+      description: When the remediation completed. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Remediation.consoleUrl
       description: Direct link to the remediation in the console.
@@ -588,7 +605,7 @@ script:
         or filter is supplied.
       required: false
     - name: limit
-      description: Maximum number of items to return (1-10000).
+      description: The maximum number of items to return (1-10000).
       required: false
       defaultValue: "50"
     - name: filter
@@ -625,12 +642,12 @@ script:
       description: Error message if failed. Empty if no error.
       type: String
     - contextPath: CommandZero.Remediation.createdTime
-      description: When the remediation was created.
+      description: When the remediation was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.Remediation.consoleUrl
       description: Direct link to the remediation in the console.
       type: String
-    - contextPath: CommandZero.RemediationNextToken
+    - contextPath: CommandZero.PageToken.Remediation.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -640,7 +657,7 @@ script:
       find the template ID for a template-based investigation.
     arguments:
     - name: limit
-      description: Maximum number of items to return (1-10000).
+      description: The maximum number of items to return (1-10000).
       required: false
       defaultValue: "50"
     - name: filter
@@ -678,7 +695,7 @@ script:
     - contextPath: CommandZero.InvestigationTemplate.severity
       description: Default severity for investigations from this template.
       type: String
-    - contextPath: CommandZero.InvestigationTemplateNextToken
+    - contextPath: CommandZero.PageToken.InvestigationTemplate.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -688,7 +705,7 @@ script:
       names when building an alert schema or a business context schema.
     arguments:
     - name: limit
-      description: Maximum number of items to return (1-10000).
+      description: The maximum number of items to return (1-10000).
       required: false
       defaultValue: "50"
     - name: filter
@@ -721,7 +738,7 @@ script:
     - contextPath: CommandZero.CatalogType.fields
       description: Field structure for complex types.
       type: Unknown
-    - contextPath: CommandZero.CatalogTypeNextToken
+    - contextPath: CommandZero.PageToken.CatalogType.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -731,7 +748,7 @@ script:
       such as name, status and record count, not the records themselves.
     arguments:
     - name: limit
-      description: Maximum number of items to return (1-10000).
+      description: The maximum number of items to return (1-10000).
       required: false
       defaultValue: "50"
     - name: filter
@@ -762,9 +779,9 @@ script:
       description: Subject types identified in this upload.
       type: Unknown
     - contextPath: CommandZero.BusinessContextUpload.updatedTime
-      description: When this upload was last updated.
+      description: When this upload was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
-    - contextPath: CommandZero.BusinessContextUploadNextToken
+    - contextPath: CommandZero.PageToken.BusinessContextUpload.nextToken
       description: Pagination cursor for the next page of results.
       type: String
 
@@ -799,10 +816,10 @@ script:
       description: Error message if processing failed. Empty otherwise.
       type: String
     - contextPath: CommandZero.BusinessContextUpload.createdTime
-      description: When this upload was created.
+      description: When this upload was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.BusinessContextUpload.updatedTime
-      description: When this upload was last updated.
+      description: When this upload was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
   - name: cmdzero-business-context-upload
@@ -821,7 +838,7 @@ script:
         JSON array of objects holding your context data. Each object should
         contain at least one field that maps to a subject type in the
         schema. Example -
-        [{"email":"user@company.com","department":"Engineering","vip":true}].
+        [{"email":"user@example.com","department":"Engineering","vip":true}].
       required: true
     - name: schema
       description: >-
@@ -859,10 +876,10 @@ script:
       description: Error message if processing failed. Empty otherwise.
       type: String
     - contextPath: CommandZero.BusinessContextUpload.createdTime
-      description: When this upload was created.
+      description: When this upload was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.BusinessContextUpload.updatedTime
-      description: When this upload was last updated.
+      description: When this upload was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
   - name: cmdzero-business-context-replace
@@ -881,7 +898,7 @@ script:
         JSON array of objects holding your context data. Each object should
         contain at least one field that maps to a subject type in the
         schema. Example -
-        [{"email":"user@company.com","department":"Engineering","vip":true}].
+        [{"email":"user@example.com","department":"Engineering","vip":true}].
       required: false
     - name: schema
       description: >-
@@ -923,10 +940,10 @@ script:
       description: Error message if processing failed. Empty otherwise.
       type: String
     - contextPath: CommandZero.BusinessContextUpload.createdTime
-      description: When this upload was created.
+      description: When this upload was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.BusinessContextUpload.updatedTime
-      description: When this upload was last updated.
+      description: When this upload was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
   - name: cmdzero-business-context-delete
@@ -992,10 +1009,10 @@ script:
       description: Error message if processing failed. Empty otherwise.
       type: String
     - contextPath: CommandZero.BusinessContextUpload.createdTime
-      description: When this upload was created.
+      description: When this upload was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
     - contextPath: CommandZero.BusinessContextUpload.updatedTime
-      description: When this upload was last updated.
+      description: When this upload was last updated. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
   - name: cmdzero-investigation-create
@@ -1053,9 +1070,9 @@ script:
       required: false
     - name: nosettle
       description: >-
-        Prevents automated report generation and settlement notifications
-        when the investigation completes. Use when exercising the
-        integration rather than running a real investigation.
+        Whether to prevent automated report generation and settlement
+        notifications when the investigation completes. Use when exercising
+        the integration rather than running a real investigation.
       required: false
       auto: PREDEFINED
       predefined:
@@ -1070,7 +1087,7 @@ script:
     - name: leads
       description: >-
         JSON array of lead objects when using template_id.
-        Example - [{"type":"EMAIL_ADDRESS","value":"user@company.com"}].
+        Example - [{"type":"EMAIL_ADDRESS","value":"user@example.com"}].
       required: false
     - name: title
       description: Investigation title. Optional override.
@@ -1121,7 +1138,7 @@ script:
       description: Organization that owns this investigation.
       type: String
     - contextPath: CommandZero.Investigation.createdTime
-      description: When the investigation was created.
+      description: When the investigation was created. In ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: String
 
 fromversion: 6.10.0

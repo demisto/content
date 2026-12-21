@@ -43,7 +43,7 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-        - "1"
+        - '8'
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -90,7 +90,7 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 195
+          "y": 370
         }
       }
     note: false
@@ -123,19 +123,19 @@ tasks:
     conditions:
       - label: "Replace"
         condition:
-          - - operator: isNotEmpty
-              left:
-                value:
-                  complex:
-                    root: CommandZero.BusinessContextUpload
-                    accessor: id
-                iscontext: true
+          -   - operator: isNotEmpty
+                left:
+                  value:
+                    complex:
+                      root: CommandZero.BusinessContextUpload
+                      accessor: id
+                  iscontext: true
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 450,
-          "y": 370
+          "y": 545
         }
       }
     note: false
@@ -184,7 +184,7 @@ tasks:
       {
         "position": {
           "x": 240,
-          "y": 545
+          "y": 720
         }
       }
     note: false
@@ -230,7 +230,7 @@ tasks:
       {
         "position": {
           "x": 690,
-          "y": 545
+          "y": 720
         }
       }
     note: false
@@ -263,22 +263,22 @@ tasks:
     conditions:
       - label: "Wait"
         condition:
-          - - operator: isEqualString
-              left:
-                value:
-                  complex:
-                    root: inputs.WaitForProcessing
-                iscontext: true
-              right:
-                value:
-                  simple: "true"
-              ignorecase: true
+          -   - operator: isEqualString
+                left:
+                  value:
+                    complex:
+                      root: inputs.WaitForProcessing
+                  iscontext: true
+                right:
+                  value:
+                    simple: "true"
+                ignorecase: true
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 450,
-          "y": 720
+          "y": 895
         }
       }
     note: false
@@ -318,7 +318,7 @@ tasks:
       {
         "position": {
           "x": 240,
-          "y": 895
+          "y": 1070
         }
       }
     note: false
@@ -346,7 +346,78 @@ tasks:
       {
         "position": {
           "x": 450,
-          "y": 1070
+          "y": 1245
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '8':
+    id: '8'
+    taskid: 595911af-649b-59dd-bf22-5c0399fbc303
+    type: condition
+    task:
+      id: 595911af-649b-59dd-bf22-5c0399fbc303
+      version: -1
+      name: Is the Command Zero integration available?
+      description: Checks that an enabled Command Zero instance exists before the first command runs.
+      scriptName: IsIntegrationAvailable
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+        - '9'
+      "yes":
+        - "1"
+    scriptarguments:
+      brandname:
+        simple: CommandZero
+    results:
+      - IsIntegrationAvailable
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 195
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '9':
+    id: '9'
+    taskid: 56d7470f-c4e3-59fe-bab1-03fa8e6f3faf
+    type: regular
+    task:
+      id: 56d7470f-c4e3-59fe-bab1-03fa8e6f3faf
+      version: -1
+      name: Report that Command Zero is not available
+      description: Stops the playbook with a clear error when no enabled Command Zero instance exists.
+      scriptName: PrintErrorEntry
+      type: regular
+      iscommand: false
+      brand: ''
+    scriptarguments:
+      message:
+        simple: No enabled Command Zero integration instance was found. Add or enable a Command Zero instance in Settings > Integrations, then run the playbook again.
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 910,
+          "y": 370
         }
       }
     note: false
@@ -362,11 +433,13 @@ view: |-
       "2_3_Replace": 0.4,
       "2_4_#default#": 0.4,
       "5_6_Wait": 0.4,
-      "5_7_#default#": 0.4
+      "5_7_#default#": 0.4,
+      "8_1_yes": 0.5,
+      "8_9_#default#": 0.5
     },
     "paper": {
       "dimensions": {
-        "height": 1085,
+        "height": 1260,
         "width": 830,
         "x": 240,
         "y": 50
@@ -382,7 +455,7 @@ inputs:
       such as "HR User Directory" or "ServiceNow CMDB Servers". This name is the
       sync key: keep it the same across runs so the upload is replaced rather
       than duplicated. Avoid apostrophes, which break the lookup filter.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Records
     value: {}
     required: true
@@ -390,7 +463,7 @@ inputs:
       JSON array of objects holding your context data. Each object should
       contain at least one field that maps to a subject type in the schema.
       Supply the complete set every run — a replace does not merge.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Schema
     value: {}
     required: true
@@ -399,12 +472,12 @@ inputs:
       catalog types. At least two are required, and at least one must map to a
       subject type such as EMAIL_ADDRESS or HOST_NAME. For example
       [{"path":"email","type":"EMAIL_ADDRESS"},{"path":"department","type":"TEXT"}].
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: Description
     value: {}
     required: false
     description: Optional description providing additional context.
-    playbookInputQuery: null
+    playbookInputQuery:
   - key: WaitForProcessing
     value:
       simple: "true"
@@ -412,7 +485,7 @@ inputs:
     description: |-
       Whether to wait for the upload to finish processing before completing.
       Context is not applied to investigations until it is ready.
-    playbookInputQuery: null
+    playbookInputQuery:
 outputs:
   - contextPath: CommandZero.BusinessContextUpload.id
     description: Upload unique identifier.
@@ -432,5 +505,3 @@ outputs:
 tests:
   - Command Zero - Test
 fromversion: 6.10.0
-marketplaces:
-  - xsoar

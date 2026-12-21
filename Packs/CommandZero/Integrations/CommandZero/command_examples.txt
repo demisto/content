@@ -2,7 +2,7 @@
 !cmdzero-investigation-template-list limit=5
 !cmdzero-catalog-type-list limit=5
 !cmdzero-remediation-template-list limit=5
-!cmdzero-investigation-create nosettle=true alert_type=EmailMalwareDetected alert_data=`{"alert_title":"Malicious file attached to email","seen":"2026-01-13T15:00:37Z","sender":{"email":"attacker@example.com"},"file":{"sha256":"275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"}}` alert_schema=`[{"path":"alert_title","type":"ALERT_TITLE"},{"path":"seen","type":"ALERT_TIME"},{"path":"sender.email","type":"EMAIL_ADDRESS"},{"path":"file.sha256","type":"SHA_256"}]` title="Malicious file detected in email"
+!cmdzero-investigation-create nosettle=true alert_type=EmailMalwareDetected alert_data=`{"alert_title":"Malicious file attached to email","alert_description":"An inbound email contained an attachment whose hash matches a known test malware sample.","seen":"2026-12-01T21:00:00Z","sender":{"email":"attacker@example.com"},"file":{"sha256":"275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"}}` alert_schema=`[{"path":"alert_title","type":"ALERT_TITLE"},{"path":"alert_description","type":"ALERT_DESCRIPTION"},{"path":"seen","type":"ALERT_TIME"},{"path":"sender.email","type":"EMAIL_ADDRESS"},{"path":"file.sha256","type":"SHA_256"}]` title="Malicious file detected in email"
 !cmdzero-investigation-list limit=5
 !cmdzero-investigation-get investigation_id=REPLACE_WITH_INVESTIGATION_ID
 !cmdzero-investigation-results investigation_id=REPLACE_WITH_INVESTIGATION_ID interval_in_seconds=30 timeout_in_seconds=900 post_note=true response_disposition=investigate-only

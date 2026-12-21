@@ -9,7 +9,7 @@ The usual SOAR pattern is `alert → playbook → response`. This pack supports
 `alert → investigation → verdict → response`, so automated response follows a
 completed investigation rather than a single alert.
 
-## What you get
+## What does this pack do?
 
 | Content | Purpose |
 | --- | --- |
@@ -23,7 +23,7 @@ completed investigation rather than a single alert.
 
 Command Zero calls the thing you submit an **alert**, and the analysis it
 produces an **investigation**. Cortex calls the case you work an **incident** on
-XSOAR, an **alert** on XSIAM 2.x, and an **issue** on XSIAM 3.x.
+Cortex XSOAR, an **alert** on Cortex XSIAM 2.x, and an **issue** on Cortex XSIAM 3.x.
 
 The word "alert" therefore means different things on each side. **Everywhere
 this pack says "alert" it means the Command Zero one** — the detection you
@@ -69,7 +69,7 @@ Copy **Command Zero - Coordinated Response** and insert your containment tasks
 at the marked hand-off point, or call **Command Zero - Investigate and Respond**
 as a sub-playbook from orchestration you already have. Either way, actions your
 stack takes are reported in the same War Room note as Command Zero's own, each
-labelled with the platform that performed it.
+labeled with the platform that performed it.
 
 ## Enriching investigations with what you already know
 
@@ -89,7 +89,7 @@ each run. The previous version stays live until the new one finishes processing,
 so context never disappears mid-sync.
 
 Watchlists and Exclusions are not yet available in the Command Zero API. When
-they are, they will be synchronised the same way.
+they are, they will be synchronized the same way.
 
 ## Before you start
 
