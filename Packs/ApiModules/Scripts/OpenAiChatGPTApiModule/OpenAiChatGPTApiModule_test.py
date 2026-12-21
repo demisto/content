@@ -42,6 +42,7 @@ from OpenAiChatGPTApiModule import (
     parse_event_types_to_fetch,
     parse_first_fetch_to_datetime,
     parse_integration_params,
+    Service,
     should_validate_collector_config,
     validate_collector_config,
     selected_audit_enabled,
@@ -3370,7 +3371,6 @@ def test_get_compliance_log_content_handles_empty_body(mocker, body):
 # region ConnectUs (UCP) auth and standard-connector services
 from OpenAiChatGPTApiModule import (  # noqa: E402
     CredentialScope,
-    Service,
     get_command_map,
     valid_event_type_labels,
 )
