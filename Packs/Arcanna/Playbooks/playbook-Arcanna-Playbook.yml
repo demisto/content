@@ -1,15 +1,19 @@
 id: Arcanna-Playbook
 version: -1
 name: Arcanna-Playbook
-description: "Can be integrated as a sub-playbook into current production playbooks.\nThis
-  process automates event analysis and feedback exchange with Arcanna in XSOAR:  \n\n1.
-  Build JSON Package – Prepare the event data in JSON format.  \n2. Send Event to
-  Arcanna – Submit the event for analysis.  \n3. Get Arcanna Response – Fetch the
-  AI-generated analysis results.  \nOptional:\n4. Get Job Decision Set – Extract the
-  decision set from Arcanna.  \n5. Get Analyst Input for Arcanna Feedback – Collect
-  analyst feedback on the AI decision.  \n6. Send Feedback to Arcanna – Submit feedback
-  to improve AI decision-making.  \n\n\"Get Arcanna response\" also maps information
-  for the layout and/or dashboards. Check task \"Mapping\" tab for details."
+description: |-
+  Sub-playbook that sends an incident to Arcanna for AI analysis and retrieves the decision. It can be used inside existing production playbooks.
+
+  1. Build JSON package - Prepares the incident data in JSON format.
+  2. Send event to Arcanna - Submits the event for analysis.
+  3. Get Arcanna response - Retrieves the Arcanna decision and maps it to the Arcanna incident fields used by the layouts and the Arcanna dashboard.
+
+  When the CollectFeedback input is True, the playbook also:
+  4. Get job decision set - Retrieves the decisions available for the Arcanna job.
+  5. Get analyst input for Arcanna feedback - Asks the assigned analyst for the expected decision. The playbook waits until the form is answered.
+  6. Send feedback to Arcanna - Sends the analyst feedback to Arcanna.
+
+  If a step fails, the error is written to the Arcanna error message incident field and to the Arcanna.PlaybookError output, and the playbook ends at "Done - Arcanna error".
 starttaskid: "0"
 tasks:
   "0":
@@ -30,7 +34,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 387.5,
+          "x": 275,
           "y": 50
         }
       }
@@ -76,7 +80,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 387.5,
+          "x": 275,
           "y": 545
         }
       }
@@ -121,7 +125,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 1245
+          "y": 1420
         }
       }
     note: false
@@ -159,7 +163,7 @@ tasks:
       {
         "position": {
           "x": 275,
-          "y": 1770
+          "y": 1595
         }
       }
     note: false
@@ -199,7 +203,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 387.5,
+          "x": 275,
           "y": 370
         }
       }
@@ -237,8 +241,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 160,
-          "y": 900
+          "x": 50,
+          "y": 1070
         }
       }
     note: false
@@ -255,7 +259,8 @@ tasks:
     task:
       id: 7cab9376-f49f-4846-846d-370eac37202c
       version: -1
-      name: Get Analyst Input for Arcanna feedback
+      name: Get analyst input for Arcanna feedback
+      description: Asks the assigned analyst for the expected decision for the incident.
       type: collection
       iscommand: false
       brand: ""
@@ -263,17 +268,19 @@ tasks:
       '#none#':
       - "14"
     separatecontext: false
+    defaultassigneecomplex:
+      simple: ${inputs.FeedbackAssignee}
     sla:
       minutes: 0
       hours: 0
-      days: 0
+      days: 1
       weeks: 0
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 50,
-          "y": 1070
+          "y": 1245
         }
       }
     note: false
@@ -352,7 +359,7 @@ tasks:
       '#error#':
       - "30"
       '#none#':
-      - "24"
+      - "32"
     scriptarguments:
       event_id:
         simple: ${Arcanna.SendEventDetails.event_id}
@@ -440,7 +447,7 @@ tasks:
       - "21"
     scriptarguments:
       key:
-        simple: Arcanna,incident_json,Analyst_input
+        simple: Arcanna,incident_json,Analyst_input,ErrorEntries
       subplaybook:
         simple: auto
     separatecontext: false
@@ -448,7 +455,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 387.5,
+          "x": 275,
           "y": 195
         }
       }
@@ -482,11 +489,22 @@ tasks:
         simple: ${lastCompletedTaskEntries}
     separatecontext: false
     continueonerrortype: ""
+    fieldMapping:
+    - incidentfield: Arcanna error message
+      output:
+        complex:
+          root: ErrorEntries
+          transformers:
+          - operator: join
+            args:
+              separator:
+                value:
+                  simple: ' | '
     view: |-
       {
         "position": {
-          "x": 480,
-          "y": 1420
+          "x": 710,
+          "y": 1245
         }
       }
     note: false
@@ -499,23 +517,103 @@ tasks:
   "31":
     id: "31"
     taskid: 0507bf9b-008b-465f-8c1e-e50b50dd4833
-    type: title
+    type: regular
     task:
       id: 0507bf9b-008b-465f-8c1e-e50b50dd4833
       version: -1
-      name: Send error details to responsible team (TBD)
-      type: title
+      name: Set playbook error output
+      description: Saves the error details to the Arcanna.PlaybookError context key, so a parent playbook can tell that the playbook failed.
+      scriptName: Set
+      type: regular
       iscommand: false
       brand: ""
     nexttasks:
       '#none#':
-      - "16"
+      - "33"
+    scriptarguments:
+      key:
+        simple: Arcanna.PlaybookError
+      value:
+        complex:
+          root: ErrorEntries
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
-          "x": 480,
+          "x": 710,
+          "y": 1420
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "32":
+    id: "32"
+    taskid: 8ad60c3a-5fd8-426d-a651-dcda7c7e3fd6
+    type: condition
+    task:
+      id: 8ad60c3a-5fd8-426d-a651-dcda7c7e3fd6
+      version: -1
+      name: Collect analyst feedback?
+      description: Checks whether the CollectFeedback playbook input is True.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "16"
+      "yes":
+      - "24"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: isTrue
+          left:
+            value:
+              complex:
+                root: inputs.CollectFeedback
+            iscontext: true
+          right:
+            value: {}
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 895
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "33":
+    id: "33"
+    taskid: b7deab19-1637-4bb4-8770-08276e6b7439
+    type: title
+    task:
+      id: b7deab19-1637-4bb4-8770-08276e6b7439
+      version: -1
+      name: Done - Arcanna error
+      description: The playbook ended because of an error. See the Arcanna error message incident field.
+      type: title
+      iscommand: false
+      brand: ""
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 710,
           "y": 1595
         }
       }
@@ -529,15 +627,17 @@ tasks:
 view: |-
   {
     "linkLabelsPosition": {
-      "14_30_#error#": 0.61,
-      "24_30_#error#": 0.52,
-      "28_30_#error#": 0.29,
-      "6_30_#error#": 0.36
+      "14_30_#error#": 0.6,
+      "24_30_#error#": 0.5,
+      "28_30_#error#": 0.5,
+      "32_16_#default#": 0.5,
+      "32_24_yes": 0.5,
+      "6_30_#error#": 0.5
     },
     "paper": {
       "dimensions": {
-        "height": 1785,
-        "width": 810,
+        "height": 1610,
+        "width": 1040,
         "x": 50,
         "y": 50
       }
@@ -550,7 +650,33 @@ inputs:
   description: Provide the Job ID from Arcanna (visible in the URL bar after clicking
     on an AI Job title)
   playbookInputQuery: null
-outputs: []
+- key: CollectFeedback
+  value:
+    simple: "False"
+  required: false
+  description: Whether to ask an analyst for feedback on the Arcanna decision and send it to Arcanna. When True, the playbook waits until the assigned analyst answers the form. When False, the playbook ends after retrieving the decision. Possible values are True and False.
+  playbookInputQuery: null
+- key: FeedbackAssignee
+  value:
+    complex:
+      root: incident
+      accessor: owner
+  required: false
+  description: The user or role assigned to the analyst feedback form. Used only when CollectFeedback is True. Default is the incident owner.
+  playbookInputQuery: null
+outputs:
+- contextPath: Arcanna.GetEventDetails.result_label
+  description: The decision returned by Arcanna.
+  type: string
+- contextPath: Arcanna.GetEventDetails.confidence_score
+  description: The confidence score of the Arcanna decision.
+  type: number
+- contextPath: Arcanna.SendEventDetails.event_id
+  description: The ID Arcanna assigned to the event.
+  type: string
+- contextPath: Arcanna.PlaybookError
+  description: The errors that stopped the playbook. Empty when the playbook completed successfully.
+  type: unknown
 tests:
 - No tests (auto formatted)
 fromversion: 6.2.0

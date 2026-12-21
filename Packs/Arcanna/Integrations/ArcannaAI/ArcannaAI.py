@@ -230,7 +230,7 @@ def main() -> None:
 
     # get the service API url
     base_url = urljoin(demisto.params()["url"])
-    verify_certificate = demisto.params().get("ssl_verification", False)
+    verify_certificate = demisto.params().get("ssl_verification", True)
     proxy = demisto.params().get("proxy", False)
     # Deprecated parameter. job_id is a required argument in all non-deprecated commands.
     default_job_id = arg_to_number(demisto.params().get("default_job_id"))
