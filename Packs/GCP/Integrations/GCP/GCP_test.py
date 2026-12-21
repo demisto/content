@@ -1628,12 +1628,8 @@ def test_iam_project_policy_binding_remove(mocker):
     mock_resource_manager.projects().getIamPolicy().execute.return_value = mock_policy
     mock_resource_manager.projects().setIamPolicy().execute.return_value = {}
 
-    # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_resource_manager)
-
     # Execute the function
-    result = iam_project_policy_binding_remove(mock_creds, args)
+    result = iam_project_policy_binding_remove(mock_resource_manager, args)
 
     # Verify getIamPolicy was called correctly
     get_policy_args = mock_resource_manager.projects().getIamPolicy.call_args[1]
@@ -6701,7 +6697,6 @@ def test_bq_dataset_policy_remove_command_remove_user(mocker):
     """
     from GCP import bq_dataset_policy_remove_command
 
-    creds = MagicMock()
     args = {"project_id": "test_project", "dataset_id": "test_dataset", "email": "test@test.com"}
 
     mock_bigquery = MagicMock()
@@ -6722,9 +6717,7 @@ def test_bq_dataset_policy_remove_command_remove_user(mocker):
 
     mock_bigquery.datasets.return_value = mock_datasets
 
-    mocker.patch("GCP.GCPServices.BIGQUERY.build", return_value=mock_bigquery)
-
-    bq_dataset_policy_remove_command(creds, args)
+    bq_dataset_policy_remove_command(mock_bigquery, args)
 
     mock_datasets.patch.assert_called_once_with(
         projectId="test_project", datasetId="test_dataset", body={"access": [{"role": "WRITER", "userByEmail": "other@test.com"}]}
@@ -6742,7 +6735,6 @@ def test_bq_dataset_policy_remove_command_remove_group(mocker):
     """
     from GCP import bq_dataset_policy_remove_command
 
-    creds = MagicMock()
     args = {"project_id": "test_project", "dataset_id": "test_dataset", "email": "test@test.com"}
 
     mock_bigquery = MagicMock()
@@ -6763,9 +6755,7 @@ def test_bq_dataset_policy_remove_command_remove_group(mocker):
 
     mock_bigquery.datasets.return_value = mock_datasets
 
-    mocker.patch("GCP.GCPServices.BIGQUERY.build", return_value=mock_bigquery)
-
-    bq_dataset_policy_remove_command(creds, args)
+    bq_dataset_policy_remove_command(mock_bigquery, args)
 
     mock_datasets.patch.assert_called_once_with(
         projectId="test_project", datasetId="test_dataset", body={"access": [{"role": "WRITER", "userByEmail": "other@test.com"}]}
@@ -6783,7 +6773,6 @@ def test_bq_dataset_policy_remove_command_remove_user_not_found(mocker):
     """
     from GCP import bq_dataset_policy_remove_command
 
-    creds = MagicMock()
     email = "test@test.com"
     dataset_id = "test_dataset"
     args = {"project_id": "test_project", "dataset_id": dataset_id, "email": email}
@@ -6796,10 +6785,9 @@ def test_bq_dataset_policy_remove_command_remove_user_not_found(mocker):
 
     mock_bigquery.datasets.return_value = mock_datasets
 
-    mocker.patch("GCP.GCPServices.BIGQUERY.build", return_value=mock_bigquery)
     mock_debug = mocker.patch("demistomock.debug")
 
-    result = bq_dataset_policy_remove_command(creds, args)
+    result = bq_dataset_policy_remove_command(mock_bigquery, args)
 
     assert result.readable_output == f"The provided email {email} wasn't found in access list of the dataset {dataset_id}."
     mock_datasets.patch.assert_not_called()
@@ -9602,6 +9590,96 @@ _RM_ORGANIZATION_RESPONSE = {
 }
 
 
+@pytest.mark.parametrize(
+    "command_name, handler_name, service_name, permissions",
+    [
+        (
+            "gcp-iam-project-policy-binding-remove",
+            "iam_project_policy_binding_remove",
+            "RESOURCE_MANAGER",
+            [
+                "resourcemanager.projects.getIamPolicy",
+                "resourcemanager.projects.setIamPolicy",
+            ],
+        ),
+        (
+            "gcp-resource-manager-project-create",
+            "resource_manager_project_create",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.create"],
+        ),
+        (
+            "gcp-resource-manager-project-get",
+            "resource_manager_project_get",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.get"],
+        ),
+        (
+            "gcp-resource-manager-project-search",
+            "resource_manager_project_search",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.get"],
+        ),
+        (
+            "gcp-resource-manager-project-update",
+            "resource_manager_project_update",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.update"],
+        ),
+        (
+            "gcp-resource-manager-project-delete",
+            "resource_manager_project_delete",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.delete"],
+        ),
+        (
+            "gcp-resource-manager-project-undelete",
+            "resource_manager_project_undelete",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.projects.undelete"],
+        ),
+        (
+            "gcp-resource-manager-organization-search",
+            "resource_manager_organization_search",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.organizations.get"],
+        ),
+        (
+            "gcp-resource-manager-organization-get",
+            "resource_manager_organization_get",
+            "RESOURCE_MANAGER",
+            ["resourcemanager.organizations.get"],
+        ),
+        (
+            "gcp-bq-dataset-policy-remove",
+            "bq_dataset_policy_remove_command",
+            "BIGQUERY",
+            [
+                "bigquery.datasets.update",
+                "bigquery.datasets.get",
+                "bigquery.datasets.getIamPolicy",
+                "bigquery.datasets.setIamPolicy",
+            ],
+        ),
+    ],
+)
+def test_resource_manager_iam_bigquery_commands_are_registered(command_name, handler_name, service_name, permissions):
+    """
+    Given: A Resource Manager, IAM or BigQuery command that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the expected
+          service, and keeps exactly the permissions it declared before the migration.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    handler = getattr(GCP, handler_name)
+    assert GCPIntegration._registry[command_name] == (handler, False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices[service_name]
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices[service_name], permissions)
+
+
 def test_resource_manager_project_create_success(mocker):
     """
     Given: A mocked Resource Manager client whose projects.create returns a long-running Operation.
@@ -9612,10 +9690,9 @@ def test_resource_manager_project_create_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().create().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {"project_id": "tokyo-rain-123", "parent": "organizations/1234", "display_name": "My Project"}
-    result = resource_manager_project_create(mocker.Mock(spec=Credentials), args)
+    result = resource_manager_project_create(mock_rm, args)
 
     assert result.outputs_prefix == "GCP.ResourceManager.Operations"
     assert result.outputs_key_field == "name"
@@ -9636,14 +9713,13 @@ def test_resource_manager_project_create_with_labels(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().create().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {
         "project_id": "tokyo-rain-123",
         "parent": "folders/567",
         "labels": "key=color,value=red;key=size,value=big",
     }
-    resource_manager_project_create(mocker.Mock(spec=Credentials), args)
+    resource_manager_project_create(mock_rm, args)
 
     body = mock_rm.projects().create.call_args[1]["body"]
     assert body["labels"] == {"color": "red", "size": "big"}
@@ -9657,10 +9733,9 @@ def test_resource_manager_project_create_malformed_labels(mocker):
     """
     from GCP import resource_manager_project_create
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
     args = {"project_id": "tokyo-rain-123", "parent": "folders/567", "labels": "color=red"}
     with pytest.raises(ValueError, match="Could not parse field"):
-        resource_manager_project_create(mocker.Mock(spec=Credentials), args)
+        resource_manager_project_create(MagicMock(), args)
 
 
 def test_resource_manager_project_get_success(mocker):
@@ -9673,9 +9748,8 @@ def test_resource_manager_project_get_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().get().execute.return_value = _RM_PROJECT_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_project_get(mocker.Mock(spec=Credentials), {"project_id": "tokyo-rain-123"})
+    result = resource_manager_project_get(mock_rm, {"project_id": "tokyo-rain-123"})
 
     assert result.outputs_prefix == "GCP.ResourceManager.Projects"
     assert result.outputs["projectId"] == "tokyo-rain-123"
@@ -9695,10 +9769,9 @@ def test_resource_manager_project_search_success(mocker):
         "projects": [_RM_PROJECT_RESPONSE],
         "nextPageToken": "next-token",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {"query": "state:ACTIVE", "limit": "1", "next_token": "prev-token"}
-    result = resource_manager_project_search(mocker.Mock(spec=Credentials), args)
+    result = resource_manager_project_search(mock_rm, args)
 
     projects_output = result.outputs["GCP.ResourceManager.Projects(val.projectId && val.projectId == obj.projectId)"]
     assert projects_output == [_RM_PROJECT_RESPONSE]
@@ -9719,9 +9792,8 @@ def test_resource_manager_project_search_no_next_token(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().search().execute.return_value = {"projects": [_RM_PROJECT_RESPONSE]}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_project_search(mocker.Mock(spec=Credentials), {"limit": "5"})
+    result = resource_manager_project_search(mock_rm, {"limit": "5"})
 
     projects_output = result.outputs["GCP.ResourceManager.Projects(val.projectId && val.projectId == obj.projectId)"]
     assert projects_output == [_RM_PROJECT_RESPONSE]
@@ -9738,9 +9810,8 @@ def test_resource_manager_project_search_empty(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().search().execute.return_value = {"projects": []}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_project_search(mocker.Mock(spec=Credentials), {"limit": "50"})
+    result = resource_manager_project_search(mock_rm, {"limit": "50"})
 
     assert result.readable_output == "No projects found."
     assert not result.outputs
@@ -9755,9 +9826,8 @@ def test_resource_manager_project_search_rejects_invalid_limit(mocker, bad_arg):
     """
     from GCP import resource_manager_project_search, DemistoException
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        resource_manager_project_search(mocker.Mock(spec=Credentials), bad_arg)
+        resource_manager_project_search(MagicMock(), bad_arg)
 
 
 def test_resource_manager_project_update_success(mocker):
@@ -9770,10 +9840,9 @@ def test_resource_manager_project_update_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().patch().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {"project_id": "tokyo-rain-123", "display_name": "New Name"}
-    result = resource_manager_project_update(mocker.Mock(spec=Credentials), args)
+    result = resource_manager_project_update(mock_rm, args)
 
     assert result.outputs_prefix == "GCP.ResourceManager.Operations"
     assert result.outputs_key_field == "name"
@@ -9794,10 +9863,9 @@ def test_resource_manager_project_update_labels_mask(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().patch().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {"project_id": "tokyo-rain-123", "labels": "key=color,value=blue"}
-    resource_manager_project_update(mocker.Mock(spec=Credentials), args)
+    resource_manager_project_update(mock_rm, args)
 
     call_kwargs = mock_rm.projects().patch.call_args[1]
     assert call_kwargs["updateMask"] == "labels"
@@ -9812,9 +9880,8 @@ def test_resource_manager_project_update_no_fields(mocker):
     """
     from GCP import resource_manager_project_update
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
     with pytest.raises(ValueError, match="At least one of"):
-        resource_manager_project_update(mocker.Mock(spec=Credentials), {"project_id": "tokyo-rain-123"})
+        resource_manager_project_update(MagicMock(), {"project_id": "tokyo-rain-123"})
 
 
 def test_resource_manager_project_delete_success(mocker):
@@ -9827,9 +9894,8 @@ def test_resource_manager_project_delete_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().delete().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_project_delete(mocker.Mock(spec=Credentials), {"project_id": "tokyo-rain-123"})
+    result = resource_manager_project_delete(mock_rm, {"project_id": "tokyo-rain-123"})
 
     assert result.outputs_prefix == "GCP.ResourceManager.Operations"
     assert result.outputs_key_field == "name"
@@ -9847,9 +9913,8 @@ def test_resource_manager_project_undelete_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.projects().undelete().execute.return_value = _RM_OPERATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_project_undelete(mocker.Mock(spec=Credentials), {"project_id": "tokyo-rain-123"})
+    result = resource_manager_project_undelete(mock_rm, {"project_id": "tokyo-rain-123"})
 
     assert result.outputs_prefix == "GCP.ResourceManager.Operations"
     assert result.outputs_key_field == "name"
@@ -9872,10 +9937,9 @@ def test_resource_manager_organization_search_success(mocker):
         "organizations": [_RM_ORGANIZATION_RESPONSE],
         "nextPageToken": "next-token",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
     args = {"query": "domain:example.com", "limit": "1", "next_token": "prev-token"}
-    result = resource_manager_organization_search(mocker.Mock(spec=Credentials), args)
+    result = resource_manager_organization_search(mock_rm, args)
 
     orgs_output = result.outputs["GCP.ResourceManager.Organizations(val.name && val.name == obj.name)"]
     assert orgs_output == [_RM_ORGANIZATION_RESPONSE]
@@ -9896,9 +9960,8 @@ def test_resource_manager_organization_search_empty(mocker):
 
     mock_rm = MagicMock()
     mock_rm.organizations().search().execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_organization_search(mocker.Mock(spec=Credentials), {"limit": "50"})
+    result = resource_manager_organization_search(mock_rm, {"limit": "50"})
 
     assert result.readable_output == "No organizations found."
     assert not result.outputs
@@ -9913,9 +9976,8 @@ def test_resource_manager_organization_search_rejects_invalid_limit(mocker, bad_
     """
     from GCP import resource_manager_organization_search, DemistoException
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        resource_manager_organization_search(mocker.Mock(spec=Credentials), bad_arg)
+        resource_manager_organization_search(MagicMock(), bad_arg)
 
 
 def test_resource_manager_organization_get_success(mocker):
@@ -9928,9 +9990,8 @@ def test_resource_manager_organization_get_success(mocker):
 
     mock_rm = MagicMock()
     mock_rm.organizations().get().execute.return_value = _RM_ORGANIZATION_RESPONSE
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_rm)
 
-    result = resource_manager_organization_get(mocker.Mock(spec=Credentials), {"name": "organizations/1234"})
+    result = resource_manager_organization_get(mock_rm, {"name": "organizations/1234"})
 
     assert result.outputs_prefix == "GCP.ResourceManager.Organizations"
     assert result.outputs["name"] == "organizations/1234"

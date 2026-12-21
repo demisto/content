@@ -3248,12 +3248,16 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     return CommandResults(readable_output=f"Removed entity {entity} from ACL of object {object_name} in bucket {bucket_name}.")
 
 
-def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-iam-project-policy-binding-remove",
+    permissions=["resourcemanager.projects.getIamPolicy", "resourcemanager.projects.setIamPolicy"],
+)
+def iam_project_policy_binding_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes specified IAM role bindings from a GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'member', and 'role'.
                               'member' can be a single member or a comma-separated list.
 
@@ -3264,9 +3268,7 @@ def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) 
     entities_to_remove = set(argToList(args.get("member")))
     role = args.get("role")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-
-    policy_request = resource_manager.projects().getIamPolicy(resource=f"projects/{project_id}")  # pylint: disable=E1101
+    policy_request = client.projects().getIamPolicy(resource=f"projects/{project_id}")  # pylint: disable=E1101
     policy = policy_request.execute()
 
     modified = False
@@ -3291,7 +3293,7 @@ def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) 
 
     if modified:
         policy["bindings"] = updated_bindings
-        set_policy_request = resource_manager.projects().setIamPolicy(  # pylint: disable=E1101
+        set_policy_request = client.projects().setIamPolicy(  # pylint: disable=E1101
             resource=f"projects/{project_id}", body={"policy": policy}
         )
         set_policy_request.execute()
@@ -3314,12 +3316,13 @@ PROJECT_TABLE_HEADERS = ["displayName", "projectId", "name", "state", "createTim
 ORGANIZATION_TABLE_HEADERS = ["name", "displayName", "state", "directoryCustomerId", "createTime"]
 
 
-def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-create", permissions=["resourcemanager.projects.create"])
+def resource_manager_project_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a new GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'parent'. May include 'display_name' and 'labels'.
 
     Returns:
@@ -3334,9 +3337,8 @@ def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) ->
         }
     )
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     demisto.debug(f"Creating GCP project with body keys: {list(body.keys())}")
-    operation = resource_manager.projects().create(body=body).execute()  # pylint: disable=E1101
+    operation = client.projects().create(body=body).execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown("The creation of the new project was initiated successfully", operation)
     return CommandResults(
@@ -3348,12 +3350,13 @@ def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-get", permissions=["resourcemanager.projects.get"])
+def resource_manager_project_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a GCP project by its project ID.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3361,8 +3364,7 @@ def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> Co
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    project = resource_manager.projects().get(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    project = client.projects().get(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(
         f"Google Cloud Project {project_id}",
@@ -3380,12 +3382,13 @@ def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-search", permissions=["resourcemanager.projects.get"])
+def resource_manager_project_search(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Searches for GCP projects that are visible to the caller and match an optional query.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'identifier', 'query', 'limit', and 'next_token'.
 
     Returns:
@@ -3396,9 +3399,8 @@ def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) ->
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     response = (
-        resource_manager.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .search(query=query, pageSize=limit, pageToken=next_token)
         .execute()
     )
@@ -3429,12 +3431,13 @@ def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-update", permissions=["resourcemanager.projects.update"])
+def resource_manager_project_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates the display name and/or labels of an existing GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'. May include 'display_name' and 'labels'.
 
     Returns:
@@ -3454,9 +3457,8 @@ def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) ->
     if not update_mask_fields:
         raise ValueError("At least one of 'display_name' or 'labels' must be provided to update a project.")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     operation = (
-        resource_manager.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .patch(name=f"projects/{project_id}", updateMask=",".join(update_mask_fields), body=body)
         .execute()
     )
@@ -3471,12 +3473,13 @@ def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-delete", permissions=["resourcemanager.projects.delete"])
+def resource_manager_project_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Marks a GCP project for deletion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3484,8 +3487,7 @@ def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) ->
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    operation = resource_manager.projects().delete(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    operation = client.projects().delete(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(f"The deletion of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3497,12 +3499,13 @@ def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-undelete", permissions=["resourcemanager.projects.undelete"])
+def resource_manager_project_undelete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Restores a GCP project that was previously marked for deletion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3510,8 +3513,7 @@ def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) 
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    operation = resource_manager.projects().undelete(name=f"projects/{project_id}", body={}).execute()  # pylint: disable=E1101
+    operation = client.projects().undelete(name=f"projects/{project_id}", body={}).execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(f"The restoration of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3523,12 +3525,13 @@ def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def resource_manager_organization_search(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-organization-search", permissions=["resourcemanager.organizations.get"])
+def resource_manager_organization_search(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Searches for GCP organizations that are visible to the caller and match an optional query.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'identifier', 'query', 'limit', and 'next_token'.
 
     Returns:
@@ -3539,9 +3542,8 @@ def resource_manager_organization_search(creds: Credentials, args: dict[str, Any
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     response = (
-        resource_manager.organizations()  # pylint: disable=E1101
+        client.organizations()  # pylint: disable=E1101
         .search(query=query, pageSize=limit, pageToken=next_token)
         .execute()
     )
@@ -3572,12 +3574,13 @@ def resource_manager_organization_search(creds: Credentials, args: dict[str, Any
     )
 
 
-def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-organization-get", permissions=["resourcemanager.organizations.get"])
+def resource_manager_organization_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a GCP organization by its resource name.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'name' (e.g. "organizations/1234").
 
     Returns:
@@ -3585,8 +3588,7 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
     """
     name = args.get("name")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    organization = resource_manager.organizations().get(name=name).execute()  # pylint: disable=E1101
+    organization = client.organizations().get(name=name).execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(
         f"Google Cloud Organization {name}",
@@ -4461,12 +4463,21 @@ def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, A
     )
 
 
-def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-bq-dataset-policy-remove",
+    permissions=[
+        "bigquery.datasets.update",
+        "bigquery.datasets.get",
+        "bigquery.datasets.getIamPolicy",
+        "bigquery.datasets.setIamPolicy",
+    ],
+)
+def bq_dataset_policy_remove_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes an email from the dataset access list.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): BigQuery API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'dataset_id'.
 
     Returns:
@@ -4477,10 +4488,8 @@ def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -
     email = args.get("email", "")
     body: dict[str, Any] = {}
 
-    bigquery = GCPServices.BIGQUERY.build(creds)
-
     # First, get the current dataset to retrieve the access list
-    current_dataset = bigquery.datasets().get(projectId=project_id, datasetId=dataset_id).execute()
+    current_dataset = client.datasets().get(projectId=project_id, datasetId=dataset_id).execute()
     demisto.debug(f"[GCP] {current_dataset=}")
     current_dataset_access = current_dataset.get("access", [])
 
@@ -4500,7 +4509,7 @@ def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -
         demisto.debug(f"[GCP] Removed an email from access list for dataset {dataset_id}, {new_access=}")
 
     demisto.debug(f"BigQuery dataset policy update body for {dataset_id} in project {project_id}: {body}")
-    response = bigquery.datasets().patch(projectId=project_id, datasetId=dataset_id, body=body).execute()
+    response = client.datasets().patch(projectId=project_id, datasetId=dataset_id, body=body).execute()
 
     hr = tableToMarkdown(
         f"BigQuery Dataset {dataset_id} Updated Successfully",
@@ -8347,18 +8356,8 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-gke-operation-cancel": gke_operation_cancel,
     "gcp-gke-cluster-security-update": container_cluster_security_update,
     # IAM commands
-    "gcp-iam-project-policy-binding-remove": iam_project_policy_binding_remove,
     # Resource Manager commands
-    "gcp-resource-manager-project-create": resource_manager_project_create,
-    "gcp-resource-manager-project-get": resource_manager_project_get,
-    "gcp-resource-manager-project-search": resource_manager_project_search,
-    "gcp-resource-manager-project-update": resource_manager_project_update,
-    "gcp-resource-manager-project-delete": resource_manager_project_delete,
-    "gcp-resource-manager-project-undelete": resource_manager_project_undelete,
-    "gcp-resource-manager-organization-search": resource_manager_organization_search,
-    "gcp-resource-manager-organization-get": resource_manager_organization_get,
     # BigQuery commands
-    "gcp-bq-dataset-policy-remove": bq_dataset_policy_remove_command,
     # Cloud Run functions commands
     "gcp-cloudrun-functions-list": cloud_run_function_list,
     "gcp-cloudrun-locations-list": cloud_run_location_list,
