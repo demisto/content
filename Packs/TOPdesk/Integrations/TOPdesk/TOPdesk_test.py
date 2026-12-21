@@ -31,6 +31,7 @@ from TOPdesk import (
     update_remote_system_command,
     get_assets_list_command,
     update_asset_command,
+    get_file_name_from_context,
 )
 
 
@@ -460,7 +461,7 @@ def test_attachment_upload_command(client, mocker, requests_mock, command_args, 
 
     requests_mock.post(command_api_url, json=response_attachment)
 
-    mocker.patch.object(demisto, "dt", return_value="made_up_file.txt")
+    mocker.patch.object(demisto, "context", return_value={"File": {"EntryID": "some_entry_id", "Name": "made_up_file.txt"}})
     mocker.patch.object(demisto, "getFilePath", return_value={"path": "test_data/mock_upload_file.txt"})
 
     command_results = attachment_upload_command(client=client, args=command_args)
@@ -473,6 +474,77 @@ def test_attachment_upload_command(client, mocker, requests_mock, command_args, 
     assert command_results.outputs_prefix == f"{INTEGRATION_NAME}.Attachment"
     assert command_results.outputs_key_field == "Id"
     assert command_results.outputs == capitalize_for_outputs([output_attachment])
+
+
+CONTEXT_FILES = [
+    {"EntryID": "1@1", "Name": "first.txt"},
+    {"EntryID": "1@1' || val.EntryID == '2@2", "Name": "quoted.txt"},
+    {"EntryID": "2@2", "Name": "second.txt"},
+    {"EntryID": "3@3", "Name": "third_a.txt"},
+    {"EntryID": "3@3", "Name": "third_b.txt"},
+]
+
+
+@pytest.mark.parametrize(
+    "context, context_key, file_entry, expected_name",
+    [
+        ({"File": CONTEXT_FILES}, "File", "1@1", "first.txt"),
+        ({"File": CONTEXT_FILES[2]}, "File", "2@2", "second.txt"),
+        ({"InfoFile": CONTEXT_FILES}, "InfoFile", "2@2", "second.txt"),
+        ({"File": CONTEXT_FILES}, "File", "3@3", ["third_a.txt", "third_b.txt"]),
+        ({"File": CONTEXT_FILES}, "File", "1@1' || val.EntryID == '2@2", "quoted.txt"),
+        ({"File": CONTEXT_FILES}, "File", "') || (val.EntryID == '1@1", []),
+        ({"File": CONTEXT_FILES}, "File", "4@4", []),
+        ({"File": CONTEXT_FILES}, "InfoFile", "1@1", []),
+        (None, "File", "1@1", []),
+    ],
+)
+def test_get_file_name_from_context(mocker, context, context_key, file_entry, expected_name):
+    """Unit test
+    Given
+        - A context with files, and an entry ID that matches one file, several files, contains special characters
+          (quotes, parentheses, ||, ==), matches no file, or a context without the given key.
+    When
+        - running get_file_name_from_context.
+    Then
+        - validate only files whose entry ID equals the given value are returned, as a single name for one match,
+          a list for several matches, and an empty list when nothing matches.
+    """
+    mocker.patch.object(demisto, "context", return_value=context)
+    assert get_file_name_from_context(context_key, file_entry) == expected_name
+
+
+def test_attachment_upload_command_info_file(client, mocker):
+    """Unit test
+    Given
+        - A file entry ID that exists only under the InfoFile context key.
+    When
+        - running attachment_upload_command.
+    Then
+        - validate the file name is taken from the InfoFile context key.
+    """
+    mocker.patch.object(
+        demisto, "context", return_value={"File": CONTEXT_FILES, "InfoFile": {"EntryID": "5@5", "Name": "info.txt"}}
+    )
+    upload_mock = mocker.patch.object(client, "attachment_upload", return_value={})
+    with pytest.raises(Exception, match="Failed uploading file"):
+        attachment_upload_command(client=client, args={"id": "incident_id", "file": "5@5"})
+    assert upload_mock.call_args.kwargs["file_name"] == "info.txt"
+
+
+@pytest.mark.parametrize("file_entry", ["4@4", "') || (val.EntryID == '1@1"])
+def test_attachment_upload_command_file_not_found(client, mocker, file_entry):
+    """Unit test
+    Given
+        - A file entry ID that matches no file in the File and InfoFile context keys, including special characters.
+    When
+        - running attachment_upload_command.
+    Then
+        - validate an error is raised.
+    """
+    mocker.patch.object(demisto, "context", return_value={"File": CONTEXT_FILES, "InfoFile": CONTEXT_FILES})
+    with pytest.raises(ValueError, match="Could not fine file in entry"):
+        attachment_upload_command(client=client, args={"id": "incident_id", "file": file_entry})
 
 
 @pytest.mark.parametrize(
@@ -542,7 +614,7 @@ def test_attachment_list_command(client, requests_mock, command_args, command_ap
         if attachment_override["expected"]:
             expected_attachment = mock_topdesk_node.copy()
             expected_attachment["id"] = attachment_override["id"]
-            expected_attachment["downloadUrl"] = f'https://test.com{attachment_override["downloadUrl"]}'
+            expected_attachment["downloadUrl"] = f"https://test.com{attachment_override['downloadUrl']}"
             expected.append(expected_attachment)
 
     requests_mock.get(command_api_url, json=response)
@@ -811,8 +883,7 @@ def test_large_output_list_command_with_args(client, requests_mock, command, com
                     {"creation_date_start": "2020-02-10T06:32:36Z", "creation_date_end": "2020-03-10T06:32:36Z"},
                 ),
                 (
-                    f"https://test.com/api/incidents"
-                    f"?start={MAX_API_PAGE_SIZE}&page_size={MAX_API_PAGE_SIZE}&id=1st-incident-id",
+                    f"https://test.com/api/incidents?start={MAX_API_PAGE_SIZE}&page_size={MAX_API_PAGE_SIZE}&id=1st-incident-id",
                     {"creation_date_start": "2020-02-10T06:32:36Z", "creation_date_end": "2020-03-10T06:32:36Z"},
                 ),
             ],
