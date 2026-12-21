@@ -121,7 +121,6 @@ def test_compute_firewall_patch_edge_cases(mocker):
     from GCP import compute_firewall_patch
 
     # Mock credentials
-    mock_creds = mocker.MagicMock()
 
     # Set up mocks
     mock_compute = mocker.MagicMock()
@@ -133,13 +132,12 @@ def test_compute_firewall_patch_edge_cases(mocker):
     mock_patch.execute.return_value = {"id": "operation-123", "status": "RUNNING"}
 
     # Mock the build function
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="mocked markdown")
 
     # Test case 1: Empty configuration
     empty_args = {"project_id": "test-project", "resource_name": "fw-rule"}
 
-    compute_firewall_patch(mock_creds, empty_args)
+    compute_firewall_patch(mock_compute, empty_args)
 
     # Should call with empty config
     mock_firewalls.patch.assert_called_with(project="test-project", firewall="fw-rule", body={})
@@ -157,7 +155,7 @@ def test_compute_firewall_patch_edge_cases(mocker):
         "allowed": "ipprotocol=all,ports=*",  # Special format for allowed
     }
 
-    result = compute_firewall_patch(mock_creds, bool_args)
+    result = compute_firewall_patch(mock_compute, bool_args)
 
     # Get the body passed to patch
     called_with = mock_firewalls.patch.call_args[1]["body"]
@@ -186,16 +184,14 @@ def test_compute_firewall_insert_basic(mocker):
 
     args = {"project_id": "p1", "resource_name": "fw-1"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
     mock_firewalls.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    res = compute_firewall_insert(mock_creds, args)
+    res = compute_firewall_insert(mock_compute, args)
 
     called_body = mock_firewalls.insert.call_args[1]["body"]
     assert called_body == {"name": "fw-1"}
@@ -229,16 +225,14 @@ def test_compute_firewall_insert_full_body(mocker):
         "disabled": "false",
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
     mock_firewalls.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    compute_firewall_insert(mock_creds, args)
+    compute_firewall_insert(mock_compute, args)
 
     body = mock_firewalls.insert.call_args[1]["body"]
     assert body["name"] == "fw-1"
@@ -263,7 +257,6 @@ def test_compute_firewall_list_with_pagination_and_filter(mocker):
 
     args = {"project_id": "p1", "limit": "2", "page_token": "t0", "filter": "name eq fw-*"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
@@ -272,10 +265,9 @@ def test_compute_firewall_list_with_pagination_and_filter(mocker):
         "nextPageToken": "t1",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    res = compute_firewall_list(mock_creds, args)
+    res = compute_firewall_list(mock_compute, args)
 
     called_kwargs = mock_firewalls.list.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -301,7 +293,6 @@ def test_compute_firewall_list_deprecated_command_keeps_singular_context(mocker)
     # Given: the deprecated singular command name and a paginated API response
     mocker.patch.object(demisto, "command", return_value="gcp-compute-firewall-list")
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
@@ -309,11 +300,10 @@ def test_compute_firewall_list_deprecated_command_keeps_singular_context(mocker)
         "items": [{"name": "fw-1", "id": "1"}],
         "nextPageToken": "t1",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
     # When: the command function is executed
-    res = compute_firewall_list(mock_creds, {"project_id": "p1"})
+    res = compute_firewall_list(mock_compute, {"project_id": "p1"})
 
     # Then: the singular context paths are used, not the pluralized ones
     assert "GCP.Compute.Firewall(val.name && val.name == obj.name)" in res.outputs
@@ -330,16 +320,14 @@ def test_compute_firewall_get_found_and_not_found(mocker):
     from GCP import compute_firewall_get
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
 
     # Found case
     mock_firewalls.get.return_value.execute.return_value = {"name": "fw-1", "id": "1"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
-    res = compute_firewall_get(mock_creds, {"project_id": "p1", "resource_name": "fw-1"})
+    res = compute_firewall_get(mock_compute, {"project_id": "p1", "resource_name": "fw-1"})
     assert res.outputs_prefix == "GCP.Compute.Firewalls"
 
     # Not found case
@@ -347,7 +335,7 @@ def test_compute_firewall_get_found_and_not_found(mocker):
     resp.status = 404
     error = HttpError(resp, b'{"error": {"message": "The resource fw-2 was not found"}}')
     mock_firewalls.get.return_value.execute.side_effect = error
-    res2 = compute_firewall_get(mock_creds, {"project_id": "p1", "resource_name": "fw-2"})
+    res2 = compute_firewall_get(mock_compute, {"project_id": "p1", "resource_name": "fw-2"})
     assert "not found" in res2.readable_output
 
 
@@ -415,15 +403,12 @@ def test_compute_firewall_delete_success(mocker):
     """
     from GCP import compute_firewall_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
     mock_firewalls.delete.return_value.execute.return_value = {"id": "op-1", "status": "RUNNING", "operationType": "delete"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_firewall_delete(mock_creds, {"project_id": "p1", "resource_name": "fw-1"})
+    res = compute_firewall_delete(mock_compute, {"project_id": "p1", "resource_name": "fw-1"})
 
     mock_firewalls.delete.assert_called_once_with(project="p1", firewall="fw-1")
     assert res.outputs_prefix == "GCP.Compute.Operations"
@@ -440,15 +425,12 @@ def test_compute_firewall_delete_empty_response(mocker):
     """
     from GCP import compute_firewall_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
     mock_firewalls.delete.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_firewall_delete(mock_creds, {"project_id": "p1", "resource_name": "fw-1"})
+    res = compute_firewall_delete(mock_compute, {"project_id": "p1", "resource_name": "fw-1"})
 
     assert res.outputs == {}
     assert res.outputs_prefix == "GCP.Compute.Operations"
@@ -463,7 +445,6 @@ def test_compute_firewall_delete_permission_error_propagates(mocker):
     from GCP import compute_firewall_delete
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_firewalls = mocker.Mock()
     mock_compute.firewalls.return_value = mock_firewalls
@@ -473,10 +454,8 @@ def test_compute_firewall_delete_permission_error_propagates(mocker):
         resp, b'{"error": {"message": "Required compute.firewalls.delete permission"}}'
     )
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     with pytest.raises(HttpError):
-        compute_firewall_delete(mock_creds, {"project_id": "p1", "resource_name": "fw-1"})
+        compute_firewall_delete(mock_compute, {"project_id": "p1", "resource_name": "fw-1"})
 
 
 def test_compute_snapshot_delete_success(mocker):
@@ -916,7 +895,6 @@ def test_compute_network_tag_set_add_and_error(mocker):
     """
     from GCP import compute_network_tag_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
@@ -926,11 +904,9 @@ def test_compute_network_tag_set_add_and_error(mocker):
     # Successful setTags
     mock_instances.setTags.return_value.execute.return_value = {"id": "op"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     # Success path
     res = compute_network_tag_set(
-        mock_creds,
+        mock_compute,
         {
             "project_id": "p1",
             "zone": "us-central1-a",
@@ -4004,11 +3980,9 @@ def test_gcp_compute_zone_get_basic_success(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify API call parameters
     mock_zones.get.assert_called_once_with(project="test-project", zone="us-central1-a")
@@ -4046,11 +4020,9 @@ def test_gcp_compute_zone_get_minimal_response(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify API call
     mock_zones.get.assert_called_once_with(project="test-project", zone="asia-east1-b")
@@ -4089,12 +4061,10 @@ def test_gcp_compute_zone_get_table_generation(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table output")
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify tableToMarkdown was called with correct parameters
     mock_table.assert_called_once()
@@ -4147,12 +4117,10 @@ def test_gcp_compute_zone_get_none_values_handling(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function and table generation
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table")
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify table generation handles None values
     mock_table.assert_called_once()
@@ -4201,11 +4169,9 @@ def test_gcp_compute_zone_get_complete_response(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify complete response is returned
     assert result.outputs == mock_response
@@ -4247,11 +4213,9 @@ def test_gcp_compute_zone_get_different_project_zones(mocker):
         mock_zones.get.return_value.execute.return_value = mock_response
 
         # Mock the build function
-        mock_creds = mocker.Mock(spec=Credentials)
-        mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
         # Execute the function
-        result = gcp_compute_zone_get(mock_creds, args)
+        result = gcp_compute_zone_get(mock_compute, args)
 
         # Verify API call parameters
         mock_zones.get.assert_called_with(project=project_id, zone=zone_name)
@@ -4287,12 +4251,10 @@ def test_gcp_compute_zone_get_special_zone_names(mocker):
     mock_zones.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Special zone table")
 
     # Execute the function
-    result = gcp_compute_zone_get(mock_creds, args)
+    result = gcp_compute_zone_get(mock_compute, args)
 
     # Verify zone name is handled correctly in table title
     mock_table.assert_called_once()
@@ -4333,11 +4295,9 @@ def test_gcp_compute_network_get_command_basic_success(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify API call parameters
     mock_networks.get.assert_called_once_with(project="test-project", network="default")
@@ -4375,11 +4335,9 @@ def test_gcp_compute_network_get_command_minimal_response(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify API call
     mock_networks.get.assert_called_once_with(project="test-project", network="minimal-network")
@@ -4419,12 +4377,10 @@ def test_gcp_compute_network_get_command_table_generation(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table output")
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify tableToMarkdown was called with correct parameters
     mock_table.assert_called_once()
@@ -4476,12 +4432,10 @@ def test_gcp_compute_network_get_command_none_values_handling(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function and table generation
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table")
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify table generation handles None values
     mock_table.assert_called_once()
@@ -4532,11 +4486,9 @@ def test_gcp_compute_network_get_command_complete_response(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify complete response is returned
     assert result.outputs == mock_response
@@ -4579,11 +4531,9 @@ def test_gcp_compute_network_get_command_different_project_networks(mocker):
         mock_networks.get.return_value.execute.return_value = mock_response
 
         # Mock the build function
-        mock_creds = mocker.Mock(spec=Credentials)
-        mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
         # Execute the function
-        result = gcp_compute_network_get_command(mock_creds, args)
+        result = gcp_compute_network_get_command(mock_compute, args)
 
         # Verify API call parameters
         mock_networks.get.assert_called_with(project=project_id, network=network_name)
@@ -4619,12 +4569,10 @@ def test_gcp_compute_network_get_command_special_network_names(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Special network table")
 
     # Execute the function
-    result = gcp_compute_network_get_command(mock_creds, args)
+    result = gcp_compute_network_get_command(mock_compute, args)
 
     # Verify network name is handled correctly in table title
     mock_table.assert_called_once()
@@ -4663,12 +4611,10 @@ def test_gcp_compute_network_get_command_data_res_structure(mocker):
     mock_networks.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Filtered data table")
 
     # Execute the function
-    gcp_compute_network_get_command(mock_creds, args)
+    gcp_compute_network_get_command(mock_compute, args)
 
     # Verify tableToMarkdown was called with filtered data_res
     mock_table.assert_called_once()
@@ -5017,9 +4963,7 @@ def test_gcp_compute_region_get_success(mocker):
     Then: The function should return correct CommandResults with region data and verify API calls
     """
     from GCP import gcp_compute_region_get
-    from GCP import GCPServices
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5036,11 +4980,9 @@ def test_gcp_compute_region_get_success(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "region": "us-central1"}
 
-    result = gcp_compute_region_get(mock_creds, args)
+    result = gcp_compute_region_get(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Regions"
     assert result.outputs_key_field == "id"
@@ -5059,10 +5001,8 @@ def test_gcp_compute_region_get_minimal_response(mocker):
     Then: The result's structured output must match the mocked API response,
           and the readable output must contain both the region name and its ID.
     """
-    from GCP import GCPServices
     from GCP import gcp_compute_region_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5073,11 +5013,9 @@ def test_gcp_compute_region_get_minimal_response(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {"project_id": "minimal-project", "region": "europe-west1"}
 
-    result = gcp_compute_region_get(mock_creds, args)
+    result = gcp_compute_region_get(mock_compute, args)
 
     assert result.outputs == mock_response
     assert "europe-west1" in result.readable_output
@@ -5091,10 +5029,8 @@ def test_gcp_compute_region_get_empty_args(mocker):
     Then: The function should call the API's get method with None values for project and region,
           and return the mocked response data.
     """
-    from GCP import GCPServices
     from GCP import gcp_compute_region_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5105,11 +5041,9 @@ def test_gcp_compute_region_get_empty_args(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {"project_id": None, "region": None}
 
-    result = gcp_compute_region_get(mock_creds, args)
+    result = gcp_compute_region_get(mock_compute, args)
 
     mock_regions.get.assert_called_once_with(project=None, region=None)
     assert result.outputs == mock_response
@@ -5121,10 +5055,8 @@ def test_gcp_compute_region_get_api_exception(mocker):
     When: gcp_compute_region_get is called with arguments that would trigger the API call.
     Then: The function call should raise the expected Exception with the matching error message ("API Error").
     """
-    from GCP import GCPServices
     from GCP import gcp_compute_region_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5133,12 +5065,10 @@ def test_gcp_compute_region_get_api_exception(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {"project_id": "error-project", "region": "invalid-region"}
 
     with pytest.raises(Exception, match="API Error"):
-        gcp_compute_region_get(mock_creds, args)
+        gcp_compute_region_get(mock_compute, args)
 
 
 def test_gcp_compute_region_get_all_status_values(mocker):
@@ -5148,10 +5078,8 @@ def test_gcp_compute_region_get_all_status_values(mocker):
     Then: The result's structured output must correctly show the "DOWN" status, and the readable output must also reflect the
     "DOWN" status.
     """
-    from GCP import GCPServices
     from GCP import gcp_compute_region_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5162,11 +5090,9 @@ def test_gcp_compute_region_get_all_status_values(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {"project_id": "status-project", "region": "asia-east1"}
 
-    result = gcp_compute_region_get(mock_creds, args)
+    result = gcp_compute_region_get(mock_compute, args)
 
     assert result.outputs["status"] == "DOWN"
     assert "DOWN" in result.readable_output
@@ -5178,10 +5104,8 @@ def test_gcp_compute_region_get_missing_keys_args(mocker):
     When: gcp_compute_region_get is called with empty arguments.
     Then: The function should handle missing keys gracefully, call the API with None values, and return the mock response.
     """
-    from GCP import GCPServices
     from GCP import gcp_compute_region_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_regions = mocker.Mock()
     mock_get = mocker.Mock()
@@ -5192,11 +5116,9 @@ def test_gcp_compute_region_get_missing_keys_args(mocker):
     mock_regions.get.return_value = mock_get
     mock_compute.regions.return_value = mock_regions
 
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
     args = {}
 
-    result = gcp_compute_region_get(mock_creds, args)
+    result = gcp_compute_region_get(mock_compute, args)
 
     mock_regions.get.assert_called_once_with(project=None, region=None)
     assert result.outputs == mock_response
@@ -5368,10 +5290,8 @@ class TestGCPComputeNetworkInsert:
         When: gcp_compute_network_insert is called with only name and project_id.
         Then: The function should create a network with default autoCreateSubnetworks=True and return operation details.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5387,11 +5307,9 @@ class TestGCPComputeNetworkInsert:
             "operationType": "insert",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "project_id": "test-project"}
 
-        result = gcp_compute_network_insert(mock_creds, args)
+        result = gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": True}
 
@@ -5407,11 +5325,11 @@ class TestGCPComputeNetworkInsert:
         """
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
+        mock_compute = mocker.Mock()
         args = {"project_id": "test-project"}
 
         with pytest.raises(ValueError, match="The 'name' argument is required to create a network."):
-            gcp_compute_network_insert(mock_creds, args)
+            gcp_compute_network_insert(mock_compute, args)
 
     def test_gcp_compute_network_insert_empty_name_raises_error(self, mocker):
         """
@@ -5421,11 +5339,11 @@ class TestGCPComputeNetworkInsert:
         """
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
+        mock_compute = mocker.Mock()
         args = {"name": "", "project_id": "test-project"}
 
         with pytest.raises(ValueError, match="The 'name' argument is required to create a network."):
-            gcp_compute_network_insert(mock_creds, args)
+            gcp_compute_network_insert(mock_compute, args)
 
     def test_gcp_compute_network_insert_with_description(self, mocker):
         """
@@ -5434,10 +5352,8 @@ class TestGCPComputeNetworkInsert:
         Then: The function should create a network with the provided name and description, and verify the correct API
         call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5451,11 +5367,9 @@ class TestGCPComputeNetworkInsert:
             "id": "987654321",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "Network-With-Desc", "description": "Test network description", "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "Network-With-Desc", "description": "Test network description", "autoCreateSubnetworks": True}
 
@@ -5468,10 +5382,8 @@ class TestGCPComputeNetworkInsert:
         Then: The function should create a network with auto_create_sub_networks converted to boolean False, and
         verify the correct API call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5480,11 +5392,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "PENDING"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "auto_create_sub_networks": "false", "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": False}
 
@@ -5497,10 +5407,8 @@ class TestGCPComputeNetworkInsert:
         Then: The function should create a network with autoCreateSubnetworks converted to boolean True, and verify the
         correct API call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5509,11 +5417,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "PENDING"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "autoCreateSubnetworks": "TRUE", "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": True}
 
@@ -5525,10 +5431,8 @@ class TestGCPComputeNetworkInsert:
         When: gcp_compute_network_insert is called with auto_create_sub_networks set to boolean False.
         Then: The function should create a network with auto_create_sub_networks as False, and verify the correct API call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5537,11 +5441,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "PENDING"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "auto_create_sub_networks": False, "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": False}
 
@@ -5553,10 +5455,8 @@ class TestGCPComputeNetworkInsert:
         When: gcp_compute_network_insert is called with routing_config_routing_mode set to "REGIONAL".
         Then: The function should create a network with REGIONAL routing mode, and verify the correct API call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5565,11 +5465,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "PENDING"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "routing_config_routing_mode": "REGIONAL", "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": True, "routingConfig": {"routingMode": "REGIONAL"}}
 
@@ -5581,10 +5479,8 @@ class TestGCPComputeNetworkInsert:
         When: gcp_compute_network_insert is called with routing_config_routing_mode set to "GLOBAL".
         Then: The function should create a network with GLOBAL routing mode configuration, and verify the correct API call.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5593,11 +5489,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "PENDING"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "routing_config_routing_mode": "GLOBAL", "project_id": "test-project"}
 
-        gcp_compute_network_insert(mock_creds, args)
+        gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {"name": "test-network", "autoCreateSubnetworks": True, "routingConfig": {"routingMode": "GLOBAL"}}
 
@@ -5611,10 +5505,8 @@ class TestGCPComputeNetworkInsert:
         Then: The function should create a network with all specified configurations, verify the correct API call with
         proper parameter conversion, and return operation details including progress.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_network_insert
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5630,8 +5522,6 @@ class TestGCPComputeNetworkInsert:
             "operationType": "insert",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {
             "name": "FULL-Test-Network",
             "description": "Complete test network",
@@ -5640,7 +5530,7 @@ class TestGCPComputeNetworkInsert:
             "project_id": "full-test-project",
         }
 
-        result = gcp_compute_network_insert(mock_creds, args)
+        result = gcp_compute_network_insert(mock_compute, args)
 
         expected_config = {
             "name": "FULL-Test-Network",
@@ -5661,9 +5551,7 @@ class TestGCPComputeNetworkInsert:
         missing fields are either absent or None without causing errors.
         """
         from GCP import gcp_compute_network_insert
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_insert = mocker.Mock()
@@ -5672,11 +5560,9 @@ class TestGCPComputeNetworkInsert:
         mock_networks.insert.return_value = mock_insert
         mock_insert.execute.return_value = {"status": "DONE", "id": "123"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"name": "test-network", "project_id": "test-project"}
 
-        result = gcp_compute_network_insert(mock_creds, args)
+        result = gcp_compute_network_insert(mock_compute, args)
 
         assert result.outputs["status"] == "DONE"
         assert result.outputs["id"] == "123"
@@ -5695,9 +5581,7 @@ class TestGCPComputeNetworksList:
         single network item.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5709,10 +5593,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         mock_networks.list.assert_called_once_with(
             project="test-project", filter=None, maxResults=50, orderBy=None, pageToken=None
@@ -5727,9 +5610,7 @@ class TestGCPComputeNetworksList:
         limit in the readable output.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5742,7 +5623,6 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {
             "project_id": "test-project",
@@ -5751,7 +5631,7 @@ class TestGCPComputeNetworksList:
             "order_by": "name",
             "page_token": "prev-token",
         }
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         mock_networks.list.assert_called_once_with(
             project="test-project", filter="name=custom*", maxResults=25, orderBy="name", pageToken="prev-token"
@@ -5767,9 +5647,7 @@ class TestGCPComputeNetworksList:
         output under the global 'GCP.Compute(true)' context key.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5783,10 +5661,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute(true)"]["NetworksNextPageToken"] == "token-456"
         assert (
@@ -5802,9 +5679,7 @@ class TestGCPComputeNetworksList:
         handling of an empty API response.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5814,10 +5689,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute.Networks(val.id && val.id == obj.id)"] == []
         assert len(result.raw_response) == 0
@@ -5831,9 +5705,7 @@ class TestGCPComputeNetworksList:
         global 'GCP.Compute(true)' context key.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5843,10 +5715,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute(true)"]["outputsWarning"]["code"] == "DEPRECATED_RESOURCE_USED"
 
@@ -5859,9 +5730,7 @@ class TestGCPComputeNetworksList:
         exactly two items are present in the structured output.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5871,10 +5740,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         networks_data = result.outputs["GCP.Compute.Networks(val.id && val.id == obj.id)"]
         assert len(networks_data) == 2
@@ -5890,9 +5758,7 @@ class TestGCPComputeNetworksList:
         Then: The resulting readable output must correctly reflect the custom limit used and the presence of the next page token.
         """
         from GCP import gcp_compute_networks_list
-        from GCP import GCPServices
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_list = mocker.Mock()
@@ -5902,10 +5768,9 @@ class TestGCPComputeNetworksList:
         mock_list.execute.return_value = mock_response
         mock_networks.list.return_value = mock_list
         mock_compute.networks.return_value = mock_networks
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {"project_id": "test-project", "limit": "100"}
-        result = gcp_compute_networks_list(mock_creds, args)
+        result = gcp_compute_networks_list(mock_compute, args)
 
         assert "limit=100" in result.readable_output
         assert "custom-token" in result.readable_output
@@ -6096,9 +5961,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called with only the project_id argument.
         Then: The API is called with the default maxResults of 50 and the zone is returned in the outputs.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6115,9 +5979,8 @@ class TestGCPComputeZonesList:
         }
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-        result = gcp_compute_zones_list(mock_creds, {"project_id": "test-project"})
+        result = gcp_compute_zones_list(mock_compute, {"project_id": "test-project"})
 
         mock_zones.list.assert_called_once_with(project="test-project", maxResults=50)
         zones = result.outputs["GCP.Compute.Zones(val.id && val.id == obj.id)"]
@@ -6131,9 +5994,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called with limit, filter, order_by and next_token.
         Then: The API is called with all the provided parameters and the next token is returned in the outputs.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6144,7 +6006,6 @@ class TestGCPComputeZonesList:
         }
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {
             "project_id": "test-project",
@@ -6153,7 +6014,7 @@ class TestGCPComputeZonesList:
             "order_by": "name",
             "next_token": "prev-token",
         }
-        result = gcp_compute_zones_list(mock_creds, args)
+        result = gcp_compute_zones_list(mock_compute, args)
 
         mock_zones.list.assert_called_once_with(
             project="test-project", maxResults=10, filter="name=europe*", orderBy="name", pageToken="prev-token"
@@ -6166,9 +6027,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called with the project ID.
         Then: A no-results message is returned and no context outputs are set.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6176,9 +6036,8 @@ class TestGCPComputeZonesList:
         mock_list.execute.return_value = {}
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-        result = gcp_compute_zones_list(mock_creds, {"project_id": "test-project"})
+        result = gcp_compute_zones_list(mock_compute, {"project_id": "test-project"})
 
         assert result.readable_output == "No zones were found in project 'test-project'."
         assert not result.outputs
@@ -6189,9 +6048,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called with the project ID.
         Then: A no-results message is returned and no context outputs are set.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6199,9 +6057,8 @@ class TestGCPComputeZonesList:
         mock_list.execute.return_value = {"items": [], "nextPageToken": "next-token-abc"}
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-        result = gcp_compute_zones_list(mock_creds, {"project_id": "test-project"})
+        result = gcp_compute_zones_list(mock_compute, {"project_id": "test-project"})
 
         assert result.readable_output == "No zones were found in project 'test-project'."
         assert not result.outputs
@@ -6213,9 +6070,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called.
         Then: The default limit is used instead of raising a TypeError or requesting zero results.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6223,9 +6079,8 @@ class TestGCPComputeZonesList:
         mock_list.execute.return_value = {"items": [{"id": "3000", "name": "us-central1-a", "status": "UP"}]}
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-        gcp_compute_zones_list(mock_creds, {"project_id": "test-project", "limit": limit})
+        gcp_compute_zones_list(mock_compute, {"project_id": "test-project", "limit": limit})
 
         assert mock_zones.list.call_args[1]["maxResults"] == 50
 
@@ -6235,9 +6090,8 @@ class TestGCPComputeZonesList:
         When: gcp_compute_zones_list is called.
         Then: The error propagates so main can route it to the permission error handler.
         """
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_zones = mocker.Mock()
         mock_list = mocker.Mock()
@@ -6245,10 +6099,9 @@ class TestGCPComputeZonesList:
         mock_list.execute.side_effect = Exception("API Error")
         mock_zones.list.return_value = mock_list
         mock_compute.zones.return_value = mock_zones
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         with pytest.raises(Exception, match="API Error"):
-            gcp_compute_zones_list(mock_creds, {"project_id": "test-project"})
+            gcp_compute_zones_list(mock_compute, {"project_id": "test-project"})
 
     def test_gcp_compute_zones_list_invalid_limit(self, mocker):
         """
@@ -6257,15 +6110,14 @@ class TestGCPComputeZonesList:
         Then: A DemistoException is raised and no API call is made.
         """
         from CommonServerPython import DemistoException
-        from GCP import GCPServices, gcp_compute_zones_list
+        from GCP import gcp_compute_zones_list
 
-        mock_creds = mocker.Mock()
-        mock_build = mocker.patch.object(GCPServices.COMPUTE, "build")
+        mock_compute = mocker.Mock()
 
         with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-            gcp_compute_zones_list(mock_creds, {"project_id": "test-project", "limit": "501"})
+            gcp_compute_zones_list(mock_compute, {"project_id": "test-project", "limit": "501"})
 
-        mock_build.assert_not_called()
+        mock_compute.zones.assert_not_called()
 
 
 # gcp_compute_machine_type_get
@@ -14110,9 +13962,8 @@ class TestGCPComputeNetworkPeeringAdd:
         When: gcp_compute_network_peering_add is called with network, name, and peer_network only.
         Then: The addPeering API is called with the nested networkPeering object and operation details are returned.
         """
-        from GCP import GCPServices, gcp_compute_network_peering_add
+        from GCP import gcp_compute_network_peering_add
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_add_peering = mocker.Mock()
@@ -14127,8 +13978,6 @@ class TestGCPComputeNetworkPeeringAdd:
             "operationType": "addPeering",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {
             "project_id": "test-project",
             "network": "my-network",
@@ -14136,7 +13985,7 @@ class TestGCPComputeNetworkPeeringAdd:
             "peer_network": "projects/other/global/networks/peer",
         }
 
-        result = gcp_compute_network_peering_add(mock_creds, args)
+        result = gcp_compute_network_peering_add(mock_compute, args)
 
         mock_networks.addPeering.assert_called_once_with(
             project="test-project",
@@ -14152,9 +14001,8 @@ class TestGCPComputeNetworkPeeringAdd:
         When: gcp_compute_network_peering_add is called with all the networkPeering fields.
         Then: The addPeering API body is built with the nested networkPeering object and converted booleans.
         """
-        from GCP import GCPServices, gcp_compute_network_peering_add
+        from GCP import gcp_compute_network_peering_add
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_add_peering = mocker.Mock()
@@ -14162,8 +14010,6 @@ class TestGCPComputeNetworkPeeringAdd:
         mock_compute.networks.return_value = mock_networks
         mock_networks.addPeering.return_value = mock_add_peering
         mock_add_peering.execute.return_value = {"id": "222", "name": "operation-2", "status": "DONE"}
-
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
         args = {
             "project_id": "test-project",
@@ -14173,7 +14019,7 @@ class TestGCPComputeNetworkPeeringAdd:
             "exchange_subnet_routes": "true",
         }
 
-        gcp_compute_network_peering_add(mock_creds, args)
+        gcp_compute_network_peering_add(mock_compute, args)
 
         expected_body = {
             "networkPeering": {
@@ -14190,10 +14036,9 @@ class TestGCPComputeNetworkPeeringAdd:
         When: gcp_compute_network_peering_add is called.
         Then: The HttpError propagates so main() can convert it into a structured permission error.
         """
-        from GCP import GCPServices, gcp_compute_network_peering_add
+        from GCP import gcp_compute_network_peering_add
         from googleapiclient.errors import HttpError
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_add_peering = mocker.Mock()
@@ -14204,12 +14049,10 @@ class TestGCPComputeNetworkPeeringAdd:
         mock_resp.status = 403
         mock_add_peering.execute.side_effect = HttpError(mock_resp, b'{"error": {"message": "Permission denied"}}')
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": "test-project", "network": "my-network", "name": "peering-1"}
 
         with pytest.raises(HttpError):
-            gcp_compute_network_peering_add(mock_creds, args)
+            gcp_compute_network_peering_add(mock_compute, args)
 
 
 class TestGCPComputeDeleteNetwork:
@@ -14219,9 +14062,8 @@ class TestGCPComputeDeleteNetwork:
         When: gcp_compute_network_delete is called with a project_id and network.
         Then: The delete API is called and operation details are returned under GCP.Compute.Operations.
         """
-        from GCP import GCPServices, gcp_compute_network_delete
+        from GCP import gcp_compute_network_delete
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_delete = mocker.Mock()
@@ -14236,11 +14078,9 @@ class TestGCPComputeDeleteNetwork:
             "operationType": "delete",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": "test-project", "network": "my-network"}
 
-        result = gcp_compute_network_delete(mock_creds, args)
+        result = gcp_compute_network_delete(mock_compute, args)
 
         mock_networks.delete.assert_called_once_with(project="test-project", network="my-network")
         assert result.outputs_prefix == "GCP.Compute.Operations"
@@ -14253,9 +14093,8 @@ class TestGCPComputeDeleteNetwork:
         When: gcp_compute_network_delete is called.
         Then: The command still returns CommandResults referencing the operation id.
         """
-        from GCP import GCPServices, gcp_compute_network_delete
+        from GCP import gcp_compute_network_delete
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_delete = mocker.Mock()
@@ -14264,9 +14103,7 @@ class TestGCPComputeDeleteNetwork:
         mock_networks.delete.return_value = mock_delete
         mock_delete.execute.return_value = {"id": "444", "name": "op-min"}
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
-        result = gcp_compute_network_delete(mock_creds, {"project_id": "test-project", "network": "n"})
+        result = gcp_compute_network_delete(mock_compute, {"project_id": "test-project", "network": "n"})
 
         assert result.outputs["id"] == "444"
         assert result.outputs_prefix == "GCP.Compute.Operations"
@@ -14277,10 +14114,9 @@ class TestGCPComputeDeleteNetwork:
         When: gcp_compute_network_delete is called.
         Then: The HttpError propagates so main() can convert it into a structured permission error.
         """
-        from GCP import GCPServices, gcp_compute_network_delete
+        from GCP import gcp_compute_network_delete
         from googleapiclient.errors import HttpError
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_delete = mocker.Mock()
@@ -14291,10 +14127,8 @@ class TestGCPComputeDeleteNetwork:
         mock_resp.status = 403
         mock_delete.execute.side_effect = HttpError(mock_resp, b'{"error": {"message": "Permission denied"}}')
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         with pytest.raises(HttpError):
-            gcp_compute_network_delete(mock_creds, {"project_id": "test-project", "network": "n"})
+            gcp_compute_network_delete(mock_compute, {"project_id": "test-project", "network": "n"})
 
 
 class TestGCPComputeNetworkPeeringRemove:
@@ -14304,9 +14138,8 @@ class TestGCPComputeNetworkPeeringRemove:
         When: gcp_compute_network_peering_remove is called with network and name.
         Then: The removePeering API is called with the name in the body and operation details are returned.
         """
-        from GCP import GCPServices, gcp_compute_network_peering_remove
+        from GCP import gcp_compute_network_peering_remove
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_remove_peering = mocker.Mock()
@@ -14321,11 +14154,9 @@ class TestGCPComputeNetworkPeeringRemove:
             "operationType": "removePeering",
         }
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": "test-project", "network": "my-network", "name": "peering-1"}
 
-        result = gcp_compute_network_peering_remove(mock_creds, args)
+        result = gcp_compute_network_peering_remove(mock_compute, args)
 
         mock_networks.removePeering.assert_called_once_with(
             project="test-project", network="my-network", body={"name": "peering-1"}
@@ -14340,10 +14171,9 @@ class TestGCPComputeNetworkPeeringRemove:
         When: gcp_compute_network_peering_remove is called.
         Then: The HttpError propagates so main() can convert it into a structured permission error.
         """
-        from GCP import GCPServices, gcp_compute_network_peering_remove
+        from GCP import gcp_compute_network_peering_remove
         from googleapiclient.errors import HttpError
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_networks = mocker.Mock()
         mock_remove_peering = mocker.Mock()
@@ -14354,12 +14184,10 @@ class TestGCPComputeNetworkPeeringRemove:
         mock_resp.status = 403
         mock_remove_peering.execute.side_effect = HttpError(mock_resp, b'{"error": {"message": "Permission denied"}}')
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": "test-project", "network": "my-network", "name": "peering-1"}
 
         with pytest.raises(HttpError):
-            gcp_compute_network_peering_remove(mock_creds, args)
+            gcp_compute_network_peering_remove(mock_compute, args)
 
 
 # ---------------------------------------------------------------------------
@@ -14375,15 +14203,12 @@ def test_compute_address_get_success(mocker):
     """
     from GCP import compute_address_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.get.return_value.execute.return_value = {"name": "addr-1", "id": "1", "address": "1.2.3.4"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_get(mock_creds, {"project_id": "p1", "region": "us-central1", "address": "addr-1"})
+    res = compute_address_get(mock_compute, {"project_id": "p1", "region": "us-central1", "address": "addr-1"})
 
     called_kwargs = mock_addresses.get.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14410,7 +14235,6 @@ def test_compute_address_list_with_pagination_and_filter(mocker):
         "order_by": "creationTimestamp desc",
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
@@ -14419,9 +14243,7 @@ def test_compute_address_list_with_pagination_and_filter(mocker):
         "nextPageToken": "t1",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_list(mock_creds, args)
+    res = compute_address_list(mock_compute, args)
 
     called_kwargs = mock_addresses.list.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14441,15 +14263,12 @@ def test_compute_address_list_empty_response(mocker):
     """
     from GCP import compute_address_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.list.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_list(mock_creds, {"project_id": "p1", "region": "us-central1"})
+    res = compute_address_list(mock_compute, {"project_id": "p1", "region": "us-central1"})
 
     assert res.readable_output == "No addresses found."
     assert not res.outputs
@@ -14463,7 +14282,6 @@ def test_compute_address_list_logs_response_warning(mocker):
     """
     from GCP import compute_address_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
@@ -14472,10 +14290,9 @@ def test_compute_address_list_logs_response_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     debug_mock = mocker.patch("GCP.demisto.debug")
 
-    res = compute_address_list(mock_creds, {"project_id": "p1", "region": "us-central1"})
+    res = compute_address_list(mock_compute, {"project_id": "p1", "region": "us-central1"})
 
     assert res.outputs["GCP.Compute.Addresses(val.id && val.id == obj.id)"] == [{"name": "addr-1", "id": "1"}]
     assert any("NO_RESULTS_ON_PAGE" in str(call) for call in debug_mock.call_args_list)
@@ -14489,7 +14306,6 @@ def test_compute_global_address_list_logs_response_warning(mocker):
     """
     from GCP import compute_global_address_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global_addresses = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global_addresses
@@ -14498,10 +14314,9 @@ def test_compute_global_address_list_logs_response_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     debug_mock = mocker.patch("GCP.demisto.debug")
 
-    res = compute_global_address_list(mock_creds, {"project_id": "p1"})
+    res = compute_global_address_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute.Addresses(val.id && val.id == obj.id)"] == [{"name": "global-addr-1", "id": "1"}]
     assert any("NO_RESULTS_ON_PAGE" in str(call) for call in debug_mock.call_args_list)
@@ -14515,7 +14330,6 @@ def test_compute_address_aggregated_list_logs_scope_warning(mocker):
     """
     from GCP import compute_address_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
@@ -14526,10 +14340,9 @@ def test_compute_address_aggregated_list_logs_scope_warning(mocker):
         }
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     debug_mock = mocker.patch("GCP.demisto.debug")
 
-    res = compute_address_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_address_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute.Addresses(val.id && val.id == obj.id)"] == [{"name": "addr-1", "id": "1"}]
     assert any("regions/us-east1" in str(call) for call in debug_mock.call_args_list)
@@ -14544,10 +14357,8 @@ def test_compute_address_list_invalid_limit(mocker):
     from GCP import compute_address_list
     from CommonServerPython import DemistoException
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mocker.Mock())
-
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        compute_address_list(mocker.Mock(spec=Credentials), {"project_id": "p1", "region": "us-central1", "limit": "999"})
+        compute_address_list(mocker.Mock(), {"project_id": "p1", "region": "us-central1", "limit": "999"})
 
 
 def test_compute_address_aggregated_list_success(mocker):
@@ -14558,7 +14369,6 @@ def test_compute_address_aggregated_list_success(mocker):
     """
     from GCP import compute_address_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
@@ -14571,9 +14381,7 @@ def test_compute_address_aggregated_list_success(mocker):
         "nextPageToken": "t1",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_address_aggregated_list(mock_compute, {"project_id": "p1"})
 
     addresses = res.outputs["GCP.Compute.Addresses(val.id && val.id == obj.id)"]
     assert {a["id"] for a in addresses} == {"1", "2"}
@@ -14602,15 +14410,12 @@ def test_compute_address_insert_full_body(mocker):
         "network": "net-1",
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_insert(mock_creds, args)
+    res = compute_address_insert(mock_compute, args)
 
     body = mock_addresses.insert.call_args[1]["body"]
     assert body["name"] == "addr-1"
@@ -14630,15 +14435,12 @@ def test_compute_address_insert_minimal_body(mocker):
     """
     from GCP import compute_address_insert
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    compute_address_insert(mock_creds, {"project_id": "p1", "region": "us-central1", "name": "addr-1"})
+    compute_address_insert(mock_compute, {"project_id": "p1", "region": "us-central1", "name": "addr-1"})
 
     body = mock_addresses.insert.call_args[1]["body"]
     assert body == {"name": "addr-1"}
@@ -14652,15 +14454,12 @@ def test_compute_address_delete_success(mocker):
     """
     from GCP import compute_address_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.delete.return_value.execute.return_value = {"id": "op-1", "status": "PENDING", "operationType": "delete"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_delete(mock_creds, {"project_id": "p1", "region": "us-central1", "address": "addr-1"})
+    res = compute_address_delete(mock_compute, {"project_id": "p1", "region": "us-central1", "address": "addr-1"})
 
     called_kwargs = mock_addresses.delete.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14682,15 +14481,12 @@ def test_compute_global_address_get_success(mocker):
     """
     from GCP import compute_global_address_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
     mock_global.get.return_value.execute.return_value = {"name": "gaddr-1", "id": "1", "address": "1.2.3.4"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_global_address_get(mock_creds, {"project_id": "p1", "address": "gaddr-1"})
+    res = compute_global_address_get(mock_compute, {"project_id": "p1", "address": "gaddr-1"})
 
     called_kwargs = mock_global.get.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14708,7 +14504,6 @@ def test_compute_global_address_list_with_pagination(mocker):
 
     args = {"project_id": "p1", "limit": "5", "next_token": "a", "filter": "name eq gaddr-*"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
@@ -14717,9 +14512,7 @@ def test_compute_global_address_list_with_pagination(mocker):
         "nextPageToken": "b",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_global_address_list(mock_creds, args)
+    res = compute_global_address_list(mock_compute, args)
 
     called_kwargs = mock_global.list.call_args[1]
     assert "region" not in called_kwargs
@@ -14751,15 +14544,12 @@ def test_compute_global_address_insert_full_body(mocker):
         "network": "net-1",
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
     mock_global.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_global_address_insert(mock_creds, args)
+    res = compute_global_address_insert(mock_compute, args)
 
     body = mock_global.insert.call_args[1]["body"]
     assert body["name"] == "gaddr-1"
@@ -14778,15 +14568,12 @@ def test_compute_global_address_delete_success(mocker):
     """
     from GCP import compute_global_address_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
     mock_global.delete.return_value.execute.return_value = {"id": "op-1", "status": "PENDING", "operationType": "delete"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_global_address_delete(mock_creds, {"project_id": "p1", "address": "gaddr-1"})
+    res = compute_global_address_delete(mock_compute, {"project_id": "p1", "address": "gaddr-1"})
 
     called_kwargs = mock_global.delete.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14803,7 +14590,6 @@ def test_compute_address_aggregated_list_empty_response(mocker):
     """
     from GCP import compute_address_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
@@ -14811,9 +14597,7 @@ def test_compute_address_aggregated_list_empty_response(mocker):
         "items": {"regions/us-central1": {"warning": {"code": "NO_RESULTS_ON_PAGE"}}}
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_address_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_address_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.readable_output == "No addresses found."
     assert not res.outputs
@@ -14827,15 +14611,12 @@ def test_compute_global_address_list_empty_response(mocker):
     """
     from GCP import compute_global_address_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
     mock_global.list.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_global_address_list(mock_creds, {"project_id": "p1"})
+    res = compute_global_address_list(mock_compute, {"project_id": "p1"})
 
     assert res.readable_output == "No global addresses found."
     assert not res.outputs
@@ -14850,10 +14631,8 @@ def test_compute_global_address_list_invalid_limit(mocker):
     from GCP import compute_global_address_list
     from CommonServerPython import DemistoException
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mocker.Mock())
-
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        compute_global_address_list(mocker.Mock(spec=Credentials), {"project_id": "p1", "limit": "999"})
+        compute_global_address_list(mocker.Mock(), {"project_id": "p1", "limit": "999"})
 
 
 def test_compute_address_list_http_error_propagates(mocker):
@@ -14865,16 +14644,13 @@ def test_compute_address_list_http_error_propagates(mocker):
     from GCP import compute_address_list
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.list.return_value.execute.side_effect = _make_http_error(403, "permission denied")
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     with pytest.raises(HttpError):
-        compute_address_list(mock_creds, {"project_id": "p1", "region": "us-central1"})
+        compute_address_list(mock_compute, {"project_id": "p1", "region": "us-central1"})
 
 
 def test_compute_address_insert_http_error_propagates(mocker):
@@ -14886,16 +14662,13 @@ def test_compute_address_insert_http_error_propagates(mocker):
     from GCP import compute_address_insert
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_addresses = mocker.Mock()
     mock_compute.addresses.return_value = mock_addresses
     mock_addresses.insert.return_value.execute.side_effect = _make_http_error(403, "permission denied")
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     with pytest.raises(HttpError):
-        compute_address_insert(mock_creds, {"project_id": "p1", "region": "us-central1", "name": "addr-1"})
+        compute_address_insert(mock_compute, {"project_id": "p1", "region": "us-central1", "name": "addr-1"})
 
 
 def test_compute_global_address_delete_http_error_propagates(mocker):
@@ -14907,16 +14680,13 @@ def test_compute_global_address_delete_http_error_propagates(mocker):
     from GCP import compute_global_address_delete
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalAddresses.return_value = mock_global
     mock_global.delete.return_value.execute.side_effect = _make_http_error(404, "not found")
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     with pytest.raises(HttpError):
-        compute_global_address_delete(mock_creds, {"project_id": "p1", "address": "gaddr-1"})
+        compute_global_address_delete(mock_compute, {"project_id": "p1", "address": "gaddr-1"})
 
 
 @pytest.mark.parametrize(
@@ -16403,3 +16173,70 @@ def test_cloud_run_permission_error_reports_declared_permission(mocker, command_
     assert len(error_entries) == 1
     assert error_entries[0]["account_id"] == "mock_project_id"
     assert error_entries[0]["name"] == permission
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-compute-address-aggregated-list", "compute_address_aggregated_list", ["compute.addresses.list"]),
+        ("gcp-compute-address-delete", "compute_address_delete", ["compute.addresses.delete"]),
+        ("gcp-compute-address-get", "compute_address_get", ["compute.addresses.get"]),
+        ("gcp-compute-address-insert", "compute_address_insert", ["compute.addresses.create"]),
+        ("gcp-compute-address-list", "compute_address_list", ["compute.addresses.list"]),
+        ("gcp-compute-firewall-delete", "compute_firewall_delete", ["compute.firewalls.delete"]),
+        ("gcp-compute-firewall-get", "compute_firewall_get", ["compute.firewalls.get"]),
+        ("gcp-compute-firewall-insert", "compute_firewall_insert", ["compute.firewalls.create"]),
+        ("gcp-compute-firewall-list", "compute_firewall_list", ["compute.firewalls.list"]),
+        ("gcp-compute-firewalls-list", "compute_firewall_list", ["compute.firewalls.list"]),
+        (
+            "gcp-compute-firewall-patch",
+            "compute_firewall_patch",
+            [
+                "compute.firewalls.update",
+                "compute.firewalls.get",
+                "compute.firewalls.list",
+                "compute.networks.updatePolicy",
+                "compute.networks.list",
+            ],
+        ),
+        (
+            "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action",
+            "compute_firewall_patch",
+            [
+                "compute.firewalls.update",
+                "compute.firewalls.get",
+                "compute.firewalls.list",
+                "compute.networks.updatePolicy",
+                "compute.networks.list",
+            ],
+        ),
+        ("gcp-compute-global-address-delete", "compute_global_address_delete", ["compute.globalAddresses.delete"]),
+        ("gcp-compute-global-address-get", "compute_global_address_get", ["compute.globalAddresses.get"]),
+        ("gcp-compute-global-address-insert", "compute_global_address_insert", ["compute.globalAddresses.create"]),
+        ("gcp-compute-global-address-list", "compute_global_address_list", ["compute.globalAddresses.list"]),
+        ("gcp-compute-network-tag-set", "compute_network_tag_set", ["compute.instances.setTags"]),
+        ("gcp-compute-networks-list", "gcp_compute_networks_list", ["compute.networks.list"]),
+        ("gcp-compute-network-delete", "gcp_compute_network_delete", ["compute.networks.delete"]),
+        ("gcp-compute-network-get", "gcp_compute_network_get_command", ["compute.networks.get"]),
+        ("gcp-compute-network-insert", "gcp_compute_network_insert", ["compute.networks.create"]),
+        ("gcp-compute-network-peering-add", "gcp_compute_network_peering_add", ["compute.networks.addPeering"]),
+        ("gcp-compute-network-peering-remove", "gcp_compute_network_peering_remove", ["compute.networks.removePeering"]),
+        ("gcp-compute-region-get", "gcp_compute_region_get", ["compute.regions.get"]),
+        ("gcp-compute-zone-get", "gcp_compute_zone_get", ["compute.zones.get"]),
+        ("gcp-compute-zones-list", "gcp_compute_zones_list", ["compute.zones.list"]),
+    ],
+)
+def test_compute_firewalls_addresses_networks_regions_zones_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+          and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
