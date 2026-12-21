@@ -1558,6 +1558,11 @@ def main() -> None:
             return_results(disable_data_aging(client))
         elif command == "commvault-security-get-generate-token":
             return_results(generate_access_token(client))
+        elif command == "commvault-security-get-access-token-from-keyvault":
+            return_error(
+                "The commvault-security-get-access-token-from-keyvault command is deprecated and no longer supported. "
+                "Use the commvault-security-get-generate-token command instead."
+            )
         elif command == "commvault-security-set-disable-saml-provider":
             return_results(fetch_and_disable_saml_identity_provider(client))
         elif command == "commvault-security-set-disable-user":

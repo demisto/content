@@ -103,6 +103,10 @@ script:
     - contextPath: CommvaultSecurityIQ.DisableDataAging
       description: Status returned after calling disable data aging API.
       type: string
+  - deprecated: true
+    description: 'Deprecated. Azure Key Vault is no longer supported. Use the commvault-security-get-generate-token command instead.'
+    execution: false
+    name: commvault-security-get-access-token-from-keyvault
   - deprecated: false
     description: Renews the access token using the refresh token.
     execution: false
