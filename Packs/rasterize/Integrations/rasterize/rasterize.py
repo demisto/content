@@ -1355,7 +1355,7 @@ def verify_chrome_ownership(browser: pychrome.Browser, port: str, process: subpr
     """
     listening_pattern = DEVTOOLS_LISTENING_PATTERN.format(port=port)
     deadline = time.monotonic() + CHROME_OWNERSHIP_GRACE_SECONDS  # pylint: disable=E9003
-    while True:
+    while time.monotonic() < deadline:  # pylint: disable=E9003
         log_text = read_chrome_log_from(log_offset)
         if DEVTOOLS_BIND_FAILED_MESSAGE in log_text:
             raise ChromePortTakenError(f"Chrome (pid {process.pid}) could not bind DevTools port {port}, it is already in use.")
@@ -1368,10 +1368,8 @@ def verify_chrome_ownership(browser: pychrome.Browser, port: str, process: subpr
                 )
             demisto.debug(f"verify_chrome_ownership: Chrome on port {port} is ours (pid {process.pid}).")
             return
-        if time.monotonic() >= deadline:  # pylint: disable=E9003
-            demisto.debug(f"verify_chrome_ownership: no DevTools line for port {port} in the Chrome log, assuming it is ours.")
-            return
         time.sleep(CHROME_STARTUP_POLL_INTERVAL_SECONDS)  # pylint: disable=E9003
+    demisto.debug(f"verify_chrome_ownership: no DevTools line for port {port} in the Chrome log, assuming it is ours.")
 
 
 def wait_for_started_chrome(port: str, process: subprocess.Popen, log_offset: int | None = None) -> pychrome.Browser | None:
