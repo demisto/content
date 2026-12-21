@@ -18,6 +18,7 @@ configuration:
   required: false
   type: 8
   section: Collect
+  advanced: true
 - display: Commvault Webservice Url
   name: CVWebserviceUrl
   required: true
@@ -70,6 +71,7 @@ configuration:
   required: false
   type: 15
   section: Collect
+  advanced: true
 - defaultvalue: 1 day
   display: First fetch timestamp (<number> <time unit>, e.g., 12 hours, 7 days)
   additionalinfo: The time range for the first fetch. Used only when Fetch incidents is enabled.
