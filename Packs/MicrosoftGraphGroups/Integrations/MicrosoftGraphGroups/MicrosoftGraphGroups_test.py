@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 from MicrosoftApiModule import MicrosoftClient, NotFoundError
 from MicrosoftGraphGroups import (
@@ -94,7 +96,7 @@ def test_list_members_command(args, response, expected_result, mocker):
     """
     client = create_ms_graph_client()
     mocker.patch.object(client.ms_client, "http_request", return_value=response)
-    mocker.patch.object(demisto, "dt", return_value=RESPONSE_GET_GROUP)
+    mocker.patch.object(demisto, "context", return_value={"MSGraphGroups": [{"ID": "under100"}, {"ID": "above100"}]})
     result = list_members_command(client, args)
     if args.get("group_id") == "under100":
         assert "MembersNextLink" not in result[1]["MSGraphGroups(val.ID === obj.ID)"]
@@ -104,6 +106,107 @@ def test_list_members_command(args, response, expected_result, mocker):
     assert (
         expected_result == result[1]["MSGraphGroups(val.ID === obj.ID)"]["Members"]
     )  # entry context is found in the 2nd place in the result of the command
+
+
+CONTEXT_GROUPS = [
+    {"ID": "group-1", "DisplayName": "first"},
+    {"ID": "group-2", "DisplayName": "second"},
+    {"ID": 'group-3") || ("1" == "1', "DisplayName": "third"},
+]
+
+
+def test_delete_group_command_matching_group(mocker):
+    """
+    Given:
+      - several groups in the context.
+    When:
+      - calling delete_group_command with a group_id that matches one of them.
+    Then:
+      - ensure only the matching group is returned and marked as deleted.
+    """
+    client = create_ms_graph_client()
+    mocker.patch.object(client, "delete_group")
+    mocker.patch.object(demisto, "context", return_value={"MSGraphGroups": copy.deepcopy(CONTEXT_GROUPS)})
+    _, entry_context, _ = delete_group_command(client, {"group_id": "group-2"})
+    assert entry_context == {"MSGraphGroups(val.ID === obj.ID)": {"ID": "group-2", "DisplayName": "second", "Deleted": True}}
+
+
+@pytest.mark.parametrize(
+    "group_id",
+    ['" || "1" == "1', 'group-1") || (val.ID === "group-2', "group-1' || 'a' == 'a", "val.ID", 'group-3") || ("1" == "1'],
+)
+def test_delete_group_command_special_characters(mocker, group_id):
+    """
+    Given:
+      - several groups in the context.
+    When:
+      - calling delete_group_command with a group_id containing quotes, parentheses or operators.
+    Then:
+      - ensure only a group with exactly the same ID is matched, and no other group is marked as deleted.
+    """
+    client = create_ms_graph_client()
+    mocker.patch.object(client, "delete_group")
+    mocker.patch.object(demisto, "context", return_value={"MSGraphGroups": copy.deepcopy(CONTEXT_GROUPS)})
+    _, entry_context, _ = delete_group_command(client, {"group_id": group_id})
+    expected_matches = [group for group in CONTEXT_GROUPS if group["ID"] == group_id]
+    expected_context = {"MSGraphGroups(val.ID === obj.ID)": {**expected_matches[0], "Deleted": True}} if expected_matches else {}
+    assert entry_context == expected_context
+
+
+@pytest.mark.parametrize("demisto_context", [{}, {"MSGraphGroups": {"ID": "other"}}, {"MSGraphGroups": [{"ID": "other"}]}])
+def test_delete_group_command_no_matching_group(mocker, demisto_context):
+    """
+    Given:
+      - a context without the MSGraphGroups key, or without a group matching the group_id.
+    When:
+      - calling delete_group_command.
+    Then:
+      - ensure no context is returned.
+    """
+    client = create_ms_graph_client()
+    mocker.patch.object(client, "delete_group")
+    mocker.patch.object(demisto, "context", return_value=demisto_context)
+    human_readable, entry_context, _ = delete_group_command(client, {"group_id": "group-1"})
+    assert human_readable == 'Group: "group-1" was deleted successfully.'
+    assert entry_context == {}
+
+
+@pytest.mark.parametrize(
+    "group_id, expected_group_name",
+    [
+        ("group-2", "second"),
+        ('group-3") || ("1" == "1', "third"),
+        ('" || "1" == "1', None),
+        ('group-1") || (val.ID === "group-2', None),
+        ("other", None),
+    ],
+)
+def test_list_members_command_group_from_context(mocker, group_id, expected_group_name):
+    """
+    Given:
+      - several groups in the context, and a group_id that matches one of them, a group_id containing quotes,
+      parentheses or operators, or a group_id that does not match any group.
+    When:
+      - calling list_members_command.
+    Then:
+      - ensure the members are added only to the group with exactly the same ID.
+      - ensure an error is returned when no group matches.
+    """
+    client = create_ms_graph_client()
+    mocker.patch.object(client.ms_client, "http_request", return_value=RESPONSE_LIST_MEMBERS_UNDER_100)
+    mocker.patch.object(demisto, "context", return_value={"MSGraphGroups": copy.deepcopy(CONTEXT_GROUPS)})
+    return_error_mock = mocker.patch("MicrosoftGraphGroups.return_error", side_effect=SystemExit)
+    if expected_group_name is None:
+        with pytest.raises(SystemExit):
+            list_members_command(client, {"group_id": group_id})
+        assert "Could not find group data in the context" in return_error_mock.call_args[0][0]
+        return
+    _, entry_context, _ = list_members_command(client, {"group_id": group_id})
+    group_data = entry_context["MSGraphGroups(val.ID === obj.ID)"]
+    assert group_data["ID"] == group_id
+    assert group_data["DisplayName"] == expected_group_name
+    assert group_data["Members"] == EXPECTED_LIST_MEMBERS
+    return_error_mock.assert_not_called()
 
 
 @pytest.mark.parametrize(
