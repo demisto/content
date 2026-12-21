@@ -50,6 +50,7 @@ configuration:
 description: 'Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor exit or hosting. Also looks up AS numbers and domains.'
 display: InternetData
 name: InternetData
+provider: InternetData
 script:
   commands:
   - name: ip
