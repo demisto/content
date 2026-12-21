@@ -76,6 +76,12 @@ configuration:
   - Incidents
   - Alerts
   additionalinfo: The objects to import from GRA. Cases are no longer fetched. Legacy GRACase incidents remain actionable via gra-case-* commands. Use a separate instance for Alerts. Default Fetch type is Incidents. New instances default to Mapper (incoming) GRAIncident-Mapper and Incident type GRAIncident. On an Alerts instance, set Fetch type to Alerts, Mapper (incoming) to GRAAlert-Mapper, and Incident type to GRAAlert. After the first bootstrap, fetch continues with maxIncidentId or maxAlertId only.
+- display: Alert expression
+  name: alert_expression
+  type: 12
+  section: Collect
+  required: false
+  additionalinfo: 'Shown only when Fetch type is Alerts. Optional GRA alert NLP expression sent as the expression query param when fetching alerts and when running !gra-alerts. Prefer single quotes, e.g. alert.resourceName IN (''1password'', ''3com'') AND alert.severity IN (''critical'',''high''). Leave empty to fetch all OPEN alerts.'
 - display: GRA server timezone
   name: gra_server_timezone
   defaultvalue: UTC
@@ -83,6 +89,23 @@ configuration:
   section: Collect
   required: false
   additionalinfo: Timezone of the GRA server (IANA id, for example UTC). Used when fetching Incidents and Alerts. Not used for First fetch time. Default UTC.
+triggers:
+  - conditions:
+      - name: fetch_type
+        operator: equal
+        value: Alerts
+    effects:
+      - name: alert_expression
+        action:
+          hidden: false
+  - conditions:
+      - name: fetch_type
+        operator: not_equal
+        value: Alerts
+    effects:
+      - name: alert_expression
+        action:
+          hidden: true
 script:
   script: ''
   type: python
@@ -1737,7 +1760,37 @@ script:
       description: The comment.
       type: string
     description: Retrieves update history for a GRA alert.
-  dockerimage: demisto/python3:3.12.14.13053055
+  - name: gra-search-events
+    arguments:
+    - name: expression
+      required: true
+      description: 'Search filter for events. Examples: gra.alertid=''AL-123'', gra.incidentid=''IN-10'', datasourcename=''Okta''. Prefer single quotes. Use gra. for reserved fields.'
+    - name: from_date
+      description: 'Start time (yyyy-MM-dd HH:mm:ss). Optional. Not needed with gra.alertid or gra.incidentid. Otherwise defaults to 24 hours ago if omitted.'
+    - name: to_date
+      description: 'End time (yyyy-MM-dd HH:mm:ss). Optional. Not needed with gra.alertid or gra.incidentid. Otherwise defaults to now if omitted.'
+    - name: page
+      description: Starting page number. Default is 1.
+      defaultValue: "1"
+    - name: max
+      description: Events per page (maximum 100). Default is 25.
+      defaultValue: "25"
+    - name: limit
+      description: Maximum total events to return. Default is 500.
+      defaultValue: "500"
+    - name: include_raw
+      auto: PREDEFINED
+      predefined:
+      - "true"
+      - "false"
+      description: Include raw message fields (for gra.alertid or gra.incidentid searches). Default is false.
+      defaultValue: "false"
+    outputs:
+    - contextPath: Gurucul.Event
+      description: The list of matching GRA events (fields vary by data source and expression).
+      type: Unknown
+    description: 'Search GRA events. With gra.alertid or gra.incidentid, dates are optional. For other searches, omitted dates use the last 24 hours. Prefer single quotes in expression, e.g. gra.alertid=''AL-123''.'
+  dockerimage: demisto/python3:3.12.16.15725557
   isfetch: true
   subtype: python3
 fromversion: 5.0.0
