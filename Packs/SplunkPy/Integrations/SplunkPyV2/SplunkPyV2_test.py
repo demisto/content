@@ -392,6 +392,45 @@ def test_raw_to_dict():
     ) == {"sample_account": "sample1, sample2, sample3", "distinct_count_ac": "5"}
 
 
+def test_raw_to_dict_message_repeated_keys():
+    """
+    Given:
+        - A non-JSON raw event that contains "message" and repeats a key.
+    When:
+        - Parsing it with raw_to_dict.
+    Then:
+        - Values of the repeated key are joined with "," in their original order, other keys are kept.
+    """
+    raw = '{"message":"hello", "user":"a", "user":"b", "host":"h1", "user":"c"'
+    assert splunk.raw_to_dict(raw) == {"message": "hello", "user": "a,b,c", "host": "h1"}
+
+
+def test_raw_to_dict_large_raw_is_linear():
+    """
+    Given:
+        - A very large non-JSON raw event that contains "message" (100k unique fields, plus 50k repeats of one key).
+    When:
+        - Parsing it with raw_to_dict.
+    Then:
+        - All fields are parsed and the call finishes quickly (the previous implementation was quadratic and took
+          minutes, causing fetch-incidents to time out - XSUP-83561).
+    """
+    import time
+
+    unique_fields = ",".join(f'"f{i}":"v{i}"' for i in range(100_000))
+    repeated_fields = ",".join('"rep":"x"' for _ in range(50_000))
+    raw = '{"message":"m",' + unique_fields + "," + repeated_fields  # no closing brace -> not valid JSON
+
+    start = time.time()
+    result = splunk.raw_to_dict(raw)
+    elapsed = time.time() - start
+
+    assert len(result) == 100_002  # message + 100k unique + rep
+    assert result["f99999"] == "v99999"
+    assert result["rep"] == ",".join(["x"] * 50_000)
+    assert elapsed < 5
+
+
 @pytest.mark.parametrize(
     "text, output",
     [
@@ -4152,6 +4191,34 @@ def test_format_splunk_note_for_xsoar_empty_content():
     note = {"title": "Only%20Title", "content": "", "author": {"username": "test user"}}
     expected = "**test user**\n\nOnly Title"
     assert splunk.format_splunk_note_for_xsoar(note) == expected
+
+
+def test_enrich_with_splunk_notes_v2_queries_in_batches(mocker):
+    """
+    Given:
+        - 120 findings to enrich with Splunk notes.
+    When:
+        - Calling enrich_with_splunk_notes_v2.
+    Then:
+        - The mc_notes KV store is queried in batches of MC_NOTES_QUERY_BATCH_SIZE IDs (50, 50, 20), so the
+          request URL stays short (a single query with 200 IDs failed with HTTP 414 - XSUP-83561).
+        - Every finding ID is queried exactly once.
+    """
+    mocker.patch("SplunkPyV2.get_splunk_timezone_offset", return_value="+00:00")
+    mock_service = MagicMock()
+    mock_kv_store = MagicMock()
+    mock_kv_store.data.query.return_value = []
+    mock_service.kvstore.__getitem__.return_value = mock_kv_store
+    id_to_entity_map = {f"id-{i}": {"event_id": f"id-{i}"} for i in range(120)}
+
+    assert splunk.enrich_with_splunk_notes_v2(mock_service, id_to_entity_map, is_fetch=True) == []
+
+    queries = [json.loads(call.kwargs["query"]) for call in mock_kv_store.data.query.call_args_list]
+    batches = [q["$or"][0]["notable_id"]["$in"] for q in queries]
+    assert [len(b) for b in batches] == [50, 50, 20]
+    assert [q["$or"][1]["incident_id"]["$in"] for q in queries] == batches
+    assert sorted(sum(batches, [])) == sorted(id_to_entity_map)
+    assert all("update_time" in q for q in queries)
 
 
 def test_user_mapping_used_cache(mocker):
