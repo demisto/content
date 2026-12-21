@@ -946,6 +946,66 @@ def test_compute_network_tag_set_add_and_error(mocker):
     assert "Added 'new' tag" in res.readable_output
 
 
+def test_storage_bucket_policy_delete_aliases_are_registered_with_same_permissions():
+    """
+    Given: The gcp-storage-bucket-policy-delete command and its three quick-action names.
+    When: Looking them up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: All four names are registered to the same non-polling handler, none is left in COMMANDS_MAPPING, and every
+          name has the base command's permissions (the quick actions inherit them from the base command).
+    """
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, storage_bucket_policy_delete
+
+    command_names = [
+        "gcp-storage-bucket-policy-delete",
+        "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action",
+        "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action",
+        "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action",
+    ]
+    expected_permissions = ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"]
+    for command_name in command_names:
+        assert GCPIntegration._registry[command_name] == (storage_bucket_policy_delete, False)
+        assert command_name not in COMMANDS_MAPPING
+        assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, expected_permissions)
+
+
+def test_storage_bucket_object_download_is_registered():
+    """
+    Given: The gcp-storage-bucket-object-download command.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, and keeps its permission.
+    """
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices, storage_bucket_object_download
+
+    command_name = "gcp-storage-bucket-object-download"
+    assert GCPIntegration._registry[command_name] == (storage_bucket_object_download, False)
+    assert command_name not in COMMANDS_MAPPING
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, ["storage.objects.get"])
+
+
+def test_storage_bucket_object_download_returns_file_entry_through_dispatch(mocker):
+    """
+    Given: A GCPIntegration running the registered command gcp-storage-bucket-object-download, whose handler returns
+           a fileResult dict instead of CommandResults.
+    When: execute_command is called.
+    Then: The dict is returned unchanged, so return_results can still hand the file to the War Room.
+    """
+    from GCP import GCPIntegration
+
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mock_storage = mocker.Mock()
+    mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
+    mock_downloader = mocker.Mock()
+    mock_downloader.next_chunk.return_value = (None, True)
+    mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
+    mocker.patch("GCP.fileResult", return_value={"File": "o1"})
+    mocker.patch.object(GCPIntegration, "get_client", return_value=mock_storage)
+    integration = GCPIntegration(
+        "gcp-storage-bucket-object-download", {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"}, {}
+    )
+
+    assert integration.execute_command({}) == {"File": "o1"}
+
+
 def test_storage_bucket_policy_delete_multiple_entities(mocker):
     """
     Given: A bucket with IAM policy containing multiple entities to be removed
@@ -972,12 +1032,8 @@ def test_storage_bucket_policy_delete_multiple_entities(mocker):
     mock_buckets.getIamPolicy.return_value.execute.return_value = policy
     mock_buckets.setIamPolicy.return_value.execute.return_value = {}
 
-    # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_storage)
-
     # Run the function
-    result = storage_bucket_policy_delete(mock_creds, args)
+    result = storage_bucket_policy_delete(mock_storage, args)
 
     # Verify the results
     assert "`allUsers`" in result.readable_output
@@ -10955,15 +11011,13 @@ def test_storage_bucket_object_download_success(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.return_value = (None, True)
     mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
     mock_file_result = mocker.patch("GCP.fileResult", return_value={"File": "o1"})
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_object_download(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "dir/o1"})
+    result = storage_bucket_object_download(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "dir/o1"})
 
     mock_storage.objects.return_value.get_media.assert_called_once_with(bucket="b1", object="dir/o1")
     # Default saved file name is the last path segment.
@@ -10981,16 +11035,14 @@ def test_storage_bucket_object_download_custom_name(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.return_value = (None, True)
     mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
     mock_file_result = mocker.patch("GCP.fileResult", return_value={"File": "custom.txt"})
 
-    creds = mocker.Mock(spec=Credentials)
     storage_bucket_object_download(
-        creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "saved_file_name": "custom.txt"}
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "saved_file_name": "custom.txt"}
     )
     assert mock_file_result.call_args[0][0] == "custom.txt"
 
@@ -11005,15 +11057,13 @@ def test_storage_bucket_object_download_streams_until_done(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.side_effect = [(None, False), (None, False), (None, True)]
     mock_media = mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
     mocker.patch("GCP.fileResult", return_value={"File": "o1"})
 
-    creds = mocker.Mock(spec=Credentials)
-    storage_bucket_object_download(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
+    storage_bucket_object_download(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
 
     assert mock_downloader.next_chunk.call_count == 3
     # The downloader streams into an in-memory BytesIO buffer, not a file on disk.
@@ -11030,15 +11080,13 @@ def test_storage_bucket_object_download_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.side_effect = Exception("API Error")
     mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_object_download(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
+        storage_bucket_object_download(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
 
 
 @pytest.mark.parametrize(
@@ -11061,16 +11109,14 @@ def test_storage_bucket_object_download_sanitizes_saved_file_name(mocker, saved_
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.return_value = (None, True)
     mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
     mock_file_result = mocker.patch("GCP.fileResult", return_value={"File": expected})
 
-    creds = mocker.Mock(spec=Credentials)
     storage_bucket_object_download(
-        creds,
+        mock_storage,
         {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "saved_file_name": saved_file_name},
     )
 
@@ -11088,16 +11134,14 @@ def test_storage_bucket_object_download_stops_at_max_chunks(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.get_media.return_value = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
     mock_downloader = mocker.Mock()
     mock_downloader.next_chunk.return_value = (None, False)
     mocker.patch("GCP.MediaIoBaseDownload", return_value=mock_downloader)
     mock_file_result = mocker.patch("GCP.fileResult")
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(DemistoException, match="maximum chunk limit"):
-        storage_bucket_object_download(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
+        storage_bucket_object_download(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
 
     assert mock_downloader.next_chunk.call_count == MAX_DOWNLOAD_CHUNKS
     mock_file_result.assert_not_called()

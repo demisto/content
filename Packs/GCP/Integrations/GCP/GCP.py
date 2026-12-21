@@ -2208,12 +2208,26 @@ def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS = ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"]
+
+
+@GCPIntegration.register("gcp-storage-bucket-policy-delete", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action",
+    permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS,
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS
+)
+def storage_bucket_policy_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes public IAM policy bindings from a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name' (bucket name) and optional 'entity'.
 
     Returns:
@@ -2222,8 +2236,7 @@ def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> Co
     bucket = args.get("resource_name")
     entities_to_remove = set(argToList(args.get("entity", "allUsers")))
 
-    storage = GCPServices.STORAGE.build(creds)
-    policy = storage.buckets().getIamPolicy(bucket=bucket).execute()  # pylint: disable=E1101
+    policy = client.buckets().getIamPolicy(bucket=bucket).execute()  # pylint: disable=E1101
 
     modified = False
     updated_bindings = []
@@ -2241,7 +2254,7 @@ def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> Co
 
     if modified:
         policy["bindings"] = updated_bindings
-        storage.buckets().setIamPolicy(bucket=bucket, body=policy).execute()  # pylint: disable=E1101
+        client.buckets().setIamPolicy(bucket=bucket, body=policy).execute()  # pylint: disable=E1101
         hr = (
             f"Access permissions for {', '.join(f'`{e}`' for e in entities_to_remove)} were successfully "
             f"revoked from bucket **{bucket}**"
@@ -3065,14 +3078,15 @@ def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def storage_bucket_object_download(creds: Credentials, args: dict[str, Any]) -> dict[str, Any]:
+@GCPIntegration.register("gcp-storage-bucket-object-download", permissions=["storage.objects.get"])
+def storage_bucket_object_download(client: Resource, args: dict[str, Any]) -> dict[str, Any]:
     """
     Downloads an object from a GCS bucket and returns it as a War Room file.
 
     The object is streamed in chunks into an in-memory buffer and returned via fileResult.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and object_name,
             and optional saved_file_name.
 
@@ -3089,9 +3103,8 @@ def storage_bucket_object_download(creds: Credentials, args: dict[str, Any]) -> 
     # created War Room file name (for example "../../etc/passwd").
     saved_file_name = os.path.basename(requested_file_name.replace("\\", "/").rstrip("/")) or demisto.uniqueFile()
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_download] Downloading {object_name} from bucket {bucket_name}")
-    request = storage.objects().get_media(bucket=bucket_name, object=object_name)  # pylint: disable=E1101
+    request = client.objects().get_media(bucket=bucket_name, object=object_name)  # pylint: disable=E1101
 
     file_buffer = io.BytesIO()
     downloader = MediaIoBaseDownload(file_buffer, request)
@@ -8313,13 +8326,11 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-storage-bucket-object-policy-list": storage_bucket_object_policy_list,
     "gcp-storage-bucket-object-policies-list": storage_bucket_object_policy_list,
     "gcp-storage-bucket-object-policy-set": storage_bucket_object_policy_set,
-    "gcp-storage-bucket-policy-delete": storage_bucket_policy_delete,
     "gcp-storage-bucket-metadata-update": storage_bucket_metadata_update,
     "gcp-storage-bucket-create": storage_bucket_create,
     "gcp-storage-bucket-delete": storage_bucket_delete,
     "gcp-storage-bucket-public-access-block": storage_bucket_public_access_block,
     "gcp-storage-bucket-object-upload": storage_bucket_object_upload,
-    "gcp-storage-bucket-object-download": storage_bucket_object_download,
     "gcp-storage-bucket-object-copy": storage_bucket_object_copy,
     "gcp-storage-bucket-object-delete": storage_bucket_object_delete,
     "gcp-storage-bucket-object-policy-delete": storage_bucket_object_policy_delete,
@@ -8373,10 +8384,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-logging-log-entries-list": logging_log_entries_list,
     # Quick Actions - Firewall
     "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action": compute_firewall_patch,
-    # Quick Actions - Storage Bucket Policy
-    "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action": storage_bucket_policy_delete,
-    "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action": storage_bucket_policy_delete,
-    "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action": storage_bucket_policy_delete,
     # Quick Actions - Subnet Update
     "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action": compute_subnet_update,
     "gcp-compute-enable-private-ip-access-on-subnet-quick-action": compute_subnet_update,
