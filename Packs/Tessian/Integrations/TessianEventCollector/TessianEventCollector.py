@@ -178,6 +178,10 @@ def fetch_events_with_pagination(
 
     while len(all_events) < max_fetch and api_calls < MAX_API_CALLS_PER_FETCH:
         remaining = max_fetch - len(all_events)
+        # Once a checkpoint has advanced past collected events, requesting MIN_API_LIMIT
+        # for a smaller remainder and trimming would permanently drop the surplus events.
+        if all_events and remaining < MIN_API_LIMIT:
+            break
         # The API rejects a limit below MIN_API_LIMIT, so never request less than that.
         # Any surplus events are trimmed after the loop to honor max_fetch exactly.
         page_limit = min(max(remaining, MIN_API_LIMIT), MAX_API_LIMIT)

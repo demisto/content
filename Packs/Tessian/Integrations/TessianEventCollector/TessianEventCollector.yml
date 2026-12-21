@@ -74,12 +74,12 @@ script:
     arguments:
     - name: limit
       description: The maximum number of events to return. Maximum is 1000.
-      defaultvalue: '100'
+      defaultValue: '100'
     - name: created_after
       description: 'The time after which to include events. Accepts an ISO 8601 timestamp (for example, 2024-01-01T00:00:00Z) or a relative time (for example, 3 days).'
     - name: should_push_events
       auto: PREDEFINED
-      defaultvalue: 'false'
+      defaultValue: 'false'
       description: Whether to create events in Cortex XSIAM. If true, the command creates events; otherwise, it only displays them.
       predefined:
       - 'true'

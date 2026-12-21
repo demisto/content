@@ -1,7 +1,4 @@
 Collects security events from Proofpoint Tessian for Cortex XSIAM ingestion.
-This integration was integrated and tested with version xx of TessianEventCollector.
-
-This is the default integration for this content pack when configured by the Data Onboarder in Cortex XSIAM.
 
 ## Configure Tessian Event Collector in Cortex
 

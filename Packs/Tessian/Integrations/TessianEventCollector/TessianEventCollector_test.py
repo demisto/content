@@ -324,6 +324,35 @@ class TestFetchEventsWithPagination:
         mock_list.assert_called_once_with(limit=MIN_API_LIMIT, created_after="2024-06-15T00:00:00Z")
         assert len(events) == 1
 
+    def test_no_events_dropped_when_remainder_below_api_minimum(self, mocker):
+        """
+        Given: A max_fetch of 101 and an API with more results after the first full page.
+        When:  Fetching events with pagination.
+        Then:  Pagination stops after the first page instead of requesting 2 events and
+               trimming one, so the returned checkpoint never skips a dropped event.
+        """
+        from TessianEventCollector import fetch_events_with_pagination
+
+        mock_response = {
+            "checkpoint": "checkpoint_1",
+            "additional_results": True,
+            "results": [{"id": f"event-{i}"} for i in range(100)],
+        }
+
+        client = create_mock_client(mocker)
+        mock_list = mocker.patch.object(client, "list_events", return_value=mock_response)
+
+        events, checkpoint = fetch_events_with_pagination(
+            client=client,
+            created_after="2024-06-15T00:00:00Z",
+            initial_checkpoint=None,
+            max_fetch=101,
+        )
+
+        mock_list.assert_called_once()
+        assert len(events) == 100
+        assert checkpoint == "checkpoint_1"
+
     def test_stops_at_max_api_calls(self, mocker):
         """
         Given: An API that always reports more results are available.
