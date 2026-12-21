@@ -45,7 +45,11 @@ alter
 | alter
     get_is_entity_management = if(get_operation != null, true, false)
 | alter
-    xdm.event.type = if(get_is_entity_management, "entity management", "saas audit"),
+    xdm.event.type = if(get_is_entity_management, "entity management", "alert"),
+    xdm.alert.name = if(not get_is_entity_management, taskDisplayName, null),
+    xdm.alert.severity = if(not get_is_entity_management, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
+    // The object acted on (target) when present; otherwise the task/API endpoint that was called (REST tasks: the path before " (GET)").
+    xdm.target.resource.name = if(not get_is_entity_management, coalesce(json_extract_scalar(`target`, "$.descriptor"), json_extract_scalar(`target`, "$.id"), arrayindex(regextract(taskDisplayName, "^([^ ]+/[^ ]+) \("), 0), taskDisplayName), null),
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.operation = coalesce(get_operation, if(activityAction = "READ", XDM_CONST.OPERATION_TYPE_READ, activityAction = "WRITE", XDM_CONST.OPERATION_TYPE_UPDATE, activityAction = "DELETE", XDM_CONST.OPERATION_TYPE_DELETE, null)),
     xdm.event.original_event_type = taskDisplayName,

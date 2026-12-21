@@ -5,8 +5,8 @@ alter
     ext_changed_values_new_value = arraystring(arraymap(to_string(changedvalues) -> [], "@element" -> newValue),", "),
     ext_associated_objects_name = arraystring(arraymap(associatedobjects -> [],"@element" -> name),", "),
     ext_associated_objects_type = arraystring(arraymap(associatedobjects -> [],"@element" -> objectType),", "),
-    ext_affected_object_name = affectedobject -> name,
-    ext_affected_object_type = affectedobject -> objectType,
+    ext_affected_object_name = if(affectedobject -> name != "", affectedobject -> name, null),
+    ext_affected_object_type = if(affectedobject -> objectType != "", affectedobject -> objectType, null),
     get_author_id = if(author -> accountId != "", author -> accountId, null),
     get_category = lowercase(category),
     get_summary = lowercase(summary),
@@ -16,16 +16,20 @@ alter
     parsed_fields_for_merge = object_create("Changed_Values_Old_Value",parsed_fields_changed_values_old ,"Changed_Values_New_Value",parsed_fields_changed_values_new),
     check_type_user_name = if(ext_affected_object_type = "User",ext_affected_object_name,ext_associated_objects_type = "User",ext_associated_objects_name,null),
     // Group membership records name the group as "<group id>; User: <account id>".
-    check_type_group = if(ext_affected_object_type = "Group", arrayindex(regextract(ext_affected_object_name, "^([^;]+)"), 0), ext_associated_objects_type = "Group", ext_associated_objects_name, null),
+    check_type_group = if(ext_affected_object_type in ("Group", "Team"), arrayindex(regextract(ext_affected_object_name, "^([^;]+)"), 0), ext_associated_objects_type = "Group", ext_associated_objects_name, null),
     get_member_account_id = arrayindex(regextract(ext_affected_object_name, "; User: (\S+)$"), 0),
     get_is_entity_management = if(get_category in ("users and groups", "role based access control", "permissions"), true, false)
 | alter
     to_xdm_event_description = object_merge(to_xdm_event_description ,parsed_fields_for_merge),
     check_for_empty_string_resource_before_value = if(ext_changed_values_old_value ~= "^[\,\s]+$",null,ext_changed_values_old_value),
     check_for_empty_string_resource_value = if(ext_changed_values_new_value ~= "^[\,\s]+$",null,ext_changed_values_new_value),
-    get_has_target_user = if(check_type_user_name != null or get_member_account_id != null, true, false)
+    get_has_target_user = if(check_type_user_name != null or get_member_account_id != null, true, false),
+    get_associated_name = if(ext_associated_objects_name != "", ext_associated_objects_name, null),
+    get_associated_type = if(ext_associated_objects_type != "", ext_associated_objects_type, null)
 | alter 
-    xdm.event.type = if(get_is_entity_management, "entity management", "saas audit"),
+    xdm.event.type = if(get_is_entity_management, "entity management", "alert"),
+    xdm.alert.name = if(not get_is_entity_management, summary, null),
+    xdm.alert.severity = if(not get_is_entity_management, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
     xdm.event.original_event_type = summary,
     xdm.event.operation_sub_type = category,
@@ -52,12 +56,12 @@ alter
     xdm.source.identity.identity_type = if(get_author_id != null, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.source.identity.asset.type_id = if(get_author_id != null, XDM_CONST.ASSET_TYPE_ATLASSIAN_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_ATLASSIAN,
-    xdm.source.ipv4 = if(is_ipv4(get_remote_address), get_remote_address, null),
+    xdm.source.ipv4 = if(is_ipv4(get_remote_address), get_remote_address, get_remote_address = null and get_is_entity_management, "", null),
     xdm.source.ipv6 = if(is_ipv6(get_remote_address), get_remote_address, null),
     xdm.target.resource.value = check_for_empty_string_resource_value,
     xdm.target.resource_before.value = check_for_empty_string_resource_before_value,
-    xdm.target.resource.name = coalesce(ext_associated_objects_name,ext_affected_object_name) ,
-    xdm.target.resource.type = coalesce(ext_associated_objects_type,ext_affected_object_type),
+    xdm.target.resource.name = coalesce(get_associated_name, ext_affected_object_name, category),
+    xdm.target.resource.type = coalesce(get_associated_type, ext_affected_object_type),
     xdm.target.user.username = check_type_user_name,
     xdm.target.identity.username = check_type_user_name,
     xdm.target.user.identifier = get_member_account_id,
@@ -71,11 +75,10 @@ alter
         ext_affected_object_type = "Space", XDM_CONST.ASSET_TYPE_CONFLUENCE_SPACE,
         null),
     xdm.target.asset.provider = if(get_has_target_user or ext_affected_object_type in ("Group", "Space"), XDM_CONST.PROVIDER_ATLASSIAN, null),
-    xdm.entity_management.entity.id = if(get_is_entity_management, get_member_account_id, null),
-    xdm.entity_management.entity.name = if(get_is_entity_management, check_type_user_name, null),
     xdm.entity_management.entity.sub_type = if(get_is_entity_management and get_has_target_user, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
     xdm.entity_management.target.type = if(
         get_is_entity_management and get_category = "role based access control", XDM_CONST.ENTITY_TYPE_ROLE,
-        get_is_entity_management and ext_affected_object_type = "Group", XDM_CONST.ENTITY_TYPE_GROUP,
+        get_is_entity_management and ext_affected_object_type in ("Group", "Team"), XDM_CONST.ENTITY_TYPE_GROUP,
+        get_is_entity_management and get_category = "permissions", XDM_CONST.ENTITY_TYPE_POLICY,
         null),
-    xdm.entity_management.target.name = if(get_is_entity_management, coalesce(check_type_group, ext_associated_objects_name), null);
+    xdm.entity_management.target.name = if(get_is_entity_management, coalesce(check_type_group, get_associated_name, check_type_user_name, get_member_account_id, ext_affected_object_name), null);

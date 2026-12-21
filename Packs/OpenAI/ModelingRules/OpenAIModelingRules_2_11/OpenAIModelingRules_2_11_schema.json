@@ -189,6 +189,10 @@
         "event_details": {
             "type": "string",
             "is_array": false
+        },
+        "conversation": {
+            "type": "string",
+            "is_array": false
         }
     }
 }

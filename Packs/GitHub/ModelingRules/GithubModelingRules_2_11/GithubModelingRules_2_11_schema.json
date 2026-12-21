@@ -91,6 +91,18 @@
         "name": {
             "type": "string",
             "is_array": false
+        },
+        "permission": {
+            "type": "string",
+            "is_array": false
+        },
+        "application_name": {
+            "type": "string",
+            "is_array": false
+        },
+        "reason": {
+            "type": "string",
+            "is_array": false
         }
     }
 }

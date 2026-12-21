@@ -2,26 +2,63 @@
 // Events mapping
 filter source_log_type = "Events"
 | alter
-        xdm.event.type = "saas audit",
+        get_person_id = data -> personId,
+        get_files = json_extract_scalar_array(data, "$.files"),
+        get_is_entity_management = if(resource = "memberships" and type in ("created", "deleted"), true, false)
+| alter
+        get_is_file = if((resource = "files" and type = "read") or (resource = "messages" and type = "created" and array_length(get_files) > 0), true, false),
+        get_is_self = if(get_person_id = actorId, true, false)
+| alter
+        get_is_alert = if(not get_is_entity_management and not get_is_file, true, false)
+| alter
+        xdm.event.type = if(get_is_entity_management, "entity management", get_is_file, "file hosting", "alert"),
         xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
         xdm.event.original_event_type = concat(resource, ".", type),
-        xdm.event.operation = if(type = "created", XDM_CONST.OPERATION_TYPE_CREATE, type = "deleted", XDM_CONST.OPERATION_TYPE_DELETE, type = "updated", XDM_CONST.OPERATION_TYPE_UPDATE, type = "read", XDM_CONST.OPERATION_TYPE_READ, null),
+        xdm.event.operation = if(
+            get_is_entity_management and type = "created", XDM_CONST.OPERATION_TYPE_ADD_TO_GROUP,
+            get_is_entity_management and type = "deleted", XDM_CONST.OPERATION_TYPE_REMOVE_FROM_GROUP,
+            get_is_file and resource = "messages", XDM_CONST.OPERATION_TYPE_UPLOAD,
+            type = "created", XDM_CONST.OPERATION_TYPE_CREATE,
+            type = "deleted", XDM_CONST.OPERATION_TYPE_DELETE,
+            type = "updated", XDM_CONST.OPERATION_TYPE_UPDATE,
+            type = "read", XDM_CONST.OPERATION_TYPE_READ,
+            null),
         xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
         xdm.event.id = id,
         xdm.event.description = data -> text,
         xdm.source.user.identifier = actorId,
         xdm.source.identity.identifier = actorId,
-        xdm.source.user.username = data -> personDisplayName,
-        xdm.source.identity.username = data -> personDisplayName,
-        xdm.source.user.upn= data -> personEmail,
-        xdm.source.identity.upn= data -> personEmail,
+        xdm.source.user.username = if(get_is_self, data -> personDisplayName, null),
+        xdm.source.identity.username = if(get_is_self, data -> personDisplayName, null),
+        xdm.source.user.upn = if(get_is_self, data -> personEmail, null),
+        xdm.source.identity.upn = if(get_is_self, data -> personEmail, null),
+        xdm.source.user.ou = if(get_is_self, data -> personOrgId, null),
+        xdm.source.identity.ou = if(get_is_self, data -> personOrgId, null),
+        xdm.source.identity.realm = if(get_is_self, data -> personOrgId, null),
+        xdm.source.identity.asset.type_id = if(actorId != null, XDM_CONST.ASSET_TYPE_WEBEX_USER, null),
         xdm.source.asset.provider = XDM_CONST.PROVIDER_WEBEX,
-        xdm.source.user.ou = data -> personOrgId,
-        xdm.source.identity.ou = data -> personOrgId,
-        xdm.event.operation_sub_type = type,
+        // No source IP in the Webex Events API; the XDM Story guideline allows an empty source IP.
+        xdm.source.ipv4 = if(get_is_alert, null, ""),
         xdm.target.resource.type = resource,
         xdm.target.resource.id = data -> id,
         xdm.target.resource.sub_type = concat(data -> roomType, data -> callType),
+        xdm.target.user.identifier = if(get_is_entity_management, get_person_id, null),
+        xdm.target.user.upn = if(get_is_entity_management, data -> personEmail, null),
+        xdm.target.identity.identifier = if(get_is_entity_management, get_person_id, null),
+        xdm.target.identity.upn = if(get_is_entity_management, data -> personEmail, null),
+        xdm.target.identity.realm = if(get_is_entity_management, data -> personOrgId, null),
+        xdm.target.identity.identity_type = if(get_is_entity_management, XDM_CONST.IDENTITY_TYPE_USER, null),
+        xdm.target.identity.asset.type_id = if(get_is_entity_management, XDM_CONST.ASSET_TYPE_WEBEX_USER, null),
+        xdm.target.asset.provider = if(get_is_entity_management, XDM_CONST.PROVIDER_WEBEX, null),
+        xdm.entity_management.target.id = if(get_is_entity_management, data -> roomId, null),
+        // Events carry no room title: the room id is the real identifier of the space acted on.
+        xdm.entity_management.target.name = if(get_is_entity_management, data -> roomId, null),
+        xdm.target.resource.name = if(get_is_alert, data -> roomId, null),
+        xdm.entity_management.target.type = if(get_is_entity_management, XDM_CONST.ENTITY_TYPE_GROUP, null),
+        xdm.target.file.file_type = if(get_is_file, "FILE", null),
+        xdm.target.file.path = if(get_is_file, coalesce(data -> contentUrl, arrayindex(get_files, 0)), null),
+        xdm.alert.name = if(get_is_alert, concat(resource, ".", type), null),
+        xdm.alert.severity = if(get_is_alert, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
         xdm.source.host.hostname = data -> host,
         xdm.event.duration = to_integer(divide(to_integer(data -> callDurationSeconds), 1000));
 // Admin Audit and Security Audit Events mapping
@@ -33,26 +70,42 @@ filter source_log_type = "Admin Audit Events" or source_log_type = "Security Aud
         get_category = data -> eventCategory,
         get_description = data -> eventDescription,
         get_target_type = data -> targetType,
-        get_target_id = data -> targetId,
+        get_target_id = coalesce(arrayindex(regextract(data -> targetId, "^Using Admin Id: ([0-9a-fA-F-]{36})$"), 0), data -> targetId),
         get_target_name = data -> targetName,
         get_target_email = data -> targetEmail,
         get_target_org_id = data -> targetOrgId,
         get_auth_method = data -> authenticationMethod,
         get_client_name = data -> actorClientName
+// Audit APIs return base64(<uuid>); the Webex REST API and the identity connector use base64("ciscospark://us/<TYPE>/<uuid>") without padding.
+| alter
+        get_actor_uuid = if(actorId ~= "^[A-Za-z0-9+/]{48}$", convert_from_base_64(actorId), null),
+        get_actor_org_uuid = if(actorOrgId ~= "^[A-Za-z0-9+/]{48}$", convert_from_base_64(actorOrgId), null),
+        get_target_uuid = if(get_target_id ~= "^[0-9a-fA-F-]{36}$", get_target_id, get_target_id ~= "^[A-Za-z0-9+/]{48}$", convert_from_base_64(get_target_id), null),
+        get_target_org_uuid = if(get_target_org_id ~= "^[A-Za-z0-9+/]{48}$", convert_from_base_64(get_target_org_id), null)
+| alter
+        get_actor_id = if(get_actor_uuid ~= "^[0-9a-fA-F-]{36}$", replex(convert_to_base_64(concat("ciscospark://us/PEOPLE/", get_actor_uuid)), "=+$", ""), actorId),
+        get_actor_org_id = if(get_actor_org_uuid ~= "^[0-9a-fA-F-]{36}$", replex(convert_to_base_64(concat("ciscospark://us/ORGANIZATION/", get_actor_org_uuid)), "=+$", ""), actorOrgId),
+        get_target_person_id = if(get_target_uuid ~= "^[0-9a-fA-F-]{36}$", replex(convert_to_base_64(concat("ciscospark://us/PEOPLE/", get_target_uuid)), "=+$", ""), get_target_id),
+        get_target_realm = if(get_target_org_uuid ~= "^[0-9a-fA-F-]{36}$", replex(convert_to_base_64(concat("ciscospark://us/ORGANIZATION/", get_target_org_uuid)), "=+$", ""), get_target_org_id)
 | alter
         get_text = lowercase(concat(get_description, " ", data -> actionText)),
         get_is_auth = if(get_category in ("LOGINS", "LOGOUT"), true, false),
-        get_is_entity_scope = if(source_log_type = "Admin Audit Events" and (get_category in ("USERS", "GROUPS", "ROLES", "USER_ROLES", "LICENSES") or get_target_type in ("PERSON", "GROUP", "ROLE")), true, false),
+        get_is_role_setting = if(get_category = "ORG_SETTINGS" and data -> roleName != null, true, false),
         get_is_person_target = if(get_target_type = "PERSON", true, false)
+| alter
+        get_is_token_revoke = if(get_text ~= "token" and get_text ~= "revok", true, false),
+        get_is_entity_scope = if(source_log_type = "Admin Audit Events" and (get_category in ("USERS", "GROUPS", "ROLES", "USER_ROLES", "LICENSES") or get_target_type in ("PERSON", "GROUP", "ROLE") or get_is_role_setting), true, false)
 | alter
         get_operation = if(
             get_is_auth and get_text ~= "logged out|log out|logout|signed out|sign out", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
             get_is_auth, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
-            get_description = "Email was sent", null,
+            get_is_token_revoke, XDM_CONST.OPERATION_TYPE_REMOVE_PROGRAMMATIC_CREDENTIAL,
+            get_description = "Email was sent", XDM_CONST.OPERATION_TYPE_CREATE,
             get_text ~= "\brole" and get_text ~= "remov|revok|unassign", XDM_CONST.OPERATION_TYPE_REMOVE_ROLE,
             get_text ~= "\brole" and get_text ~= "assign|grant|added", XDM_CONST.OPERATION_TYPE_ASSIGN_ROLE,
             get_text ~= "removed .* from (the )?group", XDM_CONST.OPERATION_TYPE_REMOVE_FROM_GROUP,
             get_text ~= "added .* to (the )?group", XDM_CONST.OPERATION_TYPE_ADD_TO_GROUP,
+            get_text ~= "added .* to (the )?tenant", XDM_CONST.OPERATION_TYPE_CREATE,
             get_text ~= "password" and get_text ~= "reset", XDM_CONST.OPERATION_TYPE_PASSWORD_RESET,
             get_text ~= "password" and get_text ~= "chang|updat", XDM_CONST.OPERATION_TYPE_PASSWORD_CHANGE,
             get_text ~= "created (a )?new (user|group|role)", XDM_CONST.OPERATION_TYPE_CREATE,
@@ -65,10 +118,11 @@ filter source_log_type = "Admin Audit Events" or source_log_type = "Security Aud
             get_text ~= "updat|modif|chang|renam", XDM_CONST.OPERATION_TYPE_UPDATE,
             null)
 | alter
-        get_is_entity_management = if(get_is_entity_scope and get_operation != null, true, false),
-        get_is_story = if(get_is_auth or (get_is_entity_scope and get_operation != null), true, false)
+        get_is_entity_management = if(not get_is_auth and get_is_entity_scope and get_operation != null and get_description != "Email was sent", true, false)
 | alter
-        xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "saas audit"),
+        get_is_alert = if(not get_is_auth and not get_is_entity_management, true, false)
+| alter
+        xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "alert"),
         xdm.event.tags = if(get_is_auth, arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION), arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
         xdm.event.operation = get_operation,
         xdm.event.original_event_type = get_category,
@@ -76,36 +130,38 @@ filter source_log_type = "Admin Audit Events" or source_log_type = "Security Aud
         xdm.event.id = id,
         xdm.event.outcome = if(eventStatus = "SUCCESS", XDM_CONST.OUTCOME_SUCCESS, eventStatus = "FAILURE", XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_UNKNOWN),
         xdm.event.outcome_reason = result,
-        xdm.source.user.identifier = actorId,
-        xdm.source.identity.identifier = actorId,
+        xdm.source.user.identifier = get_actor_id,
+        xdm.source.identity.identifier = get_actor_id,
         xdm.source.user.ou = data -> actorOrgName,
         xdm.source.identity.ou = data -> actorOrgName,
         xdm.source.user.username = data -> actorName,
         xdm.source.identity.username = data -> actorName,
         xdm.source.user.upn = data -> actorEmail,
         xdm.source.identity.upn = data -> actorEmail,
-        xdm.source.identity.realm = actorOrgId,
+        xdm.source.identity.realm = get_actor_org_id,
         xdm.source.identity.asset.type_id = if(actorId != null, XDM_CONST.ASSET_TYPE_WEBEX_USER, null),
         xdm.source.asset.provider = XDM_CONST.PROVIDER_WEBEX,
         xdm.source.user_agent = data -> actorUserAgent,
         xdm.source.ipv4 = if(actorIp  ~= "\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", actorIp, null),
         xdm.source.ipv6 = if(actorIp ~= "[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}[a-fA-F0-9\:]{1,5}", actorIp, null),
         xdm.source.application.name = coalesce(data -> actionClientName, get_client_name),
-        xdm.target.user.identifier = if(get_is_auth, actorId, get_is_person_target, get_target_id, null),
+        xdm.target.user.identifier = if(get_is_auth, get_actor_id, get_is_person_target, get_target_person_id, null),
         xdm.target.user.upn = if(get_is_auth, data -> actorEmail, get_is_person_target, get_target_email, null),
-        xdm.target.identity.identifier = if(get_is_auth, actorId, get_is_person_target, get_target_id, null),
+        xdm.target.identity.identifier = if(get_is_auth, get_actor_id, get_is_person_target, get_target_person_id, null),
         xdm.target.identity.upn = if(get_is_auth, data -> actorEmail, get_is_person_target, get_target_email, null),
-        xdm.target.identity.realm = if(get_is_auth, actorOrgId, get_is_person_target, get_target_org_id, null),
+        xdm.target.identity.realm = if(get_is_auth, get_actor_org_id, get_is_person_target, get_target_realm, null),
         xdm.target.identity.identity_type = if(get_is_auth or get_is_person_target, XDM_CONST.IDENTITY_TYPE_USER, null),
         xdm.target.identity.asset.type_id = if(get_is_auth or get_is_person_target, XDM_CONST.ASSET_TYPE_WEBEX_USER, null),
         xdm.target.asset.provider = if(get_is_auth or get_is_person_target, XDM_CONST.PROVIDER_WEBEX, null),
         xdm.target.resource.name = coalesce(get_target_name, if(get_is_auth, coalesce(get_client_name, "Webex"), null)),
         xdm.target.resource.type = get_target_type,
         xdm.target.resource.id = get_target_id,
-        xdm.entity_management.target.id = if(get_is_entity_management, get_target_id, null),
-        xdm.entity_management.target.name = if(get_is_entity_management, get_target_name, null),
-        xdm.entity_management.target.type = if(get_is_entity_management and get_target_type = "GROUP", XDM_CONST.ENTITY_TYPE_GROUP, get_is_entity_management and get_target_type = "ROLE", XDM_CONST.ENTITY_TYPE_ROLE, null),
-        xdm.entity_management.target.sub_type = if(get_is_entity_management and get_is_person_target, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
+        xdm.entity_management.target.id = if(get_is_entity_management and get_is_person_target, get_target_person_id, get_is_entity_management, get_target_id, null),
+        xdm.entity_management.target.name = if(get_is_role_setting, data -> roleName, get_is_entity_management and data -> tenantRole != null, data -> tenantRole, get_is_entity_management, get_target_name, null),
+        xdm.entity_management.target.type = if(get_is_entity_management and get_is_token_revoke, XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS, get_is_entity_management and (get_target_type = "ROLE" or get_is_role_setting or data -> tenantRole != null), XDM_CONST.ENTITY_TYPE_ROLE, get_is_entity_management and get_target_type = "GROUP", XDM_CONST.ENTITY_TYPE_GROUP, null),
+        xdm.entity_management.target.sub_type = if(get_is_entity_management and get_is_token_revoke, XDM_CONST.ENTITY_SUB_TYPE_OAUTH_ACCESS_TOKEN, get_is_entity_management and get_is_person_target, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
+        xdm.alert.name = if(get_is_alert, coalesce(get_description, get_category), null),
+        xdm.alert.severity = if(get_is_alert, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
         xdm.auth.service = if(get_is_auth, "SP", null),
         xdm.auth.auth_method = if(not get_is_auth, null, get_auth_method ~= "(?i)password", "USERNAME_PASSWORD", get_auth_method ~= "(?i)mfa|multi", "MFA", "OTHER"),
         xdm.auth.logon_type = if(not get_is_auth, null, get_auth_method ~= "(?i)non.?interactive", XDM_CONST.AUTH_LOGON_TYPE_NETWORK, XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE),

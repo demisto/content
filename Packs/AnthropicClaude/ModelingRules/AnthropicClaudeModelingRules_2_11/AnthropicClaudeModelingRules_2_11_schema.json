@@ -155,6 +155,18 @@
         "provider": {
             "type": "string",
             "is_array": false
+        },
+        "claude_published_artifact_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "spend_limit_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "purchase_id": {
+            "type": "string",
+            "is_array": false
         }
     }
 }
