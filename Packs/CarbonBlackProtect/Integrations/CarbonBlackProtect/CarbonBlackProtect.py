@@ -627,7 +627,7 @@ def approve_file_locally_command() -> CommandResults:
 
     approve_file_locally(computer_id, file_catalog_id)
     output = {"ComputerID": computer_id, "FileCatalogID": file_catalog_id, "Status": "Submitted"}
-    
+
     return CommandResults(
         readable_output=tableToMarkdown("Local File Approval Request", output),
         outputs_prefix="CBP.LocalApproval",
