@@ -5577,12 +5577,13 @@ def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def logging_log_entries_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-logging-log-entries-list", permissions=["logging.logEntries.list"])
+def logging_log_entries_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists log entries from one or more parent resources (project/organization/billing account/folder).
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Logging API.
+        client (Resource): Cloud Logging API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str, optional): The GCP project to read log entries from.
             - organization_names (str, optional): Comma-separated organization IDs to read log entries from.
@@ -5628,8 +5629,7 @@ def logging_log_entries_list(creds: Credentials, args: dict[str, Any]) -> Comman
     }
     remove_nulls_from_dictionary(request_body)
 
-    logging_service = GCPServices.LOGGING.build(creds)
-    response = logging_service.entries().list(body=request_body).execute()  # pylint: disable=E1101
+    response = client.entries().list(body=request_body).execute()  # pylint: disable=E1101
     entries = response.get("entries", [])
     next_token = response.get("nextPageToken")
 
@@ -8039,12 +8039,13 @@ def compute_region_operation_delete(creds: Credentials, args: dict[str, Any]) ->
     return CommandResults(readable_output=f"Region operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-functions-list", permissions=["cloudfunctions.functions.list"])
+def cloud_run_function_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists Google Cloud Run functions in the specified project and region.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str, optional): The region of the functions. Defaults to all regions ("-").
@@ -8074,8 +8075,7 @@ def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> Command
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_function_list] Listing functions with params: {params}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().functions().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().list(**params).execute()  # pylint: disable=E1101
     functions = response.get("functions", [])
     if not functions:
         return CommandResults(readable_output="No functions found.", raw_response=response)
@@ -8106,12 +8106,13 @@ def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-locations-list", permissions=["cloudfunctions.locations.list"])
+def cloud_run_location_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all locations (regions) available for Google Cloud Run functions in the project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
@@ -8134,8 +8135,7 @@ def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> Command
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_location_list] Listing locations with params: {params}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().list(**params).execute()  # pylint: disable=E1101
     locations = response.get("locations", [])
     if not locations:
         return CommandResults(readable_output="No locations found.", raw_response=response)
@@ -8159,12 +8159,13 @@ def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-function-get", permissions=["cloudfunctions.functions.get"])
+def cloud_run_function_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the details of a specific Google Cloud Run function.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The region of the function.
@@ -8179,8 +8180,7 @@ def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     name = f"projects/{project_id}/locations/{region}/functions/{function_name}"
     demisto.debug(f"[GCP: cloud_run_function_get] Getting function: {name}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().functions().get(name=name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().get(name=name).execute()  # pylint: disable=E1101
     readable_output = tableToMarkdown(
         f"GCP Cloud Function: {function_name}",
         response,
@@ -8196,12 +8196,13 @@ def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudfunctions-function-execute", permissions=["cloudfunctions.functions.call"])
+def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Synchronously invokes a deployed Google Cloud (1st Gen) function and returns its execution result.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions (v1) API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The region of the function.
@@ -8219,8 +8220,7 @@ def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandR
     demisto.debug(f"[GCP: cloud_function_execute] Executing function: {name}")
 
     # functions().call (synchronous invocation) is only exposed by the v1 Cloud Functions API.
-    service = GCPServices.CLOUD_FUNCTIONS_V1.build(creds)
-    response = service.projects().locations().functions().call(name=name, body={"data": data}).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().call(name=name, body={"data": data}).execute()  # pylint: disable=E1101
     readable_output = tableToMarkdown(
         f"GCP Cloud Function Execution: {function_name}",
         response,
@@ -8359,10 +8359,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     # Resource Manager commands
     # BigQuery commands
     # Cloud Run functions commands
-    "gcp-cloudrun-functions-list": cloud_run_function_list,
-    "gcp-cloudrun-locations-list": cloud_run_location_list,
-    "gcp-cloudrun-function-get": cloud_run_function_get,
-    "gcp-cloudfunctions-function-execute": cloud_function_execute,
     # KMS commands
     "gcp-kms-key-rings-list": kms_key_rings_list,
     "gcp-kms-keys-list": kms_keys_list,
@@ -8380,7 +8376,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-kms-asymmetric-encrypt": kms_asymmetric_encrypt,
     "gcp-kms-asymmetric-decrypt": kms_asymmetric_decrypt,
     # Logging commands
-    "gcp-logging-log-entries-list": logging_log_entries_list,
     # Quick Actions - Firewall
     "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action": compute_firewall_patch,
     # Quick Actions - Subnet Update

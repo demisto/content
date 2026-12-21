@@ -15814,10 +15814,8 @@ def test_logging_log_entries_list_success(mocker):
     from GCP import logging_log_entries_list
 
     mock_response = util_load_json("test_data/logging_log_entries_list_response.json")
-    mock_creds = mocker.MagicMock()
     mock_logging = mocker.MagicMock()
     mock_logging.entries.return_value.list.return_value.execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_logging)
 
     args = {
         "project_id": "mock_project_id",
@@ -15825,7 +15823,7 @@ def test_logging_log_entries_list_success(mocker):
         "order_by": None,
         "limit": 3,
     }
-    result = logging_log_entries_list(mock_creds, args)
+    result = logging_log_entries_list(mock_logging, args)
 
     # A single API call is made (no internal accumulation).
     mock_logging.entries.return_value.list.return_value.execute.assert_called_once()
@@ -15845,10 +15843,8 @@ def test_logging_log_entries_list_multiple_resources(mocker):
     from GCP import logging_log_entries_list
 
     single_page = {"entries": [{"insertId": "a1"}]}
-    mock_creds = mocker.MagicMock()
     mock_logging = mocker.MagicMock()
     mock_logging.entries.return_value.list.return_value.execute.return_value = single_page
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_logging)
 
     args = {
         "project_id": "mock_project_id",
@@ -15857,7 +15853,7 @@ def test_logging_log_entries_list_multiple_resources(mocker):
         "folder_names": "mock_folder",
         "limit": 5,
     }
-    logging_log_entries_list(mock_creds, args)
+    logging_log_entries_list(mock_logging, args)
 
     request_body = mock_logging.entries.return_value.list.call_args[1]["body"]
     assert request_body["resourceNames"] == [
@@ -15877,21 +15873,50 @@ def test_logging_log_entries_list_next_token(mocker):
     from GCP import logging_log_entries_list
 
     single_page = {"entries": [{"insertId": "a1"}]}
-    mock_creds = mocker.MagicMock()
     mock_logging = mocker.MagicMock()
     mock_logging.entries.return_value.list.return_value.execute.return_value = single_page
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_logging)
 
     args = {
         "project_id": "mock_project_id",
         "next_token": "mock_next_token",
         "limit": 3,
     }
-    logging_log_entries_list(mock_creds, args)
+    logging_log_entries_list(mock_logging, args)
 
     request_body = mock_logging.entries.return_value.list.call_args[1]["body"]
     assert request_body["pageToken"] == "mock_next_token"
     assert request_body["pageSize"] == 3
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, service_name, permissions",
+    [
+        ("gcp-logging-log-entries-list", "logging_log_entries_list", "LOGGING", ["logging.logEntries.list"]),
+        ("gcp-cloudrun-functions-list", "cloud_run_function_list", "CLOUD_FUNCTIONS", ["cloudfunctions.functions.list"]),
+        ("gcp-cloudrun-locations-list", "cloud_run_location_list", "CLOUD_FUNCTIONS", ["cloudfunctions.locations.list"]),
+        ("gcp-cloudrun-function-get", "cloud_run_function_get", "CLOUD_FUNCTIONS", ["cloudfunctions.functions.get"]),
+        (
+            "gcp-cloudfunctions-function-execute",
+            "cloud_function_execute",
+            "CLOUD_FUNCTIONS_V1",
+            ["cloudfunctions.functions.call"],
+        ),
+    ],
+)
+def test_logging_and_cloud_functions_commands_are_registered(command_name, handler_name, service_name, permissions):
+    """
+    Given: A Logging, Cloud Run or Cloud Functions command that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the expected
+          service (the execute command must resolve to the v1 Cloud Functions API), and keeps its permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices[service_name]
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices[service_name], permissions)
 
 
 def test_logging_log_entries_list_no_resources(mocker):
@@ -15903,10 +15928,10 @@ def test_logging_log_entries_list_no_resources(mocker):
     from GCP import logging_log_entries_list
     from CommonServerPython import DemistoException
 
-    mock_creds = mocker.MagicMock()
+    mock_client = mocker.MagicMock()
 
     with pytest.raises(DemistoException) as e:
-        logging_log_entries_list(mock_creds, {})
+        logging_log_entries_list(mock_client, {})
 
     assert "At least one of the following resources must be provided" in str(e.value)
 
@@ -15919,12 +15944,10 @@ def test_logging_log_entries_list_empty_results(mocker):
     """
     from GCP import logging_log_entries_list
 
-    mock_creds = mocker.MagicMock()
     mock_logging = mocker.MagicMock()
     mock_logging.entries.return_value.list.return_value.execute.return_value = {"entries": []}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_logging)
 
-    result = logging_log_entries_list(mock_creds, {"project_id": "mock_project_id"})
+    result = logging_log_entries_list(mock_logging, {"project_id": "mock_project_id"})
 
     assert result.outputs["GCP.Logging.LogEntries(val.insertId && val.insertId == obj.insertId)"] == []
     assert result.outputs["GCP.Logging(true)"]["LogEntriesNextToken"] is None
@@ -15940,14 +15963,12 @@ def test_logging_log_entries_list_api_error_propagates(mocker):
     from GCP import logging_log_entries_list
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.MagicMock()
     mock_logging = mocker.MagicMock()
     http_error = _make_http_error(403, '{"error": {"code": 403, "message": "caller does not have permission"}}')
     mock_logging.entries.return_value.list.return_value.execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_logging)
 
     with pytest.raises(HttpError) as e:
-        logging_log_entries_list(mock_creds, {"project_id": "mock_project_id"})
+        logging_log_entries_list(mock_logging, {"project_id": "mock_project_id"})
 
     assert e.value.resp.status == 403
 
@@ -16008,7 +16029,6 @@ def test_cloud_run_function_list_success(mocker):
     """
     from GCP import cloud_run_function_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
@@ -16016,10 +16036,9 @@ def test_cloud_run_function_list_success(mocker):
         "functions": [{"name": "projects/mock_project_id/locations/us-central1/functions/fn-1", "state": "ACTIVE"}],
         "nextPageToken": "tok",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     args = {"project_id": "mock_project_id", "region": "us-central1", "limit": "10", "next_token": "prev"}
-    result = cloud_run_function_list(mock_creds, args)
+    result = cloud_run_function_list(mock_service, args)
 
     called_kwargs = mock_functions.list.call_args[1]
     assert called_kwargs["parent"] == "projects/mock_project_id/locations/us-central1"
@@ -16040,14 +16059,12 @@ def test_cloud_run_function_list_defaults_to_all_regions(mocker):
     """
     from GCP import cloud_run_function_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
     mock_functions.list.return_value.execute.return_value = {"functions": [{"name": "fn-1"}]}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
-    result = cloud_run_function_list(mock_creds, {"project_id": "mock_project_id"})
+    result = cloud_run_function_list(mock_service, {"project_id": "mock_project_id"})
 
     called_kwargs = mock_functions.list.call_args[1]
     assert called_kwargs["parent"] == "projects/mock_project_id/locations/-"
@@ -16064,12 +16081,10 @@ def test_cloud_run_function_list_invalid_limit_raises(mocker):
     """
     from GCP import cloud_run_function_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        cloud_run_function_list(mock_creds, {"project_id": "mock_project_id", "limit": "501"})
+        cloud_run_function_list(mock_service, {"project_id": "mock_project_id", "limit": "501"})
 
     mock_service.projects.return_value.locations.return_value.functions.return_value.list.assert_not_called()
 
@@ -16082,14 +16097,12 @@ def test_cloud_run_function_list_empty(mocker):
     """
     from GCP import cloud_run_function_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value.list.return_value.execute.return_value = {
         "functions": []
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
-    result = cloud_run_function_list(mock_creds, {"project_id": "mock_project_id"})
+    result = cloud_run_function_list(mock_service, {"project_id": "mock_project_id"})
     assert "No functions found." in result.readable_output
 
 
@@ -16102,7 +16115,6 @@ def test_cloud_run_location_list_success(mocker):
     """
     from GCP import cloud_run_location_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_locations = mocker.Mock()
     mock_service.projects.return_value.locations.return_value = mock_locations
@@ -16110,9 +16122,8 @@ def test_cloud_run_location_list_success(mocker):
         "locations": [{"locationId": "us-central1", "name": "projects/mock_project_id/locations/us-central1"}],
         "nextPageToken": "tok",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
-    result = cloud_run_location_list(mock_creds, {"project_id": "mock_project_id", "limit": "5", "next_token": "prev"})
+    result = cloud_run_location_list(mock_service, {"project_id": "mock_project_id", "limit": "5", "next_token": "prev"})
 
     called_kwargs = mock_locations.list.call_args[1]
     assert called_kwargs["name"] == "projects/mock_project_id"
@@ -16132,12 +16143,10 @@ def test_cloud_run_location_list_empty(mocker):
     """
     from GCP import cloud_run_location_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.list.return_value.execute.return_value = {"locations": []}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
-    result = cloud_run_location_list(mock_creds, {"project_id": "mock_project_id"})
+    result = cloud_run_location_list(mock_service, {"project_id": "mock_project_id"})
     assert "No locations found." in result.readable_output
 
 
@@ -16150,17 +16159,17 @@ def test_cloud_run_function_get_success(mocker):
     """
     from GCP import cloud_run_function_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     mock_functions.get.return_value.execute.return_value = {
         "name": "projects/mock_project_id/locations/us-central1/functions/fn-1",
         "state": "ACTIVE",
     }
-    res = cloud_run_function_get(mock_creds, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-1"})
+    res = cloud_run_function_get(
+        mock_service, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-1"}
+    )
 
     assert res.outputs_prefix == "GCP.CloudRun.Functions"
     assert res.outputs_key_field == "name"
@@ -16178,11 +16187,9 @@ def test_cloud_run_function_get_not_found_propagates(mocker):
     from GCP import cloud_run_function_get
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     resp = mocker.MagicMock()
     resp.status = 404
@@ -16191,7 +16198,7 @@ def test_cloud_run_function_get_not_found_propagates(mocker):
     )
 
     with pytest.raises(HttpError):
-        cloud_run_function_get(mock_creds, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-2"})
+        cloud_run_function_get(mock_service, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-2"})
 
 
 def test_cloud_run_function_list_permission_error_propagates(mocker):
@@ -16204,11 +16211,9 @@ def test_cloud_run_function_list_permission_error_propagates(mocker):
     from GCP import cloud_run_function_list
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -16217,7 +16222,7 @@ def test_cloud_run_function_list_permission_error_propagates(mocker):
     )
 
     with pytest.raises(HttpError):
-        cloud_run_function_list(mock_creds, {"project_id": "mock_project_id"})
+        cloud_run_function_list(mock_service, {"project_id": "mock_project_id"})
 
 
 def test_cloud_run_location_list_permission_error_propagates(mocker):
@@ -16230,11 +16235,9 @@ def test_cloud_run_location_list_permission_error_propagates(mocker):
     from GCP import cloud_run_location_list
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_locations = mocker.Mock()
     mock_service.projects.return_value.locations.return_value = mock_locations
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -16243,7 +16246,7 @@ def test_cloud_run_location_list_permission_error_propagates(mocker):
     )
 
     with pytest.raises(HttpError):
-        cloud_run_location_list(mock_creds, {"project_id": "mock_project_id"})
+        cloud_run_location_list(mock_service, {"project_id": "mock_project_id"})
 
 
 def test_cloud_function_execute_success(mocker):
@@ -16253,28 +16256,29 @@ def test_cloud_function_execute_success(mocker):
     Then: The fully-qualified resource name and the data body are passed to the v1
           functions().call API and the result is returned under GCP.CloudFunctions.Execution.
     """
-    from GCP import cloud_function_execute
+    from GCP import GCPIntegration, GCPServices, cloud_function_execute
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mock_build = mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     mock_functions.call.return_value.execute.return_value = {
         "executionId": "exec-1",
         "result": '{"status": "ok"}',
     }
     res = cloud_function_execute(
-        mock_creds,
+        mock_service,
         {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-1", "data": '{"key": "value"}'},
     )
 
     assert res.outputs_prefix == "GCP.CloudFunctions.Execution"
     assert res.outputs_key_field == "executionId"
     assert res.outputs["executionId"] == "exec-1"
-    # The synchronous invocation must go through the v1 Cloud Functions API.
-    assert mock_build.call_args[0][1] == "v1"
+    # The synchronous invocation must go through the v1 Cloud Functions API. The client is no longer built by the
+    # handler: GCPIntegration.get_client builds it for the service the command name resolves to.
+    resolved_service = GCPIntegration._resolve_service("gcp-cloudfunctions-function-execute")
+    assert resolved_service == GCPServices.CLOUD_FUNCTIONS_V1
+    assert resolved_service.version == "v1"
     called_kwargs = mock_functions.call.call_args[1]
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1/functions/fn-1"
     assert called_kwargs["body"] == {"data": '{"key": "value"}'}
@@ -16288,14 +16292,12 @@ def test_cloud_function_execute_defaults_empty_data(mocker):
     """
     from GCP import cloud_function_execute
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     mock_functions.call.return_value.execute.return_value = {"executionId": "exec-2", "result": "ok"}
-    cloud_function_execute(mock_creds, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-2"})
+    cloud_function_execute(mock_service, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-2"})
 
     called_kwargs = mock_functions.call.call_args[1]
     assert called_kwargs["body"] == {"data": ""}
@@ -16311,11 +16313,9 @@ def test_cloud_function_execute_permission_error_propagates(mocker):
     from GCP import cloud_function_execute
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_service = mocker.Mock()
     mock_functions = mocker.Mock()
     mock_service.projects.return_value.locations.return_value.functions.return_value = mock_functions
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_service)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -16324,7 +16324,7 @@ def test_cloud_function_execute_permission_error_propagates(mocker):
     )
 
     with pytest.raises(HttpError):
-        cloud_function_execute(mock_creds, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-3"})
+        cloud_function_execute(mock_service, {"project_id": "mock_project_id", "region": "us-central1", "function_name": "fn-3"})
 
 
 @pytest.mark.parametrize(
