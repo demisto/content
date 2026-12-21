@@ -1,0 +1,8 @@
+[file:README.md]
+ignore=RM104
+
+[file:OpenAIWorkspaceStandardConnector.yml]
+ignore=IN161
+
+[file:OpenAIPlatformEventCollectorStandardConnector.yml]
+ignore=IN161

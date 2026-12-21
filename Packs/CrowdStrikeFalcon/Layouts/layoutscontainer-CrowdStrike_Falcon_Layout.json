@@ -914,6 +914,11 @@
 	"fromVersion": "6.0.0",
 	"description": "",
     "marketplaces": [
-        "xsoar"
+        "xsoar",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
     ]
 }
