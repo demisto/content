@@ -35,7 +35,7 @@ This integration was integrated and tested with version 2.6.5 of Cortex XDR - IR
 | Use system proxy settings |  | False |
 | Prevent Only Mode | Whether the XDR tenant mode is prevent only | False |
 | Incident Statuses to Fetch | The statuses of the incidents that will be fetched. If no status is provided then incidents of all the statuses will be fetched. Note: An incident whose status was changed to a filtered status after its creation time will not be fetched. | False |
-| Alert Sources to Fetch | A comma-separated list of alert sources. Only incidents that contain alerts from at least one of these sources will be fetched. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. If no alert source is provided, incidents from all sources will be fetched. | False |
+| Alert Sources to Fetch | The alert sources to fetch incidents for. Only incidents that contain alerts from at least one of the selected sources will be fetched. If no alert source is selected, incidents from all sources will be fetched. | False |
 | Minimize Incident Information | Whether to fetch only the essential incident's fields - without Network Artifacts and File Artifacts to minimize the incident's information. | False |
 | Minimize Alert Information | Whether to fetch only the essential alert fields in order to minimize the incident's information. Possible values: null_values to remove all null values from alerts data, or any other field of an alert. | False |
 | Close all related alerts in XDR | Close all related alerts in Cortex XDR once an incident has been closed in Cortex XSOAR. | False |

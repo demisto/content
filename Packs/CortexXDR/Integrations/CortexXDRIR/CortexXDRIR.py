@@ -571,7 +571,7 @@ class Client(CoreClient):
         gte_creation_time_milliseconds=0,
         lte_creation_time_milliseconds=0,
         statuses=[],
-        alert_sources=[],
+        alert_sources: Optional[List[str]] = None,
         starred=None,
         starred_incidents_fetch_window=None,
         page_number=0,
@@ -1642,7 +1642,7 @@ def fetch_incidents(
     starred_incidents_fetch_window: str = None,
     excluded_alert_fields: list = [],
     remove_nulls_from_alerts: bool = True,
-    alert_sources: list = [],
+    alert_sources: Optional[List[str]] = None,
 ):
     global ALERTS_LIMIT_PER_INCIDENTS
     # Get the last fetch time, if exists

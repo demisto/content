@@ -213,7 +213,7 @@ configuration:
   section: Collect
   advanced: true
   required: false
-- additionalinfo: 'A comma-separated list of alert sources. Only incidents that contain alerts from at least one of these sources will be fetched. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. If no alert source is provided, incidents from all sources will be fetched.'
+- additionalinfo: The alert sources to fetch incidents for. Only incidents that contain alerts from at least one of the selected sources will be fetched. If no alert source is selected, incidents from all sources will be fetched.
   display: Alert Sources to Fetch
   name: alert_sources
   options:

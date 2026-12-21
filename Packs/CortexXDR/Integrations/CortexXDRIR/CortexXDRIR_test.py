@@ -2450,7 +2450,7 @@ def test_fetch_incidents_multiple_incidents_extra_data_with_excluded_fields(mock
     mock_client.get_multiple_incidents_extra_data.assert_called_with(
         gte_creation_time_milliseconds=0,
         statuses=statuses,
-        alert_sources=[],
+        alert_sources=None,
         limit=max_fetch + len(last_run["dedup_incidents"]),
         starred=starred,
         starred_incidents_fetch_window=None,
