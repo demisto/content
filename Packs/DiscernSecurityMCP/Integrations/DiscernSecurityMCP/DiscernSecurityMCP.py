@@ -3,6 +3,7 @@ from CommonServerPython import *
 from MCPApiModule import *
 
 import asyncio
+import traceback
 
 
 COMMAND_PREFIX = "discern-security-mcp"
@@ -78,6 +79,7 @@ async def main() -> None:  # pragma: no cover
             raise NotImplementedError(f"Command {command} is not implemented")
 
     except BaseException as eg:
+        demisto.debug(f"Failed to execute {command} command. Traceback:\n{traceback.format_exc()}")
         root_msg = extract_root_error_message(eg)
         return_error(f"Failed to execute {command} command.\nError:\n{root_msg}")
 

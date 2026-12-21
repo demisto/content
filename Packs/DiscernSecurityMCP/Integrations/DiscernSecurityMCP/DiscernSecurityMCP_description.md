@@ -7,7 +7,7 @@ Connects Cortex agents to the Discern Security MCP server. The integration disco
 In the Discern console, register a **confidential client**:
 
 1. Sign in as the Discern account the tools should run as. The client acts as the person who creates it, so we recommend a dedicated account. The account needs an administrator role and access to Discern AI.
-2. Go to **Account > MCP Setup** and click **Add new client**. Enter a name, for example *Cortex XSIAM*, and click **Continue**.
+2. Go to **Account > MCP Setup** and click **Add new client**. Enter a name, for example *Cortex*, and click **Continue**.
 3. Select **Confidential client**, choose when the secret expires (90 days by default, up to 365 days) and click **Create client and secret**.
 4. Copy the **Client ID** and **Client Secret**. The secret is shown only once.
 
