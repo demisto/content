@@ -1,4 +1,5 @@
 import time
+from freezegun import freeze_time
 from typing import Any
 from gevent.server import StreamServer
 import demistomock as demisto
@@ -233,8 +234,7 @@ NOW = 2000000000
 
 
 def make_token_client(mocker, context=None, now=NOW):
-    clock = mocker.patch("CommvaultSecurityIQ.datetime")
-    clock.now.return_value.timestamp.return_value = now
+    clock = mocker.patch("CommvaultSecurityIQ.time.time", return_value=now)
     client = Client(base_url="https://example.com/api", verify=True, proxy=False)
     client.current_api_token = "configured-access"
     client.current_refresh_token = "configured-refresh"
@@ -389,7 +389,8 @@ def test_http_request_stops_when_token_renewal_fails(mocker, payload):
     request.assert_called_once()
     assert request.call_args.kwargs["url_suffix"] == "/V4/AccessToken/Renew"
     persist.assert_not_called()
-    log_error.assert_called_once_with("Could not renew or persist Commvault access token.")
+    log_error.assert_called_once()
+    assert "Could not renew or persist Commvault access token" in log_error.call_args.args[0]
 
 
 def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
@@ -401,7 +402,8 @@ def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
         client.http_request("GET", "/Client/Anomaly")
 
     request.assert_called_once()
-    log_error.assert_called_once_with("Could not renew or persist Commvault access token.")
+    log_error.assert_called_once()
+    assert "Could not renew or persist Commvault access token" in log_error.call_args.args[0]
 
 
 def test_renewal_requires_access_and_refresh_tokens(mocker):
@@ -422,7 +424,7 @@ def test_long_lived_client_rechecks_expiry_before_next_request(mocker):
     request = mock_requests(mocker, client, {}, renew_payload(), {})
 
     client.http_request("GET", "/Job/1")
-    clock.now.return_value.timestamp.return_value = NOW + 3600
+    clock.return_value = NOW + 3600
     client.http_request("GET", "/Job/2")
 
     assert [call.kwargs["url_suffix"] for call in request.call_args_list] == ["/Job/1", "/V4/AccessToken/Renew", "/Job/2"]
@@ -476,6 +478,7 @@ def test_fetch_incidents_uses_saved_reference_time():
     assert last_run == {"lastRun": "1500"}
 
 
+@freeze_time("2024-01-15 12:00:00")
 def test_fetch_incidents_first_run_uses_first_fetch_time():
     """
     Given: No saved reference time, and a snapshot with an old anomaly and a recent one.

@@ -33,9 +33,12 @@ The integration renews the access token automatically with the refresh token, so
 - To use different tokens, update both the access token and the refresh token in the instance configuration.
 - Renew the tokens before the refresh token expires.
 
-##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
-##### Note :- Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
-##### Note :- Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper"
+**Note:** Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
+
+**Note:** Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
+
+**Note:** Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper"
+
 ## Commands
 
 You can execute these commands from the Cortex XSOAR CLI, as part of an automation, or in a playbook.

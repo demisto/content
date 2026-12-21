@@ -3,26 +3,26 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
 
 ## Configure Commvault Cloud in Cortex
 
-   | **Parameter**| **Required**|
-   | ---| ---|
-   | Enable inbound forwarding| False|
-   | Mapper (incoming)| True|
-   | Commvault Webservice Url| True|
-   | Commvault Access Token| True|
-   | Commvault Refresh Token| True|
-   | Port mapping (&lt;port&gt; or &lt;host port&gt;:&lt;docker port&gt;)| False|
-   | Incident type| False|
-   | Fetch incidents| False|
-   | Incidents Fetch Interval| False|
-   | Forwarding Rule| False|
-   | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| False|
-   | Webhook Listener Username| False|
+   | **Parameter**| **Description**| **Required**|
+   | ---| ---| ---|
+   | Enable inbound forwarding| The inbound forwarding mode for Syslog or Webhook forwarding. Do not enable when Fetch incidents is enabled.| False|
+   | Mapper (incoming)| The mapper used to map incoming incidents.| True|
+   | Commvault Webservice Url| The URL of the Commvault web server.| True|
+   | Commvault Access Token| The Commvault access token. It is renewed with the refresh token, so it is only used until the first renewal.| True|
+   | Commvault Refresh Token| The refresh token that was issued together with the access token.| True|
+   | Port mapping (&lt;port&gt; or &lt;host port&gt;:&lt;docker port&gt;)| The port mapping required for inbound Syslog or Webhook forwarding.| False|
+   | Incident type| The type assigned to the created incidents.| False|
+   | Fetch incidents| Whether to fetch incidents from the /Client/Anomaly API.| False|
+   | Incidents Fetch Interval| The interval between incident fetches. Used only when Fetch incidents is enabled.| False|
+   | Forwarding Rule| The rule to use for forwarding events. None for Fetch incidents mode, or Syslog or Webhook for inbound forwarding.| False|
+   | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| The time range for the first fetch. Used only when Fetch incidents is enabled.| False|
+   | Webhook Listener Username| The username and password used to authenticate inbound webhook requests. Required when the Forwarding Rule is set to Webhook. Use `_header:&lt;HeaderName&gt;` as the username for custom-header API tokens.| False|
 
-##### Note :- Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
+**Note:** Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
 
-##### Note :- Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
+**Note:** Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
 
-##### Note :- Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper"
+**Note:** Set Mapper (incoming) to "Commvault Suspicious File Activity Mapper".
 
 **Note:** When using `Forwarding Rule = Webhook`, you must set **Webhook Listener Credentials** (username + password). The Commvault Cloud webhook sender must be configured to present these same credentials to Cortex using HTTP Basic Auth. To use a custom header API token instead of Basic Auth, set the username to `_header:<HeaderName>` (for example, `_header:X-Commvault-Token`) and put the token in the password field.
 
@@ -62,7 +62,7 @@ There are no input arguments for this command.
 ### commvault-security-get-generate-token
 
 ***
-Renews the access token using the refresh token
+Renews the access token using the refresh token.
 
 #### Base Command
 

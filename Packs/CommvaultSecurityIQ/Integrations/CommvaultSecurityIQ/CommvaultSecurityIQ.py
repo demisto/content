@@ -504,7 +504,7 @@ class Client(BaseClient):
             demisto.debug("Access token expiry is missing; renewing the access token.")
             return self.renew_access_token()
         # Renew early so the token does not expire while a request is in flight.
-        if int(datetime.now().timestamp()) >= expiry - TOKEN_EXPIRY_BUFFER_SECONDS:
+        if int(time.time()) >= expiry - TOKEN_EXPIRY_BUFFER_SECONDS:
             demisto.debug("Access token is expiring; renewing the access token.")
             return self.renew_access_token()
         self.qsdk_token = f"QSDK {access_token}"
@@ -547,7 +547,7 @@ class Client(BaseClient):
             }
             demisto.setIntegrationContext(integration_context)
         except (DemistoException, requests.exceptions.RequestException, ValueError, TypeError):
-            demisto.error("Could not renew or persist Commvault access token.")
+            demisto.error(f"Could not renew or persist Commvault access token: {format_exc()}")
             return False
         return True
 
@@ -1273,7 +1273,15 @@ def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[lis
 
     latest_time = last_fetched_time
 
-    for anomaly in sorted(anomalies, key=lambda item: item.get("refTime") or 0):
+    def get_anomaly_reftime(item: Any) -> int:
+        if not isinstance(item, dict):
+            return 0
+        try:
+            return int(item.get("refTime") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    for anomaly in sorted(anomalies, key=get_anomaly_reftime):
         if not isinstance(anomaly, dict):
             continue
         client_info = anomaly.get("client") or {}
