@@ -4315,9 +4315,63 @@ script:
     - description: A comma-separated list of statuses to filter by.
       isArray: true
       name: status
-    - description: 'A comma-separated list of alert sources to filter by. Returns only cases that contain alerts from at least one of these sources. Use the alert source display names (case-insensitive), for example "XDR Agent,Correlation,XDR BIOC". Other values, such as third-party source names, are sent as is. Note: this filter is applied only when extra_data is set to true.'
+    - auto: PREDEFINED
+      description: 'A comma-separated list of alert sources to filter by. Returns only cases that contain alerts from at least one of these sources. Note: this filter is applied only when extra_data is set to true.'
       isArray: true
       name: alert_sources
+      predefined:
+      - XDR Agent
+      - XDR Analytics
+      - XDR Analytics BIOC
+      - XDR BIOC
+      - XDR IOC
+      - XDR Managed Threat Hunting
+      - Correlation
+      - Threat Intelligence
+      - Indicator Matching
+      - PAN NGFW
+      - IoT Security
+      - ASM
+      - Health
+      - Custom Alert
+      - Custom Issue
+      - Prisma Cloud
+      - Prisma Cloud Compute
+      - Prisma Browser
+      - SaaS Attachments
+      - SaaS Identity
+      - DLP
+      - AURL
+      - User Reported Phishing
+      - MIRRORING
+      - Posture Policy
+      - CSPM Scanner
+      - CIEM Scanner
+      - Kubernetes Scanner
+      - Agentless Disk Scanner
+      - Compute Policy
+      - Cloud Network Analyzer
+      - Data Policy
+      - Vulnerability Policy
+      - AI Security Posture
+      - Graph Engine
+      - Attack Path (Legacy)
+      - CAS Drift Scanner
+      - IaC Scanner
+      - CAS Secret Scanner
+      - Secrets Scanner
+      - CI/CD Risks
+      - CLI Scanner
+      - CAS CVE Scanner
+      - CAS License Scanner
+      - SAST Scanner
+      - DAST Scanner
+      - Package Operational Risk
+      - CAS Malicious Package Scanner
+      - CAS Attestation Scanner
+      - API Traffic Monitor
+      - API Posture Scanner
+      - AppSec Policy
     - auto: PREDEFINED
       description: "The field by which to sort the results. Note: sorting by severity is not supported when extra_data is set to true."
       name: sort_field
