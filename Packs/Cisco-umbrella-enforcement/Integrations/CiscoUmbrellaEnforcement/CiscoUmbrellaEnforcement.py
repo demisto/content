@@ -147,14 +147,18 @@ def domain_delete_command(client: Client, args: dict) -> CommandResults:
             return CommandResults(
                 readable_output="The domain was not found in the list, Please insert an existing domain name or id."
             )
+    context_domains = argToList(demisto.get(demisto.context(), "UmbrellaEnforcement.Domains"))
     if domain_name:
-        curr_context = demisto.dt(demisto.context(), f'UmbrellaEnforcement.Domains(val.name == "{domain_name}")')
+        curr_context = next(
+            (domain for domain in context_domains if isinstance(domain, dict) and domain.get("name") == domain_name), None
+        )
     else:
-        curr_context = demisto.dt(demisto.context(), f'UmbrellaEnforcement.Domains(val.id == "{domain_id}")')
+        curr_context = next(
+            (domain for domain in context_domains if isinstance(domain, dict) and str(domain.get("id", "")) == str(domain_id)),
+            None,
+        )
 
     if curr_context:
-        if isinstance(curr_context, list):
-            curr_context = curr_context[0]
         curr_context["IsDeleted"] = True
     if response and int(response.status_code) == 204:  # type: ignore
         message = f"{domain_name if domain_name else domain_id} domain was removed from blacklist"
