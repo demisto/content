@@ -1,6 +1,5 @@
 from CommonServerPython import *  # noqa
 from CommonServerUserPython import *  # noqa
-from google.oauth2.credentials import Credentials
 import base64
 import io
 import urllib3
@@ -2283,12 +2282,39 @@ def storage_bucket_policy_delete(client: Resource, args: dict[str, Any]) -> Comm
     return CommandResults(readable_output=hr)
 
 
-def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-subnet-update",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+@GCPIntegration.register(
+    "gcp-compute-enable-private-ip-access-on-subnet-quick-action",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+@GCPIntegration.register(
+    "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates subnet properties such as flow logs and private Google access.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name',
         and optional flow log and private access flags.
 
@@ -2299,13 +2325,12 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
     region = args.get("region")
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     hr, response_patch, response_set = "", {}, {}
     patch_body = {}
     if enable_flow_logs := args.get("enable_flow_logs"):
         patch_body["enableFlowLogs"] = argToBoolean(enable_flow_logs)
         subnetwork = (
-            compute.subnetworks()  # pylint: disable=E1101
+            client.subnetworks()  # pylint: disable=E1101
             .get(project=project_id, region=region, subnetwork=resource_name)
             .execute()
         )
@@ -2314,7 +2339,7 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
             raise DemistoException("Fingerprint for the subnetwork is missing.")
         patch_body["fingerprint"] = fingerprint
         response_patch = (
-            compute.subnetworks()  # pylint: disable=E1101
+            client.subnetworks()  # pylint: disable=E1101
             .patch(project=project_id, region=region, subnetwork=resource_name, body=patch_body)
             .execute()
         )
@@ -2327,7 +2352,7 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
         )
     if enable_private_access := args.get("enable_private_ip_google_access"):
         response_set = (
-            compute.subnetworks()  # pylint: disable=E1101
+            client.subnetworks()  # pylint: disable=E1101
             .setPrivateIpGoogleAccess(
                 project=project_id,
                 region=region,
@@ -6746,20 +6771,21 @@ def gcp_compute_zone_operation_wait(args: dict[str, Any], client: Resource) -> P
     )
 
 
+@GCPIntegration.register("gcp-compute-region-operation-wait", polling=True, permissions=["compute.regionOperations.get"])
 @polling_function(
     name="gcp-compute-region-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_region_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_region_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a regional Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6770,30 +6796,29 @@ def gcp_compute_region_operation_wait(args: dict[str, Any], creds: Credentials) 
     region = extract_region_name(args.get("region"))
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.regionOperations(),  # pylint: disable=E1101
+        operations_resource=client.regionOperations(),  # pylint: disable=E1101
         request_kwargs={"project": project_id, "region": region, "operation": operation_name},
         command_name="gcp-compute-region-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
     )
 
 
+@GCPIntegration.register("gcp-compute-global-operation-wait", polling=True, permissions=["compute.globalOperations.get"])
 @polling_function(
     name="gcp-compute-global-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_global_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_global_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a global Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6803,10 +6828,8 @@ def gcp_compute_global_operation_wait(args: dict[str, Any], creds: Credentials) 
     project_id = args.get("project_id")
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.globalOperations(),  # pylint: disable=E1101
+        operations_resource=client.globalOperations(),  # pylint: disable=E1101
         request_kwargs={"project": project_id, "operation": operation_name},
         command_name="gcp-compute-global-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
@@ -7746,12 +7769,13 @@ def gcp_compute_machine_types_aggregated_list(client: Resource, args: dict[str, 
     )
 
 
-def compute_global_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-get", permissions=["compute.globalOperations.get"])
+def compute_global_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified global Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - operation (str): The name of the Operations resource to return.
@@ -7761,8 +7785,7 @@ def compute_global_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.globalOperations().get(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    response = client.globalOperations().get(project=project_id, operation=operation).execute()  # pylint: disable=E1101
     demisto.debug(f"[GCP] Retrieved global operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Global Operation: {operation}",
@@ -7780,12 +7803,13 @@ def compute_global_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_zone_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-get", permissions=["compute.zoneOperations.get"])
+def compute_zone_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified zone-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
@@ -7797,8 +7821,7 @@ def compute_zone_operation_get(creds: Credentials, args: dict[str, Any]) -> Comm
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
     demisto.debug(f"[GCP] Retrieved zone operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Zone Operation: {operation}",
@@ -7816,12 +7839,13 @@ def compute_zone_operation_get(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def compute_region_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-get", permissions=["compute.regionOperations.get"])
+def compute_region_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified region-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
@@ -7833,8 +7857,7 @@ def compute_region_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.regionOperations().get(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    response = client.regionOperations().get(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
     demisto.debug(f"[GCP] Retrieved region operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Region Operation: {operation}",
@@ -7852,12 +7875,13 @@ def compute_region_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-list", permissions=["compute.globalOperations.list"])
+def compute_global_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the global Operations resources in the specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
@@ -7885,8 +7909,7 @@ def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.globalOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.globalOperations().list(**params).execute()  # pylint: disable=E1101
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} global operations for project {project_id}.")
     if not items:
@@ -7910,12 +7933,13 @@ def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-list", permissions=["compute.zoneOperations.list"])
+def compute_zone_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the zone-specific Operations resources in the specified GCP project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
@@ -7946,8 +7970,7 @@ def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> Com
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zoneOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().list(**params).execute()  # pylint: disable=E1101
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} zone operations for project {project_id} in zone {zone}.")
     if not items:
@@ -7971,12 +7994,13 @@ def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
-def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-list", permissions=["compute.regionOperations.list"])
+def compute_region_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the region-specific Operations resources in the specified GCP project and region.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
@@ -8007,8 +8031,7 @@ def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.regionOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.regionOperations().list(**params).execute()  # pylint: disable=E1101
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} region operations for project {project_id} in region {region}.")
     if not items:
@@ -8032,12 +8055,13 @@ def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_global_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-delete", permissions=["compute.globalOperations.delete"])
+def compute_global_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified global Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - operation (str): The name of the Operations resource to delete.
@@ -8047,17 +8071,17 @@ def compute_global_operation_delete(creds: Credentials, args: dict[str, Any]) ->
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.globalOperations().delete(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    client.globalOperations().delete(project=project_id, operation=operation).execute()  # pylint: disable=E1101
     return CommandResults(readable_output=f"Global operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def compute_zone_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-delete", permissions=["compute.zoneOperations.delete"])
+def compute_zone_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified zone-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
@@ -8069,17 +8093,17 @@ def compute_zone_operation_delete(creds: Credentials, args: dict[str, Any]) -> C
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    client.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
     return CommandResults(readable_output=f"Zone operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def compute_region_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-delete", permissions=["compute.regionOperations.delete"])
+def compute_region_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified region-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
@@ -8091,8 +8115,7 @@ def compute_region_operation_delete(creds: Credentials, args: dict[str, Any]) ->
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.regionOperations().delete(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    client.regionOperations().delete(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
     return CommandResults(readable_output=f"Region operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
@@ -8297,18 +8320,6 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
 # New commands should register with @GCPIntegration.register instead of being added here.
 COMMANDS_MAPPING: dict[str, Callable] = {
     # Compute Engine commands
-    "gcp-compute-subnet-update": compute_subnet_update,
-    "gcp-compute-region-operation-wait": gcp_compute_region_operation_wait,
-    "gcp-compute-global-operation-wait": gcp_compute_global_operation_wait,
-    "gcp-compute-global-operation-get": compute_global_operation_get,
-    "gcp-compute-zone-operation-get": compute_zone_operation_get,
-    "gcp-compute-region-operation-get": compute_region_operation_get,
-    "gcp-compute-global-operation-list": compute_global_operation_list,
-    "gcp-compute-zone-operation-list": compute_zone_operation_list,
-    "gcp-compute-region-operation-list": compute_region_operation_list,
-    "gcp-compute-global-operation-delete": compute_global_operation_delete,
-    "gcp-compute-zone-operation-delete": compute_zone_operation_delete,
-    "gcp-compute-region-operation-delete": compute_region_operation_delete,
     # Storage commands
     # Container (GKE) commands
     # IAM commands
@@ -8319,8 +8330,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     # Logging commands
     # Quick Actions - Firewall
     # Quick Actions - Subnet Update
-    "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action": compute_subnet_update,
-    "gcp-compute-enable-private-ip-access-on-subnet-quick-action": compute_subnet_update,
     # Quick Actions - Container Cluster Security
     # Quick Actions - Storage Bucket Metadata
     # The following commands are currently unsupported:

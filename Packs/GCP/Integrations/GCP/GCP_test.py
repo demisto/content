@@ -1023,11 +1023,9 @@ def test_compute_subnet_update_flow_logs(mocker):
     mock_subnetworks.patch.return_value.execute.return_value = patch_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     # Run the function
-    result = compute_subnet_update(mock_creds, args)
+    result = compute_subnet_update(mock_compute, args)
 
     # Verify the results
     assert "Flow Logs configuration for subnet test-subnet" in result.readable_output
@@ -1079,11 +1077,9 @@ def test_compute_subnet_update_private_access(mocker):
     mock_subnetworks.setPrivateIpGoogleAccess.return_value.execute.return_value = set_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     # Run the function
-    result = compute_subnet_update(mock_creds, args)
+    result = compute_subnet_update(mock_compute, args)
 
     # Verify the results
     assert "Private IP Google Access configuration for subnet test-subnet" in result.readable_output
@@ -6609,7 +6605,6 @@ def test_get_credentials_none_password_does_not_raise_attributeerror(mocker):
           and the CTS token path is used instead.
     """
     from GCPCOOCApiModule import GCPIntegration
-    from google.oauth2.credentials import Credentials
 
     params: dict = {"credentials": {"password": None}}
     args = {"project_id": "dummy-project-id"}
@@ -6636,7 +6631,6 @@ def test_get_credentials_cortex_cloud_token_path(mocker):
         - A Credentials object is returned with the token.
     """
     from GCPCOOCApiModule import GCPIntegration
-    from google.oauth2.credentials import Credentials
 
     args = {"project_id": "dummy-project-id"}
 
@@ -6674,7 +6668,6 @@ def test_get_credentials_cortex_cloud_identifier_takes_priority(mocker):
 def _mock_test_module_credentials(mocker):
     """Patches GCPIntegration._get_google_credentials so test_module does not build real credentials."""
     from GCPCOOCApiModule import GCPIntegration
-    from google.oauth2.credentials import Credentials
 
     creds = MagicMock(spec=Credentials)
     mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
@@ -7614,6 +7607,27 @@ def test_gcp_compute_zone_operation_wait_non_positive_polling_args_raise(mocker,
     mock_compute.zoneOperations.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-compute-region-operation-wait", "gcp_compute_region_operation_wait", ["compute.regionOperations.get"]),
+        ("gcp-compute-global-operation-wait", "gcp_compute_global_operation_wait", ["compute.globalOperations.get"]),
+    ],
+)
+def test_compute_operation_wait_commands_are_registered_as_polling(command_name, handler_name, permissions):
+    """
+    Given: The regional and global Compute operation wait commands.
+    When: Looking them up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: Each is registered as a polling handler (args first), is no longer in COMMANDS_MAPPING, and keeps its permission.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), True)
+    assert command_name not in COMMANDS_MAPPING
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
+
+
 def test_gcp_compute_region_operation_wait_done(mocker):
     """
     Given: A mocked GCP compute client returning a regional operation with a DONE status.
@@ -7636,11 +7650,8 @@ def test_gcp_compute_region_operation_wait_done(mocker):
     mock_compute.regionOperations.return_value = mock_region_operations
     mock_region_operations.get.return_value.execute.return_value = mock_response
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "region": "us-central1", "operation_name": "operation-456"}
-    result = gcp_compute_region_operation_wait(args, mock_creds)
+    result = gcp_compute_region_operation_wait(args, mock_compute)
 
     mock_region_operations.get.assert_called_once_with(project="test-project", region="us-central1", operation="operation-456")
     assert result.scheduled_command is None
@@ -7662,15 +7673,12 @@ def test_gcp_compute_region_operation_wait_extracts_region_from_url(mocker):
     mock_compute.regionOperations.return_value = mock_region_operations
     mock_region_operations.get.return_value.execute.return_value = {"name": "operation-456", "status": "DONE"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {
         "project_id": "test-project",
         "region": "https://www.googleapis.com/compute/v1/projects/test-project/regions/us-central1",
         "operation_name": "operation-456",
     }
-    gcp_compute_region_operation_wait(args, mock_creds)
+    gcp_compute_region_operation_wait(args, mock_compute)
 
     mock_region_operations.get.assert_called_once_with(project="test-project", region="us-central1", operation="operation-456")
 
@@ -7688,11 +7696,8 @@ def test_gcp_compute_region_operation_wait_not_done_schedules_poll(mocker):
     mock_compute.regionOperations.return_value = mock_region_operations
     mock_region_operations.get.return_value.execute.return_value = {"name": "operation-456", "status": "PENDING"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "region": "us-central1", "operation_name": "operation-456"}
-    result = gcp_compute_region_operation_wait(args, mock_creds)
+    result = gcp_compute_region_operation_wait(args, mock_compute)
 
     assert result.scheduled_command is not None
     assert result.scheduled_command._command == "gcp-compute-region-operation-wait"
@@ -7717,13 +7722,10 @@ def test_gcp_compute_region_operation_wait_done_with_error_raises(mocker):
         "error": {"errors": [{"code": "QUOTA_EXCEEDED", "message": "Quota exceeded."}]},
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "region": "us-central1", "operation_name": "operation-456"}
 
     with pytest.raises(DemistoException, match="Operation operation-456 completed with an error"):
-        gcp_compute_region_operation_wait(args, mock_creds)
+        gcp_compute_region_operation_wait(args, mock_compute)
 
 
 def test_gcp_compute_global_operation_wait_done(mocker):
@@ -7741,11 +7743,8 @@ def test_gcp_compute_global_operation_wait_done(mocker):
     mock_compute.globalOperations.return_value = mock_global_operations
     mock_global_operations.get.return_value.execute.return_value = mock_response
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "operation_name": "operation-789"}
-    result = gcp_compute_global_operation_wait(args, mock_creds)
+    result = gcp_compute_global_operation_wait(args, mock_compute)
 
     mock_global_operations.get.assert_called_once_with(project="test-project", operation="operation-789")
     assert result.scheduled_command is None
@@ -7766,11 +7765,8 @@ def test_gcp_compute_global_operation_wait_not_done_schedules_poll(mocker):
     mock_compute.globalOperations.return_value = mock_global_operations
     mock_global_operations.get.return_value.execute.return_value = {"name": "operation-789", "status": "RUNNING"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "operation_name": "operation-789"}
-    result = gcp_compute_global_operation_wait(args, mock_creds)
+    result = gcp_compute_global_operation_wait(args, mock_compute)
 
     assert result.scheduled_command is not None
     assert result.scheduled_command._command == "gcp-compute-global-operation-wait"
@@ -7794,13 +7790,10 @@ def test_gcp_compute_global_operation_wait_done_with_error_raises(mocker):
         "error": {"errors": [{"code": "INTERNAL_ERROR", "message": "Internal error."}]},
     }
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
-
     args = {"project_id": "test-project", "operation_name": "operation-789"}
 
     with pytest.raises(DemistoException, match="Operation operation-789 completed with an error"):
-        gcp_compute_global_operation_wait(args, mock_creds)
+        gcp_compute_global_operation_wait(args, mock_compute)
 
 
 # ---------------------------------------------------------------------------
@@ -8657,6 +8650,7 @@ def _parse_command_map(tree: ast.Module) -> dict:
         dict mapping command_name -> handler_function_name.
     """
     mapping: dict = {}
+    found_literal = False
     for node in tree.body:
         # COMMANDS_MAPPING is an annotated assignment:
         #   COMMANDS_MAPPING: dict[str, Callable] = {...}
@@ -8670,6 +8664,7 @@ def _parse_command_map(tree: ast.Module) -> dict:
             continue
         if not isinstance(value, ast.Dict):
             continue
+        found_literal = True
         for key, handler in zip(value.keys, value.values):
             if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
                 continue
@@ -8680,9 +8675,10 @@ def _parse_command_map(tree: ast.Module) -> dict:
                 continue
             mapping[key.value] = handler.id
 
-    # Guard against silent drift: if COMMANDS_MAPPING is renamed, moved or built
-    # dynamically, an empty mapping would make every consumer test pass vacuously.
-    assert mapping, "Parsed an empty COMMANDS_MAPPING from GCP.py - the parser is out of sync with the source"
+    # Guard against silent drift: if COMMANDS_MAPPING is renamed, moved or built dynamically, it would silently
+    # parse as empty. The dict may legitimately be empty once every command is registered with
+    # @GCPIntegration.register, so only its existence is asserted here; _COMMAND_MAP asserts that something is wired.
+    assert found_literal, "Could not find the COMMANDS_MAPPING dict literal in GCP.py - the parser is out of sync with the source"
     return mapping
 
 
@@ -8895,6 +8891,8 @@ def _collect_output_prefixes(function_node: ast.AST, seen: set) -> set:
 # Derived once from the single parse of GCP.py and reused by every check below.
 # Commands are wired either in COMMANDS_MAPPING or with @GCPIntegration.register.
 _COMMAND_MAP = _parse_command_map(_PY_TREE) | _parse_registered_commands(_PY_TREE)
+# Guard against silent drift: an empty combined map would make every consumer test pass vacuously.
+assert _COMMAND_MAP, "Found no commands wired in GCP.py (neither in COMMANDS_MAPPING nor with @GCPIntegration.register)"
 _FUNCTION_NODES = _top_level_functions(_PY_TREE)
 
 
@@ -14498,14 +14496,12 @@ def test_compute_global_operation_get_success(mocker):
     """
     from GCP import compute_global_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalOperations.return_value = mock_global
     mock_global.get.return_value.execute.return_value = {"id": "op-1", "name": "operation-1", "status": "DONE"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_global_operation_get(mock_creds, {"project_id": "p1", "operation": "operation-1"})
+    res = compute_global_operation_get(mock_compute, {"project_id": "p1", "operation": "operation-1"})
 
     called_kwargs = mock_global.get.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14522,14 +14518,12 @@ def test_compute_zone_operation_get_success(mocker):
     """
     from GCP import compute_zone_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_zone = mocker.Mock()
     mock_compute.zoneOperations.return_value = mock_zone
     mock_zone.get.return_value.execute.return_value = {"id": "op-2", "name": "operation-2", "zone": "us-central1-a"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_zone_operation_get(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "operation": "operation-2"})
+    res = compute_zone_operation_get(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "operation": "operation-2"})
 
     called_kwargs = mock_zone.get.call_args[1]
     assert called_kwargs["zone"] == "us-central1-a"
@@ -14546,15 +14540,13 @@ def test_compute_zone_operation_get_normalizes_zone_url(mocker):
     """
     from GCP import compute_zone_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_zone = mocker.Mock()
     mock_compute.zoneOperations.return_value = mock_zone
     mock_zone.get.return_value.execute.return_value = {"id": "op-2", "name": "operation-2"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     zone_url = "https://www.googleapis.com/compute/v1/projects/p1/zones/us-central1-a"
-    compute_zone_operation_get(mock_creds, {"project_id": "p1", "zone": zone_url, "operation": "operation-2"})
+    compute_zone_operation_get(mock_compute, {"project_id": "p1", "zone": zone_url, "operation": "operation-2"})
 
     assert mock_zone.get.call_args[1]["zone"] == "us-central1-a"
 
@@ -14567,14 +14559,12 @@ def test_compute_region_operation_get_success(mocker):
     """
     from GCP import compute_region_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_region = mocker.Mock()
     mock_compute.regionOperations.return_value = mock_region
     mock_region.get.return_value.execute.return_value = {"id": "op-3", "name": "operation-3", "region": "us-central1"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_region_operation_get(mock_creds, {"project_id": "p1", "region": "us-central1", "operation": "operation-3"})
+    res = compute_region_operation_get(mock_compute, {"project_id": "p1", "region": "us-central1", "operation": "operation-3"})
 
     called_kwargs = mock_region.get.call_args[1]
     assert called_kwargs["region"] == "us-central1"
@@ -14593,7 +14583,6 @@ def test_compute_global_operation_list_with_pagination_and_filter(mocker):
 
     args = {"project_id": "p1", "limit": "2", "next_token": "t0", "filter": "status = DONE", "order_by": "creationTimestamp desc"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalOperations.return_value = mock_global
@@ -14601,9 +14590,8 @@ def test_compute_global_operation_list_with_pagination_and_filter(mocker):
         "items": [{"name": "op-1", "id": "1"}],
         "nextPageToken": "t1",
     }
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_global_operation_list(mock_creds, args)
+    res = compute_global_operation_list(mock_compute, args)
 
     called_kwargs = mock_global.list.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14624,14 +14612,12 @@ def test_compute_zone_operation_list_empty(mocker):
 
     args = {"project_id": "p1", "zone": "us-central1-a", "limit": "10"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_zone = mocker.Mock()
     mock_compute.zoneOperations.return_value = mock_zone
     mock_zone.list.return_value.execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_zone_operation_list(mock_creds, args)
+    res = compute_zone_operation_list(mock_compute, args)
 
     called_kwargs = mock_zone.list.call_args[1]
     assert called_kwargs["zone"] == "us-central1-a"
@@ -14649,14 +14635,12 @@ def test_compute_region_operation_list_success(mocker):
 
     args = {"project_id": "p1", "region": "us-central1"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_region = mocker.Mock()
     mock_compute.regionOperations.return_value = mock_region
     mock_region.list.return_value.execute.return_value = {"items": [{"name": "op-r", "id": "5"}]}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_region_operation_list(mock_creds, args)
+    res = compute_region_operation_list(mock_compute, args)
 
     called_kwargs = mock_region.list.call_args[1]
     assert called_kwargs["region"] == "us-central1"
@@ -14671,11 +14655,8 @@ def test_compute_operation_list_invalid_limit(mocker):
     """
     from GCP import compute_global_operation_list, DemistoException
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mocker.Mock())
-
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        compute_global_operation_list(mock_creds, {"project_id": "p1", "limit": "1000"})
+        compute_global_operation_list(mocker.Mock(), {"project_id": "p1", "limit": "1000"})
 
 
 def test_compute_global_operation_delete_success(mocker):
@@ -14686,14 +14667,12 @@ def test_compute_global_operation_delete_success(mocker):
     """
     from GCP import compute_global_operation_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_global = mocker.Mock()
     mock_compute.globalOperations.return_value = mock_global
     mock_global.delete.return_value.execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_global_operation_delete(mock_creds, {"project_id": "p1", "operation": "op-1"})
+    res = compute_global_operation_delete(mock_compute, {"project_id": "p1", "operation": "op-1"})
 
     called_kwargs = mock_global.delete.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -14710,14 +14689,12 @@ def test_compute_zone_operation_delete_success(mocker):
     """
     from GCP import compute_zone_operation_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_zone = mocker.Mock()
     mock_compute.zoneOperations.return_value = mock_zone
     mock_zone.delete.return_value.execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_zone_operation_delete(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "operation": "op-2"})
+    res = compute_zone_operation_delete(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "operation": "op-2"})
 
     called_kwargs = mock_zone.delete.call_args[1]
     assert called_kwargs["zone"] == "us-central1-a"
@@ -14733,14 +14710,12 @@ def test_compute_region_operation_delete_success(mocker):
     """
     from GCP import compute_region_operation_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_region = mocker.Mock()
     mock_compute.regionOperations.return_value = mock_region
     mock_region.delete.return_value.execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
-    res = compute_region_operation_delete(mock_creds, {"project_id": "p1", "region": "us-central1", "operation": "op-3"})
+    res = compute_region_operation_delete(mock_compute, {"project_id": "p1", "region": "us-central1", "operation": "op-3"})
 
     called_kwargs = mock_region.delete.call_args[1]
     assert called_kwargs["region"] == "us-central1"
@@ -16094,6 +16069,66 @@ def test_compute_disks_disktypes_snapshots_commands_are_registered(command_name,
     ],
 )
 def test_compute_images_machinetypes_instances_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+          and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-compute-global-operation-delete", "compute_global_operation_delete", ["compute.globalOperations.delete"]),
+        ("gcp-compute-global-operation-get", "compute_global_operation_get", ["compute.globalOperations.get"]),
+        ("gcp-compute-global-operation-list", "compute_global_operation_list", ["compute.globalOperations.list"]),
+        ("gcp-compute-region-operation-delete", "compute_region_operation_delete", ["compute.regionOperations.delete"]),
+        ("gcp-compute-region-operation-get", "compute_region_operation_get", ["compute.regionOperations.get"]),
+        ("gcp-compute-region-operation-list", "compute_region_operation_list", ["compute.regionOperations.list"]),
+        (
+            "gcp-compute-enable-private-ip-access-on-subnet-quick-action",
+            "compute_subnet_update",
+            [
+                "compute.subnetworks.setPrivateIpGoogleAccess",
+                "compute.subnetworks.update",
+                "compute.subnetworks.get",
+                "compute.subnetworks.list",
+            ],
+        ),
+        (
+            "gcp-compute-subnet-update",
+            "compute_subnet_update",
+            [
+                "compute.subnetworks.setPrivateIpGoogleAccess",
+                "compute.subnetworks.update",
+                "compute.subnetworks.get",
+                "compute.subnetworks.list",
+            ],
+        ),
+        (
+            "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action",
+            "compute_subnet_update",
+            [
+                "compute.subnetworks.setPrivateIpGoogleAccess",
+                "compute.subnetworks.update",
+                "compute.subnetworks.get",
+                "compute.subnetworks.list",
+            ],
+        ),
+        ("gcp-compute-zone-operation-delete", "compute_zone_operation_delete", ["compute.zoneOperations.delete"]),
+        ("gcp-compute-zone-operation-get", "compute_zone_operation_get", ["compute.zoneOperations.get"]),
+        ("gcp-compute-zone-operation-list", "compute_zone_operation_list", ["compute.zoneOperations.list"]),
+    ],
+)
+def test_compute_subnets_operations_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
     When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
