@@ -70,8 +70,8 @@ jobs:
         git push origin "$RELEASE_VERSION"
         if [ "$IS_DRAFT" = "true" ]; then
           echo "creating draft release pull request"
-          gh pr create -B master -H "$RELEASE_VERSION" --title "demisto-sdk-release $RELEASE_VERSION" --body "Initial body, will be replaced." --reviewer "$REVIEWER" -l "docs-approved" --draft
+          gh pr create -B master -H "$RELEASE_VERSION" --title "demisto-sdk-release $RELEASE_VERSION" --body "Initial body, will be replaced." --reviewer "$REVIEWER" -l "docs-approved" -l "ready-for-pipeline-running" --draft
         else
           echo "creating release pull request"
-          gh pr create -B master -H "$RELEASE_VERSION" --title "demisto-sdk-release $RELEASE_VERSION" --body "Initial body, will be replaced." --reviewer "$REVIEWER" -l "docs-approved"
+          gh pr create -B master -H "$RELEASE_VERSION" --title "demisto-sdk-release $RELEASE_VERSION" --body "Initial body, will be replaced." --reviewer "$REVIEWER" -l "docs-approved" -l "ready-for-pipeline-running"
         fi

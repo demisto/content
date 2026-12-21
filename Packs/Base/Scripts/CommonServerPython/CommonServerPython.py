@@ -10094,6 +10094,9 @@ if 'requests' in sys.modules:
 
         REQUESTS_TIMEOUT = 60
         TIME_SENSITIVE_TOTAL_TIMEOUT = 15
+        # When True, _http_request never injects UCP (connector) credentials and never invalidates them.
+        # Set on clients that call the Cortex tenant itself (e.g. XSIAM ingestion), not the vendor API.
+        _skip_ucp_auth = False
 
         def __init__(
             self,
@@ -10560,7 +10563,8 @@ if 'requests' in sys.modules:
 
                 # -- UCP: Inject credentials into request --
                 current_method_unique_id = None
-                if should_use_ucp_auth():
+                use_ucp_auth = not self._skip_ucp_auth and should_use_ucp_auth()
+                if use_ucp_auth:
                     demisto.debug("[UCP][CommonServerPython.py] _http_request: injecting UCP credentials")
                     ctx = UcpRequestContext(headers, params, auth, data, json_data)
                     current_method_unique_id = self._inject_ucp_credentials(ctx)
@@ -10587,7 +10591,7 @@ if 'requests' in sys.modules:
                 )
                 
                 # -- UCP: Invalidate credentials if we get an auth error --
-                if should_use_ucp_auth() and res.status_code in self._get_ucp_auth_error_codes():
+                if use_ucp_auth and res.status_code in self._get_ucp_auth_error_codes():
                     invalidate_ucp_credentials(current_method_unique_id)
 
                 if not self._is_status_code_valid(res, ok_codes):
@@ -14295,6 +14299,9 @@ def send_data_to_xsiam(data, vendor, product, data_format=None, url_key='url', n
     if client_class is None:
         client_class = BaseClient
     client = client_class(base_url=xsiam_url, proxy=add_proxy_to_request)
+    # The ingestion request authenticates with the tenant token; connector (UCP) credentials belong
+    # to the vendor API and would replace it, so the tenant rejects the request with 401.
+    client._skip_ucp_auth = True
 
     if streaming_send:
         # Streaming path: serialize+gzip one event at a time, freeing each as we go, so peak
