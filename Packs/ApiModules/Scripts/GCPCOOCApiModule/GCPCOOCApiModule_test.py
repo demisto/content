@@ -147,6 +147,7 @@ def test_execute_mapped_command_polling_command_passes_args_first(mocker):
     When: execute_mapped_command is called.
     Then: The handler is called with (args, creds).
     """
+    mocker.patch.object(GCPIntegration, "polling_commands", frozenset({"gcp-compute-zone-operation-wait"}))
     integration = build_integration(mocker, command="gcp-compute-zone-operation-wait", args={"project_id": "p1"})
     creds = MagicMock()
     mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
@@ -594,6 +595,10 @@ def test_handle_permission_error_reports_matching_permission(mocker):
     Then: The matching permission is reported through return_multiple_permissions_error.
     """
     report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
+    mocker.patch.dict(
+        "GCPCOOCApiModule.COMMAND_REQUIREMENTS",
+        {"gcp-compute-instances-list": (GCPServices.COMPUTE, ["compute.instances.list"])},
+    )
     content = json.dumps({"error": {"message": "Required 'compute.instances.list' permission"}}).encode()
 
     GCPIntegration.handle_permission_error(build_http_error(403, content), "p1", "gcp-compute-instances-list")

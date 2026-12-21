@@ -8316,33 +8316,19 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
     )
 
 
-# Existing handlers take (creds, args), except polling handlers (see POLLING_COMMANDS) which take (args, creds).
-# New commands should register with @GCPIntegration.register instead of being added here.
-COMMANDS_MAPPING: dict[str, Callable] = {
-    # Compute Engine commands
-    # Storage commands
-    # Container (GKE) commands
-    # IAM commands
-    # Resource Manager commands
-    # BigQuery commands
-    # Cloud Run functions commands
-    # KMS commands
-    # Logging commands
-    # Quick Actions - Firewall
-    # Quick Actions - Subnet Update
-    # Quick Actions - Container Cluster Security
-    # Quick Actions - Storage Bucket Metadata
-    # The following commands are currently unsupported:
-    # # Compute Engine commands
-    # "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
-    # "gcp-iam-project-deny-policy-create": iam_project_deny_policy_create,
-    # "gcp-iam-service-account-delete": iam_service_account_delete,
-    # "gcp-iam-group-membership-delete": iam_group_membership_delete,
-    # # Admin Directory commands
-    # "gcp-admin-user-update": admin_user_update,
-    # "gcp-admin-user-password-reset": admin_user_password_reset,
-    # "gcp-admin-user-signout": admin_user_signout,
-}
+# All commands are registered with @GCPIntegration.register and take (client, args), so this mapping is empty.
+# It is kept only because GCPIntegration.run() accepts a legacy (creds, args) mapping.
+# The following commands are currently unsupported:
+# # Compute Engine commands
+# "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
+# "gcp-iam-project-deny-policy-create": iam_project_deny_policy_create,
+# "gcp-iam-service-account-delete": iam_service_account_delete,
+# "gcp-iam-group-membership-delete": iam_group_membership_delete,
+# # Admin Directory commands
+# "gcp-admin-user-update": admin_user_update,
+# "gcp-admin-user-password-reset": admin_user_password_reset,
+# "gcp-admin-user-signout": admin_user_signout,
+COMMANDS_MAPPING: dict[str, Callable] = {}
 
 
 def main():  # pragma: no cover
