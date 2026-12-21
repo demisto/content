@@ -679,7 +679,6 @@ def test_compute_instances_aggregated_list_by_ip_internal(mocker):
     """
     from GCP import compute_instances_aggregated_list_by_ip
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
@@ -708,10 +707,9 @@ def test_compute_instances_aggregated_list_by_ip_internal(mocker):
     }
     mock_instances.aggregatedList.return_value.execute.return_value = response
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    res = compute_instances_aggregated_list_by_ip(mock_creds, {"project_id": "p1", "ip_address": "10.0.0.6", "limit": "10"})
+    res = compute_instances_aggregated_list_by_ip(mock_compute, {"project_id": "p1", "ip_address": "10.0.0.6", "limit": "10"})
 
     # Expect only i-2
     assert len(res.outputs["GCP.Compute.Instances(val.id && val.id == obj.id)"]) == 1
@@ -726,7 +724,6 @@ def test_compute_instances_aggregated_list_by_ip_external(mocker):
     """
     from GCP import compute_instances_aggregated_list_by_ip
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
@@ -755,11 +752,10 @@ def test_compute_instances_aggregated_list_by_ip_external(mocker):
     }
     mock_instances.aggregatedList.return_value.execute.return_value = response
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
     res = compute_instances_aggregated_list_by_ip(
-        mock_creds, {"project_id": "p1", "ip_address": "34.1.1.2", "match_external": "true", "limit": "10"}
+        mock_compute, {"project_id": "p1", "ip_address": "34.1.1.2", "match_external": "true", "limit": "10"}
     )
 
     # Expect only i-2
@@ -824,7 +820,6 @@ def test_compute_instances_aggregated_list_by_ip_hr_headers(mocker):
     """
     from GCP import compute_instances_aggregated_list_by_ip
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
@@ -846,10 +841,9 @@ def test_compute_instances_aggregated_list_by_ip_hr_headers(mocker):
     }
     mock_instances.aggregatedList.return_value.execute.return_value = response
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     ttmd = mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    compute_instances_aggregated_list_by_ip(mock_creds, {"project_id": "p1", "ip_address": "10.0.0.5", "limit": "10"})
+    compute_instances_aggregated_list_by_ip(mock_compute, {"project_id": "p1", "ip_address": "10.0.0.5", "limit": "10"})
 
     # Inspect headers
     _, kwargs = ttmd.call_args
@@ -1413,12 +1407,10 @@ def test_compute_instance_service_account_set(mocker):
     mock_compute.instances().setServiceAccount().execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="mocked markdown")
 
     # Execute the function
-    result = compute_instance_service_account_set(mock_creds, args)
+    result = compute_instance_service_account_set(mock_compute, args)
 
     # Verify correct parameters were used
     called_args, called_kwargs = mock_compute.instances().setServiceAccount.call_args
@@ -1468,12 +1460,10 @@ def test_compute_instance_service_account_set_empty_scopes(mocker):
     mock_compute.instances().setServiceAccount().execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="mocked markdown")
 
     # Execute the function
-    result = compute_instance_service_account_set(mock_creds, args)
+    result = compute_instance_service_account_set(mock_compute, args)
 
     # Verify correct parameters were used
     called_args, called_kwargs = mock_compute.instances().setServiceAccount.call_args
@@ -1514,12 +1504,10 @@ def test_compute_instance_service_account_remove(mocker):
     mock_compute.instances().setServiceAccount().execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="mocked markdown")
 
     # Execute the function
-    result = compute_instance_service_account_remove(mock_creds, args)
+    result = compute_instance_service_account_remove(mock_compute, args)
 
     # Verify correct parameters were used
     called_args, called_kwargs = mock_compute.instances().setServiceAccount.call_args
@@ -2175,11 +2163,9 @@ def test_gcp_compute_instances_list_command_basic_success(mocker):
     mock_instances.list.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instances_list_command(mock_creds, args)
+    result = gcp_compute_instances_list_command(mock_compute, args)
 
     # Verify API call parameters
     mock_instances.list.assert_called_once_with(
@@ -2228,11 +2214,9 @@ def test_gcp_compute_instances_list_command_with_pagination(mocker):
     mock_instances.list.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instances_list_command(mock_creds, args)
+    result = gcp_compute_instances_list_command(mock_compute, args)
 
     # Verify API call parameters include pagination
     mock_instances.list.assert_called_once_with(
@@ -2290,11 +2274,9 @@ def test_gcp_compute_instances_list_command_with_filters_and_ordering(mocker):
     mock_instances.list.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instances_list_command(mock_creds, args)
+    result = gcp_compute_instances_list_command(mock_compute, args)
 
     # Verify API call parameters include filters and ordering
     mock_instances.list.assert_called_once_with(
@@ -2321,11 +2303,11 @@ def test_gcp_compute_instances_list_command_limit_validation_too_high(mocker):
     # Mock arguments with invalid limit
     args = {"project_id": "test-project", "zone": "us-central1-a", "limit": "501"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
+    mock_compute = mocker.Mock()
 
     # Execute the function and expect exception
     with pytest.raises(DemistoException) as exc_info:
-        gcp_compute_instances_list_command(mock_creds, args)
+        gcp_compute_instances_list_command(mock_compute, args)
 
     assert "The acceptable values of the argument limit are 1 to 500" in str(exc_info.value)
     assert "501" in str(exc_info.value)
@@ -2342,11 +2324,11 @@ def test_gcp_compute_instances_list_command_limit_validation_too_low(mocker):
     # Mock arguments with invalid limit
     args = {"project_id": "test-project", "zone": "us-central1-a", "limit": "0"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
+    mock_compute = mocker.Mock()
 
     # Execute the function and expect exception
     with pytest.raises(DemistoException) as exc_info:
-        gcp_compute_instances_list_command(mock_creds, args)
+        gcp_compute_instances_list_command(mock_compute, args)
 
     assert "The acceptable values of the argument limit are 1 to 500" in str(exc_info.value)
     assert "0" in str(exc_info.value)
@@ -2381,11 +2363,9 @@ def test_gcp_compute_instances_list_command_empty_response(mocker):
     mock_instances.list.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instances_list_command(mock_creds, args)
+    result = gcp_compute_instances_list_command(mock_compute, args)
 
     # Verify empty results are handled properly
     assert len(result.outputs["GCP.Compute.Instances(val.id && val.id == obj.id)"]) == 0
@@ -2427,11 +2407,9 @@ def test_gcp_compute_instance_get_command_basic_success(mocker):
     mock_instances.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_get_command(mock_creds, args)
+    result = gcp_compute_instance_get_command(mock_compute, args)
 
     # Verify API call parameters
     mock_instances.get.assert_called_once_with(project="test-project", zone="us-central1-a", instance="test-instance-1")
@@ -2471,11 +2449,9 @@ def test_gcp_compute_instance_get_command_minimal_response(mocker):
     mock_instances.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_get_command(mock_creds, args)
+    result = gcp_compute_instance_get_command(mock_compute, args)
 
     # Verify API call
     mock_instances.get.assert_called_once_with(project="test-project", zone="asia-east1-a", instance="minimal-instance")
@@ -2524,11 +2500,9 @@ def test_gcp_compute_instance_get_command_complete_response(mocker):
     mock_instances.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_get_command(mock_creds, args)
+    result = gcp_compute_instance_get_command(mock_compute, args)
 
     # Verify complete response is returned
     assert result.outputs == mock_response
@@ -2566,13 +2540,11 @@ def test_gcp_compute_instance_get_command_table_generation(mocker):
     mock_instances.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table output")
     mock_pascal_to_space = mocker.patch("GCP.pascalToSpace")
 
     # Execute the function
-    result = gcp_compute_instance_get_command(mock_creds, args)
+    result = gcp_compute_instance_get_command(mock_compute, args)
 
     # Verify tableToMarkdown was called with correct parameters
     mock_table.assert_called_once()
@@ -2646,11 +2618,9 @@ def test_gcp_compute_instance_label_set_command_basic_success(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify API call parameters
     expected_body = {"labels": {"environment": "production", "team": "backend"}, "labelFingerprint": "abc123fingerprint"}
@@ -2683,11 +2653,11 @@ def test_gcp_compute_instance_label_set_command_no_labels(mocker):
     }
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
+    mock_compute = mocker.Mock()
 
     # Execute the function
     with pytest.raises(ValueError) as e:
-        gcp_compute_instance_label_set_command(mock_creds, args)
+        gcp_compute_instance_label_set_command(mock_compute, args)
 
     assert "Could not parse field" in str(e.value)
 
@@ -2726,11 +2696,9 @@ def test_gcp_compute_instance_label_set_command_multiple_labels(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify API call with all labels
     expected_body = {
@@ -2776,12 +2744,10 @@ def test_gcp_compute_instance_label_set_command_minimal_response(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_response
 
     # Mock the build function and table generation
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table")
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify table generation handles missing fields
     mock_table.assert_called_once()
@@ -3079,11 +3045,9 @@ def test_gcp_compute_instance_label_set_command_add_labels_true(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_operation_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify get was called to fetch existing labels
     mock_instances.get.assert_called_once_with(project="test-project", zone="us-central1-a", instance="test-instance")
@@ -3813,11 +3777,9 @@ def test_gcp_compute_instance_label_set_command_add_labels_no_existing(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_operation_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify setLabels was called with only new labels (no existing to merge)
     expected_body = {"labels": {"firstlabel": "firstvalue"}, "labelFingerprint": "xyz789fingerprint"}
@@ -3861,11 +3823,9 @@ def test_gcp_compute_instance_label_set_command_add_labels_false(mocker):
     mock_instances.setLabels.return_value.execute.return_value = mock_operation_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_instance_label_set_command(mock_creds, args)
+    result = gcp_compute_instance_label_set_command(mock_compute, args)
 
     # Verify get was NOT called (no existing labels fetched)
     mock_instances.get.assert_not_called()
@@ -4624,11 +4584,9 @@ def test_gcp_compute_image_get_basic_success(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify API call parameters
     mock_images.get.assert_called_once_with(project="test-project", image="ubuntu-2004-focal-v20230724")
@@ -4665,11 +4623,9 @@ def test_gcp_compute_image_get_minimal_response(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify API call
     mock_images.get.assert_called_once_with(project="test-project", image="minimal-image")
@@ -4710,12 +4666,10 @@ def test_gcp_compute_image_get_table_generation(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table output")
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify tableToMarkdown was called with correct parameters
     mock_table.assert_called_once()
@@ -4767,12 +4721,10 @@ def test_gcp_compute_image_get_none_values_handling(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function and table generation
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Generated table")
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify table generation handles None values
     mock_table.assert_called_once()
@@ -4823,11 +4775,9 @@ def test_gcp_compute_image_get_complete_response(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify complete response is returned
     assert result.outputs == mock_response
@@ -4871,11 +4821,9 @@ def test_gcp_compute_image_get_different_project_images(mocker):
         mock_images.get.return_value.execute.return_value = mock_response
 
         # Mock the build function
-        mock_creds = mocker.Mock(spec=Credentials)
-        mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
         # Execute the function
-        result = gcp_compute_image_get(mock_creds, args)
+        result = gcp_compute_image_get(mock_compute, args)
 
         # Verify API call parameters
         mock_images.get.assert_called_with(project=project_id, image=image_name)
@@ -4911,12 +4859,10 @@ def test_gcp_compute_image_get_special_image_names(mocker):
     mock_images.get.return_value.execute.return_value = mock_response
 
     # Mock the build function
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
     mock_table = mocker.patch("GCP.tableToMarkdown", return_value="Special image table")
 
     # Execute the function
-    result = gcp_compute_image_get(mock_creds, args)
+    result = gcp_compute_image_get(mock_compute, args)
 
     # Verify image name is handled correctly in table title
     mock_table.assert_called_once()
@@ -5104,10 +5050,8 @@ class TestGCPComputeInstanceGroupGet:
         Then: The function should successfully retrieve the instance group, return the correct outputs and readable output,
         and call the API with the expected parameters.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_instance_group_get
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_instance_groups = mocker.Mock()
         mock_get = mocker.Mock()
@@ -5123,12 +5067,11 @@ class TestGCPComputeInstanceGroupGet:
         mock_instance_groups.get.return_value = mock_get
         mock_compute.instanceGroups.return_value = mock_instance_groups
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
         mocker.patch("GCP.tableToMarkdown", return_value="Mocked table output")
 
         args = {"project_id": "test-project", "instance_group": "test-instance-group", "zone": "us-central1-a"}
 
-        result = gcp_compute_instance_group_get(mock_creds, args)
+        result = gcp_compute_instance_group_get(mock_compute, args)
 
         assert result.outputs_prefix == "GCP.Compute.InstanceGroups"
         assert result.outputs_key_field == "id"
@@ -5146,10 +5089,8 @@ class TestGCPComputeInstanceGroupGet:
         Then: The function should return the correct minimal Instance Group data in the structured output and
         the expected readable output.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_instance_group_get
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_instance_groups = mocker.Mock()
         mock_get = mocker.Mock()
@@ -5160,12 +5101,11 @@ class TestGCPComputeInstanceGroupGet:
         mock_instance_groups.get.return_value = mock_get
         mock_compute.instanceGroups.return_value = mock_instance_groups
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
         mocker.patch("GCP.tableToMarkdown", return_value="Minimal table output")
 
         args = {"project_id": "test-project", "instanceGroup": "minimal-group", "zone": "us-west1-b"}
 
-        result = gcp_compute_instance_group_get(mock_creds, args)
+        result = gcp_compute_instance_group_get(mock_compute, args)
 
         assert result.outputs == mock_response
         assert result.readable_output == "Minimal table output"
@@ -5177,10 +5117,8 @@ class TestGCPComputeInstanceGroupGet:
         Then: The function should handle the empty response gracefully and return empty outputs with the expected
         readable output.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_instance_group_get
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_instance_groups = mocker.Mock()
         mock_get = mocker.Mock()
@@ -5191,12 +5129,11 @@ class TestGCPComputeInstanceGroupGet:
         mock_instance_groups.get.return_value = mock_get
         mock_compute.instanceGroups.return_value = mock_instance_groups
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
         mocker.patch("GCP.tableToMarkdown", return_value="Empty table output")
 
         args = {"project_id": "empty-project", "instanceGroup": "empty-group", "zone": "us-east1-a"}
 
-        result = gcp_compute_instance_group_get(mock_creds, args)
+        result = gcp_compute_instance_group_get(mock_compute, args)
 
         assert result.outputs == {}
         assert result.readable_output == "Empty table output"
@@ -5208,10 +5145,8 @@ class TestGCPComputeInstanceGroupGet:
         When: gcp_compute_instance_group_get is called with None values for required arguments.
         Then: The function should raise an exception indicating missing required parameters.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_instance_group_get
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_instance_groups = mocker.Mock()
         mock_get = mocker.Mock()
@@ -5220,12 +5155,10 @@ class TestGCPComputeInstanceGroupGet:
         mock_instance_groups.get.return_value = mock_get
         mock_compute.instanceGroups.return_value = mock_instance_groups
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": None, "instanceGroup": None, "zone": None}
 
         with pytest.raises(Exception, match="Missing required parameters"):
-            gcp_compute_instance_group_get(mock_creds, args)
+            gcp_compute_instance_group_get(mock_compute, args)
 
     def test_gcp_compute_instance_group_get_api_error(self, mocker):
         """
@@ -5233,10 +5166,8 @@ class TestGCPComputeInstanceGroupGet:
         When: gcp_compute_instance_group_get is called with valid arguments but the API returns an error.
         Then: The function should raise an exception with the appropriate error message.
         """
-        from GCP import GCPServices
         from GCP import gcp_compute_instance_group_get
 
-        mock_creds = mocker.Mock()
         mock_compute = mocker.Mock()
         mock_instance_groups = mocker.Mock()
         mock_get = mocker.Mock()
@@ -5245,12 +5176,10 @@ class TestGCPComputeInstanceGroupGet:
         mock_instance_groups.get.return_value = mock_get
         mock_compute.instanceGroups.return_value = mock_instance_groups
 
-        mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
-
         args = {"project_id": "test-project", "instanceGroup": "nonexistent-group", "zone": "us-central1-a"}
 
         with pytest.raises(Exception, match="Instance group not found"):
-            gcp_compute_instance_group_get(mock_creds, args)
+            gcp_compute_instance_group_get(mock_compute, args)
 
 
 # gcp_compute_network_insert
@@ -6098,9 +6027,8 @@ def test_gcp_compute_machine_type_get_success(mocker):
     When: gcp_compute_machine_type_get is called with project_id, zone and machine_type.
     Then: The API is called with the machine type parameters and the resource is returned under GCP.Compute.MachineTypes.
     """
-    from GCP import GCPServices, gcp_compute_machine_type_get
+    from GCP import gcp_compute_machine_type_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_get = mocker.Mock()
@@ -6117,10 +6045,9 @@ def test_gcp_compute_machine_type_get_success(mocker):
     mock_get.execute.return_value = mock_response
     mock_machine_types.get.return_value = mock_get
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a", "machine_type": "n1-standard-1"}
-    result = gcp_compute_machine_type_get(mock_creds, args)
+    result = gcp_compute_machine_type_get(mock_compute, args)
 
     mock_machine_types.get.assert_called_once_with(project="test-project", zone="us-central1-a", machineType="n1-standard-1")
     assert result.outputs_prefix == "GCP.Compute.MachineTypes"
@@ -6135,9 +6062,8 @@ def test_gcp_compute_machine_type_get_extracts_zone_from_url(mocker):
     When: gcp_compute_machine_type_get is called.
     Then: Only the zone name is passed to the API call.
     """
-    from GCP import GCPServices, gcp_compute_machine_type_get
+    from GCP import gcp_compute_machine_type_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_get = mocker.Mock()
@@ -6145,14 +6071,13 @@ def test_gcp_compute_machine_type_get_extracts_zone_from_url(mocker):
     mock_get.execute.return_value = {"id": "3001", "name": "n1-standard-1"}
     mock_machine_types.get.return_value = mock_get
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {
         "project_id": "test-project",
         "zone": "https://www.googleapis.com/compute/v1/projects/test-project/zones/us-central1-a",
         "machine_type": "n1-standard-1",
     }
-    gcp_compute_machine_type_get(mock_creds, args)
+    gcp_compute_machine_type_get(mock_compute, args)
 
     mock_machine_types.get.assert_called_once_with(project="test-project", zone="us-central1-a", machineType="n1-standard-1")
 
@@ -6165,9 +6090,8 @@ def test_gcp_compute_machine_type_get_api_error(mocker):
     """
     from googleapiclient.errors import HttpError
 
-    from GCP import GCPServices, gcp_compute_machine_type_get
+    from GCP import gcp_compute_machine_type_get
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_get = mocker.Mock()
@@ -6177,11 +6101,10 @@ def test_gcp_compute_machine_type_get_api_error(mocker):
     mock_get.execute.side_effect = HttpError(resp=mock_resp, content=b'{"error": {"message": "Permission denied"}}')
     mock_machine_types.get.return_value = mock_get
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a", "machine_type": "n1-standard-1"}
     with pytest.raises(HttpError):
-        gcp_compute_machine_type_get(mock_creds, args)
+        gcp_compute_machine_type_get(mock_compute, args)
 
 
 # gcp_compute_machine_types_list
@@ -6192,9 +6115,8 @@ def test_gcp_compute_machine_types_list_default_limit(mocker):
     Then: The API is called with the default limit (maxResults=50), without the empty arguments,
           and the machine type is returned in the outputs.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_list
+    from GCP import gcp_compute_machine_types_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_list = mocker.Mock()
@@ -6204,10 +6126,9 @@ def test_gcp_compute_machine_types_list_default_limit(mocker):
     mock_list.execute.return_value = mock_response
     mock_machine_types.list.return_value = mock_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a"}
-    result = gcp_compute_machine_types_list(mock_creds, args)
+    result = gcp_compute_machine_types_list(mock_compute, args)
 
     mock_machine_types.list.assert_called_once_with(project="test-project", zone="us-central1-a", maxResults=50)
     assert len(result.outputs["GCP.Compute.MachineTypes(val.id && val.id == obj.id)"]) == 1
@@ -6220,9 +6141,8 @@ def test_gcp_compute_machine_types_list_with_all_parameters(mocker):
     When: gcp_compute_machine_types_list is called with limit, filter, order_by and next_token.
     Then: The API is called with all the given parameters and the next page token is returned in the outputs.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_list
+    from GCP import gcp_compute_machine_types_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_list = mocker.Mock()
@@ -6235,7 +6155,6 @@ def test_gcp_compute_machine_types_list_with_all_parameters(mocker):
     mock_list.execute.return_value = mock_response
     mock_machine_types.list.return_value = mock_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {
         "project_id": "test-project",
@@ -6245,7 +6164,7 @@ def test_gcp_compute_machine_types_list_with_all_parameters(mocker):
         "order_by": "name",
         "next_token": "prev-token",
     }
-    result = gcp_compute_machine_types_list(mock_creds, args)
+    result = gcp_compute_machine_types_list(mock_compute, args)
 
     mock_machine_types.list.assert_called_once_with(
         project="test-project", zone="us-central1-a", filter="name=n2*", maxResults=25, orderBy="name", pageToken="prev-token"
@@ -6259,9 +6178,8 @@ def test_gcp_compute_machine_types_list_empty_response(mocker):
     When: gcp_compute_machine_types_list is called.
     Then: The machine types output is empty and the next page token is set to None.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_list
+    from GCP import gcp_compute_machine_types_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_list = mocker.Mock()
@@ -6269,10 +6187,9 @@ def test_gcp_compute_machine_types_list_empty_response(mocker):
     mock_list.execute.return_value = {}
     mock_machine_types.list.return_value = mock_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a"}
-    result = gcp_compute_machine_types_list(mock_creds, args)
+    result = gcp_compute_machine_types_list(mock_compute, args)
 
     assert result.outputs == {
         "GCP.Compute.MachineTypes(val.id && val.id == obj.id)": [],
@@ -6287,15 +6204,13 @@ def test_gcp_compute_machine_types_list_invalid_limit(mocker):
     When: gcp_compute_machine_types_list is called.
     Then: A DemistoException is raised and the API is never called.
     """
-    from GCP import DemistoException, GCPServices, gcp_compute_machine_types_list
+    from GCP import DemistoException, gcp_compute_machine_types_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a", "limit": "501"}
     with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-        gcp_compute_machine_types_list(mock_creds, args)
+        gcp_compute_machine_types_list(mock_compute, args)
 
     mock_compute.machineTypes.assert_not_called()
 
@@ -6306,9 +6221,8 @@ def test_gcp_compute_machine_types_list_zero_limit_falls_back_to_default(mocker)
     When: gcp_compute_machine_types_list is called.
     Then: The default limit of 50 is used for the API call.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_list
+    from GCP import gcp_compute_machine_types_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_list = mocker.Mock()
@@ -6316,10 +6230,9 @@ def test_gcp_compute_machine_types_list_zero_limit_falls_back_to_default(mocker)
     mock_list.execute.return_value = {}
     mock_machine_types.list.return_value = mock_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "zone": "us-central1-a", "limit": "0"}
-    gcp_compute_machine_types_list(mock_creds, args)
+    gcp_compute_machine_types_list(mock_compute, args)
 
     assert mock_machine_types.list.call_args[1]["maxResults"] == 50
 
@@ -6332,9 +6245,8 @@ def test_gcp_compute_machine_types_aggregated_list_success(mocker):
     Then: The API is called without the empty arguments and the machine types of all scopes are flattened
           into a single list in the outputs.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_aggregated_list
+    from GCP import gcp_compute_machine_types_aggregated_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_aggregated_list = mocker.Mock()
@@ -6351,10 +6263,9 @@ def test_gcp_compute_machine_types_aggregated_list_success(mocker):
     mock_aggregated_list.execute.return_value = mock_response
     mock_machine_types.aggregatedList.return_value = mock_aggregated_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project"}
-    result = gcp_compute_machine_types_aggregated_list(mock_creds, args)
+    result = gcp_compute_machine_types_aggregated_list(mock_compute, args)
 
     mock_machine_types.aggregatedList.assert_called_once_with(project="test-project", maxResults=50)
     machine_types = result.outputs["GCP.Compute.MachineTypes(val.id && val.id == obj.id)"]
@@ -6368,10 +6279,9 @@ def test_gcp_compute_machine_types_aggregated_list_skips_warning_scopes(mocker):
     When: gcp_compute_machine_types_aggregated_list is called.
     Then: Only the machine types of the scope without a warning are returned, and the warning is logged.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_aggregated_list
+    from GCP import gcp_compute_machine_types_aggregated_list
 
     debug_mock = mocker.patch("GCP.demisto.debug")
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_aggregated_list = mocker.Mock()
@@ -6391,9 +6301,8 @@ def test_gcp_compute_machine_types_aggregated_list_skips_warning_scopes(mocker):
     mock_aggregated_list.execute.return_value = mock_response
     mock_machine_types.aggregatedList.return_value = mock_aggregated_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_machine_types_aggregated_list(mock_creds, {"project_id": "test-project"})
+    result = gcp_compute_machine_types_aggregated_list(mock_compute, {"project_id": "test-project"})
 
     machine_types = result.outputs["GCP.Compute.MachineTypes(val.id && val.id == obj.id)"]
     assert len(machine_types) == 1
@@ -6407,9 +6316,8 @@ def test_gcp_compute_machine_types_aggregated_list_empty_response(mocker):
     When: gcp_compute_machine_types_aggregated_list is called.
     Then: The outputs are empty and the next page token is set to None.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_aggregated_list
+    from GCP import gcp_compute_machine_types_aggregated_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_aggregated_list = mocker.Mock()
@@ -6417,9 +6325,8 @@ def test_gcp_compute_machine_types_aggregated_list_empty_response(mocker):
     mock_aggregated_list.execute.return_value = {}
     mock_machine_types.aggregatedList.return_value = mock_aggregated_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_machine_types_aggregated_list(mock_creds, {"project_id": "test-project"})
+    result = gcp_compute_machine_types_aggregated_list(mock_compute, {"project_id": "test-project"})
 
     assert result.outputs == {
         "GCP.Compute.MachineTypes(val.id && val.id == obj.id)": [],
@@ -6434,15 +6341,13 @@ def test_gcp_compute_machine_types_aggregated_list_invalid_limit(mocker):
     When: gcp_compute_machine_types_aggregated_list is called.
     Then: A DemistoException is raised and the API is never called.
     """
-    from GCP import DemistoException, GCPServices, gcp_compute_machine_types_aggregated_list
+    from GCP import DemistoException, gcp_compute_machine_types_aggregated_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "limit": "-1"}
     with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-        gcp_compute_machine_types_aggregated_list(mock_creds, args)
+        gcp_compute_machine_types_aggregated_list(mock_compute, args)
 
     mock_compute.machineTypes.assert_not_called()
 
@@ -6453,9 +6358,8 @@ def test_gcp_compute_machine_types_aggregated_list_zero_limit_falls_back_to_defa
     When: gcp_compute_machine_types_aggregated_list is called.
     Then: The default limit of 50 is used for the API call.
     """
-    from GCP import GCPServices, gcp_compute_machine_types_aggregated_list
+    from GCP import gcp_compute_machine_types_aggregated_list
 
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_machine_types = mocker.Mock()
     mock_aggregated_list = mocker.Mock()
@@ -6463,10 +6367,9 @@ def test_gcp_compute_machine_types_aggregated_list_zero_limit_falls_back_to_defa
     mock_aggregated_list.execute.return_value = {}
     mock_machine_types.aggregatedList.return_value = mock_aggregated_list
     mock_compute.machineTypes.return_value = mock_machine_types
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     args = {"project_id": "test-project", "limit": "0"}
-    gcp_compute_machine_types_aggregated_list(mock_creds, args)
+    gcp_compute_machine_types_aggregated_list(mock_compute, args)
 
     assert mock_machine_types.aggregatedList.call_args[1]["maxResults"] == 50
 
@@ -12737,9 +12640,8 @@ def test_compute_instance_insert_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.insert.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instance_insert(mocker.Mock(spec=Credentials), args)
+    result = compute_instance_insert(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Operations"
     assert result.outputs == mock_response
@@ -12775,9 +12677,8 @@ def test_compute_instance_insert_minimal_body(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.insert.return_value.execute.return_value = {"id": "op-2", "status": "PENDING"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_insert(mocker.Mock(spec=Credentials), args)
+    compute_instance_insert(mock_compute, args)
 
     body = mock_instances.insert.call_args[1]["body"]
     assert body == {"name": "instance-1", "machineType": "zones/us-central1-a/machineTypes/e2-medium"}
@@ -12818,9 +12719,8 @@ def test_compute_instance_insert_machine_type_formats(mocker, machine_type, expe
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.insert.return_value.execute.return_value = {"id": "op-4", "status": "PENDING"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_insert(mocker.Mock(spec=Credentials), args)
+    compute_instance_insert(mock_compute, args)
 
     assert mock_instances.insert.call_args[1]["body"]["machineType"] == expected
 
@@ -12840,10 +12740,9 @@ def test_compute_instance_insert_invalid_metadata(mocker):
         "machine_type": "e2-medium",
         "metadata_items": "not-a-valid-format",
     }
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mocker.Mock())
 
     with pytest.raises(ValueError, match="Could not parse field"):
-        compute_instance_insert(mocker.Mock(spec=Credentials), args)
+        compute_instance_insert(mocker.Mock(), args)
 
 
 @pytest.mark.parametrize(
@@ -12869,10 +12768,9 @@ def test_compute_instance_insert_partial_service_account(mocker, service_account
         **service_account_args,
     }
     mock_compute = mocker.Mock()
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(DemistoException, match="must be provided together"):
-        compute_instance_insert(mocker.Mock(spec=Credentials), args)
+        compute_instance_insert(mock_compute, args)
 
     mock_compute.instances.return_value.insert.assert_not_called()
 
@@ -12897,9 +12795,8 @@ def test_compute_instance_insert_with_service_account(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.insert.return_value.execute.return_value = {"id": "op-3", "status": "PENDING"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_insert(mocker.Mock(spec=Credentials), args)
+    compute_instance_insert(mock_compute, args)
 
     body = mock_instances.insert.call_args[1]["body"]
     assert body["serviceAccounts"] == [
@@ -12928,9 +12825,8 @@ def test_compute_instance_delete_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.delete.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instance_delete(mocker.Mock(spec=Credentials), args)
+    result = compute_instance_delete(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Operations"
     assert result.outputs == mock_response
@@ -12955,9 +12851,8 @@ def test_compute_instance_delete_extracts_zone_from_url(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.delete.return_value.execute.return_value = {"id": "op-del"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_delete(mocker.Mock(spec=Credentials), args)
+    compute_instance_delete(mock_compute, args)
 
     assert mock_instances.delete.call_args[1]["zone"] == "us-central1-a"
 
@@ -12978,10 +12873,9 @@ def test_compute_instance_delete_permission_error(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.delete.return_value.execute.side_effect = http_error
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        compute_instance_delete(mocker.Mock(spec=Credentials), args)
+        compute_instance_delete(mock_compute, args)
 
 
 # ---------------------------------------------------------------------------
@@ -13002,9 +12896,8 @@ def test_compute_instance_reset_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.reset.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instance_reset(mocker.Mock(spec=Credentials), args)
+    result = compute_instance_reset(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Operations"
     assert result.outputs == mock_response
@@ -13028,10 +12921,9 @@ def test_compute_instance_reset_permission_error(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.reset.return_value.execute.side_effect = http_error
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        compute_instance_reset(mocker.Mock(spec=Credentials), args)
+        compute_instance_reset(mock_compute, args)
 
 
 # ---------------------------------------------------------------------------
@@ -13058,9 +12950,8 @@ def test_compute_instance_metadata_set_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.setMetadata.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instance_metadata_set(mocker.Mock(spec=Credentials), args)
+    result = compute_instance_metadata_set(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Operations"
     body = mock_instances.setMetadata.call_args[1]["body"]
@@ -13087,9 +12978,8 @@ def test_compute_instance_metadata_set_auto_fetch_fingerprint(mocker):
     mock_compute.instances.return_value = mock_instances
     mock_instances.get.return_value.execute.return_value = {"metadata": {"fingerprint": "fetched-fp"}}
     mock_instances.setMetadata.return_value.execute.return_value = {"id": "op-meta"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_metadata_set(mocker.Mock(spec=Credentials), args)
+    compute_instance_metadata_set(mock_compute, args)
 
     mock_instances.get.assert_called_once_with(project="test-project", zone="us-central1-a", instance="instance-1")
     body = mock_instances.setMetadata.call_args[1]["body"]
@@ -13110,10 +13000,9 @@ def test_compute_instance_metadata_set_missing_items_is_rejected(mocker):
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(DemistoException, match="The 'metadata_items' argument is required"):
-        compute_instance_metadata_set(mocker.Mock(spec=Credentials), args)
+        compute_instance_metadata_set(mock_compute, args)
 
     mock_instances.setMetadata.assert_not_called()
     mock_instances.get.assert_not_called()
@@ -13133,9 +13022,8 @@ def test_compute_instance_metadata_set_explicit_empty_clears_metadata(mocker):
     mock_compute.instances.return_value = mock_instances
     mock_instances.get.return_value.execute.return_value = {"metadata": {}}
     mock_instances.setMetadata.return_value.execute.return_value = {"id": "op-meta"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_metadata_set(mocker.Mock(spec=Credentials), args)
+    compute_instance_metadata_set(mock_compute, args)
 
     assert mock_instances.setMetadata.call_args[1]["body"] == {}
 
@@ -13164,9 +13052,8 @@ def test_compute_instance_insert_false_booleans_are_preserved(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.insert.return_value.execute.return_value = {"id": "op-bool"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_insert(mocker.Mock(spec=Credentials), args)
+    compute_instance_insert(mock_compute, args)
 
     body = mock_instances.insert.call_args[1]["body"]
     assert body["canIpForward"] is False
@@ -13190,10 +13077,9 @@ def test_compute_instance_insert_invalid_boolean_is_rejected(mocker):
         "machine_type": "e2-medium",
         "deletion_protection": "not-a-bool",
     }
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mocker.Mock())
 
     with pytest.raises(ValueError):
-        compute_instance_insert(mocker.Mock(spec=Credentials), args)
+        compute_instance_insert(mocker.Mock(), args)
 
 
 def test_compute_instance_metadata_set_invalid_items(mocker):
@@ -13210,10 +13096,9 @@ def test_compute_instance_metadata_set_invalid_items(mocker):
         "resource_name": "instance-1",
         "metadata_items": "bad-format",
     }
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mocker.Mock())
 
     with pytest.raises(ValueError, match="Could not parse field"):
-        compute_instance_metadata_set(mocker.Mock(spec=Credentials), args)
+        compute_instance_metadata_set(mocker.Mock(), args)
 
 
 # ---------------------------------------------------------------------------
@@ -13239,9 +13124,8 @@ def test_compute_instance_machine_type_set_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.setMachineType.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instance_machine_type_set(mocker.Mock(spec=Credentials), args)
+    result = compute_instance_machine_type_set(mock_compute, args)
 
     assert result.outputs_prefix == "GCP.Compute.Operations"
     call_kwargs = mock_instances.setMachineType.call_args[1]
@@ -13267,9 +13151,8 @@ def test_compute_instance_machine_type_set_bare_name_builds_url(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.setMachineType.return_value.execute.return_value = {"id": "op-mt", "status": "RUNNING"}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instance_machine_type_set(mocker.Mock(spec=Credentials), args)
+    compute_instance_machine_type_set(mock_compute, args)
 
     body = mock_instances.setMachineType.call_args[1]["body"]
     assert body == {"machineType": "zones/us-central1-a/machineTypes/e2-small"}
@@ -13296,10 +13179,9 @@ def test_compute_instance_machine_type_set_permission_error(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.setMachineType.return_value.execute.side_effect = http_error
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        compute_instance_machine_type_set(mocker.Mock(spec=Credentials), args)
+        compute_instance_machine_type_set(mock_compute, args)
 
 
 # ---------------------------------------------------------------------------
@@ -13335,9 +13217,8 @@ def test_compute_instances_aggregated_list_success(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.aggregatedList.return_value.execute.return_value = mock_response
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instances_aggregated_list(mocker.Mock(spec=Credentials), args)
+    result = compute_instances_aggregated_list(mock_compute, args)
 
     instances = result.outputs["GCP.Compute.Instances(val.id && val.id == obj.id)"]
     assert len(instances) == 2
@@ -13368,9 +13249,8 @@ def test_compute_instances_aggregated_list_with_filter_and_pagination(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.aggregatedList.return_value.execute.return_value = {"items": {}}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instances_aggregated_list(mocker.Mock(spec=Credentials), args)
+    compute_instances_aggregated_list(mock_compute, args)
 
     mock_instances.aggregatedList.assert_called_once_with(
         project="test-project",
@@ -13395,9 +13275,8 @@ def test_compute_instances_aggregated_list_empty(mocker):
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.aggregatedList.return_value.execute.return_value = {"items": {}}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instances_aggregated_list(mocker.Mock(spec=Credentials), args)
+    result = compute_instances_aggregated_list(mock_compute, args)
 
     assert result.outputs["GCP.Compute.Instances(val.id && val.id == obj.id)"] == []
     assert result.outputs["GCP.Compute(true)"]["AggregatedInstancesNextToken"] is None
@@ -13420,9 +13299,8 @@ def test_compute_instances_aggregated_list_last_page_clears_token(mocker):
     mock_instances.aggregatedList.return_value.execute.return_value = {
         "items": {"zones/us-central1-a": {"instances": [{"id": "9", "name": "inst-last"}]}}
     }
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    result = compute_instances_aggregated_list(mocker.Mock(spec=Credentials), args)
+    result = compute_instances_aggregated_list(mock_compute, args)
 
     assert result.outputs["GCP.Compute(true)"]["AggregatedInstancesNextToken"] is None
     assert "Run the following command" not in result.readable_output
@@ -13439,10 +13317,9 @@ def test_compute_instances_aggregated_list_limit_above_max(mocker):
     mock_compute = mocker.Mock()
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
     with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-        compute_instances_aggregated_list(mocker.Mock(spec=Credentials), {"project_id": "test-project", "limit": "501"})
+        compute_instances_aggregated_list(mock_compute, {"project_id": "test-project", "limit": "501"})
 
     mock_instances.aggregatedList.assert_not_called()
 
@@ -13459,9 +13336,8 @@ def test_compute_instances_aggregated_list_zero_limit_falls_back_to_default(mock
     mock_instances = mocker.Mock()
     mock_compute.instances.return_value = mock_instances
     mock_instances.aggregatedList.return_value.execute.return_value = {"items": {}}
-    mocker.patch("GCP.GCPServices.COMPUTE.build", return_value=mock_compute)
 
-    compute_instances_aggregated_list(mocker.Mock(spec=Credentials), {"project_id": "test-project", "limit": "0"})
+    compute_instances_aggregated_list(mock_compute, {"project_id": "test-project", "limit": "0"})
 
     mock_instances.aggregatedList.assert_called_once_with(project="test-project", maxResults=50)
 
@@ -13473,7 +13349,7 @@ def test_gcp_compute_image_get_from_family_success(mocker):
     When: gcp_compute_image_get_from_family is called with project_id and family.
     Then: It returns CommandResults with the GCP.Compute.Images prefix and calls getFromFamily.
     """
-    from GCP import gcp_compute_image_get_from_family, GCPServices
+    from GCP import gcp_compute_image_get_from_family
 
     args = {"project_id": "test-project", "family": "ubuntu-2004-lts"}
     mock_response = {
@@ -13486,9 +13362,8 @@ def test_gcp_compute_image_get_from_family_success(mocker):
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.getFromFamily.return_value.execute.return_value = mock_response
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_get_from_family(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_get_from_family(mock_compute, args)
 
     mock_images.getFromFamily.assert_called_once_with(project="test-project", family="ubuntu-2004-lts")
     assert result.outputs_prefix == "GCP.Compute.Images"
@@ -13502,14 +13377,13 @@ def test_gcp_compute_image_get_from_family_minimal_response(mocker):
     When: gcp_compute_image_get_from_family is called.
     Then: It returns CommandResults without raising on missing optional fields.
     """
-    from GCP import gcp_compute_image_get_from_family, GCPServices
+    from GCP import gcp_compute_image_get_from_family
 
     args = {"project_id": "test-project", "family": "custom-family"}
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.getFromFamily.return_value.execute.return_value = {"id": "222"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_get_from_family(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_get_from_family(mock_compute, args)
 
     assert result.outputs == {"id": "222"}
 
@@ -13520,7 +13394,7 @@ def test_gcp_compute_image_get_from_family_permission_error_propagates(mocker):
     When: gcp_compute_image_get_from_family is called.
     Then: The HttpError propagates to be handled by main().
     """
-    from GCP import gcp_compute_image_get_from_family, GCPServices
+    from GCP import gcp_compute_image_get_from_family
     from googleapiclient.errors import HttpError
 
     args = {"project_id": "test-project", "family": "no-perm"}
@@ -13529,10 +13403,9 @@ def test_gcp_compute_image_get_from_family_permission_error_propagates(mocker):
     http_error = HttpError(resp=resp, content=b'{"error": {"message": "forbidden"}}')
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.getFromFamily.return_value.execute.side_effect = http_error
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        gcp_compute_image_get_from_family(mocker.Mock(spec=Credentials), args)
+        gcp_compute_image_get_from_family(mock_compute, args)
 
 
 # gcp_compute_images_list
@@ -13542,7 +13415,7 @@ def test_gcp_compute_images_list_with_pagination(mocker):
     When: gcp_compute_images_list is called.
     Then: The next token is emitted under GCP.Compute.ImagesNextToken and the API is called with the params.
     """
-    from GCP import gcp_compute_images_list, GCPServices
+    from GCP import gcp_compute_images_list
 
     args = {
         "project_id": "p1",
@@ -13558,9 +13431,8 @@ def test_gcp_compute_images_list_with_pagination(mocker):
         "items": [{"name": "image-1", "id": "1"}],
         "nextPageToken": "t1",
     }
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_images_list(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_images_list(mock_compute, args)
 
     call_kwargs = mock_images.list.call_args[1]
     assert call_kwargs["project"] == "p1"
@@ -13578,16 +13450,15 @@ def test_gcp_compute_images_list_empty(mocker):
     When: gcp_compute_images_list is called.
     Then: The default limit of 50 is applied and the outputs contain an empty list and no next token.
     """
-    from GCP import gcp_compute_images_list, GCPServices
+    from GCP import gcp_compute_images_list
 
     args = {"project_id": "p1"}
     mock_compute = mocker.Mock()
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.list.return_value.execute.return_value = {}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_images_list(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_images_list(mock_compute, args)
 
     assert mock_images.list.call_args[1]["maxResults"] == 50
     assert result.outputs["GCP.Compute.Images(val.id && val.id == obj.id)"] == []
@@ -13600,14 +13471,13 @@ def test_gcp_compute_images_list_invalid_limit(mocker):
     When: gcp_compute_images_list is called.
     Then: validate_limit raises a DemistoException.
     """
-    from GCP import gcp_compute_images_list, GCPServices
+    from GCP import gcp_compute_images_list
     from CommonServerPython import DemistoException
 
     args = {"project_id": "p1", "limit": "9999"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mocker.Mock())
 
     with pytest.raises(DemistoException):
-        gcp_compute_images_list(mocker.Mock(spec=Credentials), args)
+        gcp_compute_images_list(mocker.Mock(), args)
 
 
 # gcp_compute_image_delete
@@ -13617,7 +13487,7 @@ def test_gcp_compute_image_delete_success(mocker):
     When: gcp_compute_image_delete is called with project_id and image.
     Then: It calls delete and returns a readable status without any context outputs.
     """
-    from GCP import gcp_compute_image_delete, GCPServices
+    from GCP import gcp_compute_image_delete
 
     args = {"project_id": "p1", "image": "img-1"}
     mock_response = {"id": "op-1", "name": "operation-del", "operationType": "delete", "status": "PENDING"}
@@ -13625,9 +13495,8 @@ def test_gcp_compute_image_delete_success(mocker):
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.delete.return_value.execute.return_value = mock_response
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_delete(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_delete(mock_compute, args)
 
     mock_images.delete.assert_called_once_with(project="p1", image="img-1")
     assert "Delete Operation Started Successfully" in result.readable_output
@@ -13642,14 +13511,13 @@ def test_gcp_compute_image_delete_no_context(mocker):
     When: gcp_compute_image_delete is called.
     Then: No context outputs are set (delete returns status only), and the raw response is preserved.
     """
-    from GCP import gcp_compute_image_delete, GCPServices
+    from GCP import gcp_compute_image_delete
 
     args = {"project_id": "p1", "image": "img-2"}
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.delete.return_value.execute.return_value = {"id": "op-2"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_delete(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_delete(mock_compute, args)
 
     assert result.outputs is None
     assert result.raw_response == {"id": "op-2"}
@@ -13661,7 +13529,7 @@ def test_gcp_compute_image_delete_error_propagates(mocker):
     When: gcp_compute_image_delete is called.
     Then: The HttpError propagates to be handled by main().
     """
-    from GCP import gcp_compute_image_delete, GCPServices
+    from GCP import gcp_compute_image_delete
     from googleapiclient.errors import HttpError
 
     args = {"project_id": "p1", "image": "img-3"}
@@ -13670,10 +13538,9 @@ def test_gcp_compute_image_delete_error_propagates(mocker):
     http_error = HttpError(resp=resp, content=b'{"error": {"message": "not found"}}')
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.delete.return_value.execute.side_effect = http_error
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        gcp_compute_image_delete(mocker.Mock(spec=Credentials), args)
+        gcp_compute_image_delete(mock_compute, args)
 
 
 # gcp_compute_image_labels_set
@@ -13683,7 +13550,7 @@ def test_gcp_compute_image_labels_set_success(mocker):
     When: gcp_compute_image_labels_set is called.
     Then: The setLabels body carries the parsed labels and fingerprint, and outputs use Operations.
     """
-    from GCP import gcp_compute_image_labels_set, GCPServices
+    from GCP import gcp_compute_image_labels_set
 
     args = {
         "project_id": "p1",
@@ -13696,9 +13563,8 @@ def test_gcp_compute_image_labels_set_success(mocker):
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.setLabels.return_value.execute.return_value = mock_response
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_labels_set(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_labels_set(mock_compute, args)
 
     call_kwargs = mock_images.setLabels.call_args[1]
     assert call_kwargs["project"] == "p1"
@@ -13713,13 +13579,12 @@ def test_gcp_compute_image_labels_set_invalid_labels(mocker):
     When: gcp_compute_image_labels_set is called.
     Then: parse_labels raises a ValueError before any API call.
     """
-    from GCP import gcp_compute_image_labels_set, GCPServices
+    from GCP import gcp_compute_image_labels_set
 
     args = {"project_id": "p1", "image": "img-1", "labels": "not-valid", "label_fingerprint": "abc"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mocker.Mock())
 
     with pytest.raises(ValueError):
-        gcp_compute_image_labels_set(mocker.Mock(spec=Credentials), args)
+        gcp_compute_image_labels_set(mocker.Mock(), args)
 
 
 def test_gcp_compute_image_labels_set_error_propagates(mocker):
@@ -13728,7 +13593,7 @@ def test_gcp_compute_image_labels_set_error_propagates(mocker):
     When: gcp_compute_image_labels_set is called.
     Then: The HttpError propagates to be handled by main().
     """
-    from GCP import gcp_compute_image_labels_set, GCPServices
+    from GCP import gcp_compute_image_labels_set
     from googleapiclient.errors import HttpError
 
     args = {"project_id": "p1", "image": "img-1", "labels": "key=a,value=b", "label_fingerprint": "fp"}
@@ -13737,10 +13602,9 @@ def test_gcp_compute_image_labels_set_error_propagates(mocker):
     http_error = HttpError(resp=resp, content=b'{"error": {"message": "conditionNotMet"}}')
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.setLabels.return_value.execute.side_effect = http_error
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        gcp_compute_image_labels_set(mocker.Mock(spec=Credentials), args)
+        gcp_compute_image_labels_set(mock_compute, args)
 
 
 # gcp_compute_image_insert
@@ -13750,16 +13614,15 @@ def test_gcp_compute_image_insert_minimal(mocker):
     When: gcp_compute_image_insert is called.
     Then: The body contains only the lowercased name and forceCreate defaults to False.
     """
-    from GCP import gcp_compute_image_insert, GCPServices
+    from GCP import gcp_compute_image_insert
 
     args = {"project_id": "p1", "name": "MyImage"}
     mock_compute = mocker.Mock()
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    result = gcp_compute_image_insert(mocker.Mock(spec=Credentials), args)
+    result = gcp_compute_image_insert(mock_compute, args)
 
     call_kwargs = mock_images.insert.call_args[1]
     assert call_kwargs["project"] == "p1"
@@ -13774,7 +13637,7 @@ def test_gcp_compute_image_insert_full_body(mocker):
     When: gcp_compute_image_insert is called.
     Then: The request body reflects all conversions, parsing, and nested object construction.
     """
-    from GCP import gcp_compute_image_insert, GCPServices
+    from GCP import gcp_compute_image_insert
 
     args = {
         "project_id": "p1",
@@ -13802,9 +13665,8 @@ def test_gcp_compute_image_insert_full_body(mocker):
     mock_images = mocker.Mock()
     mock_compute.images.return_value = mock_images
     mock_images.insert.return_value.execute.return_value = {"id": "op-1", "status": "PENDING"}
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    gcp_compute_image_insert(mocker.Mock(spec=Credentials), args)
+    gcp_compute_image_insert(mock_compute, args)
 
     call_kwargs = mock_images.insert.call_args[1]
     assert call_kwargs["forceCreate"] is True
@@ -13832,7 +13694,7 @@ def test_gcp_compute_image_insert_error_propagates(mocker):
     When: gcp_compute_image_insert is called.
     Then: The HttpError propagates to be handled by main().
     """
-    from GCP import gcp_compute_image_insert, GCPServices
+    from GCP import gcp_compute_image_insert
     from googleapiclient.errors import HttpError
 
     args = {"project_id": "p1", "name": "img"}
@@ -13841,10 +13703,9 @@ def test_gcp_compute_image_insert_error_propagates(mocker):
     http_error = HttpError(resp=resp, content=b'{"error": {"message": "already exists"}}')
     mock_compute = mocker.Mock()
     mock_compute.images.return_value.insert.return_value.execute.side_effect = http_error
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
     with pytest.raises(HttpError):
-        gcp_compute_image_insert(mocker.Mock(spec=Credentials), args)
+        gcp_compute_image_insert(mock_compute, args)
 
 
 class TestGCPComputeNetworkPeeringAdd:
@@ -14902,11 +14763,8 @@ def _mock_instance_groups_resource(mocker, method_name: str, response):
         response: The value returned by execute(), or an Exception instance to raise.
 
     Returns:
-        tuple: The mocked instanceGroups resource and the mocked credentials.
+        tuple: The mocked instanceGroups resource and the mocked Compute client (to pass to the handler).
     """
-    from GCP import GCPServices
-
-    mock_creds = mocker.Mock()
     mock_compute = mocker.Mock()
     mock_instance_groups = mocker.Mock()
     mock_request = mocker.Mock()
@@ -14918,9 +14776,8 @@ def _mock_instance_groups_resource(mocker, method_name: str, response):
 
     getattr(mock_instance_groups, method_name).return_value = mock_request
     mock_compute.instanceGroups.return_value = mock_instance_groups
-    mocker.patch.object(GCPServices.COMPUTE, "build", return_value=mock_compute)
 
-    return mock_instance_groups, mock_creds
+    return mock_instance_groups, mock_compute
 
 
 class TestParseNamedPorts:
@@ -14978,10 +14835,10 @@ class TestGCPComputeInstanceGroupsList:
             ],
             "selfLink": "https://www.googleapis.com/compute/v1/projects/test-project/zones/us-central1-a/instanceGroups",
         }
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "list", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "list", response)
 
         args = {"project_id": "test-project", "zone": "us-central1-a"}
-        result = gcp_compute_instance_groups_list(mock_creds, args)
+        result = gcp_compute_instance_groups_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"] == response["items"]
         assert "group-a" in result.readable_output
@@ -15000,11 +14857,10 @@ class TestGCPComputeInstanceGroupsList:
         from GCP import gcp_compute_instance_groups_list
 
         response = {"items": [{"id": "1", "name": "group-a"}], "nextPageToken": "token-123"}
-        _mock_instance_groups_resource(mocker, "list", response)
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "list", response)
 
         args = {"project_id": "test-project", "zone": "us-central1-a"}
-        result = gcp_compute_instance_groups_list(mock_creds, args)
+        result = gcp_compute_instance_groups_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute(true)"]["InstanceGroupsNextToken"] == "token-123"
 
@@ -15016,11 +14872,10 @@ class TestGCPComputeInstanceGroupsList:
         """
         from GCP import gcp_compute_instance_groups_list
 
-        _mock_instance_groups_resource(mocker, "list", {})
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "list", {})
 
         args = {"project_id": "test-project", "zone": "us-central1-a"}
-        result = gcp_compute_instance_groups_list(mock_creds, args)
+        result = gcp_compute_instance_groups_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"] == []
         assert "InstanceGroupsWarning" not in result.outputs["GCP.Compute(true)"]
@@ -15035,11 +14890,10 @@ class TestGCPComputeInstanceGroupsList:
         from GCP import gcp_compute_instance_groups_list
 
         warning = {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope 'us-central1-a' on this page."}
-        _mock_instance_groups_resource(mocker, "list", {"warning": warning})
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "list", {"warning": warning})
 
         args = {"project_id": "test-project", "zone": "us-central1-a"}
-        result = gcp_compute_instance_groups_list(mock_creds, args)
+        result = gcp_compute_instance_groups_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute(true)"]["InstanceGroupsWarning"] == warning
 
@@ -15052,11 +14906,11 @@ class TestGCPComputeInstanceGroupsList:
         from GCP import gcp_compute_instance_groups_list
         from CommonServerPython import DemistoException
 
-        mock_creds = mocker.Mock()
+        mock_compute = mocker.Mock()
         args = {"project_id": "test-project", "zone": "us-central1-a", "limit": "501"}
 
         with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-            gcp_compute_instance_groups_list(mock_creds, args)
+            gcp_compute_instance_groups_list(mock_compute, args)
 
 
 class TestGCPComputeInstanceGroupsAggregatedList:
@@ -15075,10 +14929,10 @@ class TestGCPComputeInstanceGroupsAggregatedList:
                 "zones/europe-west1-c": {"warning": {"code": "NO_RESULTS_ON_PAGE"}},
             }
         }
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "aggregatedList", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "aggregatedList", response)
 
         args = {"project_id": "test-project"}
-        result = gcp_compute_instance_groups_aggregated_list(mock_creds, args)
+        result = gcp_compute_instance_groups_aggregated_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"] == [
             {"id": "1", "name": "group-a"},
@@ -15101,11 +14955,10 @@ class TestGCPComputeInstanceGroupsAggregatedList:
             },
             "warning": {"code": "NO_RESULTS_ON_PAGE"},
         }
-        _mock_instance_groups_resource(mocker, "aggregatedList", response)
+        _, mock_compute = _mock_instance_groups_resource(mocker, "aggregatedList", response)
         debug_mock = mocker.patch("demistomock.debug")
-        mock_creds = mocker.Mock()
 
-        result = gcp_compute_instance_groups_aggregated_list(mock_creds, {"project_id": "test-project"})
+        result = gcp_compute_instance_groups_aggregated_list(mock_compute, {"project_id": "test-project"})
 
         assert result.outputs["GCP.Compute(true)"]["AggregatedInstanceGroupsWarning"] == {"code": "NO_RESULTS_ON_PAGE"}
         assert result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"] == [{"id": "1", "name": "group-a"}]
@@ -15119,10 +14972,9 @@ class TestGCPComputeInstanceGroupsAggregatedList:
         """
         from GCP import gcp_compute_instance_groups_aggregated_list
 
-        _mock_instance_groups_resource(mocker, "aggregatedList", {})
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "aggregatedList", {})
 
-        result = gcp_compute_instance_groups_aggregated_list(mock_creds, {"project_id": "test-project"})
+        result = gcp_compute_instance_groups_aggregated_list(mock_compute, {"project_id": "test-project"})
 
         assert result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"] == []
         assert "AggregatedInstanceGroupsWarning" not in result.outputs["GCP.Compute(true)"]
@@ -15136,11 +14988,10 @@ class TestGCPComputeInstanceGroupsAggregatedList:
         """
         from GCP import gcp_compute_instance_groups_aggregated_list
 
-        _mock_instance_groups_resource(mocker, "aggregatedList", Exception("Permission denied"))
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "aggregatedList", Exception("Permission denied"))
 
         with pytest.raises(Exception, match="Permission denied"):
-            gcp_compute_instance_groups_aggregated_list(mock_creds, {"project_id": "test-project"})
+            gcp_compute_instance_groups_aggregated_list(mock_compute, {"project_id": "test-project"})
 
 
 class TestGCPComputeInstanceGroupInstancesList:
@@ -15158,7 +15009,7 @@ class TestGCPComputeInstanceGroupInstancesList:
                 {"instance": "https://compute/v1/projects/p/zones/z/instances/vm-2", "status": "RUNNING"},
             ]
         }
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "listInstances", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "listInstances", response)
         mocker.patch("demistomock.context", return_value={})
 
         args = {
@@ -15167,7 +15018,7 @@ class TestGCPComputeInstanceGroupInstancesList:
             "instance_group": "group-a",
             "instance_state": "RUNNING",
         }
-        result = gcp_compute_instance_group_instances_list(mock_creds, args)
+        result = gcp_compute_instance_group_instances_list(mock_compute, args)
 
         outputs = result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"]
         assert outputs["id"] == "group-a"
@@ -15188,11 +15039,11 @@ class TestGCPComputeInstanceGroupInstancesList:
         """
         from GCP import gcp_compute_instance_group_instances_list
 
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "listInstances", {"items": []})
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "listInstances", {"items": []})
         mocker.patch("demistomock.context", return_value={})
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "instance_group": "group-a"}
-        gcp_compute_instance_group_instances_list(mock_creds, args)
+        gcp_compute_instance_group_instances_list(mock_compute, args)
 
         assert mock_instance_groups.listInstances.call_args.kwargs["body"] == {}
 
@@ -15205,12 +15056,11 @@ class TestGCPComputeInstanceGroupInstancesList:
         from GCP import gcp_compute_instance_group_instances_list
 
         response = {"items": [{"instance": "vm-1", "status": "RUNNING"}], "nextPageToken": "token-456"}
-        _mock_instance_groups_resource(mocker, "listInstances", response)
+        _, mock_compute = _mock_instance_groups_resource(mocker, "listInstances", response)
         mocker.patch("demistomock.context", return_value={})
-        mock_creds = mocker.Mock()
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "instance_group": "group-a"}
-        result = gcp_compute_instance_group_instances_list(mock_creds, args)
+        result = gcp_compute_instance_group_instances_list(mock_compute, args)
 
         assert result.outputs["GCP.Compute.InstanceGroups(true)"]["InstanceGroupsInstancesNextToken"] == "token-456"
 
@@ -15223,15 +15073,14 @@ class TestGCPComputeInstanceGroupInstancesList:
         from GCP import gcp_compute_instance_group_instances_list
 
         response = {"items": [{"instance": "vm-2", "status": "RUNNING"}]}
-        _mock_instance_groups_resource(mocker, "listInstances", response)
+        _, mock_compute = _mock_instance_groups_resource(mocker, "listInstances", response)
         mocker.patch(
             "demistomock.context",
             return_value={"GCP": {"Compute": {"InstanceGroups": [{"id": "group-a", "Instances": [{"instance": "vm-1"}]}]}}},
         )
-        mock_creds = mocker.Mock()
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "instance_group": "group-a"}
-        result = gcp_compute_instance_group_instances_list(mock_creds, args)
+        result = gcp_compute_instance_group_instances_list(mock_compute, args)
 
         outputs = result.outputs["GCP.Compute.InstanceGroups(val.id && val.id == obj.id)"]
         assert outputs["Instances"] == [{"instance": "vm-1"}, {"instance": "vm-2", "status": "RUNNING"}]
@@ -15247,7 +15096,7 @@ class TestGCPComputeInstanceGroupInsert:
         from GCP import gcp_compute_instance_group_insert
 
         response = {"id": "op-1", "name": "operation-1", "status": "RUNNING", "operationType": "insert"}
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "insert", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "insert", response)
 
         args = {
             "project_id": "test-project",
@@ -15257,7 +15106,7 @@ class TestGCPComputeInstanceGroupInsert:
             "named_ports": "name=http,port=80",
             "network": "global/networks/default",
         }
-        result = gcp_compute_instance_group_insert(mock_creds, args)
+        result = gcp_compute_instance_group_insert(mock_compute, args)
 
         assert result.outputs_prefix == "GCP.Compute.Operations"
         assert result.outputs == response
@@ -15280,10 +15129,10 @@ class TestGCPComputeInstanceGroupInsert:
         """
         from GCP import gcp_compute_instance_group_insert
 
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "insert", {"id": "op-1"})
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "insert", {"id": "op-1"})
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "name": "group-a"}
-        gcp_compute_instance_group_insert(mock_creds, args)
+        gcp_compute_instance_group_insert(mock_compute, args)
 
         assert mock_instance_groups.insert.call_args.kwargs["body"] == {"name": "group-a"}
 
@@ -15298,10 +15147,10 @@ class TestGCPComputeInstanceGroupDelete:
         from GCP import gcp_compute_instance_group_delete
 
         response = {"id": "op-1", "name": "operation-1", "status": "RUNNING", "operationType": "delete"}
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "delete", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "delete", response)
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "instance_group": "group-a"}
-        result = gcp_compute_instance_group_delete(mock_creds, args)
+        result = gcp_compute_instance_group_delete(mock_compute, args)
 
         assert result.outputs_prefix == "GCP.Compute.Operations"
         assert result.outputs == response
@@ -15315,14 +15164,14 @@ class TestGCPComputeInstanceGroupDelete:
         """
         from GCP import gcp_compute_instance_group_delete
 
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "delete", {"id": "op-1"})
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "delete", {"id": "op-1"})
 
         args = {
             "project_id": "test-project",
             "zone": "https://www.googleapis.com/compute/v1/projects/test-project/zones/us-central1-a",
             "instance_group": "group-a",
         }
-        gcp_compute_instance_group_delete(mock_creds, args)
+        gcp_compute_instance_group_delete(mock_compute, args)
 
         assert mock_instance_groups.delete.call_args.kwargs["zone"] == "us-central1-a"
 
@@ -15334,13 +15183,12 @@ class TestGCPComputeInstanceGroupDelete:
         """
         from GCP import gcp_compute_instance_group_delete
 
-        _mock_instance_groups_resource(mocker, "delete", Exception("Instance group not found"))
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "delete", Exception("Instance group not found"))
 
         args = {"project_id": "test-project", "zone": "us-central1-a", "instance_group": "missing-group"}
 
         with pytest.raises(Exception, match="Instance group not found"):
-            gcp_compute_instance_group_delete(mock_creds, args)
+            gcp_compute_instance_group_delete(mock_compute, args)
 
 
 class TestGCPComputeInstanceGroupInstancesAdd:
@@ -15353,7 +15201,7 @@ class TestGCPComputeInstanceGroupInstancesAdd:
         from GCP import gcp_compute_instance_group_instances_add
 
         response = {"id": "op-1", "name": "operation-1", "status": "RUNNING", "operationType": "addInstances"}
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "addInstances", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "addInstances", response)
 
         args = {
             "project_id": "test-project",
@@ -15361,7 +15209,7 @@ class TestGCPComputeInstanceGroupInstancesAdd:
             "instance_group": "group-a",
             "instances": "zones/us-central1-a/instances/vm-1,zones/us-central1-a/instances/vm-2",
         }
-        result = gcp_compute_instance_group_instances_add(mock_creds, args)
+        result = gcp_compute_instance_group_instances_add(mock_compute, args)
 
         assert result.outputs_prefix == "GCP.Compute.Operations"
         mock_instance_groups.addInstances.assert_called_once_with(
@@ -15384,8 +15232,7 @@ class TestGCPComputeInstanceGroupInstancesAdd:
         """
         from GCP import gcp_compute_instance_group_instances_add
 
-        _mock_instance_groups_resource(mocker, "addInstances", Exception("Permission denied"))
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "addInstances", Exception("Permission denied"))
 
         args = {
             "project_id": "test-project",
@@ -15395,7 +15242,7 @@ class TestGCPComputeInstanceGroupInstancesAdd:
         }
 
         with pytest.raises(Exception, match="Permission denied"):
-            gcp_compute_instance_group_instances_add(mock_creds, args)
+            gcp_compute_instance_group_instances_add(mock_compute, args)
 
 
 class TestGCPComputeInstanceGroupInstancesRemove:
@@ -15408,7 +15255,7 @@ class TestGCPComputeInstanceGroupInstancesRemove:
         from GCP import gcp_compute_instance_group_instances_remove
 
         response = {"id": "op-1", "name": "operation-1", "status": "RUNNING", "operationType": "removeInstances"}
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "removeInstances", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "removeInstances", response)
 
         args = {
             "project_id": "test-project",
@@ -15416,7 +15263,7 @@ class TestGCPComputeInstanceGroupInstancesRemove:
             "instance_group": "group-a",
             "instances": "zones/us-central1-a/instances/vm-1",
         }
-        result = gcp_compute_instance_group_instances_remove(mock_creds, args)
+        result = gcp_compute_instance_group_instances_remove(mock_compute, args)
 
         assert result.outputs == response
         mock_instance_groups.removeInstances.assert_called_once_with(
@@ -15434,8 +15281,7 @@ class TestGCPComputeInstanceGroupInstancesRemove:
         """
         from GCP import gcp_compute_instance_group_instances_remove
 
-        _mock_instance_groups_resource(mocker, "removeInstances", Exception("Permission denied"))
-        mock_creds = mocker.Mock()
+        _, mock_compute = _mock_instance_groups_resource(mocker, "removeInstances", Exception("Permission denied"))
 
         args = {
             "project_id": "test-project",
@@ -15445,7 +15291,7 @@ class TestGCPComputeInstanceGroupInstancesRemove:
         }
 
         with pytest.raises(Exception, match="Permission denied"):
-            gcp_compute_instance_group_instances_remove(mock_creds, args)
+            gcp_compute_instance_group_instances_remove(mock_compute, args)
 
 
 class TestGCPComputeInstanceGroupNamedPortsSet:
@@ -15458,7 +15304,7 @@ class TestGCPComputeInstanceGroupNamedPortsSet:
         from GCP import gcp_compute_instance_group_named_ports_set
 
         response = {"id": "op-1", "name": "operation-1", "status": "RUNNING", "operationType": "setNamedPorts"}
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "setNamedPorts", response)
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "setNamedPorts", response)
 
         args = {
             "project_id": "test-project",
@@ -15467,7 +15313,7 @@ class TestGCPComputeInstanceGroupNamedPortsSet:
             "named_ports": "name=http,port=80;name=https,port=443",
             "fingerprint": "abc123",
         }
-        result = gcp_compute_instance_group_named_ports_set(mock_creds, args)
+        result = gcp_compute_instance_group_named_ports_set(mock_compute, args)
 
         assert result.outputs_prefix == "GCP.Compute.Operations"
         mock_instance_groups.setNamedPorts.assert_called_once_with(
@@ -15488,7 +15334,7 @@ class TestGCPComputeInstanceGroupNamedPortsSet:
         """
         from GCP import gcp_compute_instance_group_named_ports_set
 
-        mock_instance_groups, mock_creds = _mock_instance_groups_resource(mocker, "setNamedPorts", {"id": "op-1"})
+        mock_instance_groups, mock_compute = _mock_instance_groups_resource(mocker, "setNamedPorts", {"id": "op-1"})
 
         args = {
             "project_id": "test-project",
@@ -15496,7 +15342,7 @@ class TestGCPComputeInstanceGroupNamedPortsSet:
             "instance_group": "group-a",
             "named_ports": "name=http,port=80",
         }
-        gcp_compute_instance_group_named_ports_set(mock_creds, args)
+        gcp_compute_instance_group_named_ports_set(mock_compute, args)
 
         assert mock_instance_groups.setNamedPorts.call_args.kwargs["body"] == {"namedPorts": [{"name": "http", "port": 80}]}
 
@@ -16163,6 +16009,91 @@ def test_compute_firewalls_addresses_networks_regions_zones_commands_are_registe
     ],
 )
 def test_compute_disks_disktypes_snapshots_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+          and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-compute-instance-delete", "compute_instance_delete", ["compute.instances.delete"]),
+        ("gcp-compute-instance-insert", "compute_instance_insert", ["compute.instances.create"]),
+        ("gcp-compute-instance-machine-type-set", "compute_instance_machine_type_set", ["compute.instances.setMachineType"]),
+        ("gcp-compute-instance-metadata-set", "compute_instance_metadata_set", ["compute.instances.setMetadata"]),
+        ("gcp-compute-instance-reset", "compute_instance_reset", ["compute.instances.reset"]),
+        (
+            "gcp-compute-instance-service-account-remove",
+            "compute_instance_service_account_remove",
+            ["compute.instances.setServiceAccount", "compute.instances.get"],
+        ),
+        (
+            "gcp-compute-instance-service-account-set",
+            "compute_instance_service_account_set",
+            ["compute.instances.setServiceAccount", "compute.instances.get"],
+        ),
+        ("gcp-compute-instance-start", "compute_instance_start", ["compute.instances.start"]),
+        ("gcp-compute-instance-stop", "compute_instance_stop", ["compute.instances.stop"]),
+        ("gcp-compute-instances-aggregated-list", "compute_instances_aggregated_list", ["compute.instances.list"]),
+        (
+            "gcp-compute-instances-aggregated-list-by-ip",
+            "compute_instances_aggregated_list_by_ip",
+            ["cloudasset.assets.searchAllResources"],
+        ),
+        ("gcp-compute-image-delete", "gcp_compute_image_delete", ["compute.images.delete"]),
+        ("gcp-compute-image-get", "gcp_compute_image_get", ["compute.images.get"]),
+        ("gcp-compute-image-get-from-family", "gcp_compute_image_get_from_family", ["compute.images.get"]),
+        ("gcp-compute-image-insert", "gcp_compute_image_insert", ["compute.images.create"]),
+        ("gcp-compute-image-labels-set", "gcp_compute_image_labels_set", ["compute.images.setLabels"]),
+        ("gcp-compute-images-list", "gcp_compute_images_list", ["compute.images.list"]),
+        ("gcp-compute-instance-labels-set", "gcp_compute_instance_label_set_command", ["compute.instances.setLabels"]),
+        ("gcp-compute-instance-get", "gcp_compute_instance_get_command", ["compute.instances.get"]),
+        ("gcp-compute-instance-group-delete", "gcp_compute_instance_group_delete", ["compute.instanceGroups.delete"]),
+        ("gcp-compute-instance-group-get", "gcp_compute_instance_group_get", ["compute.instanceGroups.get"]),
+        ("gcp-compute-instance-group-insert", "gcp_compute_instance_group_insert", ["compute.instanceGroups.create"]),
+        (
+            "gcp-compute-instance-group-instances-add",
+            "gcp_compute_instance_group_instances_add",
+            ["compute.instanceGroups.update"],
+        ),
+        (
+            "gcp-compute-instance-group-instances-list",
+            "gcp_compute_instance_group_instances_list",
+            ["compute.instanceGroups.list"],
+        ),
+        (
+            "gcp-compute-instance-group-instances-remove",
+            "gcp_compute_instance_group_instances_remove",
+            ["compute.instanceGroups.update"],
+        ),
+        (
+            "gcp-compute-instance-group-named-ports-set",
+            "gcp_compute_instance_group_named_ports_set",
+            ["compute.instanceGroups.update"],
+        ),
+        (
+            "gcp-compute-instance-groups-aggregated-list",
+            "gcp_compute_instance_groups_aggregated_list",
+            ["compute.instanceGroups.list"],
+        ),
+        ("gcp-compute-instance-groups-list", "gcp_compute_instance_groups_list", ["compute.instanceGroups.list"]),
+        ("gcp-compute-instances-list", "gcp_compute_instances_list_command", ["compute.instances.list"]),
+        ("gcp-compute-machine-type-get", "gcp_compute_machine_type_get", ["compute.machineTypes.get"]),
+        ("gcp-compute-machine-types-aggregated-list", "gcp_compute_machine_types_aggregated_list", ["compute.machineTypes.list"]),
+        ("gcp-compute-machine-types-list", "gcp_compute_machine_types_list", ["compute.machineTypes.list"]),
+    ],
+)
+def test_compute_images_machinetypes_instances_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
     When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.

@@ -2096,12 +2096,13 @@ def _match_instance_by_ip(instance: dict[str, Any], ip_address: str, match_exter
     return (ip_address in internal_ips, "internal" if ip_address in internal_ips else "none")
 
 
-def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-aggregated-list-by-ip", permissions=["cloudasset.assets.searchAllResources"])
+def compute_instances_aggregated_list_by_ip(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists Compute Engine instances aggregated across all zones and filters them by IP address.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - ip_address (str): The IP address to match.
@@ -2126,8 +2127,7 @@ def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, 
     if page_token:
         params["pageToken"] = page_token
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**params).execute()  # pylint: disable=E1101
     demisto.debug(f"Instances aggregated list response for {project_id}: \n{response}")
 
     matched: list[dict[str, Any]] = []
@@ -3698,12 +3698,15 @@ def resource_manager_organization_get(client: Resource, args: dict[str, Any]) ->
 #     )
 
 
-def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-instance-service-account-set", permissions=["compute.instances.setServiceAccount", "compute.instances.get"]
+)
+def compute_instance_service_account_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the service account for a GCP Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name',
                               and optional 'service_account' and 'scopes'.
 
@@ -3716,12 +3719,10 @@ def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any
     service_account_email = args.get("service_account_email", "")
     scopes = argToList(args.get("scopes", []))
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body = {"email": service_account_email, "scopes": scopes}
 
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
         .execute()
     )
@@ -3735,12 +3736,15 @@ def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_service_account_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-instance-service-account-remove", permissions=["compute.instances.setServiceAccount", "compute.instances.get"]
+)
+def compute_instance_service_account_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes a service account from a GCP Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3750,11 +3754,9 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body = {"email": "", "scopes": []}
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
         .execute()
     )
@@ -3815,12 +3817,13 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
 #     return CommandResults(readable_output=hr)
 
 
-def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-start", permissions=["compute.instances.start"])
+def compute_instance_start(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Starts a stopped Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3830,10 +3833,8 @@ def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandR
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .start(project=project_id, zone=zone, instance=resource_name)
         .execute()
     )
@@ -3848,12 +3849,13 @@ def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-stop", permissions=["compute.instances.stop"])
+def compute_instance_stop(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Stops a running Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3863,10 +3865,8 @@ def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandRe
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .stop(project=project_id, zone=zone, instance=resource_name)
         .execute()
     )
@@ -3881,12 +3881,13 @@ def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandRe
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-insert", permissions=["compute.instances.create"])
+def compute_instance_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a Compute Engine VM instance in the specified zone.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'name', and 'machine_type'.
 
     Returns:
@@ -3958,8 +3959,7 @@ def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> Command
         }
     )
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.instances().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
 
     hr = tableToMarkdown(
         f"VM instance {args.get('name')} is being created in project {project_id}",
@@ -3978,12 +3978,13 @@ def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-delete", permissions=["compute.instances.delete"])
+def compute_instance_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3993,9 +3994,8 @@ def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> Command
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .delete(project=project_id, zone=zone, instance=resource_name)
         .execute()
     )
@@ -4017,12 +4017,13 @@ def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-reset", permissions=["compute.instances.reset"])
+def compute_instance_reset(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Performs a hard reset on the specified Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -4032,9 +4033,8 @@ def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandR
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .reset(project=project_id, zone=zone, instance=resource_name)
         .execute()
     )
@@ -4056,7 +4056,8 @@ def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-metadata-set", permissions=["compute.instances.setMetadata"])
+def compute_instance_metadata_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets metadata for the specified Compute Engine VM instance.
 
@@ -4064,7 +4065,7 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     so any key absent from 'metadata_items' is removed from the instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and
             'metadata_items'.
 
@@ -4083,15 +4084,13 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body: dict[str, Any] = {}
     metadata_fingerprint = args.get("metadata_fingerprint")
     if not metadata_fingerprint:
         # GCP's setMetadata API requires the current metadata fingerprint for optimistic
         # locking. When the caller does not supply one, fetch it from the current instance.
         instance = (
-            compute.instances()  # pylint: disable=E1101
+            client.instances()  # pylint: disable=E1101
             .get(project=project_id, zone=zone, instance=resource_name)
             .execute()
         )
@@ -4104,7 +4103,7 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     demisto.debug(f"[GCP: compute_instance_metadata_set] Body for {resource_name}: {body}")
 
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .setMetadata(project=project_id, zone=zone, instance=resource_name, body=body)
         .execute()
     )
@@ -4126,12 +4125,13 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-machine-type-set", permissions=["compute.instances.setMachineType"])
+def compute_instance_machine_type_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Changes the machine type of a stopped Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and 'machine_type'.
 
     Returns:
@@ -4149,9 +4149,8 @@ def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) 
 
     body = {"machineType": machine_type}
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instances()  # pylint: disable=E1101
+        client.instances()  # pylint: disable=E1101
         .setMachineType(project=project_id, zone=zone, instance=resource_name, body=body)
         .execute()
     )
@@ -4173,12 +4172,13 @@ def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-aggregated-list", permissions=["compute.instances.list"])
+def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of Compute Engine VM instances across all zones in the project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'. Supports 'filter', 'order_by',
             'limit' (1-500, defaults to 50), and 'next_token'.
 
@@ -4203,8 +4203,7 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: compute_instances_aggregated_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().aggregatedList(**request_params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**request_params).execute()  # pylint: disable=E1101
 
     instances: list[dict[str, Any]] = []
     for scope_name, scope in response.get("items", {}).items():
@@ -4328,11 +4327,12 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     return CommandResults(readable_output=hr)
 
 
-def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-list", permissions=["compute.instances.list"])
+def gcp_compute_instances_list_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instances contained within the specified zone.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4347,9 +4347,8 @@ def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any])
 
     validate_limit(limit)
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instances()
+        client.instances()
         .list(project=project_id, zone=zone, filter=filters, maxResults=limit, orderBy=order_by, pageToken=page_token)
         .execute()
     )
@@ -4409,11 +4408,12 @@ def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any])
     )
 
 
-def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-get", permissions=["compute.instances.get"])
+def gcp_compute_instance_get_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified Instance resource.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4423,8 +4423,7 @@ def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -
     zone = extract_zone_name(args.get("zone"))
     instance = args.get("instance")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().get(project=project_id, zone=zone, instance=instance).execute()
+    response = client.instances().get(project=project_id, zone=zone, instance=instance).execute()
 
     hr_data = {
         "id": response.get("id"),
@@ -4453,11 +4452,12 @@ def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-labels-set", permissions=["compute.instances.setLabels"])
+def gcp_compute_instance_label_set_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets labels on an instance.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4473,15 +4473,14 @@ def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, A
 
     current_labels = {}
     if add_labels:
-        instance_info = gcp_compute_instance_get_command(creds, args).outputs
+        instance_info = gcp_compute_instance_get_command(client, args).outputs
         if isinstance(instance_info, dict):
             current_labels = instance_info.get("labels", {})
             demisto.debug(f"Adding the new labels {labels=} to the current ones {current_labels}")
 
     body = {"labels": current_labels | labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().setLabels(project=project_id, zone=zone, instance=instance, body=body).execute()
+    response = client.instances().setLabels(project=project_id, zone=zone, instance=instance, body=body).execute()
 
     data_res = {
         "status": response.get("status"),
@@ -5757,11 +5756,12 @@ def gcp_compute_network_get_command(client: Resource, args: dict[str, Any]) -> C
     )
 
 
-def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-get", permissions=["compute.images.get"])
+def gcp_compute_image_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified image.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -5769,8 +5769,7 @@ def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandRe
     project = args.get("project_id")
     image = args.get("image")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().get(project=project, image=image).execute()
+    response = client.images().get(project=project, image=image).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -5793,12 +5792,13 @@ def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def gcp_compute_image_get_from_family(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-get-from-family", permissions=["compute.images.get"])
+def gcp_compute_image_get_from_family(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the latest image that is part of an image family and is not deprecated.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id' and 'family'.
 
     Returns:
@@ -5807,8 +5807,7 @@ def gcp_compute_image_get_from_family(creds: Credentials, args: dict[str, Any]) 
     project_id = args.get("project_id")
     family = args.get("family")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().getFromFamily(project=project_id, family=family).execute()  # pylint: disable=E1101
+    response = client.images().getFromFamily(project=project_id, family=family).execute()  # pylint: disable=E1101
 
     data_res = {
         "id": response.get("id"),
@@ -5832,12 +5831,13 @@ def gcp_compute_image_get_from_family(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-images-list", permissions=["compute.images.list"])
+def gcp_compute_images_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all Compute Engine images in a specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
@@ -5865,8 +5865,7 @@ def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().list(**params).execute()  # pylint: disable=E1101
+    response = client.images().list(**params).execute()  # pylint: disable=E1101
     items = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     headers = ["name", "id", "family", "status", "creationTimestamp"]
@@ -5885,12 +5884,13 @@ def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> Command
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=response)
 
 
-def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-delete", permissions=["compute.images.delete"])
+def gcp_compute_image_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified image.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id' and 'image'.
 
     Returns:
@@ -5899,8 +5899,7 @@ def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> Comman
     project_id = args.get("project_id")
     image = args.get("image")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().delete(project=project_id, image=image).execute()  # pylint: disable=E1101
+    response = client.images().delete(project=project_id, image=image).execute()  # pylint: disable=E1101
 
     hr = tableToMarkdown(
         "Google Cloud Compute Image Delete Operation Started Successfully",
@@ -5915,12 +5914,13 @@ def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> Comman
     )
 
 
-def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-labels-set", permissions=["compute.images.setLabels"])
+def gcp_compute_image_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on an image.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'image', 'labels', and 'label_fingerprint'.
 
     Returns:
@@ -5935,8 +5935,7 @@ def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> Co
 
     body = {"labels": labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().setLabels(project=project_id, resource=image, body=body).execute()  # pylint: disable=E1101
+    response = client.images().setLabels(project=project_id, resource=image, body=body).execute()  # pylint: disable=E1101
 
     hr = tableToMarkdown(
         f"Google Cloud Compute Image {image} Labels Update Operation Started Successfully",
@@ -5954,12 +5953,13 @@ def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gcp_compute_image_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-insert", permissions=["compute.images.create"])
+def gcp_compute_image_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates an image in the specified project using the data included in the request.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'name', and the various optional
             image source and encryption fields.
 
@@ -6016,10 +6016,9 @@ def gcp_compute_image_insert(creds: Credentials, args: dict[str, Any]) -> Comman
         }
     )
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Image insert body keys for project {project_id}: {list(body.keys()) if isinstance(body, dict) else []}")
     response = (
-        compute.images()  # pylint: disable=E1101
+        client.images()  # pylint: disable=E1101
         .insert(project=project_id, forceCreate=force_create, body=body)
         .execute()
     )
@@ -6131,11 +6130,12 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
     )
 
 
-def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-get", permissions=["compute.instanceGroups.get"])
+def gcp_compute_instance_group_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified instance group.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -6144,8 +6144,7 @@ def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> 
     instance_group = args.get("instance_group")
     zone = args.get("zone")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instanceGroups().get(project=project, zone=zone, instanceGroup=instance_group).execute()
+    response = client.instanceGroups().get(project=project, zone=zone, instanceGroup=instance_group).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -6168,12 +6167,13 @@ def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> 
     )
 
 
-def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-groups-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_groups_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instance groups that are located in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, limit, filter, order_by and next_token.
 
     Returns:
@@ -6197,9 +6197,8 @@ def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .list(**request_params)
         .execute()
     )
@@ -6238,12 +6237,13 @@ def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-groups-aggregated-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_groups_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instance groups in the specified project across all zones.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, limit, filter, order_by and next_token.
 
     Returns:
@@ -6265,9 +6265,8 @@ def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[s
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_aggregated_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .aggregatedList(**request_params)
         .execute()
     )
@@ -6307,12 +6306,13 @@ def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[s
     )
 
 
-def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_group_instances_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the instances in the specified instance group.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group, instance_state, limit,
             filter, order_by and next_token.
 
@@ -6339,9 +6339,8 @@ def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str
     )
     demisto.debug(f"[GCP: gcp_compute_instance_group_instances_list] Request params: {request_params}, body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .listInstances(**request_params, body=body)
         .execute()
     )
@@ -6378,12 +6377,13 @@ def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str
     )
 
 
-def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-insert", permissions=["compute.instanceGroups.create"])
+def gcp_compute_instance_group_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates an instance group in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, name, description, named_ports and network.
 
     Returns:
@@ -6404,9 +6404,8 @@ def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) 
     )
     demisto.debug(f"Instance group insert body for project {project_id} in zone {zone}: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .insert(project=project_id, zone=zone, body=body)
         .execute()
     )
@@ -6427,12 +6426,13 @@ def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-delete", permissions=["compute.instanceGroups.delete"])
+def gcp_compute_instance_group_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified instance group. The instances in the group are not deleted.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone and instance_group.
 
     Returns:
@@ -6443,9 +6443,8 @@ def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) 
     instance_group = args["instance_group"]
     demisto.debug(f"Deleting instance group {instance_group} in project {project_id} and zone {zone}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .delete(project=project_id, zone=zone, instanceGroup=instance_group)
         .execute()
     )
@@ -6466,13 +6465,14 @@ def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-add", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_instances_add(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Adds a list of instances to the specified instance group.
     All of the instances in the instance group must be in the same network or subnetwork.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group and instances.
 
     Returns:
@@ -6486,9 +6486,8 @@ def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str,
     body = {"instances": [{"instance": instance} for instance in instances]}
     demisto.debug(f"Instance group {instance_group} add instances body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .addInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
         .execute()
     )
@@ -6509,12 +6508,13 @@ def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str,
     )
 
 
-def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-remove", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_instances_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes one or more instances from the specified instance group, but does not delete those instances.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group and instances.
 
     Returns:
@@ -6528,9 +6528,8 @@ def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[s
     body = {"instances": [{"instance": instance} for instance in instances]}
     demisto.debug(f"Instance group {instance_group} remove instances body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .removeInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
         .execute()
     )
@@ -6551,12 +6550,13 @@ def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[s
     )
 
 
-def gcp_compute_instance_group_named_ports_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-named-ports-set", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_named_ports_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the named ports for the specified instance group.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group, named_ports and fingerprint.
 
     Returns:
@@ -6575,9 +6575,8 @@ def gcp_compute_instance_group_named_ports_set(creds: Credentials, args: dict[st
     )
     demisto.debug(f"Instance group {instance_group} set named ports body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
+        client.instanceGroups()  # pylint: disable=E1101
         .setNamedPorts(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
         .execute()
     )
@@ -7599,11 +7598,12 @@ def compute_global_address_delete(client: Resource, args: dict[str, Any]) -> Com
     )
 
 
-def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-type-get", permissions=["compute.machineTypes.get"])
+def gcp_compute_machine_type_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified machine type.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'machine_type' and 'zone'.
 
     Returns:
@@ -7613,9 +7613,8 @@ def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> Co
     zone = extract_zone_name(args.get("zone"))
     machine_type = args.get("machine_type")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()  # pylint: disable=E1101
+        client.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()  # pylint: disable=E1101
     )
     demisto.debug(f"GCP Compute machine type get response for {project_id}: retrieved machine type {response.get('name')}")
 
@@ -7636,11 +7635,12 @@ def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-types-list", permissions=["compute.machineTypes.list"])
+def gcp_compute_machine_types_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of machine types available in the specified zone.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'zone'. May include 'limit', 'filter', 'order_by' and 'next_token'.
 
     Returns:
@@ -7661,8 +7661,7 @@ def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> 
     )
     demisto.debug(f"GCP Compute machine types list request arguments: {kwargs}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.machineTypes().list(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().list(**kwargs).execute()  # pylint: disable=E1101
     machine_types = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     demisto.debug(
@@ -7689,11 +7688,12 @@ def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> 
     )
 
 
-def gcp_compute_machine_types_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-types-aggregated-list", permissions=["compute.machineTypes.list"])
+def gcp_compute_machine_types_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of machine types across all zones of the specified project.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'limit', 'filter', 'order_by' and 'next_token'.
 
     Returns:
@@ -7713,8 +7713,7 @@ def gcp_compute_machine_types_aggregated_list(creds: Credentials, args: dict[str
     )
     demisto.debug(f"GCP Compute machine types aggregated list request arguments: {kwargs}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.machineTypes().aggregatedList(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().aggregatedList(**kwargs).execute()  # pylint: disable=E1101
     machine_types: list[dict[str, Any]] = []
     for scope, scoped_list in response.get("items", {}).items():
         if warning := scoped_list.get("warning"):
@@ -8298,41 +8297,9 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
 # New commands should register with @GCPIntegration.register instead of being added here.
 COMMANDS_MAPPING: dict[str, Callable] = {
     # Compute Engine commands
-    "gcp-compute-instances-aggregated-list-by-ip": compute_instances_aggregated_list_by_ip,
     "gcp-compute-subnet-update": compute_subnet_update,
-    "gcp-compute-instance-service-account-set": compute_instance_service_account_set,
-    "gcp-compute-instance-service-account-remove": compute_instance_service_account_remove,
-    "gcp-compute-instance-start": compute_instance_start,
-    "gcp-compute-instance-stop": compute_instance_stop,
-    "gcp-compute-instance-insert": compute_instance_insert,
-    "gcp-compute-instance-delete": compute_instance_delete,
-    "gcp-compute-instance-reset": compute_instance_reset,
-    "gcp-compute-instance-metadata-set": compute_instance_metadata_set,
-    "gcp-compute-instance-machine-type-set": compute_instance_machine_type_set,
-    "gcp-compute-instances-aggregated-list": compute_instances_aggregated_list,
-    "gcp-compute-instances-list": gcp_compute_instances_list_command,
-    "gcp-compute-instance-get": gcp_compute_instance_get_command,
-    "gcp-compute-instance-labels-set": gcp_compute_instance_label_set_command,
-    "gcp-compute-image-get": gcp_compute_image_get,
-    "gcp-compute-image-get-from-family": gcp_compute_image_get_from_family,
-    "gcp-compute-images-list": gcp_compute_images_list,
-    "gcp-compute-image-delete": gcp_compute_image_delete,
-    "gcp-compute-image-labels-set": gcp_compute_image_labels_set,
-    "gcp-compute-image-insert": gcp_compute_image_insert,
-    "gcp-compute-instance-group-get": gcp_compute_instance_group_get,
-    "gcp-compute-instance-groups-list": gcp_compute_instance_groups_list,
-    "gcp-compute-instance-groups-aggregated-list": gcp_compute_instance_groups_aggregated_list,
-    "gcp-compute-instance-group-instances-list": gcp_compute_instance_group_instances_list,
-    "gcp-compute-instance-group-insert": gcp_compute_instance_group_insert,
-    "gcp-compute-instance-group-delete": gcp_compute_instance_group_delete,
-    "gcp-compute-instance-group-instances-add": gcp_compute_instance_group_instances_add,
-    "gcp-compute-instance-group-instances-remove": gcp_compute_instance_group_instances_remove,
-    "gcp-compute-instance-group-named-ports-set": gcp_compute_instance_group_named_ports_set,
     "gcp-compute-region-operation-wait": gcp_compute_region_operation_wait,
     "gcp-compute-global-operation-wait": gcp_compute_global_operation_wait,
-    "gcp-compute-machine-type-get": gcp_compute_machine_type_get,
-    "gcp-compute-machine-types-list": gcp_compute_machine_types_list,
-    "gcp-compute-machine-types-aggregated-list": gcp_compute_machine_types_aggregated_list,
     "gcp-compute-global-operation-get": compute_global_operation_get,
     "gcp-compute-zone-operation-get": compute_zone_operation_get,
     "gcp-compute-region-operation-get": compute_region_operation_get,
