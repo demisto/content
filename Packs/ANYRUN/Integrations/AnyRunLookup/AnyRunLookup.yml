@@ -46,19 +46,17 @@ configuration:
   - Enabled
   required: false
   section: Connect
-  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored. If Team ID and Customer ID are hidden when reopening an enabled instance, select Disabled and then Enabled to display them.
+  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored.
 - display: Team ID
   name: team_id
   type: 0
   required: false
-  hidden: true
   section: Connect
   additionalinfo: Optional Teamspace team ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
 - display: Customer ID
   name: customer_id
   type: 0
   required: false
-  hidden: true
   section: Connect
   additionalinfo: Optional Teamspace customer ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
 description: TI Lookup is a searchable database of IOCs, IOAs, IOBs, and events for threat hunting and a service for browsing malicious files by their content.
@@ -966,7 +964,7 @@ script:
     - contextPath: DBotScore.Vendor
       description: The vendor used to calculate the score.
       type: String
-  dockerimage: demisto/anyrun-sdk:1.0.0.15744606
+  dockerimage: demisto/anyrun-sdk:1.0.0.16085467
   subtype: python3
   runonce: false
   script: '-'
@@ -974,15 +972,3 @@ script:
 tests:
 - No tests
 fromversion: 6.0.0
-triggers:
-- conditions:
-  - name: enable_teamspace
-    operator: not_equal
-    value: Enabled
-  effects:
-  - name: team_id
-    action:
-      hidden: true
-  - name: customer_id
-    action:
-      hidden: true

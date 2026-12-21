@@ -73,6 +73,12 @@ SUBMISSION_OPTIONS = [
     pytest.param({}, {}, {}, id="legacy-defaults"),
     pytest.param({"enable_teamspace": "Disabled"}, {"case_id": "case", "create_case": True}, {}, id="disabled"),
     pytest.param(
+        {"enable_teamspace": "Disabled"}, {"case_id": "", "create_case": True}, {}, id="disabled-create-case"
+    ),
+    pytest.param(
+        {"enable_teamspace": "Disabled"}, {"case_id": " \t", "create_case": "true"}, {}, id="disabled-create-case-string"
+    ),
+    pytest.param(
         {"enable_teamspace": "Disabled"}, {"case_id": 123, "create_case": "invalid"}, {}, id="disabled-invalid-values"
     ),
     pytest.param({"enable_teamspace": "false"}, {"case_id": "case", "create_case": "true"}, {}, id="disabled-string"),

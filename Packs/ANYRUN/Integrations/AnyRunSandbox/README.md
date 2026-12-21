@@ -44,8 +44,7 @@ Integration is officially supported from XSOAR 8.x
 ## Teamspace
 
 Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
-These fields are hidden initially and appear when you select **Enabled** on clients that support conditional fields.
-When reopening an enabled instance, the fields may remain hidden. Select **Disabled**, then **Enabled**, to display them.
+Team ID and Customer ID are always visible and optional.
 Leave either ID empty to use the server default. When Teamspace is disabled (the default),
 the IDs are ignored even if values were previously saved.
 
