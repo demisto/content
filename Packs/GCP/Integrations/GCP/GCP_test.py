@@ -1282,7 +1282,6 @@ def test_container_cluster_security_update_master_auth_networks(mocker):
     }
 
     # Mock credentials
-    mock_creds = mocker.Mock(spec=Credentials)
 
     # Mock response
     mock_response = {"name": "operation-123", "status": "RUNNING"}
@@ -1291,10 +1290,8 @@ def test_container_cluster_security_update_master_auth_networks(mocker):
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().update().execute.return_value = mock_response
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
-
     # Execute the function
-    result = container_cluster_security_update(mock_creds, args)
+    result = container_cluster_security_update(mock_container, args)
 
     # Verify correct parameters were used
     called_args, called_kwargs = mock_container.projects().locations().clusters().update.call_args
@@ -10012,15 +10009,13 @@ def test_container_cluster_list_success(mocker):
     """
     from GCP import gke_clusters_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"clusters": [{"name": "mock-cluster-1", "status": "RUNNING", "location": "us-central1-c"}]}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().list().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
-    result = gke_clusters_list(mock_creds, args)
+    result = gke_clusters_list(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().list.call_args
     assert called_kwargs["parent"] == "projects/mock_project_id/locations/us-central1-c"
@@ -10036,13 +10031,11 @@ def test_container_cluster_list_no_results(mocker):
     """
     from GCP import gke_clusters_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().list().execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
-    result = gke_clusters_list(mock_creds, args)
+    result = gke_clusters_list(mock_container, args)
 
     assert result.outputs is None
     assert "No clusters found" in result.readable_output
@@ -10057,15 +10050,13 @@ def test_container_cluster_get_success(mocker):
     """
     from GCP import gke_cluster_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "mock-cluster-1", "status": "RUNNING", "location": "us-central1-c"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().get().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "resource_name": "mock-cluster-1"}
-    result = gke_cluster_get(mock_creds, args)
+    result = gke_cluster_get(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().get.call_args
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1-c/clusters/mock-cluster-1"
@@ -10082,15 +10073,13 @@ def test_container_node_pool_list_success(mocker):
     """
     from GCP import gke_node_pools_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"nodePools": [{"name": "mock-pool-1", "status": "RUNNING", "version": "1.29"}]}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().list().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "cluster": "mock-cluster-1"}
-    result = gke_node_pools_list(mock_creds, args)
+    result = gke_node_pools_list(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().nodePools().list.call_args
     assert called_kwargs["parent"] == "projects/mock_project_id/locations/us-central1-c/clusters/mock-cluster-1"
@@ -10107,12 +10096,10 @@ def test_container_node_pool_get_success(mocker):
     """
     from GCP import gke_node_pool_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "mock-pool-1", "status": "RUNNING", "version": "1.29"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().get().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10120,7 +10107,7 @@ def test_container_node_pool_get_success(mocker):
         "cluster": "mock-cluster-1",
         "node_pool": "mock-pool-1",
     }
-    result = gke_node_pool_get(mock_creds, args)
+    result = gke_node_pool_get(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().nodePools().get.call_args
     assert (
@@ -10139,12 +10126,10 @@ def test_container_node_pool_management_set_success(mocker):
     """
     from GCP import gke_node_pool_management_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "RUNNING"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().setManagement().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10154,7 +10139,7 @@ def test_container_node_pool_management_set_success(mocker):
         "auto_repair": "true",
         "auto_upgrade": "false",
     }
-    result = gke_node_pool_management_set(mock_creds, args)
+    result = gke_node_pool_management_set(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().nodePools().setManagement.call_args
     assert (
@@ -10175,15 +10160,13 @@ def test_container_operation_list_success(mocker):
     """
     from GCP import gke_operations_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"operations": [{"name": "operation-123", "status": "DONE", "operationType": "UPGRADE_MASTER"}]}
 
     mock_container = MagicMock()
     mock_container.projects().locations().operations().list().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
-    result = gke_operations_list(mock_creds, args)
+    result = gke_operations_list(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().operations().list.call_args
     assert called_kwargs["parent"] == "projects/mock_project_id/locations/us-central1-c"
@@ -10200,15 +10183,13 @@ def test_container_operation_get_success(mocker):
     """
     from GCP import gke_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "DONE", "operationType": "UPGRADE_MASTER"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().operations().get().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "operation": "operation-123"}
-    result = gke_operation_get(mock_creds, args)
+    result = gke_operation_get(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().operations().get.call_args
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1-c/operations/operation-123"
@@ -10226,17 +10207,100 @@ def test_container_operation_get_api_error_propagates(mocker):
 
     from GCP import gke_operation_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().operations().get().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "operation": "operation-123"}
     with pytest.raises(HttpError):
-        gke_operation_get(mock_creds, args)
+        gke_operation_get(mock_container, args)
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        (
+            "gcp-container-cluster-security-update",
+            "container_cluster_security_update",
+            ["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+        ),
+        (
+            "gcp-gke-cluster-security-update",
+            "container_cluster_security_update",
+            ["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+        ),
+        (
+            "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action",
+            "container_cluster_security_update",
+            ["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+        ),
+        (
+            "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action",
+            "container_cluster_security_update",
+            ["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+        ),
+        ("gcp-gke-cluster-legacy-abac-auth-set", "gke_cluster_legacy_abac_auth_set", ["container.clusters.update"]),
+        ("gcp-gke-clusters-list", "gke_clusters_list", ["container.clusters.list"]),
+        ("gcp-gke-cluster-get", "gke_cluster_get", ["container.clusters.get"]),
+        ("gcp-gke-node-pools-list", "gke_node_pools_list", ["container.clusters.get"]),
+        ("gcp-gke-node-pool-get", "gke_node_pool_get", ["container.clusters.get"]),
+        ("gcp-gke-node-pool-management-set", "gke_node_pool_management_set", ["container.clusters.update"]),
+        ("gcp-gke-operations-list", "gke_operations_list", ["container.operations.list"]),
+        ("gcp-gke-operation-get", "gke_operation_get", ["container.operations.get"]),
+        ("gcp-gke-operation-cancel", "gke_operation_cancel", ["container.operations.update"]),
+    ],
+)
+def test_container_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A GKE / Container command (or one of the security-update aliases and quick actions) that was migrated.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the CONTAINER service,
+          and has its permissions. The two security-update quick actions had no entry before and now inherit the base
+          command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.CONTAINER
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.CONTAINER, permissions)
+
+
+@pytest.mark.parametrize(
+    "command_name, expected_prefix",
+    [
+        ("gcp-container-cluster-security-update", "GCP.Container.Operations"),
+        ("gcp-gke-cluster-security-update", "GCP.GKE.Operations"),
+        ("gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action", "GCP.GKE.Operations"),
+    ],
+)
+def test_container_cluster_security_update_output_prefix_follows_invoked_command(mocker, command_name, expected_prefix):
+    """
+    Given: One handler registered under several command names.
+    When: GCPIntegration.execute_command dispatches each name to it.
+    Then: The output prefix still depends on the invoked command name, exactly as before the migration:
+          GCP.Container.Operations for the base command and GCP.GKE.Operations for the aliases and quick actions.
+    """
+    from GCP import GCPIntegration
+
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mocker.patch("GCP.demisto.command", return_value=command_name)
+    mock_container = MagicMock()
+    mock_container.projects().locations().clusters().update().execute.return_value = {"name": "operation-1"}
+    mocker.patch.object(GCPIntegration, "get_client", return_value=mock_container)
+    args = {
+        "project_id": "p1",
+        "region": "us-central1",
+        "resource_name": "cluster-1",
+        "enable_intra_node_visibility": "true",
+    }
+
+    result = GCPIntegration(command_name, args, {}).execute_command({})
+
+    assert result.outputs_prefix == expected_prefix
 
 
 def test_container_cluster_security_update_no_flag_raises(mocker):
@@ -10247,12 +10311,9 @@ def test_container_cluster_security_update_no_flag_raises(mocker):
     """
     from GCP import DemistoException, container_cluster_security_update
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
-
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "resource_name": "mock-cluster-1"}
     with pytest.raises(DemistoException, match="Only one update can be applied"):
-        container_cluster_security_update(mock_creds, args)
+        container_cluster_security_update(MagicMock(), args)
 
 
 def test_container_operation_cancel_success(mocker):
@@ -10264,13 +10325,11 @@ def test_container_operation_cancel_success(mocker):
     """
     from GCP import gke_operation_cancel
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_container = MagicMock()
     mock_container.projects().locations().operations().cancel().execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "operation": "operation-123"}
-    result = gke_operation_cancel(mock_creds, args)
+    result = gke_operation_cancel(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().operations().cancel.call_args
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1-c/operations/operation-123"
@@ -10287,12 +10346,10 @@ def test_container_cluster_security_update_binary_authorization(mocker):
     """
     from GCP import container_cluster_security_update
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "RUNNING"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().update().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10300,7 +10357,7 @@ def test_container_cluster_security_update_binary_authorization(mocker):
         "resource_name": "mock-cluster-1",
         "enable_binary_authorization": "true",
     }
-    result = container_cluster_security_update(mock_creds, args)
+    result = container_cluster_security_update(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().update.call_args
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1-c/clusters/mock-cluster-1"
@@ -10317,12 +10374,10 @@ def test_container_cluster_security_update_addons(mocker):
     """
     from GCP import container_cluster_security_update
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "RUNNING"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().update().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10330,7 +10385,7 @@ def test_container_cluster_security_update_addons(mocker):
         "resource_name": "mock-cluster-1",
         "enable_http_load_balancing": "false",
     }
-    result = container_cluster_security_update(mock_creds, args)
+    result = container_cluster_security_update(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().update.call_args
     addons = called_kwargs["body"]["update"]["desiredAddonsConfig"]
@@ -10347,12 +10402,10 @@ def test_container_cluster_legacy_abac_auth_set(mocker):
     """
     from GCP import gke_cluster_legacy_abac_auth_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "RUNNING"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().setLegacyAbac().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10360,7 +10413,7 @@ def test_container_cluster_legacy_abac_auth_set(mocker):
         "resource_name": "mock-cluster-1",
         "enabled": "true",
     }
-    result = gke_cluster_legacy_abac_auth_set(mock_creds, args)
+    result = gke_cluster_legacy_abac_auth_set(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().setLegacyAbac.call_args
     assert called_kwargs["name"] == "projects/mock_project_id/locations/us-central1-c/clusters/mock-cluster-1"
@@ -10376,10 +10429,8 @@ def test_container_cluster_legacy_abac_auth_set_disable(mocker):
     """
     from GCP import gke_cluster_legacy_abac_auth_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().setLegacyAbac().execute.return_value = {"name": "operation-123"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10387,7 +10438,7 @@ def test_container_cluster_legacy_abac_auth_set_disable(mocker):
         "resource_name": "mock-cluster-1",
         "enabled": "false",
     }
-    gke_cluster_legacy_abac_auth_set(mock_creds, args)
+    gke_cluster_legacy_abac_auth_set(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().setLegacyAbac.call_args
     assert called_kwargs["body"]["enabled"] is False
@@ -10402,12 +10453,10 @@ def test_container_cluster_security_update_stackdriver_kubernetes(mocker):
     """
     from GCP import container_cluster_security_update
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_response = {"name": "operation-123", "status": "RUNNING"}
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().update().execute.return_value = mock_response
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10415,7 +10464,7 @@ def test_container_cluster_security_update_stackdriver_kubernetes(mocker):
         "resource_name": "mock-cluster-1",
         "enable_stackdriver_kubernetes": "true",
     }
-    result = container_cluster_security_update(mock_creds, args)
+    result = container_cluster_security_update(mock_container, args)
 
     called_args, called_kwargs = mock_container.projects().locations().clusters().update.call_args
     update_body = called_kwargs["body"]["update"]
@@ -10432,13 +10481,11 @@ def test_container_node_pool_list_no_results(mocker):
     """
     from GCP import gke_node_pools_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().list().execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "cluster": "mock-cluster-1"}
-    result = gke_node_pools_list(mock_creds, args)
+    result = gke_node_pools_list(mock_container, args)
 
     assert result.outputs is None
     assert "No node pools found" in result.readable_output
@@ -10452,13 +10499,11 @@ def test_container_operation_list_no_results(mocker):
     """
     from GCP import gke_operations_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_container = MagicMock()
     mock_container.projects().locations().operations().list().execute.return_value = {}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
-    result = gke_operations_list(mock_creds, args)
+    result = gke_operations_list(mock_container, args)
 
     assert result.outputs is None
     assert "No operations found" in result.readable_output
@@ -10472,9 +10517,6 @@ def test_container_node_pool_management_set_no_flag_raises(mocker):
     """
     from GCP import DemistoException, gke_node_pool_management_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=MagicMock())
-
     args = {
         "project_id": "mock_project_id",
         "region": "us-central1-c",
@@ -10482,7 +10524,7 @@ def test_container_node_pool_management_set_no_flag_raises(mocker):
         "node_pool": "mock-pool-1",
     }
     with pytest.raises(DemistoException, match="at least one of 'auto_repair' or 'auto_upgrade'"):
-        gke_node_pool_management_set(mock_creds, args)
+        gke_node_pool_management_set(MagicMock(), args)
 
 
 def test_container_clusters_list_api_error_propagates(mocker):
@@ -10495,17 +10537,15 @@ def test_container_clusters_list_api_error_propagates(mocker):
 
     from GCP import gke_clusters_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().list().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
     with pytest.raises(HttpError):
-        gke_clusters_list(mock_creds, args)
+        gke_clusters_list(mock_container, args)
 
 
 def test_container_cluster_get_api_error_propagates(mocker):
@@ -10518,17 +10558,15 @@ def test_container_cluster_get_api_error_propagates(mocker):
 
     from GCP import gke_cluster_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=404, reason="Not Found")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "cluster not found"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().get().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "resource_name": "mock-cluster-1"}
     with pytest.raises(HttpError):
-        gke_cluster_get(mock_creds, args)
+        gke_cluster_get(mock_container, args)
 
 
 def test_container_node_pools_list_api_error_propagates(mocker):
@@ -10541,17 +10579,15 @@ def test_container_node_pools_list_api_error_propagates(mocker):
 
     from GCP import gke_node_pools_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().list().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "cluster": "mock-cluster-1"}
     with pytest.raises(HttpError):
-        gke_node_pools_list(mock_creds, args)
+        gke_node_pools_list(mock_container, args)
 
 
 def test_container_node_pool_get_api_error_propagates(mocker):
@@ -10564,13 +10600,11 @@ def test_container_node_pool_get_api_error_propagates(mocker):
 
     from GCP import gke_node_pool_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=404, reason="Not Found")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "node pool not found"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().get().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10579,7 +10613,7 @@ def test_container_node_pool_get_api_error_propagates(mocker):
         "node_pool": "mock-pool-1",
     }
     with pytest.raises(HttpError):
-        gke_node_pool_get(mock_creds, args)
+        gke_node_pool_get(mock_container, args)
 
 
 def test_container_node_pool_management_set_api_error_propagates(mocker):
@@ -10592,13 +10626,11 @@ def test_container_node_pool_management_set_api_error_propagates(mocker):
 
     from GCP import gke_node_pool_management_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().nodePools().setManagement().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10608,7 +10640,7 @@ def test_container_node_pool_management_set_api_error_propagates(mocker):
         "auto_repair": "true",
     }
     with pytest.raises(HttpError):
-        gke_node_pool_management_set(mock_creds, args)
+        gke_node_pool_management_set(mock_container, args)
 
 
 def test_container_operations_list_api_error_propagates(mocker):
@@ -10621,17 +10653,15 @@ def test_container_operations_list_api_error_propagates(mocker):
 
     from GCP import gke_operations_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().operations().list().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c"}
     with pytest.raises(HttpError):
-        gke_operations_list(mock_creds, args)
+        gke_operations_list(mock_container, args)
 
 
 def test_container_operation_cancel_api_error_propagates(mocker):
@@ -10644,17 +10674,15 @@ def test_container_operation_cancel_api_error_propagates(mocker):
 
     from GCP import gke_operation_cancel
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=404, reason="Not Found")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "operation not found"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().operations().cancel().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {"project_id": "mock_project_id", "region": "us-central1-c", "operation": "operation-123"}
     with pytest.raises(HttpError):
-        gke_operation_cancel(mock_creds, args)
+        gke_operation_cancel(mock_container, args)
 
 
 def test_container_cluster_legacy_abac_auth_set_api_error_propagates(mocker):
@@ -10667,13 +10695,11 @@ def test_container_cluster_legacy_abac_auth_set_api_error_propagates(mocker):
 
     from GCP import gke_cluster_legacy_abac_auth_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().setLegacyAbac().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10682,7 +10708,7 @@ def test_container_cluster_legacy_abac_auth_set_api_error_propagates(mocker):
         "enabled": "true",
     }
     with pytest.raises(HttpError):
-        gke_cluster_legacy_abac_auth_set(mock_creds, args)
+        gke_cluster_legacy_abac_auth_set(mock_container, args)
 
 
 def test_container_cluster_security_update_api_error_propagates(mocker):
@@ -10695,13 +10721,11 @@ def test_container_cluster_security_update_api_error_propagates(mocker):
 
     from GCP import container_cluster_security_update
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_resp = mocker.Mock(status=403, reason="Forbidden")
     http_error = HttpError(resp=mock_resp, content=b'{"error": {"message": "permission denied"}}')
 
     mock_container = MagicMock()
     mock_container.projects().locations().clusters().update().execute.side_effect = http_error
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_container)
 
     args = {
         "project_id": "mock_project_id",
@@ -10710,7 +10734,7 @@ def test_container_cluster_security_update_api_error_propagates(mocker):
         "enable_binary_authorization": "true",
     }
     with pytest.raises(HttpError):
-        container_cluster_security_update(mock_creds, args)
+        container_cluster_security_update(mock_container, args)
 
 
 # ---------------------------------------------------------------------------

@@ -2405,7 +2405,23 @@ def _container_operation_result(response: dict[str, Any], title: str, outputs_pr
     )
 
 
-def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-gke-cluster-security-update",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+def container_cluster_security_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates security-related configurations for a GKE cluster.
 
@@ -2413,7 +2429,7 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
     security flags.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name' and optional security flags.
             - enable_intra_node_visibility: Whether to enable intra-node visibility.
             - enable_master_authorized_networks: Whether to enable master authorized networks (required if cidrs provided).
@@ -2456,8 +2472,7 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
             "To apply CIDRs, you must enable Master Authorized Networks."
         )
 
-    container = GCPServices.CONTAINER.build(creds)
-    clusters = container.projects().locations().clusters()  # pylint: disable=E1101
+    clusters = client.projects().locations().clusters()  # pylint: disable=E1101
 
     enable_stackdriver = arg_to_bool_or_none(args.get("enable_stackdriver_kubernetes"))
     update_fields: dict[str, Any] = {
@@ -2503,14 +2518,15 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-cluster-legacy-abac-auth-set", permissions=["container.clusters.update"])
+def gke_cluster_legacy_abac_auth_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Enables or disables legacy ABAC authorization for a GKE cluster.
 
     Uses the dedicated clusters.setLegacyAbac endpoint (not part of clusters.update).
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name' and 'enabled'.
 
     Returns:
@@ -2521,9 +2537,8 @@ def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -
     resource_name = args.get("resource_name")
     cluster_path = f"projects/{project_id}/locations/{region}/clusters/{resource_name}"
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .setLegacyAbac(name=cluster_path, body={"enabled": argToBoolean(args.get("enabled"))})
@@ -2536,12 +2551,13 @@ def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-clusters-list", permissions=["container.clusters.list"])
+def gke_clusters_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all GKE clusters owned by a project in a specified location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'region' (location, e.g. "us-central1-c" or "-" for all).
 
     Returns:
@@ -2550,9 +2566,8 @@ def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResult
     project_id = args.get("project_id")
     region = args.get("region")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .list(parent=f"projects/{project_id}/locations/{region}")
@@ -2579,12 +2594,13 @@ def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-cluster-get", permissions=["container.clusters.get"])
+def gke_cluster_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'resource_name' (cluster name).
 
     Returns:
@@ -2594,9 +2610,8 @@ def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     region = args.get("region")
     resource_name = args.get("resource_name")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .get(name=f"projects/{project_id}/locations/{region}/clusters/{resource_name}")
@@ -2619,12 +2634,13 @@ def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pools-list", permissions=["container.clusters.get"])
+def gke_node_pools_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the node pools for a GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'cluster' (cluster name).
 
     Returns:
@@ -2634,9 +2650,8 @@ def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     region = args.get("region")
     cluster = args.get("cluster")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .nodePools()
@@ -2664,12 +2679,13 @@ def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pool-get", permissions=["container.clusters.get"])
+def gke_node_pool_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific node pool in a GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'cluster' and 'node_pool'.
 
     Returns:
@@ -2680,9 +2696,8 @@ def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     cluster = args.get("cluster")
     node_pool = args.get("node_pool")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .nodePools()
@@ -2706,12 +2721,13 @@ def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pool-management-set", permissions=["container.clusters.update"])
+def gke_node_pool_management_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Enables or disables the auto-repair and/or auto-upgrade management features of a node pool.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'cluster', 'node_pool' and at least one of
             'auto_repair' or 'auto_upgrade'.
 
@@ -2732,9 +2748,8 @@ def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> Co
     if not management:
         raise DemistoException("You must provide at least one of 'auto_repair' or 'auto_upgrade'.")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .clusters()
         .nodePools()
@@ -2751,12 +2766,13 @@ def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operations-list", permissions=["container.operations.list"])
+def gke_operations_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all GKE operations in a project for a specified location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'region' (location, e.g. "us-central1-c" or "-" for all).
 
     Returns:
@@ -2765,9 +2781,8 @@ def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     project_id = args.get("project_id")
     region = args.get("region")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .operations()
         .list(parent=f"projects/{project_id}/locations/{region}")
@@ -2794,12 +2809,13 @@ def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operation-get", permissions=["container.operations.get"])
+def gke_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific GKE operation.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation' (operation name).
 
     Returns:
@@ -2809,9 +2825,8 @@ def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     region = args.get("region")
     operation = args.get("operation")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .operations()
         .get(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -2834,12 +2849,13 @@ def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_operation_cancel(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operation-cancel", permissions=["container.operations.update"])
+def gke_operation_cancel(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Cancels a specific GKE operation.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation' (operation name).
 
     Returns:
@@ -2849,9 +2865,8 @@ def gke_operation_cancel(creds: Credentials, args: dict[str, Any]) -> CommandRes
     region = args.get("region")
     operation = args.get("operation")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .operations()
         .cancel(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -8353,17 +8368,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-storage-bucket-object-delete": storage_bucket_object_delete,
     "gcp-storage-bucket-object-policy-delete": storage_bucket_object_policy_delete,
     # Container (GKE) commands
-    "gcp-container-cluster-security-update": container_cluster_security_update,
-    "gcp-gke-cluster-legacy-abac-auth-set": gke_cluster_legacy_abac_auth_set,
-    "gcp-gke-clusters-list": gke_clusters_list,
-    "gcp-gke-cluster-get": gke_cluster_get,
-    "gcp-gke-node-pools-list": gke_node_pools_list,
-    "gcp-gke-node-pool-get": gke_node_pool_get,
-    "gcp-gke-node-pool-management-set": gke_node_pool_management_set,
-    "gcp-gke-operations-list": gke_operations_list,
-    "gcp-gke-operation-get": gke_operation_get,
-    "gcp-gke-operation-cancel": gke_operation_cancel,
-    "gcp-gke-cluster-security-update": container_cluster_security_update,
     # IAM commands
     # Resource Manager commands
     # BigQuery commands
@@ -8376,8 +8380,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action": compute_subnet_update,
     "gcp-compute-enable-private-ip-access-on-subnet-quick-action": compute_subnet_update,
     # Quick Actions - Container Cluster Security
-    "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action": container_cluster_security_update,  # noqa E501
-    "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action": container_cluster_security_update,  # noqa E501
     # Quick Actions - Storage Bucket Metadata
     "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action": storage_bucket_metadata_update,
     "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action": storage_bucket_metadata_update,
