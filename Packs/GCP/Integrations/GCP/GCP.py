@@ -4741,7 +4741,7 @@ def _kms_decode_plaintext(raw_plaintext: bytes) -> str | None:
 
 
 def _kms_set_key_version_state(
-    creds: Credentials,
+    client: Resource,
     project_id: str,
     location: str,
     key_ring: str,
@@ -4752,7 +4752,7 @@ def _kms_set_key_version_state(
     """Sets the state of a CryptoKeyVersion (used by the enable and disable commands).
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         project_id (str): The GCP project ID.
         location (str): The KMS location.
         key_ring (str): The KeyRing ID.
@@ -4763,12 +4763,11 @@ def _kms_set_key_version_state(
     Returns:
         CommandResults: The updated CryptoKeyVersion.
     """
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: _kms_set_key_version_state] Setting {version_name} to {state}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -4786,11 +4785,12 @@ def _kms_set_key_version_state(
     )
 
 
-def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-rings-list", permissions=["cloudkms.keyRings.list"])
+def kms_key_rings_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists the KeyRings available in a location, or across every location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, all_locations,
             limit and page_token.
 
@@ -4805,7 +4805,6 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     all_locations = argToBoolean(args.get("all_locations", False))
     locations = KMS_ALL_LOCATIONS if all_locations else [args.get("location", "global")]
 
-    kms_client = GCPServices.KMS.build(creds)
     key_rings: list[dict[str, Any]] = []
     next_page_token = None
     truncated = False
@@ -4820,7 +4819,7 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
         }
         remove_nulls_from_dictionary(request_params)
         demisto.debug(f"[GCP: kms_key_rings_list] Request params: {request_params}")
-        response = kms_client.projects().locations().keyRings().list(**request_params).execute()  # pylint: disable=E1101
+        response = client.projects().locations().keyRings().list(**request_params).execute()  # pylint: disable=E1101
         key_rings.extend(_kms_key_ring_to_context(key_ring, project_id, location) for key_ring in response.get("keyRings", []))
         if all_locations:
             # Each location is capped at `limit` and its page token cannot be forwarded
@@ -4859,11 +4858,12 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     return CommandResults(readable_output=hr, outputs=remove_empty_elements(outputs), raw_response=key_rings)
 
 
-def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-keys-list", permissions=["cloudkms.cryptoKeys.list"])
+def kms_keys_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists the CryptoKeys of a single KeyRing.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and key_state.
 
     Returns:
@@ -4888,9 +4888,8 @@ def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: kms_keys_list] Request params: {request_params}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()  # pylint: disable=E1101
+        client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()  # pylint: disable=E1101
     )
 
     keys = [_kms_key_to_context(key, project_id, location, key_ring) for key in response.get("cryptoKeys", [])]
@@ -4909,11 +4908,12 @@ def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     return CommandResults(readable_output=hr, outputs=remove_empty_elements(outputs), raw_response=response)
 
 
-def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-keys-list-all", permissions=["cloudkms.keyRings.list", "cloudkms.cryptoKeys.list"])
+def kms_keys_list_all(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists every CryptoKey across all KeyRings in a location, or across every location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, all_locations,
             key_state and limit.
 
@@ -4927,13 +4927,12 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
 
     locations = KMS_ALL_LOCATIONS if argToBoolean(args.get("all_locations", False)) else [args.get("location", "global")]
 
-    kms_client = GCPServices.KMS.build(creds)
     keys: list[dict[str, Any]] = []
     truncated = False
 
     for location in locations:
         key_rings_response = (
-            kms_client.projects()  # pylint: disable=E1101
+            client.projects()  # pylint: disable=E1101
             .locations()
             .keyRings()
             .list(parent=f"projects/{project_id}/locations/{location}", pageSize=limit)
@@ -4947,7 +4946,7 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
             request_params = {"parent": key_ring_name, "pageSize": limit, "filter": key_state}
             remove_nulls_from_dictionary(request_params)
             keys_response = (
-                kms_client.projects()  # pylint: disable=E1101
+                client.projects()  # pylint: disable=E1101
                 .locations()
                 .keyRings()
                 .cryptoKeys()
@@ -4991,11 +4990,12 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-get", permissions=["cloudkms.cryptoKeys.get"])
+def kms_key_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Retrieves the metadata of a single CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5006,11 +5006,10 @@ def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     key_ring = args.get("key_ring", "")
     crypto_key = args.get("crypto_key", "")
 
-    kms_client = GCPServices.KMS.build(creds)
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_key_get] Fetching {key_name}")
 
-    response = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
     hr = tableToMarkdown(
@@ -5026,11 +5025,12 @@ def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-create", permissions=["cloudkms.cryptoKeys.create"])
+def kms_key_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Creates a new CryptoKey within a KeyRing.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key and purpose.
 
     Returns:
@@ -5063,9 +5063,8 @@ def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     }
     demisto.debug(f"[GCP: kms_key_create] Request params: {request_params}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()  # pylint: disable=E1101
+        client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()  # pylint: disable=E1101
     )
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
@@ -5086,13 +5085,14 @@ def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-update", permissions=["cloudkms.cryptoKeys.update"])
+def kms_key_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Updates the mutable fields of a CryptoKey.
 
     Only the fields supplied as arguments are sent, and the matching updateMask is derived from them.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5134,9 +5134,8 @@ def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_key_update] Updating {key_name} with mask {update_mask}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5162,18 +5161,21 @@ def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_version_enable(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-enable", permissions=["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_enable(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Enables a CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
         CommandResults: The enabled CryptoKeyVersion.
     """
     return _kms_set_key_version_state(
-        creds,
+        client,
         args.get("project_id", ""),
         args.get("location", "global"),
         args.get("key_ring", ""),
@@ -5183,18 +5185,21 @@ def kms_key_version_enable(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def kms_key_version_disable(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-disable", permissions=["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_disable(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Disables a CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
         CommandResults: The disabled CryptoKeyVersion.
     """
     return _kms_set_key_version_state(
-        creds,
+        client,
         args.get("project_id", ""),
         args.get("location", "global"),
         args.get("key_ring", ""),
@@ -5204,11 +5209,14 @@ def kms_key_version_disable(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-destroy", permissions=["cloudkms.cryptoKeyVersions.destroy", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_destroy(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Schedules a CryptoKeyVersion for destruction.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5220,12 +5228,11 @@ def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> Command
     crypto_key = args.get("crypto_key", "")
     crypto_key_version = args.get("crypto_key_version", "default")
 
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: kms_key_version_destroy] Destroying {version_name}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5245,11 +5252,14 @@ def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-restore", permissions=["cloudkms.cryptoKeyVersions.restore", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_restore(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Restores a CryptoKeyVersion that is scheduled for destruction.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5261,12 +5271,11 @@ def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> Command
     crypto_key = args.get("crypto_key", "")
     crypto_key_version = args.get("crypto_key_version", "default")
 
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: kms_key_version_restore] Restoring {version_name}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5284,11 +5293,12 @@ def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-public-key-get", permissions=["cloudkms.cryptoKeyVersions.viewPublicKey"])
+def kms_public_key_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Retrieves the public key of an asymmetric CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and crypto_key_version.
 
@@ -5307,9 +5317,8 @@ def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
     demisto.debug(f"[GCP: kms_public_key_get] Fetching public key of {version_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5330,11 +5339,12 @@ def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-symmetric-encrypt", permissions=["cloudkms.cryptoKeyVersions.useToEncrypt"])
+def kms_symmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Encrypts data using a symmetric CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and one of plaintext / base64_plaintext / entry_id.
 
@@ -5357,9 +5367,8 @@ def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_encrypt] Encrypting with {key_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5380,11 +5389,12 @@ def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults | list:
+@GCPIntegration.register("gcp-kms-symmetric-decrypt", permissions=["cloudkms.cryptoKeyVersions.useToDecrypt"])
+def kms_symmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandResults | list:
     """Decrypts data that was encrypted with a symmetric CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and one of ciphertext / entry_id.
 
@@ -5408,9 +5418,8 @@ def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_decrypt] Decrypting with {key_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5450,14 +5459,15 @@ def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-asymmetric-encrypt", permissions=["cloudkms.cryptoKeyVersions.viewPublicKey"])
+def kms_asymmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Encrypts data locally using the public key of an asymmetric CryptoKeyVersion.
 
     Cloud KMS does not expose a server-side asymmetric encrypt endpoint, so the public key is
     fetched and the RSA-OAEP encryption is performed locally, matching the legacy behavior.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key,
             crypto_key_version and one of plaintext / base64_plaintext / entry_id.
 
@@ -5479,9 +5489,8 @@ def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
         f"/cryptoKeys/{crypto_key}/cryptoKeyVersions/{crypto_key_version}"
     )
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5512,11 +5521,12 @@ def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults | list:
+@GCPIntegration.register("gcp-kms-asymmetric-decrypt", permissions=["cloudkms.cryptoKeyVersions.useToDecrypt"])
+def kms_asymmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandResults | list:
     """Decrypts data using an asymmetric CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key,
             crypto_key_version and one of ciphertext / entry_id.
 
@@ -5537,9 +5547,8 @@ def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
     demisto.debug(f"[GCP: kms_asymmetric_decrypt] Decrypting with {version_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()  # pylint: disable=E1101
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -8360,21 +8369,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     # BigQuery commands
     # Cloud Run functions commands
     # KMS commands
-    "gcp-kms-key-rings-list": kms_key_rings_list,
-    "gcp-kms-keys-list": kms_keys_list,
-    "gcp-kms-keys-list-all": kms_keys_list_all,
-    "gcp-kms-key-get": kms_key_get,
-    "gcp-kms-key-create": kms_key_create,
-    "gcp-kms-key-update": kms_key_update,
-    "gcp-kms-key-version-enable": kms_key_version_enable,
-    "gcp-kms-key-version-disable": kms_key_version_disable,
-    "gcp-kms-key-version-destroy": kms_key_version_destroy,
-    "gcp-kms-key-version-restore": kms_key_version_restore,
-    "gcp-kms-public-key-get": kms_public_key_get,
-    "gcp-kms-symmetric-encrypt": kms_symmetric_encrypt,
-    "gcp-kms-symmetric-decrypt": kms_symmetric_decrypt,
-    "gcp-kms-asymmetric-encrypt": kms_asymmetric_encrypt,
-    "gcp-kms-asymmetric-decrypt": kms_asymmetric_decrypt,
     # Logging commands
     # Quick Actions - Firewall
     "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action": compute_firewall_patch,

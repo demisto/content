@@ -11585,19 +11585,68 @@ def test_storage_bucket_object_policy_delete_api_error(mocker):
 
 
 def _mock_kms_client(mocker):
-    """Builds a mocked Cloud KMS client and patches GCPServices.KMS.build to return it.
+    """Builds a mocked Cloud KMS client, to be passed to the KMS command handlers as their ``client``.
 
     Returns:
         tuple: (kms_client_mock, crypto_keys_mock, crypto_key_versions_mock, key_rings_mock)
     """
-    from GCP import GCPServices
-
     kms_client = mocker.MagicMock()
     key_rings = kms_client.projects.return_value.locations.return_value.keyRings.return_value
     crypto_keys = key_rings.cryptoKeys.return_value
     crypto_key_versions = crypto_keys.cryptoKeyVersions.return_value
-    mocker.patch.object(GCPServices.KMS, "build", return_value=kms_client)
     return kms_client, crypto_keys, crypto_key_versions, key_rings
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-kms-key-rings-list", "kms_key_rings_list", ["cloudkms.keyRings.list"]),
+        ("gcp-kms-keys-list", "kms_keys_list", ["cloudkms.cryptoKeys.list"]),
+        ("gcp-kms-keys-list-all", "kms_keys_list_all", ["cloudkms.keyRings.list", "cloudkms.cryptoKeys.list"]),
+        ("gcp-kms-key-get", "kms_key_get", ["cloudkms.cryptoKeys.get"]),
+        ("gcp-kms-key-create", "kms_key_create", ["cloudkms.cryptoKeys.create"]),
+        ("gcp-kms-key-update", "kms_key_update", ["cloudkms.cryptoKeys.update"]),
+        (
+            "gcp-kms-key-version-enable",
+            "kms_key_version_enable",
+            ["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"],
+        ),
+        (
+            "gcp-kms-key-version-disable",
+            "kms_key_version_disable",
+            ["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"],
+        ),
+        (
+            "gcp-kms-key-version-destroy",
+            "kms_key_version_destroy",
+            ["cloudkms.cryptoKeyVersions.destroy", "cloudkms.cryptoKeys.get"],
+        ),
+        (
+            "gcp-kms-key-version-restore",
+            "kms_key_version_restore",
+            ["cloudkms.cryptoKeyVersions.restore", "cloudkms.cryptoKeys.get"],
+        ),
+        ("gcp-kms-public-key-get", "kms_public_key_get", ["cloudkms.cryptoKeyVersions.viewPublicKey"]),
+        ("gcp-kms-symmetric-encrypt", "kms_symmetric_encrypt", ["cloudkms.cryptoKeyVersions.useToEncrypt"]),
+        ("gcp-kms-symmetric-decrypt", "kms_symmetric_decrypt", ["cloudkms.cryptoKeyVersions.useToDecrypt"]),
+        ("gcp-kms-asymmetric-encrypt", "kms_asymmetric_encrypt", ["cloudkms.cryptoKeyVersions.viewPublicKey"]),
+        ("gcp-kms-asymmetric-decrypt", "kms_asymmetric_decrypt", ["cloudkms.cryptoKeyVersions.useToDecrypt"]),
+    ],
+)
+def test_kms_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Cloud KMS command that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the KMS service,
+          and keeps exactly the permissions it declared before the migration.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.KMS
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.KMS, permissions)
 
 
 def test_kms_key_rings_list_success(mocker):
@@ -11609,7 +11658,7 @@ def test_kms_key_rings_list_success(mocker):
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [
             {
@@ -11619,8 +11668,7 @@ def test_kms_key_rings_list_success(mocker):
         ]
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "location": "global"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id", "location": "global"})
 
     key_rings.list.assert_called_once_with(parent="projects/mock_project_id/locations/global", pageSize=50)
     entry = result.outputs["GCP.KMS.KeyRings(val.ResourceName && val.ResourceName == obj.ResourceName)"][0]
@@ -11642,14 +11690,13 @@ def test_kms_key_rings_list_forwards_page_token_and_returns_next_token(mocker):
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}],
         "nextPageToken": "next_token",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "page_token": "prev_token", "limit": "10"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id", "page_token": "prev_token", "limit": "10"})
 
     key_rings.list.assert_called_once_with(
         parent="projects/mock_project_id/locations/global", pageSize=10, pageToken="prev_token"
@@ -11665,14 +11712,15 @@ def test_kms_key_rings_list_all_locations_ignores_page_token(mocker):
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}],
         "nextPageToken": "next_token",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "all_locations": "true", "page_token": "prev_token"})
+    result = kms_key_rings_list(
+        kms_client, {"project_id": "mock_project_id", "all_locations": "true", "page_token": "prev_token"}
+    )
 
     assert all("pageToken" not in call.kwargs for call in key_rings.list.call_args_list)
     assert "GCP.KMS(true)" not in result.outputs
@@ -11686,14 +11734,13 @@ def test_kms_key_rings_list_all_locations_reports_truncation(mocker):
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}],
         "nextPageToken": "next_token",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "all_locations": "true", "limit": "1"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id", "all_locations": "true", "limit": "1"})
 
     assert "Some results were omitted" in result.readable_output
 
@@ -11706,13 +11753,12 @@ def test_kms_key_rings_list_all_locations_no_truncation_notice_when_complete(moc
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}],
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "all_locations": "true"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id", "all_locations": "true"})
 
     assert "Some results were omitted" not in result.readable_output
 
@@ -11725,11 +11771,10 @@ def test_kms_key_rings_list_all_locations_sweeps_every_location(mocker):
     """
     from GCP import KMS_ALL_LOCATIONS, kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {"keyRings": []}
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id", "all_locations": "true"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id", "all_locations": "true"})
 
     assert key_rings.list.call_count == len(KMS_ALL_LOCATIONS)
     assert result.readable_output == "No KMS key rings found."
@@ -11743,11 +11788,10 @@ def test_kms_key_rings_list_no_results(mocker):
     """
     from GCP import kms_key_rings_list
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {}
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_key_rings_list(creds, {"project_id": "mock_project_id"})
+    result = kms_key_rings_list(kms_client, {"project_id": "mock_project_id"})
 
     assert result.readable_output == "No KMS key rings found."
 
@@ -11760,7 +11804,7 @@ def test_kms_keys_list_success_with_filter_and_paging(mocker):
     """
     from GCP import kms_keys_list
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.list.return_value.execute.return_value = {
         "cryptoKeys": [
             {
@@ -11772,7 +11816,6 @@ def test_kms_keys_list_success_with_filter_and_paging(mocker):
         "nextPageToken": "mock_next_page_token",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -11780,7 +11823,7 @@ def test_kms_keys_list_success_with_filter_and_paging(mocker):
         "key_state": "ENABLED",
         "page_token": "mock_page_token",
     }
-    result = kms_keys_list(creds, args)
+    result = kms_keys_list(kms_client, args)
 
     crypto_keys.list.assert_called_once_with(
         parent="projects/mock_project_id/locations/global/keyRings/mock_key_ring",
@@ -11802,11 +11845,10 @@ def test_kms_keys_list_no_results(mocker):
     """
     from GCP import kms_keys_list
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.list.return_value.execute.return_value = {}
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_keys_list(creds, {"project_id": "mock_project_id", "key_ring": "mock_key_ring"})
+    result = kms_keys_list(kms_client, {"project_id": "mock_project_id", "key_ring": "mock_key_ring"})
 
     assert result.readable_output == "No KMS crypto keys found."
 
@@ -11820,11 +11862,10 @@ def test_kms_keys_list_invalid_limit_raises(mocker):
     from CommonServerPython import DemistoException
     from GCP import kms_keys_list
 
-    _mock_kms_client(mocker)
-    creds = mocker.MagicMock(spec=Credentials)
+    kms_client, _, _, _ = _mock_kms_client(mocker)
 
     with pytest.raises(DemistoException, match="acceptable values of the argument limit"):
-        kms_keys_list(creds, {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "limit": "501"})
+        kms_keys_list(kms_client, {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "limit": "501"})
 
 
 def test_kms_keys_list_all_walks_key_rings(mocker):
@@ -11835,7 +11876,7 @@ def test_kms_keys_list_all_walks_key_rings(mocker):
     """
     from GCP import kms_keys_list_all
 
-    _, crypto_keys, _, key_rings = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}]
     }
@@ -11848,8 +11889,7 @@ def test_kms_keys_list_all_walks_key_rings(mocker):
         ]
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_keys_list_all(creds, {"project_id": "mock_project_id", "location": "global"})
+    result = kms_keys_list_all(kms_client, {"project_id": "mock_project_id", "location": "global"})
 
     assert result.outputs_prefix == "GCP.KMS.CryptoKeys"
     assert result.outputs[0]["KeyRing"] == "mock_key_ring"
@@ -11865,7 +11905,7 @@ def test_kms_keys_list_all_reports_truncation(mocker):
     """
     from GCP import kms_keys_list_all
 
-    _, crypto_keys, _, key_rings = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}]
     }
@@ -11874,8 +11914,7 @@ def test_kms_keys_list_all_reports_truncation(mocker):
         "nextPageToken": "omitted_page",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_keys_list_all(creds, {"project_id": "mock_project_id", "location": "global"})
+    result = kms_keys_list_all(kms_client, {"project_id": "mock_project_id", "location": "global"})
 
     assert "Some results were omitted" in result.readable_output
     assert "gcp-kms-keys-list" in result.readable_output
@@ -11889,7 +11928,7 @@ def test_kms_keys_list_all_no_truncation_notice_when_complete(mocker):
     """
     from GCP import kms_keys_list_all
 
-    _, crypto_keys, _, key_rings = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {
         "keyRings": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring"}]
     }
@@ -11897,8 +11936,7 @@ def test_kms_keys_list_all_no_truncation_notice_when_complete(mocker):
         "cryptoKeys": [{"name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key"}]
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_keys_list_all(creds, {"project_id": "mock_project_id", "location": "global"})
+    result = kms_keys_list_all(kms_client, {"project_id": "mock_project_id", "location": "global"})
 
     assert "Some results were omitted" not in result.readable_output
 
@@ -11911,11 +11949,10 @@ def test_kms_keys_list_all_no_results(mocker):
     """
     from GCP import kms_keys_list_all
 
-    _, _, _, key_rings = _mock_kms_client(mocker)
+    kms_client, _, _, key_rings = _mock_kms_client(mocker)
     key_rings.list.return_value.execute.return_value = {}
 
-    creds = mocker.MagicMock(spec=Credentials)
-    result = kms_keys_list_all(creds, {"project_id": "mock_project_id"})
+    result = kms_keys_list_all(kms_client, {"project_id": "mock_project_id"})
 
     assert result.readable_output == "No KMS crypto keys found."
 
@@ -11928,7 +11965,7 @@ def test_kms_key_get_success(mocker):
     """
     from GCP import kms_key_get
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     key_name = "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key"
     crypto_keys.get.return_value.execute.return_value = {
         "name": key_name,
@@ -11938,14 +11975,13 @@ def test_kms_key_get_success(mocker):
         "primary": {"name": f"{key_name}/cryptoKeyVersions/1", "state": "ENABLED"},
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
     }
-    result = kms_key_get(creds, args)
+    result = kms_key_get(kms_client, args)
 
     crypto_keys.get.assert_called_once_with(name=key_name)
     assert result.outputs_prefix == "GCP.KMS.CryptoKeys"
@@ -11963,15 +11999,14 @@ def test_kms_key_get_asymmetric_key_without_primary_version(mocker):
     """
     from GCP import kms_key_get
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.get.return_value.execute.return_value = {
         "name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_asym_key",
         "purpose": "ASYMMETRIC_DECRYPT",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_asym_key"}
-    result = kms_key_get(creds, args)
+    result = kms_key_get(kms_client, args)
 
     assert "primary" not in result.outputs
 
@@ -11985,7 +12020,7 @@ def test_kms_key_get_permission_error_is_handled(mocker):
     import GCP
     from googleapiclient.errors import HttpError
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     resp = mocker.MagicMock()
     resp.status = 403
     resp.get.return_value = "application/json"
@@ -11993,11 +12028,10 @@ def test_kms_key_get_permission_error_is_handled(mocker):
     crypto_keys.get.return_value.execute.side_effect = HttpError(resp=resp, content=content)
     mock_report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_crypto_key"}
 
     with pytest.raises(HttpError) as raised:
-        GCP.kms_key_get(creds, args)
+        GCP.kms_key_get(kms_client, args)
 
     GCP.GCPIntegration.handle_permission_error(raised.value, "mock_project_id", "gcp-kms-key-get")
 
@@ -12014,13 +12048,12 @@ def test_kms_key_create_builds_request(mocker):
     """
     from GCP import kms_key_create
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.create.return_value.execute.return_value = {
         "name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_new_key",
         "purpose": "ENCRYPT_DECRYPT",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -12032,7 +12065,7 @@ def test_kms_key_create_builds_request(mocker):
         "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION",
         "protection_level": "SOFTWARE",
     }
-    result = kms_key_create(creds, args)
+    result = kms_key_create(kms_client, args)
 
     call_kwargs = crypto_keys.create.call_args[1]
     assert call_kwargs["parent"] == "projects/mock_project_id/locations/global/keyRings/mock_key_ring"
@@ -12053,10 +12086,9 @@ def test_kms_key_create_skip_initial_version(mocker):
     """
     from GCP import kms_key_create
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.create.return_value.execute.return_value = {"name": "mock_name", "purpose": "ASYMMETRIC_DECRYPT"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
@@ -12064,7 +12096,7 @@ def test_kms_key_create_skip_initial_version(mocker):
         "purpose": "ASYMMETRIC_DECRYPT",
         "skip_initial_version_creation": "true",
     }
-    kms_key_create(creds, args)
+    kms_key_create(kms_client, args)
 
     assert crypto_keys.create.call_args[1]["skipInitialVersionCreation"] is True
 
@@ -12080,7 +12112,7 @@ def test_kms_key_create_purpose_algorithm_mismatch_raises(mocker):
 
     from GCP import kms_key_create
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     resp = mocker.MagicMock()
     resp.status = 400
     resp.get.return_value = "application/json"
@@ -12089,7 +12121,6 @@ def test_kms_key_create_purpose_algorithm_mismatch_raises(mocker):
     ).encode()
     crypto_keys.create.return_value.execute.side_effect = HttpError(resp=resp, content=content)
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
@@ -12099,7 +12130,7 @@ def test_kms_key_create_purpose_algorithm_mismatch_raises(mocker):
     }
 
     with pytest.raises(HttpError):
-        kms_key_create(creds, args)
+        kms_key_create(kms_client, args)
 
     sent_body = crypto_keys.create.call_args[1]["body"]
     assert sent_body["purpose"] == "ENCRYPT_DECRYPT"
@@ -12167,12 +12198,11 @@ def test_kms_key_create_parses_relative_rotation_time(mocker):
     """
     from GCP import kms_key_create
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.create.return_value.execute.return_value = {"name": "mock_name"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     kms_key_create(
-        creds,
+        kms_client,
         {
             "project_id": "mock_project_id",
             "key_ring": "mock_key_ring",
@@ -12193,12 +12223,11 @@ def test_kms_key_update_parses_relative_rotation_time(mocker):
     """
     from GCP import kms_key_update
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.patch.return_value.execute.return_value = {"name": "mock_name"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     kms_key_update(
-        creds,
+        kms_client,
         {
             "project_id": "mock_project_id",
             "key_ring": "mock_key_ring",
@@ -12220,13 +12249,12 @@ def test_kms_key_update_builds_update_mask(mocker):
     """
     from GCP import kms_key_update
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.patch.return_value.execute.return_value = {
         "name": "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key",
         "purpose": "ENCRYPT_DECRYPT",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -12235,7 +12263,7 @@ def test_kms_key_update_builds_update_mask(mocker):
         "labels": "key=env,value=test",
         "rotation_period": "7776000s",
     }
-    result = kms_key_update(creds, args)
+    result = kms_key_update(kms_client, args)
 
     call_kwargs = crypto_keys.patch.call_args[1]
     assert call_kwargs["updateMask"] == "labels,rotationPeriod"
@@ -12254,12 +12282,11 @@ def test_kms_key_update_without_updatable_field_raises(mocker):
     from CommonServerPython import DemistoException
     from GCP import kms_key_update
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
-    creds = mocker.MagicMock(spec=Credentials)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_crypto_key"}
 
     with pytest.raises(DemistoException, match="No updatable field was provided"):
-        kms_key_update(creds, args)
+        kms_key_update(kms_client, args)
 
     crypto_keys.patch.assert_not_called()
 
@@ -12272,13 +12299,12 @@ def test_kms_key_version_disable_explicit_version(mocker):
     """
     from GCP import kms_key_version_disable
 
-    _, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
     version_name = (
         "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key/cryptoKeyVersions/2"
     )
     crypto_key_versions.patch.return_value.execute.return_value = {"name": version_name, "state": "DISABLED"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -12286,7 +12312,7 @@ def test_kms_key_version_disable_explicit_version(mocker):
         "crypto_key": "mock_crypto_key",
         "crypto_key_version": "2",
     }
-    result = kms_key_version_disable(creds, args)
+    result = kms_key_version_disable(kms_client, args)
 
     crypto_keys.get.assert_not_called()
     crypto_key_versions.patch.assert_called_once_with(name=version_name, updateMask="state", body={"state": "DISABLED"})
@@ -12302,16 +12328,15 @@ def test_kms_key_version_enable_defaults_to_primary_version(mocker):
     """
     from GCP import kms_key_version_enable
 
-    _, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
     primary_name = (
         "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key/cryptoKeyVersions/1"
     )
     crypto_keys.get.return_value.execute.return_value = {"primary": {"name": primary_name}}
     crypto_key_versions.patch.return_value.execute.return_value = {"name": primary_name, "state": "ENABLED"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_crypto_key"}
-    result = kms_key_version_enable(creds, args)
+    result = kms_key_version_enable(kms_client, args)
 
     crypto_key_versions.patch.assert_called_once_with(name=primary_name, updateMask="state", body={"state": "ENABLED"})
     assert "has been set to ENABLED" in result.readable_output
@@ -12326,14 +12351,13 @@ def test_kms_key_version_enable_without_primary_version_raises(mocker):
     from CommonServerPython import DemistoException
     from GCP import kms_key_version_enable
 
-    _, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_keys.get.return_value.execute.return_value = {}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_asym_key"}
 
     with pytest.raises(DemistoException, match="has no primary CryptoKeyVersion"):
-        kms_key_version_enable(creds, args)
+        kms_key_version_enable(kms_client, args)
 
     crypto_key_versions.patch.assert_not_called()
 
@@ -12346,7 +12370,7 @@ def test_kms_key_version_destroy_success(mocker):
     """
     from GCP import kms_key_version_destroy
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     version_name = (
         "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key/cryptoKeyVersions/1"
     )
@@ -12355,14 +12379,13 @@ def test_kms_key_version_destroy_success(mocker):
         "state": "DESTROY_SCHEDULED",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "crypto_key_version": "1",
     }
-    result = kms_key_version_destroy(creds, args)
+    result = kms_key_version_destroy(kms_client, args)
 
     crypto_key_versions.destroy.assert_called_once_with(name=version_name, body={})
     assert "DESTROY_SCHEDULED" in result.readable_output
@@ -12377,20 +12400,19 @@ def test_kms_key_version_restore_success(mocker):
     """
     from GCP import kms_key_version_restore
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     version_name = (
         "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key/cryptoKeyVersions/1"
     )
     crypto_key_versions.restore.return_value.execute.return_value = {"name": version_name, "state": "DISABLED"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "crypto_key_version": "1",
     }
-    result = kms_key_version_restore(creds, args)
+    result = kms_key_version_restore(kms_client, args)
 
     crypto_key_versions.restore.assert_called_once_with(name=version_name, body={})
     assert "has been set to DISABLED" in result.readable_output
@@ -12404,21 +12426,20 @@ def test_kms_public_key_get_success(mocker):
     """
     from GCP import kms_public_key_get
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     version_name = "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_asym_key/cryptoKeyVersions/1"
     crypto_key_versions.getPublicKey.return_value.execute.return_value = {
         "pem": "-----BEGIN PUBLIC KEY-----\nmock\n-----END PUBLIC KEY-----\n",
         "algorithm": "RSA_DECRYPT_OAEP_2048_SHA256",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_asym_key",
         "crypto_key_version": "1",
     }
-    result = kms_public_key_get(creds, args)
+    result = kms_public_key_get(kms_client, args)
 
     crypto_key_versions.getPublicKey.assert_called_once_with(name=version_name)
     assert result.outputs_prefix == "GCP.KMS.PublicKey"
@@ -12436,17 +12457,16 @@ def test_kms_public_key_get_empty_response(mocker):
     """
     from GCP import kms_public_key_get
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_key_versions.getPublicKey.return_value.execute.return_value = {}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_asym_key",
         "crypto_key_version": "1",
     }
-    result = kms_public_key_get(creds, args)
+    result = kms_public_key_get(kms_client, args)
 
     assert result.outputs_prefix == "GCP.KMS.PublicKey"
     assert "pem" not in result.outputs
@@ -12464,10 +12484,9 @@ def test_kms_symmetric_encrypt_plaintext(mocker):
 
     from GCP import kms_symmetric_encrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.encrypt.return_value.execute.return_value = {"ciphertext": "bW9ja19jaXBoZXI="}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -12476,7 +12495,7 @@ def test_kms_symmetric_encrypt_plaintext(mocker):
         "plaintext": "mock secret",
         "additional_authenticated_data": "bW9ja19hYWQ=",
     }
-    result = kms_symmetric_encrypt(creds, args)
+    result = kms_symmetric_encrypt(kms_client, args)
 
     call_kwargs = crypto_keys.encrypt.call_args[1]
     assert call_kwargs["name"] == "projects/mock_project_id/locations/global/keyRings/mock_key_ring/cryptoKeys/mock_crypto_key"
@@ -12498,17 +12517,16 @@ def test_kms_symmetric_encrypt_base64_plaintext_is_decoded_first(mocker):
     """
     from GCP import kms_symmetric_encrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.encrypt.return_value.execute.return_value = {"ciphertext": "bW9ja19jaXBoZXI="}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "base64_plaintext": "bW9jayBzZWNyZXQ=",
     }
-    kms_symmetric_encrypt(creds, args)
+    kms_symmetric_encrypt(kms_client, args)
 
     assert crypto_keys.encrypt.call_args[1]["body"]["plaintext"] == "bW9jayBzZWNyZXQ="
 
@@ -12521,12 +12539,11 @@ def test_kms_symmetric_encrypt_without_input_raises(mocker):
     """
     from GCP import kms_symmetric_encrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
-    creds = mocker.MagicMock(spec=Credentials)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_crypto_key"}
 
     with pytest.raises(ValueError, match="No object to encrypt"):
-        kms_symmetric_encrypt(creds, args)
+        kms_symmetric_encrypt(kms_client, args)
 
     crypto_keys.encrypt.assert_not_called()
 
@@ -12600,12 +12617,11 @@ def test_kms_symmetric_encrypt_entry_id_reads_raw_bytes(mocker, tmp_path):
     file_path.write_bytes(b"\x00\x01\x02binary\xff")
     mocker.patch("GCP.demisto.getFilePath", return_value={"path": str(file_path), "name": "payload.bin"})
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.encrypt.return_value.execute.return_value = {"ciphertext": "Y2lwaGVy"}
 
-    creds = mocker.MagicMock(spec=Credentials)
     kms_symmetric_encrypt(
-        creds,
+        kms_client,
         {
             "project_id": "mock_project_id",
             "key_ring": "mock_key_ring",
@@ -12626,17 +12642,16 @@ def test_kms_symmetric_decrypt_success(mocker):
     """
     from GCP import kms_symmetric_decrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.decrypt.return_value.execute.return_value = {"plaintext": "bW9jayBzZWNyZXQ="}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "ciphertext": "bW9ja19jaXBoZXI=",
     }
-    result = kms_symmetric_decrypt(creds, args)
+    result = kms_symmetric_decrypt(kms_client, args)
 
     assert crypto_keys.decrypt.call_args[1]["body"]["ciphertext"] == "bW9ja19jaXBoZXI="
     assert result.outputs_prefix == "GCP.KMS.SymmetricDecrypt"
@@ -12651,10 +12666,9 @@ def test_kms_symmetric_decrypt_forwards_additional_authenticated_data(mocker):
     """
     from GCP import kms_symmetric_decrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.decrypt.return_value.execute.return_value = {"plaintext": "bW9jayBzZWNyZXQ="}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
@@ -12662,7 +12676,7 @@ def test_kms_symmetric_decrypt_forwards_additional_authenticated_data(mocker):
         "ciphertext": "bW9ja19jaXBoZXI=",
         "additional_authenticated_data": "context-info",
     }
-    result = kms_symmetric_decrypt(creds, args)
+    result = kms_symmetric_decrypt(kms_client, args)
 
     sent_body = crypto_keys.decrypt.call_args[1]["body"]
     assert sent_body["ciphertext"] == "bW9ja19jaXBoZXI="
@@ -12681,17 +12695,16 @@ def test_kms_symmetric_decrypt_binary_payload_returned_as_file(mocker):
     # 0x80 is not a valid UTF-8 start byte, so a lossy decode would replace it with U+FFFD.
     binary_payload = b"\x89PNG\r\n\x1a\n\x80\x81\x82"
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     crypto_keys.decrypt.return_value.execute.return_value = {"plaintext": base64.b64encode(binary_payload).decode()}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "ciphertext": "bW9ja19jaXBoZXI=",
     }
-    results = kms_symmetric_decrypt(creds, args)
+    results = kms_symmetric_decrypt(kms_client, args)
 
     assert isinstance(results, list)
     command_results, file_entry = results
@@ -12709,12 +12722,11 @@ def test_kms_symmetric_decrypt_without_input_raises(mocker):
     """
     from GCP import kms_symmetric_decrypt
 
-    _, crypto_keys, _, _ = _mock_kms_client(mocker)
-    creds = mocker.MagicMock(spec=Credentials)
+    kms_client, crypto_keys, _, _ = _mock_kms_client(mocker)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_crypto_key"}
 
     with pytest.raises(ValueError, match="No object to decrypt"):
-        kms_symmetric_decrypt(creds, args)
+        kms_symmetric_decrypt(kms_client, args)
 
     crypto_keys.decrypt.assert_not_called()
 
@@ -12729,19 +12741,18 @@ def test_kms_asymmetric_decrypt_binary_payload_returned_as_file(mocker):
 
     binary_payload = b"\x00\x01\x02\xff\xfe"
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_key_versions.asymmetricDecrypt.return_value.execute.return_value = {
         "plaintext": base64.b64encode(binary_payload).decode()
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
         "crypto_key": "mock_crypto_key",
         "ciphertext": "bW9ja19jaXBoZXI=",
     }
-    results = kms_asymmetric_decrypt(creds, args)
+    results = kms_asymmetric_decrypt(kms_client, args)
 
     assert isinstance(results, list)
     command_results, file_entry = results
@@ -12801,13 +12812,12 @@ def test_kms_asymmetric_encrypt_uses_public_key(mocker):
         .decode()
     )
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_key_versions.getPublicKey.return_value.execute.return_value = {
         "pem": pem,
         "algorithm": "RSA_DECRYPT_OAEP_2048_SHA256",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
@@ -12815,7 +12825,7 @@ def test_kms_asymmetric_encrypt_uses_public_key(mocker):
         "crypto_key_version": "1",
         "plaintext": "mock secret",
     }
-    result = kms_asymmetric_encrypt(creds, args)
+    result = kms_asymmetric_encrypt(kms_client, args)
 
     assert result.outputs_prefix == "GCP.KMS.AsymmetricEncrypt"
     # The cipher text must round-trip back to the original plain text through the private key.
@@ -12837,13 +12847,12 @@ def test_kms_asymmetric_encrypt_rejects_non_decrypt_algorithm(mocker):
     """
     from GCP import kms_asymmetric_encrypt
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_key_versions.getPublicKey.return_value.execute.return_value = {
         "pem": "-----BEGIN PUBLIC KEY-----\nmock\n-----END PUBLIC KEY-----\n",
         "algorithm": "RSA_SIGN_PSS_2048_SHA256",
     }
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "key_ring": "mock_key_ring",
@@ -12852,7 +12861,7 @@ def test_kms_asymmetric_encrypt_rejects_non_decrypt_algorithm(mocker):
     }
 
     with pytest.raises(ValueError, match="not a valid asymmetric encryption CryptoKeyVersion"):
-        kms_asymmetric_encrypt(creds, args)
+        kms_asymmetric_encrypt(kms_client, args)
 
 
 def test_kms_asymmetric_decrypt_success(mocker):
@@ -12863,10 +12872,9 @@ def test_kms_asymmetric_decrypt_success(mocker):
     """
     from GCP import kms_asymmetric_decrypt
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     crypto_key_versions.asymmetricDecrypt.return_value.execute.return_value = {"plaintext": "bW9jayBzZWNyZXQ="}
 
-    creds = mocker.MagicMock(spec=Credentials)
     args = {
         "project_id": "mock_project_id",
         "location": "global",
@@ -12875,7 +12883,7 @@ def test_kms_asymmetric_decrypt_success(mocker):
         "crypto_key_version": "1",
         "ciphertext": "bW9ja19jaXBoZXI=",
     }
-    result = kms_asymmetric_decrypt(creds, args)
+    result = kms_asymmetric_decrypt(kms_client, args)
 
     call_kwargs = crypto_key_versions.asymmetricDecrypt.call_args[1]
     assert call_kwargs["name"] == (
@@ -12894,12 +12902,11 @@ def test_kms_asymmetric_decrypt_without_input_raises(mocker):
     """
     from GCP import kms_asymmetric_decrypt
 
-    _, _, crypto_key_versions, _ = _mock_kms_client(mocker)
-    creds = mocker.MagicMock(spec=Credentials)
+    kms_client, _, crypto_key_versions, _ = _mock_kms_client(mocker)
     args = {"project_id": "mock_project_id", "key_ring": "mock_key_ring", "crypto_key": "mock_asym_key"}
 
     with pytest.raises(ValueError, match="No object to decrypt"):
-        kms_asymmetric_decrypt(creds, args)
+        kms_asymmetric_decrypt(kms_client, args)
 
     crypto_key_versions.asymmetricDecrypt.assert_not_called()
 
