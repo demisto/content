@@ -1329,7 +1329,6 @@ def test_storage_bucket_metadata_update_enable_both_settings(mocker):
     }
 
     # Mock credentials
-    mock_creds = mocker.Mock(spec=Credentials)
 
     # Mock response
     mock_response = {
@@ -1348,10 +1347,8 @@ def test_storage_bucket_metadata_update_enable_both_settings(mocker):
     mock_storage = MagicMock()
     mock_storage.buckets().patch().execute.return_value = mock_response
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_storage)
-
     # Execute the function
-    result = storage_bucket_metadata_update(mock_creds, args)
+    result = storage_bucket_metadata_update(mock_storage, args)
 
     # Verify correct parameters were used
     called_args, called_kwargs = mock_storage.buckets().patch.call_args
@@ -1417,10 +1414,7 @@ def test_storage_bucket_policy_set_merge_add_true(mocker):
     mock_response = {"version": 3, "bindings": expected_merged_bindings}
     mock_buckets.setIamPolicy.return_value.execute.return_value = mock_response
 
-    mock_creds = mocker.Mock(spec=Credentials)
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_storage)
-
-    result = storage_bucket_policy_set(mock_creds, args)
+    result = storage_bucket_policy_set(mock_storage, args)
 
     mock_buckets.getIamPolicy.assert_called_once_with(bucket=bucket_name)
     assert mock_buckets.setIamPolicy.call_count == 1
@@ -3323,12 +3317,10 @@ def test_storage_bucket_list_basic(mocker):
             }
         ]
     }
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"project_id": "p1", "limit": "10", "prefix": "p", "page_token": "t"}
 
-    result = storage_bucket_list(creds, args)
+    result = storage_bucket_list(mock_storage, args)
 
     mock_buckets.list.assert_called_with(project="p1", maxResults=10, prefix="p", pageToken="t")
     assert result.outputs["GCP.Storage.Buckets(val.name && val.name == obj.name)"][0]["name"] == "b1"
@@ -3364,12 +3356,9 @@ def test_storage_bucket_list_deprecated_command_keeps_singular_context(mocker):
             }
         ]
     }
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
-
-    creds = mocker.Mock(spec=Credentials)
 
     # When: the command function is executed
-    result = storage_bucket_list(creds, {"project_id": "p1"})
+    result = storage_bucket_list(mock_storage, {"project_id": "p1"})
 
     # Then: the singular prefix and list output are preserved
     assert result.outputs_prefix == "GCP.Storage.Bucket"
@@ -3395,10 +3384,8 @@ def test_storage_bucket_get_basic(mocker):
         "location": "US",
         "storageClass": "STANDARD",
     }
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_get(creds, {"bucket_name": "b1"})
+    result = storage_bucket_get(mock_storage, {"bucket_name": "b1"})
 
     mock_buckets.get.assert_called_with(bucket="b1")
     assert result.outputs_prefix == "GCP.Storage.Buckets"
@@ -3431,11 +3418,9 @@ def test_storage_bucket_objects_list_basic(mocker):
             }
         ]
     }
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"bucket_name": "b1", "prefix": "p/", "delimiter": "/", "limit": "5", "page_token": "tok"}
-    result = storage_bucket_objects_list(creds, args)
+    result = storage_bucket_objects_list(mock_storage, args)
 
     mock_objects.list.assert_called_with(bucket="b1", prefix="p/", delimiter="/", maxResults=5, pageToken="tok")
     assert "GCP.Storage.Buckets(val.name && val.name == obj.name)" in result.outputs
@@ -3456,7 +3441,6 @@ def test_storage_bucket_objects_list_merges_with_context(mocker):
     mock_objects.list.return_value.execute.return_value = {
         "items": [{"name": "o1", "bucket": "b1", "size": "2"}, {"name": "o2", "bucket": "b1", "size": "3"}]
     }
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch.object(
         demisto,
         "context",
@@ -3472,8 +3456,7 @@ def test_storage_bucket_objects_list_merges_with_context(mocker):
         },
     )
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_objects_list(creds, {"bucket_name": "b1"})
+    result = storage_bucket_objects_list(mock_storage, {"bucket_name": "b1"})
 
     bucket_output = result.outputs["GCP.Storage.Buckets(val.name && val.name == obj.name)"]
     assert bucket_output["name"] == "b1"
@@ -3665,11 +3648,9 @@ def test_storage_bucket_policy_list_with_version(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.getIamPolicy.return_value.execute.return_value = {"version": 3, "etag": "abc", "bindings": []}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"bucket_name": "b1", "requested_policy_version": "3"}
-    result = storage_bucket_policy_list(creds, args)
+    result = storage_bucket_policy_list(mock_storage, args)
 
     mock_buckets.getIamPolicy.assert_called_with(bucket="b1", optionsRequestedPolicyVersion=3)
     assert result.outputs_prefix == "GCP.Storage.BucketPolicies"
@@ -3695,12 +3676,9 @@ def test_storage_bucket_policy_list_deprecated_command_keeps_singular_context(mo
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.getIamPolicy.return_value.execute.return_value = {"version": 3, "etag": "abc", "bindings": []}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
-
-    creds = mocker.Mock(spec=Credentials)
 
     # When: the command function is executed
-    result = storage_bucket_policy_list(creds, {"bucket_name": "b1"})
+    result = storage_bucket_policy_list(mock_storage, {"bucket_name": "b1"})
 
     # Then: the singular prefix is preserved
     assert result.outputs_prefix == "GCP.Storage.BucketPolicy"
@@ -3718,12 +3696,10 @@ def test_storage_bucket_policy_set_basic(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.setIamPolicy.return_value.execute.return_value = {"version": 3, "etag": "etag1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     policy = {"bindings": [{"role": "roles/storage.objectViewer", "members": ["allUsers"]}]}
     args = {"bucket_name": "b1", "policy": json.dumps(policy), "add": "false"}
-    result = storage_bucket_policy_set(creds, args)
+    result = storage_bucket_policy_set(mock_storage, args)
 
     mock_buckets.setIamPolicy.assert_called_with(bucket="b1", body=policy)
     assert result.outputs_prefix == "GCP.Storage.BucketPolicies"
@@ -3743,11 +3719,9 @@ def test_storage_bucket_object_policy_list_normal_and_ubla(mocker):
     mock_oac = mocker.Mock()
     mock_storage.objectAccessControls.return_value = mock_oac
     mock_oac.list.return_value.execute.return_value = {"items": [{"entity": "allUsers", "role": "READER"}]}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_object_policy_list(creds, {"bucket_name": "b1", "object_name": "o1"})
+    result = storage_bucket_object_policy_list(mock_storage, {"bucket_name": "b1", "object_name": "o1"})
     mock_oac.list.assert_called_with(bucket="b1", object="o1")
     assert result.outputs_prefix == "GCP.Storage.BucketObjectPolicies"
     assert result.outputs[0]["entity"] == "allUsers"
@@ -3756,7 +3730,7 @@ def test_storage_bucket_object_policy_list_normal_and_ubla(mocker):
     mocker.patch("GCP._is_ubla_enabled", return_value=True)
     # Patch bucket policy list to observe delegation
     mocker.patch("GCP.storage_bucket_policy_list", return_value=MagicMock(outputs_prefix="GCP.Storage.BucketObjectPolicies"))
-    result2 = storage_bucket_object_policy_list(creds, {"bucket_name": "b1", "object_name": "o1"})
+    result2 = storage_bucket_object_policy_list(mock_storage, {"bucket_name": "b1", "object_name": "o1"})
     assert result2.outputs_prefix == "GCP.Storage.BucketObjectPolicies"
 
 
@@ -3779,13 +3753,10 @@ def test_storage_bucket_object_policy_list_deprecated_command_keeps_singular_con
     mock_oac = mocker.Mock()
     mock_storage.objectAccessControls.return_value = mock_oac
     mock_oac.list.return_value.execute.return_value = {"items": [{"entity": "allUsers", "role": "READER"}]}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
-
     # When: the command function is executed
-    result = storage_bucket_object_policy_list(creds, {"bucket_name": "b1", "object_name": "o1"})
+    result = storage_bucket_object_policy_list(mock_storage, {"bucket_name": "b1", "object_name": "o1"})
 
     # Then: the singular prefix is preserved
     assert result.outputs_prefix == "GCP.Storage.BucketObjectPolicy"
@@ -3807,12 +3778,10 @@ def test_storage_bucket_object_policy_set_update_then_insert(mocker):
     mock_oac.patch.return_value.execute.side_effect = Exception("not found")
     mock_oac.insert.return_value.execute.return_value = {"entity": "allUsers", "role": "READER"}
 
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"bucket_name": "b1", "object_name": "o1", "policy": json.dumps({"entity": "allUsers", "role": "READER"})}
-    result = storage_bucket_object_policy_set(creds, args)
+    result = storage_bucket_object_policy_set(mock_storage, args)
 
     mock_oac.patch.assert_called()
     mock_oac.insert.assert_called()
@@ -3833,12 +3802,10 @@ def test_storage_bucket_object_policy_set_update_success(mocker):
     mock_storage.objectAccessControls.return_value = mock_oac
     mock_oac.patch.return_value.execute.return_value = {"entity": "user:a@example.com", "role": "WRITER"}
 
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"bucket_name": "b1", "object_name": "o1", "policy": json.dumps({"entity": "user:a@example.com", "role": "WRITER"})}
-    result = storage_bucket_object_policy_set(creds, args)
+    result = storage_bucket_object_policy_set(mock_storage, args)
 
     mock_oac.patch.assert_called()
     mock_oac.insert.assert_not_called()
@@ -3854,12 +3821,10 @@ def test_storage_bucket_object_policy_set_ubla_short_circuit(mocker):
     from GCP import storage_bucket_object_policy_set
 
     mock_storage = mocker.Mock()
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=True)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"bucket_name": "b1", "object_name": "o1", "policy": json.dumps({"entity": "allUsers", "role": "READER"})}
-    result = storage_bucket_object_policy_set(creds, args)
+    result = storage_bucket_object_policy_set(mock_storage, args)
 
     # Should be a guidance readable output and no outputs list
     assert "Uniform Bucket-Level Access (UBLA) is enabled" in result.readable_output
@@ -10740,6 +10705,99 @@ def test_container_cluster_security_update_api_error_propagates(mocker):
 # ---------------------------------------------------------------------------
 # gcp-storage-bucket-create
 # ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-storage-bucket-create", "storage_bucket_create", ["storage.buckets.create"]),
+        (
+            "gcp-storage-bucket-delete",
+            "storage_bucket_delete",
+            ["storage.buckets.delete", "storage.objects.list", "storage.objects.delete"],
+        ),
+        ("gcp-storage-bucket-get", "storage_bucket_get", ["storage.buckets.get"]),
+        ("gcp-storage-bucket-list", "storage_bucket_list", ["storage.buckets.list"]),
+        ("gcp-storage-buckets-list", "storage_bucket_list", ["storage.buckets.list"]),
+        ("gcp-storage-bucket-metadata-update", "storage_bucket_metadata_update", ["storage.buckets.update"]),
+        (
+            "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action",
+            "storage_bucket_metadata_update",
+            ["storage.buckets.update"],
+        ),
+        (
+            "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action",
+            "storage_bucket_metadata_update",
+            ["storage.buckets.update"],
+        ),
+        ("gcp-storage-bucket-object-copy", "storage_bucket_object_copy", ["storage.objects.get", "storage.objects.create"]),
+        ("gcp-storage-bucket-object-delete", "storage_bucket_object_delete", ["storage.objects.delete"]),
+        (
+            "gcp-storage-bucket-object-policy-delete",
+            "storage_bucket_object_policy_delete",
+            ["storage.objects.get", "storage.objects.update"],
+        ),
+        ("gcp-storage-bucket-object-policy-list", "storage_bucket_object_policy_list", ["storage.objects.getIamPolicy"]),
+        ("gcp-storage-bucket-object-policies-list", "storage_bucket_object_policy_list", ["storage.objects.getIamPolicy"]),
+        ("gcp-storage-bucket-object-policy-set", "storage_bucket_object_policy_set", ["storage.objects.setIamPolicy"]),
+        ("gcp-storage-bucket-object-upload", "storage_bucket_object_upload", ["storage.objects.create"]),
+        ("gcp-storage-bucket-objects-list", "storage_bucket_objects_list", ["storage.objects.list"]),
+        ("gcp-storage-bucket-policy-list", "storage_bucket_policy_list", ["storage.buckets.getIamPolicy", "storage.buckets.get"]),
+        (
+            "gcp-storage-bucket-policies-list",
+            "storage_bucket_policy_list",
+            ["storage.buckets.getIamPolicy", "storage.buckets.get"],
+        ),
+        ("gcp-storage-bucket-policy-set", "storage_bucket_policy_set", ["storage.buckets.setIamPolicy"]),
+        (
+            "gcp-storage-bucket-public-access-block",
+            "storage_bucket_public_access_block",
+            ["storage.buckets.update", "storage.buckets.setIamPolicy"],
+        ),
+    ],
+)
+def test_storage_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Cloud Storage command (including aliases and quick actions) that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the STORAGE service,
+          and has its permissions. The two metadata-update quick actions had no entry before and now inherit the
+          base command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.STORAGE
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.STORAGE, permissions)
+
+
+def test_storage_bucket_list_output_shape_follows_invoked_command(mocker):
+    """
+    Given: storage_bucket_list registered under the names gcp-storage-bucket-list and gcp-storage-buckets-list.
+    When: GCPIntegration.execute_command dispatches each name to it.
+    Then: The output shape still depends on the invoked command name, exactly as before the migration: the singular
+          name returns the buckets under the GCP.Storage.Bucket prefix, the plural name returns a DT-expression
+          outputs dict under GCP.Storage.Buckets plus the BucketsNextToken sibling.
+    """
+    from GCP import GCPIntegration
+
+    mocker.patch("COOCApiModule.get_connector_id", return_value=None)
+    mock_storage = MagicMock()
+    mock_storage.buckets().list().execute.return_value = {"items": [{"name": "b1", "id": "b1"}]}
+    mocker.patch.object(GCPIntegration, "get_client", return_value=mock_storage)
+
+    mocker.patch("GCP.demisto.command", return_value="gcp-storage-bucket-list")
+    singular = GCPIntegration("gcp-storage-bucket-list", {"project_id": "p1"}, {}).execute_command({})
+    assert singular.outputs_prefix == "GCP.Storage.Bucket"
+    assert singular.outputs == [{"name": "b1", "id": "b1"}]
+
+    mocker.patch("GCP.demisto.command", return_value="gcp-storage-buckets-list")
+    plural = GCPIntegration("gcp-storage-buckets-list", {"project_id": "p1"}, {}).execute_command({})
+    assert plural.outputs_prefix is None
+    assert "GCP.Storage.Buckets(val.name && val.name == obj.name)" in plural.outputs
+    assert "GCP.Storage(true)" in plural.outputs
+
+
 def test_storage_bucket_create_success(mocker):
     """
     Given: A bucket name, location, and project ID.
@@ -10752,11 +10810,9 @@ def test_storage_bucket_create_success(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.insert.return_value.execute.return_value = {"name": "b1", "id": "b1", "location": "US"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"project_id": "p1", "bucket_name": "b1", "location": "US"}
-    result = storage_bucket_create(creds, args)
+    result = storage_bucket_create(mock_storage, args)
 
     call_kwargs = mock_buckets.insert.call_args[1]
     assert call_kwargs["project"] == "p1"
@@ -10778,9 +10834,7 @@ def test_storage_bucket_create_with_ubla_and_acls(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.insert.return_value.execute.return_value = {"name": "b1", "id": "b1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {
         "project_id": "p1",
         "bucket_name": "b1",
@@ -10788,7 +10842,7 @@ def test_storage_bucket_create_with_ubla_and_acls(mocker):
         "bucket_acl": "private",
         "default_object_acl": "projectPrivate",
     }
-    storage_bucket_create(creds, args)
+    storage_bucket_create(mock_storage, args)
 
     call_kwargs = mock_buckets.insert.call_args[1]
     assert call_kwargs["body"]["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"] is True
@@ -10806,11 +10860,9 @@ def test_storage_bucket_create_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.buckets.return_value.insert.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_create(creds, {"project_id": "p1", "bucket_name": "b1"})
+        storage_bucket_create(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
 
 # ---------------------------------------------------------------------------
@@ -10828,10 +10880,8 @@ def test_storage_bucket_delete_success(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_delete(creds, {"project_id": "p1", "bucket_name": "b1"})
+    result = storage_bucket_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
     mock_buckets.delete.assert_called_once_with(bucket="b1")
     assert "b1 was deleted successfully" in result.readable_output
@@ -10854,10 +10904,8 @@ def test_storage_bucket_delete_force_deletes_objects_first(mocker):
         "items": [{"name": "o1", "generation": "1"}, {"name": "o2", "generation": "2"}]
     }
     mock_buckets.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_delete(creds, {"project_id": "p1", "bucket_name": "b1", "force": "true"})
+    result = storage_bucket_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1", "force": "true"})
 
     assert mock_objects.delete.call_count == 2
     mock_objects.delete.assert_any_call(bucket="b1", object="o1", generation="1")
@@ -10879,10 +10927,8 @@ def test_storage_bucket_delete_without_force_skips_object_listing(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_storage.buckets.return_value.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    storage_bucket_delete(creds, {"project_id": "p1", "bucket_name": "b1"})
+    storage_bucket_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
     mock_objects.list.assert_not_called()
     mock_objects.delete.assert_not_called()
@@ -10898,11 +10944,9 @@ def test_storage_bucket_delete_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.buckets.return_value.delete.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_delete(creds, {"project_id": "p1", "bucket_name": "b1"})
+        storage_bucket_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
 
 # ---------------------------------------------------------------------------
@@ -10920,10 +10964,8 @@ def test_storage_bucket_public_access_block_enforced(mocker):
     mock_buckets = mocker.Mock()
     mock_storage.buckets.return_value = mock_buckets
     mock_buckets.patch.return_value.execute.return_value = {"name": "b1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_public_access_block(creds, {"project_id": "p1", "bucket_name": "b1"})
+    result = storage_bucket_public_access_block(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
     call_kwargs = mock_buckets.patch.call_args[1]
     assert call_kwargs["body"]["iamConfiguration"]["publicAccessPrevention"] == "enforced"
@@ -10940,11 +10982,9 @@ def test_storage_bucket_public_access_block_inherited(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.buckets.return_value.patch.return_value.execute.return_value = {"name": "b1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     result = storage_bucket_public_access_block(
-        creds, {"project_id": "p1", "bucket_name": "b1", "public_access_prevention": "inherited"}
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "public_access_prevention": "inherited"}
     )
     assert "inherited" in result.readable_output
 
@@ -10960,10 +11000,8 @@ def test_storage_bucket_public_access_block_outputs(mocker):
     response = {"name": "b1", "id": "b1", "iamConfiguration": {"publicAccessPrevention": "enforced"}}
     mock_storage = mocker.Mock()
     mock_storage.buckets.return_value.patch.return_value.execute.return_value = response
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_public_access_block(creds, {"project_id": "p1", "bucket_name": "b1"})
+    result = storage_bucket_public_access_block(mock_storage, {"project_id": "p1", "bucket_name": "b1"})
 
     assert result.outputs_prefix == "GCP.Storage.Buckets"
     assert result.outputs_key_field == "name"
@@ -10986,13 +11024,11 @@ def test_storage_bucket_object_upload_success(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.insert.return_value.execute.return_value = {"name": "o1", "bucket": "b1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP.demisto.getFilePath", return_value={"path": "/tmp/f", "name": "f.txt"})
     mocker.patch("GCP.MediaFileUpload", return_value=mocker.Mock())
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entry_id": "1@1"}
-    result = storage_bucket_object_upload(creds, args)
+    result = storage_bucket_object_upload(mock_storage, args)
 
     call_kwargs = mock_objects.insert.call_args[1]
     assert call_kwargs["bucket"] == "b1"
@@ -11018,11 +11054,9 @@ def test_storage_bucket_object_upload_with_acl(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.insert.return_value.execute.return_value = {"name": "o1"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP.demisto.getFilePath", return_value={"path": "/tmp/f", "name": "f.txt"})
     mocker.patch("GCP.MediaFileUpload", return_value=mocker.Mock())
 
-    creds = mocker.Mock(spec=Credentials)
     args = {
         "project_id": "p1",
         "bucket_name": "b1",
@@ -11030,7 +11064,7 @@ def test_storage_bucket_object_upload_with_acl(mocker):
         "entry_id": "1@1",
         "object_acl": "publicRead",
     }
-    storage_bucket_object_upload(creds, args)
+    storage_bucket_object_upload(mock_storage, args)
 
     call_kwargs = mock_objects.insert.call_args[1]
     assert call_kwargs["predefinedAcl"] == "publicRead"
@@ -11046,14 +11080,12 @@ def test_storage_bucket_object_upload_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.insert.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP.demisto.getFilePath", return_value={"path": "/tmp/f", "name": "f.txt"})
     mocker.patch("GCP.MediaFileUpload", return_value=mocker.Mock())
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entry_id": "1@1"}
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_object_upload(creds, args)
+        storage_bucket_object_upload(mock_storage, args)
 
 
 @pytest.mark.parametrize(
@@ -11074,13 +11106,11 @@ def test_storage_bucket_object_upload_missing_file_path_keys(mocker, file_path_r
     """
     from GCP import DemistoException, storage_bucket_object_upload
 
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mocker.Mock())
     mocker.patch("GCP.demisto.getFilePath", return_value=file_path_result)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entry_id": "1@1"}
     with pytest.raises(DemistoException, match="Failed to retrieve the file path or name for entry ID 1@1"):
-        storage_bucket_object_upload(creds, args)
+        storage_bucket_object_upload(mocker.Mock(), args)
 
 
 # ---------------------------------------------------------------------------
@@ -11247,9 +11277,7 @@ def test_storage_bucket_object_copy_success(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.copy.return_value.execute.return_value = {"name": "o2", "bucket": "dst"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {
         "project_id": "p1",
         "source_bucket_name": "src",
@@ -11257,7 +11285,7 @@ def test_storage_bucket_object_copy_success(mocker):
         "destination_bucket_name": "dst",
         "destination_object_name": "o2",
     }
-    result = storage_bucket_object_copy(creds, args)
+    result = storage_bucket_object_copy(mock_storage, args)
 
     call_kwargs = mock_objects.copy.call_args[1]
     assert call_kwargs["sourceBucket"] == "src"
@@ -11284,16 +11312,14 @@ def test_storage_bucket_object_copy_default_destination_name(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.copy.return_value.execute.return_value = {"name": "o1", "bucket": "dst"}
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {
         "project_id": "p1",
         "source_bucket_name": "src",
         "source_object_name": "o1",
         "destination_bucket_name": "dst",
     }
-    storage_bucket_object_copy(creds, args)
+    storage_bucket_object_copy(mock_storage, args)
 
     call_kwargs = mock_objects.copy.call_args[1]
     assert call_kwargs["destinationObject"] == "o1"
@@ -11309,9 +11335,7 @@ def test_storage_bucket_object_copy_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.copy.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     args = {
         "project_id": "p1",
         "source_bucket_name": "src",
@@ -11319,7 +11343,7 @@ def test_storage_bucket_object_copy_api_error(mocker):
         "destination_bucket_name": "dst",
     }
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_object_copy(creds, args)
+        storage_bucket_object_copy(mock_storage, args)
 
 
 # ---------------------------------------------------------------------------
@@ -11337,10 +11361,8 @@ def test_storage_bucket_object_delete_success(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    result = storage_bucket_object_delete(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
+    result = storage_bucket_object_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
 
     call_kwargs = mock_objects.delete.call_args[1]
     assert call_kwargs["bucket"] == "b1"
@@ -11361,10 +11383,10 @@ def test_storage_bucket_object_delete_with_generation(mocker):
     mock_objects = mocker.Mock()
     mock_storage.objects.return_value = mock_objects
     mock_objects.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
-    storage_bucket_object_delete(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "generation": "12345"})
+    storage_bucket_object_delete(
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "generation": "12345"}
+    )
 
     call_kwargs = mock_objects.delete.call_args[1]
     assert call_kwargs["generation"] == 12345
@@ -11380,11 +11402,9 @@ def test_storage_bucket_object_delete_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objects.return_value.delete.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(Exception, match="API Error"):
-        storage_bucket_object_delete(creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
+        storage_bucket_object_delete(mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1"})
 
 
 # ---------------------------------------------------------------------------
@@ -11493,12 +11513,10 @@ def test_storage_bucket_object_policy_delete_success(mocker):
     mock_oac = mocker.Mock()
     mock_storage.objectAccessControls.return_value = mock_oac
     mock_oac.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
     result = storage_bucket_object_policy_delete(
-        creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
     )
 
     call_kwargs = mock_oac.delete.call_args[1]
@@ -11521,12 +11539,10 @@ def test_storage_bucket_object_policy_delete_with_generation(mocker):
     mock_oac = mocker.Mock()
     mock_storage.objectAccessControls.return_value = mock_oac
     mock_oac.delete.return_value.execute.return_value = ""
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
     storage_bucket_object_policy_delete(
-        creds,
+        mock_storage,
         {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers", "generation": "999"},
     )
 
@@ -11545,12 +11561,10 @@ def test_storage_bucket_object_policy_delete_ubla_enabled(mocker):
     mock_storage = mocker.Mock()
     mock_oac = mocker.Mock()
     mock_storage.objectAccessControls.return_value = mock_oac
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=True)
 
-    creds = mocker.Mock(spec=Credentials)
     result = storage_bucket_object_policy_delete(
-        creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
     )
 
     mock_oac.delete.assert_not_called()
@@ -11571,13 +11585,11 @@ def test_storage_bucket_object_policy_delete_ubla_error_response(mocker):
     mock_storage = mocker.Mock()
     ubla_error = HttpError(resp=MagicMock(status=400), content=b"uniform bucket-level access")
     mock_storage.objectAccessControls.return_value.delete.return_value.execute.side_effect = ubla_error
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
     mocker.patch("GCP._is_ubla_error", return_value=True)
 
-    creds = mocker.Mock(spec=Credentials)
     result = storage_bucket_object_policy_delete(
-        creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
+        mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
     )
 
     assert "Uniform Bucket-Level Access (UBLA) is enabled" in result.readable_output
@@ -11593,13 +11605,11 @@ def test_storage_bucket_object_policy_delete_api_error(mocker):
 
     mock_storage = mocker.Mock()
     mock_storage.objectAccessControls.return_value.delete.return_value.execute.side_effect = Exception("API Error")
-    mocker.patch("GCP.GCPServices.STORAGE.build", return_value=mock_storage)
     mocker.patch("GCP._is_ubla_enabled", return_value=False)
 
-    creds = mocker.Mock(spec=Credentials)
     with pytest.raises(Exception, match="API Error"):
         storage_bucket_object_policy_delete(
-            creds, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
+            mock_storage, {"project_id": "p1", "bucket_name": "b1", "object_name": "o1", "entity": "allUsers"}
         )
 
 

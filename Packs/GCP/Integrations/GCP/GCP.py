@@ -522,12 +522,14 @@ def compute_firewall_patch(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-list", permissions=["storage.buckets.list"])
+@GCPIntegration.register("gcp-storage-buckets-list", permissions=["storage.buckets.list"])
+def storage_bucket_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of buckets in the project associated with the client.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including optional project_id, max_results, prefix, page_token.
 
     Returns:
@@ -539,15 +541,13 @@ def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     page_token = args.get("page_token")
     demisto.debug(f"[GCP: storage_bucket_list] \nMax results: {max_results}, \nPrefix: {prefix}, \nPage token: {page_token}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # Build request parameters
     request_params = {"project": project_id, "maxResults": max_results, "prefix": prefix, "pageToken": page_token}
 
     remove_nulls_from_dictionary(request_params)
 
     demisto.debug(f"[GCP: storage_bucket_list] Request params: {request_params}")
-    response = storage.buckets().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().list(**request_params).execute()  # pylint: disable=E1101
 
     buckets = response.get("items", [])
     demisto.debug(f"[GCP: storage_bucket_list] Buckets returned: {len(buckets)}")
@@ -588,12 +588,13 @@ def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
         )
 
 
-def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-get", permissions=["storage.buckets.get"])
+def storage_bucket_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves information about a specific bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name.
 
     Returns:
@@ -601,9 +602,7 @@ def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     """
     bucket_name = args.get("bucket_name", "")
 
-    storage = GCPServices.STORAGE.build(creds)
-
-    response = storage.buckets().get(bucket=bucket_name).execute()  # pylint: disable=E1101
+    response = client.buckets().get(bucket=bucket_name).execute()  # pylint: disable=E1101
 
     demisto.debug(f"[GCP: storage_bucket_get] \nResponse: \n{response}")
 
@@ -627,12 +626,13 @@ def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-objects-list", permissions=["storage.objects.list"])
+def storage_bucket_objects_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of objects in a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional filters.
 
     Returns:
@@ -645,8 +645,6 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     max_results = arg_to_number(args.get("limit"))
     page_token = args.get("page_token", "")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # Build request parameters
     request_params = {
         "bucket": bucket_name,
@@ -658,7 +656,7 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_objects_list] Request params: {request_params}")
 
-    response = storage.objects().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().list(**request_params).execute()  # pylint: disable=E1101
     demisto.debug(f" \nResponse: \n{response}")
 
     objects = response.get("items", [])
@@ -701,8 +699,10 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
+@GCPIntegration.register("gcp-storage-bucket-policies-list", permissions=["storage.buckets.getIamPolicy", "storage.buckets.get"])
+@GCPIntegration.register("gcp-storage-bucket-policy-list", permissions=["storage.buckets.getIamPolicy", "storage.buckets.get"])
 def storage_bucket_policy_list(
-    creds: Credentials,
+    client: Resource,
     args: dict[str, Any],
     outputs_prefix: str = "GCP.Storage.BucketPolicies",
     object_name: str = "",
@@ -711,7 +711,7 @@ def storage_bucket_policy_list(
     Retrieves the IAM policy for a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional requested_policy_version.
 
     Returns:
@@ -719,7 +719,6 @@ def storage_bucket_policy_list(
     """
     bucket_name = args.get("bucket_name", "")
     requested_policy_version = arg_to_number(args.get("requested_policy_version"))
-    storage = GCPServices.STORAGE.build(creds)
 
     # Build request parameters
     request_params = {
@@ -728,7 +727,7 @@ def storage_bucket_policy_list(
     }
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_policy_list] Request params: {request_params}")
-    response = storage.buckets().getIamPolicy(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().getIamPolicy(**request_params).execute()  # pylint: disable=E1101
 
     policy_summary = {
         "Bucket": bucket_name,
@@ -778,12 +777,13 @@ def storage_bucket_policy_list(
     )
 
 
-def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-policy-set", permissions=["storage.buckets.setIamPolicy"])
+def storage_bucket_policy_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the IAM policy for a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and policy.
 
     Returns:
@@ -797,14 +797,12 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
     except json.JSONDecodeError as e:
         raise DemistoException(f"Invalid JSON format for policy: {str(e)}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     demisto.debug(f"[GCP: storage_bucket_policy_set] Bucket: {bucket_name}; Policy keys: {list(policy.keys())}")
     add_flag = argToBoolean(args.get("add"))
 
     _validate_bucket_policy_for_set(policy=policy, add_mode=add_flag)
     if add_flag:
-        current = storage.buckets().getIamPolicy(bucket=bucket_name).execute()  # pylint: disable=E1101
+        current = client.buckets().getIamPolicy(bucket=bucket_name).execute()  # pylint: disable=E1101
         current_bindings: list[dict] = current.get("bindings", [])
         provided_bindings: list[dict] = policy.get("bindings", [])
 
@@ -830,9 +828,9 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
         # Preserve other top-level fields from current policy if present (e.g., etag/version)
         merged_policy = dict(current)
         merged_policy["bindings"] = merged_bindings
-        response = storage.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()  # pylint: disable=E1101
     else:
-        response = storage.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()  # pylint: disable=E1101
 
     demisto.debug(f" \nResponse: \n{response}")
 
@@ -854,7 +852,9 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
     )
 
 
-def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-list", permissions=["storage.objects.getIamPolicy"])
+@GCPIntegration.register("gcp-storage-bucket-object-policies-list", permissions=["storage.objects.getIamPolicy"])
+def storage_bucket_object_policy_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists object-level ACLs for a specific object using the GCS ObjectAccessControls API.
 
@@ -862,7 +862,7 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
     disabled and the command returns the bucket-level IAM policy instead for guidance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]):
             - bucket_name (str): Target bucket name.
             - object_name (str): Target object name.
@@ -883,13 +883,11 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
         else "GCP.Storage.BucketObjectPolicies"
     )
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         demisto.debug(f"Uniform Bucket-Level Access is enabled for {bucket_name} bucket. return the bucket policy")
         return storage_bucket_policy_list(
-            creds=creds,
+            client=client,
             args=args,
             outputs_prefix=output_prefix,
             object_name=object_name,
@@ -902,7 +900,7 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
     demisto.debug(f"[GCP: storage_bucket_object_policy_list] Request params: {request_params}")
     try:
         response = (
-            storage.objectAccessControls()  # pylint: disable=E1101
+            client.objectAccessControls()  # pylint: disable=E1101
             .list(bucket=bucket_name, object=object_name)
             .execute()
         )
@@ -910,7 +908,7 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
         if _is_ubla_error(e):
             demisto.debug(f"Uniform Bucket-Level Access is enabled for {bucket_name} bucket. return the bucket policy")
             return storage_bucket_policy_list(
-                creds=creds,
+                client=client,
                 args=args,
                 outputs_prefix=output_prefix,
                 object_name=object_name,
@@ -930,7 +928,8 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-set", permissions=["storage.objects.setIamPolicy"])
+def storage_bucket_object_policy_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets object-level ACLs using the GCS ObjectAccessControls API.
 
@@ -941,7 +940,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
     bucket-level IAM instead.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]):
             - bucket_name (str): Target bucket name.
             - object_name (str): Target object name.
@@ -963,12 +962,10 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
     except json.JSONDecodeError as e:
         raise DemistoException(f"Invalid JSON format for policy: {str(e)}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
     ubla_message = f"""Uniform Bucket-Level Access (UBLA) is enabled for the bucket: {bucket_name}.
     Use `gcp-storage-bucket-policy-set` at the bucket level instead."""
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         return CommandResults(readable_output=ubla_message)
 
     # Interpret policy as one or many ObjectAccessControls entries
@@ -992,7 +989,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
         remove_nulls_from_dictionary(update_params)
         try:
             demisto.debug(f"[GCP: storage_bucket_object_policy_set] Updating ACL #{idx + 1} for entity {entity}")
-            resp = storage.objectAccessControls().patch(**update_params).execute()  # pylint: disable=E1101
+            resp = client.objectAccessControls().patch(**update_params).execute()  # pylint: disable=E1101
             results.append(resp)
             continue
         except Exception as e:
@@ -1003,7 +1000,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
             try:
                 insert_params = {"bucket": bucket_name, "object": object_name, "body": entry, "generation": generation}
                 remove_nulls_from_dictionary(insert_params)
-                resp = storage.objectAccessControls().insert(**insert_params).execute()  # pylint: disable=E1101
+                resp = client.objectAccessControls().insert(**insert_params).execute()  # pylint: disable=E1101
                 results.append(resp)
             except Exception as ie:
                 if isinstance(ie, HttpError) and _is_ubla_error(ie):
@@ -2879,12 +2876,19 @@ def gke_operation_cancel(client: Resource, args: dict[str, Any]) -> CommandResul
     )
 
 
-def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-metadata-update", permissions=["storage.buckets.update"])
+@GCPIntegration.register(
+    "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action", permissions=["storage.buckets.update"]
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action", permissions=["storage.buckets.update"]
+)
+def storage_bucket_metadata_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates metadata configuration for a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name' (bucket name) and optional versioning/uniform access flags.
 
     Returns:
@@ -2892,15 +2896,13 @@ def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> 
     """
     bucket = args.get("resource_name")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     body: dict[str, Any] = {}
     if enable_versioning := args.get("enable_versioning"):
         body["versioning"] = {"enabled": argToBoolean(enable_versioning)}
     if enable_uniform_access := args.get("enable_uniform_access"):
         body.setdefault("iamConfiguration", {})["uniformBucketLevelAccess"] = {"enabled": argToBoolean(enable_uniform_access)}
 
-    response = storage.buckets().patch(bucket=bucket, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket, body=body).execute()  # pylint: disable=E1101
     data_res = {
         "name": response.get("name"),
         "id": response.get("id"),
@@ -2916,12 +2918,13 @@ def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> 
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Storage.Buckets", outputs=response, outputs_key_field="name")
 
 
-def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-create", permissions=["storage.buckets.create"])
+def storage_bucket_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a new Google Cloud Storage (GCS) bucket in the given project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and project_id,
             optional location, bucket_acl (predefined), default_object_acl (predefined), and
             uniform_bucket_level_access.
@@ -2951,9 +2954,8 @@ def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandRe
         }
     )
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_create] Request params keys: {list(request_params.keys())}")
-    response = storage.buckets().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().insert(**request_params).execute()  # pylint: disable=E1101
 
     bucket_info = {
         "Name": response.get("name"),
@@ -2973,12 +2975,15 @@ def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-storage-bucket-delete", permissions=["storage.buckets.delete", "storage.objects.list", "storage.objects.delete"]
+)
+def storage_bucket_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes a Google Cloud Storage (GCS) bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional force,
             which deletes all objects in the bucket before deleting the bucket itself.
 
@@ -2988,14 +2993,13 @@ def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandRe
     bucket_name = args["bucket_name"]
     force = argToBoolean(args.get("force", False))
 
-    storage = GCPServices.STORAGE.build(creds)
     deleted_objects = 0
     if force:
-        deleted_objects = _delete_all_bucket_objects(storage, bucket_name)
+        deleted_objects = _delete_all_bucket_objects(client, bucket_name)
         demisto.debug(f"[GCP: storage_bucket_delete] Force deleted {deleted_objects} objects from bucket {bucket_name}")
 
     demisto.debug(f"[GCP: storage_bucket_delete] Deleting bucket {bucket_name}")
-    storage.buckets().delete(bucket=bucket_name).execute()  # pylint: disable=E1101
+    client.buckets().delete(bucket=bucket_name).execute()  # pylint: disable=E1101
 
     readable_output = f"Bucket {bucket_name} was deleted successfully."
     if deleted_objects:
@@ -3003,12 +3007,15 @@ def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandRe
     return CommandResults(readable_output=readable_output)
 
 
-def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-storage-bucket-public-access-block", permissions=["storage.buckets.update", "storage.buckets.setIamPolicy"]
+)
+def storage_bucket_public_access_block(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the public access prevention configuration on a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional
             public_access_prevention ('enforced' or 'inherited').
 
@@ -3020,9 +3027,8 @@ def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any])
 
     body = {"iamConfiguration": {"publicAccessPrevention": public_access_prevention}}
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_public_access_block] Setting public access prevention to {public_access_prevention}")
-    response = storage.buckets().patch(bucket=bucket_name, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket_name, body=body).execute()  # pylint: disable=E1101
 
     return CommandResults(
         readable_output=f"Public access prevention is set to {public_access_prevention} for {bucket_name}.",
@@ -3033,12 +3039,13 @@ def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any])
     )
 
 
-def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-upload", permissions=["storage.objects.create"])
+def storage_bucket_object_upload(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Uploads a War Room file (by entry ID) to a GCS bucket as an object.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name, object_name, and
             entry_id, and optional object_acl (predefined ACL).
 
@@ -3069,9 +3076,8 @@ def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> Co
     }
     remove_nulls_from_dictionary(request_params)
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_upload] Uploading {file_name} to bucket {bucket_name} as {object_name}")
-    response = storage.objects().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().insert(**request_params).execute()  # pylint: disable=E1101
 
     outputs = {
         "GCP.Storage.Buckets(val.name && val.name == obj.name)": {
@@ -3138,12 +3144,13 @@ def storage_bucket_object_download(client: Resource, args: dict[str, Any]) -> di
     return fileResult(saved_file_name, file_buffer.getvalue())
 
 
-def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-copy", permissions=["storage.objects.get", "storage.objects.create"])
+def storage_bucket_object_copy(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Copies an object from a source bucket to a destination bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required source_bucket_name,
             source_object_name, and destination_bucket_name, and optional destination_object_name
             (defaults to source_object_name).
@@ -3156,13 +3163,12 @@ def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> Comm
     destination_bucket_name = args["destination_bucket_name"]
     destination_object_name = args.get("destination_object_name") or source_object_name
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(
         f"[GCP: storage_bucket_object_copy] Copying {source_object_name} from {source_bucket_name} "
         f"to {destination_bucket_name} as {destination_object_name}"
     )
     response = (
-        storage.objects()  # pylint: disable=E1101
+        client.objects()  # pylint: disable=E1101
         .copy(
             sourceBucket=source_bucket_name,
             sourceObject=source_object_name,
@@ -3193,12 +3199,13 @@ def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def storage_bucket_object_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-delete", permissions=["storage.objects.delete"])
+def storage_bucket_object_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes an object from a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and object_name,
             and optional generation.
 
@@ -3212,14 +3219,14 @@ def storage_bucket_object_delete(creds: Credentials, args: dict[str, Any]) -> Co
     request_params = {"bucket": bucket_name, "object": object_name, "generation": generation}
     remove_nulls_from_dictionary(request_params)
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_delete] Deleting {object_name} from bucket {bucket_name}")
-    storage.objects().delete(**request_params).execute()  # pylint: disable=E1101
+    client.objects().delete(**request_params).execute()  # pylint: disable=E1101
 
     return CommandResults(readable_output=f"File {object_name} was successfully deleted from bucket {bucket_name}.")
 
 
-def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-delete", permissions=["storage.objects.get", "storage.objects.update"])
+def storage_bucket_object_policy_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes an ACL entry (entity) from a GCS object's ObjectAccessControls.
 
@@ -3227,7 +3234,7 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     disabled and the command returns guidance to use bucket-level IAM instead.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name, object_name, and
             entity, and optional generation.
 
@@ -3239,12 +3246,10 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     entity = args["entity"]
     generation = arg_to_number(args.get("generation"))
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
     ubla_message = f"""Uniform Bucket-Level Access (UBLA) is enabled for the bucket: {bucket_name}.
     Use `gcp-storage-bucket-policy-delete` at the bucket level instead."""
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         demisto.debug(f"[GCP: storage_bucket_object_policy_delete] UBLA is enabled for bucket {bucket_name}")
         return CommandResults(readable_output=ubla_message)
 
@@ -3253,7 +3258,7 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
 
     demisto.debug(f"[GCP: storage_bucket_object_policy_delete] Removing entity {entity} from object {object_name}")
     try:
-        storage.objectAccessControls().delete(**request_params).execute()  # pylint: disable=E1101
+        client.objectAccessControls().delete(**request_params).execute()  # pylint: disable=E1101
     except HttpError as e:
         if _is_ubla_error(e):
             demisto.debug(f"[GCP: storage_bucket_object_policy_delete] UBLA error for bucket {bucket_name}")
@@ -8349,24 +8354,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-compute-zone-operation-delete": compute_zone_operation_delete,
     "gcp-compute-region-operation-delete": compute_region_operation_delete,
     # Storage commands
-    "gcp-storage-bucket-list": storage_bucket_list,
-    "gcp-storage-buckets-list": storage_bucket_list,
-    "gcp-storage-bucket-get": storage_bucket_get,
-    "gcp-storage-bucket-objects-list": storage_bucket_objects_list,
-    "gcp-storage-bucket-policy-list": storage_bucket_policy_list,
-    "gcp-storage-bucket-policies-list": storage_bucket_policy_list,
-    "gcp-storage-bucket-policy-set": storage_bucket_policy_set,
-    "gcp-storage-bucket-object-policy-list": storage_bucket_object_policy_list,
-    "gcp-storage-bucket-object-policies-list": storage_bucket_object_policy_list,
-    "gcp-storage-bucket-object-policy-set": storage_bucket_object_policy_set,
-    "gcp-storage-bucket-metadata-update": storage_bucket_metadata_update,
-    "gcp-storage-bucket-create": storage_bucket_create,
-    "gcp-storage-bucket-delete": storage_bucket_delete,
-    "gcp-storage-bucket-public-access-block": storage_bucket_public_access_block,
-    "gcp-storage-bucket-object-upload": storage_bucket_object_upload,
-    "gcp-storage-bucket-object-copy": storage_bucket_object_copy,
-    "gcp-storage-bucket-object-delete": storage_bucket_object_delete,
-    "gcp-storage-bucket-object-policy-delete": storage_bucket_object_policy_delete,
     # Container (GKE) commands
     # IAM commands
     # Resource Manager commands
@@ -8381,8 +8368,6 @@ COMMANDS_MAPPING: dict[str, Callable] = {
     "gcp-compute-enable-private-ip-access-on-subnet-quick-action": compute_subnet_update,
     # Quick Actions - Container Cluster Security
     # Quick Actions - Storage Bucket Metadata
-    "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action": storage_bucket_metadata_update,
-    "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action": storage_bucket_metadata_update,
     # The following commands are currently unsupported:
     # # Compute Engine commands
     # "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
