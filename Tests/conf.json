@@ -5957,11 +5957,6 @@
             "integrations": "NextGenTrustSecurity",
             "playbookID": "NextGenTrustSecurity - Test",
             "fromversion": "6.10.0"
-        },
-        {
-            "integrations": "Palo Alto Networks Prisma AIRS - AI Gateway",
-            "playbookID": "PaloAltoNetworks_Prisma_AIRs_AI_Gateway_Provisioning_Test",
-            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {

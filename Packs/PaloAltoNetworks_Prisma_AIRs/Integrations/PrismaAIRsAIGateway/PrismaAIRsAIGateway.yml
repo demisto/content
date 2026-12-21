@@ -2438,11 +2438,11 @@ script:
     - contextPath: PrismaAIRs.AIGatewayModelPricing.calculate
       description: The unevaluated price calculation expressions.
       type: Unknown
-  dockerimage: demisto/python3:3.12.14.12343672
+  dockerimage: demisto/python3:3.12.16.15725557
   runonce: false
   script: '-'
   subtype: python3
   type: python
 fromversion: 6.10.0
 tests:
-- PaloAltoNetworks_Prisma_AIRs_AI_Gateway_Provisioning_Test
+- No tests (auto formatted)

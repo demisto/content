@@ -1602,3 +1602,12 @@ fromversion: 6.10.0
 tests:
 - No tests
 version: -1
+supportedModules:
+- asm
+- exposure_management
+- agentix
+- cloud
+- cloud_runtime_security
+- cloud_posture
+- xsiam
+- edr
