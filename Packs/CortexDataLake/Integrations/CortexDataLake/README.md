@@ -34,7 +34,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
     * **Registration ID**: From the authentication process.
         * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
-    * **Use commercial gateway (FedRAMP tenants only)**: Select to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
+    * **Use commercial gateway (FedRAMP tenants only)**: Whether to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.

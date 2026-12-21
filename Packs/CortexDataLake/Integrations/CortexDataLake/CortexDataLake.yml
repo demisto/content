@@ -57,7 +57,7 @@ configuration:
   display: ""
 - display: Use commercial gateway (FedRAMP tenants only)
   name: use_commercial_gateway
-  additionalinfo: Select to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
+  additionalinfo: Whether to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
   defaultvalue: 'false'
   type: 8
   required: false
