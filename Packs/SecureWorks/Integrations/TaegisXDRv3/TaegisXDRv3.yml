@@ -802,7 +802,7 @@ script:
       required: false
     description: Manually test get remote data for mirroring.
     name: taegis-get-remote-data
-  dockerimage: demisto/python3:3.12.8.3296088
+  dockerimage: demisto/python3:3.12.16.15725557
   isFetchSamples: true
   isfetch: true
   runonce: false

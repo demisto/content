@@ -141,64 +141,6 @@
                         "y": 2
                     },
                     {
-                        "displayType": "ROW",
-                        "h": 2,
-                        "i": "caseinfoid-770ec200-98b1-11e9-97d7-ed26ef9e46c8",
-                        "isVisible": true,
-                        "maxW": 3,
-                        "minH": 1,
-                        "moved": false,
-                        "name": "Linked Incidents",
-                        "static": false,
-                        "type": "linkedIncidents",
-                        "w": 1,
-                        "x": 1,
-                        "y": 4
-                    },
-                    {
-                        "displayType": "ROW",
-                        "h": 2,
-                        "i": "caseinfoid-842632c0-98b1-11e9-97d7-ed26ef9e46c8",
-                        "maxW": 3,
-                        "minH": 1,
-                        "moved": false,
-                        "name": "Child Incidents",
-                        "static": false,
-                        "type": "childInv",
-                        "w": 1,
-                        "x": 2,
-                        "y": 4
-                    },
-                    {
-                        "displayType": "ROW",
-                        "h": 2,
-                        "i": "caseinfoid-4a31afa0-98ba-11e9-a519-93a53c759fe0",
-                        "maxW": 3,
-                        "minH": 1,
-                        "moved": false,
-                        "name": "Evidence",
-                        "static": false,
-                        "type": "evidence",
-                        "w": 1,
-                        "x": 2,
-                        "y": 2
-                    },
-                    {
-                        "displayType": "ROW",
-                        "h": 2,
-                        "hideName": false,
-                        "i": "caseinfoid-7717e580-9bed-11e9-9a3f-8b4b2158e260",
-                        "maxW": 3,
-                        "minH": 1,
-                        "moved": false,
-                        "name": "Team Members",
-                        "static": false,
-                        "type": "team",
-                        "w": 1,
-                        "x": 2,
-                        "y": 6
-                    },
-                    {
                         "displayType": "CARD",
                         "h": 2,
                         "i": "caseinfoid-ac32f620-a0b0-11e9-b27f-13ae1773d289",
@@ -705,7 +647,7 @@
                                 "id": "0060ec60-02ee-11f1-94d2-75c873867fed",
                                 "index": 1,
                                 "listId": "36xy6lixgz-update-taegis-section",
-                                "name": "Update Taegis XDR Assignee \u0026 Status",
+                                "name": "Update Taegis XDR Assignee & Status",
                                 "scriptId": "TaegisXDRPushAssigneeStatusForm",
                                 "sectionItemType": "button",
                                 "startCol": 0
@@ -727,7 +669,7 @@
                         "minH": 1,
                         "minW": 1,
                         "moved": false,
-                        "name": "Update Taegis XDR Assignee \u0026 Status",
+                        "name": "Update Taegis XDR Assignee & Status",
                         "static": false,
                         "w": 1,
                         "wrapLabels": false,
@@ -797,16 +739,6 @@
                 "id": "workPlan",
                 "name": "Work Plan",
                 "type": "workPlan"
-            },
-            {
-                "id": "evidenceBoard",
-                "name": "Evidence Board",
-                "type": "evidenceBoard"
-            },
-            {
-                "id": "relatedIncidents",
-                "name": "Related Incidents",
-                "type": "relatedIncidents"
             },
             {
                 "id": "canvas",

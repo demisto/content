@@ -1,19 +1,11 @@
 import demistomock as demisto
 from TaegisXDRCaseCommentsDisplay import (
     _clean_timestamp,
-    _is_truthy,
     _meta_for,
     _render,
     _split_author_body,
     main,
 )
-
-
-def test_is_truthy():
-    assert _is_truthy(True) is True
-    assert _is_truthy("Yes") is True
-    assert _is_truthy("no") is False
-    assert _is_truthy("") is False
 
 
 def test_clean_timestamp_strips_micros_and_z():

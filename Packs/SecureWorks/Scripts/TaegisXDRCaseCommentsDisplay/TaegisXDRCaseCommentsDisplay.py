@@ -140,7 +140,7 @@ def _render(entries, wanted):
 def main():
     args = demisto.args()
     wanted = argToList(args.get("tags") or DEFAULT_TAGS)
-    debug = argToBoolean(args.get("debug"))
+    debug = argToBoolean(args.get("debug") or "false")
 
     entries = _fetch_entries()
 

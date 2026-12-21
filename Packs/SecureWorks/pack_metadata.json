@@ -13,13 +13,8 @@
         "Forensics & Malware Analysis"
     ],
     "tags": [
-        "taegis",
-        "xdr",
-        "secops",
-        "soc",
-        "case",
-        "detection",
-        "management"
+        "Security",
+        "Incident Response"
     ],
     "useCases": [
         "Case Management"
@@ -35,7 +30,6 @@
         "marketplacev2",
         "platform"
     ],
-    "defaultDataSource": "TaegisXDRv3",
     "supportedModules": [
         "agentix",
         "xsiam"
@@ -47,5 +41,8 @@
         "mpegman-scwx",
         "brandonchartersophos",
         "scwxsljohnson"
+    ],
+    "itemPrefix": [
+        "Taegis XDR"
     ]
 }

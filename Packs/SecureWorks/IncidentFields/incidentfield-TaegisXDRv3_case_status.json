@@ -5,13 +5,12 @@
     "modified": "2026-02-06T16:59:40.501772724Z",
     "name": "Taegis XDR Case Status",
     "ownerOnly": false,
-    "description": "Current Taegis XDR case status (read-only; updated from Taegis). Use the \"Update Assignee \u0026 Status in Taegis XDR\" button to change assignee or status.",
+    "description": "Current Taegis XDR case status (read-only; updated from Taegis). Use the \"Update Assignee & Status in Taegis XDR\" button to change assignee or status.",
     "cliName": "taegisxdrcasestatus",
     "type": "singleSelect",
     "closeForm": false,
     "editForm": true,
     "required": false,
-    "runScriptAfterUpdate": false,
     "neverSetAsRequired": false,
     "isReadOnly": true,
     "selectValues": [
@@ -39,7 +38,7 @@
     ],
     "associatedToAll": false,
     "unmapped": false,
-    "unsearchable": false,
+    "unsearchable": true,
     "caseInsensitive": true,
     "sla": 0,
     "threshold": 72

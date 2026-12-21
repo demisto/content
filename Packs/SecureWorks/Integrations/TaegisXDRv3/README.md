@@ -1,5 +1,5 @@
 For integration with the Secureworks Taegis XDR platform.
-This integration was integrated and tested with version xx of TaegisXDRv3.
+This integration was integrated and tested with the Taegis XDR GraphQL API (https://docs.taegis.secureworks.com/).
 
 This is the default integration for this content pack when configured by the Data Onboarder in Cortex XSIAM.
 
