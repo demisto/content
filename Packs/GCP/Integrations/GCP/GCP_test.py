@@ -349,7 +349,6 @@ def test_compute_snapshots_list_with_pagination(mocker):
 
     args = {"project_id": "p1", "limit": "5", "page_token": "a", "filter": "status = READY"}
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
@@ -358,10 +357,9 @@ def test_compute_snapshots_list_with_pagination(mocker):
         "nextPageToken": "b",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
 
-    res = compute_snapshots_list(mock_creds, args)
+    res = compute_snapshots_list(mock_compute, args)
     assert res.outputs["GCP.Compute(true)"]["SnapshotsNextToken"] == "b"
 
 
@@ -374,16 +372,14 @@ def test_compute_snapshot_get_found_and_not_found(mocker):
     from GCP import compute_snapshot_get
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
 
     # Found
     mock_snapshots.get.return_value.execute.return_value = {"name": "snap-1", "id": "1"}
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
     mocker.patch("GCP.tableToMarkdown", return_value="md")
-    res = compute_snapshot_get(mock_creds, {"project_id": "p1", "resource_name": "snap-1"})
+    res = compute_snapshot_get(mock_compute, {"project_id": "p1", "resource_name": "snap-1"})
     assert res.outputs_prefix == "GCP.Compute.Snapshots"
 
     # Not found
@@ -391,7 +387,7 @@ def test_compute_snapshot_get_found_and_not_found(mocker):
     resp.status = 404
     error = HttpError(resp, b'{"error": {"message": "The resource snap-2 was not found"}}')
     mock_snapshots.get.return_value.execute.side_effect = error
-    res2 = compute_snapshot_get(mock_creds, {"project_id": "p1", "resource_name": "snap-2"})
+    res2 = compute_snapshot_get(mock_compute, {"project_id": "p1", "resource_name": "snap-2"})
     assert "not found" in res2.readable_output
 
 
@@ -466,15 +462,12 @@ def test_compute_snapshot_delete_success(mocker):
     """
     from GCP import compute_snapshot_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
     mock_snapshots.delete.return_value.execute.return_value = {"id": "op-2", "status": "PENDING", "operationType": "delete"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_snapshot_delete(mock_creds, {"project_id": "p1", "resource_name": "snap-1"})
+    res = compute_snapshot_delete(mock_compute, {"project_id": "p1", "resource_name": "snap-1"})
 
     mock_snapshots.delete.assert_called_once_with(project="p1", snapshot="snap-1")
     assert res.outputs_prefix == "GCP.Compute.Operations"
@@ -490,15 +483,12 @@ def test_compute_snapshot_delete_empty_response(mocker):
     """
     from GCP import compute_snapshot_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
     mock_snapshots.delete.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_snapshot_delete(mock_creds, {"project_id": "p1", "resource_name": "snap-1"})
+    res = compute_snapshot_delete(mock_compute, {"project_id": "p1", "resource_name": "snap-1"})
 
     assert res.outputs == {}
     assert res.outputs_prefix == "GCP.Compute.Operations"
@@ -513,7 +503,6 @@ def test_compute_snapshot_delete_not_found_error_propagates(mocker):
     from GCP import compute_snapshot_delete
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
@@ -523,10 +512,8 @@ def test_compute_snapshot_delete_not_found_error_propagates(mocker):
         resp, b'{"error": {"message": "The resource snap-2 was not found"}}'
     )
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     with pytest.raises(HttpError):
-        compute_snapshot_delete(mock_creds, {"project_id": "p1", "resource_name": "snap-2"})
+        compute_snapshot_delete(mock_compute, {"project_id": "p1", "resource_name": "snap-2"})
 
 
 def test_compute_snapshot_labels_set_override(mocker):
@@ -537,13 +524,10 @@ def test_compute_snapshot_labels_set_override(mocker):
     """
     from GCP import compute_snapshot_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
     mock_snapshots.setLabels.return_value.execute.return_value = {"id": "op-3", "status": "RUNNING"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -551,7 +535,7 @@ def test_compute_snapshot_labels_set_override(mocker):
         "labels": "key=env,value=prod",
         "label_fingerprint": "fp-123",
     }
-    res = compute_snapshot_labels_set(mock_creds, args)
+    res = compute_snapshot_labels_set(mock_compute, args)
 
     called_kwargs = mock_snapshots.setLabels.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -570,7 +554,6 @@ def test_compute_snapshot_labels_set_add_merges_existing(mocker):
     """
     from GCP import compute_snapshot_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
@@ -581,8 +564,6 @@ def test_compute_snapshot_labels_set_add_merges_existing(mocker):
     }
     mock_snapshots.setLabels.return_value.execute.return_value = {"id": "op-3", "status": "RUNNING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     args = {
         "project_id": "p1",
         "resource_name": "snap-1",
@@ -590,7 +571,7 @@ def test_compute_snapshot_labels_set_add_merges_existing(mocker):
         "label_fingerprint": "fp-stale",
         "add_labels": "true",
     }
-    compute_snapshot_labels_set(mock_creds, args)
+    compute_snapshot_labels_set(mock_compute, args)
 
     body = mock_snapshots.setLabels.call_args[1]["body"]
     assert body["labels"] == {"owner": "team-a", "env": "prod"}
@@ -606,14 +587,11 @@ def test_compute_snapshot_labels_set_add_falls_back_to_supplied_fingerprint(mock
     """
     from GCP import compute_snapshot_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
     mock_snapshots.get.return_value.execute.return_value = {"name": "snap-1", "labels": {"owner": "team-a"}}
     mock_snapshots.setLabels.return_value.execute.return_value = {"id": "op-3", "status": "RUNNING"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -622,7 +600,7 @@ def test_compute_snapshot_labels_set_add_falls_back_to_supplied_fingerprint(mock
         "label_fingerprint": "fp-123",
         "add_labels": "true",
     }
-    compute_snapshot_labels_set(mock_creds, args)
+    compute_snapshot_labels_set(mock_compute, args)
 
     assert mock_snapshots.setLabels.call_args[1]["body"]["labelFingerprint"] == "fp-123"
 
@@ -635,13 +613,11 @@ def test_compute_snapshot_labels_set_invalid_labels(mocker):
     """
     from GCP import compute_snapshot_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {"project_id": "p1", "resource_name": "snap-1", "labels": "wrong=format", "label_fingerprint": "fp-123"}
     with pytest.raises(ValueError) as e:
-        compute_snapshot_labels_set(mock_creds, args)
+        compute_snapshot_labels_set(mock_compute, args)
 
     assert "Could not parse field" in str(e.value)
     mock_compute.snapshots.return_value.setLabels.assert_not_called()
@@ -656,7 +632,6 @@ def test_compute_snapshot_labels_set_add_snapshot_not_found(mocker):
     from GCP import compute_snapshot_labels_set
     from googleapiclient.errors import HttpError
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_snapshots = mocker.Mock()
     mock_compute.snapshots.return_value = mock_snapshots
@@ -666,15 +641,13 @@ def test_compute_snapshot_labels_set_add_snapshot_not_found(mocker):
         resp, b'{"error": {"message": "The resource snap-1 was not found"}}'
     )
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     args = {
         "project_id": "p1",
         "resource_name": "snap-1",
         "labels": "key=env,value=prod",
         "add_labels": "true",
     }
-    res = compute_snapshot_labels_set(mock_creds, args)
+    res = compute_snapshot_labels_set(mock_compute, args)
 
     assert res.readable_output == "Snapshot 'snap-1' not found in project 'p1'"
     mock_snapshots.setLabels.assert_not_called()
@@ -688,13 +661,11 @@ def test_compute_snapshot_labels_set_override_without_fingerprint(mocker):
     """
     from GCP import DemistoException, compute_snapshot_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {"project_id": "p1", "resource_name": "snap-1", "labels": "key=env,value=prod"}
     with pytest.raises(DemistoException) as e:
-        compute_snapshot_labels_set(mock_creds, args)
+        compute_snapshot_labels_set(mock_compute, args)
 
     assert "label_fingerprint" in str(e.value)
     mock_compute.snapshots.return_value.setLabels.assert_not_called()
@@ -7943,7 +7914,6 @@ def test_compute_disks_list_with_pagination_and_filter(mocker):
     """
     from GCP import compute_disks_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
@@ -7951,8 +7921,6 @@ def test_compute_disks_list_with_pagination_and_filter(mocker):
         "items": [{"name": "disk-1", "id": "1", "sizeGb": "10"}],
         "nextPageToken": "t1",
     }
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -7962,7 +7930,7 @@ def test_compute_disks_list_with_pagination_and_filter(mocker):
         "filter": "name != disk-2",
         "order_by": "creationTimestamp desc",
     }
-    res = compute_disks_list(mock_creds, args)
+    res = compute_disks_list(mock_compute, args)
 
     called_kwargs = mock_disks.list.call_args[1]
     assert called_kwargs["project"] == "p1"
@@ -7985,15 +7953,12 @@ def test_compute_disks_list_no_results(mocker):
     """
     from GCP import compute_disks_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.list.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disks_list(mock_creds, {"project_id": "p1", "zone": "us-central1-a"})
+    res = compute_disks_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a"})
 
     assert res.outputs["GCP.Compute.Disks(val.id && val.id == obj.id)"] == []
     assert res.outputs["GCP.Compute(true)"]["DisksNextToken"] is None
@@ -8008,7 +7973,6 @@ def test_compute_disks_list_with_warning(mocker):
     """
     from GCP import compute_disks_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
@@ -8017,9 +7981,7 @@ def test_compute_disks_list_with_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope in this page."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disks_list(mock_creds, {"project_id": "p1", "zone": "us-central1-a"})
+    res = compute_disks_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a"})
 
     assert res.outputs["GCP.Compute(true)"]["DisksWarning"]["code"] == "NO_RESULTS_ON_PAGE"
 
@@ -8034,10 +7996,9 @@ def test_compute_disks_list_invalid_limit(mocker):
     from CommonServerPython import DemistoException
 
     mock_compute = mocker.Mock()
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-        compute_disks_list(mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "limit": "501"})
+        compute_disks_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "limit": "501"})
 
     mock_compute.disks.assert_not_called()
 
@@ -8077,7 +8038,6 @@ def test_compute_disks_aggregated_list_flattens_scoped_lists(mocker):
     """
     from GCP import compute_disks_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
@@ -8090,9 +8050,7 @@ def test_compute_disks_aggregated_list_flattens_scoped_lists(mocker):
         "nextPageToken": "next",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disks_aggregated_list(mock_creds, {"project_id": "p1", "limit": "10"})
+    res = compute_disks_aggregated_list(mock_compute, {"project_id": "p1", "limit": "10"})
 
     disks = res.outputs["GCP.Compute.Disks(val.id && val.id == obj.id)"]
     assert [disk["name"] for disk in disks] == ["disk-1", "disk-2"]
@@ -8107,15 +8065,12 @@ def test_compute_disks_aggregated_list_no_results(mocker):
     """
     from GCP import compute_disks_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.aggregatedList.return_value.execute.return_value = {"items": {}}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disks_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_disks_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute.Disks(val.id && val.id == obj.id)"] == []
     assert res.outputs["GCP.Compute(true)"]["AggregatedDisksNextToken"] is None
@@ -8130,7 +8085,6 @@ def test_compute_disks_aggregated_list_with_warning(mocker):
     """
     from GCP import compute_disks_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
@@ -8139,9 +8093,7 @@ def test_compute_disks_aggregated_list_with_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope in this page."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disks_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_disks_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute(true)"]["AggregatedDisksWarning"]["code"] == "NO_RESULTS_ON_PAGE"
 
@@ -8154,14 +8106,12 @@ def test_compute_disk_get(mocker):
     """
     from GCP import compute_disk_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     mock_disks.get.return_value.execute.return_value = {"name": "disk-1", "id": "1", "sizeGb": "10"}
-    res = compute_disk_get(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
+    res = compute_disk_get(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
 
     assert res.outputs_prefix == "GCP.Compute.Disks"
     assert res.outputs["name"] == "disk-1"
@@ -8180,7 +8130,6 @@ def test_compute_disk_get_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 404
@@ -8189,7 +8138,7 @@ def test_compute_disk_get_propagates_error(mocker):
     )
 
     with pytest.raises(HttpError):
-        compute_disk_get(mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "resource_name": "d"})
+        compute_disk_get(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "d"})
 
 
 def test_compute_disk_insert_builds_body_and_drops_unset_args(mocker):
@@ -8201,13 +8150,10 @@ def test_compute_disk_insert_builds_body_and_drops_unset_args(mocker):
     """
     from GCP import compute_disk_insert
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.insert.return_value.execute.return_value = {"id": "op-1", "name": "op-insert", "status": "RUNNING"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -8218,7 +8164,7 @@ def test_compute_disk_insert_builds_body_and_drops_unset_args(mocker):
         "labels": "key=env,value=prod",
         "guest_os_features": "UEFI_COMPATIBLE,MULTI_IP_SUBNET",
     }
-    res = compute_disk_insert(mock_creds, args)
+    res = compute_disk_insert(mock_compute, args)
 
     body = mock_disks.insert.call_args[1]["body"]
     assert body["name"] == "my-disk"
@@ -8241,13 +8187,10 @@ def test_compute_disk_insert_with_encryption_keys(mocker):
     """
     from GCP import compute_disk_insert
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.insert.return_value.execute.return_value = {"id": "op-1"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -8257,7 +8200,7 @@ def test_compute_disk_insert_with_encryption_keys(mocker):
         "disk_encryption_key_kms_key_name": "kms-disk",
         "source_snapshot_encryption_key_raw_key": "raw-snap",
     }
-    compute_disk_insert(mock_creds, args)
+    compute_disk_insert(mock_compute, args)
 
     body = mock_disks.insert.call_args[1]["body"]
     assert body["sourceSnapshot"] == "projects/p1/global/snapshots/snap-1"
@@ -8278,7 +8221,6 @@ def test_compute_disk_insert_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -8287,9 +8229,7 @@ def test_compute_disk_insert_propagates_error(mocker):
     )
 
     with pytest.raises(HttpError):
-        compute_disk_insert(
-            mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"}
-        )
+        compute_disk_insert(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
 
 
 def test_compute_disk_delete_success(mocker):
@@ -8301,15 +8241,12 @@ def test_compute_disk_delete_success(mocker):
     """
     from GCP import compute_disk_delete
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.delete.return_value.execute.return_value = {"id": "op-2", "operationType": "delete", "status": "RUNNING"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_delete(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
+    res = compute_disk_delete(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
 
     assert mock_disks.delete.call_args[1] == {"project": "p1", "zone": "us-central1-a", "disk": "disk-1"}
     assert res.outputs_prefix == "GCP.Compute.Operations"
@@ -8328,7 +8265,6 @@ def test_compute_disk_delete_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -8337,9 +8273,7 @@ def test_compute_disk_delete_propagates_error(mocker):
     )
 
     with pytest.raises(HttpError):
-        compute_disk_delete(
-            mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"}
-        )
+        compute_disk_delete(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1"})
 
 
 def test_compute_disk_resize_sends_numeric_size(mocker):
@@ -8350,16 +8284,13 @@ def test_compute_disk_resize_sends_numeric_size(mocker):
     """
     from GCP import compute_disk_resize
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.resize.return_value.execute.return_value = {"id": "op-3", "operationType": "resize"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     res = compute_disk_resize(
-        mock_creds, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "size_gb": "100"}
+        mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "size_gb": "100"}
     )
 
     called_kwargs = mock_disks.resize.call_args[1]
@@ -8380,7 +8311,6 @@ def test_compute_disk_resize_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 400
@@ -8388,7 +8318,7 @@ def test_compute_disk_resize_propagates_error(mocker):
 
     with pytest.raises(HttpError):
         compute_disk_resize(
-            mocker.Mock(spec=Credentials),
+            mock_compute,
             {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "size_gb": "1"},
         )
 
@@ -8402,13 +8332,10 @@ def test_compute_disk_labels_set_with_fingerprint(mocker):
     """
     from GCP import compute_disk_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.setLabels.return_value.execute.return_value = {"id": "op-4", "operationType": "setLabels"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -8417,7 +8344,7 @@ def test_compute_disk_labels_set_with_fingerprint(mocker):
         "labels": "key=env,value=prod;key=team,value=cloud",
         "label_fingerprint": "fp-123",
     }
-    res = compute_disk_labels_set(mock_creds, args)
+    res = compute_disk_labels_set(mock_compute, args)
 
     called_kwargs = mock_disks.setLabels.call_args[1]
     assert called_kwargs["resource"] == "disk-1"
@@ -8433,16 +8360,13 @@ def test_compute_disk_labels_set_without_fingerprint(mocker):
     """
     from GCP import compute_disk_labels_set
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.setLabels.return_value.execute.return_value = {"id": "op-4"}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
     compute_disk_labels_set(
-        mock_creds,
+        mock_compute,
         {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "labels": "key=env,value=prod"},
     )
 
@@ -8462,7 +8386,6 @@ def test_compute_disk_labels_set_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 412
@@ -8470,7 +8393,7 @@ def test_compute_disk_labels_set_propagates_error(mocker):
 
     with pytest.raises(HttpError):
         compute_disk_labels_set(
-            mocker.Mock(spec=Credentials),
+            mock_compute,
             {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "labels": "key=env,value=prod"},
         )
 
@@ -8484,13 +8407,10 @@ def test_compute_disk_snapshot_create_builds_body(mocker):
     """
     from GCP import compute_disk_snapshot_create
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.createSnapshot.return_value.execute.return_value = {"id": "op-5", "operationType": "createSnapshot"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -8500,7 +8420,7 @@ def test_compute_disk_snapshot_create_builds_body(mocker):
         "description": "nightly backup",
         "labels": "key=env,value=prod",
     }
-    res = compute_disk_snapshot_create(mock_creds, args)
+    res = compute_disk_snapshot_create(mock_compute, args)
 
     called_kwargs = mock_disks.createSnapshot.call_args[1]
     assert called_kwargs["disk"] == "disk-1"
@@ -8519,13 +8439,10 @@ def test_compute_disk_snapshot_create_with_encryption_keys(mocker):
     """
     from GCP import compute_disk_snapshot_create
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
     mock_disks.createSnapshot.return_value.execute.return_value = {"id": "op-5"}
-
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     args = {
         "project_id": "p1",
@@ -8535,7 +8452,7 @@ def test_compute_disk_snapshot_create_with_encryption_keys(mocker):
         "snapshot_encryption_key_raw_key": "raw-snap",
         "source_disk_encryption_key_kms_key_name": "kms-disk",
     }
-    compute_disk_snapshot_create(mock_creds, args)
+    compute_disk_snapshot_create(mock_compute, args)
 
     body = mock_disks.createSnapshot.call_args[1]["body"]
     assert body["snapshotEncryptionKey"] == {"rawKey": "raw-snap"}
@@ -8554,7 +8471,6 @@ def test_compute_disk_snapshot_create_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disks = mocker.Mock()
     mock_compute.disks.return_value = mock_disks
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 403
@@ -8564,7 +8480,7 @@ def test_compute_disk_snapshot_create_propagates_error(mocker):
 
     with pytest.raises(HttpError):
         compute_disk_snapshot_create(
-            mocker.Mock(spec=Credentials),
+            mock_compute,
             {"project_id": "p1", "zone": "us-central1-a", "resource_name": "disk-1", "snapshot_name": "snap-1"},
         )
 
@@ -8578,7 +8494,6 @@ def test_compute_disk_types_list_with_pagination(mocker):
     """
     from GCP import compute_disk_types_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
@@ -8587,9 +8502,7 @@ def test_compute_disk_types_list_with_pagination(mocker):
         "nextPageToken": "t1",
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_list(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "limit": "5", "next_token": "t0"})
+    res = compute_disk_types_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "limit": "5", "next_token": "t0"})
 
     called_kwargs = mock_disk_types.list.call_args[1]
     assert called_kwargs["zone"] == "us-central1-a"
@@ -8606,15 +8519,12 @@ def test_compute_disk_types_list_no_results(mocker):
     """
     from GCP import compute_disk_types_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
     mock_disk_types.list.return_value.execute.return_value = {}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_list(mock_creds, {"project_id": "p1", "zone": "us-central1-a"})
+    res = compute_disk_types_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a"})
 
     assert res.outputs["GCP.Compute.DiskTypes(val.id && val.id == obj.id)"] == []
     assert res.outputs["GCP.Compute(true)"]["DiskTypesNextToken"] is None
@@ -8629,7 +8539,6 @@ def test_compute_disk_types_list_with_warning(mocker):
     """
     from GCP import compute_disk_types_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
@@ -8638,9 +8547,7 @@ def test_compute_disk_types_list_with_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope in this page."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_list(mock_creds, {"project_id": "p1", "zone": "us-central1-a"})
+    res = compute_disk_types_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a"})
 
     assert res.outputs["GCP.Compute(true)"]["DiskTypesWarning"]["code"] == "NO_RESULTS_ON_PAGE"
 
@@ -8655,10 +8562,9 @@ def test_compute_disk_types_list_invalid_limit(mocker):
     from CommonServerPython import DemistoException
 
     mock_compute = mocker.Mock()
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     with pytest.raises(DemistoException, match="The acceptable values of the argument limit are 1 to 500"):
-        compute_disk_types_list(mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "limit": "-1"})
+        compute_disk_types_list(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "limit": "-1"})
 
     mock_compute.diskTypes.assert_not_called()
 
@@ -8672,7 +8578,6 @@ def test_compute_disk_types_aggregated_list_flattens_scoped_lists(mocker):
     """
     from GCP import compute_disk_types_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
@@ -8684,9 +8589,7 @@ def test_compute_disk_types_aggregated_list_flattens_scoped_lists(mocker):
         }
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_disk_types_aggregated_list(mock_compute, {"project_id": "p1"})
 
     disk_types = res.outputs["GCP.Compute.DiskTypes(val.id && val.id == obj.id)"]
     assert [disk_type["name"] for disk_type in disk_types] == ["pd-standard", "pd-ssd"]
@@ -8700,15 +8603,12 @@ def test_compute_disk_types_aggregated_list_no_results(mocker):
     """
     from GCP import compute_disk_types_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
     mock_disk_types.aggregatedList.return_value.execute.return_value = {"items": {}}
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_disk_types_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute.DiskTypes(val.id && val.id == obj.id)"] == []
     assert res.outputs["GCP.Compute(true)"]["AggregatedDiskTypesNextToken"] is None
@@ -8723,7 +8623,6 @@ def test_compute_disk_types_aggregated_list_with_warning(mocker):
     """
     from GCP import compute_disk_types_aggregated_list
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
@@ -8732,9 +8631,7 @@ def test_compute_disk_types_aggregated_list_with_warning(mocker):
         "warning": {"code": "NO_RESULTS_ON_PAGE", "message": "There are no results for scope in this page."},
     }
 
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
-
-    res = compute_disk_types_aggregated_list(mock_creds, {"project_id": "p1"})
+    res = compute_disk_types_aggregated_list(mock_compute, {"project_id": "p1"})
 
     assert res.outputs["GCP.Compute(true)"]["AggregatedDiskTypesWarning"]["code"] == "NO_RESULTS_ON_PAGE"
 
@@ -8747,14 +8644,12 @@ def test_compute_disk_type_get(mocker):
     """
     from GCP import compute_disk_type_get
 
-    mock_creds = mocker.Mock(spec=Credentials)
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     mock_disk_types.get.return_value.execute.return_value = {"name": "pd-ssd", "id": "1", "validDiskSize": "10GB-64TB"}
-    res = compute_disk_type_get(mock_creds, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "pd-ssd"})
+    res = compute_disk_type_get(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "pd-ssd"})
 
     assert res.outputs_prefix == "GCP.Compute.DiskTypes"
     assert mock_disk_types.get.call_args[1] == {"project": "p1", "zone": "us-central1-a", "diskType": "pd-ssd"}
@@ -8772,7 +8667,6 @@ def test_compute_disk_type_get_propagates_error(mocker):
     mock_compute = mocker.Mock()
     mock_disk_types = mocker.Mock()
     mock_compute.diskTypes.return_value = mock_disk_types
-    mocker.patch("GCPCOOCApiModule.build", return_value=mock_compute)
 
     resp = mocker.MagicMock()
     resp.status = 404
@@ -8781,9 +8675,7 @@ def test_compute_disk_type_get_propagates_error(mocker):
     )
 
     with pytest.raises(HttpError):
-        compute_disk_type_get(
-            mocker.Mock(spec=Credentials), {"project_id": "p1", "zone": "us-central1-a", "resource_name": "pd-ssd"}
-        )
+        compute_disk_type_get(mock_compute, {"project_id": "p1", "zone": "us-central1-a", "resource_name": "pd-ssd"})
 
 
 # ---------------------------------------------------------------------------
@@ -16227,6 +16119,50 @@ def test_cloud_run_permission_error_reports_declared_permission(mocker, command_
     ],
 )
 def test_compute_firewalls_addresses_networks_regions_zones_commands_are_registered(command_name, handler_name, permissions):
+    """
+    Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
+    When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.
+    Then: It is registered as a non-polling handler, is no longer in COMMANDS_MAPPING, resolves to the COMPUTE service,
+          and has its permissions. Quick actions that had no entry before inherit the base command's permissions.
+    """
+    import GCP
+    from GCP import COMMAND_REQUIREMENTS, COMMANDS_MAPPING, GCPIntegration, GCPServices
+
+    assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
+    assert command_name not in COMMANDS_MAPPING
+    assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
+    assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
+
+
+@pytest.mark.parametrize(
+    "command_name, handler_name, permissions",
+    [
+        ("gcp-compute-disk-delete", "compute_disk_delete", ["compute.disks.delete"]),
+        ("gcp-compute-disk-get", "compute_disk_get", ["compute.disks.get"]),
+        ("gcp-compute-disk-insert", "compute_disk_insert", ["compute.disks.create"]),
+        ("gcp-compute-disk-labels-set", "compute_disk_labels_set", ["compute.disks.setLabels"]),
+        ("gcp-compute-disk-resize", "compute_disk_resize", ["compute.disks.resize"]),
+        (
+            "gcp-compute-disk-snapshot-create",
+            "compute_disk_snapshot_create",
+            ["compute.disks.createSnapshot", "compute.snapshots.create"],
+        ),
+        ("gcp-compute-disk-type-get", "compute_disk_type_get", ["compute.diskTypes.get"]),
+        ("gcp-compute-disk-types-aggregated-list", "compute_disk_types_aggregated_list", ["compute.diskTypes.list"]),
+        ("gcp-compute-disk-types-list", "compute_disk_types_list", ["compute.diskTypes.list"]),
+        ("gcp-compute-disks-aggregated-list", "compute_disks_aggregated_list", ["compute.disks.list"]),
+        ("gcp-compute-disks-list", "compute_disks_list", ["compute.disks.list"]),
+        (
+            "gcp-compute-snapshot-labels-set",
+            "compute_snapshot_labels_set",
+            ["compute.snapshots.setLabels", "compute.snapshots.get"],
+        ),
+        ("gcp-compute-snapshot-delete", "compute_snapshot_delete", ["compute.snapshots.delete"]),
+        ("gcp-compute-snapshot-get", "compute_snapshot_get", ["compute.snapshots.get"]),
+        ("gcp-compute-snapshots-list", "compute_snapshots_list", ["compute.snapshots.list"]),
+    ],
+)
+def test_compute_disks_disktypes_snapshots_commands_are_registered(command_name, handler_name, permissions):
     """
     Given: A Compute Engine command (including aliases and quick actions) that was migrated to the new architecture.
     When: Looking it up in the GCPIntegration registry, in COMMANDS_MAPPING and in COMMAND_REQUIREMENTS.

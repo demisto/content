@@ -1264,12 +1264,13 @@ def compute_firewall_delete(client: Resource, args: dict[str, Any]) -> CommandRe
     )
 
 
-def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshots-list", permissions=["compute.snapshots.list"])
+def compute_snapshots_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all Compute Engine snapshots in a specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1–500).
@@ -1294,8 +1295,7 @@ def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     if flt:
         params["filter"] = flt
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.snapshots().list(**params).execute()  # pylint: disable=E1101
+    response = client.snapshots().list(**params).execute()  # pylint: disable=E1101
     demisto.debug(f"GCP Compute Snapshots \nresponse: \n{response}")
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1321,12 +1321,13 @@ def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs=outputs, raw_response=response)
 
 
-def compute_snapshot_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-get", permissions=["compute.snapshots.get"])
+def compute_snapshot_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a specific Compute Engine snapshot by name.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot to retrieve.
@@ -1337,9 +1338,8 @@ def compute_snapshot_get(creds: Credentials, args: dict[str, Any]) -> CommandRes
     """
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
-    compute = GCPServices.COMPUTE.build(creds)
     try:
-        response = compute.snapshots().get(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+        response = client.snapshots().get(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
     except HttpError as e:
         reason = e._get_reason()
         if e.resp.status == 404 and ("The resource" and "was not found" in reason):
@@ -1362,12 +1362,13 @@ def compute_snapshot_get(creds: Credentials, args: dict[str, Any]) -> CommandRes
     )
 
 
-def compute_snapshot_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-delete", permissions=["compute.snapshots.delete"])
+def compute_snapshot_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes a specific Compute Engine snapshot.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot to delete.
@@ -1378,8 +1379,7 @@ def compute_snapshot_delete(creds: Credentials, args: dict[str, Any]) -> Command
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.snapshots().delete(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+    response = client.snapshots().delete(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
     demisto.debug(
         f"Snapshot delete operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1401,12 +1401,13 @@ def compute_snapshot_delete(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-labels-set", permissions=["compute.snapshots.setLabels", "compute.snapshots.get"])
+def compute_snapshot_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on a Compute Engine snapshot.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot.
@@ -1430,7 +1431,7 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
 
     current_labels = {}
     if add_labels:
-        snapshot_result = compute_snapshot_get(creds, args)
+        snapshot_result = compute_snapshot_get(client, args)
         snapshot_info = snapshot_result.outputs
         if not isinstance(snapshot_info, dict):
             # The snapshot was not found, so its "not found" readable output is returned as is.
@@ -1443,9 +1444,8 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
 
     body = {"labels": current_labels | labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.snapshots()  # pylint: disable=E1101
+        client.snapshots()  # pylint: disable=E1101
         .setLabels(project=project_id, resource=resource_name, body=body)
         .execute()
     )
@@ -1470,12 +1470,13 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
-def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disks-list", permissions=["compute.disks.list"])
+def compute_disks_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of persistent disks contained within the specified zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'limit', 'filter',
             'order_by' and 'next_token'.
 
@@ -1500,9 +1501,8 @@ def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing disks with params: {params}")
-    response = compute.disks().list(**params).execute()  # pylint: disable=E1101
+    response = client.disks().list(**params).execute()  # pylint: disable=E1101
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1535,12 +1535,13 @@ def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disks-aggregated-list", permissions=["compute.disks.list"])
+def compute_disks_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of persistent disks across all zones in the specified project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'limit', 'filter', 'order_by'
             and 'next_token'.
 
@@ -1563,9 +1564,8 @@ def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing aggregated disks with params: {params}")
-    response = compute.disks().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.disks().aggregatedList(**params).execute()  # pylint: disable=E1101
 
     items = collect_aggregated_items(response, "disks")
 
@@ -1599,12 +1599,13 @@ def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_disk_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-get", permissions=["compute.disks.get"])
+def compute_disk_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
@@ -1614,9 +1615,8 @@ def compute_disk_get(creds: Credentials, args: dict[str, Any]) -> CommandResults
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Getting disk {resource_name} in project {project_id}, zone {zone}")
-    response = compute.disks().get(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().get(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
     demisto.debug(f"[GCP] Disk get {resource_name}: {response.get('id')=}, {response.get('status')=}")
 
     readable_output = tableToMarkdown(
@@ -1635,12 +1635,13 @@ def compute_disk_get(creds: Credentials, args: dict[str, Any]) -> CommandResults
     )
 
 
-def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-insert", permissions=["compute.disks.create"])
+def compute_disk_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a persistent disk in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name',
             'disk_type', 'size_gb' and the optional source, encryption key and label arguments.
 
@@ -1682,9 +1683,8 @@ def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResu
     }
     body = remove_empty_elements(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk insert {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = compute.disks().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.disks().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Insert Operation Started Successfully",
@@ -1702,12 +1702,13 @@ def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-delete", permissions=["compute.disks.delete"])
+def compute_disk_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
@@ -1718,8 +1719,7 @@ def compute_disk_delete(creds: Credentials, args: dict[str, Any]) -> CommandResu
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Delete Operation Started Successfully",
@@ -1737,12 +1737,13 @@ def compute_disk_delete(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-resize", permissions=["compute.disks.resize"])
+def compute_disk_resize(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Resizes the specified persistent disk. The disk size can only be increased.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name' and 'size_gb'.
 
     Returns:
@@ -1755,10 +1756,9 @@ def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResu
 
     body = {"sizeGb": arg_to_number(args.get("size_gb"))}
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk resize {resource_name} in project {project_id}: {body.get('sizeGb')=}")
     response = (
-        compute.disks()  # pylint: disable=E1101
+        client.disks()  # pylint: disable=E1101
         .resize(project=project_id, zone=zone, disk=resource_name, body=body)
         .execute()
     )
@@ -1779,12 +1779,13 @@ def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-labels-set", permissions=["compute.disks.setLabels"])
+def compute_disk_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on a persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name', 'labels'
             and the optional 'label_fingerprint'.
 
@@ -1802,10 +1803,9 @@ def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk set labels {resource_name} in project {project_id}, body keys: {list(body.keys())}")
     response = (
-        compute.disks()  # pylint: disable=E1101
+        client.disks()  # pylint: disable=E1101
         .setLabels(project=project_id, zone=zone, resource=resource_name, body=body)
         .execute()
     )
@@ -1826,12 +1826,15 @@ def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-disk-snapshot-create", permissions=["compute.disks.createSnapshot", "compute.snapshots.create"]
+)
+def compute_disk_snapshot_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a snapshot of a specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name',
             'snapshot_name' and the optional description, encryption key and label arguments.
 
@@ -1860,10 +1863,9 @@ def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> Co
     }
     body = remove_empty_elements(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk create snapshot {resource_name} in project {project_id}, body keys: {list(body.keys())}")
     response = (
-        compute.disks()  # pylint: disable=E1101
+        client.disks()  # pylint: disable=E1101
         .createSnapshot(project=project_id, zone=zone, disk=resource_name, body=body)
         .execute()
     )
@@ -1884,12 +1886,13 @@ def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-types-list", permissions=["compute.diskTypes.list"])
+def compute_disk_types_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of disk types available in the specified zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'limit', 'filter',
             'order_by' and 'next_token'.
 
@@ -1914,9 +1917,8 @@ def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing disk types with params: {params}")
-    response = compute.diskTypes().list(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().list(**params).execute()  # pylint: disable=E1101
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1949,12 +1951,13 @@ def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-types-aggregated-list", permissions=["compute.diskTypes.list"])
+def compute_disk_types_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of disk types across all zones in the specified project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'limit', 'filter', 'order_by'
             and 'next_token'.
 
@@ -1977,9 +1980,8 @@ def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any])
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing aggregated disk types with params: {params}")
-    response = compute.diskTypes().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().aggregatedList(**params).execute()  # pylint: disable=E1101
 
     items = collect_aggregated_items(response, "diskTypes")
 
@@ -2013,12 +2015,13 @@ def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any])
     )
 
 
-def compute_disk_type_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-type-get", permissions=["compute.diskTypes.get"])
+def compute_disk_type_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified disk type.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
@@ -2028,10 +2031,9 @@ def compute_disk_type_get(creds: Credentials, args: dict[str, Any]) -> CommandRe
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Getting disk type {resource_name} in project {project_id}, zone {zone}")
     response = (
-        compute.diskTypes()  # pylint: disable=E1101
+        client.diskTypes()  # pylint: disable=E1101
         .get(project=project_id, zone=zone, diskType=resource_name)
         .execute()
     )
@@ -8296,21 +8298,6 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
 # New commands should register with @GCPIntegration.register instead of being added here.
 COMMANDS_MAPPING: dict[str, Callable] = {
     # Compute Engine commands
-    "gcp-compute-snapshots-list": compute_snapshots_list,
-    "gcp-compute-snapshot-get": compute_snapshot_get,
-    "gcp-compute-snapshot-delete": compute_snapshot_delete,
-    "gcp-compute-snapshot-labels-set": compute_snapshot_labels_set,
-    "gcp-compute-disks-list": compute_disks_list,
-    "gcp-compute-disks-aggregated-list": compute_disks_aggregated_list,
-    "gcp-compute-disk-get": compute_disk_get,
-    "gcp-compute-disk-insert": compute_disk_insert,
-    "gcp-compute-disk-delete": compute_disk_delete,
-    "gcp-compute-disk-resize": compute_disk_resize,
-    "gcp-compute-disk-labels-set": compute_disk_labels_set,
-    "gcp-compute-disk-snapshot-create": compute_disk_snapshot_create,
-    "gcp-compute-disk-types-list": compute_disk_types_list,
-    "gcp-compute-disk-types-aggregated-list": compute_disk_types_aggregated_list,
-    "gcp-compute-disk-type-get": compute_disk_type_get,
     "gcp-compute-instances-aggregated-list-by-ip": compute_instances_aggregated_list_by_ip,
     "gcp-compute-subnet-update": compute_subnet_update,
     "gcp-compute-instance-service-account-set": compute_instance_service_account_set,
