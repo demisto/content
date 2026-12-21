@@ -1,0 +1,2 @@
+!socradar-mssp-mcp-generate-login-url
+!socradar-mssp-mcp-auth-test
