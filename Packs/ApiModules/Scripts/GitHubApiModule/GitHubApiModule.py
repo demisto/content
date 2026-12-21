@@ -3731,7 +3731,7 @@ ALERT_TYPES: dict[str, tuple[str, str, dict]] = {
     "Secret scanning alerts": ("secret-scanning/alerts", "secret_scanning_alert", {"hide_secret": "true"}),
     "Dependabot alerts": ("dependabot/alerts", "dependabot_alert", {}),
 }
-ORG_AUDIT_LOG_URL_REGEX = re.compile(r"^(?P<base_url>.+)/orgs/(?P<org>[^/]+)/audit-log/?$")
+ORG_URL_REGEX = re.compile(r"^(?P<base_url>.+)/orgs/(?P<org>[^/]+)$")
 
 
 """ HELPERS """
@@ -3758,13 +3758,18 @@ def get_per_type_limit(limit: Any, event_types_count: int) -> int:
     return min(arg_to_number(limit) or DEFAULT_LIMIT, (MAX_CALLS_PER_FETCH // max(event_types_count, 1)) * GITHUB_PAGE_SIZE)
 
 
-def parse_org_audit_log_url(url: str) -> tuple[str, str]:
-    """Derives the API base URL and the organization from an organization audit-log Server URL."""
-    match = ORG_AUDIT_LOG_URL_REGEX.match(url or "")
+def get_account_url(params: dict) -> str:
+    """Returns the organization or enterprise URL. A trailing `/audit-log` (the earlier format) is dropped."""
+    return (params.get("url") or "").rstrip("/").removesuffix("/audit-log")
+
+
+def parse_org_url(url: str) -> tuple[str, str]:
+    """Derives the API base URL and the organization from an organization URL."""
+    match = ORG_URL_REGEX.match(url or "")
     if not match:
         raise DemistoException(
-            "The alert event types require an organization Server URL in the format "
-            "'https://api.github.com/orgs/<organization>/audit-log'. The enterprise audit-log URL supports "
+            "The alert event types require an organization URL in the format "
+            "'https://api.github.com/orgs/<organization>'. The enterprise URL supports "
             "the 'Audit logs' event type only."
         )
     return match.group("base_url"), match.group("org")
@@ -3908,13 +3913,13 @@ def collect_events(
     """
     event_types = get_event_types(params)
     limit = get_per_type_limit(params.get("limit"), len(event_types))
-    url = params.get("url") or ""
+    url = get_account_url(params)
     new_last_run = dict(last_run)
 
     audit_events: list[dict] = []
     if AUDIT_LOGS in event_types:
         after = last_run.get("after") or DEFAULT_FIRST_FETCH
-        audit_events = fetch_audit_logs(client, url, params.get("include") or "all", after, limit)
+        audit_events = fetch_audit_logs(client, f"{url}/audit-log", params.get("include") or "all", after, limit)
         if audit_events:
             # The audit-log checkpoint is taken from audit rows only.
             new_last_run["after"] = audit_events[-1]["@timestamp"]
@@ -3923,7 +3928,7 @@ def collect_events(
     alerts_state: dict = {}
     alert_types = [event_type for event_type in event_types if event_type in ALERT_TYPES]
     if alert_types:
-        base_url, org = parse_org_audit_log_url(url)
+        base_url, org = parse_org_url(url)
         previous_state = last_run.get("alerts_state") or {}
         for event_type in alert_types:
             events, alerts_state[event_type] = fetch_alerts(
@@ -3951,11 +3956,11 @@ def build_client(params: dict) -> GitHubClient:
 def github_event_collector_test_module(client: GitHubClient, params: dict) -> str:
     """Makes one call per selected event type."""
     event_types = get_event_types(params)
-    url = params.get("url") or ""
+    url = get_account_url(params)
     alert_types = [event_type for event_type in event_types if event_type in ALERT_TYPES]
-    base_url, org = parse_org_audit_log_url(url) if alert_types else ("", "")
+    base_url, org = parse_org_url(url) if alert_types else ("", "")
     if AUDIT_LOGS in event_types:
-        client.get_page(url, params={"include": params.get("include") or "all", "per_page": 1})
+        client.get_page(f"{url}/audit-log", params={"include": params.get("include") or "all", "per_page": 1})
     for event_type in alert_types:
         path, _, extra_params = ALERT_TYPES[event_type]
         client.get_page(f"{base_url}/orgs/{org}/{path}", params={"per_page": 1} | extra_params)

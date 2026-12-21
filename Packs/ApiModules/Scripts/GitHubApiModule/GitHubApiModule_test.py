@@ -2435,8 +2435,9 @@ class TestGitHubMCPMain:
 
 # ---------- GitHubEventCollector ----------
 
-ORG_URL = "https://api.github.com/orgs/my-org/audit-log"
-ENTERPRISE_URL = "https://api.github.com/enterprises/my-ent/audit-log"
+ORG_URL = "https://api.github.com/orgs/my-org"
+ORG_AUDIT_LOG_URL = f"{ORG_URL}/audit-log"
+ENTERPRISE_URL = "https://api.github.com/enterprises/my-ent"
 BASE_URL_collector = "https://api.github.com"
 
 
@@ -2501,14 +2502,23 @@ def test_get_per_type_limit(limit, count, expected):
     assert GitHubEventCollectorUCP.get_per_type_limit(limit, count) == expected
 
 
-def test_parse_org_audit_log_url():
-    """Given: an organization and an enterprise audit-log Server URL
+@pytest.mark.parametrize("url", [ORG_URL, f"{ORG_URL}/", ORG_AUDIT_LOG_URL, f"{ORG_AUDIT_LOG_URL}/"])
+def test_get_account_url(url):
+    """Given: an organization URL, with or without a trailing slash or the earlier `/audit-log` suffix
+    When: reading the configured URL
+    Then: the organization URL is returned without the suffix
+    """
+    assert GitHubEventCollectorUCP.get_account_url({"url": url}) == ORG_URL
+
+
+def test_parse_org_url():
+    """Given: an organization and an enterprise URL
     When: deriving the base URL and organization
     Then: the organization URL is parsed and the enterprise URL raises a clear error
     """
-    assert GitHubEventCollectorUCP.parse_org_audit_log_url(ORG_URL) == (BASE_URL_collector, "my-org")
-    with pytest.raises(GitHubEventCollectorUCP.DemistoException, match="organization Server URL"):
-        GitHubEventCollectorUCP.parse_org_audit_log_url(ENTERPRISE_URL)
+    assert GitHubEventCollectorUCP.parse_org_url(ORG_URL) == (BASE_URL_collector, "my-org")
+    with pytest.raises(GitHubEventCollectorUCP.DemistoException, match="organization URL"):
+        GitHubEventCollectorUCP.parse_org_url(ENTERPRISE_URL)
 
 
 @pytest.mark.parametrize(
@@ -2544,11 +2554,11 @@ def test_fetch_audit_logs_pages_by_last_timestamp():
             ([{"@timestamp": 1636934520000}, {"@timestamp": 1636934580000}], None),
         ]
     )
-    events = GitHubEventCollectorUCP.fetch_audit_logs(client, ORG_URL, "all", 1636934400000, 3)
+    events = GitHubEventCollectorUCP.fetch_audit_logs(client, ORG_AUDIT_LOG_URL, "all", 1636934400000, 3)
     assert [event["@timestamp"] for event in events] == [1636934400000, 1636934460000, 1636934520000]
     assert {event["_source_log_type"] for event in events} == {"audit"}
     assert client.calls[0] == (
-        ORG_URL,
+        ORG_AUDIT_LOG_URL,
         {"include": "all", "order": "asc", "per_page": 100, "phrase": "created:>2021-11-15T00:00:00Z"},
     )
     assert client.calls[1][1]["phrase"] == "created:>2021-11-15T00:01:00Z"
@@ -2696,7 +2706,7 @@ def test_test_module_alert_type_with_enterprise_url():
     Then: the test fails with a clear error before any API call
     """
     client = FakeClient([])
-    with pytest.raises(GitHubEventCollectorUCP.DemistoException, match="organization Server URL"):
+    with pytest.raises(GitHubEventCollectorUCP.DemistoException, match="organization URL"):
         GitHubEventCollectorUCP.github_event_collector_test_module(
             client, {"url": ENTERPRISE_URL, "event_types": ["Audit logs", "Dependabot alerts"]}
         )
@@ -2712,7 +2722,7 @@ def test_test_module_checks_each_selected_type():
     params = {"url": ORG_URL, "event_types": ["Audit logs", "Secret scanning alerts"]}
     assert GitHubEventCollectorUCP.github_event_collector_test_module(client, params) == "ok"
     assert client.calls == [
-        (ORG_URL, {"include": "all", "per_page": 1}),
+        (ORG_AUDIT_LOG_URL, {"include": "all", "per_page": 1}),
         (f"{BASE_URL_collector}/orgs/my-org/secret-scanning/alerts", {"per_page": 1, "hide_secret": "true"}),
     ]
 
