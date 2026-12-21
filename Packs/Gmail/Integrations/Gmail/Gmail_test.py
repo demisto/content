@@ -1538,3 +1538,130 @@ def test_get_credentials_does_not_accumulate_scopes(mocker):
     with_scopes_calls = mocked_from_info.return_value.with_scopes.call_args_list
     assert with_scopes_calls[1].args[0] == [*original_scopes, "scope-b"]
     assert original_scopes == Gmail.SCOPES
+
+
+# The PSIRT case from XSUP-83877: relayed through a Google Group, so the internalDate (21:27:33) is earlier
+# than the arrival in the mailbox (top X-Received, 21:28:14). The previous fetch saved a cursor of 21:27:36.
+RELAYED_MSG = {
+    "id": "relayed_id",
+    "internalDate": "1796765253000",  # 2026-12-08T21:27:33Z
+    "payload": {"headers": [{"name": "X-Received", "value": "by 2002:a05:6214:1d0b; Tue, 08 Dec 2026 21:28:14 +0000"}]},
+}
+RELAYED_OCCURRED = datetime.datetime(2026, 12, 8, 21, 27, 33, tzinfo=UTC)
+RELAYED_ARRIVAL = datetime.datetime(2026, 12, 8, 21, 28, 14, tzinfo=UTC)
+CURSOR_BETWEEN = "2026-12-08T21:27:36Z"
+
+
+@pytest.mark.parametrize(
+    "email_data, expected",
+    [
+        (RELAYED_MSG, RELAYED_ARRIVAL),  # header wins over an earlier internalDate
+        # no date header: internalDate
+        ({"internalDate": "1796765253000", "payload": {"headers": [{"name": "Subject", "value": "x"}]}}, RELAYED_OCCURRED),
+        ({"payload": {"headers": [{"name": "Subject", "value": "x"}]}}, None),  # no date at all
+    ],
+)
+def test_get_arrival_date(email_data, expected):
+    """
+    Given:
+        - An email with an X-Received header later than its internalDate, one with only an internalDate, one with neither.
+    When:
+        - Calling get_arrival_date.
+    Then:
+        - The header date is used first, the internalDate is the fallback, and None is returned when there is no date.
+    """
+    from Gmail import get_arrival_date
+
+    assert get_arrival_date(email_data) == expected
+
+
+def _run_fetch_with_msgs(mocker, last_run, msgs, next_page_token=""):
+    """Run fetch_incidents with the given messages listed, mocking mail_to_incident. Returns (incidents, saved last run)."""
+    import Gmail
+
+    by_id = {m["id"]: m for m in msgs}
+    service = mocker.patch.object(Gmail, "get_service").return_value
+    service.users().messages().list().execute.return_value = {
+        "messages": [{"id": m["id"]} for m in msgs],
+        "nextPageToken": next_page_token,
+    }
+    service.users().messages().get.side_effect = lambda id, userId: mocker.Mock(execute=lambda: by_id[id])
+    mocker.patch.object(
+        Gmail,
+        "mail_to_incident",
+        side_effect=lambda msg, *_: ({"name": msg["id"]}, Gmail.get_occurred_date(msg)[0], True),
+    )
+    mocker.patch.object(demisto, "params", return_value={"queryUserKey": "111", "query": "", "fetch_limit": "50"})
+    mocker.patch.object(demisto, "getLastRun", return_value=last_run)
+    set_last_run = mocker.patch.object(demisto, "setLastRun")
+    incidents = Gmail.fetch_incidents()
+    return incidents, set_last_run.call_args[0][0]
+
+
+def test_fetch_incidents_relayed_email_not_skipped(mocker):
+    """
+    Given:
+        - A last run saved by this version, with a cursor (21:27:36) between the email's internalDate and its arrival.
+    When:
+        - Running fetch_incidents and the query returns the relayed email.
+    Then:
+        - The email is fetched (it used to be skipped as "lower date"), its occurred time is unchanged,
+          and the cursor moves to its arrival + 1 second.
+    """
+    incidents, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN, "cursor_type": "arrival"}, [RELAYED_MSG])
+
+    assert [i["name"] for i in incidents] == ["relayed_id"]
+    assert last_run["gmt_time"] == "2026-12-08T21:28:15Z"
+    assert last_run["last_fetched_ids"] == ["relayed_id"]
+    assert last_run["cursor_type"] == "arrival"
+
+
+def test_fetch_incidents_legacy_last_run_keeps_old_skip_once(mocker):
+    """
+    Given:
+        - A last run saved by an older version (no cursor_type), so its cursor was built from the occurred date.
+    When:
+        - Running fetch_incidents once after the upgrade.
+    Then:
+        - The old occurred-based skip check is used for this run only, so emails fetched by the old version are not
+          created again, and the saved last run switches to the arrival cursor.
+    """
+    incidents, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN}, [RELAYED_MSG])
+
+    assert incidents == []
+    assert last_run["cursor_type"] == "arrival"
+    assert last_run["gmt_time"] == "2026-12-08T21:28:15Z"
+
+
+def test_fetch_incidents_legacy_last_run_while_paging(mocker):
+    """
+    Given:
+        - A last run saved by an older version, and the query result has another page.
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The cursor is kept and the last run stays legacy until the paging ends.
+    """
+    _, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN}, [RELAYED_MSG], next_page_token="token")
+
+    assert last_run["gmt_time"] == CURSOR_BETWEEN
+    assert last_run["cursor_type"] is None
+
+
+def test_fetch_incidents_no_duplicate_from_previous_run(mocker):
+    """
+    Given:
+        - A last run that lists an email ID as fetched in the previous run.
+    When:
+        - The inclusive `after:` query returns that email again.
+    Then:
+        - No incident is created for it, and the previous IDs are kept since nothing new was fetched.
+    """
+    incidents, last_run = _run_fetch_with_msgs(
+        mocker,
+        {"gmt_time": CURSOR_BETWEEN, "cursor_type": "arrival", "last_fetched_ids": ["relayed_id"]},
+        [RELAYED_MSG],
+    )
+
+    assert incidents == []
+    assert last_run["last_fetched_ids"] == ["relayed_id"]
