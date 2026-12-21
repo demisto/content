@@ -2063,6 +2063,9 @@ script:
     - contextPath: SentinelOne.UAMAlert.Updated
       description: Whether the note was successfully added.
       type: Boolean
+    - contextPath: SentinelOne.UAMAlert.Error
+      description: The reason the note was not added. Returned only when the note was not added.
+      type: String
   - arguments:
     - name: analyst_verdict
       description: 'UAM alert analyst verdict.'

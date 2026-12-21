@@ -2465,6 +2465,7 @@ Adds a note to a group of UAM alerts. Relevant for API version 2.1.
 | SentinelOne.UAMAlert.ID | String | The UAM alert ID. |
 | SentinelOne.UAMAlert.Note | String | The note that was added to the UAM alert. |
 | SentinelOne.UAMAlert.Updated | Boolean | Whether the note was successfully added. |
+| SentinelOne.UAMAlert.Error | String | The reason the note was not added. Returned only when the note was not added. |
 
 #### Command example
 

@@ -1660,6 +1660,10 @@ class Client(BaseClient):
             url_suffix=graphql_endpoint,
             json_data={"query": query, "variables": {"alertId": alert_id, "noteValue": note}},
         )
+        # GraphQL reports a rejected request, such as an invalid alert ID, with HTTP 200 and an "errors" list.
+        if (response or {}).get("errors"):
+            error_messages = "; ".join(str(error.get("message", error)) for error in response["errors"])
+            raise DemistoException(error_messages)
         return (response or {}).get("data", {})
 
     def get_uam_alert_by_id(self, alert_id: str) -> dict:
@@ -2579,17 +2583,26 @@ def add_uam_alert_note(client: Client, args: dict) -> CommandResults:
     affected_count = 0
 
     for alert_id in alert_ids:
-        response = client.add_uam_alert_note_request(alert_id, note)
-        actions = (response.get("alertTriggerActions") or {}).get("actions") or []
-        success = any(action.get("success") for action in actions)
+        entry = {"ID": alert_id, "Note": note, "Updated": False}
+        try:
+            response = client.add_uam_alert_note_request(alert_id, note)
+            actions = (response.get("alertTriggerActions") or {}).get("actions") or []
+            entry["Updated"] = any(action.get("success") for action in actions)
+            if not entry["Updated"]:
+                failures = [failure for action in actions for failure in action.get("failure") or []]
+                entry["Error"] = (
+                    "; ".join(str(failure.get("errorMessage", failure)) for failure in failures)
+                    or "The API did not report that the note was added."
+                )
+        except DemistoException as e:
+            entry["Error"] = str(e)
 
-        if success:
+        if entry["Updated"]:
             affected_count += 1
         else:
-            failures = [failure for action in actions for failure in action.get("failure") or []]
-            demisto.debug(f"UAM alert note was not added to [{alert_id}]: {failures or 'no success or failure items returned'}")
+            demisto.debug(f"UAM alert note was not added to [{alert_id}]: {entry.get('Error')}")
 
-        context_entries.append({"ID": alert_id, "Note": note, "Updated": success})
+        context_entries.append(entry)
 
     meta = (
         f"Total of {affected_count} out of {len(alert_ids)} UAM alerts were updated with the note successfully."
@@ -6347,6 +6360,25 @@ def _process_uam_actions(actions_data: list, incident_id: str, operation: str) -
                 demisto.debug(f"UAM_ALERT {operation} update for [{incident_id}]: no success or failure items returned")
 
 
+def _uam_mutation_succeeded(response: dict | None) -> bool:
+    """Whether a UAM alertTriggerActions mutation response reports at least one successful action."""
+    actions_triggered = (response or {}).get("alertTriggerActions") or {}
+    actions = actions_triggered.get("actions") if isinstance(actions_triggered, dict) else None
+    return any(isinstance(action, dict) and action.get("success") for action in actions or [])
+
+
+def _add_uam_mirroring_note(client: Client, incident_id: str, note: str) -> None:
+    """Add the note that documents a mirrored change to the UAM alert. A failure is logged and never breaks the mirroring."""
+    try:
+        response = client.add_uam_alert_note_request(incident_id, note)
+        if _uam_mutation_succeeded(response):
+            demisto.debug(f"UAM_ALERT note added for [{incident_id}]")
+        else:
+            demisto.debug(f"UAM_ALERT note was not added for [{incident_id}], response: {response}")
+    except Exception as e:
+        demisto.debug(f"UAM_ALERT note exception for [{incident_id}]: {str(e)}")
+
+
 def update_remote_incident(
     client: Client,
     incident_id: str,
@@ -6428,6 +6460,12 @@ def update_remote_incident(
                         _process_uam_actions(raw_actions, incident_id, "status")
                     else:
                         demisto.debug(f"UAM_ALERT status update for [{incident_id}]: empty actions list in response")
+                    if _uam_mutation_succeeded(response):
+                        if status_action == UAM_ALERT_STATUS["Resolved"]:
+                            note = "XSOAR - Marked as resolved \n" + closing_notes
+                        else:
+                            note = f"XSOAR - Updated the UAM alert status to {sentinelone_uam_status}"
+                        _add_uam_mirroring_note(client, incident_id, note)
                 except Exception as e:
                     demisto.debug(f"UAM_ALERT status update exception for [{incident_id}]: {str(e)}")
             else:
@@ -6447,6 +6485,9 @@ def update_remote_incident(
                         _process_uam_actions(raw_actions, incident_id, "verdict")
                     else:
                         demisto.debug(f"UAM_ALERT verdict update for [{incident_id}]: empty actions list in response")
+                    if _uam_mutation_succeeded(response):
+                        note = f"XSOAR - Updated the UAM alert analyst verdict to {sentinelone_uam_analyst_verdict}"
+                        _add_uam_mirroring_note(client, incident_id, note)
                 except Exception as e:
                     demisto.debug(f"UAM_ALERT verdict update exception for [{incident_id}]: {str(e)}")
             else:

@@ -2534,9 +2534,87 @@ def test_update_remote_system_uam_status_via_delta(mocker, requests_mock):
     main()
 
     mock_results.assert_called_once()
-    sent_body = requests_mock.last_request.json()
+    sent_body = requests_mock.request_history[0].json()
     # Verify the mutation was called with the API enum value
     assert "RESOLVED" in sent_body["query"] or sent_body.get("variables", {}).get("status") == "RESOLVED"
+
+
+UAM_MUTATION_SUCCESS = {"data": {"alertTriggerActions": {"actions": [{"success": [{"id": UAM_ALERT_ID}], "failure": []}]}}}
+UAM_MUTATION_FAILURE = {
+    "data": {
+        "alertTriggerActions": {
+            "actions": [{"success": [], "failure": [{"id": UAM_ALERT_ID, "errorType": "X", "errorMessage": "denied"}]}]
+        }
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected_note",
+    [
+        (
+            {"sentinelone_uam_status": "Resolved", "closing_notes": "All done"},
+            "XSOAR - Marked as resolved \nAll done",
+        ),
+        ({"sentinelone_uam_status": "In progress"}, "XSOAR - Updated the UAM alert status to In progress"),
+        (
+            {"sentinelone_uam_analyst_verdict": "True positive - Ransomware"},
+            "XSOAR - Updated the UAM alert analyst verdict to True positive - Ransomware",
+        ),
+    ],
+)
+def test_update_remote_incident_uam_adds_a_note_after_a_successful_update(requests_mock, kwargs, expected_note):
+    """
+    Given
+        - a UAM alert whose status or analyst verdict is mirrored from XSOAR, as legacy threats are
+    When
+        - running update_remote_incident
+    Then
+        - the update is sent first, then a note describing it is added to the UAM alert
+        - a resolve note carries the closing notes
+    """
+    requests_mock.post(GRAPHQL_URL, json=UAM_MUTATION_SUCCESS)
+
+    sentinelone_v2.update_remote_incident(_make_client(), UAM_ALERT_ID, "UAM_ALERT", **kwargs)
+
+    assert requests_mock.call_count == 2
+    note_request = requests_mock.request_history[1].json()
+    assert "S1/alert/addNote" in note_request["query"]
+    assert note_request["variables"] == {"alertId": UAM_ALERT_ID, "noteValue": expected_note}
+
+
+def test_update_remote_incident_uam_adds_no_note_when_the_update_fails(requests_mock):
+    """
+    Given
+        - a UAM status update that the API rejects
+    When
+        - running update_remote_incident
+    Then
+        - no note is added, as for legacy threats
+    """
+    requests_mock.post(GRAPHQL_URL, json=UAM_MUTATION_FAILURE)
+
+    sentinelone_v2.update_remote_incident(_make_client(), UAM_ALERT_ID, "UAM_ALERT", sentinelone_uam_status="Resolved")
+
+    assert requests_mock.call_count == 1
+
+
+def test_update_remote_incident_uam_note_failure_does_not_break_the_mirroring(requests_mock):
+    """
+    Given
+        - a successful verdict update followed by a note request that fails with a server error
+    When
+        - running update_remote_incident
+    Then
+        - the error is swallowed and the mirroring finishes
+    """
+    requests_mock.post(GRAPHQL_URL, [{"json": UAM_MUTATION_SUCCESS}, {"status_code": 500, "json": {}}])
+
+    sentinelone_v2.update_remote_incident(
+        _make_client(), UAM_ALERT_ID, "UAM_ALERT", sentinelone_uam_analyst_verdict="True positive - Ransomware"
+    )
+
+    assert requests_mock.call_count == 2
 
 
 def test_update_remote_system_uam_no_change_skips_api_call(mocker, requests_mock):
@@ -2693,9 +2771,34 @@ def test_add_uam_alert_note_to_several_alerts_with_one_failure(requests_mock):
     assert requests_mock.call_count == 2
     assert result.outputs == [
         {"ID": "a1", "Note": "text", "Updated": True},
-        {"ID": "a2", "Note": "text", "Updated": False},
+        {"ID": "a2", "Note": "text", "Updated": False, "Error": "denied"},
     ]
     assert "1 out of 2" in result.readable_output
+
+
+def test_add_uam_alert_note_reports_the_graphql_error_of_an_invalid_alert_id(requests_mock):
+    """
+    Given
+        - an alert ID that the API rejects with HTTP 200, an "errors" list and a null alertTriggerActions
+    When
+        - running sentinelone-add-uam-alert-note
+    Then
+        - the alert is reported as not updated, with the API error message
+        - the command does not raise
+    """
+    error_message = 'Exception while fetching data (/alertTriggerActions) : Invalid UUID: "not-a-uuid"'
+    requests_mock.post(
+        GRAPHQL_URL,
+        json={
+            "errors": [{"message": error_message, "path": ["alertTriggerActions"]}],
+            "data": {"alertTriggerActions": None},
+        },
+    )
+
+    result = sentinelone_v2.add_uam_alert_note(_make_client(), {"alert_ids": "not-a-uuid", "note": "text"})
+
+    assert result.outputs == [{"ID": "not-a-uuid", "Note": "text", "Updated": False, "Error": error_message}]
+    assert "No notes were added." in result.readable_output
 
 
 def test_add_uam_alert_note_with_no_actions_in_the_response(requests_mock):
@@ -2711,7 +2814,9 @@ def test_add_uam_alert_note_with_no_actions_in_the_response(requests_mock):
 
     result = sentinelone_v2.add_uam_alert_note(_make_client(), {"alert_ids": UAM_ALERT_ID, "note": "text"})
 
-    assert result.outputs == [{"ID": UAM_ALERT_ID, "Note": "text", "Updated": False}]
+    assert result.outputs == [
+        {"ID": UAM_ALERT_ID, "Note": "text", "Updated": False, "Error": "The API did not report that the note was added."}
+    ]
     assert "No notes were added." in result.readable_output
 
 
