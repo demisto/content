@@ -1949,7 +1949,7 @@ def should_validate_collector_config(command: str, params: dict[str, Any], servi
     """
     if service != Service.LEGACY:
         return service != Service.API_PLATFORM
-    if command in ("fetch-events", "openai-get-events"):
+    if command in ("fetch-events", GET_EVENTS_COMMAND_BY_SERVICE[Service.LEGACY]):
         return True
     return command == "test-module" and argToBoolean(params.get("isFetchEvents") or False)
 
@@ -1979,8 +1979,11 @@ def validate_collector_config(
         DemistoException: If an invalid event type is selected, or a selected event type is missing
             its required API key.
     """
-    if should_use_ucp_auth() or not should_validate_collector_config(command, params, service):
-        demisto.debug("[Config] Skipping event collector credentials check (not a collector execution or UCP auth).")
+    if should_use_ucp_auth():
+        demisto.debug("[Config] Skipping event collector credentials check (UCP auth: keys come from the connector).")
+        return
+    if not should_validate_collector_config(command, params, service):
+        demisto.debug(f"[Config] Skipping event collector credentials check ('{command}' does not collect events).")
         return
 
     collector_args = args if command == GET_EVENTS_COMMAND_BY_SERVICE.get(service) else None
