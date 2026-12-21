@@ -5952,9 +5952,16 @@
             "integrations": "CertificateManagerSaaS",
             "playbookID": "CertificateManagerSaaS - Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "NextGenTrustSecurity",
+            "playbookID": "NextGenTrustSecurity - Test",
+            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {
+        "TEST_AWS_WAF": "The credentials were expired - CRTXDO-27317",
+        "Test-GitLab-v2": "GitLab test token expired, test-module fails with 401 Unauthorized - CIAC-20055",
         "IBM Resilient Systems Test": "Fails consistently in nightly, test instance credentials need to be fixed - CIAC-19401",
         "Gmail Convert Html Test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
         "Get Original Email - Gmail v2 - test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
@@ -6179,7 +6186,8 @@
         "PaloAltoNetworks_DeviceSecurity-Test": "No instance",
         "Test_Bitbucket": "No instance",
         "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411",
-        "CertificateManagerSaaS - Test": "No instance"
+        "CertificateManagerSaaS - Test": "No instance",
+        "NextGenTrustSecurity - Test": "No instance"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
