@@ -158,7 +158,7 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: list = None)
         "account_id": account_id,
         "outpost_id": cloud_info_context.get("outpostID"),
         "cloud_type": cloud_type,
-        "duration_in_seconds": 90
+        "duration_in_seconds": 300  # 5 minutes
     }
 
     if scopes:
