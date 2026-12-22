@@ -3,6 +3,7 @@ import uuid
 from datetime import UTC
 
 import demistomock as demisto
+import Gmail
 import pytest
 from freezegun import freeze_time
 from Gmail import validate_gmail_message_id
@@ -1592,8 +1593,6 @@ def test_get_arrival_date_future_header_capped():
 
 def _run_fetch_with_msgs(mocker, last_run, msgs, next_page_token=""):
     """Run fetch_incidents with the given messages listed, mocking mail_to_incident. Returns (incidents, saved last run)."""
-    import Gmail
-
     by_id = {m["id"]: m for m in msgs}
     service = mocker.patch.object(Gmail, "get_service").return_value
     service.users().messages().list().execute.return_value = {
