@@ -36,7 +36,7 @@ def installLibrary(dir_path: Path, library_name: str) -> str:
 
     # Create a zip file with maximum compression level, outside the folder being archived
     with TemporaryDirectory(prefix="archive") as archive_dir:
-        zip_path = Path(archive_dir) / (library_name + ".zip")
+        zip_path = Path(archive_dir) / f"{library_name}.zip"
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zip_file:  # pylint: disable=E1101
             for root, _dirs, files in os.walk(dir_path):
                 for file in files:
