@@ -25,7 +25,7 @@ KMS_KEY_TABLE = [
     "labels",
 ]
 
-# The KMS locations the "all locations" listing commands sweep when `all_locations` is set.
+# The KMS locations the "all locations" listing commands sweep when ``all_locations`` is set.
 # Matches the locations documented at
 # https://docs.cloud.google.com/kms/docs/locations.
 KMS_ALL_LOCATIONS = [
@@ -383,14 +383,14 @@ def _merge_context_items(
     """
     Merges newly fetched items into the items already stored in the context under the given path.
 
-    Items are identified by `id_key`: an item that already exists in the context is replaced in place,
+    Items are identified by ``id_key``: an item that already exists in the context is replaced in place,
     while a new item is appended to the end of the list. This is useful for paginated commands, where each
     call should extend the previously fetched results instead of overwriting them.
 
     Two layouts are supported:
-        - Flat: `context_path` holds the items themselves (leave `items_key` as None).
-        - Nested: `context_path` holds parent entries, and the items live under the `items_key` key of the
-          parent whose `parent_id_key` equals `parent_id_value` (for example, objects inside a storage bucket).
+        - Flat: ``context_path`` holds the items themselves (leave ``items_key`` as None).
+        - Nested: ``context_path`` holds parent entries, and the items live under the ``items_key`` key of the
+          parent whose ``parent_id_key`` equals ``parent_id_value`` (for example, objects inside a storage bucket).
 
     Args:
         context_path (str): The context path holding the existing data, e.g. "GCP.Storage.Buckets".
@@ -398,7 +398,7 @@ def _merge_context_items(
         id_key (str): The key uniquely identifying an item. Defaults to "name".
         items_key (str | None): The key holding the items inside each parent entry, for a nested layout.
         parent_id_key (str | None): The key uniquely identifying a parent entry, for a nested layout.
-        parent_id_value (Any): The value of `parent_id_key` of the parent entry to merge into.
+        parent_id_value (Any): The value of ``parent_id_key`` of the parent entry to merge into.
 
     Returns:
         list[dict[str, Any]]: The merged list of items.
@@ -1060,7 +1060,7 @@ def compute_firewall_insert(client: Resource, args: dict[str, Any]) -> CommandRe
 
     Returns:
         CommandResults: Object containing the operation details of the firewall insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
@@ -1124,7 +1124,7 @@ def compute_firewall_list(client: Resource, args: dict[str, Any]) -> CommandResu
 
     Returns:
         CommandResults: Object containing the list of firewall rules in the project,
-        with `GCP.Compute.Firewall` and `GCP.Compute.FirewallNextToken` context outputs.
+        with ``GCP.Compute.Firewall`` and ``GCP.Compute.FirewallNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -1184,7 +1184,7 @@ def compute_firewall_get(client: Resource, args: dict[str, Any]) -> CommandResul
             - resource_name (str): The name of the firewall rule to retrieve.
 
     Returns:
-        CommandResults: Object containing the firewall rule details under `GCP.Compute.Firewall`.
+        CommandResults: Object containing the firewall rule details under ``GCP.Compute.Firewall``.
         If the firewall rule is not found, returns a human-readable message.
     """
     project_id = args.get("project_id")
@@ -1224,7 +1224,7 @@ def compute_firewall_delete(client: Resource, args: dict[str, Any]) -> CommandRe
             - resource_name (str): The name of the firewall rule to delete.
 
     Returns:
-        CommandResults: Object containing the delete operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the delete operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
@@ -1265,8 +1265,8 @@ def compute_snapshots_list(client: Resource, args: dict[str, Any]) -> CommandRes
             - filter (str, optional): Expression for filtering listed snapshots.
 
     Returns:
-        CommandResults: Object containing a list of snapshot details under `GCP.Compute.Snapshot`
-        and pagination token under `GCP.Compute.SnapshotNextToken`.
+        CommandResults: Object containing a list of snapshot details under ``GCP.Compute.Snapshot``
+        and pagination token under ``GCP.Compute.SnapshotNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -1320,7 +1320,7 @@ def compute_snapshot_get(client: Resource, args: dict[str, Any]) -> CommandResul
             - resource_name (str): The name of the snapshot to retrieve.
 
     Returns:
-        CommandResults: Object containing the snapshot details under `GCP.Compute.Snapshot`.
+        CommandResults: Object containing the snapshot details under ``GCP.Compute.Snapshot``.
         If not found, returns a readable message instead of raising an exception.
     """
     project_id = args.get("project_id")
@@ -1361,7 +1361,7 @@ def compute_snapshot_delete(client: Resource, args: dict[str, Any]) -> CommandRe
             - resource_name (str): The name of the snapshot to delete.
 
     Returns:
-        CommandResults: Object containing the delete operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the delete operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
@@ -1405,7 +1405,7 @@ def compute_snapshot_labels_set(client: Resource, args: dict[str, Any]) -> Comma
             - add_labels (bool, optional): Whether to add the labels to the existing ones or override them.
 
     Returns:
-        CommandResults: Object containing the setLabels operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the setLabels operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
@@ -1464,9 +1464,9 @@ def compute_disks_list(client: Resource, args: dict[str, Any]) -> CommandResults
             'order_by' and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the list of disks under `GCP.Compute.Disks`,
-        the pagination token under `GCP.Compute.DisksNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.DisksWarning`.
+        CommandResults: Object containing the list of disks under ``GCP.Compute.Disks``,
+        the pagination token under ``GCP.Compute.DisksNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.DisksWarning``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1529,9 +1529,9 @@ def compute_disks_aggregated_list(client: Resource, args: dict[str, Any]) -> Com
             and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the aggregated list of disks under `GCP.Compute.Disks`,
-        the pagination token under `GCP.Compute.AggregatedDisksNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.AggregatedDisksWarning`.
+        CommandResults: Object containing the aggregated list of disks under ``GCP.Compute.Disks``,
+        the pagination token under ``GCP.Compute.AggregatedDisksNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.AggregatedDisksWarning``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -1592,7 +1592,7 @@ def compute_disk_get(client: Resource, args: dict[str, Any]) -> CommandResults:
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
-        CommandResults: Object containing the disk details under `GCP.Compute.Disks`.
+        CommandResults: Object containing the disk details under ``GCP.Compute.Disks``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1630,7 +1630,7 @@ def compute_disk_insert(client: Resource, args: dict[str, Any]) -> CommandResult
 
     Returns:
         CommandResults: Object containing the operation details of the disk insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1696,7 +1696,7 @@ def compute_disk_delete(client: Resource, args: dict[str, Any]) -> CommandResult
 
     Returns:
         CommandResults: Object containing the operation details of the disk delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1731,7 +1731,7 @@ def compute_disk_resize(client: Resource, args: dict[str, Any]) -> CommandResult
 
     Returns:
         CommandResults: Object containing the operation details of the disk resize request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1770,7 +1770,7 @@ def compute_disk_labels_set(client: Resource, args: dict[str, Any]) -> CommandRe
 
     Returns:
         CommandResults: Object containing the operation details of the set labels request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1815,7 +1815,7 @@ def compute_disk_snapshot_create(client: Resource, args: dict[str, Any]) -> Comm
 
     Returns:
         CommandResults: Object containing the operation details of the create snapshot request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1868,9 +1868,9 @@ def compute_disk_types_list(client: Resource, args: dict[str, Any]) -> CommandRe
             'order_by' and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the list of disk types under `GCP.Compute.DiskTypes`,
-        the pagination token under `GCP.Compute.DiskTypesNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.DiskTypesWarning`.
+        CommandResults: Object containing the list of disk types under ``GCP.Compute.DiskTypes``,
+        the pagination token under ``GCP.Compute.DiskTypesNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.DiskTypesWarning``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1934,8 +1934,8 @@ def compute_disk_types_aggregated_list(client: Resource, args: dict[str, Any]) -
 
     Returns:
         CommandResults: Object containing the aggregated list of disk types under
-        `GCP.Compute.DiskTypes`, the pagination token under `GCP.Compute.AggregatedDiskTypesNextToken`
-        and, when the API returns one, the informational warning under `GCP.Compute.AggregatedDiskTypesWarning`.
+        ``GCP.Compute.DiskTypes``, the pagination token under ``GCP.Compute.AggregatedDiskTypesNextToken``
+        and, when the API returns one, the informational warning under ``GCP.Compute.AggregatedDiskTypesWarning``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -1996,7 +1996,7 @@ def compute_disk_type_get(client: Resource, args: dict[str, Any]) -> CommandResu
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
-        CommandResults: Object containing the disk type details under `GCP.Compute.DiskTypes`.
+        CommandResults: Object containing the disk type details under ``GCP.Compute.DiskTypes``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -2078,7 +2078,7 @@ def compute_instances_aggregated_list_by_ip(client: Resource, args: dict[str, An
             - page_token (str, optional): Token for pagination.
 
     Returns:
-        CommandResults: Object containing matched instances under `GCP.Compute.Instance`,
+        CommandResults: Object containing matched instances under ``GCP.Compute.Instance``,
         including match type and matched IP, along with readable summary table.
     """
     project_id = args.get("project_id")
@@ -2154,7 +2154,7 @@ def compute_network_tag_set(client: Resource, args: dict[str, Any]) -> CommandRe
               required for updates.
 
     Returns:
-        CommandResults: Object containing operation details under `GCP.Compute.Operations`,
+        CommandResults: Object containing operation details under ``GCP.Compute.Operations``,
         and a readable message confirming tag update.
     """
     project_id = args.get("project_id")
@@ -3649,7 +3649,7 @@ def resource_manager_organization_get(client: Resource, args: dict[str, Any]) ->
 #
 #     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()
 #
-#     readable_output = f"Deny policy `{policy_id}` was successfully created and attached to `{project_id}`."
+#     readable_output = f"Deny policy ``{policy_id}`` was successfully created and attached to ``{project_id}``."
 #     return CommandResults(
 #         readable_output=readable_output,
 #         outputs_prefix="GCP.IAM.DenyPolicy",
@@ -4681,7 +4681,7 @@ def _kms_resolve_ciphertext(ciphertext: str | None, entry_id: str | None) -> byt
 
     if entry_id:
         # A ciphertext file holds the raw encrypted bytes (as written by, for example,
-        # `gcloud kms encrypt --ciphertext-file`), so it must not be base64-decoded.
+        # ``gcloud kms encrypt --ciphertext-file``), so it must not be base64-decoded.
         return _kms_read_entry_file(entry_id)
 
     raise ValueError("No object to decrypt. Provide one of 'ciphertext' or 'entry_id'.")
@@ -4786,7 +4786,7 @@ def kms_key_rings_list(client: Resource, args: dict[str, Any]) -> CommandResults
         response = client.projects().locations().keyRings().list(**request_params).execute()
         key_rings.extend(_kms_key_ring_to_context(key_ring, project_id, location) for key_ring in response.get("keyRings", []))
         if all_locations:
-            # Each location is capped at `limit` and its page token cannot be forwarded
+            # Each location is capped at ``limit`` and its page token cannot be forwarded
             # across the sweep, so record that results were omitted.
             truncated = truncated or bool(response.get("nextPageToken"))
         else:
@@ -4840,7 +4840,7 @@ def kms_keys_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     validate_limit(limit)
 
     # The KMS list filter uses dot syntax on the CryptoKey's primary version, so a
-    # key state is filtered as `primary.state=<STATE>`. See
+    # key state is filtered as ``primary.state=<STATE>``. See
     # https://docs.cloud.google.com/kms/docs/sorting-and-filtering.
     key_state = args.get("key_state")
     request_params = {
@@ -5515,8 +5515,8 @@ def logging_log_entries_list(client: Resource, args: dict[str, Any]) -> CommandR
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: The log entries under `GCP.Logging.LogEntries` and the continuation
-        token under `GCP.Logging(true).LogEntriesNextToken`.
+        CommandResults: The log entries under ``GCP.Logging.LogEntries`` and the continuation
+        token under ``GCP.Logging(true).LogEntriesNextToken``.
 
     Raises:
         DemistoException: If none of the parent resource arguments are provided.
@@ -5672,7 +5672,7 @@ def gcp_compute_image_get_from_family(client: Resource, args: dict[str, Any]) ->
         args (dict): Command arguments including 'project_id' and 'family'.
 
     Returns:
-        CommandResults: Object containing the image details under `GCP.Compute.Images`.
+        CommandResults: Object containing the image details under ``GCP.Compute.Images``.
     """
     project_id = args.get("project_id")
     family = args.get("family")
@@ -5716,8 +5716,8 @@ def gcp_compute_images_list(client: Resource, args: dict[str, Any]) -> CommandRe
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing a list of image details under `GCP.Compute.Images`
-        and pagination token under `GCP.Compute.ImagesNextToken`.
+        CommandResults: Object containing a list of image details under ``GCP.Compute.Images``
+        and pagination token under ``GCP.Compute.ImagesNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -5795,7 +5795,7 @@ def gcp_compute_image_labels_set(client: Resource, args: dict[str, Any]) -> Comm
 
     Returns:
         CommandResults: Object containing the operation details of the setLabels request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     image = args.get("image")
@@ -5835,7 +5835,7 @@ def gcp_compute_image_insert(client: Resource, args: dict[str, Any]) -> CommandR
 
     Returns:
         CommandResults: Object containing the operation details of the insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     force_create = argToBoolean(args.get("force_create", False))
@@ -5951,8 +5951,8 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of regions under `GCP.Compute.Regions`
-        and the pagination token under `GCP.Compute.RegionsNextToken`.
+        CommandResults: Object containing the list of regions under ``GCP.Compute.Regions``
+        and the pagination token under ``GCP.Compute.RegionsNextToken``.
     """
     project = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or DEFAULT_LIST_LIMIT
@@ -6044,7 +6044,7 @@ def gcp_compute_instance_groups_list(client: Resource, args: dict[str, Any]) -> 
 
     Returns:
         CommandResults: The instance groups located in the specified zone and, when the API returns one,
-        the informational warning under `GCP.Compute.InstanceGroupsWarning`.
+        the informational warning under ``GCP.Compute.InstanceGroupsWarning``.
     """
     zone = extract_zone_name(args["zone"])
     limit = (arg_to_number(args.get("limit"))) or 50
@@ -6110,7 +6110,7 @@ def gcp_compute_instance_groups_aggregated_list(client: Resource, args: dict[str
 
     Returns:
         CommandResults: The instance groups aggregated by zone and, when the API returns one,
-        the informational warning under `GCP.Compute.AggregatedInstanceGroupsWarning`.
+        the informational warning under ``GCP.Compute.AggregatedInstanceGroupsWarning``.
     """
     limit = (arg_to_number(args.get("limit"))) or 50
 
@@ -6666,8 +6666,8 @@ def gcp_compute_zones_list(client: Resource, args: dict[str, Any]) -> CommandRes
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of zones under `GCP.Compute.Zones`
-        and the pagination token under `GCP.Compute.ZonesNextToken`.
+        CommandResults: Object containing the list of zones under ``GCP.Compute.Zones``
+        and the pagination token under ``GCP.Compute.ZonesNextToken``.
     """
     project = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or DEFAULT_LIST_LIMIT
@@ -6889,7 +6889,7 @@ def gcp_compute_networks_list(client: Resource, args: dict[str, Any]) -> Command
         args (dict[str, Any]): Command arguments including project_id, limit, filters, order_by and page_token.
 
     Returns:
-        CommandResults: The networks under `GCP.Compute.Networks` and the pagination token in `GCP.Compute`.
+        CommandResults: The networks under ``GCP.Compute.Networks`` and the pagination token in ``GCP.Compute``.
     """
     project = args.get("project_id")
     limit = (arg_to_number(args.get("limit")) or 50) if args.get("limit", "50") != "0" else 0
@@ -6980,7 +6980,7 @@ def compute_address_get(client: Resource, args: dict[str, Any]) -> CommandResult
             - address (str): Name of the address resource to return.
 
     Returns:
-        CommandResults: Object containing the address details under `GCP.Compute.Addresses`.
+        CommandResults: Object containing the address details under ``GCP.Compute.Addresses``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7021,7 +7021,7 @@ def compute_address_list(client: Resource, args: dict[str, Any]) -> CommandResul
 
     Returns:
         CommandResults: Object containing the list of addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.AddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.AddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7088,7 +7088,7 @@ def compute_address_aggregated_list(client: Resource, args: dict[str, Any]) -> C
 
     Returns:
         CommandResults: Object containing the aggregated list of addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.AggregatedAddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.AggregatedAddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7162,7 +7162,7 @@ def compute_address_insert(client: Resource, args: dict[str, Any]) -> CommandRes
 
     Returns:
         CommandResults: Object containing the operation details of the address insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7214,7 +7214,7 @@ def compute_address_delete(client: Resource, args: dict[str, Any]) -> CommandRes
 
     Returns:
         CommandResults: Object containing the operation details of the address delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7251,7 +7251,7 @@ def compute_global_address_get(client: Resource, args: dict[str, Any]) -> Comman
             - address (str): Name of the address resource to return.
 
     Returns:
-        CommandResults: Object containing the address details under `GCP.Compute.Addresses`.
+        CommandResults: Object containing the address details under ``GCP.Compute.Addresses``.
     """
     project_id = args.get("project_id")
     address = args.get("address")
@@ -7290,7 +7290,7 @@ def compute_global_address_list(client: Resource, args: dict[str, Any]) -> Comma
 
     Returns:
         CommandResults: Object containing the list of global addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.GlobalAddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.GlobalAddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7361,7 +7361,7 @@ def compute_global_address_insert(client: Resource, args: dict[str, Any]) -> Com
 
     Returns:
         CommandResults: Object containing the operation details of the global address insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     name = args.get("name")
@@ -7412,7 +7412,7 @@ def compute_global_address_delete(client: Resource, args: dict[str, Any]) -> Com
 
     Returns:
         CommandResults: Object containing the operation details of the global address delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     address = args.get("address")
@@ -7594,7 +7594,7 @@ def compute_global_operation_get(client: Resource, args: dict[str, Any]) -> Comm
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
@@ -7629,7 +7629,7 @@ def compute_zone_operation_get(client: Resource, args: dict[str, Any]) -> Comman
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -7665,7 +7665,7 @@ def compute_region_operation_get(client: Resource, args: dict[str, Any]) -> Comm
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7703,8 +7703,8 @@ def compute_global_operation_list(client: Resource, args: dict[str, Any]) -> Com
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.GlobalOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.GlobalOperationsNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7762,8 +7762,8 @@ def compute_zone_operation_list(client: Resource, args: dict[str, Any]) -> Comma
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.ZoneOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.ZoneOperationsNextToken``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -7823,8 +7823,8 @@ def compute_region_operation_list(client: Resource, args: dict[str, Any]) -> Com
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.RegionOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.RegionOperationsNextToken``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7948,8 +7948,8 @@ def cloud_run_function_list(client: Resource, args: dict[str, Any]) -> CommandRe
             - order_by (str, optional): The sort order of the returned functions.
 
     Returns:
-        CommandResults: Object containing the list of Cloud Functions under `GCP.CloudRun.Functions`,
-        with the continuation token under `GCP.CloudRun.FunctionsNextToken`.
+        CommandResults: Object containing the list of Cloud Functions under ``GCP.CloudRun.Functions``,
+        with the continuation token under ``GCP.CloudRun.FunctionsNextToken``.
     """
     project_id = args.get("project_id")
     # "-" is the API's wildcard for "every location".
@@ -8012,8 +8012,8 @@ def cloud_run_location_list(client: Resource, args: dict[str, Any]) -> CommandRe
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of locations under `GCP.CloudRun.Locations`,
-        with the continuation token under `GCP.CloudRun.LocationsNextToken`.
+        CommandResults: Object containing the list of locations under ``GCP.CloudRun.Locations``,
+        with the continuation token under ``GCP.CloudRun.LocationsNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -8065,7 +8065,7 @@ def cloud_run_function_get(client: Resource, args: dict[str, Any]) -> CommandRes
             - function_name (str): The name of the function to retrieve.
 
     Returns:
-        CommandResults: Object containing the function details under `GCP.CloudRun.Functions`.
+        CommandResults: Object containing the function details under ``GCP.CloudRun.Functions``.
     """
     project_id = args.get("project_id")
     region = args.get("region")
@@ -8103,7 +8103,7 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
             - data (str, optional): The input data passed to the function, as a JSON-encoded string.
 
     Returns:
-        CommandResults: Object containing the execution result under `GCP.CloudFunctions.Execution`.
+        CommandResults: Object containing the execution result under ``GCP.CloudFunctions.Execution``.
     """
     project_id = args.get("project_id")
     region = args.get("region")
