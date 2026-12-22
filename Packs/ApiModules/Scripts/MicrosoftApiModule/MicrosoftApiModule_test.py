@@ -1005,3 +1005,70 @@ def test_http_request_status_list_to_retry_parameter(requests_mock, mocker):
     assert isinstance(
         status_list, Iterable
     ), f"status_list_to_retry should be an Iterable, got {type(status_list)}: {status_list}"
+
+
+@pytest.mark.parametrize(
+    "next_link",
+    [
+        "https://other.example/v1.0/users?$skiptoken=1",
+        "http://graph.microsoft.com/v1.0/users?$skiptoken=1",
+        "https://graph.microsoft.com.other.example/v1.0/users",
+        "https://other.example\\@graph.microsoft.com/v1.0/users",
+        "https://user:pass@graph.microsoft.com/v1.0/users",
+        "not a url",
+    ],
+)
+def test_validate_next_link_rejects_unexpected_link(next_link):
+    """
+    Given:
+        - A client configured with the Microsoft Graph base URL.
+        - A pagination link that is not HTTPS or points at a different host.
+    When:
+        - Calling validate_next_link.
+    Then:
+        - A DemistoException is raised.
+    """
+    client = self_deployed_client()
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        client.validate_next_link(next_link)
+
+
+def test_validate_next_link_accepts_link_on_configured_host():
+    """
+    Given:
+        - A client configured with the Microsoft Graph base URL.
+        - A pagination link returned by Microsoft Graph.
+    When:
+        - Calling validate_next_link.
+    Then:
+        - The link is returned unchanged.
+    """
+    client = self_deployed_client()
+    next_link = "https://graph.microsoft.com/v1.0/users?$skiptoken=abc"
+    assert client.validate_next_link(next_link) == next_link
+
+
+@pytest.mark.parametrize(
+    "link, expected",
+    [
+        ("https://graph.microsoft.com/v1.0/users?$skiptoken=abc", True),
+        ("https://GRAPH.microsoft.com:443/v1.0/users?$skiptoken=abc", True),
+        ("https://other.example\\@graph.microsoft.com/v1.0/users", False),
+        ("https://user:pass@graph.microsoft.com/v1.0/users", False),
+        ("https://other.example/v1.0/users#@graph.microsoft.com", False),
+        ("http://graph.microsoft.com/v1.0/users", False),
+        ("", False),
+    ],
+)
+def test_is_https_link_on_host(link, expected):
+    """
+    Given:
+        - A link and the expected host graph.microsoft.com.
+    When:
+        - Calling is_https_link_on_host.
+    Then:
+        - Only HTTPS links on the expected host, without a backslash or user info, are accepted.
+    """
+    from MicrosoftApiModule import is_https_link_on_host
+
+    assert is_https_link_on_host(link, "graph.microsoft.com") is expected
