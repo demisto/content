@@ -17,6 +17,81 @@ urllib3.disable_warnings()
 # Globals
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 THRESHOLD_IN_SECONDS = 43200  # 12 hours in seconds
+VERDICT_TO_SCORE = {
+    "unknown": Common.DBotScore.NONE,
+    "good": Common.DBotScore.GOOD,
+    "benign": Common.DBotScore.GOOD,
+    "suspicious": Common.DBotScore.SUSPICIOUS,
+    "bad": Common.DBotScore.BAD,
+    "malicious": Common.DBotScore.BAD,
+}
+NUMBER_PATTERN = r"-?\d+(?:\.\d+)?"
+SCORE_RANGE_REGEX = re.compile(rf"^({NUMBER_PATTERN})\s*-\s*({NUMBER_PATTERN})$")
+SCORE_NUMBER_REGEX = re.compile(rf"^{NUMBER_PATTERN}$")
+
+ScoreRule = tuple[tuple[float, float] | str, int]
+
+
+def parse_verdict(verdict: str) -> int:
+    """Converts a verdict name (Unknown, Good/Benign, Suspicious, Bad/Malicious) or a DBot score (0-3) to a DBot score."""
+    normalized_verdict = verdict.strip().lower()
+    if normalized_verdict in VERDICT_TO_SCORE:
+        return VERDICT_TO_SCORE[normalized_verdict]
+    if normalized_verdict in ("0", "1", "2", "3"):
+        return int(normalized_verdict)
+    raise ValueError(
+        f'Invalid verdict "{verdict}" in Score Mapping. Use one of: Unknown, Good (Benign), Suspicious, Bad (Malicious), or 0-3.'
+    )
+
+
+def parse_score_mapping(score_mapping: str | None) -> list[ScoreRule]:
+    """
+    Parses the Score Mapping parameter into a list of rules.
+
+    Format: comma-separated "<source value>:<verdict>" pairs, e.g. "0-4:Unknown,5-7:Suspicious,8-10:Bad" or
+    "high:Bad,medium:Suspicious". A source value is a numeric range "low-high" (inclusive), a single number,
+    or an exact text value (case-insensitive).
+
+    :param score_mapping: the raw Score Mapping parameter.
+    :return: list of (matcher, DBot score) tuples. The matcher is a (low, high) range or a lowercase string.
+    """
+    rules: list[ScoreRule] = []
+    for entry in argToList(score_mapping):
+        source_value, separator, verdict = entry.rpartition(":")
+        source_value = source_value.strip()
+        if not separator or not source_value:
+            raise ValueError(f'Invalid Score Mapping entry "{entry}". Expected "<source value>:<verdict>", e.g. "8-10:Bad".')
+        score = parse_verdict(verdict)
+        if range_match := SCORE_RANGE_REGEX.match(source_value):
+            low, high = float(range_match.group(1)), float(range_match.group(2))
+            rules.append(((min(low, high), max(low, high)), score))
+        elif SCORE_NUMBER_REGEX.match(source_value):
+            rules.append(((float(source_value), float(source_value)), score))
+        else:
+            rules.append((source_value.lower(), score))
+    return rules
+
+
+def calculate_indicator_score(source_value: Any, rules: list[ScoreRule]) -> int | None:
+    """
+    Returns the DBot score of the first rule that matches the source value, or None if no rule matches.
+
+    :param source_value: the value of the score field in the CSV row.
+    :param rules: the rules returned by parse_score_mapping.
+    """
+    if source_value is None:
+        return None
+    normalized_value = str(source_value).strip()
+    if not normalized_value:
+        return None
+    numeric_value: float | None = float(normalized_value) if SCORE_NUMBER_REGEX.match(normalized_value) else None
+    for matcher, score in rules:
+        if isinstance(matcher, tuple):
+            if numeric_value is not None and matcher[0] <= numeric_value <= matcher[1]:
+                return score
+        elif matcher == normalized_value.lower():
+            return score
+    return None
 
 
 class Client(BaseClient):
@@ -39,6 +114,8 @@ class Client(BaseClient):
         feedTags: str | None = None,
         tlp_color: str | None = None,
         value_field: str = "value",
+        score_field: str | None = None,
+        score_mapping: str | None = None,
         **kwargs,
     ):
         """
@@ -85,10 +162,16 @@ class Client(BaseClient):
         :param polling_timeout: timeout of the polling request in seconds. Default: 20
         :param proxy: Sets whether use proxy when sending requests
         :param tlp_color: Traffic Light Protocol color.
+        :param score_field: name of the CSV field that holds the source score of the indicator.
+        :param score_mapping: mapping of source score values to verdicts, see parse_score_mapping.
         """
         self.tags: list[str] = argToList(feedTags)
         self.tlp_color = tlp_color
         self.value_field = value_field
+        self.score_field = (score_field or "").strip()
+        self.score_rules = parse_score_mapping(score_mapping)
+        if bool(self.score_field) != bool(self.score_rules):
+            raise ValueError("Score Field Name and Score Mapping must be set together.")
         if not credentials:
             credentials = {}
 
@@ -114,7 +197,7 @@ class Client(BaseClient):
             return_error('Please provide an integer value for "Request Timeout"')
         self.encoding = encoding
         self.ignore_regex: Pattern | None = None
-        if ignore_regex is not None:
+        if ignore_regex:
             self.ignore_regex = re.compile(ignore_regex)
         self.feed_url_to_config: dict[str, dict] | None = feed_url_to_config
         self.fieldnames = argToList(fieldnames)
@@ -125,6 +208,12 @@ class Client(BaseClient):
             "quotechar": quotechar,
             "skipinitialspace": skipinitialspace,
         }
+
+    def get_indicator_score(self, raw_json: dict[str, Any]) -> int | None:
+        """Returns the DBot score mapped from the score field of the CSV row, or None if it can't be mapped."""
+        if not self.score_field:
+            return None
+        return calculate_indicator_score(raw_json.get(self.score_field), self.score_rules)
 
     def _build_request(self, url):
         r = requests.Request("GET", url, auth=self._auth)
@@ -239,7 +328,8 @@ class Client(BaseClient):
                     response,
                 )
 
-            csvreader = csv.DictReader(response, fieldnames=fieldnames, **self.dialect)
+            # DictReader only reads the header row when fieldnames is None; an empty list disables it.
+            csvreader = csv.DictReader(response, fieldnames=fieldnames or None, **self.dialect)
 
             if skip_first_line:
                 next(csvreader)
@@ -323,7 +413,17 @@ def determine_indicator_type(indicator_type, default_indicator_type, auto_detect
 
 
 def module_test_command(client: Client, args):
-    client.build_iterator()
+    results = client.build_iterator()
+    if client.score_field:
+        for url_to_reader in results:
+            for url, reader in url_to_reader.items():
+                first_row = next(iter(reader["result"]), None)
+                if first_row is not None and client.score_field not in first_row:
+                    available_fields = ", ".join(str(field) for field in first_row if field)
+                    raise DemistoException(
+                        f'Score Field Name "{client.score_field}" was not found in the feed {url}. '
+                        f"Available fields: {available_fields}"
+                    )
     return "ok", {}, {}
 
 
@@ -385,7 +485,6 @@ def fetch_indicators_command(
     **kwargs,
 ):
     iterator = client.build_iterator(**kwargs)
-    relationships_of_indicator = []
     indicators = []
     config = client.feed_url_to_config or {}
 
@@ -396,6 +495,7 @@ def fetch_indicators_command(
         for url, reader in url_to_reader.items():
             mapping = config.get(url, {}).get("mapping", {})
             for item in reader.get("result", []):
+                relationships_of_indicator: list = []
                 raw_json = dict(item)
                 fields_mapping = create_fields_mapping(raw_json, mapping) if mapping else {}
                 value = item.get(client.value_field) or fields_mapping.get("Value")
@@ -438,6 +538,10 @@ def fetch_indicators_command(
                     if enrichment_excluded:
                         indicator["enrichmentExcluded"] = enrichment_excluded
 
+                    score = client.get_indicator_score(raw_json)
+                    if score is not None:
+                        indicator["score"] = score
+
                     indicators.append(indicator)
                     # exit the loop if we have more indicators than the limit
                     if limit and len(indicators) >= limit:
@@ -461,7 +565,7 @@ def get_indicators_command(client, args: dict, tags: list[str] | None = None):
     )
     indicators_list, _ = fetch_indicators_command(client, itype, auto_detect, limit, relationships, enrichment_excluded)
     entry_result = indicators_list[:limit]
-    hr = tableToMarkdown("Indicators", entry_result, headers=["value", "type", "fields"])
+    hr = tableToMarkdown("Indicators", entry_result, headers=["value", "type", "score", "fields"])
     return hr, {}, indicators_list
 
 
@@ -469,7 +573,6 @@ def feed_main(feed_name, params=None, prefix=""):  # pragma: no cover
     if not params:
         params = {k: v for k, v in demisto.params().items() if v is not None}
     handle_proxy()
-    client = Client(**params)
     command = demisto.command()
     if command != "fetch-indicators":
         demisto.info(f"Command being called is {command}")
@@ -478,6 +581,7 @@ def feed_main(feed_name, params=None, prefix=""):  # pragma: no cover
     # Switch case
     commands: dict = {"test-module": module_test_command, f"{prefix}get-indicators": get_indicators_command}
     try:
+        client = Client(**params)
         if command == "fetch-indicators":
             indicators, no_update = fetch_indicators_command(
                 client,
