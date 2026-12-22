@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 from anyrun import RunTimeException
@@ -53,6 +54,8 @@ XDR_INDICATOR_CLASS = {
 
 DEFAULT_ROOT_URL = "any.run"
 IOC_EXPIRATION_DAYS = 30
+VERDICT_MONITOR_ATTEMPTS = 3
+MONITOR_RECONNECT_DELAY_SECONDS = 3
 
 
 def get_teamspace_parameters(params: dict) -> dict[str, str]:
@@ -144,6 +147,20 @@ def build_context_path(analysis_type: str, connector: WindowsConnector | LinuxCo
     return None
 
 
+def wait_for_task_uuid(connector: BaseSandboxConnector, submission_id: str) -> str | None:
+    """Resolve a possible queue ID to the interactive analysis UUID."""
+    with closing(connector.get_task_status(submission_id)) as statuses:
+        for status in statuses:
+            if status["status"] in ("FAILED", "CANCELED"):
+                return_error(status.get("info") or f"Analysis {status['status'].lower()}.")
+                return None
+            if task_uuid := status.get("task_uuid"):
+                demisto.debug(f"ANY.RUN submission {submission_id} resolved to task {task_uuid}.")
+                return task_uuid
+    return_error("Status stream ended without a task UUID.")
+    return None
+
+
 def start_analyse(
     params: dict,
     args: dict,
@@ -151,36 +168,48 @@ def start_analyse(
     connector: WindowsConnector | LinuxConnector | AndroidConnector,
 ) -> None:  # pragma: no cover
     """
-    Process Sandbox analysis
+    Submit an analysis and publish its link and task ID as soon as the task starts.
 
     :param params: Demisto params
     :param args: Demisto args
     :param analysis_type: ANY.RUN Sandbox submission type
     :param connector: ANY.RUN connector instance
-    :return: Task uuid
     """
+    task_path = build_context_path(analysis_type, connector)
+    if not task_path:
+        return_error("Unsupported ANY.RUN analysis type or connector.")
+        return
+
     args = get_analysis_arguments(params, args)
+    args["queue_parallel"] = True
     if analysis_type == "file":
         args = get_file_content(args)
-        task_uuid = connector.run_file_analysis(**args, queue_parallel=True)
+        submission_id = connector.run_file_analysis(**args)
     else:
-        task_uuid = connector.run_url_analysis(**args, queue_parallel=True)
+        submission_id = connector.run_url_analysis(**args)
+
+    if not submission_id:
+        return_error("ANY.RUN returned no submission ID.")
+        return
+    task_uuid = wait_for_task_uuid(connector, submission_id) if args["queue_parallel"] else submission_id
+    if not task_uuid:
+        return
 
     root_url = params.get("root_url") or DEFAULT_ROOT_URL
+    url = f"https://app.{root_url}/tasks/{task_uuid}"
+    task_prefix, task_key = task_path.rsplit(".", 1)
 
     return_results(
-        [
-            CommandResults(
-                outputs_prefix="ANYRUN.SandboxURL",
-                outputs=f"Link to the interactive analysis: https://app.{root_url}/tasks/{task_uuid}",
-                ignore_auto_extract=True,
-            ),
-            CommandResults(
-                outputs_prefix=build_context_path(analysis_type, connector),
-                outputs=task_uuid,
-                ignore_auto_extract=True,
-            ),
-        ]
+        CommandResults(
+            readable_output=f"[Open interactive analysis]({url})\n\n**Task ID** `{task_uuid}`",
+            raw_response={"SandboxURL": url, "TaskID": task_uuid},
+            # Use the same (true) update syntax as replace_existing for both context paths.
+            outputs={
+                "ANYRUN(true)": {"SandboxURL": f"Link to the interactive analysis: {url}"},
+                f"{task_prefix}(true)": {task_key: task_uuid},
+            },
+            ignore_auto_extract=True,
+        )
     )
 
 
@@ -188,6 +217,7 @@ def detonate_entity_windows(params: dict, args: dict, analysis_type: str) -> Non
     with SandboxConnector.windows(
         get_authentication(params),
         integration=VERSION,
+        enable_requests=True,
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
@@ -200,6 +230,7 @@ def detonate_entity_linux(params: dict, args: dict, analysis_type: str) -> None:
     with SandboxConnector.linux(
         get_authentication(params),
         integration=VERSION,
+        enable_requests=True,
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
@@ -212,6 +243,7 @@ def detonate_entity_android(params: dict, args: dict, analysis_type: str) -> Non
     with SandboxConnector.android(
         get_authentication(params),
         integration=VERSION,
+        enable_requests=True,
         trust_env=argToBoolean(params.get("proxy", False)),
         verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
@@ -277,26 +309,62 @@ def download_analysis_sample(params: dict, args: dict, download_type: str) -> No
             return_results(fileResult(f"{task_uuid}_sample.zip", connector.download_file_sample(task_uuid)))
 
 
-def get_analysis_verdict(params: dict, args: dict) -> None:  # pragma: no cover
-    task_uuid = args.get("task_uuid")
+@retry(times=VERDICT_MONITOR_ATTEMPTS, delay=MONITOR_RECONNECT_DELAY_SECONDS, exceptions=EOFError)
+def get_final_verdict(connector: BaseSandboxConnector, task_uuid: str) -> str | None:
+    """Read the verdict from the requested task's completion event, reconnecting only on premature EOF."""
+    with closing(connector.get_task_status(task_uuid, simplify=False)) as statuses:
+        for event in statuses:
+            task = event.get("task") or {}
+            message = event.get("message") or ""
+            if event.get("error") or task.get("status") == -1:
+                return_error(f"ANY.RUN analysis {task_uuid} failed. {message}".strip())
+                return None
+            if not task and ("cancel" in message.lower() or "unknown" in message.lower()):
+                return_error(f"ANY.RUN analysis {task_uuid}: {message}")
+                return None
+
+            # Running tasks can already have a provisional verdict.
+            if event.get("completed") is not True or task.get("status") != 100:
+                continue
+            if task.get("uuid") != task_uuid:
+                return_error(f"ANY.RUN monitor returned task {task.get('uuid')} instead of {task_uuid}.")
+                return None
+            verdict = demisto.get(task, "scores.verdict.text")
+            if not isinstance(verdict, str) or not verdict.strip():
+                return_error(f"ANY.RUN completed task {task_uuid} without a final verdict.")
+                return None
+            return verdict.strip()
+    raise EOFError(f"ANY.RUN monitor ended before analysis {task_uuid} completed.")
+
+
+def get_analysis_verdict(params: dict, args: dict) -> None:
+    task_ids = argToList(args["task_uuid"])
+    if len(task_ids) != 1 or not isinstance(task_ids[0], str) or not task_ids[0]:
+        return_error("Provide exactly one ANY.RUN analysis task UUID.")
+        return
+    task_uuid = task_ids[0]
 
     with SandboxConnector.windows(
         get_authentication(params),
         integration=VERSION,
+        enable_requests=True,
         trust_env=argToBoolean(params.get("proxy", False)),
-        verify_ssl=not params.get("insecure"),
+        verify_ssl=not argToBoolean(params.get("insecure", False)),
         root_url=params.get("root_url") or DEFAULT_ROOT_URL,
         **get_teamspace_parameters(params),
     ) as connector:
-        for _ in connector.get_task_status(task_uuid):
-            pass
+        try:
+            verdict = get_final_verdict(connector, task_uuid)
+        except EOFError as error:
+            return_error(str(error))
+            return
 
-        verdict = connector.get_analysis_verdict(task_uuid)
-
+    if verdict:
         return_results(
             CommandResults(
                 outputs_prefix="ANYRUN.SandboxAnalysisReportVerdict",
                 outputs=verdict,
+                replace_existing=True,
                 ignore_auto_extract=True,
             )
         )

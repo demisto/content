@@ -41,6 +41,12 @@ Integration is officially supported from XSOAR 8.x
 | Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
 | Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
 
+## Parallel queue
+
+**Enable Parallel Queue** defaults to **Disabled**. If all ANY.RUN analysis slots are busy, file and URL submissions fail.
+Select **Enabled** to queue submissions until a slot opens. The detonation command waits for the analysis to start, then returns the interactive link and analysis UUID.
+This setting applies to all six detonation commands independently of Teamspace.
+
 ## Teamspace
 
 Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
@@ -70,6 +76,7 @@ For example, `!anyrun-detonate-url-windows obj_url="https://example.com" user_ta
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
+File and URL detonation commands return the interactive link and task ID in one War Room entry as soon as the analysis starts.
 
 ### anyrun-detonate-file-windows
 
@@ -677,7 +684,7 @@ There is no context output for this command.
 ### anyrun-get-analysis-verdict
 
 ***
-Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity.
+Waits for the specified task to complete and returns the verdict from its final status event. If the stream ends early, the command reconnects up to twice. A completed task with a missing verdict or mismatched task UUID returns an error.
 
 #### Base Command
 
