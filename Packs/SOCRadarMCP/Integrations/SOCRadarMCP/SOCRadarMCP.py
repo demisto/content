@@ -3,6 +3,7 @@ from CommonServerPython import *
 from MCPApiModule import *
 
 import asyncio
+import traceback
 
 
 SOCRADAR_BASE_URL = "https://mcp.socradar.com/mcp"
@@ -60,9 +61,10 @@ async def main() -> None:  # pragma: no cover
         else:
             raise NotImplementedError(f"Command {command} is not implemented")
 
-    except BaseException as eg:
+    except Exception as eg:
+        demisto.debug(traceback.format_exc())
         root_msg = extract_root_error_message(eg)
-        return_error(f"Failed to execute {command} command.\nError:\n{root_msg}")
+        return_error(f"Failed to execute {command} command.\nError:\n{root_msg}", error=eg)
 
     finally:
         if client:
