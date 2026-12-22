@@ -1,22 +1,4 @@
-adopted: true
-contentitemexportablefields:
-  contentitemfields:
-    definitionid: ""
-    fromServerVersion: ""
-    isoverridable: false
-    itemVersion: ""
-    packID: ""
-    packName: ""
-    prevname: ""
-    propagationLabels:
-    - all
-    supportedFeatures: []
-    supportedModules: []
-    toServerVersion: ""
-description: Daily Jev Marketplace assessment with recursive mandatory dependency
-  planning, supported ContentPackInstaller execution, verified versions, and deduplicated
-  issues for evidenced breaking impact. Held, unresolved or failed updates get one
-  deduplicated manual-review case each.
+description: Daily Jev Marketplace assessment with recursive mandatory dependency planning, supported ContentPackInstaller execution, verified versions, and deduplicated issues for evidenced breaking impact. Held, unresolved or failed updates get one deduplicated manual-review case each.
 id: TypeSafe Jev - Marketplace Daily Assessment
 inputSections:
 - description: Generic group for inputs
@@ -26,34 +8,30 @@ inputSections:
   - JevModel
   name: General (Inputs group)
 inputs:
-- description: Run without installing packs or creating, updating, or closing cases.
-    Set to false only after reviewing the playbook behavior in your environment.
+- description: Run without installing packs or creating, updating, or closing cases. Set to false only after reviewing the playbook behavior in your environment.
   key: DryRun
-  playbookInputQuery: null
+  playbookInputQuery:
   required: false
   value:
     simple: "true"
-- description: Core REST API integration instance name. An explicit instance prevents
-    tenant inventory or state-changing requests from being sent to multiple instances.
+- description: Core REST API integration instance name. An explicit instance prevents tenant inventory or state-changing requests from being sent to multiple instances.
   key: CoreInstance
-  playbookInputQuery: null
+  playbookInputQuery:
   required: true
   value:
     simple: ""
 - description: TypeSafe Jev model alias used for Marketplace release judgments.
   key: JevModel
-  playbookInputQuery: null
+  playbookInputQuery:
   required: false
   value:
     simple: jev-1.13.0
 name: TypeSafe Jev - Marketplace Daily Assessment
-outlinetasks: {}
 outputSections:
 - description: Generic group for outputs
   name: General (Outputs group)
   outputs: []
 outputs: []
-possibleresponses: []
 starttaskid: "0"
 tasks:
   "0":
@@ -73,10 +51,9 @@ tasks:
       brand: ""
       id: 27321f7e-3d84-46e1-8c87-294fcd509ccd
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: ""
-      playbooktaskmissingcomponent: null
       version: -1
+      description: Starts the Marketplace daily assessment playbook.
     taskid: 27321f7e-3d84-46e1-8c87-294fcd509ccd
     timertriggers: []
     type: start
@@ -107,13 +84,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Collects Marketplace inventory and enabled integration evidence
-        with the Python automation.
+      description: Collects Marketplace inventory and enabled integration evidence with the Python automation.
       id: 1a793fa9-36c5-434a-878e-7db1a07922a9
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Collect installed packs and enabled integrations
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -154,9 +128,7 @@ tasks:
       description: Builds bounded, evidence-bound Jev questions with the Python automation.
       id: 9193c96e-b61e-4127-8f54-025ebdcc18e5
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Prepare release evidence for Jev
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -194,13 +166,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Routes confirmed affected releases to validation issues with the
-        Python automation.
+      description: Routes confirmed affected releases to validation issues with the Python automation.
       id: 57abfb01-ba72-4187-8d7e-39c40dc2acf1
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Create validation cases for affected breaking changes
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -224,21 +193,15 @@ tasks:
     quietmode: 0
     scriptarguments:
       closeNotes:
-        simple: Marketplace release review, guarded installation and manual-review
-          case routing completed. See TypeSafeJevMarketplace.Assessment, Routing,
-          Installation and Review. Only this run's host investigation is closed; review
-          cases stay open.
+        simple: Marketplace release review, guarded installation and manual-review case routing completed. See TypeSafeJevMarketplace.Assessment, Routing, Installation and Review. Only this run's host investigation is closed; review cases stay open.
     separatecontext: false
     skipunavailable: false
     task:
       brand: Builtin
-      description: Close only the investigation created for this completed scheduled
-        run. Review cases remain open until resolved.
+      description: Close only the investigation created for this completed scheduled run. Review cases remain open until resolved.
       id: 3c1859da-72a2-473d-872d-3127ac589d92
       iscommand: true
-      istaskmissingcomponenterrordismissed: false
       name: Close the completed Marketplace run
-      playbooktaskmissingcomponent: null
       script: Builtin|||closeInvestigation
       type: regular
       version: -1
@@ -277,13 +240,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Continue to Jev analysis only when the collected Marketplace inventory
-        contains newer releases requiring review.
+      description: Continue to Jev analysis only when the collected Marketplace inventory contains newer releases requiring review.
       id: 64dcc209-bac1-42f6-8c2e-44cf40d663df
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Are there newer releases to review?
-      playbooktaskmissingcomponent: null
       type: condition
       version: -1
     taskid: 64dcc209-bac1-42f6-8c2e-44cf40d663df
@@ -322,14 +282,11 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Run TypeSafe Jev for every evidence batch. Each returned question
-        ID remains tied to its source release.
+      description: Run TypeSafe Jev for every evidence batch. Each returned question ID remains tied to its source release.
       id: ec057e14-e103-4cdc-86a6-281c5dd81fe3
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Review pending releases with Jev
       playbookId: TypeSafe Jev - Marketplace Release Analysis
-      playbooktaskmissingcomponent: null
       type: playbook
       version: -1
     taskid: ec057e14-e103-4cdc-86a6-281c5dd81fe3
@@ -366,14 +323,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Validate the complete collection of Jev answers in a single invocation.
-        Accept supported JSON and array envelopes, reject conflicting answers, preserve
-        missing or uncertain judgments as unresolved.
+      description: Validate the complete collection of Jev answers in a single invocation. Accept supported JSON and array envelopes, reject conflicting answers, preserve missing or uncertain judgments as unresolved.
       id: 413fd961-2d0e-4742-8173-09a62db6eefa
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Validate Jev decisions against supplied evidence
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -416,13 +369,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Install reviewed exact-version packs using CommonScripts ContentPackInstaller,
-        then verify each installed version. A failed dependency blocks its dependents.
+      description: Install reviewed exact-version packs using CommonScripts ContentPackInstaller, then verify each installed version. A failed dependency blocks its dependents.
       id: 5e03eeb3-d3ab-48a1-8a16-ce7458ece6f8
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Install approved updates and verify versions
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -464,14 +414,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: 'Create or retain one deduplicated review issue per held or failed
-        pack update (key: pack + target version). This step never installs or approves
-        an update.'
+      description: 'Create or retain one deduplicated review issue per held or failed pack update (key: pack + target version). This step never installs or approves an update.'
       id: b227e28e-e1b4-4633-8eef-1d42b0242bdc
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Create manual review cases for held or unresolved updates
-      playbooktaskmissingcomponent: null
       script: TypeSafeJevMarketplaceAssessment
       type: regular
       version: -1
@@ -505,13 +451,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Remove Marketplace snapshot, review plan, assessment and Jev batches
-        left by an earlier run in this issue so this run only validates its own results.
+      description: Remove Marketplace snapshot, review plan, assessment and Jev batches left by an earlier run in this issue so this run only validates its own results.
       id: eef0f222-9ec0-428f-8bfe-56ae3be083ce
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Clear results from earlier runs
-      playbooktaskmissingcomponent: null
       script: DeleteContext
       type: regular
       version: -1
@@ -545,13 +488,10 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Remove any Jev batches already in context before the review loop
-        so only this run's answers reach validation.
+      description: Remove any Jev batches already in context before the review loop so only this run's answers reach validation.
       id: 5ace20a6-8ef8-413d-8903-f5a6acca4035
       iscommand: false
-      istaskmissingcomponenterrordismissed: false
       name: Clear earlier Jev batches
-      playbooktaskmissingcomponent: null
       script: DeleteContext
       type: regular
       version: -1

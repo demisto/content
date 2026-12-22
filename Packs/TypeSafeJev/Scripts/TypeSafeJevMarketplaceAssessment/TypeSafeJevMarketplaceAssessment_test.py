@@ -848,3 +848,55 @@ def test_review_issue_helpers_resolve_and_reconcile(monkeypatch):
     )
     assert marketplace._resolve_review_issue({"id": "1", "external_id": "ext", "status": "New"}, "done", "Core")
     assert calls
+
+
+def test_resolve_review_issue_accepts_empty_api_response(monkeypatch):
+    def fake_core(method, uri, *_args):
+        if method == "post" and uri.startswith("/public_api/v1/issue/"):
+            raise RuntimeError(uri + ": expected API response not received")
+        raise AssertionError((method, uri))
+
+    monkeypatch.setattr(marketplace, "core", fake_core)
+    monkeypatch.setattr(
+        marketplace,
+        "_find_issue_by_external_id",
+        lambda *_args: {"id": "1", "external_id": "ext", "status": "Resolved"},
+    )
+    assert marketplace._resolve_review_issue({"id": "1", "external_id": "ext", "status": "New"}, "done", "Core")
+
+
+def test_review_records_resolve_failed_when_stale_close_raises(monkeypatch):
+    state = {
+        "name": "review-ledger",
+        "exists": True,
+        "data": {
+            "review:OldPack:1.0.0": {
+                "status": "open",
+                "pack_id": "OldPack",
+                "target_version": "1.0.0",
+                "external_id": "external-1",
+            }
+        },
+    }
+    snapshot = {
+        "core_instance": "Core",
+        "packs": [{"id": "OldPack", "installed_version": "1.0.0", "target_version": "1.0.0"}],
+        "installed_versions": {"OldPack": "1.0.0"},
+    }
+    report = {"core_instance": "Core", "findings": []}
+    installation = {"held": [], "failed": [], "installed": [], "already_current": []}
+    monkeypatch.setattr(marketplace, "_ledger", lambda *_args: state)
+    monkeypatch.setattr(
+        marketplace, "_find_issue_by_external_id", lambda *_args: {"id": "issue-1", "external_id": "external-1", "status": "New"}
+    )
+
+    def fail_close(*_args):
+        raise RuntimeError("close exploded")
+
+    monkeypatch.setattr(marketplace, "_resolve_review_issue", fail_close)
+    monkeypatch.setattr(marketplace, "_save_ledger", lambda *_args: pytest.fail("Ledger saved after a failed close"))
+    result = marketplace.review_held(snapshot, report, installation, "Core", False)
+    assert result["resolved_stale"] == 0
+    assert result["stale"][0]["action"] == "resolve_failed"
+    assert "close exploded" in result["stale"][0]["reason"]
+    assert state["data"]["review:OldPack:1.0.0"]["status"] == "open"

@@ -1055,20 +1055,25 @@ def _resolve_review_issue(issue, reason, instance):
         return False
     if not _issue_is_open(issue):
         return True
-    core(
-        "post",
-        "/public_api/v1/issue/" + quote(str(issue["id"]), safe=""),
-        instance,
-        {
-            "request_data": {
-                "update_data": {
-                    "status": "Resolved",
-                    "status_resolution_reason": "resolved - other",
-                    "status_resolution_comment": str(reason)[:900],
+    try:
+        core(
+            "post",
+            "/public_api/v1/issue/" + quote(str(issue["id"]), safe=""),
+            instance,
+            {
+                "request_data": {
+                    "update_data": {
+                        "status": "Resolved",
+                        "status_resolution_reason": "resolved - other",
+                        "status_resolution_comment": str(reason)[:900],
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    except RuntimeError as exc:
+        # XSIAM can resolve the issue and still return an empty body.
+        if "expected API response not received" not in str(exc):
+            raise
     checked = _find_issue_by_external_id(issue.get("external_id"), instance) if issue.get("external_id") else None
     return bool(checked and not _issue_is_open(checked))
 
@@ -1411,7 +1416,18 @@ def review_held(snapshot, report, installation, instance, dry_run):
         except Exception as exc:  # noqa: BLE001 - keep stale review open if it cannot be verified
             result["stale"].append({"key": key, "action": "resolve_failed", "reason": str(exc)[:300]})
             continue
-        resolved = _resolve_review_issue(issue, "Marketplace Guard: " + reason, instance) if issue else False
+        try:
+            resolved = _resolve_review_issue(issue, "Marketplace Guard: " + reason, instance) if issue else False
+        except Exception as exc:  # noqa: BLE001 - keep remaining stale reviews moving if one close fails
+            result["stale"].append(
+                {
+                    "key": key,
+                    "action": "resolve_failed",
+                    "issue_id": issue and issue.get("id"),
+                    "reason": str(exc)[:300],
+                }
+            )
+            continue
         result["stale"].append(
             {
                 "key": key,

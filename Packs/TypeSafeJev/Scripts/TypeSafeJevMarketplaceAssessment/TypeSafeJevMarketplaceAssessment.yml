@@ -184,4 +184,4 @@ tags:
 timeout: 30m0s
 type: python
 subtype: python3
-dockerimage: demisto/python3:3.12.11.4508456
+dockerimage: demisto/python3:3.12.16.15725557
