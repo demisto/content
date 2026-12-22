@@ -1054,8 +1054,10 @@ def generate_field_contents(client, fields_values, level_fields, depth):
         When we have an even number of backslashes before a quote, the quote is NOT escaped
         and will terminate the string. We need to escape it.
         Example: \\" in string = one backslash + quote (quote terminates) -> need \\\" = one backslash + escaped quote
+        The (?<!\\) lookbehind makes sure the whole backslash run is matched, so an odd run such as \\\"
+        (an escaped backslash followed by an escaped quote, already valid JSON) is left untouched.
         """
-        fields_values = re.sub(r'((?:\\\\)+)"', lambda m: m.group(1) + r"\"", fields_values)
+        fields_values = re.sub(r'(?<!\\)((?:\\\\)+)"', lambda m: m.group(1) + r"\"", fields_values)
         demisto.debug(f"Fields values string after pre-processing: {fields_values}")
 
         # Pattern explanation:

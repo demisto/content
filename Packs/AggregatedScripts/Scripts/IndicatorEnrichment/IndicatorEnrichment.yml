@@ -1,5 +1,5 @@
 name: indicator-enrichment
-comment: "Enriches indicators from a provided list or a block of free text. This script detects the indicator type and runs the correct underlying enrichment script. Currently supports: IP, URL, Domain, CVE, and File."
+comment: "Enriches indicators from a provided list or a block of free text. This script detects the indicator type and runs the correct underlying enrichment script. Currently supports: IP, URL, Domain, CVE, and File. Note: The extraction output is limited to 1000 values per indicator type."
 commonfields:
   id: indicator-enrichment
   version: -1
