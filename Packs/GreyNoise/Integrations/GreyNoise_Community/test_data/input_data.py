@@ -122,6 +122,9 @@ valid_riot_ip_response_expected = copy.deepcopy(valid_riot_ip_response)
 valid_riot_ip_response_expected["address"] = valid_riot_ip_response["ip"]
 del valid_riot_ip_response_expected["ip"]
 
+# 403 body the v3 IP endpoint returns when workspace_labels is sent without the Community Dataset entitlement
+community_dataset_forbidden_response = {"error": "community dataset access is required to use workspace_label:community"}
+
 # api_key, api_response, status_code, expected_output
 test_module_data = [
     ("true_key", {"message": "pong"}, 200, "ok"),
