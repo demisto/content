@@ -112,7 +112,7 @@ def http_request(method, url_suffix, params=None, data=None, headers=HEADERS, sa
         LOG(str(e))
         return_error("Error in connection to the server. Please make sure you entered the URL correctly.")
     # Handle error responses gracefully
-    if res.status_code not in {200, 201}:
+    if res.status_code not in {200, 201, 204}:
         if safe:
             return None
         elif res.status_code == 401:
@@ -124,6 +124,8 @@ def http_request(method, url_suffix, params=None, data=None, headers=HEADERS, sa
                 reason = res.reason
         return_error(f"Error in API call status code: {res.status_code}, reason: {reason}")
     if parse_json:
+        if res.status_code == 204:
+            return {}
         return res.json()
     return res.content
 
@@ -612,6 +614,27 @@ def search_file_instance_command():
     return_outputs(hr, files, raw_files)
 
 
+def approve_file_locally_command() -> CommandResults:
+    """
+    Request local approval for a file catalog entry on one computer.
+    """
+
+    args = demisto.args()
+    computer_id = arg_to_number(args.get("computerId"), "computerId", required=True)
+    file_catalog_id = arg_to_number(args.get("fileCatalogId"), "fileCatalogId", required=True)
+    if computer_id is None or file_catalog_id is None or computer_id <= 0 or file_catalog_id <= 0:
+        raise ValueError("computerId and fileCatalogId must be positive integers.")
+
+    approve_file_locally(computer_id, file_catalog_id)
+    output = {"ComputerID": computer_id, "FileCatalogID": file_catalog_id, "Status": "Submitted"}
+
+    return CommandResults(
+        readable_output=tableToMarkdown("Local File Approval Request", output),
+        outputs_prefix="CBP.LocalApproval",
+        outputs=output,
+    )
+
+
 @logger
 def search_file_instance(q=None, limit=None, offset=None, sort=None, group=None, computer_id=None, file_name=None):
     """
@@ -637,6 +660,16 @@ def search_file_instance(q=None, limit=None, offset=None, sort=None, group=None,
         url_params["q"].append(f"fileName:{file_name}")
 
     return http_request("GET", "/fileInstance", params=url_params)
+
+
+def approve_file_locally(computer_id, file_catalog_id):
+    """PUT request to approve the catalog file on the specified computer."""
+    http_request(
+        "PUT",
+        f"/fileCatalog/{file_catalog_id}",
+        params={"changeLocalStateForComputerId": computer_id, "newApprovalState": 2},
+        parse_json=False,
+    )
 
 
 def search_event_command():
@@ -2193,6 +2226,8 @@ def main():
                 update_computer_command()
             elif command == "cbp-fileInstance-search":
                 search_file_instance_command()
+            elif command == "cbp-fileCatalog-local-approve":
+                return_results(approve_file_locally_command())
             elif command == "cbp-event-search":
                 search_event_command()
             elif command == "cbp-approvalRequest-search":
