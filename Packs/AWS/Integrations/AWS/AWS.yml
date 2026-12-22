@@ -21221,7 +21221,7 @@ script:
       description: Whether the monitoring dashboard is enabled for the firewall.
       type: Boolean
   - name: aws-route53-hosted-zones-list
-    description: "Retrieves a list of the public and private hosted zones that are associated with the AWS account. Route53 is a global service. Required IAM permission: route53:ListHostedZones."
+    description: "Retrieves a list of the public and private hosted zones that are associated with the AWS account. Use this command to list all hosted zones, or to filter them by hosted zone type or reusable delegation set. To check whether a specific domain is managed, use the aws-route53-hosted-zones-by-name-list command. Route53 is a global service. Required IAM permission: route53:ListHostedZones."
     arguments:
     - name: account_id
       description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
@@ -21321,7 +21321,7 @@ script:
       description: The token to use in the next_token argument to retrieve the next page of hosted zones. Null when there are no more results.
       type: String
   - name: aws-route53-hosted-zones-by-name-list
-    description: "Retrieves a list of the hosted zones associated with the AWS account, sorted in ASCII order by domain name (labels reversed). Route53 is a global service. Required IAM permission: route53:ListHostedZonesByName."
+    description: "Retrieves a list of the hosted zones associated with the AWS account, sorted in ASCII order by domain name (labels reversed). Use this command to check whether a specific domain is managed, without listing all hosted zones. The dns_name argument sets where the list starts and does not filter it, so if the domain is not managed, the next hosted zone in order is returned. Compare the returned Name, which ends with a dot, to the requested domain. To filter by hosted zone type or delegation set, use the aws-route53-hosted-zones-list command. Route53 is a global service. Required IAM permission: route53:ListHostedZonesByName."
     arguments:
     - name: account_id
       description: The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version >=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version < 3.0, where it can be retrieved from the integration configuration.
@@ -21368,7 +21368,7 @@ script:
       - us-gov-east-1
       - us-gov-west-1
     - name: dns_name
-      description: The domain name to start listing hosted zones from, in ASCII order. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName.
+      description: The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName.
       required: false
     - name: hosted_zone_id
       description: The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument.

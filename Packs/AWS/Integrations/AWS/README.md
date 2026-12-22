@@ -7352,7 +7352,7 @@ Retrieves the tags associated with the specified resource. Tags are key:value pa
 ### aws-route53-hosted-zones-list
 
 ***
-Retrieves a list of the public and private hosted zones that are associated with the AWS account. Route53 is a global service. Required IAM permission: route53:ListHostedZones.
+Retrieves a list of the public and private hosted zones that are associated with the AWS account. Use this command to list all hosted zones, or to filter them by hosted zone type or reusable delegation set. To check whether a specific domain is managed, use the aws-route53-hosted-zones-by-name-list command. Route53 is a global service. Required IAM permission: route53:ListHostedZones.
 
 #### Base Command
 
@@ -7425,7 +7425,7 @@ Retrieves a list of the public and private hosted zones that are associated with
 ### aws-route53-hosted-zones-by-name-list
 
 ***
-Retrieves a list of the hosted zones associated with the AWS account, sorted in ASCII order by domain name (labels reversed). Route53 is a global service. Required IAM permission: route53:ListHostedZonesByName.
+Retrieves a list of the hosted zones associated with the AWS account, sorted in ASCII order by domain name (labels reversed). Use this command to check whether a specific domain is managed, without listing all hosted zones. The dns_name argument sets where the list starts and does not filter it, so if the domain is not managed, the next hosted zone in order is returned. Compare the returned Name, which ends with a dot, to the requested domain. To filter by hosted zone type or delegation set, use the aws-route53-hosted-zones-list command. Route53 is a global service. Required IAM permission: route53:ListHostedZonesByName.
 
 #### Base Command
 
@@ -7437,7 +7437,7 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 | --- | --- | --- |
 | account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
-| dns_name | The domain name to start listing hosted zones from, in ASCII order. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName. | Optional |
+| dns_name | The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName. | Optional |
 | hosted_zone_id | The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument. | Optional |
 | limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
 
