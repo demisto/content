@@ -52,50 +52,32 @@ class TestSeverityMapping:
         assert convert_to_demisto_severity("SOMETHING_ELSE") == 0
 
 
-class TestDBotScoreMapping:
-    """Test Brandefense severity to DBot score mapping."""
+class TestVerdictDBotScoreMapping:
+    """Test Brandefense Lookup API verdict to DBot score mapping."""
 
-    def test_high_maps_to_bad(self):
-        """HIGH severity should produce DBotScore 3 (Bad/Malicious)."""
-        from Brandefense import severity_to_dbot_score
+    def test_malicious_maps_to_bad(self):
+        """'malicious' verdict should produce DBotScore 3 (Bad)."""
+        from Brandefense import verdict_to_dbot_score
 
-        assert severity_to_dbot_score("HIGH") == 3
+        assert verdict_to_dbot_score("malicious") == 3
 
-    def test_critical_maps_to_bad(self):
-        """CRITICAL severity should produce DBotScore 3 (Bad/Malicious)."""
-        from Brandefense import severity_to_dbot_score
+    def test_suspicious_maps_to_suspicious(self):
+        """'suspicious' verdict should produce DBotScore 2 (Suspicious)."""
+        from Brandefense import verdict_to_dbot_score
 
-        assert severity_to_dbot_score("CRITICAL") == 3
+        assert verdict_to_dbot_score("suspicious") == 2
 
-    def test_medium_maps_to_suspicious(self):
-        """MEDIUM severity should produce DBotScore 2 (Suspicious)."""
-        from Brandefense import severity_to_dbot_score
+    def test_unknown_maps_to_unknown(self):
+        """'unknown' verdict should produce DBotScore 0 (Unknown) - there is no 'clean' verdict."""
+        from Brandefense import verdict_to_dbot_score
 
-        assert severity_to_dbot_score("MEDIUM") == 2
-
-    def test_low_maps_to_good(self):
-        """LOW severity should produce DBotScore 1 (Good)."""
-        from Brandefense import severity_to_dbot_score
-
-        assert severity_to_dbot_score("LOW") == 1
-
-    def test_info_maps_to_good(self):
-        """INFO severity should produce DBotScore 1 (Good)."""
-        from Brandefense import severity_to_dbot_score
-
-        assert severity_to_dbot_score("INFO") == 1
+        assert verdict_to_dbot_score("unknown") == 0
 
     def test_none_maps_to_unknown(self):
-        """None severity should produce DBotScore 0 (Unknown)."""
-        from Brandefense import severity_to_dbot_score
+        """None verdict should produce DBotScore 0 (Unknown)."""
+        from Brandefense import verdict_to_dbot_score
 
-        assert severity_to_dbot_score(None) == 0
-
-    def test_empty_string_maps_to_unknown(self):
-        """Empty string severity should produce DBotScore 0 (Unknown)."""
-        from Brandefense import severity_to_dbot_score
-
-        assert severity_to_dbot_score("") == 0
+        assert verdict_to_dbot_score(None) == 0
 
 
 # ===== Helper Function Tests =====
@@ -227,19 +209,51 @@ class TestIoCCache:
 # ===== Command Tests =====
 
 
+class TestAddLegacyCompatFields:
+    """Test the add_legacy_compat_fields helper (v1 'data'/'category' backward compatibility)."""
+
+    def test_sets_data_and_first_category(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result = {"categories": ["botnet", "c2"]}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] == "botnet"
+
+    def test_no_categories_sets_category_none(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result = {"categories": []}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] is None
+
+    def test_missing_categories_key_sets_category_none(self):
+        from Brandefense import add_legacy_compat_fields
+
+        result: dict = {}
+        add_legacy_compat_fields(result, "1.2.3.4")
+        assert result["data"] == "1.2.3.4"
+        assert result["category"] is None
+
+
 class TestSearchIPCommand:
     """Test the search_ip_command function."""
 
     def test_ip_found_returns_bad_score(self, mocker):
-        """When IoC found with HIGH severity, DBotScore should be 3 (Bad)."""
+        """A 'malicious' verdict should produce DBotScore 3 (Bad)."""
         from Brandefense import search_ip_command
 
         mocker.patch(
             "Brandefense.cached_ioc_lookup",
             return_value={
-                "data": "192.168.1.100",
-                "severity": "HIGH",
-                "category": "Botnet C2",
+                "query": {"value": "192.168.1.100", "type": "ip", "normalized": "192.168.1.100"},
+                "found": True,
+                "verdict": "malicious",
+                "score": 50,
+                "severity": "medium",
+                "status": "active",
+                "categories": ["botnet", "c2"],
                 "first_seen": "2026-01-15T10:00:00Z",
                 "last_seen": "2026-02-20T15:30:00Z",
             },
@@ -249,12 +263,23 @@ class TestSearchIPCommand:
         assert len(results) == 1
         assert results[0].indicator.ip == "192.168.1.100"
         assert results[0].indicator.dbot_score.score == 3
+        assert results[0].outputs["data"] == "192.168.1.100"
+        assert results[0].outputs["category"] == "botnet"
 
     def test_ip_not_found_returns_none_score(self, mocker):
-        """When IoC not found, DBotScore should be 0 (Unknown)."""
+        """An 'unknown' verdict (not found) should produce DBotScore 0 (Unknown)."""
         from Brandefense import search_ip_command
 
-        mocker.patch("Brandefense.cached_ioc_lookup", return_value={})
+        mocker.patch(
+            "Brandefense.cached_ioc_lookup",
+            return_value={
+                "query": {"value": "10.0.0.1", "type": "ip", "normalized": "10.0.0.1"},
+                "found": False,
+                "verdict": "unknown",
+                "score": None,
+                "status": "not_found",
+            },
+        )
         client = MagicMock()
         results = search_ip_command(client, {"ip": "10.0.0.1"})
         assert len(results) == 1
@@ -265,15 +290,19 @@ class TestSearchDomainCommand:
     """Test the search_domain_command function."""
 
     def test_domain_found_returns_suspicious(self, mocker):
-        """MEDIUM severity domain should return DBotScore 2 (Suspicious)."""
+        """A 'suspicious' verdict should return DBotScore 2 (Suspicious)."""
         from Brandefense import search_domain_command
 
         mocker.patch(
             "Brandefense.cached_ioc_lookup",
             return_value={
-                "data": "evil-domain.com",
-                "severity": "MEDIUM",
-                "category": "Phishing",
+                "query": {"value": "evil-domain.com", "type": "domain", "normalized": "evil-domain.com"},
+                "found": True,
+                "verdict": "suspicious",
+                "score": 45,
+                "severity": "medium",
+                "status": "active",
+                "categories": ["phishing"],
                 "first_seen": "2026-02-01T08:00:00Z",
                 "last_seen": "2026-02-20T12:00:00Z",
             },
@@ -288,15 +317,24 @@ class TestSearchHashCommand:
     """Test the search_hash_command function."""
 
     def test_hash_found_returns_bad(self, mocker):
-        """CRITICAL severity hash should return DBotScore 3 (Bad)."""
+        """A 'malicious' verdict should return DBotScore 3 (Bad)."""
         from Brandefense import search_hash_command
 
         mocker.patch(
             "Brandefense.cached_ioc_lookup",
             return_value={
-                "data": "d41d8cd98f00b204e9800998ecf8427e",
-                "severity": "CRITICAL",
-                "category": "Malware",
+                "query": {
+                    "value": "d41d8cd98f00b204e9800998ecf8427e",
+                    "type": "hash",
+                    "normalized": "d41d8cd98f00b204e9800998ecf8427e",
+                    "hash_type": "md5",
+                },
+                "found": True,
+                "verdict": "malicious",
+                "score": 80,
+                "severity": "high",
+                "status": "active",
+                "categories": ["malware"],
                 "first_seen": "2026-02-10T06:00:00Z",
                 "last_seen": "2026-02-20T18:00:00Z",
             },
@@ -311,15 +349,23 @@ class TestSearchURLCommand:
     """Test the search_url_command function."""
 
     def test_url_found_returns_bad(self, mocker):
-        """HIGH severity URL should return DBotScore 3 (Bad)."""
+        """A 'malicious' verdict should return DBotScore 3 (Bad)."""
         from Brandefense import search_url_command
 
         mocker.patch(
             "Brandefense.cached_ioc_lookup",
             return_value={
-                "data": "https://phishing-site.com/login",
-                "severity": "HIGH",
-                "category": "Phishing URL",
+                "query": {
+                    "value": "https://phishing-site.com/login",
+                    "type": "url",
+                    "normalized": "https://phishing-site.com/login",
+                },
+                "found": True,
+                "verdict": "malicious",
+                "score": 60,
+                "severity": "medium",
+                "status": "active",
+                "categories": ["phishing"],
                 "first_seen": "2026-02-15T09:00:00Z",
                 "last_seen": "2026-02-20T14:00:00Z",
             },
@@ -328,6 +374,52 @@ class TestSearchURLCommand:
         results = search_url_command(client, {"url": "https://phishing-site.com/login"})
         assert len(results) == 1
         assert results[0].indicator.dbot_score.score == 3
+
+
+class TestSearchEmailCommand:
+    """Test the search_email_command function."""
+
+    def test_email_found_returns_suspicious(self, mocker):
+        """A 'suspicious' verdict should return DBotScore 2 (Suspicious)."""
+        from Brandefense import search_email_command
+
+        mocker.patch(
+            "Brandefense.cached_ioc_lookup",
+            return_value={
+                "query": {"value": "billing@example-pay.com", "type": "email", "normalized": "billing@example-pay.com"},
+                "found": True,
+                "verdict": "suspicious",
+                "score": 40,
+                "severity": "medium",
+                "status": "active",
+                "categories": ["phishing"],
+                "tags": ["business-email-compromise"],
+            },
+        )
+        client = MagicMock()
+        results = search_email_command(client, {"email": "billing@example-pay.com"})
+        assert len(results) == 1
+        assert results[0].indicator.address == "billing@example-pay.com"
+        assert results[0].indicator.dbot_score.score == 2
+
+    def test_email_not_found_returns_none_score(self, mocker):
+        """An 'unknown' verdict (not found) should produce DBotScore 0 (Unknown)."""
+        from Brandefense import search_email_command
+
+        mocker.patch(
+            "Brandefense.cached_ioc_lookup",
+            return_value={
+                "query": {"value": "someone@example.com", "type": "email", "normalized": "someone@example.com"},
+                "found": False,
+                "verdict": "unknown",
+                "score": None,
+                "status": "not_found",
+            },
+        )
+        client = MagicMock()
+        results = search_email_command(client, {"email": "someone@example.com"})
+        assert len(results) == 1
+        assert results[0].indicator.dbot_score.score == 0
 
 
 class TestGetIoCListCommand:
