@@ -1,0 +1,2 @@
+!claude-send-message message="Summarize the MITRE ATT&CK technique T1566 in two sentences." reset_conversation_history=yes
+!claude-create-soc-email-template additional_instructions="Warn users about the phishing campaign discussed above."
