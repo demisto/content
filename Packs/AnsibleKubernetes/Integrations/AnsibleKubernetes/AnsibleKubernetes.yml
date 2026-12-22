@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleKubernetes
   version: -1
@@ -9,17 +11,20 @@ configuration:
   name: host
   required: true
   type: 0
+  section: Connect
 - additionalinfo: Provide a username for authenticating with the API.
   display: Username
   displaypassword: Password
   name: creds
   type: 9
   required: false
+  section: Connect
 - additionalinfo: Token used to authenticate with the API.
   display: API Key
   name: api_key
   type: 4
   required: false
+  section: Connect
 - additionalinfo: Allows connection when SSL certificates are not valid. Set to `false` when certificates are not trusted.
   defaultvalue: 'False'
   display: Validate Certs
@@ -29,6 +34,7 @@ configuration:
   options:
   - "False"
   - "True"
+  section: Connect
 description: Manage Kubernetes.
 display: Ansible Kubernetes
 fromversion: 6.0.0

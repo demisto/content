@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleHCloud
   version: -1
@@ -11,12 +13,14 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: This is the API Endpoint for the Hetzner Cloud.
   defaultvalue: https://api.hetzner.cloud/v1
   display: Endpoint
   name: endpoint
   required: true
   type: 0
+  section: Connect
 description: Manage your Hetzner Cloud environment.
 display: Ansible HCloud
 fromversion: 6.0.0

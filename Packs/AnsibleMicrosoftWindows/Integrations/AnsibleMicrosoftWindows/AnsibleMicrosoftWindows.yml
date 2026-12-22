@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleMicrosoftWindows
   version: -1
@@ -9,18 +11,21 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: The default port to use if one is not specified in the commands `host` argument. If 5985 is specified the HTTP transport method will be used. Otherwise HTTPS will be used for all other ports
   defaultvalue: 5985
   display: Default WinRM Port
   name: port
   required: true
   type: 0
+  section: Connect
 - additionalinfo: If multiple hosts are specified in a command, how many hosts should be interacted with concurrently.
   defaultvalue: '4'
   display: Concurrency Factor
   name: concurrency
   required: true
   type: 0
+  section: Connect
 description: Agentless Windows host management over WinRM.
 display: Ansible Microsoft Windows
 fromversion: 6.0.0
