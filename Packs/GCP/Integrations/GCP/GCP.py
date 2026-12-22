@@ -283,10 +283,10 @@ def _delete_all_bucket_objects(storage_client, bucket_name: str) -> int:
     for _ in range(MAX_OBJECT_LIST_PAGES):
         request_params = {"bucket": bucket_name, "versions": True, "pageToken": page_token}
         remove_nulls_from_dictionary(request_params)
-        response = storage_client.objects().list(**request_params).execute()  # pylint: disable=E1101
+        response = storage_client.objects().list(**request_params).execute()
         for obj in response.get("items", []):
             try:
-                storage_client.objects().delete(  # pylint: disable=E1101
+                storage_client.objects().delete(
                     bucket=bucket_name, object=obj["name"], generation=obj.get("generation")
                 ).execute()
                 deleted += 1
@@ -319,7 +319,7 @@ def _delete_all_bucket_objects(storage_client, bucket_name: str) -> int:
 def _is_ubla_enabled(storage_client, bucket_name: str) -> bool:
     """Returns True if Uniform Bucket-Level Access (UBLA) is enabled for the bucket."""
     try:
-        meta = storage_client.buckets().get(bucket=bucket_name, fields="iamConfiguration").execute()  # pylint: disable=E1101
+        meta = storage_client.buckets().get(bucket=bucket_name, fields="iamConfiguration").execute()
         return meta.get("iamConfiguration", {}).get("uniformBucketLevelAccess", {}).get("enabled") is True
     except Exception as e:
         demisto.debug(f"_is_ubla_enabled: failed to fetch bucket metadata for {bucket_name}: {e}")
@@ -525,11 +525,7 @@ def compute_firewall_patch(client: Resource, args: dict[str, Any]) -> CommandRes
         config["disabled"] = argToBoolean(disabled)
 
     demisto.debug(f"Firewall patch config for {resource_name} in project {project_id}: {config}")
-    response = (
-        client.firewalls()  # pylint: disable=E1101
-        .patch(project=project_id, firewall=resource_name, body=config)
-        .execute()
-    )
+    response = client.firewalls().patch(project=project_id, firewall=resource_name, body=config).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Firewall Rule Update Operation Started Successfully",
@@ -565,7 +561,7 @@ def storage_bucket_list(client: Resource, args: dict[str, Any]) -> CommandResult
     remove_nulls_from_dictionary(request_params)
 
     demisto.debug(f"[GCP: storage_bucket_list] Request params: {request_params}")
-    response = client.buckets().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().list(**request_params).execute()
 
     buckets = response.get("items", [])
     demisto.debug(f"[GCP: storage_bucket_list] Buckets returned: {len(buckets)}")
@@ -620,7 +616,7 @@ def storage_bucket_get(client: Resource, args: dict[str, Any]) -> CommandResults
     """
     bucket_name = args.get("bucket_name", "")
 
-    response = client.buckets().get(bucket=bucket_name).execute()  # pylint: disable=E1101
+    response = client.buckets().get(bucket=bucket_name).execute()
 
     demisto.debug(f"[GCP: storage_bucket_get] \nResponse: \n{response}")
 
@@ -674,7 +670,7 @@ def storage_bucket_objects_list(client: Resource, args: dict[str, Any]) -> Comma
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_objects_list] Request params: {request_params}")
 
-    response = client.objects().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().list(**request_params).execute()
     demisto.debug(f" \nResponse: \n{response}")
 
     objects = response.get("items", [])
@@ -745,7 +741,7 @@ def storage_bucket_policy_list(
     }
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_policy_list] Request params: {request_params}")
-    response = client.buckets().getIamPolicy(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().getIamPolicy(**request_params).execute()
 
     policy_summary = {
         "Bucket": bucket_name,
@@ -820,7 +816,7 @@ def storage_bucket_policy_set(client: Resource, args: dict[str, Any]) -> Command
 
     _validate_bucket_policy_for_set(policy=policy, add_mode=add_flag)
     if add_flag:
-        current = client.buckets().getIamPolicy(bucket=bucket_name).execute()  # pylint: disable=E1101
+        current = client.buckets().getIamPolicy(bucket=bucket_name).execute()
         current_bindings: list[dict] = current.get("bindings", [])
         provided_bindings: list[dict] = policy.get("bindings", [])
 
@@ -846,9 +842,9 @@ def storage_bucket_policy_set(client: Resource, args: dict[str, Any]) -> Command
         # Preserve other top-level fields from current policy if present (e.g., etag/version)
         merged_policy = dict(current)
         merged_policy["bindings"] = merged_bindings
-        response = client.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()
     else:
-        response = client.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()
 
     demisto.debug(f" \nResponse: \n{response}")
 
@@ -917,11 +913,7 @@ def storage_bucket_object_policy_list(client: Resource, args: dict[str, Any]) ->
 
     demisto.debug(f"[GCP: storage_bucket_object_policy_list] Request params: {request_params}")
     try:
-        response = (
-            client.objectAccessControls()  # pylint: disable=E1101
-            .list(bucket=bucket_name, object=object_name)
-            .execute()
-        )
+        response = client.objectAccessControls().list(bucket=bucket_name, object=object_name).execute()
     except HttpError as e:
         if _is_ubla_error(e):
             demisto.debug(f"Uniform Bucket-Level Access is enabled for {bucket_name} bucket. return the bucket policy")
@@ -1007,7 +999,7 @@ def storage_bucket_object_policy_set(client: Resource, args: dict[str, Any]) -> 
         remove_nulls_from_dictionary(update_params)
         try:
             demisto.debug(f"[GCP: storage_bucket_object_policy_set] Updating ACL #{idx + 1} for entity {entity}")
-            resp = client.objectAccessControls().patch(**update_params).execute()  # pylint: disable=E1101
+            resp = client.objectAccessControls().patch(**update_params).execute()
             results.append(resp)
             continue
         except Exception as e:
@@ -1018,7 +1010,7 @@ def storage_bucket_object_policy_set(client: Resource, args: dict[str, Any]) -> 
             try:
                 insert_params = {"bucket": bucket_name, "object": object_name, "body": entry, "generation": generation}
                 remove_nulls_from_dictionary(insert_params)
-                resp = client.objectAccessControls().insert(**insert_params).execute()  # pylint: disable=E1101
+                resp = client.objectAccessControls().insert(**insert_params).execute()
                 results.append(resp)
             except Exception as ie:
                 if isinstance(ie, HttpError) and _is_ubla_error(ie):
@@ -1104,11 +1096,7 @@ def compute_firewall_insert(client: Resource, args: dict[str, Any]) -> CommandRe
         body["disabled"] = argToBoolean(disabled)
 
     demisto.debug(f"Firewall insert body for {resource_name} in project {project_id}: {body}")
-    response = (
-        client.firewalls()  # pylint: disable=E1101
-        .insert(project=project_id, body=body)
-        .execute()
-    )
+    response = client.firewalls().insert(project=project_id, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Firewall Rule Insert Operation Started Successfully",
@@ -1153,7 +1141,7 @@ def compute_firewall_list(client: Resource, args: dict[str, Any]) -> CommandResu
     }
     remove_nulls_from_dictionary(params)
 
-    response = client.firewalls().list(**params).execute()  # pylint: disable=E1101
+    response = client.firewalls().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
     headers = ["name", "id", "direction", "priority", "sourceRanges", "targetTags", "creationTimestamp", "network", "disabled"]
@@ -1202,7 +1190,7 @@ def compute_firewall_get(client: Resource, args: dict[str, Any]) -> CommandResul
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
     try:
-        response = client.firewalls().get(project=project_id, firewall=resource_name).execute()  # pylint: disable=E1101
+        response = client.firewalls().get(project=project_id, firewall=resource_name).execute()
     except HttpError as e:
         reason = e._get_reason()
         if e.resp.status == 404 and ("The resource" and "was not found" in reason):
@@ -1241,7 +1229,7 @@ def compute_firewall_delete(client: Resource, args: dict[str, Any]) -> CommandRe
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
 
-    response = client.firewalls().delete(project=project_id, firewall=resource_name).execute()  # pylint: disable=E1101
+    response = client.firewalls().delete(project=project_id, firewall=resource_name).execute()
     demisto.debug(
         f"Firewall delete operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1294,7 +1282,7 @@ def compute_snapshots_list(client: Resource, args: dict[str, Any]) -> CommandRes
     if flt:
         params["filter"] = flt
 
-    response = client.snapshots().list(**params).execute()  # pylint: disable=E1101
+    response = client.snapshots().list(**params).execute()
     demisto.debug(f"GCP Compute Snapshots \nresponse: \n{response}")
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1338,7 +1326,7 @@ def compute_snapshot_get(client: Resource, args: dict[str, Any]) -> CommandResul
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
     try:
-        response = client.snapshots().get(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+        response = client.snapshots().get(project=project_id, snapshot=resource_name).execute()
     except HttpError as e:
         reason = e._get_reason()
         if e.resp.status == 404 and ("The resource" and "was not found" in reason):
@@ -1378,7 +1366,7 @@ def compute_snapshot_delete(client: Resource, args: dict[str, Any]) -> CommandRe
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
 
-    response = client.snapshots().delete(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+    response = client.snapshots().delete(project=project_id, snapshot=resource_name).execute()
     demisto.debug(
         f"Snapshot delete operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1443,11 +1431,7 @@ def compute_snapshot_labels_set(client: Resource, args: dict[str, Any]) -> Comma
 
     body = {"labels": current_labels | labels, "labelFingerprint": label_fingerprint}
 
-    response = (
-        client.snapshots()  # pylint: disable=E1101
-        .setLabels(project=project_id, resource=resource_name, body=body)
-        .execute()
-    )
+    response = client.snapshots().setLabels(project=project_id, resource=resource_name, body=body).execute()
     demisto.debug(
         f"Snapshot setLabels operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1501,7 +1485,7 @@ def compute_disks_list(client: Resource, args: dict[str, Any]) -> CommandResults
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP] Listing disks with params: {params}")
-    response = client.disks().list(**params).execute()  # pylint: disable=E1101
+    response = client.disks().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1564,7 +1548,7 @@ def compute_disks_aggregated_list(client: Resource, args: dict[str, Any]) -> Com
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP] Listing aggregated disks with params: {params}")
-    response = client.disks().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.disks().aggregatedList(**params).execute()
 
     items = collect_aggregated_items(response, "disks")
 
@@ -1615,7 +1599,7 @@ def compute_disk_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     resource_name = args.get("resource_name")
 
     demisto.debug(f"[GCP] Getting disk {resource_name} in project {project_id}, zone {zone}")
-    response = client.disks().get(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().get(project=project_id, zone=zone, disk=resource_name).execute()
     demisto.debug(f"[GCP] Disk get {resource_name}: {response.get('id')=}, {response.get('status')=}")
 
     readable_output = tableToMarkdown(
@@ -1683,7 +1667,7 @@ def compute_disk_insert(client: Resource, args: dict[str, Any]) -> CommandResult
     body = remove_empty_elements(body)
 
     demisto.debug(f"[GCP] Disk insert {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = client.disks().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.disks().insert(project=project_id, zone=zone, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Insert Operation Started Successfully",
@@ -1718,7 +1702,7 @@ def compute_disk_delete(client: Resource, args: dict[str, Any]) -> CommandResult
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    response = client.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Delete Operation Started Successfully",
@@ -1756,11 +1740,7 @@ def compute_disk_resize(client: Resource, args: dict[str, Any]) -> CommandResult
     body = {"sizeGb": arg_to_number(args.get("size_gb"))}
 
     demisto.debug(f"[GCP] Disk resize {resource_name} in project {project_id}: {body.get('sizeGb')=}")
-    response = (
-        client.disks()  # pylint: disable=E1101
-        .resize(project=project_id, zone=zone, disk=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().resize(project=project_id, zone=zone, disk=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Resize Operation Started Successfully",
@@ -1803,11 +1783,7 @@ def compute_disk_labels_set(client: Resource, args: dict[str, Any]) -> CommandRe
     remove_nulls_from_dictionary(body)
 
     demisto.debug(f"[GCP] Disk set labels {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = (
-        client.disks()  # pylint: disable=E1101
-        .setLabels(project=project_id, zone=zone, resource=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().setLabels(project=project_id, zone=zone, resource=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Set Labels Operation Started Successfully",
@@ -1863,11 +1839,7 @@ def compute_disk_snapshot_create(client: Resource, args: dict[str, Any]) -> Comm
     body = remove_empty_elements(body)
 
     demisto.debug(f"[GCP] Disk create snapshot {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = (
-        client.disks()  # pylint: disable=E1101
-        .createSnapshot(project=project_id, zone=zone, disk=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().createSnapshot(project=project_id, zone=zone, disk=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Create Snapshot Operation Started Successfully",
@@ -1917,7 +1889,7 @@ def compute_disk_types_list(client: Resource, args: dict[str, Any]) -> CommandRe
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP] Listing disk types with params: {params}")
-    response = client.diskTypes().list(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1980,7 +1952,7 @@ def compute_disk_types_aggregated_list(client: Resource, args: dict[str, Any]) -
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP] Listing aggregated disk types with params: {params}")
-    response = client.diskTypes().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().aggregatedList(**params).execute()
 
     items = collect_aggregated_items(response, "diskTypes")
 
@@ -2031,11 +2003,7 @@ def compute_disk_type_get(client: Resource, args: dict[str, Any]) -> CommandResu
     resource_name = args.get("resource_name")
 
     demisto.debug(f"[GCP] Getting disk type {resource_name} in project {project_id}, zone {zone}")
-    response = (
-        client.diskTypes()  # pylint: disable=E1101
-        .get(project=project_id, zone=zone, diskType=resource_name)
-        .execute()
-    )
+    response = client.diskTypes().get(project=project_id, zone=zone, diskType=resource_name).execute()
     demisto.debug(f"[GCP] Disk type get {resource_name}: {response.get('id')=}, {response.get('validDiskSize')=}")
 
     readable_output = tableToMarkdown(
@@ -2126,7 +2094,7 @@ def compute_instances_aggregated_list_by_ip(client: Resource, args: dict[str, An
     if page_token:
         params["pageToken"] = page_token
 
-    response = client.instances().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**params).execute()
     demisto.debug(f"Instances aggregated list response for {project_id}: \n{response}")
 
     matched: list[dict[str, Any]] = []
@@ -2198,7 +2166,7 @@ def compute_network_tag_set(client: Resource, args: dict[str, Any]) -> CommandRe
     fingerprint = args.get("tags_fingerprint", "")
 
     if add_tag:
-        instance = client.instances().get(project=project_id, zone=zone, instance=resource_name).execute()  # pylint: disable=E1101
+        instance = client.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
         demisto.debug(f"Instance get response for {project_id}: \n{instance}")
         tags_obj = instance.get("tags", {})
         items = tags_obj.get("items", []) or []
@@ -2207,11 +2175,7 @@ def compute_network_tag_set(client: Resource, args: dict[str, Any]) -> CommandRe
 
     body = {"items": tags, "fingerprint": fingerprint}
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .setTags(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setTags(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     demisto.debug(f"Add network tag response for {project_id}: \n{response}")
     new_tag = args.get("tag")
@@ -2254,7 +2218,7 @@ def storage_bucket_policy_delete(client: Resource, args: dict[str, Any]) -> Comm
     bucket = args.get("resource_name")
     entities_to_remove = set(argToList(args.get("entity", "allUsers")))
 
-    policy = client.buckets().getIamPolicy(bucket=bucket).execute()  # pylint: disable=E1101
+    policy = client.buckets().getIamPolicy(bucket=bucket).execute()
 
     modified = False
     updated_bindings = []
@@ -2272,7 +2236,7 @@ def storage_bucket_policy_delete(client: Resource, args: dict[str, Any]) -> Comm
 
     if modified:
         policy["bindings"] = updated_bindings
-        client.buckets().setIamPolicy(bucket=bucket, body=policy).execute()  # pylint: disable=E1101
+        client.buckets().setIamPolicy(bucket=bucket, body=policy).execute()
         hr = (
             f"Access permissions for {', '.join(f'`{e}`' for e in entities_to_remove)} were successfully "
             f"revoked from bucket **{bucket}**"
@@ -2329,19 +2293,13 @@ def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResu
     patch_body = {}
     if enable_flow_logs := args.get("enable_flow_logs"):
         patch_body["enableFlowLogs"] = argToBoolean(enable_flow_logs)
-        subnetwork = (
-            client.subnetworks()  # pylint: disable=E1101
-            .get(project=project_id, region=region, subnetwork=resource_name)
-            .execute()
-        )
+        subnetwork = client.subnetworks().get(project=project_id, region=region, subnetwork=resource_name).execute()
         fingerprint = subnetwork.get("fingerprint")
         if not fingerprint:
             raise DemistoException("Fingerprint for the subnetwork is missing.")
         patch_body["fingerprint"] = fingerprint
         response_patch = (
-            client.subnetworks()  # pylint: disable=E1101
-            .patch(project=project_id, region=region, subnetwork=resource_name, body=patch_body)
-            .execute()
+            client.subnetworks().patch(project=project_id, region=region, subnetwork=resource_name, body=patch_body).execute()
         )
 
         hr += tableToMarkdown(
@@ -2352,7 +2310,7 @@ def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResu
         )
     if enable_private_access := args.get("enable_private_ip_google_access"):
         response_set = (
-            client.subnetworks()  # pylint: disable=E1101
+            client.subnetworks()
             .setPrivateIpGoogleAccess(
                 project=project_id,
                 region=region,
@@ -2391,7 +2349,7 @@ def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResu
 #     metadata_str: str = args.get("metadata", "")
 #     compute = GCPServices.COMPUTE.build(creds)
 #
-#     instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()  # pylint: disable=E1101
+#     instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
 #     fingerprint = instance.get("metadata", {}).get("fingerprint")
 #     existing_items = instance.get("metadata", {}).get("items", [])
 #     existing_metadata = {item["key"]: item["value"] for item in existing_items}
@@ -2402,7 +2360,7 @@ def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResu
 #
 #     body = {"fingerprint": fingerprint, "items": [{"key": k, "value": v} for k, v in existing_metadata.items()]}
 #     response = (
-#         compute.instances()  # pylint: disable=E1101
+#         compute.instances()
 #         .setMetadata(
 #             project=project_id,
 #             zone=zone,
@@ -2516,7 +2474,7 @@ def container_cluster_security_update(client: Resource, args: dict[str, Any]) ->
             "To apply CIDRs, you must enable Master Authorized Networks."
         )
 
-    clusters = client.projects().locations().clusters()  # pylint: disable=E1101
+    clusters = client.projects().locations().clusters()
 
     enable_stackdriver = arg_to_bool_or_none(args.get("enable_stackdriver_kubernetes"))
     update_fields: dict[str, Any] = {
@@ -2582,7 +2540,7 @@ def gke_cluster_legacy_abac_auth_set(client: Resource, args: dict[str, Any]) -> 
     cluster_path = f"projects/{project_id}/locations/{region}/clusters/{resource_name}"
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .setLegacyAbac(name=cluster_path, body={"enabled": argToBoolean(args.get("enabled"))})
@@ -2610,13 +2568,7 @@ def gke_clusters_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     project_id = args.get("project_id")
     region = args.get("region")
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .clusters()
-        .list(parent=f"projects/{project_id}/locations/{region}")
-        .execute()
-    )
+    response = client.projects().locations().clusters().list(parent=f"projects/{project_id}/locations/{region}").execute()
 
     clusters = response.get("clusters", [])
     if not clusters:
@@ -2655,7 +2607,7 @@ def gke_cluster_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     resource_name = args.get("resource_name")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .get(name=f"projects/{project_id}/locations/{region}/clusters/{resource_name}")
@@ -2695,7 +2647,7 @@ def gke_node_pools_list(client: Resource, args: dict[str, Any]) -> CommandResult
     cluster = args.get("cluster")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2741,7 +2693,7 @@ def gke_node_pool_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     node_pool = args.get("node_pool")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2793,7 +2745,7 @@ def gke_node_pool_management_set(client: Resource, args: dict[str, Any]) -> Comm
         raise DemistoException("You must provide at least one of 'auto_repair' or 'auto_upgrade'.")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2825,13 +2777,7 @@ def gke_operations_list(client: Resource, args: dict[str, Any]) -> CommandResult
     project_id = args.get("project_id")
     region = args.get("region")
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .operations()
-        .list(parent=f"projects/{project_id}/locations/{region}")
-        .execute()
-    )
+    response = client.projects().locations().operations().list(parent=f"projects/{project_id}/locations/{region}").execute()
 
     operations = response.get("operations", [])
     if not operations:
@@ -2870,7 +2816,7 @@ def gke_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     operation = args.get("operation")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .operations()
         .get(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -2910,7 +2856,7 @@ def gke_operation_cancel(client: Resource, args: dict[str, Any]) -> CommandResul
     operation = args.get("operation")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .operations()
         .cancel(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -2949,7 +2895,7 @@ def storage_bucket_metadata_update(client: Resource, args: dict[str, Any]) -> Co
     if enable_uniform_access := args.get("enable_uniform_access"):
         body.setdefault("iamConfiguration", {})["uniformBucketLevelAccess"] = {"enabled": argToBoolean(enable_uniform_access)}
 
-    response = client.buckets().patch(bucket=bucket, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket, body=body).execute()
     data_res = {
         "name": response.get("name"),
         "id": response.get("id"),
@@ -3002,7 +2948,7 @@ def storage_bucket_create(client: Resource, args: dict[str, Any]) -> CommandResu
     )
 
     demisto.debug(f"[GCP: storage_bucket_create] Request params keys: {list(request_params.keys())}")
-    response = client.buckets().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().insert(**request_params).execute()
 
     bucket_info = {
         "Name": response.get("name"),
@@ -3046,7 +2992,7 @@ def storage_bucket_delete(client: Resource, args: dict[str, Any]) -> CommandResu
         demisto.debug(f"[GCP: storage_bucket_delete] Force deleted {deleted_objects} objects from bucket {bucket_name}")
 
     demisto.debug(f"[GCP: storage_bucket_delete] Deleting bucket {bucket_name}")
-    client.buckets().delete(bucket=bucket_name).execute()  # pylint: disable=E1101
+    client.buckets().delete(bucket=bucket_name).execute()
 
     readable_output = f"Bucket {bucket_name} was deleted successfully."
     if deleted_objects:
@@ -3075,7 +3021,7 @@ def storage_bucket_public_access_block(client: Resource, args: dict[str, Any]) -
     body = {"iamConfiguration": {"publicAccessPrevention": public_access_prevention}}
 
     demisto.debug(f"[GCP: storage_bucket_public_access_block] Setting public access prevention to {public_access_prevention}")
-    response = client.buckets().patch(bucket=bucket_name, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket_name, body=body).execute()
 
     return CommandResults(
         readable_output=f"Public access prevention is set to {public_access_prevention} for {bucket_name}.",
@@ -3124,7 +3070,7 @@ def storage_bucket_object_upload(client: Resource, args: dict[str, Any]) -> Comm
     remove_nulls_from_dictionary(request_params)
 
     demisto.debug(f"[GCP: storage_bucket_object_upload] Uploading {file_name} to bucket {bucket_name} as {object_name}")
-    response = client.objects().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().insert(**request_params).execute()
 
     outputs = {
         "GCP.Storage.Buckets(val.name && val.name == obj.name)": {
@@ -3172,7 +3118,7 @@ def storage_bucket_object_download(client: Resource, args: dict[str, Any]) -> di
     saved_file_name = os.path.basename(requested_file_name.replace("\\", "/").rstrip("/")) or demisto.uniqueFile()
 
     demisto.debug(f"[GCP: storage_bucket_object_download] Downloading {object_name} from bucket {bucket_name}")
-    request = client.objects().get_media(bucket=bucket_name, object=object_name)  # pylint: disable=E1101
+    request = client.objects().get_media(bucket=bucket_name, object=object_name)
 
     file_buffer = io.BytesIO()
     downloader = MediaIoBaseDownload(file_buffer, request)
@@ -3215,7 +3161,7 @@ def storage_bucket_object_copy(client: Resource, args: dict[str, Any]) -> Comman
         f"to {destination_bucket_name} as {destination_object_name}"
     )
     response = (
-        client.objects()  # pylint: disable=E1101
+        client.objects()
         .copy(
             sourceBucket=source_bucket_name,
             sourceObject=source_object_name,
@@ -3267,7 +3213,7 @@ def storage_bucket_object_delete(client: Resource, args: dict[str, Any]) -> Comm
     remove_nulls_from_dictionary(request_params)
 
     demisto.debug(f"[GCP: storage_bucket_object_delete] Deleting {object_name} from bucket {bucket_name}")
-    client.objects().delete(**request_params).execute()  # pylint: disable=E1101
+    client.objects().delete(**request_params).execute()
 
     return CommandResults(readable_output=f"File {object_name} was successfully deleted from bucket {bucket_name}.")
 
@@ -3305,7 +3251,7 @@ def storage_bucket_object_policy_delete(client: Resource, args: dict[str, Any]) 
 
     demisto.debug(f"[GCP: storage_bucket_object_policy_delete] Removing entity {entity} from object {object_name}")
     try:
-        client.objectAccessControls().delete(**request_params).execute()  # pylint: disable=E1101
+        client.objectAccessControls().delete(**request_params).execute()
     except HttpError as e:
         if _is_ubla_error(e):
             demisto.debug(f"[GCP: storage_bucket_object_policy_delete] UBLA error for bucket {bucket_name}")
@@ -3335,7 +3281,7 @@ def iam_project_policy_binding_remove(client: Resource, args: dict[str, Any]) ->
     entities_to_remove = set(argToList(args.get("member")))
     role = args.get("role")
 
-    policy_request = client.projects().getIamPolicy(resource=f"projects/{project_id}")  # pylint: disable=E1101
+    policy_request = client.projects().getIamPolicy(resource=f"projects/{project_id}")
     policy = policy_request.execute()
 
     modified = False
@@ -3360,9 +3306,7 @@ def iam_project_policy_binding_remove(client: Resource, args: dict[str, Any]) ->
 
     if modified:
         policy["bindings"] = updated_bindings
-        set_policy_request = client.projects().setIamPolicy(  # pylint: disable=E1101
-            resource=f"projects/{project_id}", body={"policy": policy}
-        )
+        set_policy_request = client.projects().setIamPolicy(resource=f"projects/{project_id}", body={"policy": policy})
         set_policy_request.execute()
 
         hr = (
@@ -3405,7 +3349,7 @@ def resource_manager_project_create(client: Resource, args: dict[str, Any]) -> C
     )
 
     demisto.debug(f"Creating GCP project with body keys: {list(body.keys())}")
-    operation = client.projects().create(body=body).execute()  # pylint: disable=E1101
+    operation = client.projects().create(body=body).execute()
 
     readable_output = tableToMarkdown("The creation of the new project was initiated successfully", operation)
     return CommandResults(
@@ -3431,7 +3375,7 @@ def resource_manager_project_get(client: Resource, args: dict[str, Any]) -> Comm
     """
     project_id = args.get("project_id")
 
-    project = client.projects().get(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    project = client.projects().get(name=f"projects/{project_id}").execute()
 
     readable_output = tableToMarkdown(
         f"Google Cloud Project {project_id}",
@@ -3466,11 +3410,7 @@ def resource_manager_project_search(client: Resource, args: dict[str, Any]) -> C
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .search(query=query, pageSize=limit, pageToken=next_token)
-        .execute()
-    )
+    response = client.projects().search(query=query, pageSize=limit, pageToken=next_token).execute()
     projects = response.get("projects", [])
 
     if not projects:
@@ -3525,9 +3465,7 @@ def resource_manager_project_update(client: Resource, args: dict[str, Any]) -> C
         raise ValueError("At least one of 'display_name' or 'labels' must be provided to update a project.")
 
     operation = (
-        client.projects()  # pylint: disable=E1101
-        .patch(name=f"projects/{project_id}", updateMask=",".join(update_mask_fields), body=body)
-        .execute()
+        client.projects().patch(name=f"projects/{project_id}", updateMask=",".join(update_mask_fields), body=body).execute()
     )
 
     readable_output = tableToMarkdown(f"The update of project {project_id} was initiated successfully", operation)
@@ -3554,7 +3492,7 @@ def resource_manager_project_delete(client: Resource, args: dict[str, Any]) -> C
     """
     project_id = args.get("project_id")
 
-    operation = client.projects().delete(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    operation = client.projects().delete(name=f"projects/{project_id}").execute()
 
     readable_output = tableToMarkdown(f"The deletion of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3580,7 +3518,7 @@ def resource_manager_project_undelete(client: Resource, args: dict[str, Any]) ->
     """
     project_id = args.get("project_id")
 
-    operation = client.projects().undelete(name=f"projects/{project_id}", body={}).execute()  # pylint: disable=E1101
+    operation = client.projects().undelete(name=f"projects/{project_id}", body={}).execute()
 
     readable_output = tableToMarkdown(f"The restoration of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3609,11 +3547,7 @@ def resource_manager_organization_search(client: Resource, args: dict[str, Any])
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    response = (
-        client.organizations()  # pylint: disable=E1101
-        .search(query=query, pageSize=limit, pageToken=next_token)
-        .execute()
-    )
+    response = client.organizations().search(query=query, pageSize=limit, pageToken=next_token).execute()
     organizations = response.get("organizations", [])
 
     if not organizations:
@@ -3655,7 +3589,7 @@ def resource_manager_organization_get(client: Resource, args: dict[str, Any]) ->
     """
     name = args.get("name")
 
-    organization = client.organizations().get(name=name).execute()  # pylint: disable=E1101
+    organization = client.organizations().get(name=name).execute()
 
     readable_output = tableToMarkdown(
         f"Google Cloud Organization {name}",
@@ -3713,7 +3647,7 @@ def resource_manager_organization_get(client: Resource, args: dict[str, Any]) ->
 #         ],
 #     }
 #
-#     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()  # pylint: disable=E1101
+#     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()
 #
 #     readable_output = f"Deny policy `{policy_id}` was successfully created and attached to `{project_id}`."
 #     return CommandResults(
@@ -3746,11 +3680,7 @@ def compute_instance_service_account_set(client: Resource, args: dict[str, Any])
 
     body = {"email": service_account_email, "scopes": scopes}
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"Service Account Updated Operation Started Successfully for VM Instance {resource_name} in project {project_id}.",
@@ -3780,11 +3710,7 @@ def compute_instance_service_account_remove(client: Resource, args: dict[str, An
     resource_name = args.get("resource_name")
 
     body = {"email": "", "scopes": []}
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"Service Account Removed Operation Started Successfully for VM Instance {resource_name} in project {project_id}.",
@@ -3812,7 +3738,7 @@ def compute_instance_service_account_remove(client: Resource, args: dict[str, An
 #
 #     cloud_identity = GCPServices.CLOUD_IDENTITY.build(creds)
 #     membership_name = f"groups/{group_id}/memberships/{membership_id}"
-#     cloud_identity.groups().memberships().delete(name=membership_name).execute()  # pylint: disable=E1101
+#     cloud_identity.groups().memberships().delete(name=membership_name).execute()
 #
 #     hr = f"Membership {membership_id} was deleted from group {group_id} successfully."
 #
@@ -3837,7 +3763,7 @@ def compute_instance_service_account_remove(client: Resource, args: dict[str, An
 #
 #     name = f"projects/{project_id}/serviceAccounts/{service_account_email}"
 #
-#     iam.projects().serviceAccounts().delete(name=name).execute()  # pylint: disable=E1101
+#     iam.projects().serviceAccounts().delete(name=name).execute()
 #     hr = f"Service account {service_account_email} was successfully deleted from project {project_id}."
 #     return CommandResults(readable_output=hr)
 
@@ -3858,11 +3784,7 @@ def compute_instance_start(client: Resource, args: dict[str, Any]) -> CommandRes
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .start(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().start(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} was started in project {project_id}",
@@ -3890,11 +3812,7 @@ def compute_instance_stop(client: Resource, args: dict[str, Any]) -> CommandResu
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .stop(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().stop(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} was stopped in project {project_id}",
@@ -3984,7 +3902,7 @@ def compute_instance_insert(client: Resource, args: dict[str, Any]) -> CommandRe
         }
     )
 
-    response = client.instances().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.instances().insert(project=project_id, zone=zone, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {args.get('name')} is being created in project {project_id}",
@@ -4019,11 +3937,7 @@ def compute_instance_delete(client: Resource, args: dict[str, Any]) -> CommandRe
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .delete(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().delete(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} is being deleted in project {project_id}",
@@ -4058,11 +3972,7 @@ def compute_instance_reset(client: Resource, args: dict[str, Any]) -> CommandRes
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .reset(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().reset(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} is being reset in project {project_id}",
@@ -4114,11 +4024,7 @@ def compute_instance_metadata_set(client: Resource, args: dict[str, Any]) -> Com
     if not metadata_fingerprint:
         # GCP's setMetadata API requires the current metadata fingerprint for optimistic
         # locking. When the caller does not supply one, fetch it from the current instance.
-        instance = (
-            client.instances()  # pylint: disable=E1101
-            .get(project=project_id, zone=zone, instance=resource_name)
-            .execute()
-        )
+        instance = client.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
         metadata_fingerprint = instance.get("metadata", {}).get("fingerprint")
     if metadata_fingerprint:
         body["fingerprint"] = metadata_fingerprint
@@ -4127,11 +4033,7 @@ def compute_instance_metadata_set(client: Resource, args: dict[str, Any]) -> Com
 
     demisto.debug(f"[GCP: compute_instance_metadata_set] Body for {resource_name}: {body}")
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .setMetadata(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setMetadata(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} metadata is being updated in project {project_id}",
@@ -4174,11 +4076,7 @@ def compute_instance_machine_type_set(client: Resource, args: dict[str, Any]) ->
 
     body = {"machineType": machine_type}
 
-    response = (
-        client.instances()  # pylint: disable=E1101
-        .setMachineType(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setMachineType(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} machine type is being updated in project {project_id}",
@@ -4228,7 +4126,7 @@ def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) ->
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: compute_instances_aggregated_list] Request params: {request_params}")
 
-    response = client.instances().aggregatedList(**request_params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**request_params).execute()
 
     instances: list[dict[str, Any]] = []
     for scope_name, scope in response.get("items", {}).items():
@@ -4292,7 +4190,7 @@ def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) ->
 #     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
 #
 #     try:
-#         response = directory.users().update(userKey=user_key, body=update_fields).execute()  # pylint: disable=E1101
+#         response = directory.users().update(userKey=user_key, body=update_fields).execute()
 #         hr = f"GSuite user {user_key} was successfully updated."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to update user: {str(e)}") from e
@@ -4320,7 +4218,7 @@ def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) ->
 #         # Create password update body
 #         password_update = {"password": new_password}
 #
-#         response = directory.users().update(userKey=user_key, body=password_update).execute()  # pylint: disable=E1101
+#         response = directory.users().update(userKey=user_key, body=password_update).execute()
 #         hr = f"Password for GSuite user {user_key} was successfully reset."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to reset password: {str(e)}") from e
@@ -4344,7 +4242,7 @@ def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) ->
 #     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
 #
 #     try:
-#         directory.users().signOut(userKey=user_key).execute()  # pylint: disable=E1101
+#         directory.users().signOut(userKey=user_key).execute()
 #         hr = f"All active sessions for GSuite user {user_key} were successfully signed out."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to sign out user: {str(e)}") from e
@@ -4618,7 +4516,7 @@ def _kms_resolve_version_name(kms_client, project_id: str, location: str, key_ri
         return f"{key_name}/cryptoKeyVersions/{version}"
 
     # No explicit version: fall back to the CryptoKey's primary CryptoKeyVersion.
-    key = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
+    key = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()
     primary_name = key.get("primary", {}).get("name")
     if not primary_name:
         raise DemistoException(
@@ -4833,7 +4731,7 @@ def _kms_set_key_version_state(
     demisto.debug(f"[GCP: _kms_set_key_version_state] Setting {version_name} to {state}")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -4885,7 +4783,7 @@ def kms_key_rings_list(client: Resource, args: dict[str, Any]) -> CommandResults
         }
         remove_nulls_from_dictionary(request_params)
         demisto.debug(f"[GCP: kms_key_rings_list] Request params: {request_params}")
-        response = client.projects().locations().keyRings().list(**request_params).execute()  # pylint: disable=E1101
+        response = client.projects().locations().keyRings().list(**request_params).execute()
         key_rings.extend(_kms_key_ring_to_context(key_ring, project_id, location) for key_ring in response.get("keyRings", []))
         if all_locations:
             # Each location is capped at `limit` and its page token cannot be forwarded
@@ -4954,9 +4852,7 @@ def kms_keys_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: kms_keys_list] Request params: {request_params}")
 
-    response = (
-        client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()  # pylint: disable=E1101
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()
 
     keys = [_kms_key_to_context(key, project_id, location, key_ring) for key in response.get("cryptoKeys", [])]
     demisto.debug(f"[GCP: kms_keys_list] CryptoKeys returned: {len(keys)}")
@@ -4998,7 +4894,7 @@ def kms_keys_list_all(client: Resource, args: dict[str, Any]) -> CommandResults:
 
     for location in locations:
         key_rings_response = (
-            client.projects()  # pylint: disable=E1101
+            client.projects()
             .locations()
             .keyRings()
             .list(parent=f"projects/{project_id}/locations/{location}", pageSize=limit)
@@ -5011,14 +4907,7 @@ def kms_keys_list_all(client: Resource, args: dict[str, Any]) -> CommandResults:
             key_ring_id = key_ring_name.rsplit("/", 1)[-1]
             request_params = {"parent": key_ring_name, "pageSize": limit, "filter": key_state}
             remove_nulls_from_dictionary(request_params)
-            keys_response = (
-                client.projects()  # pylint: disable=E1101
-                .locations()
-                .keyRings()
-                .cryptoKeys()
-                .list(**request_params)
-                .execute()
-            )
+            keys_response = client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()
             truncated = truncated or bool(keys_response.get("nextPageToken"))
             keys.extend(
                 _kms_key_to_context(key, project_id, location, key_ring_id) for key in keys_response.get("cryptoKeys", [])
@@ -5075,7 +4964,7 @@ def kms_key_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_key_get] Fetching {key_name}")
 
-    response = client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
     hr = tableToMarkdown(
@@ -5129,9 +5018,7 @@ def kms_key_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     }
     demisto.debug(f"[GCP: kms_key_create] Request params: {request_params}")
 
-    response = (
-        client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()  # pylint: disable=E1101
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
     hr = tableToMarkdown(
@@ -5201,7 +5088,7 @@ def kms_key_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     demisto.debug(f"[GCP: kms_key_update] Updating {key_name} with mask {update_mask}")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5298,13 +5185,7 @@ def kms_key_version_destroy(client: Resource, args: dict[str, Any]) -> CommandRe
     demisto.debug(f"[GCP: kms_key_version_destroy] Destroying {version_name}")
 
     response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .destroy(name=version_name, body={})
-        .execute()
+        client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().destroy(name=version_name, body={}).execute()
     )
 
     return CommandResults(
@@ -5341,13 +5222,7 @@ def kms_key_version_restore(client: Resource, args: dict[str, Any]) -> CommandRe
     demisto.debug(f"[GCP: kms_key_version_restore] Restoring {version_name}")
 
     response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .restore(name=version_name, body={})
-        .execute()
+        client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().restore(name=version_name, body={}).execute()
     )
 
     return CommandResults(
@@ -5383,15 +5258,7 @@ def kms_public_key_get(client: Resource, args: dict[str, Any]) -> CommandResults
     )
     demisto.debug(f"[GCP: kms_public_key_get] Fetching public key of {version_name}")
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .getPublicKey(name=version_name)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().getPublicKey(name=version_name).execute()
 
     response["CryptoKey"] = crypto_key
     response["CryptoKeyVersion"] = version_name
@@ -5433,14 +5300,7 @@ def kms_symmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandResu
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_encrypt] Encrypting with {key_name}")
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .encrypt(name=key_name, body=body)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().encrypt(name=key_name, body=body).execute()
 
     ciphertext = response.get("ciphertext", "")
     response["CryptoKey"] = crypto_key
@@ -5484,14 +5344,7 @@ def kms_symmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandResu
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_decrypt] Decrypting with {key_name}")
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .decrypt(name=key_name, body=body)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().decrypt(name=key_name, body=body).execute()
 
     raw_plaintext = base64.b64decode(response.get("plaintext", ""))
     plaintext = _kms_decode_plaintext(raw_plaintext)
@@ -5555,15 +5408,7 @@ def kms_asymmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandRes
         f"/cryptoKeys/{crypto_key}/cryptoKeyVersions/{crypto_key_version}"
     )
 
-    response = (
-        client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .getPublicKey(name=version_name)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().getPublicKey(name=version_name).execute()
 
     algorithm = response.get("algorithm", "")
     if "DECRYPT" not in algorithm:
@@ -5614,7 +5459,7 @@ def kms_asymmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandRes
     demisto.debug(f"[GCP: kms_asymmetric_decrypt] Decrypting with {version_name}")
 
     response = (
-        client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5704,7 +5549,7 @@ def logging_log_entries_list(client: Resource, args: dict[str, Any]) -> CommandR
     }
     remove_nulls_from_dictionary(request_body)
 
-    response = client.entries().list(body=request_body).execute()  # pylint: disable=E1101
+    response = client.entries().list(body=request_body).execute()
     entries = response.get("entries", [])
     next_token = response.get("nextPageToken")
 
@@ -5832,7 +5677,7 @@ def gcp_compute_image_get_from_family(client: Resource, args: dict[str, Any]) ->
     project_id = args.get("project_id")
     family = args.get("family")
 
-    response = client.images().getFromFamily(project=project_id, family=family).execute()  # pylint: disable=E1101
+    response = client.images().getFromFamily(project=project_id, family=family).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -5890,7 +5735,7 @@ def gcp_compute_images_list(client: Resource, args: dict[str, Any]) -> CommandRe
     }
     remove_nulls_from_dictionary(params)
 
-    response = client.images().list(**params).execute()  # pylint: disable=E1101
+    response = client.images().list(**params).execute()
     items = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     headers = ["name", "id", "family", "status", "creationTimestamp"]
@@ -5924,7 +5769,7 @@ def gcp_compute_image_delete(client: Resource, args: dict[str, Any]) -> CommandR
     project_id = args.get("project_id")
     image = args.get("image")
 
-    response = client.images().delete(project=project_id, image=image).execute()  # pylint: disable=E1101
+    response = client.images().delete(project=project_id, image=image).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Image Delete Operation Started Successfully",
@@ -5960,7 +5805,7 @@ def gcp_compute_image_labels_set(client: Resource, args: dict[str, Any]) -> Comm
 
     body = {"labels": labels, "labelFingerprint": label_fingerprint}
 
-    response = client.images().setLabels(project=project_id, resource=image, body=body).execute()  # pylint: disable=E1101
+    response = client.images().setLabels(project=project_id, resource=image, body=body).execute()
 
     hr = tableToMarkdown(
         f"Google Cloud Compute Image {image} Labels Update Operation Started Successfully",
@@ -6042,11 +5887,7 @@ def gcp_compute_image_insert(client: Resource, args: dict[str, Any]) -> CommandR
     )
 
     demisto.debug(f"Image insert body keys for project {project_id}: {list(body.keys()) if isinstance(body, dict) else []}")
-    response = (
-        client.images()  # pylint: disable=E1101
-        .insert(project=project_id, forceCreate=force_create, body=body)
-        .execute()
-    )
+    response = client.images().insert(project=project_id, forceCreate=force_create, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Image Insert Operation Started Successfully",
@@ -6127,7 +5968,7 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: gcp_compute_regions_list] Request params: {params}")
 
-    response = client.regions().list(**params).execute()  # pylint: disable=E1101
+    response = client.regions().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -6222,11 +6063,7 @@ def gcp_compute_instance_groups_list(client: Resource, args: dict[str, Any]) -> 
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_list] Request params: {request_params}")
 
-    response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .list(**request_params)
-        .execute()
-    )
+    response = client.instanceGroups().list(**request_params).execute()
 
     next_page_token = response.get("nextPageToken")
     instance_groups = response.get("items", [])
@@ -6290,11 +6127,7 @@ def gcp_compute_instance_groups_aggregated_list(client: Resource, args: dict[str
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_aggregated_list] Request params: {request_params}")
 
-    response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .aggregatedList(**request_params)
-        .execute()
-    )
+    response = client.instanceGroups().aggregatedList(**request_params).execute()
 
     instance_groups = collect_aggregated_items(response, "instanceGroups")
 
@@ -6364,11 +6197,7 @@ def gcp_compute_instance_group_instances_list(client: Resource, args: dict[str, 
     )
     demisto.debug(f"[GCP: gcp_compute_instance_group_instances_list] Request params: {request_params}, body: {body}")
 
-    response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .listInstances(**request_params, body=body)
-        .execute()
-    )
+    response = client.instanceGroups().listInstances(**request_params, body=body).execute()
 
     instances = response.get("items", [])
     next_page_token = response.get("nextPageToken")
@@ -6429,11 +6258,7 @@ def gcp_compute_instance_group_insert(client: Resource, args: dict[str, Any]) ->
     )
     demisto.debug(f"Instance group insert body for project {project_id} in zone {zone}: {body}")
 
-    response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .insert(project=project_id, zone=zone, body=body)
-        .execute()
-    )
+    response = client.instanceGroups().insert(project=project_id, zone=zone, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Instance Group {name} Insert Operation Started Successfully",
@@ -6468,11 +6293,7 @@ def gcp_compute_instance_group_delete(client: Resource, args: dict[str, Any]) ->
     instance_group = args["instance_group"]
     demisto.debug(f"Deleting instance group {instance_group} in project {project_id} and zone {zone}")
 
-    response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .delete(project=project_id, zone=zone, instanceGroup=instance_group)
-        .execute()
-    )
+    response = client.instanceGroups().delete(project=project_id, zone=zone, instanceGroup=instance_group).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Instance Group {instance_group} Delete Operation Started Successfully",
@@ -6512,9 +6333,7 @@ def gcp_compute_instance_group_instances_add(client: Resource, args: dict[str, A
     demisto.debug(f"Instance group {instance_group} add instances body: {body}")
 
     response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .addInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().addInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6554,9 +6373,7 @@ def gcp_compute_instance_group_instances_remove(client: Resource, args: dict[str
     demisto.debug(f"Instance group {instance_group} remove instances body: {body}")
 
     response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .removeInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().removeInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6601,9 +6418,7 @@ def gcp_compute_instance_group_named_ports_set(client: Resource, args: dict[str,
     demisto.debug(f"Instance group {instance_group} set named ports body: {body}")
 
     response = (
-        client.instanceGroups()  # pylint: disable=E1101
-        .setNamedPorts(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().setNamedPorts(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6764,7 +6579,7 @@ def gcp_compute_zone_operation_wait(args: dict[str, Any], client: Resource) -> P
     operation_name = args.get("operation_name")
 
     return _compute_operation_poll_result(
-        operations_resource=client.zoneOperations(),  # pylint: disable=E1101
+        operations_resource=client.zoneOperations(),
         request_kwargs={"project": project_id, "zone": zone, "operation": operation_name},
         command_name="gcp-compute-zone-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
@@ -6797,7 +6612,7 @@ def gcp_compute_region_operation_wait(args: dict[str, Any], client: Resource) ->
     operation_name = args.get("operation_name")
 
     return _compute_operation_poll_result(
-        operations_resource=client.regionOperations(),  # pylint: disable=E1101
+        operations_resource=client.regionOperations(),
         request_kwargs={"project": project_id, "region": region, "operation": operation_name},
         command_name="gcp-compute-region-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
@@ -6829,7 +6644,7 @@ def gcp_compute_global_operation_wait(args: dict[str, Any], client: Resource) ->
     operation_name = args.get("operation_name")
 
     return _compute_operation_poll_result(
-        operations_resource=client.globalOperations(),  # pylint: disable=E1101
+        operations_resource=client.globalOperations(),
         request_kwargs={"project": project_id, "operation": operation_name},
         command_name="gcp-compute-global-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
@@ -6868,7 +6683,7 @@ def gcp_compute_zones_list(client: Resource, args: dict[str, Any]) -> CommandRes
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: gcp_compute_zones_list] Request params: {params}")
 
-    response = client.zones().list(**params).execute()  # pylint: disable=E1101
+    response = client.zones().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -6989,7 +6804,7 @@ def gcp_compute_network_peering_add(client: Resource, args: dict[str, Any]) -> C
     )
 
     demisto.debug(f"[GCP] Add peering config for network {network} in project {project}: {config}")
-    response = client.networks().addPeering(project=project, network=network, body=config).execute()  # pylint: disable=E1101
+    response = client.networks().addPeering(project=project, network=network, body=config).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -7018,7 +6833,7 @@ def gcp_compute_network_delete(client: Resource, args: dict[str, Any]) -> Comman
     network = args.get("network")
 
     demisto.debug(f"[GCP] Deleting network {network} in project {project}")
-    response = client.networks().delete(project=project, network=network).execute()  # pylint: disable=E1101
+    response = client.networks().delete(project=project, network=network).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -7049,7 +6864,7 @@ def gcp_compute_network_peering_remove(client: Resource, args: dict[str, Any]) -
     config: dict[str, Any] = {"name": args.get("name")}
 
     demisto.debug(f"[GCP] Remove peering config for network {network} in project {project}: {config}")
-    response = client.networks().removePeering(project=project, network=network, body=config).execute()  # pylint: disable=E1101
+    response = client.networks().removePeering(project=project, network=network, body=config).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -7172,7 +6987,7 @@ def compute_address_get(client: Resource, args: dict[str, Any]) -> CommandResult
     address = args.get("address")
 
     demisto.debug(f"[GCP: compute_address_get] Request params: {project_id=}, {region=}, {address=}")
-    response = client.addresses().get(project=project_id, region=region, address=address).execute()  # pylint: disable=E1101
+    response = client.addresses().get(project=project_id, region=region, address=address).execute()
 
     hr = tableToMarkdown(
         f"GCP Compute Address: {address}",
@@ -7227,7 +7042,7 @@ def compute_address_list(client: Resource, args: dict[str, Any]) -> CommandResul
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP: compute_address_list] Request params: {params}")
-    response = client.addresses().list(**params).execute()  # pylint: disable=E1101
+    response = client.addresses().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
 
@@ -7292,7 +7107,7 @@ def compute_address_aggregated_list(client: Resource, args: dict[str, Any]) -> C
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP: compute_address_aggregated_list] Request params: {params}")
-    response = client.addresses().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.addresses().aggregatedList(**params).execute()
     next_token = response.get("nextPageToken")
 
     items: list[dict[str, Any]] = []
@@ -7367,7 +7182,7 @@ def compute_address_insert(client: Resource, args: dict[str, Any]) -> CommandRes
     remove_nulls_from_dictionary(body)
 
     demisto.debug(f"Address insert body for {name} in project {project_id}: {body}")
-    response = client.addresses().insert(project=project_id, region=region, body=body).execute()  # pylint: disable=E1101
+    response = client.addresses().insert(project=project_id, region=region, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Address Insert Operation Started Successfully",
@@ -7406,7 +7221,7 @@ def compute_address_delete(client: Resource, args: dict[str, Any]) -> CommandRes
     address = args.get("address")
 
     demisto.debug(f"[GCP: compute_address_delete] Request params: {project_id=}, {region=}, {address=}")
-    response = client.addresses().delete(project=project_id, region=region, address=address).execute()  # pylint: disable=E1101
+    response = client.addresses().delete(project=project_id, region=region, address=address).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Address Delete Operation Started Successfully",
@@ -7442,7 +7257,7 @@ def compute_global_address_get(client: Resource, args: dict[str, Any]) -> Comman
     address = args.get("address")
 
     demisto.debug(f"[GCP: compute_global_address_get] Request params: {project_id=}, {address=}")
-    response = client.globalAddresses().get(project=project_id, address=address).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().get(project=project_id, address=address).execute()
 
     hr = tableToMarkdown(
         f"GCP Compute Global Address: {address}",
@@ -7494,7 +7309,7 @@ def compute_global_address_list(client: Resource, args: dict[str, Any]) -> Comma
     remove_nulls_from_dictionary(params)
 
     demisto.debug(f"[GCP: compute_global_address_list] Request params: {params}")
-    response = client.globalAddresses().list(**params).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
 
@@ -7566,7 +7381,7 @@ def compute_global_address_insert(client: Resource, args: dict[str, Any]) -> Com
     remove_nulls_from_dictionary(body)
 
     demisto.debug(f"Global address insert body for {name} in project {project_id}: {body}")
-    response = client.globalAddresses().insert(project=project_id, body=body).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().insert(project=project_id, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Global Address Insert Operation Started Successfully",
@@ -7603,7 +7418,7 @@ def compute_global_address_delete(client: Resource, args: dict[str, Any]) -> Com
     address = args.get("address")
 
     demisto.debug(f"[GCP: compute_global_address_delete] Request params: {project_id=}, {address=}")
-    response = client.globalAddresses().delete(project=project_id, address=address).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().delete(project=project_id, address=address).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Global Address Delete Operation Started Successfully",
@@ -7636,9 +7451,7 @@ def gcp_compute_machine_type_get(client: Resource, args: dict[str, Any]) -> Comm
     zone = extract_zone_name(args.get("zone"))
     machine_type = args.get("machine_type")
 
-    response = (
-        client.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()  # pylint: disable=E1101
-    )
+    response = client.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()
     demisto.debug(f"GCP Compute machine type get response for {project_id}: retrieved machine type {response.get('name')}")
 
     readable_output = tableToMarkdown(
@@ -7684,7 +7497,7 @@ def gcp_compute_machine_types_list(client: Resource, args: dict[str, Any]) -> Co
     )
     demisto.debug(f"GCP Compute machine types list request arguments: {kwargs}")
 
-    response = client.machineTypes().list(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().list(**kwargs).execute()
     machine_types = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     demisto.debug(
@@ -7736,7 +7549,7 @@ def gcp_compute_machine_types_aggregated_list(client: Resource, args: dict[str, 
     )
     demisto.debug(f"GCP Compute machine types aggregated list request arguments: {kwargs}")
 
-    response = client.machineTypes().aggregatedList(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().aggregatedList(**kwargs).execute()
     machine_types: list[dict[str, Any]] = []
     for scope, scoped_list in response.get("items", {}).items():
         if warning := scoped_list.get("warning"):
@@ -7785,7 +7598,7 @@ def compute_global_operation_get(client: Resource, args: dict[str, Any]) -> Comm
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    response = client.globalOperations().get(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    response = client.globalOperations().get(project=project_id, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved global operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Global Operation: {operation}",
@@ -7821,7 +7634,7 @@ def compute_zone_operation_get(client: Resource, args: dict[str, Any]) -> Comman
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    response = client.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved zone operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Zone Operation: {operation}",
@@ -7857,7 +7670,7 @@ def compute_region_operation_get(client: Resource, args: dict[str, Any]) -> Comm
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    response = client.regionOperations().get(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    response = client.regionOperations().get(project=project_id, region=region, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved region operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Region Operation: {operation}",
@@ -7909,7 +7722,7 @@ def compute_global_operation_list(client: Resource, args: dict[str, Any]) -> Com
     }
     remove_nulls_from_dictionary(params)
 
-    response = client.globalOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.globalOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} global operations for project {project_id}.")
     if not items:
@@ -7970,7 +7783,7 @@ def compute_zone_operation_list(client: Resource, args: dict[str, Any]) -> Comma
     }
     remove_nulls_from_dictionary(params)
 
-    response = client.zoneOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} zone operations for project {project_id} in zone {zone}.")
     if not items:
@@ -8031,7 +7844,7 @@ def compute_region_operation_list(client: Resource, args: dict[str, Any]) -> Com
     }
     remove_nulls_from_dictionary(params)
 
-    response = client.regionOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.regionOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} region operations for project {project_id} in region {region}.")
     if not items:
@@ -8071,7 +7884,7 @@ def compute_global_operation_delete(client: Resource, args: dict[str, Any]) -> C
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    client.globalOperations().delete(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    client.globalOperations().delete(project=project_id, operation=operation).execute()
     return CommandResults(readable_output=f"Global operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
@@ -8093,7 +7906,7 @@ def compute_zone_operation_delete(client: Resource, args: dict[str, Any]) -> Com
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    client.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    client.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()
     return CommandResults(readable_output=f"Zone operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
@@ -8115,7 +7928,7 @@ def compute_region_operation_delete(client: Resource, args: dict[str, Any]) -> C
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    client.regionOperations().delete(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    client.regionOperations().delete(project=project_id, region=region, operation=operation).execute()
     return CommandResults(readable_output=f"Region operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
@@ -8155,7 +7968,7 @@ def cloud_run_function_list(client: Resource, args: dict[str, Any]) -> CommandRe
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_function_list] Listing functions with params: {params}")
 
-    response = client.projects().locations().functions().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().list(**params).execute()
     functions = response.get("functions", [])
     if not functions:
         return CommandResults(readable_output="No functions found.", raw_response=response)
@@ -8215,7 +8028,7 @@ def cloud_run_location_list(client: Resource, args: dict[str, Any]) -> CommandRe
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_location_list] Listing locations with params: {params}")
 
-    response = client.projects().locations().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().list(**params).execute()
     locations = response.get("locations", [])
     if not locations:
         return CommandResults(readable_output="No locations found.", raw_response=response)
@@ -8260,7 +8073,7 @@ def cloud_run_function_get(client: Resource, args: dict[str, Any]) -> CommandRes
     name = f"projects/{project_id}/locations/{region}/functions/{function_name}"
     demisto.debug(f"[GCP: cloud_run_function_get] Getting function: {name}")
 
-    response = client.projects().locations().functions().get(name=name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().get(name=name).execute()
     readable_output = tableToMarkdown(
         f"GCP Cloud Function: {function_name}",
         response,
@@ -8300,7 +8113,7 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
     demisto.debug(f"[GCP: cloud_function_execute] Executing function: {name}")
 
     # functions().call (synchronous invocation) is only exposed by the v1 Cloud Functions API.
-    response = client.projects().locations().functions().call(name=name, body={"data": data}).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().call(name=name, body={"data": data}).execute()
     readable_output = tableToMarkdown(
         f"GCP Cloud Function Execution: {function_name}",
         response,
