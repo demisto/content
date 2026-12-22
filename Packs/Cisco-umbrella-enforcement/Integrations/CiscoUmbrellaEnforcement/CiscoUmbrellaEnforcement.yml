@@ -101,7 +101,7 @@ script:
     name: umbrella-domain-delete
     compliantpolicies:
       - Domain Blockage
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.15587674
   runonce: true
   script: '-'
   subtype: python3

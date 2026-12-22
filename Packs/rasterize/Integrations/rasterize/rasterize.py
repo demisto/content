@@ -5,9 +5,11 @@ import logging
 import psutil
 import base64
 import fcntl
+import math
 import os
 import pychrome
 import random
+import socket
 import subprocess
 import tempfile
 import threading
@@ -125,18 +127,18 @@ except Exception as e:
 FIRST_CHROME_PORT = 9301
 
 try:
-    env_max_chromes_count = os.getenv("MAX_CHROMES_COUNT", "64")
-    MAX_CHROMES_COUNT = int(env_max_chromes_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROMES_COUNT, {e}")
+    MAX_CHROMES_COUNT = arg_to_number(demisto.params().get("max_chromes_count") or os.getenv("MAX_CHROMES_COUNT")) or 64
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chromes_count, {e}")
     MAX_CHROMES_COUNT = 64
 
 try:
     # Max number of tabs each Chrome will open before not responding for more requests
-    env_max_chrome_tabs_count = os.getenv("MAX_CHROME_TABS_COUNT", "10")
-    MAX_CHROME_TABS_COUNT = int(env_max_chrome_tabs_count)
-except Exception as e:
-    demisto.info(f"Exception trying to parse MAX_CHROME_TABS_COUNT, {e}")
+    MAX_CHROME_TABS_COUNT = (
+        arg_to_number(demisto.params().get("max_chrome_tabs_count") or os.getenv("MAX_CHROME_TABS_COUNT")) or 10
+    )
+except ValueError as e:
+    demisto.info(f"Exception trying to parse max_chrome_tabs_count, {e}")
     MAX_CHROME_TABS_COUNT = 10
 
 # Memory pressure tolerance: if available memory drops below this value while a page is loading,
@@ -184,18 +186,56 @@ MAX_FULLSCREEN_WIDTH = 8000
 MAX_FULLSCREEN_HEIGHT = 8000
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 600, 800
 
+# Full-screen captures render the page's whole content area into one bitmap (4 bytes per pixel, plus
+# the PNG and base64 copies). Very large pages (e.g. 15000x7000 px) exceed a 1 GiB container during the
+# capture, so the capture is scaled down to stay within this pixel budget and the 8000px side limit.
+try:
+    MAX_FULLSCREEN_PIXELS = int(os.getenv("MAX_FULLSCREEN_PIXELS", "32000000"))
+except Exception as e:
+    demisto.info(f"Exception trying to parse MAX_FULLSCREEN_PIXELS, {e}")
+    MAX_FULLSCREEN_PIXELS = 32_000_000
+
 # Local Chrome
 LOCAL_CHROME_HOST = "127.0.0.1"
 
-CHROME_LOG_FILE_PATH = "/var/chrome_headless.log"
-CHROME_INSTANCES_FILE_PATH = "/var/chrome_instances.json"
+
+def get_rasterize_state_dir(preferred_dir: str = "/var") -> str:
+    """Returns a writable directory for the Chrome bookkeeping files (instances file, lock file, Chrome log).
+
+    When the container runs as a non-root user (for example `podman run --user <uid>`), /var is not writable.
+    The instances file is written with a temp file + atomic rename, which needs write access to the directory,
+    so on such hosts nothing was saved: every execution started a new Chrome and never terminated it.
+
+    Args:
+        preferred_dir (str): The directory to use when it is writable.
+
+    Returns:
+        str: `preferred_dir` if it is writable, otherwise the system temp directory.
+    """
+    if os.access(preferred_dir, os.W_OK):
+        return preferred_dir
+    return tempfile.gettempdir()
+
+
+RASTERIZE_STATE_DIR = get_rasterize_state_dir()
+CHROME_LOG_FILE_PATH = os.path.join(RASTERIZE_STATE_DIR, "chrome_headless.log")
+CHROME_INSTANCES_FILE_PATH = os.path.join(RASTERIZE_STATE_DIR, "chrome_instances.json")
 # Cross-process mutex: serialises concurrent rasterize-email / rasterize-html
 # executions so they do not race over the single Chrome instance in lightweight
 # mode.  The lock is held for the entire perform_rasterize call (chrome_manager
 # → rasterize → terminate_chrome).  A blocking flock with a generous timeout is
 # used so that a crashed holder (OOM-killed container) never deadlocks waiters —
 # the OS releases the lock automatically when the file descriptor is closed.
-RASTERIZE_LOCK_FILE_PATH = "/var/rasterize.lock"
+RASTERIZE_LOCK_FILE_PATH = os.path.join(RASTERIZE_STATE_DIR, "rasterize.lock")
+
+# Chrome prints these to stderr when it starts (or fails to start) its DevTools server.
+# Used to make sure the Chrome that answers on a port is the one we launched (see verify_chrome_ownership).
+DEVTOOLS_LISTENING_PATTERN = r"DevTools listening on ws://[^\s/]+:{port}/devtools/browser/([\w-]+)"
+DEVTOOLS_BIND_FAILED_MESSAGE = "Cannot start http server for devtools"
+# How long to wait for Chrome's "DevTools listening" line after the port already answers.
+CHROME_OWNERSHIP_GRACE_SECONDS = 5
+# How many ports to try when a new Chrome cannot take its DevTools port.
+CHROME_START_ATTEMPTS = 3
 
 
 class RasterizeType(Enum):
@@ -1262,7 +1302,77 @@ def get_chrome_browser(port: str) -> pychrome.Browser | None:
     return None
 
 
-def wait_for_started_chrome(port: str, process: subprocess.Popen) -> pychrome.Browser | None:
+class ChromePortTakenError(Exception):
+    """The DevTools port of a newly launched Chrome is served by a different Chrome."""
+
+
+def get_file_size(file_path: str) -> int:
+    """Returns the size of a file in bytes, or 0 if it cannot be read."""
+    try:
+        return os.path.getsize(file_path)
+    except OSError:
+        return 0
+
+
+def read_chrome_log_from(offset: int) -> str:
+    """Returns the Chrome log content written after `offset`, or an empty string if it cannot be read."""
+    try:
+        with open(CHROME_LOG_FILE_PATH, "rb") as log_file:
+            log_file.seek(offset)
+            return log_file.read().decode("utf-8", errors="replace")
+    except OSError as ex:
+        demisto.debug(f"read_chrome_log_from: could not read {CHROME_LOG_FILE_PATH}: {ex}")
+        return ""
+
+
+def get_browser_id(browser: pychrome.Browser) -> str | None:
+    """Returns the DevTools browser id (the last part of webSocketDebuggerUrl) of a connected Chrome."""
+    try:
+        websocket_url = browser.version(timeout=CHROME_STARTUP_POLL_REQUEST_TIMEOUT_SECONDS).get("webSocketDebuggerUrl", "")
+    except Exception as ex:
+        demisto.debug(f"get_browser_id: could not read the browser version: {ex}")
+        return None
+    return websocket_url.rsplit("/", 1)[-1] or None
+
+
+def verify_chrome_ownership(browser: pychrome.Browser, port: str, process: subprocess.Popen, log_offset: int) -> None:
+    """Makes sure the Chrome that answers on `port` is the Chrome we just launched.
+
+    When containers share the host network, the port can already be taken by a Chrome of another container.
+    Our Chrome then fails to bind its DevTools server but keeps running, and connecting to the port reaches the
+    other Chrome, which cannot open this container's local files (rasterize-email / rasterize-html fail with a
+    chrome-error page). Chrome prints "DevTools listening on ws://...:<port>/devtools/browser/<id>" when it binds
+    the port and "Cannot start http server for devtools" when it cannot.
+
+    Args:
+        browser (pychrome.Browser): The browser connected on `port`.
+        port (str): The DevTools port our Chrome was launched with.
+        process (subprocess.Popen): Our Chrome process.
+        log_offset (int): The Chrome log size before our Chrome was launched.
+
+    Raises:
+        ChromePortTakenError: If the port is served by a different Chrome.
+    """
+    listening_pattern = DEVTOOLS_LISTENING_PATTERN.format(port=port)
+    deadline = time.monotonic() + CHROME_OWNERSHIP_GRACE_SECONDS  # pylint: disable=E9003
+    while time.monotonic() < deadline:  # pylint: disable=E9003
+        log_text = read_chrome_log_from(log_offset)
+        if DEVTOOLS_BIND_FAILED_MESSAGE in log_text:
+            raise ChromePortTakenError(f"Chrome (pid {process.pid}) could not bind DevTools port {port}, it is already in use.")
+        match = re.search(listening_pattern, log_text)
+        if match:
+            connected_browser_id = get_browser_id(browser)
+            if connected_browser_id and connected_browser_id != match.group(1):
+                raise ChromePortTakenError(
+                    f"Port {port} is served by another Chrome ({connected_browser_id=}, ours={match.group(1)})."
+                )
+            demisto.debug(f"verify_chrome_ownership: Chrome on port {port} is ours (pid {process.pid}).")
+            return
+        time.sleep(CHROME_STARTUP_POLL_INTERVAL_SECONDS)  # pylint: disable=E9003
+    demisto.debug(f"verify_chrome_ownership: no DevTools line for port {port} in the Chrome log, assuming it is ours.")
+
+
+def wait_for_started_chrome(port: str, process: subprocess.Popen, log_offset: int | None = None) -> pychrome.Browser | None:
     """Waits for a Chrome process that was just launched to accept DevTools connections.
 
     On CPU-limited script workers (e.g. lightweight mode, where every command cold-starts Chrome)
@@ -1273,9 +1383,14 @@ def wait_for_started_chrome(port: str, process: subprocess.Popen) -> pychrome.Br
     Args:
         port (str): The remote debugging port Chrome was launched with.
         process (subprocess.Popen): The launched Chrome process.
+        log_offset (int | None): The Chrome log size before Chrome was launched. When given, the connected
+            Chrome is verified to be the launched one (see verify_chrome_ownership).
 
     Returns:
         pychrome.Browser | None: The connected browser, or None if Chrome exited or did not come up in time.
+
+    Raises:
+        ChromePortTakenError: If the port is served by a different Chrome.
     """
     browser_url = f"http://{LOCAL_CHROME_HOST}:{port}"
     start_time = time.monotonic()
@@ -1292,6 +1407,8 @@ def wait_for_started_chrome(port: str, process: subprocess.Popen) -> pychrome.Br
             browser = pychrome.Browser(url=browser_url)
             tabs_count = len(browser.list_tab(timeout=CHROME_STARTUP_POLL_REQUEST_TIMEOUT_SECONDS))
             demisto.debug(f"Connected to Chrome on port {port} with {tabs_count} tabs after {elapsed:.1f}s, {attempt=}")
+            if log_offset is not None:
+                verify_chrome_ownership(browser, port, process, log_offset)
             return browser
         except requests.exceptions.RequestException as exp:
             demisto.debug(f"Chrome on port {port} not ready yet, {elapsed=:.1f}s, {attempt=}: {type(exp).__name__}")
@@ -1504,10 +1621,11 @@ def get_chrome_options(default_options, user_options):
 
 def start_chrome_headless(chrome_port, instance_id, chrome_options, chrome_binary=CHROME_EXE):
     try:
+        log_offset = get_file_size(CHROME_LOG_FILE_PATH)
         logfile = open(CHROME_LOG_FILE_PATH, "ab")
 
-        default_chrome_options = CHROME_OPTIONS
-        default_chrome_options.append(f"--remote-debugging-port={chrome_port}")
+        # Copy the defaults: appending to CHROME_OPTIONS itself would accumulate ports across launches.
+        default_chrome_options = [*CHROME_OPTIONS, f"--remote-debugging-port={chrome_port}"]
         subprocess_options = [chrome_binary]
         user_chrome_options = demisto.params().get(CHROME_INSTANCE_OPTIONS, "")
         subprocess_options.extend(get_chrome_options(default_chrome_options, user_chrome_options))
@@ -1518,7 +1636,11 @@ def start_chrome_headless(chrome_port, instance_id, chrome_options, chrome_binar
 
         if process:
             demisto.debug(f"New Chrome session active on {chrome_port=}: {chrome_options=} {chrome_options=}")
-            browser = wait_for_started_chrome(chrome_port, process)
+            try:
+                browser = wait_for_started_chrome(chrome_port, process, log_offset=log_offset)
+            except ChromePortTakenError:
+                process.kill()
+                raise
             if browser:
                 new_chrome_instance = {
                     chrome_port: {INSTANCE_ID: instance_id, CHROME_INSTANCE_OPTIONS: chrome_options, RASTERIZATION_COUNT: 0}
@@ -1665,7 +1787,10 @@ def chrome_manager_one_port() -> tuple[pychrome.Browser | None, str | None]:
         return generate_new_chrome_instance(instance_id, chrome_options)
     if chrome_options in chrome_options_dict:
         demisto.debug("chrome_manager: condition chrome_options in chrome_options_dict is true")
-        browser = get_chrome_browser(chrome_port)
+        # Reuse the saved Chrome only if it still runs in this container. Otherwise get_chrome_browser would still
+        # connect to the port, and when containers share the host network that can be another container's Chrome
+        # that took the port after ours died (it cannot open this container's local files).
+        browser = get_chrome_browser(chrome_port) if get_chrome_processes(chrome_port) else None
         if browser:
             return browser, chrome_port
         # The saved record points to a Chrome that is no longer running (e.g. it crashed, or the previous
@@ -1709,24 +1834,57 @@ def find_existing_chrome_port() -> str | None:
 
 
 def generate_new_chrome_instance(instance_id: str, chrome_options: str) -> tuple[Any | None, str | None]:
-    chrome_port = generate_chrome_port()
-    if chrome_port is None:
-        # Try to reconnect to the already-running Chrome instead of failing.
-        chrome_port = find_existing_chrome_port()
+    for attempt in range(1, CHROME_START_ATTEMPTS + 1):
+        chrome_port = generate_chrome_port()
         if chrome_port is None:
-            demisto.error("generate_new_chrome_instance: no available or existing Chrome port found.")
-            return None, None
-        demisto.info(f"generate_new_chrome_instance: reconnecting to existing Chrome on port {chrome_port}")
-        browser = get_chrome_browser(chrome_port)
-        if browser:
-            new_chrome_instance = {
-                chrome_port: {INSTANCE_ID: instance_id, CHROME_INSTANCE_OPTIONS: chrome_options, RASTERIZATION_COUNT: 0}
-            }
-            add_new_chrome_instance(new_chrome_instance_content=new_chrome_instance)
-            return browser, chrome_port
-        demisto.error(f"generate_new_chrome_instance: could not connect to existing Chrome on port {chrome_port}")
+            return reconnect_to_existing_chrome(instance_id, chrome_options)
+        try:
+            return start_chrome_headless(chrome_port, instance_id, chrome_options)
+        except ChromePortTakenError as ex:
+            # Another container took the port between the free-port check and the launch. Try another port.
+            demisto.info(f"generate_new_chrome_instance: {ex} Attempt {attempt}/{CHROME_START_ATTEMPTS}.")
+    demisto.error(f"generate_new_chrome_instance: could not start Chrome on a free port after {CHROME_START_ATTEMPTS} attempts.")
+    return None, None
+
+
+def reconnect_to_existing_chrome(instance_id: str, chrome_options: str) -> tuple[Any | None, str | None]:
+    """Reconnects to an already-running Chrome of this container when no free port is left."""
+    chrome_port = find_existing_chrome_port()
+    if chrome_port is None:
+        demisto.error("generate_new_chrome_instance: no available or existing Chrome port found.")
         return None, None
-    return start_chrome_headless(chrome_port, instance_id, chrome_options)
+    demisto.info(f"generate_new_chrome_instance: reconnecting to existing Chrome on port {chrome_port}")
+    browser = get_chrome_browser(chrome_port)
+    if browser:
+        new_chrome_instance = {
+            chrome_port: {INSTANCE_ID: instance_id, CHROME_INSTANCE_OPTIONS: chrome_options, RASTERIZATION_COUNT: 0}
+        }
+        add_new_chrome_instance(new_chrome_instance_content=new_chrome_instance)
+        return browser, chrome_port
+    demisto.error(f"generate_new_chrome_instance: could not connect to existing Chrome on port {chrome_port}")
+    return None, None
+
+
+def is_port_in_use(port: int | str, host: str = LOCAL_CHROME_HOST) -> bool:
+    """Checks whether any process accepts TCP connections on host:port.
+
+    get_chrome_processes only sees the processes of the current container (its own PID namespace). Containers that
+    share the host network also share 127.0.0.1, so a port can be taken by a Chrome that /proc does not show.
+
+    Args:
+        port (int | str): The port to check.
+        host (str): The host to connect to.
+
+    Returns:
+        bool: True if a connection to host:port succeeds.
+    """
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1)
+            return sock.connect_ex((host, int(port))) == 0
+    except OSError as ex:
+        demisto.debug(f"is_port_in_use: could not check {host}:{port}, assuming it is free. {ex}")
+        return False
 
 
 def generate_chrome_port() -> str | None:
@@ -1739,6 +1897,11 @@ def generate_chrome_port() -> str | None:
         demisto.debug(f"Found {len_running_chromes=} on port {chrome_port}")
 
         if len_running_chromes == 0:
+            if is_port_in_use(chrome_port):
+                # No Chrome of this container uses the port, but something else listens on it - usually a Chrome
+                # of another container that shares the host network (podman/docker --network=host).
+                demisto.debug(f"Port {chrome_port} is already in use by a process outside this container, skipping it.")
+                continue
             # There's no Chrome listening on that port, Start a new Chrome there
             demisto.debug(f"No Chrome found on port {chrome_port}, using the port.")
             return str(chrome_port)
@@ -1882,6 +2045,37 @@ def backoff(polled_item: Any, wait_time=DEFAULT_WAIT_TIME, polling_interval=DEFA
     return polled_item, operation_time
 
 
+def compute_full_screen_capture_scale(content_width: float, content_height: float, base_scale: float) -> float:
+    """
+    Computes the scale of a full-screen capture so the output image stays within the side limits
+    (MAX_FULLSCREEN_WIDTH / MAX_FULLSCREEN_HEIGHT) and the pixel budget (MAX_FULLSCREEN_PIXELS).
+    Scaling down, rather than cropping, keeps the whole page visible in the image.
+
+    Args:
+        content_width: The page content width in CSS pixels.
+        content_height: The page content height in CSS pixels.
+        base_scale: The scale to use when the page is within all limits.
+
+    Returns:
+        float: The capture scale, never larger than base_scale.
+    """
+    if content_width <= 0 or content_height <= 0:
+        return base_scale
+
+    scale = min(
+        base_scale,
+        MAX_FULLSCREEN_WIDTH / content_width,
+        MAX_FULLSCREEN_HEIGHT / content_height,
+        math.sqrt(MAX_FULLSCREEN_PIXELS / (content_width * content_height)),
+    )
+    if scale < base_scale:
+        demisto.debug(
+            f"compute_full_screen_capture_scale: page {content_width}x{content_height} exceeds the full-screen limits, "
+            f"scaling the capture from {base_scale} to {scale:.3f}"
+        )
+    return scale
+
+
 def screenshot_image(
     browser: pychrome.Browser,
     tab: pychrome.Tab,
@@ -1975,9 +2169,10 @@ def screenshot_image(
     try:
         if full_screen:
             viewport = css_content_size
-            viewport["scale"] = (
-                1 if not IS_LIGHTWEIGHT else 0.75
-            )  # In lightweight mode, use a smaller scale to reduce memory usage.
+            # In lightweight mode, use a smaller scale to reduce memory usage.
+            base_scale = 1 if not IS_LIGHTWEIGHT else 0.75
+            viewport["scale"] = compute_full_screen_capture_scale(viewport["width"], viewport["height"], base_scale)
+            demisto.debug(f"Full-screen capture {viewport=}, {tab.id=}, {path=}")
             screenshot_data = tab.Page.captureScreenshot(clip=viewport, captureBeyondViewport=True, _timeout=SCREENSHOT_TIMEOUT)[
                 "data"
             ]
@@ -2388,9 +2583,10 @@ def perform_rasterize(
                 demisto.debug(f"perform_rasterize: error closing rasterize lock fd: {close_ex}. {path=}")
         _rasterize_lock_fd = None
 
-    browser, chrome_port = chrome_manager_one_port()
-
     try:
+        # Inside the try: if starting Chrome raises, the finally block must still release the rasterize lock,
+        # otherwise every later execution in this process waits for the lock timeout.
+        browser, chrome_port = chrome_manager_one_port()
         if browser:
             # Reclaim tabs leaked by earlier executions that were killed by the engine's
             # dispatch timeout before TabLifecycleManager.__exit__ could run.
@@ -2544,6 +2740,26 @@ def return_err_or_warn(msg):  # pragma: no cover
     return_error(msg) if WITH_ERRORS else return_warning(msg, exit=True)
 
 
+def get_single_rasterize_output(rasterize_output: list | None) -> Any:
+    """Returns the data of the first rasterization result of a single-path rasterize command.
+
+    perform_rasterize returns an empty list when the path failed to render (it reports the failure reason in its
+    own entry), so indexing the result directly hid that reason behind "list index out of range".
+
+    Args:
+        rasterize_output (list | None): The perform_rasterize result.
+
+    Returns:
+        Any: The rasterized data (image or PDF bytes).
+
+    Raises:
+        DemistoException: If there is no rasterization result.
+    """
+    if not rasterize_output:
+        raise DemistoException("The page could not be rendered. See the previous entry for the reason.")
+    return rasterize_output[0][0]
+
+
 # region CommandHandlers
 def rasterize_image_command():
     args = demisto.args()
@@ -2605,7 +2821,7 @@ def rasterize_email_command():  # pragma: no cover
                 full_screen=full_screen,
             )
 
-            res = fileResult(filename=file_name, data=rasterize_output[0][0])
+            res = fileResult(filename=file_name, data=get_single_rasterize_output(rasterize_output))
     except Exception as err:
         demisto.error(str(err))
         return_error(f"Failed to rasterize email: {err}")
@@ -2696,7 +2912,7 @@ def rasterize_html_command():
         full_screen=full_screen,
     )
 
-    res = fileResult(filename=file_name, data=output[0][0])
+    res = fileResult(filename=file_name, data=get_single_rasterize_output(output))
     if rasterize_type == "png":
         res["Type"] = entryTypes["image"]
     return_results(res)
