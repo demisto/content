@@ -16,7 +16,7 @@ With the ANY.RUN content pack for Cortex XSOAR, your
 organization can:
 
 * Submit files and URLs to a secure sandbox for analysis across Windows, Linux, and Android to streamline triage.
-* Retrieve detailed reports in JSON, HTML, or IoC formats for incident response.
+* Retrieve AI summaries, full or Tier1 HTML reports, JSON summaries, and IOCs for incident response.
 * Ingest fresh threat data in real time from over 15,000 organizations for threat hunting.
 * Query threat details for IoCs, indicators of attack (IoAs), and indicators of behavior (IoBs) to enrich incident investigations.
 * Automate workflows using Cortex XSOAR playbooks to reduce manual workload.

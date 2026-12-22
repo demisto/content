@@ -273,8 +273,8 @@ tasks:
     task:
       id: f5fd0cff-7854-497b-ac41-daabaf401d7c
       version: -1
-      name: '[ANY.RUN] Get analysis summary'
-      description: Returns the analysis report summary.
+      name: '[ANY.RUN] Download full HTML report'
+      description: Attaches the full HTML report if the Tier1 report was unavailable.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -289,13 +289,15 @@ tasks:
         simple: html
       task_uuid:
         simple: ${ANYRUN_DetonateUrlLinux.TaskID}
+      execution-timeout:
+        simple: "60"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
-          "x": 387.5,
-          "y": 1525
+          "x": 647.5,
+          "y": 1875
         }
       }
     note: false
@@ -305,6 +307,7 @@ tasks:
     quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
+    continueonerror: true
   "5":
     id: "5"
     taskid: 112fe74f-1801-42e0-bd7d-e6f1146bf06c
@@ -323,7 +326,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 2225
+          "y": 2575
         }
       }
     note: false
@@ -421,7 +424,7 @@ tasks:
       id: b4ff7512-562f-4330-aaaf-ded4e269e842
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Check whether the values provided in arguments are equal. If either of the arguments are missing, no is returned.
+      description: Retrieves reports and indicators only for malicious or suspicious analyses.
       type: condition
       iscommand: false
       brand: ""
@@ -429,19 +432,19 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "3"
+      - "50"
     separatecontext: false
     conditions:
     - label: "yes"
       condition:
-      - - operator: isNotEqualString
+      - - operator: match
           left:
             value:
               simple: ANYRUN.SandboxAnalysisReportVerdict
             iscontext: true
           right:
             value:
-              simple: No threats detected
+              simple: '^(Malicious|Suspicious)( activity)?$'
     continueonerrortype: ""
     view: |-
       {
@@ -523,7 +526,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1700
+          "y": 2050
         }
       }
     note: false
@@ -569,7 +572,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1875
+          "y": 2225
         }
       }
     note: false
@@ -612,7 +615,7 @@ tasks:
       {
         "position": {
           "x": 620,
-          "y": 2050
+          "y": 2400
         }
       }
     note: false
@@ -620,6 +623,92 @@ tasks:
     ignoreworker: false
     skipunavailable: false
     quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "50":
+    id: "50"
+    taskid: 15ce8c1a-d02e-4da5-9eba-679250729eec
+    type: regular
+    task:
+      id: 15ce8c1a-d02e-4da5-9eba-679250729eec
+      version: -1
+      name: '[ANY.RUN] Get AI summary'
+      description: Posts the executive summary and execution flow, using the attack chain if the execution flow is unavailable.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "51"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: ai
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlLinux.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 1525
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "51":
+    id: "51"
+    taskid: 43d8d268-2ce2-40c5-a9ce-9f523838b6db
+    type: regular
+    task:
+      id: 43d8d268-2ce2-40c5-a9ce-9f523838b6db
+      version: -1
+      name: '[ANY.RUN] Download Tier1 HTML report'
+      description: Attaches the Tier1 HTML report. On failure, downloads the full HTML report.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#error#':
+      - "3"
+      '#none#':
+      - "10"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: tier1-html
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlLinux.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: errorPath
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 1700
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
 system: true
@@ -630,7 +719,7 @@ view: |-
     },
     "paper": {
       "dimensions": {
-        "height": 2235,
+        "height": 2585,
         "width": 1250,
         "x": 50,
         "y": 50

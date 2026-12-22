@@ -1064,7 +1064,7 @@ script:
       required: true
       type: String
     - auto: PREDEFINED
-      description: 'Report format.'
+      description: 'Select summary for a JSON file, html or tier1-html for an HTML file, ai for the AI summary, or ioc for indicators.'
       name: report_format
       defaultValue: 'summary'
       required: false
@@ -1072,6 +1072,8 @@ script:
       predefined:
       - 'summary'
       - 'html'
+      - 'tier1-html'
+      - 'ai'
       - 'ioc'
     - auto: PREDEFINED
       description: 'Whether to also build Cortex XDR IOC objects when report_format is ioc.'
@@ -1083,8 +1085,20 @@ script:
       - 'true'
       - 'false'
     name: anyrun-get-analysis-report
-    description: 'Returns the analysis report summary.'
+    description: 'Retrieves an analysis report, AI summary, or indicators for an ANY.RUN task.'
     outputs:
+    - contextPath: ANYRUN.AISummary.TaskID
+      description: 'The ANY.RUN task UUID for the AI summary.'
+      type: String
+    - contextPath: ANYRUN.AISummary.ExecutiveSummary
+      description: 'The executive summary of the analysis.'
+      type: String
+    - contextPath: ANYRUN.AISummary.ExecutionFlow
+      description: "The execution flow of the analyzed file."
+      type: String
+    - contextPath: ANYRUN.AISummary.AttackChain
+      description: "The attack chain of the analyzed URL."
+      type: String
     - contextPath: ANYRUN.IOCs
       description: 'A comma-separated string of IOC values from the report.'
       type: String

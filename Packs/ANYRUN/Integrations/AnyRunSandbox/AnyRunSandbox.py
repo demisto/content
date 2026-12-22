@@ -1,6 +1,8 @@
 import json
+import re
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from html import escape
 
 from anyrun import RunTimeException
 from anyrun.connectors import SandboxConnector
@@ -515,7 +517,35 @@ def create_indicators(
     return ioc_details, readable_output, ioc_values
 
 
-def get_analysis_report(params: dict, args: dict) -> None:  # pragma: no cover
+def ai_summary_result(report: object, task_uuid: str) -> CommandResults:
+    """Show the executive summary and prefer execution flow over attack chain."""
+    summary = report.get("aiSummary") if isinstance(report, dict) else None
+    outputs = {"TaskID": task_uuid}
+    readable = []
+    for title in ("Executive summary", "Execution flow", "Attack chain"):
+        value = summary.get(title) if isinstance(summary, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            continue
+
+        outputs[title.title().replace(" ", "")] = value
+
+        text = re.sub(r"(?<=[.!?]) +(?=\d+\.\s)", "\n", value.strip())
+
+        readable.append(f"### {title}\n\n{stringEscapeMD(escape(text, quote=False))}")
+        if title == "Execution flow":
+            break
+
+    return CommandResults(
+        readable_output="\n\n".join(readable) or f"No AI summary available for task {task_uuid}.",
+        outputs_prefix="ANYRUN.AISummary",
+        outputs=outputs,
+        raw_response=report,
+        replace_existing=True,
+        ignore_auto_extract=True,
+    )
+
+
+def get_analysis_report(params: dict, args: dict) -> None:
     task_uuid = args.get("task_uuid", "")
     report_format = args.get("report_format", "summary")
     root_url = params.get("root_url") or DEFAULT_ROOT_URL
@@ -534,8 +564,14 @@ def get_analysis_report(params: dict, args: dict) -> None:  # pragma: no cover
 
         report = connector.get_analysis_report(task_uuid, report_format=report_format)
 
-        if report_format == "html":
-            return_results(fileResult(f"anyrun_report_{task_uuid}.html", report))
+        if report_format == "ai":
+            return_results(ai_summary_result(report, task_uuid))
+        elif report_format in ("html", "tier1-html"):
+            if not isinstance(report, (str, bytes)) or not report.strip():
+                return_error(f"ANY.RUN returned no {report_format} report for task {task_uuid}.")
+                return
+            prefix = "anyrun_tier1_report" if report_format == "tier1-html" else "anyrun_report"
+            return_results(fileResult(f"{prefix}_{task_uuid}.html", report))
         elif report_format == "json":
             return_results(fileResult(f"anyrun_report_{task_uuid}.json", json.dumps(report)))
         elif report_format == "ioc":

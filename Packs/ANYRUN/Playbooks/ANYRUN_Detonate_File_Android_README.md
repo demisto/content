@@ -1,5 +1,7 @@
 This playbook submits a file extracted from an incident attachment to the ANY.RUN cloud sandbox for dynamic analysis in an Android environment. It helps to automate malware detonation and behavior observation on Android OS.
 
+For malicious or suspicious verdicts, the playbook posts the executive summary in the War Room, followed by the execution flow or, if unavailable, the attack chain. It then attaches the Tier1 HTML report. If Tier1 is unavailable, it requests the full HTML report. Each report step has a 60-second timeout. Missing reports do not block IOC processing.
+
 ## Dependencies
 
 This playbook uses the following sub-playbooks, integrations, and scripts.

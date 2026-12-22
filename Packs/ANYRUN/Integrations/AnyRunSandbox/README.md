@@ -9,8 +9,9 @@ ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool fo
     * Ubuntu, Debian
     * Android
 2. Retrieve report details for a given analysis task ID in various formats:
-    * Json summary
-    * HTML
+    * JSON summary
+    * Full HTML or Tier1 HTML
+    * AI summary with execution flow or attack chain
     * IOCs
 3. View history of analysis tasks.
 4. View personal analysis limits.
@@ -390,7 +391,11 @@ There is no context output for this command.
 ### anyrun-get-analysis-report
 
 ***
-Returns the analysis report summary.
+Retrieves an analysis report, AI summary, or indicators for an ANY.RUN task.
+
+The `ai` format displays the executive summary first, followed by the execution flow. If the execution flow is missing or empty, it displays the attack chain instead. The original text is available in context. The `tier1-html` format attaches the Tier1 report as `anyrun_tier1_report_<task_uuid>.html`.
+
+For malicious or suspicious verdicts, the detonation playbooks request the AI summary first, then Tier1 HTML. If Tier1 is unavailable, the playbooks request full HTML. Each of these steps has a 60-second timeout. IOC processing continues even if all three requests fail.
 
 #### Base Command
 
@@ -401,13 +406,24 @@ Returns the analysis report summary.
 | **Argument Name** | **Description**                                                             | **Required** |
 | --- |-----------------------------------------------------------------------------| --- |
 | task_uuid | Sandbox task uuid.                                                          | Required |
-| report_format | Report format. Possible values are: summary, html, ioc. Default is summary. | Optional |
+| report_format | Choose `summary` (JSON file, default), `html`, `tier1-html`, `ai`, or `ioc`. | Optional |
+| create_xdr_iocs | Build Cortex XDR IOC objects when the format is `ioc`. Defaults to false. | Optional |
+
+#### Command examples
+
+`!anyrun-get-analysis-report task_uuid="<task_uuid>" report_format=ai`
+
+`!anyrun-get-analysis-report task_uuid="<task_uuid>" report_format=tier1-html`
 
 #### Context Output
 
 | **Path**                                                                 | **Type** | **Description**                                         |
 |--------------------------------------------------------------------------| --- |---------------------------------------------------------|
-| ANYRUN.IOCs                                                              | String | A comma-separated string of IOC values from the report.' |
+| ANYRUN.AISummary.TaskID | String | The task UUID for the AI summary. |
+| ANYRUN.AISummary.ExecutiveSummary | String | The executive summary of the analysis. |
+| ANYRUN.AISummary.ExecutionFlow | String | The execution flow of the analyzed file. |
+| ANYRUN.AISummary.AttackChain | String | The attack chain of the analyzed URL. |
+| ANYRUN.IOCs                                                              | String | A comma-separated string of IOC values from the report. |
 | ANYRUN.SandboxAnalysis.mitre.name                                        | String | MITRE Technic text description.                         |
 | ANYRUN.SandboxAnalysis.mitre.phases                                      | String | MITRE Technic phases.                                   |
 | ANYRUN.SandboxAnalysis.mitre.id                                          | String | MITRE Technic identifier.                               |
