@@ -1287,7 +1287,7 @@ script:
     - contextPath: InfoFile.Type
       description: The web artifacts file type.
       type: string
-  dockerimage: demisto/python3:3.12.14.13053055
+  dockerimage: demisto/python3:3.12.16.15725557
   runonce: false
   script: '-'
   subtype: python3
