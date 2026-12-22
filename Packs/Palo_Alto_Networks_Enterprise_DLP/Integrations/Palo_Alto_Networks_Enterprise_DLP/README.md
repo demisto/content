@@ -244,6 +244,76 @@ Gets the full details of a DLP incident, including the user, URL, source and des
 
 ```!pan-dlp-get-incident-details incident_id=1b4e28ba-2fa1-11d2-883f-0016d3cca427```
 
+#### Context Example
+
+```json
+{
+    "DLP": {
+        "Incident": {
+            "id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+            "tsg_id": "1000000000",
+            "control_point": "NGFW",
+            "created_date": 1700000000000000,
+            "modified_date": 1700000000000000,
+            "status": "New",
+            "severity": "1",
+            "direction": "upload",
+            "report_id": "1234567890",
+            "report_date": 1700000000000000,
+            "source_region": "US",
+            "source": "10.0.0.1",
+            "destination": "10.0.0.2",
+            "url": "https://example.com/upload",
+            "action": "alert",
+            "asset_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+            "asset_name": "document.pdf",
+            "asset_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "asset_size": 118716.0,
+            "app_id": "109",
+            "app_type": "web-browsing",
+            "app_tags": [],
+            "data_profiles": [
+                {
+                    "id": "1001",
+                    "name": "Encrypted File",
+                    "version": 5
+                },
+                {
+                    "id": "1002",
+                    "is_parent": true,
+                    "name": "RFC1918 Profile",
+                    "version": 4
+                }
+            ],
+            "data_patterns": [
+                {
+                    "id": "0123456789abcdef01234567",
+                    "name": "Encrypted File Pattern",
+                    "high_confidence_frequency": 1
+                }
+            ],
+            "peripheral_info": {},
+            "policy": {
+                "policy_type": "network"
+            },
+            "device_info": {
+                "ip": "10.0.0.1",
+                "loggedin_users": [],
+                "serial_number": "000000000000"
+            },
+            "endpoint_os_info": {},
+            "user_id": "user@example.com",
+            "exception_rule_results": [],
+            "user_email": "user@example.com",
+            "user_name": "Test User",
+            "user_location": "HQ",
+            "user_department": "Finance",
+            "user_manager": "CN=Test Manager,DC=example,DC=com"
+        }
+    }
+}
+```
+
 #### Human Readable Output
 
 >### DLP Incident 1b4e28ba-2fa1-11d2-883f-0016d3cca427

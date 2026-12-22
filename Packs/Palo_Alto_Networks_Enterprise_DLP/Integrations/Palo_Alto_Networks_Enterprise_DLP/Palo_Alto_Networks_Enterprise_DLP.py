@@ -96,6 +96,23 @@ XSOAR_SEVERITY_BY_DLP_SEVERITY = {
 }
 # Characters that could break out of a quoted filter literal.
 UNSAFE_FILTER_VALUE = re.compile(r"['\\\x00-\x1f]")
+# Columns of the pan-dlp-get-incident-details human-readable table, in display order.
+INCIDENT_DETAILS_HEADERS = [
+    "ID",
+    "Status",
+    "Severity",
+    "Action",
+    "Channel",
+    "User Email",
+    "User Name",
+    "User Department",
+    "User Manager",
+    "URL",
+    "Source",
+    "Destination",
+    "Asset Name",
+    "Data Profiles",
+]
 
 # Last run
 LAST_RUN_KEY = "last_run"
@@ -574,24 +591,6 @@ def get_dlp_report_command(client: Client, args: dict) -> CommandResults:
     service_name = args.get("service_name")
     report_json, _ = client.get_dlp_report(report_id, fetch_snippets, service_name)
     return parse_dlp_report(report_json)
-
-
-INCIDENT_DETAILS_HEADERS = [
-    "ID",
-    "Status",
-    "Severity",
-    "Action",
-    "Channel",
-    "User Email",
-    "User Name",
-    "User Department",
-    "User Manager",
-    "URL",
-    "Source",
-    "Destination",
-    "Asset Name",
-    "Data Profiles",
-]
 
 
 def incident_details_to_human_readable(incident_id: str, incident: dict) -> str:

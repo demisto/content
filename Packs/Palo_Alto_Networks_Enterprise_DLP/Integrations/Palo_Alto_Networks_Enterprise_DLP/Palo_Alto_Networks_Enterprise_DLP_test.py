@@ -1936,8 +1936,9 @@ def test_get_incident_details_polling_interval_and_timeout(requests_mock, mocker
     """
     import importlib
 
-    import Palo_Alto_Networks_Enterprise_DLP as dlp_module
     from CommonServerPython import ScheduledCommand
+
+    dlp_module = importlib.import_module("Palo_Alto_Networks_Enterprise_DLP")
 
     mocker.patch.object(ScheduledCommand, "raise_error_if_not_supported")
     requests_mock.get(INCIDENT_DETAILS_URL, json={"status": "PENDING", "rows": []})
