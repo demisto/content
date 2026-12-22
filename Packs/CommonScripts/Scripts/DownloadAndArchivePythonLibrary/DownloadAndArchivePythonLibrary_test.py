@@ -196,5 +196,34 @@ def test_install_library_valid_name(mock_popen, library_name, tmp_path):
     assert result == {"File": "result"}
 
 
+@patch("DownloadAndArchivePythonLibrary.fileResult")
+@patch("DownloadAndArchivePythonLibrary.subprocess.Popen")
+def test_install_library_archive_contents(mock_popen, mock_file_result, tmp_path):
+    """
+    Given:
+        - A target folder with files installed by pip.
+    When:
+        - Calling installLibrary.
+    Then:
+        - The archive contains exactly the installed files under 'python/', without an entry for the archive itself.
+    """
+    target = tmp_path / "target"
+    (target / "pkg").mkdir(parents=True)
+    (target / "pkg" / "__init__.py").write_text("VALUE = 1\n")
+    (target / "pkg-1.0.dist-info").mkdir()
+    (target / "pkg-1.0.dist-info" / "METADATA").write_text("Name: pkg\n")
+    mock_popen.return_value.communicate.return_value = (b"", b"")
+    mock_popen.return_value.returncode = 0
+
+    installLibrary(target, "pkg")
+
+    file_name, zip_content = mock_file_result.call_args[0]
+    assert file_name == "pkg.zip"
+    returned_zip = tmp_path / file_name
+    returned_zip.write_bytes(zip_content)
+    with zipfile.ZipFile(returned_zip) as archive:
+        assert set(archive.namelist()) == {"python/pkg/__init__.py", "python/pkg-1.0.dist-info/METADATA"}
+
+
 if __name__ == "__main__":
     unittest.main()
