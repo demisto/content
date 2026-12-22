@@ -1,4 +1,4 @@
-import shlex
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -7,12 +7,28 @@ from tempfile import mkdtemp
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
+PACKAGE_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+VERSION_SPECIFIER = r"(?:===|==|!=|~=|>=|<=|>|<)[A-Za-z0-9.*+!]+"
+LIBRARY_NAME_PATTERN = re.compile(
+    rf"{PACKAGE_NAME}(?:\[{PACKAGE_NAME}(?:,{PACKAGE_NAME})*\])?(?:{VERSION_SPECIFIER}(?:,{VERSION_SPECIFIER})*)?"
+)
+
+
+def validate_library_name(library_name: str) -> None:
+    """Ensures the library name is a single package name, optionally with extras and version specifiers."""
+    if not LIBRARY_NAME_PATTERN.fullmatch(library_name or ""):
+        raise DemistoException(
+            f"Invalid library name: '{library_name}'. Provide a single package name, optionally with extras "
+            "and version specifiers (for example: requests, requests[socks] or requests==2.31.0)."
+        )
+
 
 def installLibrary(dir_path: Path, library_name: str) -> str:
+    validate_library_name(library_name)
     # Install the package using pip
     demisto.debug(f"Running in {dir_path=}, {library_name=}")
-    cmd = f"python3 -m pip install --target {dir_path} {library_name}"
-    process = subprocess.Popen(shlex.split(cmd), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    cmd = ["python3", "-m", "pip", "install", "--target", str(dir_path), "--", library_name]
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stdout, stderr = process.communicate()
     demisto.debug(f"returned code: {process.returncode}")
     if process.returncode != 0:
