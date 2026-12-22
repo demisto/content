@@ -1575,6 +1575,21 @@ def test_get_arrival_date(email_data, expected):
     assert get_arrival_date(email_data) == expected
 
 
+@freeze_time("2026-12-08 21:28:00", tz_offset=+0)
+def test_get_arrival_date_future_header_capped():
+    """
+    Given:
+        - An email whose X-Received header (21:28:14) is later than the current time (21:28:00).
+    When:
+        - Calling get_arrival_date.
+    Then:
+        - The current time is returned, so the fetch cursor can't move past emails that haven't arrived yet.
+    """
+    from Gmail import get_arrival_date
+
+    assert get_arrival_date(RELAYED_MSG) == datetime.datetime(2026, 12, 8, 21, 28, 0, tzinfo=UTC)
+
+
 def _run_fetch_with_msgs(mocker, last_run, msgs, next_page_token=""):
     """Run fetch_incidents with the given messages listed, mocking mail_to_incident. Returns (incidents, saved last run)."""
     import Gmail

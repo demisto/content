@@ -379,9 +379,15 @@ def get_arrival_date(email_data: dict) -> Optional[datetime]:
     Args:
         email_data (dict): email to extract from
     Returns:
-        Optional[datetime]: the arrival datetime in UTC, or None if no date was found.
+        Optional[datetime]: the arrival datetime in UTC (never later than now), or None if no date was found.
     """
-    return get_received_header_date(email_data) or get_internal_date(email_data)
+    arrival = get_received_header_date(email_data) or get_internal_date(email_data)
+    now = datetime.now(tz=timezone.utc)
+    if arrival and arrival > now:
+        # A header dated in the future (e.g. a wrong timezone) must not move the fetch cursor past emails not yet fetched.
+        demisto.debug(f"arrival date {arrival} is in the future, using the current time {now}")
+        return now
+    return arrival
 
 
 def get_occurred_date(email_data: dict) -> Tuple[datetime, bool]:
