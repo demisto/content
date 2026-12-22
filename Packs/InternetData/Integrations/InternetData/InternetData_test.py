@@ -49,7 +49,7 @@ def test_rejected_key(client, requests_mock):
 
 def test_ip_tor_exit_is_suspicious(client, requests_mock):
     """
-    Given a Tor exit that also answers as a residential and a public proxy, when ip runs, then the address scores
+    Given a Tor node that also answers as a residential and a public proxy, when ip runs, then the address scores
     Suspicious with every detection as a tag, and the indicator carries the location, network, company and abuse
     contact.
     """

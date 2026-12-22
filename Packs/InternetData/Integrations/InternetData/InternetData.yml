@@ -47,14 +47,14 @@ configuration:
   required: false
   section: Connect
   advanced: true
-description: 'Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor exit or hosting. Also looks up AS numbers and domains.'
+description: 'Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting. Also looks up AS numbers and domains.'
 display: InternetData
 name: InternetData
 provider: InternetData
 script:
   commands:
   - name: ip
-    description: Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor exit, privacy relay or hosting. A VPN, proxy or Tor exit scores the address Suspicious.
+    description: Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor node, privacy relay or hosting. A VPN, proxy or Tor node scores the address Suspicious.
     arguments:
     - name: ip
       description: A comma-separated list of IP addresses, IPv4 or IPv6. A private or reserved address is skipped.
@@ -129,7 +129,7 @@ script:
       description: Whether the address is a VPN server. Absent when the key's plan leaves out the VPN check.
       type: Boolean
     - contextPath: InternetData.IP.is_tor
-      description: Whether the address is a Tor exit.
+      description: Whether the address is a Tor node.
       type: Boolean
     - contextPath: InternetData.IP.is_relay
       description: Whether the address is a privacy relay's exit, such as iCloud Private Relay or Cloudflare WARP.

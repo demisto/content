@@ -1,4 +1,4 @@
-Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor exit or hosting, from [InternetData](https://internetdata.io). Also looks up AS numbers and domains.
+Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting, from [InternetData](https://internetdata.io). Also looks up AS numbers and domains.
 
 ## Get an API key
 
@@ -20,7 +20,7 @@ A free key answers the location, network, Tor and privacy relays. The VPN, proxy
 
 ## Scoring
 
-A VPN, a Tor exit or a proxy scores the address **Suspicious**. A privacy relay (iCloud Private Relay, Cloudflare WARP) is shared by its users, so it counts as a relay alone: the proxy flags its exits answer show as tags but don't score it. Hosting, CDN and bot only tag the address. Nothing scores it Good, since a clean answer means only that none of the checks the key's plan includes matched.
+A VPN, a Tor node or a proxy scores the address **Suspicious**. A privacy relay (iCloud Private Relay, Cloudflare WARP) is shared by its users, so it counts as a relay alone: the proxy flags its exits answer show as tags but don't score it. Hosting, CDN and bot only tag the address. Nothing scores it Good, since a clean answer means only that none of the checks the key's plan includes matched.
 
 ## Commands
 
@@ -30,7 +30,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### ip
 
 ***
-Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor exit, privacy relay or hosting. A VPN, proxy or Tor exit scores the address Suspicious.
+Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor node, privacy relay or hosting. A VPN, proxy or Tor node scores the address Suspicious.
 
 #### Base Command
 
@@ -68,7 +68,7 @@ Returns an IP address's location, the venue its network serves, its network, com
 | DBotScore.Reliability | String | Reliability of the source providing the intelligence data. |
 | InternetData.IP.ip | String | The IP address looked up. |
 | InternetData.IP.is_vpn | Boolean | Whether the address is a VPN server. Absent when the key's plan leaves out the VPN check. |
-| InternetData.IP.is_tor | Boolean | Whether the address is a Tor exit. |
+| InternetData.IP.is_tor | Boolean | Whether the address is a Tor node. |
 | InternetData.IP.is_relay | Boolean | Whether the address is a privacy relay's exit, such as iCloud Private Relay or Cloudflare WARP. |
 | InternetData.IP.is_resproxy | Boolean | Whether the address was seen as a residential proxy. Absent when the key's plan leaves out the proxy checks. |
 | InternetData.IP.is_dcproxy | Boolean | Whether the address was seen as a datacenter proxy. Absent when the key's plan leaves out the proxy checks. |

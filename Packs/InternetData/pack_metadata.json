@@ -1,6 +1,6 @@
 {
     "name": "InternetData",
-    "description": "Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor exit or hosting. Also looks up AS numbers and domains.",
+    "description": "Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting. Also looks up AS numbers and domains.",
     "support": "community",
     "githubUser": [
         "UmanShahzad"
