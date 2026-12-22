@@ -4,6 +4,9 @@ import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, mock_open, patch
 
+import pytest
+from CommonServerPython import DemistoException
+
 # Import the functions from the script
 from DownloadAndArchivePythonLibrary import installLibrary, main
 
@@ -45,7 +48,7 @@ class TestInstallLibrary(unittest.TestCase):
         # Check
         # Ensure subprocess was called with the correct command
         mock_popen.assert_called_once_with(
-            ["python3", "-m", "pip", "install", "--target", str(mock_dir_path), "fake_library"],
+            ["python3", "-m", "pip", "install", "--target", str(mock_dir_path), "--", "fake_library"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
@@ -111,6 +114,86 @@ class TestInstallLibrary(unittest.TestCase):
         # Check
         mock_return_error.assert_called_once_with("An error occurred: Test Exception")
         mock_return_results.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "library_name",
+    [
+        "requests --index-url http://example.com:8888/simple",
+        "requests --extra-index-url=http://example.com/simple",
+        "requests\t--index-url\thttp://example.com/simple",
+        "requests\n",
+        "--index-url=http://example.com/simple",
+        "-r requirements.txt",
+        "-rrequirements.txt",
+        "requests @ https://example.com/requests.tar.gz",
+        "requests@https://example.com/requests.tar.gz",
+        "git+https://example.com/repo.git",
+        "./local_package",
+        "/tmp/local_package",
+        "../../local_package",
+        "local\\package",
+        "requests;python_version>'3'",
+        "",
+    ],
+)
+@patch("DownloadAndArchivePythonLibrary.subprocess.Popen")
+def test_install_library_invalid_name(mock_popen, library_name, tmp_path):
+    """
+    Given:
+        - A library_name value that is not a single package name (extra pip options, URLs, paths, etc.).
+    When:
+        - Calling installLibrary.
+    Then:
+        - A DemistoException is raised and pip is never executed.
+    """
+    mock_popen.return_value.communicate.return_value = (b"", b"")
+    mock_popen.return_value.returncode = 0
+
+    with pytest.raises(DemistoException, match="Invalid library name"):
+        installLibrary(tmp_path, library_name)
+
+    mock_popen.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "library_name",
+    [
+        "kubernetes",
+        "requests==2.31.0",
+        "requests[socks]",
+        "requests[socks,security]>=2.0,<3",
+        "kubernetes~=29.0",
+        "zope.interface",
+        "python-dateutil",
+        "typing_extensions!=4.0.0",
+        "pkg==1.0.0a1",
+    ],
+)
+@patch("DownloadAndArchivePythonLibrary.subprocess.Popen")
+def test_install_library_valid_name(mock_popen, library_name, tmp_path):
+    """
+    Given:
+        - A valid package name, optionally with extras and version specifiers.
+    When:
+        - Calling installLibrary.
+    Then:
+        - pip is executed with the package name as a single argument placed after the end-of-options marker.
+        - A zip file named after the library is returned.
+    """
+    mock_popen.return_value.communicate.return_value = (b"", b"")
+    mock_popen.return_value.returncode = 0
+
+    with patch("DownloadAndArchivePythonLibrary.fileResult", return_value={"File": "result"}) as mock_file_result:
+        result = installLibrary(tmp_path, library_name)
+
+    mock_popen.assert_called_once_with(
+        ["python3", "-m", "pip", "install", "--target", str(tmp_path), "--", library_name],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert mock_file_result.call_args[0][0] == f"{library_name}.zip"
+    assert result == {"File": "result"}
 
 
 if __name__ == "__main__":
