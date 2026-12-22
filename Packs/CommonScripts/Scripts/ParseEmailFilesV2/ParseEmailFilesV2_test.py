@@ -5,7 +5,7 @@ from pathlib import Path
 import demistomock as demisto
 import pytest
 from CommonServerPython import *
-from ParseEmailFilesV2 import data_to_md, main, parse_nesting_level, remove_root_attachment_disposition
+from ParseEmailFilesV2 import data_to_md, extract_file_info, main, parse_nesting_level, remove_root_attachment_disposition
 from pytest_mock import MockerFixture
 
 TEST_DATA_DIR = Path(__file__).parent / "test_data"
@@ -68,8 +68,9 @@ def test_eml_type(mocker):
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=executeCommand)
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["SMTP mail, UTF-8 Unicode text, with CRLF terminators"])
+    mocker.patch.object(
+        demisto, "context", return_value=mock_context_for_file("SMTP mail, UTF-8 Unicode text, with CRLF terminators")
+    )
     mocker.patch.object(demisto, "results")
     # validate our mocks are good
     assert demisto.args()["entryid"] == "test"
@@ -113,8 +114,7 @@ def test_eml_contains_eml(mocker):
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=executeCommand)
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["news or mail text, ASCII text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("news or mail text, ASCII text"))
     mocker.patch.object(demisto, "results")
     # validate our mocks are good
     assert demisto.args()["entryid"] == "test"
@@ -168,8 +168,7 @@ def test_eml_contains_msg(mocker):
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=executeCommand)
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["news or mail text, ASCII text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("news or mail text, ASCII text"))
     mocker.patch.object(demisto, "results")
     # validate our mocks are good
     assert demisto.args()["entryid"] == "test"
@@ -222,8 +221,7 @@ def test_eml_contains_eml_depth(mocker):
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test", "max_depth": "1"})
     mocker.patch.object(demisto, "executeCommand", side_effect=executeCommand)
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["news or mail text, ASCII text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("news or mail text, ASCII text"))
     mocker.patch.object(demisto, "results")
     # validate our mocks are good
     assert demisto.args()["entryid"] == "test"
@@ -258,8 +256,7 @@ def test_msg(mocker):
     info = "CDFV2 Microsoft Outlook Message"
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=exec_command_for_file("smime-p7s.msg", info=info))
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["CDFV2 Microsoft Outlook Message"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("CDFV2 Microsoft Outlook Message"))
     mocker.patch.object(demisto, "results")
     # validate our mocks are good
     assert demisto.args()["entryid"] == "test"
@@ -283,8 +280,7 @@ def test_no_content_type_file(mocker):
     """
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=exec_command_for_file("no_content_type.eml", info="ascii text"))
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["ascii text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("ascii text"))
     mocker.patch.object(demisto, "results")
     main()
     results = demisto.results.call_args[0]
@@ -293,13 +289,9 @@ def test_no_content_type_file(mocker):
     assert results[0]["EntryContext"]["Email"]["Subject"] == "No content type"
 
 
-def mock_dt_for_file(file_type: str, file_info: str):
-    """Return a demisto.dt side effect that returns different values for File.Type and File.Info."""
-
-    def dt(context, query):
-        return [file_info] if query.endswith(".Info") else [file_type]
-
-    return dt
+def mock_context_for_file(file_type: str, file_info: str | None = None, entry_id: str = "test") -> dict:
+    """Return an incident context with a File entry for the given entry ID, File.Type and File.Info (defaults to File.Type)."""
+    return {"File": [{"EntryID": entry_id, "Type": file_type, "Info": file_type if file_info is None else file_info}]}
 
 
 @pytest.mark.parametrize("padding", ["", "A", "AA", "AAA"])
@@ -326,11 +318,10 @@ def test_headers_only_no_content_type_file(mocker, tmp_path, padding):
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=execute_command)
-    mocker.patch.object(demisto, "context")
     mocker.patch.object(
         demisto,
-        "dt",
-        side_effect=mock_dt_for_file("ASCII text, with CRLF line terminators", "text/plain"),
+        "context",
+        return_value=mock_context_for_file("ASCII text, with CRLF line terminators", "text/plain"),
     )
     mocker.patch.object(demisto, "results")
     main()
@@ -351,8 +342,7 @@ def test_no_content_file(mocker):
     """
     mocker.patch.object(demisto, "args", return_value={"entryid": "test"})
     mocker.patch.object(demisto, "executeCommand", side_effect=exec_command_for_file("no_content.eml", info="ascii text"))
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["ascii text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("ascii text"))
     mocker.patch.object(demisto, "results")
     try:
         main()
@@ -502,8 +492,7 @@ def test_eml_contains_eml_nesting_level(mocker, nesting_level_to_return, results
             raise ValueError(f"Unimplemented command called: {name}")
 
     mocker.patch.object(demisto, "args", return_value={"entryid": "test", "nesting_level_to_return": nesting_level_to_return})
-    mocker.patch.object(demisto, "context")
-    mocker.patch.object(demisto, "dt", return_value=["news or mail text, ASCII text"])
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("news or mail text, ASCII text"))
     mocker.patch.object(demisto, "executeCommand", side_effect=executeCommand)
     mocker.patch.object(demisto, "results")
     main()
@@ -688,11 +677,10 @@ def test_html_unescape_populated_in_context(mocker):
             info="RFC 822 mail text, with CRLF line terminators",
         ),
     )
-    mocker.patch.object(demisto, "context")
     mocker.patch.object(
         demisto,
-        "dt",
-        return_value=["RFC 822 mail text, with CRLF line terminators"],
+        "context",
+        return_value=mock_context_for_file("RFC 822 mail text, with CRLF line terminators"),
     )
     mocker.patch.object(demisto, "results")
 
@@ -723,8 +711,7 @@ def run_script_on_email(
         "executeCommand",
         return_value=[{"Type": entryTypes["note"], "Contents": {"path": str(email_path), "name": email_path.name}}],
     )
-    mocker.patch.object(demisto, "context", return_value={})
-    mocker.patch.object(demisto, "dt", return_value="RFC 822 mail text")
+    mocker.patch.object(demisto, "context", return_value=mock_context_for_file("RFC 822 mail text", entry_id="entry-id"))
     mocker.patch.object(demisto, "investigation", return_value={"id": "incident-id"})
     mocker.patch.object(demisto, "uniqueFile", side_effect=["file-1", "file-2"])
     results = mocker.patch.object(demisto, "results")
@@ -898,3 +885,162 @@ def test_remove_root_attachment_disposition_other_emails_are_not_copied(tmp_path
 
     assert remove_root_attachment_disposition(str(email_path)) == str(email_path)
     assert list(tmp_path.iterdir()) == [email_path]
+
+
+def mock_get_file_path(mocker: MockerFixture, context: dict | None) -> None:
+    """Mock getFilePath and the incident context used by extract_file_info."""
+    mocker.patch.object(
+        demisto,
+        "executeCommand",
+        return_value=[{"Type": entryTypes["note"], "Contents": {"path": "test_data/file.eml", "name": "file.eml"}}],
+    )
+    mocker.patch.object(demisto, "context", return_value=context)
+
+
+def test_extract_file_info_match(mocker: MockerFixture):
+    """
+    Given:
+        - An incident context with several files, one of them with the requested entry ID.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - The type of the matching file is returned, with the path and name from getFilePath.
+    """
+    context = {
+        "File": [
+            {"EntryID": "1@1", "Type": "CDFV2 Microsoft Outlook Message", "Info": "application/vnd.ms-outlook"},
+            {"EntryID": "2@1", "Type": "RFC 822 mail text", "Info": "message/rfc822"},
+        ]
+    }
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info("2@1") == ("RFC 822 mail text", "test_data/file.eml", "file.eml")
+
+
+def test_extract_file_info_single_file_object(mocker: MockerFixture):
+    """
+    Given:
+        - An incident context where File is a single object (not a list) with the requested entry ID.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - The type of the file is returned.
+    """
+    mock_get_file_path(mocker, {"File": {"EntryID": "1@1", "Type": "RFC 822 mail text", "Info": "message/rfc822"}})
+
+    assert extract_file_info("1@1")[0] == "RFC 822 mail text"
+
+
+def test_extract_file_info_multiple_matches(mocker: MockerFixture):
+    """
+    Given:
+        - An incident context with two files with the requested entry ID.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - The type of the first matching file is returned.
+    """
+    context = {
+        "File": [
+            {"EntryID": "1@1", "Type": "RFC 822 mail text", "Info": "message/rfc822"},
+            {"EntryID": "1@1", "Type": "CDFV2 Microsoft Outlook Message", "Info": "application/vnd.ms-outlook"},
+        ]
+    }
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info("1@1")[0] == "RFC 822 mail text"
+
+
+def test_extract_file_info_uses_file_info(mocker: MockerFixture):
+    """
+    Given:
+        - A matching file with type "eml" and an info value that describes an RFC 822 email.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - The info value of the matching file is returned as the file type.
+    """
+    context = {
+        "File": [
+            {"EntryID": "1@1", "Type": "txt", "Info": "ASCII text"},
+            {"EntryID": "2@1", "Type": "eml", "Info": "RFC 822 mail text"},
+        ]
+    }
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info("2@1")[0] == "RFC 822 mail text"
+
+
+@pytest.mark.parametrize(
+    "entry_id",
+    [
+        "x'",
+        "x' || val.EntryID != 'x",
+        "x') || (val.EntryID == 'other",
+        "x == x",
+        'x" || "1"=="1',
+    ],
+)
+def test_extract_file_info_special_characters(mocker: MockerFixture, entry_id: str):
+    """
+    Given:
+        - An entry ID containing quotes, parentheses or operators that does not match any file in the context.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - No other file is matched and no file type is returned.
+    """
+    context = {
+        "File": [
+            {"EntryID": "x", "Type": "RFC 822 mail text", "Info": "message/rfc822"},
+            {"EntryID": "other", "Type": "CDFV2 Microsoft Outlook Message", "Info": "application/vnd.ms-outlook"},
+        ]
+    }
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info(entry_id)[0] is None
+
+
+def test_extract_file_info_special_characters_exact_match(mocker: MockerFixture):
+    """
+    Given:
+        - An entry ID containing quotes and operators that matches a file in the context exactly.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - Only the file with the exact same entry ID is matched.
+    """
+    entry_id = "x' || val.EntryID != 'x"
+    context = {
+        "File": [
+            {"EntryID": "x", "Type": "RFC 822 mail text", "Info": "message/rfc822"},
+            {"EntryID": entry_id, "Type": "CDFV2 Microsoft Outlook Message", "Info": "application/vnd.ms-outlook"},
+        ]
+    }
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info(entry_id)[0] == "CDFV2 Microsoft Outlook Message"
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        None,
+        {},
+        {"File": []},
+        {"File": [{"EntryID": "2@1", "Type": "RFC 822 mail text"}]},
+        {"File": [{"EntryID": "1@1"}]},
+    ],
+)
+def test_extract_file_info_no_match(mocker: MockerFixture, context: dict | None):
+    """
+    Given:
+        - No context, no File key, no file with the requested entry ID, or a matching file without a type.
+    When:
+        - Calling extract_file_info.
+    Then:
+        - No file type is returned, and the path and name from getFilePath are still returned.
+    """
+    mock_get_file_path(mocker, context)
+
+    assert extract_file_info("1@1") == (None, "test_data/file.eml", "file.eml")
