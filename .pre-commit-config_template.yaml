@@ -1,3 +1,4 @@
+# TEMPORARY (CIAC-19962): changes the CI cache key so the SDK-branch test gets a clean venv. Remove with the rest of this test PR.
 exclude: .devcontainer/|.vscode|Pipfile.lock|.gitlab/ci/|docs
 files: ''
 repos:
