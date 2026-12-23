@@ -126,6 +126,7 @@ tasks:
           right:
             value:
               simple: 'true'
+          ignorecase: true
     continueonerrortype: ''
     view: |-
       {

@@ -127,6 +127,7 @@ tasks:
             value:
               simple: inputs.ProtectedUsers
             iscontext: true
+          ignorecase: true
     continueonerrortype: ''
     view: |-
       {
@@ -199,6 +200,7 @@ tasks:
           right:
             value:
               simple: 'true'
+          ignorecase: true
     continueonerrortype: ''
     view: |-
       {
@@ -275,7 +277,7 @@ inputs:
 - key: ProtectedUsers
   value: {}
   required: false
-  description: A comma-separated list of user IDs that must never be locked or logged out by this playbook, for example administrators and service accounts. Use the same identifier format as UserID. If the user is on this list, the playbook skips the action.
+  description: A list of user IDs, separated by commas without spaces, that must never be locked or logged out by this playbook, for example administrators and service accounts. Use the same identifier format as UserID. If the user is on this list, the playbook skips the action.
   playbookInputQuery:
 inputSections:
 - inputs:
