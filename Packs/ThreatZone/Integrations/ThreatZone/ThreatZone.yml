@@ -280,8 +280,9 @@ script:
       predefined:
       - "true"
       - "false"
-      description: Whether to start an isolated safe-browsing session alongside URL analysis.
+      description: Deprecated. ThreatZone now starts an isolated browser session for every URL analysis, so this argument has no effect.
       defaultValue: "false"
+      deprecated: true
     outputs:
     - contextPath: ThreatZone.Submission.URL.UUID
       description: The UUID of the URL submission.
@@ -593,7 +594,7 @@ script:
       - "true"
       - "false"
       defaultValue: "false"
-      description: Whether to let ThreatZone select the browser environment.
+      description: Whether to use the default browser environment of the ThreatZone plan, ignoring the environment argument.
     - name: metafields
       required: false
       description: The open-in-browser metafields as a JSON object.
@@ -641,7 +642,7 @@ script:
       description: The SHA256 hash filter.
     - name: filename
       required: false
-      description: The partial filename filter.
+      description: The text to find in the file name or the URL.
     - name: start_date
       required: false
       description: The ISO 8601 date to include submissions created on or after (for example, 2020-01-01T00:11:22Z).
@@ -874,7 +875,7 @@ script:
       description: The UUID of the submission.
     - name: limit
       required: false
-      description: The maximum items to return (0-1000).
+      description: The maximum items to return (1-1000).
     - name: skip
       required: false
       description: The number of items to skip (0-1000).
@@ -893,7 +894,7 @@ script:
       description: The UUID of the submission.
     - name: limit
       required: false
-      description: The maximum items to return (0-1000).
+      description: The maximum items to return (1-1000).
     - name: skip
       required: false
       description: The number of items to skip (0-1000).
@@ -912,7 +913,7 @@ script:
       description: The UUID of the submission.
     - name: limit
       required: false
-      description: The maximum items to return (0-1000).
+      description: The maximum items to return (1-1000).
     - name: skip
       required: false
       description: The number of items to skip (0-1000).
@@ -931,7 +932,7 @@ script:
       description: The UUID of the submission.
     - name: limit
       required: false
-      description: The maximum items to return (0-1000).
+      description: The maximum items to return (1-1000).
     - name: skip
       required: false
       description: The number of items to skip (0-1000).
@@ -950,7 +951,7 @@ script:
       description: The UUID of the submission.
     - name: limit
       required: false
-      description: The maximum items to return (0-1000).
+      description: The maximum items to return (1-1000).
     - name: skip
       required: false
       description: The number of items to skip (0-1000).
@@ -1116,7 +1117,7 @@ script:
     - contextPath: ThreatZone.Metadata.Plan_Status
       description: The status of the active ThreatZone plan.
       type: String
-  dockerimage: demisto/threatzone-sdk:1.1.1.14170433
+  dockerimage: demisto/threatzone-sdk:1.5.1.16172561
   runonce: false
   subtype: python3
 fromversion: 6.9.0
