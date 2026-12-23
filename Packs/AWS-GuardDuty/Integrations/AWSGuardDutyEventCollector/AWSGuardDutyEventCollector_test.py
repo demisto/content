@@ -1544,6 +1544,35 @@ def test_run_all_regions_fetch_events_sends_events_with_time(mocker):
     assert sent_events[0]["_time"] == "2024-09-24T16:41:59.698Z"
 
 
+@pytest.mark.parametrize("should_push_events, expected_push_calls", [("false", 0), ("true", 1)])
+def test_run_all_regions_get_events_returns_events_with_time(mocker, should_push_events, expected_push_calls):
+    """
+    Given: Fetch from all regions returns a finding with UpdatedAt.
+    When:  running aws-gd-get-events with should_push_events false or true.
+    Then:  the War Room results include _time either way, and pushed events include it too.
+    """
+    mocker.patch("AWSGuardDutyEventCollector.get_integration_context", return_value={})
+    mocker.patch("AWSGuardDutyEventCollector.set_integration_context")
+    mocker.patch.object(demisto, "args", return_value={"should_push_events": should_push_events})
+    return_results = mocker.patch("AWSGuardDutyEventCollector.return_results")
+    send_events = mocker.patch("AWSGuardDutyEventCollector.send_events_to_xsiam")
+    mocker.patch(
+        "AWSGuardDutyEventCollector.get_events_all_regions",
+        return_value=([{"Id": "f1", "UpdatedAt": "2024-09-24T16:41:59.698Z"}], {}, {}, None),
+    )
+    ec2 = FakeEC2Client(regions=[{"RegionName": "us-east-1", "OptInStatus": "opt-in-not-required"}])
+
+    run_all_regions_command(
+        "aws-gd-get-events", FakeAWSClient(ec2_client=ec2), "us-east-1", datetime(2022, 8, 1), "Low", 1000, False
+    )
+
+    command_results = return_results.call_args.args[0]
+    assert command_results.raw_response[0]["_time"] == "2024-09-24T16:41:59.698Z"
+    assert send_events.call_count == expected_push_calls
+    if expected_push_calls:
+        assert send_events.call_args.args[0][0]["_time"] == "2024-09-24T16:41:59.698Z"
+
+
 # ---------------------------------------------------------------------------
 # Regression test for sub-second (millisecond) cursor churn.
 #

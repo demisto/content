@@ -142,7 +142,7 @@ def add_time_to_events(events: list) -> list:
         if event_time := _event_updated_at(event):
             event["_time"] = event_time
         else:
-            demisto.debug(f"Finding {event.get('Id')} has no UpdatedAt/CreatedAt, _time was not set.")
+            demisto.debug(f"[Event Time] WARNING: Finding missing UpdatedAt/CreatedAt field: {event.get('Id', 'unknown')}")
     return events
 
 
@@ -624,6 +624,7 @@ def run_all_regions_command(
             limit=command_limit or MAX_RESULTS,
             exclude_archived=exclude_archived,
         )
+        events = add_time_to_events(events)
         return_results(
             CommandResults(
                 readable_output=tableToMarkdown("AWSGuardDuty Logs", events, headerTransform=pascalToSpace),
@@ -631,7 +632,7 @@ def run_all_regions_command(
             )
         )
         if argToBoolean(args.get("should_push_events", "false")):
-            send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
+            send_events_to_xsiam(events, VENDOR, PRODUCT)
 
     elif command == "fetch-events":
         last_run = demisto.getLastRun()
@@ -647,7 +648,8 @@ def run_all_regions_command(
             next_region=last_run.get("next_region"),
             time_budget=ALL_REGIONS_FETCH_TIME_BUDGET,
         )
-        send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
+        events = add_time_to_events(events)
+        send_events_to_xsiam(events, VENDOR, PRODUCT)
         demisto.setLastRun({"collect_from": new_collect_from, "last_ids": new_last_ids, "next_region": next_region})
 
     else:
@@ -737,6 +739,7 @@ def main():  # pragma: no cover
                 limit=command_limit if command_limit else MAX_RESULTS,
                 exclude_archived=exclude_archived,
             )
+            events = add_time_to_events(events)
 
             command_results = CommandResults(
                 readable_output=tableToMarkdown("AWSGuardDuty Logs", events, headerTransform=pascalToSpace),
@@ -745,7 +748,7 @@ def main():  # pragma: no cover
             return_results(command_results)
 
             if argToBoolean(demisto.args().get("should_push_events", "false")):
-                send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
+                send_events_to_xsiam(events, VENDOR, PRODUCT)
 
         elif command == "fetch-events":
             last_run = demisto.getLastRun()
@@ -761,8 +764,9 @@ def main():  # pragma: no cover
                 limit=limit if limit else MAX_RESULTS,
                 exclude_archived=exclude_archived,
             )
+            events = add_time_to_events(events)
 
-            send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
+            send_events_to_xsiam(events, VENDOR, PRODUCT)
             demisto.setLastRun({"collect_from": new_collect_from_dict, "last_ids": new_last_ids})
 
         else:
