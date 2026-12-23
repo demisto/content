@@ -62,7 +62,7 @@ configuration:
   type: 4
   required: false
   section: Connect
-description: Agentlesss Linux host management over SSH
+description: Agentlesss Linux host management over SSH.
 display: Linux
 fromversion: 6.0.0
 name: AnsibleLinux

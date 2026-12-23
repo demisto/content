@@ -26,7 +26,7 @@ configuration:
   required: true
   type: 0
   section: Connect
-description: Cisco NX-OS Platform management over SSH
+description: Cisco NX-OS Platform management over SSH.
 display: Ansible Cisco NXOS
 fromversion: 6.0.0
 name: AnsibleCiscoNXOS
