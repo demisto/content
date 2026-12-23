@@ -125,6 +125,27 @@ def _event_updated_at(event: dict) -> Any:
     return event.get("UpdatedAt", event.get("CreatedAt"))
 
 
+def add_time_to_events(events: list) -> list:
+    """Set the ``_time`` field of every event from the finding's ``UpdatedAt`` (falling back to ``CreatedAt``).
+
+    GuardDuty returns these fields as ISO 8601 strings (``Z`` suffixed or with a numeric offset),
+    which XSIAM parses as is. ``UpdatedAt`` is also the fetch cursor field, so ``_time`` lines up
+    with what each fetch collects.
+
+    Args:
+        events: Findings with their datetime fields already converted to strings.
+
+    Returns:
+        The same events, each with ``_time`` set when the finding has a timestamp.
+    """
+    for event in events:
+        if event_time := _event_updated_at(event):
+            event["_time"] = event_time
+        else:
+            demisto.debug(f"Finding {event.get('Id')} has no UpdatedAt/CreatedAt, _time was not set.")
+    return events
+
+
 def _cursor_second(value: Any) -> datetime:
     """Return the whole-second (microseconds truncated), naive-UTC datetime for a timestamp.
 
@@ -610,7 +631,7 @@ def run_all_regions_command(
             )
         )
         if argToBoolean(args.get("should_push_events", "false")):
-            send_events_to_xsiam(events, VENDOR, PRODUCT)
+            send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
 
     elif command == "fetch-events":
         last_run = demisto.getLastRun()
@@ -626,7 +647,7 @@ def run_all_regions_command(
             next_region=last_run.get("next_region"),
             time_budget=ALL_REGIONS_FETCH_TIME_BUDGET,
         )
-        send_events_to_xsiam(events, VENDOR, PRODUCT)
+        send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
         demisto.setLastRun({"collect_from": new_collect_from, "last_ids": new_last_ids, "next_region": next_region})
 
     else:
@@ -724,7 +745,7 @@ def main():  # pragma: no cover
             return_results(command_results)
 
             if argToBoolean(demisto.args().get("should_push_events", "false")):
-                send_events_to_xsiam(events, VENDOR, PRODUCT)
+                send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
 
         elif command == "fetch-events":
             last_run = demisto.getLastRun()
@@ -741,7 +762,7 @@ def main():  # pragma: no cover
                 exclude_archived=exclude_archived,
             )
 
-            send_events_to_xsiam(events, VENDOR, PRODUCT)
+            send_events_to_xsiam(add_time_to_events(events), VENDOR, PRODUCT)
             demisto.setLastRun({"collect_from": new_collect_from_dict, "last_ids": new_last_ids})
 
         else:

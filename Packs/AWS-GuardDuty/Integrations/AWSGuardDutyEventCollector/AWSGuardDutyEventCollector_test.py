@@ -12,6 +12,7 @@ from AWSGuardDutyEventCollector import (
     _cursor_second,
     _event_updated_at,
     _normalize_last_ids_entry,
+    add_time_to_events,
     all_regions_test_module,
     run_all_regions_command,
     discover_enabled_regions,
@@ -1492,6 +1493,55 @@ def test_emitted_events_expose_updated_at_for_time_mapping(mocker):
 
     # Each event's _time source is the expected, distinct UpdatedAt value.
     assert sorted(_event_updated_at(e) for e in events) == [ts_1, ts_2]
+
+    # The collector sets _time to the UpdatedAt value before sending to XSIAM.
+    events = add_time_to_events(events)
+    assert sorted(e["_time"] for e in events) == [ts_1, ts_2]
+
+
+def test_add_time_to_events_uses_updated_at_then_created_at():
+    """
+    Given: findings with a Z-suffixed UpdatedAt, an offset UpdatedAt, only CreatedAt, and no timestamp at all.
+    When:  adding _time to the events.
+    Then:  _time is the UpdatedAt value as is (XSIAM parses both ISO 8601 forms), falls back to CreatedAt,
+           and is not set when there is no timestamp.
+    """
+    events = [
+        {"Id": "updated", "CreatedAt": "2024-01-01T00:00:00.000Z", "UpdatedAt": "2024-09-24T16:41:59.698Z"},
+        {"Id": "offset", "UpdatedAt": "2024-09-24T19:41:59.698+03:00"},
+        {"Id": "created_only", "CreatedAt": "2024-01-01T00:00:00.000Z"},
+        {"Id": "no_time"},
+    ]
+
+    result = add_time_to_events(events)
+
+    assert result[0]["_time"] == "2024-09-24T16:41:59.698Z"
+    assert result[1]["_time"] == "2024-09-24T19:41:59.698+03:00"
+    assert result[2]["_time"] == "2024-01-01T00:00:00.000Z"
+    assert "_time" not in result[3]
+
+
+def test_run_all_regions_fetch_events_sends_events_with_time(mocker):
+    """
+    Given: Fetch from all regions returns a finding with UpdatedAt.
+    When:  running fetch-events.
+    Then:  the event sent to XSIAM has _time set from UpdatedAt.
+    """
+    mocker.patch("AWSGuardDutyEventCollector.get_integration_context", return_value={})
+    mocker.patch("AWSGuardDutyEventCollector.set_integration_context")
+    mocker.patch.object(demisto, "getLastRun", return_value={})
+    mocker.patch.object(demisto, "setLastRun")
+    send_events = mocker.patch("AWSGuardDutyEventCollector.send_events_to_xsiam")
+    mocker.patch(
+        "AWSGuardDutyEventCollector.get_events_all_regions",
+        return_value=([{"Id": "f1", "UpdatedAt": "2024-09-24T16:41:59.698Z"}], {}, {}, None),
+    )
+    ec2 = FakeEC2Client(regions=[{"RegionName": "us-east-1", "OptInStatus": "opt-in-not-required"}])
+
+    run_all_regions_command("fetch-events", FakeAWSClient(ec2_client=ec2), "us-east-1", datetime(2022, 8, 1), "Low", 1000, False)
+
+    sent_events = send_events.call_args.args[0]
+    assert sent_events[0]["_time"] == "2024-09-24T16:41:59.698Z"
 
 
 # ---------------------------------------------------------------------------
