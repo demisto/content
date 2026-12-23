@@ -1,3 +1,4 @@
+import importlib
 import json
 
 import demistomock as demisto
@@ -31,6 +32,9 @@ from Palo_Alto_Networks_WildFire_v2 import (
 )
 from pytest_mock import MockerFixture
 from requests import Response
+
+# The module object, for patching module globals. Taken once here so the module is only imported with `from ... import`.
+wf = importlib.import_module("Palo_Alto_Networks_WildFire_v2")
 
 
 def test_prettify_upload():
@@ -908,8 +912,6 @@ def test_test_module_uses_get_verdict(mocker: MockerFixture):
         - It should call wildfire_get_verdict with a known hash (not wildfire_upload_url).
         - It should return 'ok'.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_verdict = mocker.patch.object(
         wf,
         "wildfire_get_verdict",
@@ -934,8 +936,6 @@ def test_test_module_handles_not_found(mocker: MockerFixture):
     Then:
         - It should still return 'ok' since NotFoundError means auth and connectivity are working.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "wildfire_get_verdict", side_effect=NotFoundError("Not Found."))
 
     result = _test_module()
@@ -1004,8 +1004,6 @@ def test_url_upload_uses_files_arg_for_multipart(mocker, func_name, url_dict_key
         - http_request is called with `files=` (so `requests` builds a compliant
           multipart/form-data body), and not with a manual `body=`/`headers=`.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "URL", "https://wildfire.example.com/publicapi")
     mocker.patch.object(wf, "URL_DICT", {url_dict_key: f"/{url_dict_key.replace('_', '/')}"})
     mocker.patch.object(wf, "BODY_DICT", {"apikey": "test-api-key", "agent": "xdr"})
@@ -1057,8 +1055,6 @@ def test_wildfire_get_verdicts_normalizes_single_hash_response(mocker, api_respo
     Then:
         - verdicts_data is always returned as a list, regardless of the API response shape.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "URL", "https://wildfire.example.com/publicapi")
     mocker.patch.object(wf, "URL_DICT", {"verdicts": "/get/verdicts"})
     mocker.patch.object(wf, "BODY_DICT", {"apikey": "test-api-key"})
@@ -1089,7 +1085,6 @@ def _make_response(status_code=200, reason="OK", content=b"", headers=None):
 @pytest.fixture(autouse=True)
 def reset_execution_metrics():
     """Reset the module-level metrics state so tests do not leak counters into each other."""
-    import Palo_Alto_Networks_WildFire_v2 as wf
     from CommonServerPython import ExecutionMetrics
 
     wf.EXECUTION_METRICS = ExecutionMetrics()
@@ -1098,8 +1093,6 @@ def reset_execution_metrics():
 
 def _metric_count(metric_type):
     """Return the APICallsCount recorded for the given metric type, or 0 if absent."""
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     for metric in wf.EXECUTION_METRICS.get_metric_list():
         if metric["Type"] == metric_type:
             return metric["APICallsCount"]
@@ -1119,8 +1112,6 @@ def test_http_request_success_counts(mocker, resp_type, content, headers):
     When:  Calling http_request.
     Then:  Exactly one success metric is counted.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch("requests.request", return_value=_make_response(content=content, headers=headers))
     wf.http_request("https://wildfire.example.com", "POST", resp_type=resp_type)
 
@@ -1134,8 +1125,6 @@ def test_http_request_success_ok_codes(mocker):
     When:  Calling http_request.
     Then:  It is counted as a success and the raw response is returned.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     response = _make_response(status_code=403, reason="Forbidden")
     mocker.patch("requests.request", return_value=response)
     result = wf.http_request("https://wildfire.example.com", "POST", ok_codes=[403])
@@ -1151,8 +1140,6 @@ def test_http_request_success_return_raw(mocker):
     When:  Calling http_request.
     Then:  Exactly one success is counted and the raw response is returned.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     response = _make_response(headers={"Transfer-Encoding": "chunked"})
     mocker.patch("requests.request", return_value=response)
     result = wf.http_request("https://wildfire.example.com", "POST", return_raw=True)
@@ -1189,8 +1176,6 @@ def test_http_request_error_classification(mocker, status_code, reason, content,
     When:  Calling http_request.
     Then:  Exactly the matching metric counter is incremented once (total == 1) and it raises.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch(
         "requests.request",
         return_value=_make_response(status_code=status_code, reason=reason, content=content),
@@ -1210,8 +1195,6 @@ def test_http_request_421_parseable_counts_once(mocker):
     When:  Calling http_request.
     Then:  A general error is counted exactly once.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(demisto, "results")
     content = b"<error><error-message>bad args</error-message></error>"
     mocker.patch("requests.request", return_value=_make_response(status_code=421, reason="Error", content=content))
@@ -1240,8 +1223,6 @@ def test_http_request_transport_exceptions(mocker, exception_class, expected_att
     """
     import requests
 
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     exc = getattr(requests.exceptions, exception_class)
     mocker.patch("requests.request", side_effect=exc("boom"))
     with pytest.raises(exc):
@@ -1258,8 +1239,6 @@ def test_http_request_not_found_counts_success(mocker):
     When:  Calling http_request.
     Then:  It is counted as a success (the API call worked) and NotFoundError is raised.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch("requests.request", return_value=_make_response(status_code=404, reason="Not Found"))
     with pytest.raises(NotFoundError):
         wf.http_request("https://wildfire.example.com", "POST")
@@ -1286,7 +1265,6 @@ def test_return_metrics_reporting(mocker, is_supported, num_calls, expected_call
     When:  Calling return_metrics one or more times.
     Then:  return_results is called only when supported, and at most once.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
     from CommonServerPython import ExecutionMetrics
 
     wf.EXECUTION_METRICS.success += 1
@@ -1307,8 +1285,6 @@ def test_rollback_success_for_pending(mocker):
     When:  Rolling back the success for a pending poll.
     Then:  The success counter and the recorded metric entry both drop to zero.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     wf.EXECUTION_METRICS.success += 1
     assert _metric_count("Successful") == 1
 
@@ -1341,8 +1317,6 @@ def _json_response(status_code: int, payload: dict | None = None, text: str = ""
 @pytest.fixture
 def oauth_context(mocker):
     """An in-memory integration context shared by get/set_integration_context."""
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     context: dict = {}
     mocker.patch.object(wf, "get_integration_context", side_effect=lambda: context)
     mocker.patch.object(wf, "set_integration_context", side_effect=lambda value: context.update(value))
@@ -1352,8 +1326,6 @@ def oauth_context(mocker):
 @pytest.fixture
 def oauth_mode(mocker):
     """Put the module in OAuth2 mode with a client that returns a fixed token, restoring globals afterwards."""
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
 
     def fake_get_access_token(force_refresh=False):
@@ -1445,8 +1417,6 @@ def test_generate_access_token_request_and_cache(mocker, oauth_context):
     Then:  The token endpoint is called with basic auth and the client_credentials grant scoped to the TSG,
            and the token is cached with its expiry and the configuration fingerprint.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     mock_post = mocker.patch.object(
         wf.requests, "post", return_value=_json_response(200, {"access_token": "token-1", "expires_in": 899})
@@ -1474,8 +1444,6 @@ def test_generate_access_token_default_ttl(mocker, oauth_context):
     When:  Requesting an access token.
     Then:  The default 900-second lifetime is used.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     mocker.patch.object(wf.requests, "post", return_value=_json_response(200, {"access_token": "token-1"}))
 
@@ -1498,8 +1466,6 @@ def test_access_token_cache(mocker, oauth_context, cached_expires_at, same_confi
     When:  Requesting an access token.
     Then:  The cached token is reused only when it is valid for this configuration.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     mock_post = mocker.patch.object(wf.requests, "post", return_value=_json_response(200, {"access_token": "new-token"}))
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
@@ -1522,8 +1488,6 @@ def test_access_token_force_refresh_ignores_cache(mocker, oauth_context):
     When:  Requesting an access token with force_refresh.
     Then:  A new token is generated.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     mocker.patch.object(wf.requests, "post", return_value=_json_response(200, {"access_token": "new-token"}))
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
@@ -1548,8 +1512,6 @@ def test_generate_access_token_errors(mocker, oauth_context, response, error):
     When:  Requesting an access token.
     Then:  A DemistoException with a clear message is raised and nothing is cached.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.requests, "post", return_value=response)
 
     with pytest.raises(DemistoException, match=error):
@@ -1563,8 +1525,6 @@ def test_generate_access_token_registers_secrets(mocker, oauth_context):
     When:  Generating an access token.
     Then:  The client secret and the access token are registered as sensitive log strings.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_sensitive = mocker.patch.object(wf, "add_sensitive_log_strs")
     mocker.patch.object(wf.requests, "post", return_value=_json_response(200, {"access_token": "token-1"}))
 
@@ -1602,8 +1562,6 @@ def test_short_lived_token_is_cached(mocker, oauth_context):
     When:  A later run asks for a token 20 seconds after it was issued.
     Then:  The cached token is reused instead of requesting a new one on every call.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_time = mocker.patch.object(wf.time, "time", return_value=1000)
     mock_post = mocker.patch.object(
         wf.requests, "post", return_value=_json_response(200, {"access_token": "short", "expires_in": 60})
@@ -1622,8 +1580,6 @@ def test_cached_token_without_refresh_at_is_supported(mocker, oauth_context):
     When:  Requesting an access token.
     Then:  The token is reused while it is more than 60 seconds from expiry.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     mock_post = mocker.patch.object(wf.requests, "post")
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
@@ -1639,8 +1595,6 @@ def test_access_token_is_kept_in_memory(mocker, oauth_context):
     When:  Requesting a token several times in the same run.
     Then:  The integration context is read only once.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.time, "time", return_value=1000)
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
     oauth_context[wf.OAUTH_CONTEXT_KEY] = {"access_token": "cached", "refresh_at": 1500, "fingerprint": client.fingerprint}
@@ -1668,8 +1622,6 @@ def test_generate_access_token_transport_exceptions(mocker, oauth_context, excep
     """
     import requests
 
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf.requests, "post", side_effect=getattr(requests.exceptions, exception_class)("boom"))
 
     with pytest.raises(DemistoException, match="Failed to connect to the authentication URL"):
@@ -1685,8 +1637,6 @@ def test_send_request_legacy_mode_adds_no_header(mocker):
     When:  Sending a request.
     Then:  The headers are passed through unchanged.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "OAUTH_CLIENT", None)
     mock_request = mocker.patch("requests.request", return_value=_make_response())
 
@@ -1701,8 +1651,6 @@ def test_send_request_oauth_adds_bearer_header(mocker, oauth_mode):
     When:  Sending a request with and without headers.
     Then:  The Bearer header is merged with the given headers.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", return_value=_make_response())
 
     wf.send_request(
@@ -1732,8 +1680,6 @@ def test_send_request_oauth_refreshes_once_on_401(mocker, oauth_mode):
     """
     import io
 
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", side_effect=[_make_response(status_code=401), _make_response()])
     file_obj = io.BytesIO(b"sample")
     file_obj.read()
@@ -1753,8 +1699,6 @@ def test_http_request_oauth_second_401_raises_without_more_retries(mocker, oauth
     When:  Calling http_request.
     Then:  Exactly two requests are sent and the error points at the service account binding.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", return_value=_make_response(status_code=401, reason="Invalid API key"))
 
     with pytest.raises(Exception, match="bound to the service account"):
@@ -1780,8 +1724,6 @@ def test_oauth_verdict_sends_bearer_without_apikey(mocker, oauth_mode):
     When:  Getting a verdict (form body).
     Then:  The Bearer header is sent and no apikey/agent field is sent.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", return_value=_make_response(content=VERDICT_XML))
 
     wf.wildfire_get_verdict(file_hash="abc")
@@ -1796,8 +1738,6 @@ def test_oauth_upload_url_sends_bearer_without_apikey(mocker, oauth_mode):
     When:  Submitting a link (multipart body).
     Then:  The Bearer header is sent, and the multipart fields hold only the link.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", return_value=_make_response(content=LINK_XML))
 
     wf.wildfire_upload_url("https://example.com")
@@ -1812,8 +1752,6 @@ def test_oauth_get_sample_sends_bearer_without_apikey(mocker, oauth_mode):
     When:  Downloading a sample (query params).
     Then:  The Bearer header is sent and the params hold only the hash.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch(
         "requests.request",
         return_value=_make_response(content=b"binary", headers={"Content-Type": "application/octet-stream"}),
@@ -1831,8 +1769,6 @@ def test_send_request_oauth_new_token_401_is_not_retried(mocker, oauth_mode):
     When:  Sending a request.
     Then:  The 401 is returned without generating another token or retrying.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     oauth_mode.get_access_token.side_effect = None
     oauth_mode.get_access_token.return_value = "fresh"
     oauth_mode.token_is_new = True
@@ -1851,8 +1787,6 @@ def test_test_module_oauth_unbound_service_account_uses_one_token(mocker, oauth_
     When:  Running test-module.
     Then:  Exactly one token is generated, the verdict call is not retried, and the error points at the binding.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     client = wf.WildFireOAuth("client-id", "client-secret", "123")
     mocker.patch.object(wf, "OAUTH_CLIENT", client)
     mocker.patch.object(wf, "URL", "https://wildfire.example.com/publicapi")
@@ -1902,8 +1836,6 @@ def test_oauth_other_endpoints_send_bearer_without_apikey(mocker, oauth_mode, tm
     When:  Calling the remaining WildFire endpoints (file upload, file URL upload, verdicts, web artifacts, reports).
     Then:  Each request carries the Bearer header and no apikey/agent field.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mock_request = mocker.patch("requests.request", side_effect=_RequestSent)
 
     # Some commands wrap any error in their own exception, so only the captured request is checked.
@@ -1920,8 +1852,6 @@ def test_set_oauth_params_clears_legacy_fields(mocker):
     When:  Switching to OAuth2 mode.
     Then:  The apikey and agent are removed, so WildFire does not ignore the Bearer header.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "BODY_DICT", {"apikey": "k", "agent": "xdr"})
     mocker.patch.object(wf, "PARAMS_DICT", {"apikey": "k", "agent": "xdr"})
     mocker.patch.object(wf, "TOKEN", "k")
@@ -1944,8 +1874,6 @@ def test_main_oauth_mode_skips_legacy_auth(mocker: MockerFixture):
     When:  Running main().
     Then:  OAuth2 mode is used, and the legacy key and the license token are not used.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(demisto, "command", return_value="test-module")
     mocker.patch.object(demisto, "params", return_value={**OAUTH_PARAMS, "credentials": {"password": "legacy-key"}})
     mock_license = mocker.patch.object(demisto, "getLicenseCustomField")
@@ -1968,8 +1896,6 @@ def test_main_partial_oauth_configuration_returns_error(mocker: MockerFixture):
     When:  Running main().
     Then:  A configuration error is returned and the legacy flow is not used.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(demisto, "command", return_value="test-module")
     mocker.patch.object(demisto, "params", return_value={"server": "https://test.com/", "tsg_id": "123"})
     mock_set_http = mocker.patch.object(wf, "set_http_params")
@@ -1987,8 +1913,6 @@ def test_test_module_oauth_validates_credentials_first(mocker, oauth_mode):
     When:  Running test-module.
     Then:  A fresh token is requested before the verdict call.
     """
-    import Palo_Alto_Networks_WildFire_v2 as wf
-
     mocker.patch.object(wf, "wildfire_get_verdict", side_effect=NotFoundError("Not Found."))
 
     assert _test_module() == "ok"
