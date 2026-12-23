@@ -1,5 +1,8 @@
 category: IT Services
 provider: Cisco Systems
+sectionorder:
+- Connect
+- Collect
 commonfields:
   id: Cisco Meraki v2
   version: -1
@@ -79,13 +82,13 @@ name: Cisco Meraki v2
 script:
   commands:
   - name: meraki-generate-login-url
-    description: Generate the login URL used to authorize the integration with OAuth 2.0.
+    description: Generates the login URL used to authorize the integration with OAuth 2.0.
     arguments: []
   - name: meraki-auth-test
-    description: Test the OAuth 2.0 authorization and the connection to Cisco Meraki.
+    description: Tests the OAuth 2.0 authorization and the connection to Cisco Meraki.
     arguments: []
   - name: meraki-auth-reset
-    description: Reset the OAuth 2.0 authorization. Run meraki-generate-login-url to authorize again.
+    description: Resets the OAuth 2.0 authorization. Run meraki-generate-login-url to authorize again.
     arguments: []
   - name: meraki-organization-list
     description: List the organizations that the user has privileges on.
@@ -2315,7 +2318,7 @@ script:
       type: String
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.16131418
   isfetch: false
   script: ""
 triggers:

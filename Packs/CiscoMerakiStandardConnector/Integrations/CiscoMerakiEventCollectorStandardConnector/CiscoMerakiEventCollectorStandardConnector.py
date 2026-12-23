@@ -7,6 +7,7 @@ from CiscoMerakiApiModule import *
 import hashlib
 import http
 import json
+import traceback
 import urllib.parse
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -20,6 +21,8 @@ GET_EVENTS_COMMAND = "cisco-meraki-get-events"
 DEFAULT_MAX_EVENTS_PER_TYPE = 10000
 FIRST_FETCH_LOOKBACK = timedelta(hours=1)
 NETWORK_CACHE_TTL = timedelta(hours=24)
+# Upper bound on the pages read for one event type, network or network list in one cycle.
+MAX_PAGES_PER_CYCLE = 100
 BOUNDARY_TOLERANCE = timedelta(seconds=1)
 MERAKI_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 NETWORK_EVENTS_PRODUCT_TYPES = {"appliance", "camera", "cellularGateway", "switch", "systemsManager", "wireless"}
@@ -170,9 +173,14 @@ class CiscoMerakiEventCollectorClient(MerakiBaseClient):
     def list_networks(self) -> list[dict[str, Any]]:
         page, links = self.get_page(url_suffix=f"organizations/{self.organization_id}/networks", params={"perPage": 100000})
         networks: list[dict[str, Any]] = list(page or [])
-        while next_url := next_link(links):
+        for _ in range(MAX_PAGES_PER_CYCLE - 1):
+            next_url = next_link(links)
+            if not next_url:
+                break
             page, links = self.call_link(next_url)
             networks.extend(page or [])
+        else:
+            demisto.debug(f"[API] Stopped listing networks after {MAX_PAGES_PER_CYCLE} pages.")
         return networks
 
 
@@ -226,7 +234,7 @@ def fetch_windowed_events(
     duplicates = 0
     pages = 1
     resume_skip = 0
-    while True:
+    while pages <= MAX_PAGES_PER_CYCLE:
         raw_events = list(page or [])
         for index in range(skip, len(raw_events)):
             if len(events) >= max_events:
@@ -242,7 +250,8 @@ def fetch_windowed_events(
             next_url = current_url
             break
         next_url = next_link(links)
-        if not next_url or len(events) >= max_events:
+        if not next_url or len(events) >= max_events or pages >= MAX_PAGES_PER_CYCLE:
+            # On the page limit the saved next_url resumes the window next cycle.
             break
         current_url = next_url
         page, links = client.call_link(next_url)
@@ -250,7 +259,8 @@ def fetch_windowed_events(
 
     if next_url:
         demisto.debug(
-            f"{log_prefix} Reached the limit of {max_events}; saving the page link (skip {resume_skip}) to resume next cycle."
+            f"{log_prefix} Reached the limit of {max_events} events or {MAX_PAGES_PER_CYCLE} pages; saving the page link"
+            f" (skip {resume_skip}) to resume next cycle."
         )
         new_state = {
             "next_url": next_url,
@@ -379,11 +389,12 @@ def fetch_single_network_events(
     }
     events: list[dict[str, Any]] = []
     page, links = client.get_page(url_suffix=f"networks/{network_id}/events", params=params)
-    while True:
+    for page_number in range(1, MAX_PAGES_PER_CYCLE + 1):
         page_events = (page or {}).get("events") or []
         events.extend(event for event in page_events if event_hash(event) not in previous_hashes)
         next_url = next_link(links)
-        if not next_url or not page_events or len(events) >= max_events:
+        # On the page limit the cursor moves to the newest kept event, so the rest is fetched next cycle.
+        if not next_url or not page_events or len(events) >= max_events or page_number >= MAX_PAGES_PER_CYCLE:
             break
         page, links = client.call_link(next_url)
     # The cursor moves only to the newest kept event, so trimmed events are fetched next cycle.
@@ -486,7 +497,8 @@ def get_events_command(
     event_types = parse_event_types(args.get("event_types"))
     limit = arg_to_number(args.get("limit")) or 10
     start_time = arg_to_datetime(args.get("start_time") or "1 hour", required=True)
-    now = utc_now()
+    end_time = arg_to_datetime(args.get("end_time")) if args.get("end_time") else None
+    now = end_time.astimezone(UTC) if end_time else utc_now()
     seed = format_meraki_time(start_time)  # type: ignore[arg-type]
     seeded_last_run = {
         **{name: {"last_window_end": seed} for name in WINDOWED_EVENT_TYPES},
@@ -568,6 +580,7 @@ def main() -> None:
         else:
             raise NotImplementedError(f"Command {command} is not implemented.")
     except Exception as e:
+        demisto.error(traceback.format_exc())
         return_error(f"Failed to execute {command} command.\nError:\n{e}")
 
 

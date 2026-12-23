@@ -4,7 +4,7 @@ This integration was integrated and tested with version MR 30.7 and MX 18.211.2 
 Some changes have been made that might affect your existing content.
 If you are upgrading from a previous version of this integration, see [Breaking Changes](#breaking-changes-from-the-previous-version-of-this-integration---cisco-meraki-v2).
 
-## Configuration
+## Configure Cisco Meraki v2 (Standard Connector) in Cortex
 
 This integration is configured from the Cisco Meraki Standard Connector page. Authentication (OAuth 2.0 or API key) and the endpoint region are managed by the connector.
 

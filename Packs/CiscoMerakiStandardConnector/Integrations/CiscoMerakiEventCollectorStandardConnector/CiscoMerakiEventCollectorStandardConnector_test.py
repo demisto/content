@@ -11,6 +11,7 @@ from CiscoMerakiEventCollectorStandardConnector import (
     NETWORK_EVENTS,
     PRODUCT,
     VENDOR,
+    MAX_PAGES_PER_CYCLE,
     WINDOWED_EVENT_TYPES,
     CiscoMerakiEventCollectorClient,
     DemistoException,
@@ -569,3 +570,45 @@ def test_main_reports_errors(ucp_auth, mocker, command, params, expected_error):
     main()
 
     assert expected_error in return_error.call_args.args[0]
+
+
+def test_fetch_windowed_stops_at_the_page_limit_and_resumes(client, requests_mock, mocker):
+    """
+    Given: an endpoint that always returns a next page.
+    When:  fetching with a large event budget.
+    Then:  the fetch stops after MAX_PAGES_PER_CYCLE pages and saves the next page link to resume.
+    """
+    mocker.patch(f"{INTEGRATION}.MAX_PAGES_PER_CYCLE", 2)
+    url = f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges"
+    next_url = f"{url}?startingAfter=abc"
+    requests_mock.get(
+        url,
+        [
+            {"json": [config_change("2026-01-01T11:10:00Z", "1")], "headers": {"Link": f"<{next_url}>; rel=next"}},
+            {"json": [config_change("2026-01-01T11:20:00Z", "2")], "headers": {"Link": f"<{next_url}>; rel=next"}},
+        ],
+    )
+    events, state = fetch_windowed_events(client, WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES], {}, 1000, NOW)
+    assert len(events) == 2
+    assert requests_mock.call_count == 2
+    assert state["next_url"] == next_url
+
+
+def test_max_pages_per_cycle_is_bounded():
+    assert 0 < MAX_PAGES_PER_CYCLE <= 1000
+
+
+def test_get_events_command_uses_end_time(client, requests_mock):
+    """
+    Given: start_time and end_time arguments.
+    When:  running cisco-meraki-get-events.
+    Then:  the window is [start_time, end_time].
+    """
+    mock = requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/apiRequests", json=[])
+    get_events_command(
+        client,
+        {"event_types": "API requests", "start_time": "2026-01-01T10:00:00Z", "end_time": "2026-01-01T11:00:00Z"},
+        [],
+    )
+    assert mock.last_request.qs["t0"] == ["2026-01-01t10:00:00z"]
+    assert mock.last_request.qs["t1"] == ["2026-01-01t11:00:00z"]

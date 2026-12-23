@@ -1,6 +1,6 @@
 {
     "name": "Cisco Meraki (Standard Connector)",
-    "description": "Satellite pack of Cisco Meraki used for the Standard Connector deployment. Shares core logic with the Cisco Meraki pack via the CiscoMerakiApiModule.",
+    "description": "Cisco Meraki integrations for the Cisco Meraki Standard Connector: automation, remediation and event collection.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "serverMinVersion": "8.15.0",
@@ -14,7 +14,11 @@
     ],
     "tags": [],
     "useCases": [],
-    "keywords": [],
+    "keywords": [
+        "Cisco",
+        "Meraki",
+        "Cisco Meraki"
+    ],
     "githubUser": [],
     "marketplaces": [
         "platform"

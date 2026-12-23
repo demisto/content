@@ -12,7 +12,7 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Authentication Method | The authentication method to use. "API Key" works for all clusters. "OAuth 2.0" works only for https://api.meraki.com and needs the Client ID, Client Secret, Redirect URI and Authorization code. | False |
 | API Key | An API key can be generated through 'My Profile' in 'API access'. Required when the Authentication Method is "API Key". | False |
 | Client ID | OAuth 2.0 client ID and secret of the integration registered at https://integrate.cisco.com. Required when the Authentication Method is "OAuth 2.0". | False |
-| Client Secret |  | False |
+| Client Secret | OAuth 2.0 client secret of the integration registered at https://integrate.cisco.com. Required when the Authentication Method is "OAuth 2.0". | False |
 | Redirect URI | The redirect URI registered on the Meraki OAuth 2.0 integration. Required for OAuth 2.0. | False |
 | Authorization code | The `code` value from the redirect URL after running the meraki-generate-login-url command and signing in. Copy only the text between `code=` and `&state`. Valid for 10 minutes and for one use. Required for OAuth 2.0. | False |
 | Trust any certificate (not secure) |  | False |

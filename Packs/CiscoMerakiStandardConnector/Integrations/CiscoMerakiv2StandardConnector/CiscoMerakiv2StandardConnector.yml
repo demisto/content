@@ -1,5 +1,10 @@
+name: CiscoMerakiv2StandardConnector
+display: Cisco Meraki v2 (Standard Connector)
 category: IT Services
 provider: Cisco Systems
+sectionorder:
+- Connect
+- Collect
 commonfields:
   id: CiscoMerakiv2StandardConnector
   version: -1
@@ -33,8 +38,6 @@ configuration:
   type: 0
   section: Collect
 description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
-display: Cisco Meraki v2 (Standard Connector)
-name: CiscoMerakiv2StandardConnector
 script:
   commands:
   - name: meraki-organization-list
@@ -1572,6 +1575,9 @@ script:
       type: String
   - name: meraki-network-l7firewall-rule-update
     description: Update the MX L7 firewall rules for an MX network.
+    compliantpolicies:
+    - Domain Blockage
+    - IP Blockage
     arguments:
     - name: network_id
       description: ID of the network to update from. Use `meraki-network-list` to fetch all network IDs. This overrides the network ID instance parameter.
@@ -2265,7 +2271,7 @@ script:
       type: String
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.16131418
   isfetch: false
   script: ''
 fromversion: 8.15.0

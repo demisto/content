@@ -8,7 +8,7 @@ subtype: python3
 tags:
   - infra
   - server
-comment: Common Cisco Meraki code (OAuth 2.0 / API key / UCP authentication, rate-limit handling) for all Cisco Meraki integrations, including the Cisco Meraki v2 integration implementation.
+comment: Provides common Cisco Meraki code (OAuth 2.0 / API key / UCP authentication, rate-limit handling) for all Cisco Meraki integrations, including the Cisco Meraki v2 integration implementation.
 system: true
 scripttarget: 0
 dependson: {}

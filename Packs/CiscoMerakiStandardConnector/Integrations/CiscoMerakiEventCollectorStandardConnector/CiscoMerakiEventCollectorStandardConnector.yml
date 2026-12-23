@@ -1,5 +1,8 @@
+name: CiscoMerakiEventCollectorStandardConnector
+display: Cisco Meraki Event Collector (Standard Connector)
 category: Analytics & SIEM
-sectionOrder:
+provider: Cisco Systems
+sectionorder:
 - Connect
 - Collect
 commonfields:
@@ -42,7 +45,7 @@ configuration:
   - Appliance security events
 - name: network_ids
   display: Network IDs
-  additionalinfo: Comma-separated network IDs to collect network events from. Leave empty to collect from all the networks of the organization. Applies to network events only.
+  additionalinfo: The comma-separated list of network IDs to collect network events from. Leave empty to collect from all the networks of the organization. Applies to network events only.
   required: false
   type: 0
   section: Collect
@@ -55,13 +58,27 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: '10000'
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  defaultvalue: '1'
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
 description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
-display: Cisco Meraki Event Collector (Standard Connector)
-name: CiscoMerakiEventCollectorStandardConnector
 script:
   commands:
   - name: cisco-meraki-get-events
-    description: Get events from Cisco Meraki. This command is intended for development and debugging purposes and should be used with caution, as it may create duplicate events.
+    description: Gets events from Cisco Meraki. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     arguments:
     - name: event_types
       description: Comma-separated event types to get. Default is all event types.
@@ -77,6 +94,8 @@ script:
       defaultValue: '10'
     - name: start_time
       description: The start time to get events from (organization-level event types), e.g., "1 hour", "2026-01-01T00:00:00Z". Default is 1 hour ago.
+    - name: end_time
+      description: The end time to get events until (organization-level event types), e.g., "now", "2026-01-01T01:00:00Z". Default is now.
     - name: should_push_events
       description: Whether to push the events to Cortex XSIAM. Set to true only when you want to create events, otherwise use only for debugging.
       required: true
@@ -87,7 +106,7 @@ script:
       defaultValue: 'false'
   type: python
   subtype: python3
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.16131418
   isfetchevents: true
   script: ''
 marketplaces:
