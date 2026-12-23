@@ -12,7 +12,7 @@ USER_AGENT = "internetdata-xsoar/1.0.0"
 ASN_LISTS = ("prefixes", "peers", "upstreams", "downstreams", "reverse_asn", "hosted_domains")
 AS_NUMBER = re.compile(r"^(?:AS)?(\d{1,10})$", re.IGNORECASE)
 
-# The detections an address answer can carry, in the order the war room shows them. An anonymizer scores the
+# The detections an address answer can carry, in the order the War Room shows them. An anonymizer scores the
 # address Suspicious; the rest only tag it.
 SUSPICIOUS = (
     ("vpn", "VPN"),
@@ -53,7 +53,7 @@ class Client(BaseClient):
         return data
 
 
-def raise_api_error(response) -> None:
+def raise_api_error(response: requests.Response) -> None:
     try:
         body = response.json()
     except ValueError:
@@ -258,7 +258,7 @@ def main() -> None:  # pragma: no cover
         else:
             raise NotImplementedError(f"{command} is not implemented.")
     except Exception as e:
-        return_error(f"Failed to run {command}: {e}")
+        return_error(f"Failed to run {command}: {e}", error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

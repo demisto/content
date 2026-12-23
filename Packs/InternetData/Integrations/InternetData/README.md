@@ -2,21 +2,21 @@ Enrich IP addresses with their location, network, company and abuse contact, and
 
 ## Get an API key
 
-1. Sign up at [internetdata.io](https://internetdata.io): a free key, with no card.
+1. Sign up at [internetdata.io](https://internetdata.io): a free key, with no credit card required.
 2. Copy your key from the API keys page of the console.
 3. Paste it into the instance's **API Key**.
 
-A free key answers the location, network, Tor and privacy relays. The VPN, proxy and hosting checks, the city, company and abuse contact come with a paid plan, at the volume you need: [internetdata.io/pricing](https://internetdata.io/pricing). When the key's plan leaves out a check, the war room says so, and an address with nothing detected is never scored as clean.
+A free key answers the location, network, Tor and privacy relays. The VPN, proxy and hosting checks, the city, company and abuse contact come with a paid plan, at the volume you need: [internetdata.io/pricing](https://internetdata.io/pricing). When the key's plan leaves out a check, the War Room says so, and an address with nothing detected is never scored as clean.
 
 ## Configure InternetData in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The base URL of the InternetData API. | True |
-| API Key | Your InternetData API key, sent in the X-Api-Key header of every request. A free key, with no card, is at <https://internetdata.io>. | True |
+| API Key | Your InternetData API key, sent in the X-Api-Key header of every request. A free key, with no card, is at [internetdata.io](https://internetdata.io). | True |
+| Use system proxy settings | Send the integration's requests through the proxy the Cortex server is set to use. | False |
+| Trust any certificate (not secure) | Skip checking the API's TLS certificate, for a network that inspects TLS with its own. | False |
 | Source Reliability | Reliability of the source providing the intelligence data. | True |
-| Trust any certificate (not secure) |  | False |
-| Use system proxy settings |  | False |
 
 ## Scoring
 
@@ -261,7 +261,7 @@ Returns an IP address's location, the venue its network serves, its network, com
 >
 >|IP|Detections|Country|City|ASN|AS owner|Company|Abuse contact|Hostname|
 >|---|---|---|---|---|---|---|---|---|
->| 185.220.101.1 | Tor, Residential proxy, Public proxy, Hosting | Germany | Berlin | AS60729 | Stiftung Erneuerbare Freiheit | Artikel10 e.V. | <abuse@artikel10.org> | berlin01.tor-exit.artikel10.org |
+>| 185.220.101.1 | Tor, Residential proxy, Public proxy, Hosting | Germany | Berlin | AS60729 | Stiftung Erneuerbare Freiheit | Artikel10 e.V. | `<abuse@artikel10.org>` | berlin01.tor-exit.artikel10.org |
 
 #### Command example
 
@@ -406,7 +406,7 @@ Returns an IP address's location, the venue its network serves, its network, com
 >
 >|IP|Detections|Country|City|ASN|AS owner|Company|Abuse contact|Hostname|
 >|---|---|---|---|---|---|---|---|---|
->| 8.8.8.8 | Hosting | United States | Mountain View | AS15169 | Google LLC | Google LLC | <network-abuse@google.com> | dns.google |
+>| 8.8.8.8 | Hosting | United States | Mountain View | AS15169 | Google LLC | Google LLC | `<network-abuse@google.com>` | dns.google |
 
 ### internetdata-asn-lookup
 
@@ -431,7 +431,7 @@ Returns an autonomous system's name, country, registry, allocation date and doma
 | InternetData.ASN.name | String | The name of the autonomous system. |
 | InternetData.ASN.country | String | The two-letter code of the country the AS is registered in. |
 | InternetData.ASN.registry | String | The regional internet registry that allocated the AS number. |
-| InternetData.ASN.allocated | Date | The date the AS number was allocated. |
+| InternetData.ASN.allocated | Date | The date the AS number was allocated, in ISO 8601 format (e.g., 2000-03-30). |
 | InternetData.ASN.domain | String | The domain of the organization that runs the AS. |
 
 #### Command example

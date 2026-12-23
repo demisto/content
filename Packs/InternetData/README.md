@@ -5,4 +5,4 @@ InternetData tells you who is behind an IP address: where it is, which network a
 - Enriches IP indicators through the standard `ip` command, scoring a VPN, a proxy or a Tor node as Suspicious.
 - Looks up an autonomous system with `internetdata-asn-lookup`, and a domain with `internetdata-domain-lookup`.
 
-Get your key at [internetdata.io](https://internetdata.io): a free key, with no card.
+Get your key at [internetdata.io](https://internetdata.io): a free key, with no credit card required.

@@ -75,7 +75,7 @@ def test_ip_tor_exit_is_suspicious(client, requests_mock):
 def test_ip_basics_never_read_as_clean(client, requests_mock):
     """
     Given an answer without the VPN, proxy and hosting flags, when ip runs, then nothing scores it, its detections
-    read as partial and the war room says what was left out.
+    read as partial and the War Room says what was left out.
     """
     requests_mock.get(f"{BASE_URL}8.8.8.8", json=util_load_json("ip_basics.json"))
 
@@ -194,7 +194,7 @@ def test_domain_lookup_not_a_domain(client):
 
 def test_ip_place_shows_the_venue(client, requests_mock):
     """
-    Given an address whose network serves a venue, when ip runs, then the war room names the venue and its kind,
+    Given an address whose network serves a venue, when ip runs, then the War Room names the venue and its kind,
     and an address that serves none shows no place.
     """
     campus = util_load_json("ip_relay.json") | {

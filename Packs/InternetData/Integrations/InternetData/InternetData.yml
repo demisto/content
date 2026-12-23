@@ -1,3 +1,5 @@
+name: InternetData
+display: InternetData
 category: Data Enrichment & Threat Intelligence
 commonfields:
   id: InternetData
@@ -20,6 +22,20 @@ configuration:
   type: 9
   section: Connect
   additionalinfo: Your InternetData API key, sent in the X-Api-Key header of every request. A free key, with no card, is at https://internetdata.io.
+- display: Use system proxy settings
+  name: proxy
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Send the integration's requests through the proxy the Cortex server is set to use.
+- display: Trust any certificate (not secure)
+  name: insecure
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Skip checking the API's TLS certificate, for a network that inspects TLS with its own.
 - name: integrationReliability
   display: Source Reliability
   additionalinfo: Reliability of the source providing the intelligence data.
@@ -35,21 +51,7 @@ configuration:
   required: true
   type: 15
   section: Collect
-- display: Trust any certificate (not secure)
-  name: insecure
-  type: 8
-  required: false
-  section: Connect
-  advanced: true
-- display: Use system proxy settings
-  name: proxy
-  type: 8
-  required: false
-  section: Connect
-  advanced: true
 description: 'Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting. Also looks up AS numbers and domains.'
-display: InternetData
-name: InternetData
 provider: InternetData
 script:
   commands:
@@ -212,7 +214,7 @@ script:
       description: The regional internet registry that allocated the AS number.
       type: String
     - contextPath: InternetData.ASN.allocated
-      description: The date the AS number was allocated.
+      description: The date the AS number was allocated, in ISO 8601 format (e.g., 2000-03-30).
       type: Date
     - contextPath: InternetData.ASN.domain
       description: The domain of the organization that runs the AS.
