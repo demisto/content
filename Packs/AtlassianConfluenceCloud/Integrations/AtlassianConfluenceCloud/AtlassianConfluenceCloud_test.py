@@ -1,5 +1,6 @@
 import time
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from AtlassianConfluenceCloud import (
@@ -31,6 +32,23 @@ def util_load_json(path):
 
 
 collector_test_data = util_load_json("./test_data/collector/api_responses.json")
+
+
+@pytest.fixture
+def content_v2_response():
+    """An actual v2-shaped resource, independent of the legacy JSON fixtures."""
+    return {
+        "id": "123", "title": "Test page", "status": "current", "spaceId": "42",
+        "authorId": "test-author", "createdAt": "2026-01-15T12:34:56Z",
+        "version": {"number": 1, "authorId": "test-author", "createdAt": "2026-01-15T12:34:56Z"},
+        "body": {"storage": {"representation": "storage", "value": "<p>Test body</p>"}},
+        "_links": {"base": BASE_URL + "/wiki", "webui": "/spaces/XSOAR/pages/123/Test+page"},
+    }
+
+
+@pytest.fixture
+def content_create_args():
+    return {"title": "Test page", "type": "page", "space_key": "XSOAR", "body_value": "<p>Test body</p>"}
 
 
 def test_test_module_when_valid_response_is_returned(requests_mock):
@@ -226,32 +244,37 @@ def test_confluence_cloud_content_delete_command_when_api_returns_error(requests
         assert str(de.value) == f"{api_error_msg.get('data').get('errors')[0].get('message').get('translation')} \n"
 
 
-def test_confluence_cloud_content_create_command_when_valid_response_is_returned(requests_mock):
-    """
-    To test confluence_cloud_content_create command when valid response return.
-    Given:
-        - command arguments for create content command
-    When:
-        - Calling `confluence-cloud-content-create` command
-    Then:
-        - Returns the response data
-    """
+@pytest.mark.parametrize("content_type,resource", [("page", "PAGES"), ("blogpost", "BLOGPOSTS")])
+def test_confluence_cloud_content_create_command_when_valid_response_is_returned(
+    requests_mock, content_v2_response, content_create_args, content_type, resource
+):
+    """Resolve the legacy space key and create either resource through v2."""
     from AtlassianConfluenceCloud import confluence_cloud_content_create_command
 
-    expected_response = util_load_json(os.path.join("test_data", "content_create/content_create_command_response.json"))
-    requests_mock.post(BASE_URL + URL_SUFFIX["CONTENT"], json=expected_response)
-    expected_context_output = util_load_json(os.path.join("test_data", "content_create/content_create_command_context.json"))
-
-    with open(os.path.join("test_data", "content_create/content_create_command.md")) as f:
-        expected_readable_output = f.read()
-
-    args = {"title": "test_page", "type": "page", "space_key": "XSOAR"}
+    space = {"id": "42", "key": "XSOAR", "name": "Test Space", "type": "global", "status": "current"}
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["SPACES"], json={"results": [space]})
+    requests_mock.post(BASE_URL + URL_SUFFIX_V2[resource], json=content_v2_response)
+    args = {**content_create_args, "type": content_type}
+    if content_type == "page":
+        args["ancestor_id"] = "99"
     response = confluence_cloud_content_create_command(client, args)
 
     assert response.outputs_prefix == "ConfluenceCloud.Content"
     assert response.outputs_key_field == "id"
-    assert response.outputs == expected_context_output
-    assert response.readable_output == expected_readable_output
+    assert response.outputs["type"] == content_type
+    assert response.outputs["space"] == space
+    assert response.outputs["body"]["storage"]["value"] == "<p>Test body</p>"
+    assert response.outputs["history"]["createdBy"]["accountId"] == "test-author"
+    assert "Test Space" in response.readable_output
+    assert parse_qs(urlsplit(requests_mock.request_history[0].url).query) == {"keys": ["XSOAR"]}
+    expected_body = {
+        "spaceId": "42", "status": "current", "title": "Test page",
+        "body": {"representation": "storage", "value": "<p>Test body</p>"},
+    }
+    if content_type == "page":
+        expected_body["parentId"] = "99"
+    assert requests_mock.last_request.json() == expected_body
+    assert len(requests_mock.request_history) == 2
 
 
 @pytest.mark.parametrize("args, err_msg", input_data.content_create_invalid_args)
@@ -273,31 +296,18 @@ def test_confluence_cloud_content_create_command_when_invalid_args_are_provided(
 
 
 def test_confluence_cloud_content_create_command_when_object_not_present(requests_mock):
-    """
-    To test confluence_cloud_content_create command when valid response return.
-    Given:
-        - command arguments for list group command
-    When:
-        - Calling `confluence-cloud-group-list` command
-    Then:
-        -  Returns the response with some missing values
-    """
+    """Missing optional v2 metadata is not synthesized into legacy expansions."""
     from AtlassianConfluenceCloud import confluence_cloud_content_create_command
 
-    expected_response = util_load_json(os.path.join("test_data", "content_create/content_create_object_not_present.json"))
-    requests_mock.post(BASE_URL + URL_SUFFIX["CONTENT"], json=expected_response[0])
-    expected_context_output = util_load_json(os.path.join("test_data", "content_create/content_create_object_not_present.json"))
-
-    with open(os.path.join("test_data", "content_create/content_create_object_not_present.md")) as f:
-        expected_readable_output = f.read()
-
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["SPACES"], json={"results": [{"id": "42", "key": "XSOAR"}]})
+    requests_mock.post(BASE_URL + URL_SUFFIX_V2["PAGES"], json={"id": "123", "body": {}, "version": {}})
     args = {"title": "test_page", "type": "page", "space_key": "XSOAR"}
     response = confluence_cloud_content_create_command(client, args)
 
     assert response.outputs_prefix == "ConfluenceCloud.Content"
     assert response.outputs_key_field == "id"
-    assert response.outputs == expected_context_output[1]
-    assert response.readable_output == expected_readable_output
+    assert response.outputs == {"id": "123", "type": "page", "space": {"id": "42", "key": "XSOAR"}}
+    assert "body" not in requests_mock.last_request.json()
 
 
 def test_confluence_cloud_comment_create_command_when_valid_response_is_returned(requests_mock):
@@ -411,30 +421,37 @@ def test_confluence_cloud_user_list_command_when_empty_response_is_returned(requ
     assert command_results.readable_output == MESSAGES["NO_RECORDS_FOUND"].format("user(s)")
 
 
-def test_confluence_cloud_content_search_command_when_valid_response_is_returned(requests_mock):
-    """
-    To test confluence_cloud_content_search command when valid response return.
-    Given:
-        - command arguments for search content command
-    When:
-        - Calling `confluence-cloud-content-search` command
-    Then:
-        - Returns the response data
-    """
-    from AtlassianConfluenceCloud import DEFAULT_EXPANDED_FIELD_CONTENT, confluence_cloud_content_search_command
+def test_confluence_cloud_content_search_command_when_valid_response_is_returned(requests_mock, content_v2_response):
+    """CQL discovery retains metadata and pagination while v2 supplies the body."""
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
 
-    expected_response = util_load_json(os.path.join("test_data", "content_search/content_search_command_response.json"))
-    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json=expected_response)
-    expected_context_output = util_load_json(os.path.join("test_data", "content_search/content_search_command_context.json"))
-
-    with open(os.path.join("test_data", "content_search/content_search_command.md")) as f:
-        expected_readable_output = f.read()
-
-    args = {"query": "type=page", "expand": DEFAULT_EXPANDED_FIELD_CONTENT, "next_token": "1223344resfdczcxdvcdsv"}
+    discovery = {
+        "id": "123", "type": "page", "status": "current", "space": {"name": "Test Space", "key": "XSOAR"},
+        "history": {"createdBy": {"displayName": "Test Author"}},
+    }
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={
+        "results": [discovery], "_links": {"base": BASE_URL + "/wiki", "next": "/search?cursor=next%2Btoken"},
+    })
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", json=content_v2_response)
+    args = {"query": "type=page", "next_page_token": "previous", "content_status": "current"}
     response = confluence_cloud_content_search_command(client, args)
 
-    assert response.outputs == expected_context_output
-    assert response.readable_output == expected_readable_output
+    contents = response.outputs["ConfluenceCloud.Content(val.id == obj.id)"]
+    assert contents[0]["body"]["storage"]["value"] == "<p>Test body</p>"
+    assert contents[0]["space"] == {"id": "42", "name": "Test Space", "key": "XSOAR"}
+    assert contents[0]["history"]["createdBy"] == {"accountId": "test-author", "displayName": "Test Author"}
+    assert response.outputs["ConfluenceCloud.PageToken.Content(val.name == obj.name)"] == {
+        "name": "confluence-cloud-content-search", "next_page_token": "next+token",
+    }
+    assert "next+token" in response.readable_output
+    assert "Test Author" in response.readable_output
+    assert response.raw_response["results"] == contents
+    search_request, body_request = requests_mock.request_history
+    assert search_request.qs["cursor"] == ["previous"]
+    assert search_request.qs["cql"] == ["type=page"]
+    assert json.loads(parse_qs(urlsplit(search_request.url).query)["cqlcontext"][0]) == {"contentStatuses": ["current"]}
+    assert "body" not in search_request.qs["expand"][0].split(",")
+    assert body_request.qs == {"body-format": ["storage"], "status": ["current"]}
 
 
 @pytest.mark.parametrize("args, err_msg", input_data.content_search_invalid_args)
@@ -856,33 +873,17 @@ def test_confluence_cloud_space_list_command_when_key_not_present(requests_mock)
 
 
 def test_confluence_cloud_content_search_command_when_object_not_present(requests_mock):
-    """
-    To test confluence_cloud_content_search command when object is not present in response.
-    Given:
-        - command arguments for search content command
-    When:
-        - Calling `confluence-cloud-content-search` command
-    Then:
-        - Returns the response data with some missing values
-    """
-    from AtlassianConfluenceCloud import DEFAULT_EXPANDED_FIELD_CONTENT, confluence_cloud_content_search_command
+    """Optional missing data stays absent and empty values are removed from context."""
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
 
-    expected_response = util_load_json(
-        os.path.join("test_data", "content_search/content_search_object_not_present_response.json")
-    )
-    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json=expected_response)
-    expected_context_output = util_load_json(
-        os.path.join("test_data", "content_search/content_search_object_not_present_context.json")
-    )
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={"results": [{"id": "123", "type": "page"}]})
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", json={"id": "123", "body": {}, "title": ""})
+    response = confluence_cloud_content_search_command(client, {"query": "type=page"})
 
-    with open(os.path.join("test_data", "content_search/content_search_object_not_present.md")) as f:
-        expected_readable_output = f.read()
-
-    args = {"query": "type=page", "expand": DEFAULT_EXPANDED_FIELD_CONTENT, "next_token": "1223344resfdczcxdvcdsv"}
-    response = confluence_cloud_content_search_command(client, args)
-
-    assert response.outputs == expected_context_output
-    assert response.readable_output == expected_readable_output
+    assert response.outputs["ConfluenceCloud.Content(val.id == obj.id)"] == [{"id": "123", "type": "page"}]
+    assert response.outputs["ConfluenceCloud.PageToken.Content(val.name == obj.name)"] == {
+        "name": "confluence-cloud-content-search",
+    }
 
 
 def test_confluence_cloud_content_list_command_when_when_object_not_present(requests_mock):
@@ -1137,48 +1138,197 @@ def test_get_events_with_arguments(mocker: MockerFixture):
     mocked_search.assert_called_once_with(limit=int(DEFAULT_GET_EVENTS_LIMIT), start_date="1670000000", end_date="1680000000")
 
 
-def test_confluence_cloud_content_get_command_when_resource_not_found(mocker: MockerFixture):
+def test_confluence_cloud_content_get_command_when_resource_not_found(requests_mock):
     from AtlassianConfluenceCloud import confluence_cloud_content_get_command, HTTP_ERROR
 
-    mock_client = mocker.Mock(spec=Client)
-    mock_client.http_request.side_effect = Exception(HTTP_ERROR[404])
-
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/65639", status_code=404, json={})
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["BLOGPOSTS"] + "/65639", status_code=404, json={})
     args = {"content_id": "65639"}
 
-    with pytest.raises(Exception) as de:
-        confluence_cloud_content_get_command(mock_client, args)
+    with pytest.raises(DemistoException) as de:
+        confluence_cloud_content_get_command(client, args)
 
     assert str(de.value) == HTTP_ERROR[404]
+    assert len(requests_mock.request_history) == 2
 
 
-def test_confluence_cloud_content_get_command_when_valid_response_is_returned(requests_mock):
-    """
-    To test confluence_cloud_content_get command when valid response return.
-    Given:
-        - command arguments for get content command
-    When:
-        - Calling `confluence-cloud-content-get` command
-    Then:
-        - Returns the response data
-    """
+def test_confluence_cloud_content_get_command_when_valid_response_is_returned(requests_mock, content_v2_response):
+    """Retrieve a storage body from v2 while preserving the Content output prefix."""
     from AtlassianConfluenceCloud import confluence_cloud_content_get_command
 
-    expected_response = util_load_json(os.path.join("test_data", "content_get/content_get_command_context.json"))
-    requests_mock.get(
-        "https://dummy.atlassian.com/wiki/rest/api/content/test-page-id?expand=body.storage", json=expected_response
-    )
-    expected_context_output = util_load_json(os.path.join("test_data", "content_get/content_get_command_context.json"))
-
-    with open(os.path.join("test_data", "content_get/content_get_command.md")) as f:
-        expected_readable_output = f.read()
-
-    args = {"content_id": "test-page-id"}
-
-    response = confluence_cloud_content_get_command(client, args)
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", json=content_v2_response)
+    response = confluence_cloud_content_get_command(client, {"content_id": "123"})
     assert response.outputs_prefix == "ConfluenceCloud.Content"
     assert response.outputs_key_field == "id"
-    assert response.outputs == expected_context_output
-    assert response.readable_output == expected_readable_output
+    assert response.outputs["body"]["storage"]["value"] == "<p>Test body</p>"
+    assert response.outputs["space"] == {"id": "42"}
+    assert response.outputs["history"] == {
+        "createdBy": {"accountId": "test-author"}, "createdDate": "2026-01-15T12:34:56Z",
+    }
+    assert response.outputs["type"] == "page"
+    assert "Test page" in response.readable_output
+    assert response.raw_response["spaceId"] == "42"
+    assert requests_mock.last_request.qs == {"body-format": ["storage"]}
+    assert len(requests_mock.request_history) == 1
+
+
+def test_content_get_blogpost_fallback(requests_mock, content_v2_response):
+    """The real Client must accept the initial 404 without invoking its error handler."""
+    from AtlassianConfluenceCloud import confluence_cloud_content_get_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", status_code=404, json={})
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["BLOGPOSTS"] + "/123", json=content_v2_response)
+    result = confluence_cloud_content_get_command(client, {"content_id": "123"})
+    assert result.outputs["type"] == "blogpost"
+    assert result.outputs["body"]["storage"]["value"] == "<p>Test body</p>"
+    assert len(requests_mock.request_history) == 2
+    assert requests_mock.last_request.qs == {"body-format": ["storage"]}
+
+
+@pytest.mark.parametrize("status_code", [401, 403, 429, 500])
+def test_content_get_does_not_fallback_on_other_errors(requests_mock, status_code):
+    from AtlassianConfluenceCloud import confluence_cloud_content_get_command
+
+    requests_mock.get(
+        BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", status_code=status_code, json={"message": "API error"}
+    )
+    with pytest.raises(DemistoException):
+        confluence_cloud_content_get_command(client, {"content_id": "123"})
+    assert len(requests_mock.request_history) == 1
+
+
+def test_content_get_requires_content_id(requests_mock):
+    from AtlassianConfluenceCloud import confluence_cloud_content_get_command
+
+    with pytest.raises(ValueError, match="content_id"):
+        confluence_cloud_content_get_command(client, {})
+    assert not requests_mock.called
+
+
+@pytest.mark.parametrize(
+    "overrides,message",
+    [
+        ({"status": "trashed"}, "status"),
+        ({"body_representation": "view"}, "body_representation"),
+        ({"body_representation": "editor2"}, "body_representation"),
+        ({"type": "blogpost", "ancestor_id": "99"}, "ancestor_id"),
+    ],
+)
+def test_content_create_rejects_v1_only_arguments(requests_mock, content_create_args, overrides, message):
+    from AtlassianConfluenceCloud import confluence_cloud_content_create_command
+
+    with pytest.raises(ValueError, match=message):
+        confluence_cloud_content_create_command(client, {**content_create_args, **overrides})
+    assert not requests_mock.called
+
+
+@pytest.mark.parametrize("spaces", [[], [{"id": "42", "key": "OTHER"}], [{"key": "XSOAR"}]])
+def test_content_create_requires_accessible_matching_space(requests_mock, content_create_args, spaces):
+    from AtlassianConfluenceCloud import confluence_cloud_content_create_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["SPACES"], json={"results": spaces})
+    with pytest.raises(ValueError, match="No accessible Confluence space"):
+        confluence_cloud_content_create_command(client, content_create_args)
+    assert len(requests_mock.request_history) == 1
+    assert requests_mock.last_request.method == "GET"
+
+
+def test_content_create_space_lookup_error_prevents_post(requests_mock, content_create_args):
+    from AtlassianConfluenceCloud import confluence_cloud_content_create_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["SPACES"], status_code=403, json={"message": "Forbidden"})
+    with pytest.raises(DemistoException):
+        confluence_cloud_content_create_command(client, content_create_args)
+    assert len(requests_mock.request_history) == 1
+
+
+@pytest.mark.parametrize("representation", ["storage", "atlas_doc_format", "wiki"])
+def test_content_create_writable_formats_and_draft(
+    requests_mock, content_v2_response, content_create_args, representation
+):
+    from AtlassianConfluenceCloud import confluence_cloud_content_create_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["SPACES"], json={"results": [{"id": "42", "key": "XSOAR"}]})
+    requests_mock.post(BASE_URL + URL_SUFFIX_V2["PAGES"], json=content_v2_response)
+    body_value = '{"version":1,"type":"doc","content":[]}' if representation == "atlas_doc_format" else "Test body"
+    args = {**content_create_args, "status": "draft", "body_representation": representation, "body_value": body_value}
+    confluence_cloud_content_create_command(client, args)
+    request = requests_mock.last_request.json()
+    assert request["status"] == "draft"
+    assert request["body"] == {"representation": representation, "value": body_value}
+
+
+@pytest.mark.parametrize("resource,content_type", [("PAGES", "page"), ("BLOGPOSTS", "blogpost")])
+def test_content_search_requests_multiple_body_formats(requests_mock, content_v2_response, resource, content_type):
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={"results": [{"id": "123", "type": content_type}]})
+    requests_mock.get(
+        BASE_URL + URL_SUFFIX_V2[resource] + "/123?body-format=storage", json=content_v2_response
+    )
+    requests_mock.get(
+        BASE_URL + URL_SUFFIX_V2[resource] + "/123?body-format=view",
+        json={"id": "123", "body": {"view": {"representation": "view", "value": "<p>Rendered</p>"}}},
+    )
+    result = confluence_cloud_content_search_command(client, {"query": "space=XSOAR", "expand": "body.view,body.storage"})
+    content = result.outputs["ConfluenceCloud.Content(val.id == obj.id)"][0]
+    assert content["body"]["storage"]["value"] == "<p>Test body</p>"
+    assert content["body"]["view"]["value"] == "<p>Rendered</p>"
+    assert len(requests_mock.request_history) == 3
+    assert "body" not in requests_mock.request_history[0].qs["expand"][0]
+
+
+def test_content_search_preserves_non_page_results_without_hydration(requests_mock):
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
+
+    comment = {"id": "456", "type": "comment", "title": "Comment"}
+    attachment = {"id": "789", "type": "attachment", "title": "Attachment"}
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={"results": [comment, attachment]})
+    result = confluence_cloud_content_search_command(client, {"query": "space=XSOAR"})
+    assert result.outputs["ConfluenceCloud.Content(val.id == obj.id)"] == [comment, attachment]
+    assert len(requests_mock.request_history) == 1
+
+
+@pytest.mark.parametrize("representation", ["export_view", "editor2", "anonymous_export_view"])
+def test_content_search_rejects_unsupported_body_expansion(requests_mock, representation):
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
+
+    with pytest.raises(ValueError, match="not supported"):
+        confluence_cloud_content_search_command(client, {"query": "type=page", "expand": f"body.{representation}"})
+    assert not requests_mock.called
+
+
+@pytest.mark.parametrize("status", ["draft", "archived"])
+def test_content_search_preserves_resource_status(requests_mock, content_v2_response, status):
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={
+        "results": [{"id": "123", "type": "page", "status": status}],
+    })
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", json={**content_v2_response, "status": status})
+    confluence_cloud_content_search_command(client, {"query": "type=page", "content_status": status})
+    assert requests_mock.last_request.qs["status"] == [status]
+
+
+def test_content_search_hydration_errors_fail_command(requests_mock):
+    from AtlassianConfluenceCloud import confluence_cloud_content_search_command
+
+    requests_mock.get(BASE_URL + URL_SUFFIX["CONTENT_SEARCH"], json={"results": [{"id": "123", "type": "page"}]})
+    requests_mock.get(BASE_URL + URL_SUFFIX_V2["PAGES"] + "/123", status_code=429, json={"message": "Rate limited"})
+    with pytest.raises(DemistoException):
+        confluence_cloud_content_search_command(client, {"query": "type=page"})
+    assert len(requests_mock.request_history) == 2
+
+
+def test_normalize_content_v2_does_not_mutate_response(content_v2_response):
+    from AtlassianConfluenceCloud import normalize_content_v2
+
+    original = json.loads(json.dumps(content_v2_response))
+    normalized = normalize_content_v2(content_v2_response, "page")
+    assert normalized["space"]["id"] == "42"
+    assert "ancestors" not in normalized
+    assert "displayName" not in normalized["history"]["createdBy"]
+    assert content_v2_response == original
 
 
 class TestOAuthFunctions:
