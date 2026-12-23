@@ -1916,3 +1916,4 @@ outputs: []
 dirtyInputs: true
 marketplaces:
 - xsoar
+- marketplacev2

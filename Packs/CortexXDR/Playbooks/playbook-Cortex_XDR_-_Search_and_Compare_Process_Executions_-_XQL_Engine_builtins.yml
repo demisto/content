@@ -222,9 +222,9 @@ tasks:
 
         This automation runs using the default Limited User role, unless you explicitly change the permissions.
         For more information, see the section about permissions here:
-        - For Cortex XSOAR 6 see https://docs-cortex.paloaltonetworks.com/r/Cortex-XSOAR/6.x/Cortex-XSOAR-Playbook-Design-Guide/Automations 
-        - For Cortex XSOAR 8 Cloud see https://docs-cortex.paloaltonetworks.com/r/Cortex-XSOAR/8/Cortex-XSOAR-Cloud-Documentation/Create-a-script
-        - For Cortex XSOAR 8.7 On-prem see https://docs-cortex.paloaltonetworks.com/r/Cortex-XSOAR/8.7/Cortex-XSOAR-On-prem-Documentation/Create-a-script
+        - For Cortex XSOAR 6 see https://cortex-docs.paloaltonetworks.com/playbook-design-guide/playbook-design-guide/automations 
+        - For Cortex XSOAR 8 Cloud see https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-saas/configure-cortex-xsoar/playbooks/scripts/create-a-script
+        - For Cortex XSOAR 8.14 On-prem see https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-on-prem/8.14/configure-cortex-xsoar/playbooks/scripts/create-a-script
       scriptName: DeleteContext
       type: regular
       iscommand: false
@@ -462,7 +462,6 @@ tasks:
         complex:
           root: inputs.HuntingTimeFrame
     separatecontext: false
-    continueonerror: true
     continueonerrortype: ""
     view: |-
       {

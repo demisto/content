@@ -184,7 +184,6 @@ tasks:
                   simple: 'ERROR:'
           accessor: name
     separatecontext: false
-    continueonerror: true
     continueonerrortype: ""
     view: |-
       {
@@ -1308,7 +1307,6 @@ outputs: []
 tests:
 - No tests (auto formatted)
 marketplaces:
-- marketplacev2
 - platform
 fromversion: 6.10.0
 contentitemexportablefields:

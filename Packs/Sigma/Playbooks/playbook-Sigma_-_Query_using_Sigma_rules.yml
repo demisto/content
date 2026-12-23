@@ -1346,3 +1346,4 @@ contentitemexportablefields:
   contentitemfields: {}
 marketplaces:
 - xsoar
+- marketplacev2
