@@ -589,6 +589,30 @@ def test_client_sets_no_auth_header():
     assert client._headers["Accept"] == "application/json"
 
 
+def test_client_sets_auth_header_with_api_key():
+    """Instances created from the integration settings send their own token."""
+    client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", verify=True, proxy=False, api_key="dapi-1")
+    assert client._headers["Authorization"] == "Bearer dapi-1"
+
+
+@pytest.mark.parametrize(
+    "credentials, expected",
+    [
+        ({"identifier": "", "password": "dapi-1"}, "dapi-1"),
+        ({"password": "  dapi-1  "}, "dapi-1"),
+        ("dapi-1", "dapi-1"),
+    ],
+)
+def test_get_personal_access_token(credentials, expected):
+    assert integration.get_personal_access_token({"credentials": credentials}) == expected
+
+
+@pytest.mark.parametrize("params", [{}, {"credentials": None}, {"credentials": {"password": ""}}, {"credentials": {}}])
+def test_get_personal_access_token_missing(params):
+    with pytest.raises(DemistoException, match="Personal Access Token is required"):
+        integration.get_personal_access_token(params)
+
+
 def test_client_selects_profile_by_sub_capability():
     client = integration.Client(base_url="https://dbc-1.cloud.databricks.com", verify=True, proxy=False)
     assert client._resolve_ucp_capability() == ("log-collection", "log-collection_databricks-audit-logs")
@@ -616,11 +640,31 @@ def test_main_test_module_under_ucp(mocker):
     results.assert_called_once_with("ok")
 
 
-def test_main_requires_ucp(mocker):
-    """Outside the connector there is no token source, so every command fails with a clear message."""
+def test_main_under_ucp_ignores_credentials_param(mocker):
+    """Connector instances use the brokered token, even if a stale credentials value is present."""
+    client_init = mocker.spy(integration.Client, "__init__")
+    params = dict(BASE_PARAMS, credentials={"password": "stale"})
+    results, error = _run_main(mocker, "test-module", params)
+    error.assert_not_called()
+    results.assert_called_once_with("ok")
+    assert client_init.call_args.kwargs["api_key"] is None
+
+
+def test_main_without_ucp_uses_credentials_param(mocker):
+    """Instances created from the integration settings authenticate with the token in the credentials param."""
+    client_init = mocker.spy(integration.Client, "__init__")
+    params = dict(BASE_PARAMS, credentials={"identifier": "", "password": "dapi-1"})
+    results, error = _run_main(mocker, "test-module", params, use_ucp=False)
+    error.assert_not_called()
+    results.assert_called_once_with("ok")
+    assert client_init.call_args.kwargs["api_key"] == "dapi-1"
+
+
+def test_main_without_ucp_requires_token(mocker):
+    """Outside the connector, a missing token fails every command with a message that names both options."""
     results, error = _run_main(mocker, "test-module", dict(BASE_PARAMS), use_ucp=False)
     results.assert_not_called()
-    assert integration.UCP_REQUIRED_ERROR in error.call_args.args[0]
+    assert integration.TOKEN_MISSING_ERROR in error.call_args.args[0]
 
 
 def test_main_handles_none_params(mocker):

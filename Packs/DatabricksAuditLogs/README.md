@@ -4,7 +4,7 @@ This pack collects Databricks audit events, including login events, from the `sy
 
 The events are stored in the `databricks_audit_raw` dataset.
 
-It is available only on the Cortex platform, and is configured from the **Databricks** connector, under the **Log Collection** capability.
+It is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection** capability, or create an instance from the integration settings and enter the Personal Access Token in the instance.
 
 ## What does this pack contain?
 

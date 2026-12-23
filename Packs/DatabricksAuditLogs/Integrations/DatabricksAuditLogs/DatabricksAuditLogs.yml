@@ -12,6 +12,14 @@ configuration:
   required: true
   section: Connect
   additionalinfo: The workspace host, for example https://dbc-xxxxx.cloud.databricks.com.
+- displaypassword: Personal Access Token
+  name: credentials
+  type: 9
+  hiddenusername: true
+  required: false
+  section: Connect
+  display: ''
+  additionalinfo: A personal access token with the sql scope (or with no scope restriction). Required when the instance is created here; leave empty when the instance is created from the Databricks connector, where the token is entered in the connection.
 - display: Warehouse ID
   name: warehouse_id
   type: 0

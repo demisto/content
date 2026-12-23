@@ -18,9 +18,9 @@ SOURCE_LOG_TYPE = "audit"
 # connection profile (api_key.databricks_pat) is selected by it.
 UCP_CAPABILITY = "log-collection"
 UCP_SUB_CAPABILITY = "log-collection_databricks-audit-logs"
-UCP_REQUIRED_ERROR = (
-    "Databricks Audit Logs runs only through the Databricks connector. "
-    "Configure it from Data Sources, where the Personal Access Token is entered in the connection."
+TOKEN_MISSING_ERROR = (
+    "Personal Access Token is required. Enter it in the instance settings, "
+    "or configure the integration from the Databricks connector in Data Sources, where the token is entered in the connection."
 )
 
 DEFAULT_MAX_EVENTS_PER_FETCH = 10000
@@ -74,17 +74,23 @@ WAREHOUSE_NOT_READY_ERROR = "The SQL warehouse did not finish the query in time.
 class Client(BaseClient):
     """Client for the Databricks workspace REST API (SQL Statement Execution API).
 
-    Authentication is ConnectUs (UCP) only: the personal access token comes from the api_key
-    connection profile, and BaseClient injects it on every request as "Authorization: Bearer <key>",
-    which is the header Databricks expects, so no UCP hook is overridden and no header is set here.
+    Authentication, by how the instance was created:
+    - From the Databricks connector (ConnectUs / UCP): api_key is None. The personal access token comes
+      from the api_key connection profile, and BaseClient injects it on every request as
+      "Authorization: Bearer <key>", the header Databricks expects, so no header is set here.
+    - From the integration settings: api_key is the token from the instance's credentials param,
+      and is sent in the same header.
     """
 
-    def __init__(self, base_url: str, verify: bool, proxy: bool):
+    def __init__(self, base_url: str, verify: bool, proxy: bool, api_key: str | None = None):
+        headers = {"Accept": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         super().__init__(
             base_url=base_url,
             verify=verify,
             proxy=proxy,
-            headers={"Accept": "application/json"},
+            headers=headers,
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
@@ -141,6 +147,16 @@ def normalize_base_url(url: str | None) -> str:
     if not url.startswith(("https://", "http://")):
         url = f"https://{url}"
     return url
+
+
+def get_personal_access_token(params: dict) -> str:
+    """The token from the instance's credentials param, for instances created outside the connector."""
+    credentials = params.get("credentials") or {}
+    token = credentials.get("password") if isinstance(credentials, dict) else credentials
+    token = str(token or "").strip()
+    if not token:
+        raise DemistoException(TOKEN_MISSING_ERROR)
+    return token
 
 
 def require_warehouse_id(warehouse_id: str) -> str:
@@ -425,9 +441,9 @@ def main() -> None:  # pragma: no cover
     demisto.debug(f"Command being called is {command}")
 
     try:
-        if not should_use_ucp_auth():
-            # The token is brokered by the platform through the connector's connection profile.
-            raise DemistoException(UCP_REQUIRED_ERROR)
+        # Connector instances get the token brokered by the platform (BaseClient injects it);
+        # instances created from the integration settings carry it in the credentials param.
+        api_key = None if should_use_ucp_auth() else get_personal_access_token(params)
         warehouse_id = (params.get("warehouse_id") or "").strip()
         max_events_per_fetch = arg_to_number(params.get("max_events_per_fetch")) or DEFAULT_MAX_EVENTS_PER_FETCH
         if max_events_per_fetch <= 0:
@@ -438,6 +454,7 @@ def main() -> None:  # pragma: no cover
             base_url=normalize_base_url(params.get("url")),
             verify=not argToBoolean(params.get("insecure") or False),
             proxy=argToBoolean(params.get("proxy") or False),
+            api_key=api_key,
         )
 
         if command == "test-module":
