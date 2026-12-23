@@ -2,7 +2,7 @@
     "name": "ThreatMon Incident Management",
     "description": "Brings ThreatMon digital risk protection into Cortex: alarms become incidents with their findings and screenshots, the alarm status is mirrored in both directions, and playbooks can submit takedowns and data removals, enrich CVEs with ThreatMon Vulnerability Knowledge, analyse files in the ThreatMon sandbox, list the company attack surface and manage MSSP customers.",
     "support": "community",
-    "currentVersion": "2.0.0",
+    "currentVersion": "2.0.1",
     "author": "ThreatMon",
     "url": "https://www.threatmon.io",
     "email": "support@threatmonit.io",
@@ -44,5 +44,9 @@
     ],
     "itemPrefix": [
         "ThreatMon"
+    ],
+    "supportedModules": [
+        "xsiam",
+        "edr"
     ]
 }

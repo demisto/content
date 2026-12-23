@@ -2,7 +2,7 @@
     "name": "Cribl",
     "description": "Query and manage search jobs, datasets, and saved searches in your Cribl Cloud deployment.",
     "support": "xsoar",
-    "currentVersion": "1.0.4",
+    "currentVersion": "1.0.5",
     "author": "Cortex XSOAR",
     "url": "https://www.paloaltonetworks.com/cortex",
     "email": "",
@@ -19,5 +19,10 @@
         "marketplacev2",
         "platform"
     ],
-    "created": "2026-04-15T10:37:20Z"
+    "created": "2026-04-15T10:37:20Z",
+    "supportedModules": [
+        "agentix",
+        "xsiam",
+        "edr"
+    ]
 }
