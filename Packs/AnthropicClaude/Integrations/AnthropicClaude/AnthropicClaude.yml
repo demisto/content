@@ -20,28 +20,25 @@ configuration:
   required: false
   section: Connect
   type: 9
-  additionalinfo: Anthropic API Key used for the LLM commands (claude-send-message, claude-check-email-*, claude-create-soc-email-template). Generate one at https://console.anthropic.com/keys.
+  additionalinfo: Anthropic API Key used for the LLM commands (claude-send-message, claude-check-email-*, claude-create-soc-email-template). Generate one at https://platform.claude.com/settings/keys.
 - additionalinfo: The model that will process the inputs and generate the response.
-  defaultvalue: claude-3-haiku-20240307
+  defaultvalue: claude-sonnet-5-5
   display: Model
   name: model-select
   options:
-  - claude-3-haiku-20240307
-  - claude-3-7-sonnet-20250219
-  - claude-3-7-sonnet-latest
-  - claude-3-5-haiku-latest
-  - claude-sonnet-4-5
-  - claude-sonnet-4-5-20250929
-  - claude-opus-4-1
-  - claude-opus-4-1-20250805
-  - claude-opus-4-20250514
-  - claude-sonnet-4-20250514
+  - claude-sonnet-5-5
+  - claude-opus-5-5
+  - claude-haiku-5-5
+  - claude-sonnet-5
+  - claude-opus-5
+  - claude-opus-4-8
+  - claude-sonnet-4-6
   - claude-haiku-4-5
   - claude-haiku-4-5-20251001
   required: false
   section: Connect
   type: 15
-- additionalinfo: The model that will process the inputs and generate the response.
+- additionalinfo: The model ID to use instead of the one selected in the 'Model' parameter (for example, a model released after this version of the integration). The model must support the Anthropic Messages API.
   display: Model (Optional - overrides selected choice)
   name: model-freetext
   required: false
@@ -54,14 +51,14 @@ configuration:
   required: true
   section: Collect
   type: 0
-- additionalinfo: Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+- additionalinfo: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
   advanced: true
   display: Temperature
   name: temperature
   required: false
   section: Collect
   type: 0
-- additionalinfo: Enables nucleus sampling where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity.
+- additionalinfo: The nucleus sampling probability threshold where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
   advanced: true
   display: Top P
   name: top_p
@@ -151,9 +148,9 @@ script:
       - no
     - description: The maximum number of tokens that can be generated for the response.
       name: max_tokens
-    - description: Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: temperature
-    - description: (0-1) Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity.
+    - description: The nucleus sampling probability threshold where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: top_p
     description: Send a plain message to the selected Claude model and receive the generated response.
     name: claude-send-message
@@ -169,9 +166,9 @@ script:
       name: additional_instructions
     - description: The maximum number of tokens that can be generated for the response.
       name: max_tokens
-    - description: Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: temperature
-    - description: Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity.
+    - description: The nucleus sampling probability threshold where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: top_p
     description: Checking email header for possible security issues. It is possible to keep asking questions on the provided info using 'claude-send-message'. Resets conversation context by default.
     name: claude-check-email-header
@@ -187,9 +184,9 @@ script:
       name: additional_instructions
     - description: The maximum number of tokens that can be generated for the response.
       name: max_tokens
-    - description: Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: temperature
-    - description: Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity.
+    - description: The nucleus sampling probability threshold where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: top_p
     description: Check email body for possible security issues. It is possible to keep asking questions on the provided info using 'claude-send-message'. Resets conversation context by default.
     name: claude-check-email-body
@@ -202,9 +199,9 @@ script:
       name: additional_instructions
     - description: The maximum number of tokens that can be generated for the response.
       name: max_tokens
-    - description: Sets the randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety.
+    - description: The degree of randomness in responses. Lower values (closer to 0) produce more deterministic and consistent outputs, while higher values (up to 1) increase randomness and variety. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: temperature
-    - description: Enables nucleus sampling where only the top 'p' percent of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity.
+    - description: The nucleus sampling probability threshold where only the top 'p' percent (0 to 1) of probable tokens are considered. Lower values result in more focused outputs, while higher values increase diversity. Not supported by all models. Newer models (such as claude-sonnet-5-5 and claude-opus-5-5) reject it. Leave empty unless the selected model supports it.
       name: top_p
     description: Create an email template out of the conversation context to be sent from the SOC.
     name: claude-create-soc-email-template
