@@ -9,8 +9,8 @@ commonfields:
 configuration:
 - name: creds_auth_id
   type: 9
-  displaypassword: Application ID or Client ID
-  hiddenusername: true
+  display: Application ID or Client ID
+  hiddenpassword: true
   section: Connect
   required: false
 - name: creds_refresh_token
@@ -1080,7 +1080,7 @@ script:
       description: The replyTo recipients of the email.
       type: String
     polling: true
-  dockerimage: demisto/crypto:1.0.0.14169403
+  dockerimage: demisto/crypto:1.0.0.14788468
   isfetch: true
   script: ''
   type: python

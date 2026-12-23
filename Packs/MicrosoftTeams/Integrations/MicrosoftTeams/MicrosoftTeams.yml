@@ -961,7 +961,7 @@ script:
     - contextPath: MicrosoftTeams.Conversation.UserIdentifier
       description: The original user identifier provided.
       type: String
-  dockerimage: demisto/teams:1.0.0.14170433
+  dockerimage: demisto/teams:1.0.0.14846051
   longRunning: true
   longRunningPort: true
   script: ''
@@ -985,4 +985,3 @@ triggers:
     action:
       hidden: true
       required: false
-excludefromtightlycoupled: true

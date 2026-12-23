@@ -1,0 +1,36 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Leak",
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmleakaccounts",
+    "closeForm": true,
+    "content": true,
+    "description": "Accounts (logins) named by any credential row of a leak or leaked-credential issue, whatever 'Maximum credential rows per record' copies. Empty when 'Leaked credential rows' is redacted or omit.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmleakaccounts",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Leak Accounts",
+    "neverSetAsRequired": false,
+    "openEnded": true,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Leak",
+        "GIB ASM Issue"
+    ],
+    "threshold": 72,
+    "type": "multiSelect",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
