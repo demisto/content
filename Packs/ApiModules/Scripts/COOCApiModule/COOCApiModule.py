@@ -169,7 +169,8 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: list = None)
 
     try:
         response = demisto._platformAPICall(path=GET_CTS_ACCOUNTS_TOKEN, method="POST", data={"request_data": request_data})
-        raw_data = response.get("data")
+        raw_data = response.get("data", {})
+        demisto.debug(f"[COOC API] Received CTS token response, the duration is: {raw_data.get('expiration_time')}")
 
         if not raw_data:
             raise ValueError(f"No 'data' field in CTS response: {response}")
