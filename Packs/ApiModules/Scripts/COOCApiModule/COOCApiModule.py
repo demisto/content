@@ -186,8 +186,6 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: list = None)
         if not credentials:
             raise KeyError("Did not receive any credentials from CTS.")
 
-        expiration_time = credentials.get("expiration_time")
-        demisto.debug(f"[COOC API] {account_id}: Received credentials. Expiration time: {expiration_time}")
         return credentials
 
     except Exception as e:
