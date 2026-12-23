@@ -1,0 +1,761 @@
+{
+    "dashboards_data": [
+        {
+            "id": "d401010c11e54ba3a3b8802d34a3db2a",
+            "name": "Health Check - Issues/Cases",
+            "description": "Displays case distribution, automation coverage, resolution times and attack surface issues for the health check.",
+            "status": "ENABLED",
+            "layout": [
+                {
+                    "id": "row-1000",
+                    "data": [
+                        {
+                            "key": "text",
+                            "data": {
+                                "text": "# Cases Distribution [Cases](/cases)",
+                                "type": "Text",
+                                "height": 100,
+                                "markdownEnabled": true,
+                                "width": 100.0
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1001",
+                    "data": [
+                        {
+                            "key": "incidentsBySeverity",
+                            "data": {
+                                "type": "Dividers",
+                                "width": 33.333333333333336,
+                                "height": 400
+                            }
+                        },
+                        {
+                            "key": "detectionsByAction",
+                            "data": {
+                                "type": "Pie",
+                                "width": 33.333333333333336,
+                                "height": 400,
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "alerts_or_incidents": "incident"
+                            }
+                        },
+                        {
+                            "key": "xql_1794241422945",
+                            "data": {
+                                "type": "Custom XQL",
+                                "height": 400,
+                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| arrayexpand original_tags\r\n| filter original_tags ~= \"DS:\"\r\n| alter data_source = original_tags\r\n| bin _time span=1d\r\n| comp count() as issues by _time, data_source\r\n| sort asc _time\n| view graph type = line xaxis = _time yaxis = issues series = data_source ",
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "line",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "_time"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "series",
+                                                "value": "data_source"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "width": 33.333333333333336
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1004",
+                    "data": [
+                        {
+                            "key": "xql_1794231649643",
+                            "data": {
+                                "type": "Custom XQL",
+                                "height": 400,
+                                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = divide(multiply(playbook_touched, 100), total)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "automation_coverage_pct"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "automation_coverage_pct"
+                                            }
+                                        },
+                                        {
+                                            "func": {
+                                                "args": [
+                                                    "#ef0808",
+                                                    "#ef9309",
+                                                    50,
+                                                    "#229D80",
+                                                    71
+                                                ],
+                                                "name": "scale_threshold"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "headcolor",
+                                                "value": "\"#0cef19\""
+                                            }
+                                        }
+                                    ]
+                                },
+                                "width": 16.666666666666668
+                            }
+                        },
+                        {
+                            "key": "xql_1794231832295",
+                            "data": {
+                                "type": "Custom XQL",
+                                "height": 400,
+                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = divide(multiply(automated, 100), issues)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "table",
+                                    "commands": []
+                                },
+                                "gridRawStorageInfo": {
+                                    "sort": null,
+                                    "coldefs": {},
+                                    "rowHeight": null,
+                                    "columnWidth": null
+                                },
+                                "width": 41.666666666666664
+                            }
+                        },
+                        {
+                            "key": "xql_1794232027836",
+                            "data": {
+                                "type": "Custom XQL",
+                                "height": 400,
+                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| alter playbook_state = if(playbook_run_status = null, \"Never automated\",\r\n                            playbook_run_status ~= \"completed\", \"Automated - completed\",\r\n                            playbook_run_status ~= \"error\", \"Automated - failed\",\r\n                            \"Automated - incomplete\")\r\n| comp count() as issues by xdm.issue.detection.method, playbook_state\r\n| sort desc issues\n| view graph type = column subtype = stacked xaxis = xdm.issue.detection.method yaxis = issues series = playbook_state ",
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "column",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "stacked"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "xdm.issue.detection.method"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "series",
+                                                "value": "playbook_state"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "width": 41.666666666666664
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1006",
+                    "data": [
+                        {
+                            "key": "text",
+                            "data": {
+                                "text": "# Operational Efficiency [Cases](/cases)",
+                                "type": "Text",
+                                "height": 100,
+                                "markdownEnabled": true,
+                                "width": 100.0
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1007",
+                    "data": [
+                        {
+                            "key": "topIncidentsByAlertSeverity",
+                            "data": {
+                                "type": "Table",
+                                "width": 100.0,
+                                "height": 400
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1009",
+                    "data": [
+                        {
+                            "key": "issuesApproachingDaysOpen",
+                            "data": {
+                                "type": "Table",
+                                "width": 100.0,
+                                "height": 250
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1011",
+                    "data": [
+                        {
+                            "key": "xql_1776257623604",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50.0,
+                                "height": 400,
+                                "phrase": "config timeframe = 30d\n| dataset = incidents\n| fields creation_time, resolved_ts, severity\n| filter resolved_ts != null\n| alter resolved_time_minutes = timestamp_diff(resolved_ts, creation_time, \"MINUTE\")\n| alter resolved_time_hours = divide(to_integer(multiply(divide(resolved_time_minutes, 60), 100)), 100) //minutes -\u003e hours, rounded to two decimal places\n| comp avg(resolved_time_hours) as MTTRHours by severity\n| view graph type = column subtype = grouped layout = horizontal xaxis = severity yaxis = MTTRHours default_limit = `false` ",
+                                "timeSpan": {
+                                    "toTime": "now",
+                                    "fromTime": "30d",
+                                    "isRelative": true
+                                },
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "column",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "grouped"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "layout",
+                                                "value": "horizontal"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "severity"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "MTTRHours"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "default_limit",
+                                                "value": "false"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776257182058",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 50.0,
+                                "height": 400,
+                                "phrase": "config timeframe = 30d\n  | dataset = cases\n  | filter xdm.case.domain != \"HEALTH\"\n    and xdm.case.severity  in (\"HIGH\", \"CRITICAL\")\n    and xdm.case.assigned_to  = null\n    and xdm.case.status.resolution_reason  != \"*\"\n  | comp count() as count by xdm.case.severity,xdm.case.domain \n  | sort desc count\n| view graph type = column subtype = grouped show_callouts = `true` xaxis = xdm.case.domain yaxis = count series = xdm.case.severity default_limit = `false` ",
+                                "timeSpan": {
+                                    "toTime": "now",
+                                    "fromTime": "30d",
+                                    "isRelative": true
+                                },
+                                "time_frame": {
+                                    "relativeTime": 86400000
+                                },
+                                "viewOptions": {
+                                    "type": "column",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "grouped"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "show_callouts",
+                                                "value": "true"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "xaxis",
+                                                "value": "xdm.case.domain"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "count"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "series",
+                                                "value": "xdm.case.severity"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "default_limit",
+                                                "value": "false"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1013",
+                    "data": [
+                        {
+                            "key": "text",
+                            "data": {
+                                "text": "# Attack Surface Issues [ASM Rules](/attack-surface/attack-surface-rules)",
+                                "type": "Text",
+                                "height": 100,
+                                "markdownEnabled": true,
+                                "width": 100.0
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-1014",
+                    "data": [
+                        {
+                            "key": "asmTotalOpenAttackSurfaceIssues",
+                            "data": {
+                                "type": "Dividers",
+                                "width": 50.0,
+                                "height": 400,
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                }
+                            }
+                        },
+                        {
+                            "key": "asmOpenIssuesMap",
+                            "data": {
+                                "type": "Map",
+                                "height": 400,
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "width": 50.0
+                            }
+                        }
+                    ]
+                }
+            ],
+            "default_dashboard_id": 2,
+            "global_id": "d401010c11e54ba3a3b8802d34a3db2a",
+            "metadata": {
+                "params": []
+            }
+        }
+    ],
+    "widgets_data": [
+        {
+            "widget_key": "xql_1794241422945",
+            "title": "Detection Volume By Datasource",
+            "creation_time": 1794241422945,
+            "description": "Daily number of issues by data source.",
+            "data": {
+                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| arrayexpand original_tags\r\n| filter original_tags ~= \"DS:\"\r\n| alter data_source = original_tags\r\n| bin _time span=1d\r\n| comp count() as issues by _time, data_source\r\n| sort asc _time\n| view graph type = line xaxis = _time yaxis = issues series = data_source ",
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "line",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "_time"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "series",
+                                "value": "data_source"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "issues"
+                ],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1776257182058",
+            "title": "Unassigned Case Per Domain",
+            "creation_time": 1781280878525,
+            "description": "Unassigned high and critical cases by domain.",
+            "data": {
+                "phrase": "config timeframe = 30d\n  | dataset = cases\n  | filter xdm.case.domain != \"HEALTH\"\n    and xdm.case.severity  in (\"HIGH\", \"CRITICAL\")\n    and xdm.case.assigned_to  = null\n    and xdm.case.status.resolution_reason  != \"*\"\n  | comp count() as count by xdm.case.severity,xdm.case.domain \n  | sort desc count\n| view graph type = column subtype = grouped show_callouts = `true` xaxis = xdm.case.domain yaxis = count series = xdm.case.severity default_limit = `false` ",
+                "timeSpan": {
+                    "toTime": "now",
+                    "fromTime": "30d",
+                    "isRelative": true
+                },
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "column",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "grouped"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "show_callouts",
+                                "value": "true"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "xdm.case.domain"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "count"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "series",
+                                "value": "xdm.case.severity"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "default_limit",
+                                "value": "false"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "cases"
+                ],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1776257623604",
+            "title": "MTTR By Severity",
+            "creation_time": 1781280878942,
+            "description": "Average time to resolve incidents, in hours, by severity.",
+            "data": {
+                "phrase": "config timeframe = 30d\n| dataset = incidents\n| fields creation_time, resolved_ts, severity\n| filter resolved_ts != null\n| alter resolved_time_minutes = timestamp_diff(resolved_ts, creation_time, \"MINUTE\")\n| alter resolved_time_hours = divide(to_integer(multiply(divide(resolved_time_minutes, 60), 100)), 100) //minutes -\u003e hours, rounded to two decimal places\n| comp avg(resolved_time_hours) as MTTRHours by severity\n| view graph type = column subtype = grouped layout = horizontal xaxis = severity yaxis = MTTRHours default_limit = `false` ",
+                "timeSpan": {
+                    "toTime": "now",
+                    "fromTime": "30d",
+                    "isRelative": true
+                },
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "column",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "grouped"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "layout",
+                                "value": "horizontal"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "severity"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "MTTRHours"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "default_limit",
+                                "value": "false"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "incidents"
+                ],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1794231832295",
+            "title": "Automation Coverage Per Case",
+            "creation_time": 1794231832295,
+            "description": "Number of cases by the share of their issues handled by a playbook.",
+            "data": {
+                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = divide(multiply(automated, 100), issues)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "table",
+                    "commands": []
+                },
+                "gridRawStorageInfo": {
+                    "sort": null,
+                    "coldefs": {},
+                    "rowHeight": null,
+                    "columnWidth": null
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "issues"
+                ],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1794232027836",
+            "title": "Automation Coverage By Detection Method",
+            "creation_time": 1794232027836,
+            "description": "Issues by detection method and playbook state.",
+            "data": {
+                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| alter playbook_state = if(playbook_run_status = null, \"Never automated\",\r\n                            playbook_run_status ~= \"completed\", \"Automated - completed\",\r\n                            playbook_run_status ~= \"error\", \"Automated - failed\",\r\n                            \"Automated - incomplete\")\r\n| comp count() as issues by xdm.issue.detection.method, playbook_state\r\n| sort desc issues\n| view graph type = column subtype = stacked xaxis = xdm.issue.detection.method yaxis = issues series = playbook_state ",
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "column",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "stacked"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "xdm.issue.detection.method"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "series",
+                                "value": "playbook_state"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "issues"
+                ],
+                "query_uses_library": false
+            }
+        },
+        {
+            "widget_key": "xql_1794231649643",
+            "title": "Automation Coverage %",
+            "creation_time": 1794231649643,
+            "description": "Percentage of issues handled by a playbook.",
+            "data": {
+                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = divide(multiply(playbook_touched, 100), total)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
+                "time_frame": {
+                    "relativeTime": 86400000
+                },
+                "viewOptions": {
+                    "type": "single",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "standard"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "xaxis",
+                                "value": "automation_coverage_pct"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "automation_coverage_pct"
+                            }
+                        },
+                        {
+                            "func": {
+                                "args": [
+                                    "#ef0808",
+                                    "#ef9309",
+                                    50,
+                                    "#229D80",
+                                    71
+                                ],
+                                "name": "scale_threshold"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "headcolor",
+                                "value": "\"#0cef19\""
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "issues"
+                ],
+                "query_uses_library": false
+            }
+        }
+    ],
+    "fromVersion": "6.10.0"
+}
