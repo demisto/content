@@ -1320,6 +1320,71 @@ class TestCommandArgumentHandling:
             with pytest.raises(DemistoException, match=msg):
                 zendesk_client.zendesk_ticket_update(ticket_id=1, filename="custom.txt")
 
+    class TestZendeskTicketCommentAuthor:
+        @staticmethod
+        @pytest.fixture
+        def stub_ticket_request(mocker, zendesk_client):
+            http_request = mocker.patch.object(zendesk_client, "_http_request", return_value={"ticket": {"id": 1}})
+            mocker.patch.object(zendesk_client, "_ZendeskClient__command_results_zendesk_tickets")
+            return http_request
+
+        def test_create_ticket_sets_comment_author_on_initial_description(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_create(
+                subject="subject",
+                type="question",
+                requester="requester@example.com",
+                description="initial description",
+                comment_author_id="123",
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "initial description", "author_id": 123}
+            assert "author_id" not in ticket_data
+
+        def test_create_ticket_keeps_default_comment_author(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_create(
+                subject="subject",
+                type="question",
+                requester="requester@example.com",
+                description="initial description",
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "initial description"}
+
+        @pytest.mark.parametrize(
+            "comment_argument, comment_text, expected_comment",
+            [
+                ("comment", "comment text", {"body": "comment text", "author_id": 123}),
+                ("html_comment", "<p>comment text</p>", {"html_body": "<p>comment text</p>", "author_id": 123}),
+            ],
+        )
+        def test_update_ticket_sets_comment_author(
+            self, zendesk_client, stub_ticket_request, comment_argument, comment_text, expected_comment
+        ):
+            zendesk_client.zendesk_ticket_update(
+                ticket_id="1",
+                comment_author_id="123",
+                **{comment_argument: comment_text},
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == expected_comment
+            assert "author_id" not in ticket_data
+
+        def test_update_ticket_keeps_default_comment_author(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_update(ticket_id="1", comment="comment text")
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "comment text"}
+
+        def test_update_ticket_ignores_author_without_comment(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_update(ticket_id="1", comment_author_id="123")
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert "comment" not in ticket_data
+            assert "author_id" not in ticket_data
+
     class TestGetModifiedRemoteData:
         @staticmethod
         @pytest.fixture

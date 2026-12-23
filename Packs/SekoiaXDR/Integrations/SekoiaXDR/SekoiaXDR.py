@@ -3,8 +3,11 @@ from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa: F401
 
 import json
+import random
+import time
 import urllib3
 import dateparser  # type: ignore
+from collections.abc import Callable
 from typing import Any, cast
 from datetime import datetime, timedelta, UTC
 import re
@@ -29,6 +32,12 @@ MAX_EVENTS_JOB_ATTEMPTS = 3
 # Event search job statuses: 0 not started, 1 in-progress, 2 done, 3 canceled
 EVENTS_JOB_STATUS_DONE = 2
 EVENTS_JOB_STATUS_CANCELED = 3
+# Key of the incidents pending their events search, kept in last_run (and formerly in the integration context)
+FETCH_CACHE_KEY = "fetch_cache"
+# Key of the mirrored alerts pending their events search, kept in the integration context
+MIRRORING_CACHE_KEY = "mirroring_cache"
+# Max attempts of a versioned (optimistic locking) integration context update before giving up
+CONTEXT_UPDATE_MAX_ATTEMPTS = 5
 SEKOIA_INCIDENT_FIELDS = {
     "short_id": "The ID of the alert to edit",
     "status": "The name of the status.",
@@ -668,7 +677,7 @@ def check_id_in_context(alert_id: str, cache: dict[str, Any] | None) -> tuple[di
         tuple: The alert object and the index of the alert in the cache.
     """
     if cache:
-        mirror_cache = cache.get("mirroring_cache")
+        mirror_cache = cache.get(MIRRORING_CACHE_KEY)
         if mirror_cache:
             for item in mirror_cache:
                 cached_alert_id = item.get("alert").get("short_id")
@@ -749,13 +758,126 @@ def get_events_latest_time(alert: dict) -> str:
     return latest.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def update_integration_context_key(key: str, update_fn: Callable[[Any], Any]) -> None:
+    """
+    Update a single key of the integration context with optimistic locking.
+
+    fetch-incidents and the mirroring commands run in separate, possibly concurrent, executions that share the
+    integration context. A plain read-modify-write of the whole context can overwrite what another execution
+    wrote in the meantime (lost update). This reads the latest context with its version, applies ``update_fn``
+    to the value of ``key`` only, and writes it back with that version: if another execution updated the
+    context in between, the server rejects the write (ValueError) and the update is retried on fresh data.
+
+    Args:
+        key (str): The integration context key to update.
+        update_fn (Callable): Receives the current value of the key (None if missing) and returns the new value
+            (None removes the key). Must not mutate its input, since it may be called several times.
+    """
+    for attempt in range(1, CONTEXT_UPDATE_MAX_ATTEMPTS + 1):
+        context, version = get_integration_context_with_version()
+        context = dict(context or {})
+        new_value = update_fn(context.get(key))
+        if new_value is None:
+            context.pop(key, None)
+        else:
+            context[key] = new_value
+        try:
+            set_integration_context(context, version=version)
+            return
+        except ValueError as e:
+            demisto.debug(f"Integration context changed while updating {key} (attempt {attempt}): {e}")
+            time.sleep(random.uniform(0.05, 0.5))  # pylint: disable=E9003
+
+    raise DemistoException(f"Failed to update {key} in the integration context after {CONTEXT_UPDATE_MAX_ATTEMPTS} attempts")
+
+
+def get_cached_alert_short_id(item: dict[str, Any]) -> str | None:
+    """Return the alert short ID of a mirroring cache item."""
+    return (item.get("alert") or {}).get("short_id")
+
+
+def upsert_mirroring_cache(alert_object: dict[str, Any]) -> None:
+    """Add (or replace, matching on the alert short ID) an alert pending its events in the mirroring cache."""
+    short_id = get_cached_alert_short_id(alert_object)
+
+    def upsert(cache: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        return [item for item in cache or [] if get_cached_alert_short_id(item) != short_id] + [alert_object]
+
+    update_integration_context_key(MIRRORING_CACHE_KEY, upsert)
+
+
+def remove_from_mirroring_cache(short_id: str) -> None:
+    """Remove an alert from the mirroring cache, matching on the alert short ID."""
+
+    def remove(cache: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        return [item for item in cache or [] if get_cached_alert_short_id(item) != short_id]
+
+    update_integration_context_key(MIRRORING_CACHE_KEY, remove)
+
+
+def get_pending_fetch_incidents(last_run: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """
+    Get the incidents pending their events search from last_run.
+
+    Versions <= 1.2.2 stored them in the integration context, shared with (and overwritten by) the mirroring
+    commands. Incidents still stored there are merged once, deduplicated on the alert short ID.
+
+    Returns:
+        tuple: (pending incidents, whether a legacy integration context cache was found and must be cleared)
+    """
+    pending: list[dict[str, Any]] = list(last_run.get(FETCH_CACHE_KEY) or [])
+    legacy_cache: list[dict[str, Any]] = (get_integration_context() or {}).get(FETCH_CACHE_KEY) or []
+    if not legacy_cache:
+        return pending, False
+
+    known_ids = {incident["rawJSON"].get("short_id") for incident in pending}
+    for incident in legacy_cache:
+        if incident["rawJSON"].get("short_id") not in known_ids:
+            pending.append(incident)
+    demisto.debug(f"Migrated {len(legacy_cache)} pending incident(s) from the integration context to last_run")
+    return pending, True
+
+
+def process_pending_fetch_incidents(
+    client: Client, pending: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    Check the events search jobs of the incidents pending their events.
+
+    Returns:
+        tuple: (incidents ready to be created, incidents still pending)
+    """
+    ready: list[dict[str, Any]] = []
+    still_pending: list[dict[str, Any]] = []
+    for incident in pending:
+        raw_alert = incident["rawJSON"]
+        try:
+            if not is_events_job_done(client, raw_alert["job_uuid"]):
+                still_pending.append(incident)
+                continue
+
+            events = client.retrieve_events(event_search_job_uuid=raw_alert["job_uuid"])
+            raw_alert["events"] = undot(json_data=events)
+        except Exception as e:
+            # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
+            demisto.debug(f"Error fetching incident {raw_alert.get('short_id')}: {e}")
+            if not recreate_events_job(client, raw_alert):
+                still_pending.append(incident)
+                continue
+
+        raw_alert.pop("job_uuid", None)
+        raw_alert.pop("events_job_attempts", None)
+        ready.append({**incident, "rawJSON": json.dumps(raw_alert)})
+    return ready, still_pending
+
+
 """ COMMAND FUNCTIONS """
 
 
 def fetch_incidents(
     client: Client,
     max_results: int | None,
-    last_run: dict[str, int | list[str]],
+    last_run: dict[str, Any],
     first_fetch_time: int | None,
     alert_status: str | None,
     alert_urgency: str | None,
@@ -764,7 +886,7 @@ def fetch_incidents(
     mirror_direction: str | None,
     fetch_with_assets: bool | None,
     fetch_with_kill_chain: bool | None,
-) -> tuple[dict[str, int | list[str]], list[dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """
     This function retrieves new alerts every interval (default is 1 minute).
     It has to implement the logic of making sure that incidents are fetched only onces and no incidents are missed.
@@ -775,7 +897,8 @@ def fetch_incidents(
     Args:
         client (Client): Sekoia XDR client to use.
         max_results (int): Maximum numbers of incidents per fetch.
-        last_run (dict): A dict with a key containing the latest incident created time we got from last fetch.
+        last_run (dict): The latest alert created time (``last_fetch``), the alert IDs processed at that time
+            (``processed_ids``) and the incidents still pending their events search (``fetch_cache``).
         first_fetch_time(int): If last_run is None (first time we are fetching), it contains the timestamp in
             milliseconds on when to start fetching incidents.
         alert_status (str): status of the alert to search for.
@@ -786,47 +909,15 @@ def fetch_incidents(
         fetch_with_assets (bool): If the alert will include the assets information on the fetching.
         fetch_with_kill_chain (bool): If the alert will include the kill chain information on the fetching.
     Returns:
-        dict: Next run dictionary containing the timestamp that will be used in ``last_run`` on the next fetch.
+        dict: Next run dictionary (same keys as ``last_run``) that will be used in ``last_run`` on the next fetch.
         list: List of incidents that will be created in XSOAR.
     """
-    # Initialize an empty list of incidents to return
-    # Each incident is a dict with a string as a key
-    incidents: list[dict[str, Any]] = []
-
-    # Getting the fetch cached context
-    cached_context = get_integration_context()
-    not_finished_incident = []  # List to store incidents that are not finished
-
-    # Making sure that the context is not empty and contains the fetch cache
-    if cached_context:
-        if fetch_context := cached_context.get("fetch_cache"):
-            # Loop through the cached incidents and check their status
-            # If the status is not finished, we will keep it in the cache
-            # If the status is finished, we will add it to the incidents list
-            for incident in fetch_context:
-                raw_alert = incident["rawJSON"]
-                try:
-                    if not is_events_job_done(client, raw_alert["job_uuid"]):
-                        not_finished_incident.append(incident)
-                        continue
-
-                    events = client.retrieve_events(event_search_job_uuid=raw_alert["job_uuid"])
-                    raw_alert["events"] = undot(json_data=events)
-                except Exception as e:
-                    # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
-                    demisto.debug(f"Error fetching incident {raw_alert.get('short_id')}: {e}")
-                    if not recreate_events_job(client, raw_alert):
-                        not_finished_incident.append(incident)
-                        continue
-
-                raw_alert.pop("job_uuid", None)
-                raw_alert.pop("events_job_attempts", None)
-                incident["rawJSON"] = json.dumps(raw_alert)
-                incidents.append(incident)
-
-        # If there are any incidents that are not finished, we will keep them in the cache
-        cached_context["fetch_cache"] = not_finished_incident
-        set_integration_context(cached_context)
+    # Incidents pending their events search are kept in last_run, which only fetch-incidents writes and which
+    # XSOAR persists together with the returned incidents. Storing them in the integration context (shared with
+    # the mirroring commands) let concurrent executions overwrite them after the cursor had moved past them.
+    # If this fetch fails, last_run is not saved, so the pending incidents are retried on the next fetch.
+    pending_incidents, has_legacy_cache = get_pending_fetch_incidents(last_run)
+    incidents, not_finished_incidents = process_pending_fetch_incidents(client, pending_incidents)
 
     # Get the last fetch time and processed alert IDs from last_run
     last_fetch = last_run.get("last_fetch")
@@ -977,22 +1068,16 @@ def fetch_incidents(
             if alert_id not in current_processed_ids:
                 current_processed_ids.append(alert_id)
 
-    # Store the list of all alert in the cache
-    if len(cached_incidents) > 0:
-        context_cache = get_integration_context() or {}
-        # If the context is empty, we will create a new one
-        if not context_cache:
-            context_cache["fetch_cache"] = cached_incidents
-            set_integration_context(context_cache)
-        else:
-            # If the context is not empty, we will append the new incidents to the existing list
-            fetch_cache_list = context_cache["fetch_cache"]
-            fetch_cache_list.extend(cached_incidents)
-            context_cache["fetch_cache"] = fetch_cache_list
-            set_integration_context(context_cache)
+    if has_legacy_cache:
+        # The legacy cache was merged into the pending incidents saved in last_run below
+        update_integration_context_key(FETCH_CACHE_KEY, lambda _: None)
 
-    # Save the next_run with both timestamp and processed IDs in last_run (persistent)
-    next_run: dict[str, int | list[str]] = {"last_fetch": latest_created_time, "processed_ids": current_processed_ids}
+    # Save the cursor, the processed IDs and the incidents still pending their events in last_run (persistent)
+    next_run: dict[str, Any] = {
+        "last_fetch": latest_created_time,
+        "processed_ids": current_processed_ids,
+        FETCH_CACHE_KEY: not_finished_incidents + cached_incidents,
+    }
     return next_run, incidents
 
 
@@ -1113,21 +1198,12 @@ def get_remote_data_command(
             demisto.debug("#### Leaving MIRRORING IN - get_remote_data_command ####")
             return GetRemoteDataResponse(mirrored_object=alert, entries=entries)
         else:
-            # If the job uuid is present, we will add the alert to the context
-            context_cache = get_integration_context() or {}
-            mirroring_cache = context_cache.get("mirroring_cache")
-            alert_dict = {"alert": alert, "entries": entries}
-            if not mirroring_cache:
-                context_cache["mirroring_cache"] = [alert_dict]
-                set_integration_context(context_cache)
-            else:
-                mirroring_cache.append(alert_dict)
-                context_cache["mirroring_cache"] = mirroring_cache
-                set_integration_context(context_cache)
+            # Events still pending: cache the alert until its events search job is done
+            upsert_mirroring_cache({"alert": alert, "entries": entries})
             return None
     else:
         # If the alert id is in the context, we will get the alert from the context
-        alert_object, index = check_id
+        alert_object, _ = check_id
         cached_alert = alert_object["alert"]
         try:
             if not is_events_job_done(client, cached_alert["job_uuid"]):
@@ -1139,13 +1215,13 @@ def get_remote_data_command(
             # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
             demisto.debug(f"Error fetching incident {cached_alert.get('short_id')}: {e}")
             if not recreate_events_job(client, cached_alert):
-                set_integration_context(context_cache)
+                # Persist the recreated job (or attempts count) of this alert only
+                upsert_mirroring_cache(alert_object)
                 return None
 
         cached_alert.pop("job_uuid", None)
         cached_alert.pop("events_job_attempts", None)
-        del context_cache["mirroring_cache"][index]
-        set_integration_context(context_cache)
+        remove_from_mirroring_cache(cached_alert["short_id"])
 
         return GetRemoteDataResponse(mirrored_object=cached_alert, entries=alert_object["entries"])
 
@@ -1168,7 +1244,7 @@ def get_modified_remote_data_command(client: Client, args):
     # Check if the context is not empty and contains the mirroring cache
     # If it's not empty, we will add the alert ids to the list
     if cached_context:
-        mirroring_context = cached_context.get("mirroring_cache")
+        mirroring_context = cached_context.get(MIRRORING_CACHE_KEY)
         if mirroring_context:
             for alert_object in mirroring_context:
                 modified_alert_ids.append(alert_object.get("alert", {}).get("short_id"))
