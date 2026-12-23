@@ -4063,6 +4063,27 @@ def test_the_feed_asks_the_api_for_the_filtered_view_where_the_api_has_one(mocke
     assert feed.sent_to("osi/vulnerability/updated")[0]["q"] == '-type:"nessus"'
 
 
+def test_the_feed_reads_a_payment_card_only_when_its_type_is_selected():
+    card, account = {"spd_type": "Bank Card"}, {"spd_type": "Bank Account Number"}
+    unset = _filtered().record_filter
+    assert (unset.accepts("compromised/spd", card), unset.accepts("compromised/spd", account)) == (False, True)
+    # A type outside the pack's list and a record without a type are read: only the card is left out.
+    assert unset.accepts("compromised/spd", {"spd_type": "Gift Card"})
+    assert unset.accepts("compromised/spd", {})
+    assert not unset.accepts("compromised/spd", {"spd_type": "bank card"})
+    for selected in (_filtered(spd_types=["Bank Card", "IBAN"]), _filtered("compromised/spd: types = Bank Card")):
+        assert selected.record_filter.accepts("compromised/spd", card)
+    # The other types are not one request, so the API is asked for none of them.
+    feed = _UpdateFeed()
+    _fetch(
+        feed.client(),
+        last_run={"last_fetch": {"compromised/spd": 5}},
+        indicator_collections=["compromised/spd"],
+        settings=_filtered(),
+    )
+    assert "type" not in feed.sent_to("compromised/spd/updated")[0]
+
+
 def test_the_feed_readme_and_yml_declare_every_filter_and_setting():
     with open(os.path.join(realpath, "README.md")) as readme_file:
         readme = readme_file.read()

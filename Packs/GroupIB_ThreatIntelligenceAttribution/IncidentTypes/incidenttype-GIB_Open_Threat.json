@@ -10,8 +10,12 @@
         "fieldCliNameToExtractSettings": {
             "gibrelatedindicatorsdata": {
                 "extractAsIsIndicatorTypeId": "",
-                "extractIndicatorTypesIDs": [],
-                "isExtractingAllIndicatorTypes": true
+                "extractIndicatorTypesIDs": [
+                    "unifiedFileRep",
+                    "cveRep",
+                    "Cryptocurrency Address"
+                ],
+                "isExtractingAllIndicatorTypes": false
             }
         },
         "mode": "Specific"

@@ -402,7 +402,7 @@
                             },
                             {
                                 "endCol": 2,
-                                "fieldId": "gibdevicename",
+                                "fieldId": "devicename",
                                 "height": 22,
                                 "id": "3781fe9f-04a3-5979-9080-e00edf22229a",
                                 "index": 2,

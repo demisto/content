@@ -16,7 +16,7 @@
             "gibrelatedemails": {
                 "extractAsIsIndicatorTypeId": "",
                 "extractIndicatorTypesIDs": [
-                    "Email"
+                    "emailRep"
                 ],
                 "isExtractingAllIndicatorTypes": false
             }

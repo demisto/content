@@ -12,10 +12,23 @@
     "itemPrefix": [
         "GIB"
     ],
-    "tags": [],
-    "useCases": [],
+    "tags": [
+        "Threat Intelligence",
+        "Dark Web",
+        "TIM"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Phishing",
+        "Malware",
+        "Vulnerability Management"
+    ],
     "keywords": [
-        "Threat intelligence"
+        "Threat intelligence",
+        "Group-IB",
+        "Indicators of compromise",
+        "Dark web",
+        "Compromised credentials"
     ],
     "githubUser": [
         "Kchekh"

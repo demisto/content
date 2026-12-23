@@ -3269,6 +3269,23 @@ def test_mask_card_data_masks_the_masked_card_owner_only_when_set(mocker, single
     assert (raw["owner_state"], raw["owner_country_code"]) == ("CA", "US")
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_mask_card_data_drops_the_masked_card_cvv_pin_dump_and_track_when_set(mocker, single_session_fixture, enabled):
+    record = _masked_card_raw()
+    record["cardInfo"].update({"cvv": "123", "pin": "4321", "dump": "601100XXXXXXXXXX=2706"})
+    record["track"] = "601100XXXXXXXXXX=2706101"
+    [incident] = _fetched(
+        mocker, single_session_fixture, "compromised/masked_card", record, card_mask=GroupIBTIA.CardDataMask(enabled)
+    )
+    raw = json.loads(incident["rawJSON"])
+    if enabled:
+        assert not {"cvv", "card_pin", "card_dump", "track"} & set(raw)
+        assert "=2706" not in incident["rawJSON"]
+    else:
+        secrets = [raw["cvv"], raw["card_pin"], raw["card_dump"], raw["track"]]
+        assert secrets == ["123", "4321", "601100XXXXXXXXXX=2706", "601100XXXXXXXXXX=2706101"]
+
+
 def test_masked_card_track_and_bin_list_only_their_values(mocker, single_session_fixture):
     record = _masked_card_raw()
     record["track"] = [None, 101]
@@ -4589,7 +4606,7 @@ def test_the_email_addresses_of_a_report_or_kit_are_extracted_as_email_only(inci
     extraction = json.load(open(pack / f"IncidentTypes/incidenttype-{file_name}.json"))["extractSettings"]
     assert extraction["fieldCliNameToExtractSettings"]["gibrelatedemails"] == {
         "extractAsIsIndicatorTypeId": "",
-        "extractIndicatorTypesIDs": ["Email"],
+        "extractIndicatorTypesIDs": ["emailRep"],
         "isExtractingAllIndicatorTypes": False,
     }
     layout = (pack / f"Layouts/layoutscontainer-{file_name}_Layout.json").read_text()
@@ -4961,6 +4978,22 @@ def _lookup_record(
     return lookup(client, collection, {"id": records[0]["id"]}, create_relationships=create_relationships)
 
 
+def _lookup_record_masked(mocker, client, collection: str, records: list[dict], masker: Masking) -> list[CommandResults]:
+    """The entries of the lookup command for raw records, under the instance masks."""
+    mocker.patch.object(client.poller, "search_feed_by_id", return_value=Parser({"count": 1, "items": records[:1]}, [], []))
+    mocker.patch.object(
+        client, "search_collection", return_value=iter([Parser({"count": len(records), "items": records}, [], [])])
+    )
+    return lookup(client, collection, {"id": records[0]["id"]}, masker)
+
+
+def _local_search_masked(mocker, client, collection: str, record: dict, masker: Masking) -> CommandResults:
+    """The entry of gibti-local-search for one raw record, with the raw feed, under the instance masks."""
+    found = Parser({"count": 1, "items": [{**record, "seqUpdate": 1}]}, [], [])
+    mocker.patch.object(client, "search_collection", return_value=[found])
+    return local_search(client, {"query": "sample", "collection_name": collection, "include_raw_feed": "true"}, masker)
+
+
 def _context_objects(results: list[CommandResults], path: str) -> list[dict]:
     """The context objects the entries write under ``path`` (``IP``, ``IPv6``, ``DBotScore``...)."""
     found: list[dict] = []
@@ -5246,6 +5279,47 @@ def _wallet(address: str, service_type: str) -> dict:
         "createdAt": "2026-10-01T00:00:00Z",
         "evaluation": {"admiraltyCode": "A2", "credibility": 80, "reliability": 80, "severity": "red", "tlp": "green", "ttl": 30},
     }
+
+
+def _payment_card(number: str = "4111111111111111") -> dict:
+    """A compromised/spd record of a bank card, with the number in both places the API serves it."""
+    record = _wallet(number, "VISA")
+    record.update({"type": "Bank Card", "ownerName": "Sample Holder"})
+    record["value"]["bankCard"] = {"bin": number[:6], "number": number, "system": "VISA", "type": "DEBIT", "issuer": None}
+    return record
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_mask_card_data_cuts_the_number_of_a_payment_card_in_the_incident_the_lookup_and_the_local_search(
+    mocker, single_session_fixture, enabled
+):
+    client, mask = single_session_fixture, GroupIBTIA.CardDataMask(enabled)
+    shown = "411111XXXXXX1111" if enabled else "4111111111111111"
+    [incident] = _fetched(mocker, client, "compromised/spd", _payment_card(), card_mask=mask)
+    raw = json.loads(incident["rawJSON"])
+    assert (incident["name"], raw["value"]) == (f"Compromised SPD: Bank Card {shown}", shown)
+    entries = _lookup_record_masked(mocker, client, "compromised/spd", [_payment_card()], Masking(PasswordMask(), mask))
+    assert entries[0].outputs["value"] == shown
+    found = _local_search_masked(mocker, client, "compromised/spd", _payment_card(), Masking(PasswordMask(), mask))
+    shapes = [
+        json.dumps(incident),
+        *(json.dumps(entry.to_context(), default=str) for entry in entries),
+        json.dumps(found.outputs, default=str) + found.readable_output,
+    ]
+    shown = [("4111111111111111" in text) for text in shapes]
+    assert (shown[0], shown[1], shown[-1]) == (not enabled,) * 3
+    assert not (enabled and any(shown))
+    assert "Sample Holder" in incident["rawJSON"]
+
+
+def test_mask_card_data_leaves_the_other_payment_details_whole(mocker, single_session_fixture):
+    record = _wallet(BTC_LEGACY, "BTCLike")
+    [incident] = _fetched(mocker, single_session_fixture, "compromised/spd", record, card_mask=GroupIBTIA.CardDataMask(True))
+    assert json.loads(incident["rawJSON"])["value"] == BTC_LEGACY
+    account = _payment_card("40817810099910004312")
+    account["type"] = "Bank Account Number"
+    [incident] = _fetched(mocker, single_session_fixture, "compromised/spd", account, card_mask=GroupIBTIA.CardDataMask(True))
+    assert incident["name"] == "Compromised SPD: Bank Account Number 40817810099910004312"
 
 
 @pytest.mark.parametrize(
@@ -6084,8 +6158,7 @@ def test_full_password_masking_drops_the_password_field_of_account_and_breached_
 
 
 def test_the_password_mask_setting_is_read_in_any_case_and_validated():
-    assert GroupIBTIA.PasswordMask.from_params({}).mode == "Off"
-    assert GroupIBTIA.PasswordMask.from_params({"mask_passwords": ""}).mode == "Off"
+    assert GroupIBTIA.PasswordMask.from_params({"mask_passwords": "off"}).mode == "Off"
     assert GroupIBTIA.PasswordMask.from_params({"mask_passwords": "partial"}).mode == "Partial"
     with pytest.raises(DemistoException, match="Mask passwords"):
         GroupIBTIA.PasswordMask.from_params({"mask_passwords": "Half"})
@@ -6216,10 +6289,30 @@ def test_card_mask_off_changes_nothing_and_a_masked_card_number_is_left_as_serve
     assert GroupIBTIA.CardDataMask(True).apply("compromised/masked_card", dict(record)) == record
 
 
-def test_the_card_mask_setting_is_off_unless_set():
-    assert GroupIBTIA.CardDataMask.from_params({}).enabled is False
+def test_the_card_mask_setting_is_read_as_a_checkbox():
     assert GroupIBTIA.CardDataMask.from_params({"mask_card_data": "true"}).enabled is True
     assert GroupIBTIA.CardDataMask.from_params({"mask_card_data": False}).enabled is False
+    assert GroupIBTIA.CardDataMask.from_params({"mask_card_data": "false"}).enabled is False
+
+
+def test_a_new_instance_masks_by_the_yml_defaults():
+    yaml = pytest.importorskip("yaml")
+    with open(f"{realpath}/GroupIBTIA.yml") as yml_file:
+        defaults = {item["name"]: item.get("defaultvalue") for item in yaml.safe_load(yml_file)["configuration"]}
+    names = ("mask_passwords", "mask_card_data", "mask_post_text")
+    assert tuple(defaults[name] for name in names) == ("Partial", "true", "Partial")
+    masking = Settings.from_params({**MAIN_PARAMS, **{name: defaults[name] for name in names}}).masking
+    assert (masking.password_mask.mode, masking.card_mask.enabled, masking.post_mask.mode) == ("Partial", True, "Partial")
+
+
+@pytest.mark.parametrize(
+    "unset",
+    [{}, {"mask_passwords": "", "mask_card_data": "", "mask_post_text": ""}, {"mask_passwords": None, "mask_card_data": False}],
+    ids=["absent", "empty", "unsaved"],
+)
+def test_an_instance_that_has_not_saved_the_mask_settings_keeps_the_values_as_delivered(unset):
+    masking = Settings.from_params({**MAIN_PARAMS, **unset}).masking
+    assert (masking.password_mask.mode, masking.card_mask.enabled, masking.post_mask.mode) == ("Off", False, "Off")
 
 
 def test_fetched_card_incidents_lookups_and_local_search_carry_the_masked_card(mocker, single_session_fixture):
@@ -7659,8 +7752,14 @@ def test_git_repository_is_fetched_without_the_hunting_flag(mocker, single_sessi
 
 PACK_DIR = Path(realpath).parents[1]
 # Platform incident fields the mapper fills: the incident's name (its title, in no layout section), its
-# severity, and the Common Types Description and Phone Number.
-PLATFORM_INCIDENT_FIELDS = {"name": None, "severity": "severity", "Description": "description", "Phone Number": "phonenumber"}
+# severity, and the Common Types Description, Phone Number and Device Name.
+PLATFORM_INCIDENT_FIELDS = {
+    "name": None,
+    "severity": "severity",
+    "Description": "description",
+    "Phone Number": "phonenumber",
+    "Device Name": "devicename",
+}
 # Fields every incident has, which a widget may query or group by.
 PLATFORM_QUERY_FIELDS = frozenset({"type", "severity", "status"})
 
@@ -8634,7 +8733,7 @@ def test_the_post_text_mask_reaches_incidents_lookups_and_the_local_search(mocke
 
 def test_the_post_text_mask_setting_is_read_in_any_case_and_validated():
     assert Settings.from_params({**MAIN_PARAMS, "mask_post_text": "full"}).masking.post_mask.mode == "Full"
-    assert Settings.from_params(MAIN_PARAMS).masking.post_mask.mode == "Off"
+    assert Settings.from_params({**MAIN_PARAMS, "mask_post_text": "OFF"}).masking.post_mask.mode == "Off"
     with pytest.raises(DemistoException, match="'Mask dark web post text' must be one of Off, Partial, Full, got 'Half'"):
         Settings.from_params({**MAIN_PARAMS, "mask_post_text": "Half"})
 
@@ -9009,19 +9108,34 @@ def test_a_forum_post_gets_no_deleted_date_key():
     assert "deletedDate" in IncidentBuilder.shape("compromised/messenger", _parsed("compromised/messenger"))
 
 
-def test_the_dark_web_and_open_threat_incident_types_extract_indicators_from_open_threats_only():
+def test_the_dark_web_incident_types_extract_nothing_and_an_open_threat_no_host():
     """A post can quote the victim's own e-mail addresses and hosts, and a shop listing names the victim's host:
-    nothing is extracted from either."""
+    nothing is extracted from either. A public post can name any host, so an open threat gives its hashes, CVEs and wallets."""
     types = {item["name"]: item for item in _pack_items("IncidentTypes")}
     for name in ("GIB Compromised Access", "GIB Darkweb Telegram", "GIB Darkweb Discord", "GIB Darkweb Forum"):
         assert types[name]["extractSettings"] == {"fieldCliNameToExtractSettings": {}, "mode": "Specific"}
     assert types["GIB Open Threat"]["extractSettings"]["fieldCliNameToExtractSettings"] == {
         "gibrelatedindicatorsdata": {
             "extractAsIsIndicatorTypeId": "",
-            "extractIndicatorTypesIDs": [],
-            "isExtractingAllIndicatorTypes": True,
+            "extractIndicatorTypesIDs": ["unifiedFileRep", "cveRep", "Cryptocurrency Address"],
+            "isExtractingAllIndicatorTypes": False,
         }
     }
+
+
+# The ids of the platform's indicator types, as an incident type's extraction settings name them.
+PLATFORM_INDICATOR_TYPE_IDS = {"urlRep", "emailRep", "unifiedFileRep", "cveRep", "Cryptocurrency Address"}
+
+
+def test_an_incident_type_names_the_indicator_types_it_extracts_by_their_ids():
+    own = {item["id"] for item in _pack_items("IndicatorTypes")}
+    listed = set()
+    for item in _pack_items("IncidentTypes"):
+        for rule in item["extractSettings"]["fieldCliNameToExtractSettings"].values():
+            named = set(rule["extractIndicatorTypesIDs"]) | ({rule["extractAsIsIndicatorTypeId"]} - {""})
+            assert named <= PLATFORM_INDICATOR_TYPE_IDS | own, (item["name"], named)
+            listed |= named
+    assert listed >= PLATFORM_INDICATOR_TYPE_IDS
 
 
 def test_the_dark_web_and_open_threat_settings_name_the_collections_the_modes_the_options_and_the_default():
@@ -9636,6 +9750,8 @@ STANDARD_SUB_PLAYBOOKS = {
     "Threat Hunting - Generic",
     "Ticket Management - Generic",
 }
+# The platform's own automations the pack's playbooks call.
+PLATFORM_SCRIPTS = {"Set", "SetAndHandleEmpty", "DeleteContext"}
 
 
 def _pack_playbooks() -> dict[str, dict]:
@@ -9657,7 +9773,7 @@ def test_every_pack_playbook_links_its_tasks_and_calls_what_the_pack_or_the_plat
             "closeInvestigation",
             "send-mail",
         }
-    scripts = set(os.listdir(os.path.join(realpath, "..", "..", "Scripts")))
+    scripts = set(os.listdir(os.path.join(realpath, "..", "..", "Scripts"))) | PLATFORM_SCRIPTS
     assert len(playbooks) == 7
     for name, playbook in playbooks.items():
         tasks = playbook["tasks"]
@@ -10382,6 +10498,210 @@ def test_the_values_and_text_of_a_public_leak_are_masked_and_their_count_kept():
     assert full["data"] == "[withheld]"
 
 
+def test_a_card_number_a_public_leak_detector_extracted_is_masked_in_the_matches_and_the_raw_text():
+    number = "4111111111111111"
+
+    def leak():
+        return {"id": "c" * 40, "data": f"order 17\ncard {number} 12/30", "matches": {"card": {"card_luhn_algorithm": [number]}}}
+
+    assert GroupIBTIA.PasswordMask("Off").apply("osi/public_leak", leak())["matches"]["card"]["card_luhn_algorithm"] == [number]
+    partial = GroupIBTIA.PasswordMask("Partial").apply("osi/public_leak", leak())
+    assert number not in json.dumps(partial)
+    assert partial["matches"]["card"]["card_luhn_algorithm"] == ["41111111****"]
+    full = GroupIBTIA.PasswordMask("Full").apply("osi/public_leak", leak())
+    assert number not in json.dumps(full)
+    assert full["matches"]["card"]["card_luhn_algorithm"] == ["[withheld]"]
+
+
+def _leak_with_cards() -> dict:
+    """A public leak with one card the detectors extracted and one they did not."""
+    return {
+        "id": "c" * 40,
+        "data": "card 4111111111111111 12/30 cvv 123\n5555 5555 5555 4444 exp 01/31 CVC: 987\napi_key=" + SECRET,
+        "matches": {"card": {"card_luhn_algorithm": ["4111111111111111"]}, "commonKeywords": {"api_key": [SECRET]}},
+    }
+
+
+def test_mask_card_data_cuts_the_card_numbers_and_clears_the_cvv_codes_of_a_public_leak():
+    masked = GroupIBTIA.CardDataMask(True).apply("osi/public_leak", _leak_with_cards())
+    assert masked["matches"]["card"]["card_luhn_algorithm"] == ["************1111"]
+    assert masked["data"] == f"card ************1111 12/30 cvv: ***\n************4444 exp 01/31 CVC: ***\napi_key={SECRET}"
+    assert masked["matches"]["commonKeywords"]["api_key"] == [SECRET]
+    assert GroupIBTIA.CardDataMask(False).apply("osi/public_leak", _leak_with_cards()) == _leak_with_cards()
+
+
+def test_gibti_local_search_returns_a_public_leak_without_its_card_numbers_under_mask_card_data(mocker, single_session_fixture):
+    masker = Masking(PasswordMask(), GroupIBTIA.CardDataMask(True))
+    found = _local_search_masked(mocker, single_session_fixture, "osi/public_leak", _leak_with_cards(), masker)
+    text = json.dumps(found.outputs, default=str) + found.readable_output
+    assert "4111111111111111" not in text
+    assert "5555 5555 5555 4444" not in text
+    assert "cvv 123" not in text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"number":"4111111111111111","cvv":"123"}',
+        '{"number": "4111111111111111", "cvc": 123}',
+        "'number' => '4111111111111111', 'cvv' => '123'",
+        "<number>4111111111111111</number><cvv>123</cvv>",
+        "4111111111111111 CVV - 123",
+        "4111111111111111 security code: 123",
+        'cvv2="123" number=4111111111111111',
+        "INSERT INTO cards VALUES ('4111111111111111','12/30','123');",
+        '["4111111111111111", "12/30", "123"]',
+        '{"card_number":"4111111111111111","card_cvv":"123"}',
+        '{"pan":"4111111111111111","cvvCode":"123"}',
+        '{"pan":"4111111111111111","securityCode":"123"}',
+        "4111111111111111 CVV code: 123",
+        "4111111111111111 CVV-123",
+        "4111111111111111 CVC no. 123",
+        "card_number=4111111111111111 card_cvv=123",
+        "INSERT INTO cards VALUES ('4111111111111111','12','2030','123');",
+        "<tr><td>4111111111111111</td><td>12/30</td><td>123</td></tr>",
+        "<tr><th>CVV</th><td>123</td></tr><tr><th>PAN</th><td>4111111111111111</td></tr>",
+        "<card_number>4111111111111111</card_number><card_cvv>123</card_cvv>",
+        "Array ( [card] => 4111111111111111 [cvv] => 123 [exp] => 12/30 )",
+        '{\\"number\\":\\"4111111111111111\\",\\"cvv\\":\\"123\\"}',
+        '{"number":"4111111111111111","cvv":["123"]}',
+        '<number>4111111111111111</number><cvv type="n">123</cvv>',
+    ],
+)
+def test_mask_card_data_clears_a_cvv_in_the_forms_a_leak_of_data_writes(line):
+    masked = GroupIBTIA.CardDataMask(True).apply("osi/public_leak", {"id": "c" * 40, "data": line})["data"]
+    assert "123" not in masked
+    assert "4111111111111111" not in masked
+    assert masked.count("***") >= 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"cid":"1234","name":"sample"}',
+        "<cid>1234</cid>",
+        "cid - 1234",
+        "cid1234",
+        "user_cid: 1234",
+        "order 2024 - 1234",
+        "CVV - 500 pcs",
+        "<b>CVV</b> 1000 pieces",
+        "selling cc+cvv - 2025 fresh base",
+    ],
+)
+def test_mask_card_data_keeps_an_id_a_year_or_a_count_that_is_no_cvv(text):
+    assert GroupIBTIA.CardDataMask(True).apply("osi/public_leak", {"id": "c" * 40, "data": text})["data"] == text
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        # The number and the CVV pass the card check digit together.
+        ("<number>4111111111111111</number><cvv>789</cvv>", "<number>************1111</number><cvv>***</cvv>"),
+        ("<td>4111111111111111</td><td>789</td>", "<td>************1111</td><td>789</td>"),
+    ],
+)
+def test_a_card_number_is_never_joined_with_the_value_of_the_next_cell_or_of_a_cvv_element(text, masked):
+    assert GroupIBTIA.PostTextMask.mask_text(text) == masked
+
+
+def _leak_with_copies() -> dict:
+    """A public leak as the parser returns it, whose links repeat an extracted card number and a password of digits."""
+    leaked = "Qwerty" + "1234567890123"
+    return {
+        "id": "c" * 40,
+        "hash": "5555666677778888" + "ab" * 12,
+        "data": f"4111111111111111|12|30|123\npass {leaked}",
+        "matches": {"card": {"card_luhn_algorithm": ["4111111111111111"]}, "commonKeywords": {"password": [leaked]}},
+        "linkList": {
+            "title": [f"fullz 4111111111111111 pass {leaked}"],
+            "author": ["sample"],
+            "link": ["https://paste.example.org/raw/4111111111111111"],
+            "hash": ["5555666677778888" + "cd" * 12],
+            "source": ["paste.example.org"],
+        },
+    }
+
+
+@pytest.mark.parametrize("mode", ["Off", "Partial", "Full"])
+def test_no_copy_of_a_card_number_stays_in_the_links_of_a_public_leak_under_the_card_mask(mode):
+    masked = Masking(PasswordMask(mode), GroupIBTIA.CardDataMask(True)).apply("osi/public_leak", _leak_with_copies())
+    assert "4111111111111111" not in json.dumps(masked)
+    [link] = masked["linkList"]["link"]
+    assert link.startswith("https://paste.example.org/raw/")
+    assert (link == "https://paste.example.org/raw/************1111") is (mode == "Off")
+    assert (masked["hash"], masked["linkList"]["hash"]) == (_leak_with_copies()["hash"], _leak_with_copies()["linkList"]["hash"])
+    assert masked["linkList"]["source"] == ["paste.example.org"]
+
+
+@pytest.mark.parametrize("card_mask", [True, False], ids=["card mask on", "card mask off"])
+@pytest.mark.parametrize("mode", ["Partial", "Full"])
+def test_a_password_of_digits_is_masked_in_every_text_of_a_public_leak_with_and_without_the_card_mask(mode, card_mask):
+    masked = Masking(PasswordMask(mode), GroupIBTIA.CardDataMask(card_mask)).apply("osi/public_leak", _leak_with_copies())
+    text = json.dumps(masked)
+    assert "567890123" not in text
+
+
+@pytest.mark.parametrize("card_mask", [True, False], ids=["card mask on", "card mask off"])
+def test_the_hashes_of_an_ntlm_line_are_cut_to_half_in_a_public_leak_with_and_without_the_card_mask(card_mask):
+    lm, nt = "a1b2c3d4e5f60718293a4b5c6d7e8f90", "ab0123456789012345cdef0123456789"
+    leak = {"id": "c" * 40, "data": f"sample:1001:{lm}:{nt}:::", "matches": {}}
+    masked = Masking(PasswordMask("Partial"), GroupIBTIA.CardDataMask(card_mask)).apply("osi/public_leak", leak)["data"]
+    assert lm[16:] not in masked
+    assert nt[16:] not in masked
+    assert masked.startswith("sample:1001:")
+
+
+# In each line, digits that end one value and digits that begin the secret after it pass the card check digit together:
+# a login and its password, the LM hash and the NT hash, the RID and the LM hash.
+BOUNDARY_LINES = [
+    ("https://login.example.org/auth:15550100123:105Summer!", "https://login.example.org/auth:15550100123:105Su****"),
+    (
+        "sample:500:a1b2c3d4e5f60718293a4b0123456789:007dba8aabbccddeeff00112233829d1:::",
+        "sample:500:a1b2c3d4e5f60718****:007dba8aabbccdde****:::",
+    ),
+    (
+        "sample:1001:0123456789abcdef0123456789abcdef:a1b2c3d4e5f60718293a4b5c6d7e8f90:::",
+        "sample:1001:0123456789abcdef****:a1b2c3d4e5f60718****:::",
+    ),
+]
+
+
+@pytest.mark.parametrize(("line", "masked"), BOUNDARY_LINES)
+def test_digits_that_run_into_a_secret_of_a_public_leak_are_no_card_number(line, masked):
+    leak = {"id": "c" * 40, "data": line, "matches": {}, "linkList": {"title": [line]}}
+    result = Masking(PasswordMask("Partial"), GroupIBTIA.CardDataMask(True)).apply("osi/public_leak", leak)
+    assert (result["data"], result["linkList"]["title"]) == (masked, [masked])
+
+
+@pytest.mark.parametrize(("line", "masked"), BOUNDARY_LINES)
+def test_digits_that_run_into_a_secret_of_a_dark_web_post_are_no_card_number(line, masked):
+    post = {**_parsed("compromised/messenger"), "text": line}
+    masking = Masking(PasswordMask("Partial"), GroupIBTIA.CardDataMask(), GroupIBTIA.PostTextMask("Partial"))
+    assert masking.apply("compromised/messenger", post)["text"] == masked
+
+
+def test_a_copy_of_a_named_secret_keeps_its_place_when_the_digits_before_it_would_make_a_card_number():
+    leak = {"id": "c" * 40, "data": "dump 15550100199;006Winter! end", "matches": {"password": ["006Winter!"]}}
+    masked = Masking(PasswordMask("Partial"), GroupIBTIA.CardDataMask(True)).apply("osi/public_leak", leak)
+    assert masked["data"] == "dump 15550100199;006Wi**** end"
+
+
+def test_a_card_number_written_in_groups_after_a_label_is_cut_whole_though_the_label_names_its_first_group():
+    leak = {"id": "c" * 40, "data": "password: 4111 1111 1111 1111", "matches": {}}
+    masked = Masking(PasswordMask("Partial"), GroupIBTIA.CardDataMask(True)).apply("osi/public_leak", leak)
+    assert not re.search(r"\d", masked["data"])
+
+
+@pytest.mark.parametrize("mode", ["Off", "Partial", "Full"])
+def test_no_card_number_or_cvv_of_a_public_leak_passes_the_card_mask_under_any_password_mask(mode):
+    masked = Masking(PasswordMask(mode), GroupIBTIA.CardDataMask(True)).apply("osi/public_leak", _leak_with_cards())
+    text = json.dumps(masked)
+    for secret in ("4111111111111111", "41111111", "5555 5555 5555 4444", "cvv 123", "987"):
+        assert secret not in text, secret
+    assert (SECRET in text) is (mode == "Off")
+
+
 @pytest.mark.parametrize("matches", [{"commonKeywords": {"password": [SECRET]}}, [SECRET]], ids=["object", "list"])
 def test_a_secret_of_a_public_leak_is_masked_in_every_form_its_raw_text_quotes(matches):
     data = "\n".join(
@@ -10943,15 +11263,361 @@ def _playbook_condition(name: str, task_name: str, label: str = "yes") -> list:
     [
         ("Group-IB_TI_-_Compromised_Account_Response", "Is the login one of yours?", "yes", [2]),
         ("Group-IB_TI_-_Compromised_Account_Response", "Is the compromised device named?", "ticket", [1, 1]),
-        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Are the e-mail domains yours?", "yes", [2]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Reset without asking?", "yes", [1, 1]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Disable without asking?", "yes", [1, 1]),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Reset without asking?", "yes", [1, 1]),
         ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Notify the committers?", "yes", [1, 1]),
         ("Group-IB_TI_-_Malware_C2_Response", "Did a host talk to the C&C?", "yes", [9]),
         ("Group-IB_TI_-_Vulnerability_Triage", "Does a host carry the CVE?", "yes", [3]),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Is a supported scanner enabled?", "yes", [3]),
         ("Group-IB_TI_-_Vulnerability_Triage", "Exploitable or likely exploited?", "yes", [4]),
     ],
 )
 def test_a_playbook_condition_lists_alternatives_inside_a_group_and_requirements_as_groups(name, task_name, label, shape):
     assert [len(group) for group in _playbook_condition(name, task_name, label)] == shape
+
+
+def _playbook_tasks(name: str) -> dict[str, dict]:
+    """The tasks of a pack playbook by task name, and all of them by id under "#by_id"."""
+    yaml = pytest.importorskip("yaml")
+    playbook = yaml.safe_load((PACK / f"Playbooks/{name}.yml").read_text())
+    return {**{task["task"]["name"]: task for task in playbook["tasks"].values()}, "#by_id": playbook["tasks"]}
+
+
+def _is_manual(task: dict) -> bool:
+    inner = task["task"]
+    return not (inner.get("script") or inner.get("scriptName") or inner.get("playbookName") or task.get("conditions"))
+
+
+@pytest.mark.parametrize(
+    "name, step",
+    [
+        ("Group-IB_TI_-_Compromised_Account_Response", "Eradication Plan - Reset Password"),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Containment Plan - Clear User Sessions"),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Block Account - Generic v2"),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Ticket Management - Generic"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Eradication Plan - Reset Password"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Containment Plan - Clear User Sessions"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Cloud Credentials Rotation - Generic"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Mail the committers"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Mail the fraud team"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Ticket Management - Generic"),
+        ("Group-IB_TI_-_Malware_C2_Response", "Isolate Endpoint - Generic V2"),
+        ("Group-IB_TI_-_Malware_C2_Response", "Block Indicators - Generic v3"),
+        ("Group-IB_TI_-_Phishing_Takedown", "Block URL - Generic v2"),
+        ("Group-IB_TI_-_Phishing_Takedown", "Block Domain - Generic v2"),
+        ("Group-IB_TI_-_Phishing_Takedown", "Search And Delete Emails - Generic v2"),
+        ("Group-IB_TI_-_Phishing_Takedown", "Send the takedown request"),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Search Endpoint by CVE - Generic"),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Open an urgent patch ticket"),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Open a patch ticket"),
+    ],
+)
+def test_a_response_step_that_fails_goes_to_a_task_for_the_analyst(name, step):
+    tasks = _playbook_tasks(name)
+    task = tasks[step]
+    assert (task.get("continueonerror"), task.get("continueonerrortype")) == (True, "errorPath")
+    [target] = task["nexttasks"]["#error#"]
+    fallback = tasks["#by_id"][target]
+    assert fallback["type"] == "regular"
+    assert _is_manual(fallback)
+
+
+def test_vulnerability_triage_closes_no_incident_after_a_failed_scanner_search():
+    tasks = _playbook_tasks("Group-IB_TI_-_Vulnerability_Triage")
+    [target] = tasks["Search Endpoint by CVE - Generic"]["nexttasks"]["#error#"]
+    reached, stack = set(), [target]
+    while stack:
+        key = stack.pop()
+        if key not in reached:
+            reached.add(key)
+            stack.extend(item for targets in tasks["#by_id"][key].get("nexttasks", {}).values() for item in targets)
+    assert tasks["Close the incident"]["id"] not in reached
+
+
+def _parents(tasks: dict, key: str) -> list[dict]:
+    return [task for task in tasks["#by_id"].values() if key in sum(task.get("nexttasks", {}).values(), [])]
+
+
+def test_vulnerability_triage_searches_only_with_a_scanner_the_search_supports():
+    tasks = _playbook_tasks("Group-IB_TI_-_Vulnerability_Triage")
+    gate = tasks["Is a supported scanner enabled?"]
+    search = tasks["Search Endpoint by CVE - Generic"]["id"]
+    assert _parents(tasks, search) == [gate]
+    assert gate["nexttasks"] == {"#default#": [tasks["Review and close"]["id"]], "yes": [search]}
+    [brands] = _playbook_condition("Group-IB_TI_-_Vulnerability_Triage", "Is a supported scanner enabled?")
+    assert {item["right"]["value"]["simple"] for item in brands} == {"Rapid7 Nexpose", "Kennav2", "RiskSense"}
+    for item in brands:
+        enabled = item["left"]["value"]["complex"]
+        [[state]] = enabled["filters"]
+        assert (enabled["root"], enabled["accessor"]) == ("modules", "brand")
+        assert (state["left"]["value"]["simple"], state["right"]["value"]["simple"]) == ("modules.state", "active")
+
+
+# The sub-playbooks that ship for Cortex XSIAM and Cortex Platform only.
+SUB_PLAYBOOKS_OF_TWO_MARKETPLACES = {
+    "Containment Plan - Clear User Sessions",
+    "Eradication Plan - Reset Password",
+    "Ticket Management - Generic",
+}
+
+
+def _asks_the_marketplace(task: dict) -> bool:
+    """Whether a condition compares a value that differs by the marketplace the pack is built for."""
+    return any(
+        "right:marketplacev2" in item for entry in task.get("conditions") or [] for group in entry["condition"] for item in group
+    )
+
+
+def test_a_sub_playbook_of_two_marketplaces_is_called_only_there_and_is_a_task_for_the_analyst_elsewhere():
+    guarded = set()
+    for name, playbook in _pack_playbooks().items():
+        by_id = playbook["tasks"]
+        for check in filter(_asks_the_marketplace, by_id.values()):
+            [[[condition]]] = [entry["condition"] for entry in check["conditions"]]
+            there = {"value": {"simple": condition["left"]["value"]["simple"]}}
+            assert condition["operator"] == "isEqualString"
+            assert condition["right"] != there
+            assert condition["right:marketplacev2"] == condition["right:platform"] == there
+            assert _is_manual(by_id[check["nexttasks"]["#default#"][0]]), (name, check["task"]["name"])
+            guarded.add(check["task"]["name"][len("Is ") : -len(" available?")])
+        reached, stack = set(), [playbook["starttaskid"]]
+        while stack:
+            key = stack.pop()
+            if key in reached:
+                continue
+            reached.add(key)
+            task = by_id[key]
+            for label, targets in task.get("nexttasks", {}).items():
+                if not (_asks_the_marketplace(task) and label == "yes"):
+                    stack.extend(targets)
+        called = {by_id[key]["task"].get("playbookName") for key in reached}
+        assert not called & SUB_PLAYBOOKS_OF_TWO_MARKETPLACES, (name, called & SUB_PLAYBOOKS_OF_TWO_MARKETPLACES)
+    assert guarded == SUB_PLAYBOOKS_OF_TWO_MARKETPLACES
+
+
+def test_a_mail_goes_to_the_analyst_where_no_mail_sender_is_enabled():
+    mails = [
+        (name, task)
+        for name, playbook in _pack_playbooks().items()
+        for task in playbook["tasks"].values()
+        if task["task"].get("script", "").endswith("|||send-mail")
+    ]
+    assert len(mails) == 3
+    for name, task in mails:
+        assert not task.get("skipunavailable"), (name, task["task"]["name"])
+        assert "#error#" in task["nexttasks"], (name, task["task"]["name"])
+
+
+@pytest.mark.parametrize("step", ["Search And Delete Emails - Generic v2", "Send the takedown request"])
+def test_phishing_takedown_deletes_mail_and_mails_the_request_only_after_the_analyst_agrees(step):
+    tasks = _playbook_tasks("Group-IB_TI_-_Phishing_Takedown")
+    target = tasks[step]["id"]
+    parents = [task for task in tasks["#by_id"].values() if target in sum(task.get("nexttasks", {}).values(), [])]
+    assert [(task["type"], _is_manual(task), sorted(task["nexttasks"])) for task in parents] == [
+        ("condition", True, ["No", "Yes"])
+    ]
+    assert parents[0]["nexttasks"]["Yes"] == [tasks[step]["id"]]
+
+
+def test_phishing_takedown_quotes_the_domain_it_searches_the_mailboxes_for():
+    tasks = _playbook_tasks("Group-IB_TI_-_Phishing_Takedown")
+    assert tasks["Search And Delete Emails - Generic v2"]["scriptarguments"]["MsgKQL"] == {"simple": '(Body:"${inputs.Domain}")'}
+
+
+def test_phishing_takedown_searches_the_mailboxes_only_through_ms_graph():
+    name = "Group-IB_TI_-_Phishing_Takedown"
+    tasks = _playbook_tasks(name)
+    gate = tasks["Search the mailboxes?"]
+    assert [item["label"] for item in gate["conditions"]] == ["yes", "other"]
+    [[integration], [domain]] = _playbook_condition(name, "Search the mailboxes?", "yes")
+    assert (integration["left"]["value"]["simple"], integration["operator"], integration["right"]["value"]["simple"]) == (
+        "inputs.SearchAndDeleteIntegration",
+        "isEqualString",
+        "MS Graph",
+    )
+    assert (domain["left"]["value"]["simple"], domain["operator"]) == ("inputs.Domain", "isNotEmpty")
+    [[named]] = _playbook_condition(name, "Search the mailboxes?", "other")
+    assert (named["left"]["value"]["simple"], named["operator"]) == ("inputs.SearchAndDeleteIntegration", "isNotEmpty")
+    assert gate["nexttasks"]["other"] == [tasks["Delete the mail by hand"]["id"]]
+    assert _is_manual(tasks["Delete the mail by hand"])
+
+
+def test_phishing_takedown_reaches_the_mailboxes_only_for_one_of_your_brands():
+    tasks = _playbook_tasks("Group-IB_TI_-_Phishing_Takedown")
+    gate = tasks["Is the brand one of yours?"]
+    [[own]] = _playbook_condition("Group-IB_TI_-_Phishing_Takedown", "Is the brand one of yours?", "yes")
+    assert (own["left"]["value"]["simple"], own["operator"], own["right"]["value"]["simple"]) == (
+        "inputs.Brand",
+        "inList",
+        "inputs.OwnBrands",
+    )
+    search = tasks["Search the mailboxes?"]["id"]
+    assert gate["nexttasks"]["yes"] == [search]
+    assert tasks["Does the site impersonate your brand?"]["nexttasks"]["Yes"] == [search]
+    parents = {task["task"]["name"] for task in tasks["#by_id"].values() if search in sum(task.get("nexttasks", {}).values(), [])}
+    assert parents == {"Is the brand one of yours?", "Does the site impersonate your brand?"}
+    assert _is_manual(tasks["#by_id"][gate["nexttasks"]["#default#"][0]])
+
+
+def _transformed(value, transformers: list):
+    """A value through the transformers of a playbook value: join, replace, concat, splitAndTrim and uniq."""
+    for transformer in transformers:
+        operator, args = transformer["operator"], transformer.get("args", {})
+        if operator == "replace":
+            replacement = (args["replaceWith"].get("value") or {}).get("simple", "")
+            value = value.replace(args["toReplace"]["value"]["simple"], replacement)
+        elif operator == "concat":
+            value = args["prefix"]["value"]["simple"] + value + args["suffix"]["value"]["simple"]
+        elif operator == "join":
+            value = args["separator"]["value"]["simple"].join(value)
+        elif operator == "splitAndTrim":
+            value = [part.strip() for part in value.split(args["delimiter"]["value"]["simple"])]
+        else:
+            assert operator == "uniq"
+            value = list(dict.fromkeys(value))
+    return value
+
+
+def test_leaked_credentials_acts_only_on_the_accounts_and_committers_in_the_corporate_domains():
+    tasks = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")
+    by_id = tasks["#by_id"]
+    patterns = [task for task in by_id.values() if task["task"]["name"] == "Build the pattern of your e-mail domains"]
+    assert len(patterns) == 2
+    for task in patterns:
+        value = task["scriptarguments"]["value"]["complex"]
+        assert task["scriptarguments"]["key"]["simple"] == "GIBTI.CorporateAccounts.Pattern"
+        assert value["root"] == "inputs.CorporateDomains"
+        pattern = _transformed("example.com, example.org", value["transformers"])
+        assert pattern == r"^[^@\s,;<>]+@(example\.com|example\.org)$"
+        names = (
+            "sample@example.com",
+            "sample@EXAMPLE.org",
+            "sample@notexample.com",
+            "sample@example.com.test",
+            "sample",
+            "outsider@mail.example; sample@example.com",
+            "outsider@mail.example sample@example.com",
+            "Sample <sample@example.com>",
+        )
+        assert [name for name in names if re.search(pattern, name, re.IGNORECASE)] == list(names[:2])
+    for name, source, key in (
+        ("Keep the accounts in your domains", "inputs.Username", "GIBTI.CorporateAccounts.Usernames"),
+        (
+            "Keep the committers in your domains",
+            "GIBTI.CorporateAccounts.CommitterAddresses",
+            "GIBTI.CorporateAccounts.Committers",
+        ),
+    ):
+        arguments = tasks[name]["scriptarguments"]
+        [[condition]] = arguments["value"]["complex"]["filters"]
+        assert (arguments["key"]["simple"], arguments["value"]["complex"]["root"]) == (key, source)
+        assert condition["ignorecase"] is True
+        assert (condition["left"]["value"]["simple"], condition["operator"], condition["right"]) == (
+            source,
+            "match",
+            {"value": {"simple": "GIBTI.CorporateAccounts.Pattern"}, "iscontext": True},
+        )
+    accounts = {"complex": {"root": "GIBTI.CorporateAccounts.Usernames"}}
+    for step in (
+        "Account Enrichment - Generic v2.1",
+        "Eradication Plan - Reset Password",
+        "Containment Plan - Clear User Sessions",
+    ):
+        assert tasks[step]["scriptarguments"]["Username"] == accounts
+    assert tasks["Mail the committers"]["scriptarguments"]["to"] == {"complex": {"root": "GIBTI.CorporateAccounts.Committers"}}
+    question = tasks["Reset the passwords of the leaked accounts?"]["task"]["description"]
+    assert "${GIBTI.CorporateAccounts.Count} accounts" in question
+
+
+def test_leaked_credentials_splits_a_cell_of_several_committers_before_it_keeps_those_in_the_corporate_domains():
+    tasks = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")
+    split = tasks["List the committers one address each"]
+    arguments = split["scriptarguments"]
+    assert (split["task"]["scriptName"], arguments["key"]["simple"]) == (
+        "SetAndHandleEmpty",
+        "GIBTI.CorporateAccounts.CommitterAddresses",
+    )
+    assert arguments["value"]["complex"]["root"] == "inputs.CommitterEmails"
+    transformers = arguments["value"]["complex"]["transformers"]
+    assert [step["operator"] for step in transformers] == ["join", "replace", "splitAndTrim", "uniq"]
+    assert tasks["Build the pattern of your e-mail domains"]["id"] != split["id"]
+    assert split["nexttasks"] == {"#none#": [tasks["Keep the committers in your domains"]["id"]]}
+    # The cells of the files table as the mapper writes them: one per file, the addresses of its revisions joined.
+    cells = [
+        "outsider@mail.example, dev@corp.example",
+        "dev@corp.example, , sample@corp.example",
+        "x@mail.example; own@corp.example",
+    ]
+    addresses = _transformed(cells, transformers)
+    assert addresses == [
+        "outsider@mail.example",
+        "dev@corp.example",
+        "",
+        "sample@corp.example",
+        "x@mail.example",
+        "own@corp.example",
+    ]
+    pattern = tasks["Build the pattern of your e-mail domains"]["scriptarguments"]["value"]["complex"]["transformers"]
+    kept = [address for address in addresses if re.search(_transformed("corp.example", pattern), address, re.IGNORECASE)]
+    assert kept == ["dev@corp.example", "sample@corp.example", "own@corp.example"]
+
+
+def test_the_response_playbooks_sit_on_the_grid_with_links_that_go_down_and_pass_no_card_in_their_column():
+    playbooks = {
+        name: playbook
+        for name, playbook in _pack_playbooks().items()
+        if name.startswith("Group-IB_TI_-_") and "Create_Threat_Intel_Report" not in name
+    }
+    assert len(playbooks) == 5
+    for name, playbook in playbooks.items():
+        tasks = playbook["tasks"]
+        spots = {key: tuple(json.loads(task["view"])["position"].values()) for key, task in tasks.items()}
+        assert len(set(spots.values())) == len(spots), name
+        for key, (x, y) in spots.items():
+            assert ((x - 450) % 440, (y - 20) % 200) == (0, 0), (name, key)
+            for target in (item for targets in tasks[key].get("nexttasks", {}).values() for item in targets):
+                below_x, below_y = spots[target]
+                assert below_y > y, (name, key, target)
+                between = [other for other, (ox, oy) in spots.items() if ox == x == below_x and y < oy < below_y]
+                assert not between, (name, key, target, between)
+
+
+def test_no_playbook_repeats_a_value_through_a_yaml_anchor():
+    for path in sorted((PACK / "Playbooks").glob("*.yml")):
+        assert not re.search(r"(?m) [&*]id\d+$", path.read_text(encoding="utf-8")), path.name
+
+
+def test_leaked_credentials_goes_on_when_no_account_or_committer_is_in_the_corporate_domains():
+    tasks = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")
+    for step in (
+        "Keep the accounts in your domains",
+        "Take every leaked account",
+        "Count the accounts",
+        "Keep the committers in your domains",
+    ):
+        assert tasks[step]["task"]["scriptName"] == "SetAndHandleEmpty", step
+    clear = tasks["Clear the lists of an earlier run"]
+    assert (clear["task"]["scriptName"], clear["scriptarguments"]["key"]) == (
+        "DeleteContext",
+        {"simple": "GIBTI.CorporateAccounts"},
+    )
+    [start] = [task for task in tasks["#by_id"].values() if task["type"] == "start"]
+    assert start["nexttasks"] == {"#none#": [clear["id"]]}
+
+
+@pytest.mark.parametrize(
+    "name, question, setting",
+    [
+        ("Group-IB_TI_-_Compromised_Account_Response", "Reset without asking?", "inputs.AutoResetPassword"),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Disable without asking?", "inputs.AutoDisableAccount"),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Reset without asking?", "inputs.AutoResetPassword"),
+    ],
+)
+def test_no_account_is_changed_without_the_analyst_while_the_corporate_domains_are_unset(name, question, setting):
+    [[allowed], [domains]] = _playbook_condition(name, question, "yes")
+    assert (allowed["left"]["value"]["simple"], allowed["right"]["value"]["simple"]) == (setting, "True")
+    assert (domains["left"]["value"]["simple"], domains["operator"]) == ("inputs.CorporateDomains", "isNotEmpty")
 
 
 def test_only_gibti_commands_are_bound_to_an_instance():
@@ -11748,8 +12414,9 @@ def test_only_the_collections_whose_records_share_cursor_positions_get_boundary_
 CARD = "4111111111111111"
 
 
-def test_a_change_of_a_text_leaves_its_ipv4_addresses_alone():
-    assert GroupIBTIA.PostTextMask._outside_addresses("a 198.51.100.7 b", str.upper) == "A 198.51.100.7 B"
+def test_a_change_of_a_text_leaves_its_ipv4_addresses_alone_and_gets_the_offset_of_each_part():
+    changed = GroupIBTIA.PostTextMask._outside_addresses("a 198.51.100.7 b", lambda part, at: f"[{at}{part.upper()}]")
+    assert changed == "[0A ]198.51.100.7[14 B]"
 
 
 def test_a_url_is_read_around_its_ipv4_addresses(mocker):

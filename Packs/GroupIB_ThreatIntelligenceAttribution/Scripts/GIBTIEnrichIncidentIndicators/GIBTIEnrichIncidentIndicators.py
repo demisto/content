@@ -24,6 +24,9 @@ NAMES_WITHOUT_ATTRIBUTION = frozenset({"compromised/breacheddb", "attacks/deface
 # Quality flags with which Group-IB withdraws a record (a phishing group marked false positive or
 # allow-listed): the lookup returns no indicator for it, and its names make no object.
 WITHDRAWAL_FLAGS = ("falsePositive", "whitelist")
+# Indicator types the script creates none of, by collection. A public post can name any host, the reader's own
+# included: its IPs and domains stay on the incident, and the lookup command returns them to the analyst who asks.
+TYPES_LEFT_OUT = {"hi/open_threats": frozenset({"IP", "IPv6", "Domain"})}
 
 # collection -> (lookup command, extra command arguments)
 COLLECTION_COMMANDS: dict[str, tuple[str, dict[str, str]]] = {
@@ -214,6 +217,11 @@ def observables_of(entry: dict[str, Any]) -> list[tuple[str, str]]:
             continue
         found.append((str(score["Indicator"]), indicator_type_of(score)))
     return found
+
+
+def left_out(entry: dict[str, Any], collection: str) -> bool:
+    """Whether the entry holds an indicator of a type the script creates none of for the collection."""
+    return any(kind in TYPES_LEFT_OUT.get(collection, ()) for _, kind in observables_of(entry))
 
 
 def withdrawn(entries: list[dict[str, Any]]) -> bool:
@@ -469,7 +477,10 @@ def enrich(
     arguments = {"id": gib_id, **extra, **({"using": instance} if instance else {})}
     raw = execute_command(command, arguments, extract_contents=False)
     entries = [entry for entry in (raw if isinstance(raw, list) else [raw]) if isinstance(entry, dict)]
-    indicator_entries = [entry for entry in entries if dbot_key(entry)]
+    scored_entries = [entry for entry in entries if dbot_key(entry)]
+    # An entry left out is not reissued either: the platform would extract its values.
+    indicator_entries = [entry for entry in scored_entries if not left_out(entry, collection)]
+    hosts = sum(len(observables_of(entry)) for entry in scored_entries if left_out(entry, collection))
     scored = scored_observables(indicator_entries)
     observables = list(scored)
     attributed = collection not in NAMES_WITHOUT_ATTRIBUTION and not withdrawn(entries)
@@ -504,6 +515,8 @@ def enrich(
         + (f", {len(errors)} failed: " + "; ".join(errors) if errors else "")
         + "."
     )
+    if hosts:
+        summary += f" {hosts} IP address(es) and domain(s) of the record are not created as indicators: {command} returns them."
     results.append(
         CommandResults(
             outputs_prefix=OUTPUT_PREFIX,

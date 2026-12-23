@@ -547,3 +547,51 @@ def test_a_new_object_takes_the_incident_tlp_without_a_record_tlp_else_the_most_
 def test_a_record_without_a_tlp_searches_nothing(mocker):
     tlps, searches = _object_tlps(mocker, [None], [])
     assert (tlps, searches) == ({None}, [])
+
+
+def _typed_entry(value, type_, context_key, attribute):
+    entry = _indicator_entry(value, type_)
+    entry["EntryContext"] = {
+        "DBotScore(val.Indicator && val.Indicator == obj.Indicator)": [_dbot(value, type_, 2)],
+        context_key: {attribute: value},
+    }
+    return entry
+
+
+OPEN_THREAT_ENTRIES = [
+    {**RECORD_ENTRY, "EntryContext": {"GIBTI.OpenThreat(val.id == obj.id)": {"id": "post"}}},
+    _typed_entry("198.51.100.7", "ip", "IP(val.Address && val.Address == obj.Address)", "Address"),
+    _typed_entry("2001:db8::7", "ip", "IPv6(val.Address && val.Address == obj.Address)", "Address"),
+    _typed_entry("host.example", "domain", "Domain(val.Name && val.Name == obj.Name)", "Name"),
+    _typed_entry("a" * 64, "file", "File(val.SHA256 && val.SHA256 == obj.SHA256)", "SHA256"),
+    _typed_entry("CVE-2099-0001", "cve", "CVE(val.ID && val.ID == obj.ID)", "ID"),
+]
+
+
+def test_the_ips_and_domains_of_an_open_post_are_neither_created_nor_reissued(mocker):
+    calls = []
+
+    def fake(command, args=None, extract_contents=True, fail_on_error=True):
+        calls.append((command, args))
+        return OPEN_THREAT_ENTRIES if command == "gibti-get-open-threat-info" else [{"Type": 1, "Contents": {}}]
+
+    mocker.patch.object(script, "execute_command", side_effect=fake)
+    results = script.enrich("hi/open_threats", "post", True, {"type": "GIB Open Threat", "CustomFields": {"gibid": "post"}})
+
+    created = [(args["value"], args["type"]) for command, args in calls if command == "createNewIndicator"]
+    assert created == [("a" * 64, "File"), ("CVE-2099-0001", "CVE")]
+    reissued = [key for entry in results[:-1] for key in entry["EntryContext"] if not key.startswith("DBotScore")]
+    assert reissued == ["File(val.SHA256 && val.SHA256 == obj.SHA256)", "CVE(val.ID && val.ID == obj.ID)"]
+    summary = results[-1]
+    assert summary.outputs["indicators"] == [{"value": "a" * 64, "type": "File"}, {"value": "CVE-2099-0001", "type": "CVE"}]
+    assert summary.readable_output.endswith(
+        "3 IP address(es) and domain(s) of the record are not created as indicators: gibti-get-open-threat-info returns them."
+    )
+
+
+def test_the_ips_and_domains_of_another_collection_are_created(commands):
+    results = script.enrich("malware/cnc", "rec", False, INCIDENT)
+
+    created = [(args["value"], args["type"]) for command, args in commands if command == "createNewIndicator"]
+    assert created == [("203.0.113.5", "IP"), ("cnc.test", "Domain")]
+    assert "not created" not in results[-1].readable_output

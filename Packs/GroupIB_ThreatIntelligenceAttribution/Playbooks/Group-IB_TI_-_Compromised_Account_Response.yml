@@ -1,4 +1,4 @@
-description: 'Responds to a GIB Compromised Account Group incident: a login of your organization that a stealer log or a combolist exposed. The playbook checks that the login belongs to one of your domains and enriches the incident''s indicators. It looks the account up in your directory (Account Enrichment - Generic v2.1) and, when a directory knows it, searches your SIEM for failed logins and lists the user''s devices. Then it resets the password, ends the sessions and disables the account, each at once or after an analyst agrees, as AutoResetPassword and AutoDisableAccount say. When CreateTicket is True and the stealer log names the device, it opens a ticket for that device. The remediation goes through the generic sub-playbooks, which use the directory, SIEM, EDR and ticketing integrations enabled on your Cortex XSOAR; a step whose integration is missing is skipped. Containment Plan - Clear User Sessions, Eradication Plan - Reset Password and Ticket Management - Generic ship only for Cortex XSIAM and Cortex Platform; on a tenant without them, the steps that call them are skipped.'
+description: 'Responds to a GIB Compromised Account Group incident: a login of your organization that a stealer log or a combolist exposed. The playbook checks that the login belongs to one of your domains and enriches the incident''s indicators. It looks the account up in your directory (Account Enrichment - Generic v2.1) and, when a directory knows it, searches your SIEM for failed logins and lists the user''s devices. Then it resets the password, ends the sessions and disables the account, each at once or after an analyst agrees, as AutoResetPassword and AutoDisableAccount say; with CorporateDomains empty the analyst is always asked. When CreateTicket is True and the stealer log names the device, it opens a ticket for that device. A reset, a session clear, a disable or a ticket that fails goes to the analyst as a task. The remediation goes through the generic sub-playbooks, which use the directory, SIEM, EDR and ticketing integrations enabled on your Cortex XSOAR; a step whose integration is missing is skipped. Containment Plan - Clear User Sessions, Eradication Plan - Reset Password and Ticket Management - Generic ship only for Cortex XSIAM and Cortex Platform; on a tenant without them, the playbook asks the analyst to do these steps by hand.'
 id: Group-IB TI - Compromised Account Response
 inputs:
 - description: The compromised login as Group-IB serves it, usually an e-mail address.
@@ -17,7 +17,7 @@ inputs:
     complex:
       root: incident
       accessor: gibparsedlogindomain
-- description: 'Comma-separated e-mail domains of your organization. A login outside them is left to the analyst. Empty: every login counts as yours.'
+- description: 'Comma-separated e-mail domains of your organization. A login outside them is left to the analyst. Empty: every login counts as yours, and the analyst is asked before the reset and before the account is disabled whatever AutoResetPassword and AutoDisableAccount say.'
   key: CorporateDomains
   playbookInputQuery: null
   required: false
@@ -37,13 +37,13 @@ inputs:
   required: false
   value:
     simple: ''
-- description: True resets the password and ends the sessions without asking the analyst.
+- description: True resets the password and ends the sessions without asking the analyst. It applies only with CorporateDomains set.
   key: AutoResetPassword
   playbookInputQuery: null
   required: false
   value:
     simple: 'False'
-- description: True disables the account without asking the analyst.
+- description: True disables the account without asking the analyst. It applies only with CorporateDomains set.
   key: AutoDisableAccount
   playbookInputQuery: null
   required: false
@@ -155,7 +155,7 @@ tasks:
     taskid: ef15f994-0b60-57e3-9314-4b0d8aed9c98
     timertriggers: []
     type: regular
-    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 220\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 1770,\n    \"y\": 220\n  }\n}"
     nexttasks:
       '#none#':
       - '99'
@@ -266,7 +266,7 @@ tasks:
     taskid: b0ed5220-5c89-5d32-8cae-10366b16d8e2
     timertriggers: []
     type: regular
-    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 820\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 1330,\n    \"y\": 820\n  }\n}"
     nexttasks:
       '#none#':
       - '7'
@@ -335,7 +335,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ''
-      description: AutoResetPassword decides whether the password reset needs an analyst.
+      description: AutoResetPassword decides whether the analyst is asked first; without CorporateDomains the analyst is always asked.
       id: 64e8cf7f-1f3b-57b6-873b-85807ec19779
       iscommand: false
       name: Reset without asking?
@@ -349,7 +349,7 @@ tasks:
       '#default#':
       - '8'
       'yes':
-      - '9'
+      - '40'
     conditions:
     - label: 'yes'
       condition:
@@ -362,6 +362,11 @@ tasks:
             value:
               simple: 'True'
           ignorecase: true
+      - - left:
+            iscontext: true
+            value:
+              simple: inputs.CorporateDomains
+          operator: isNotEmpty
   '8':
     id: '8'
     ignoreworker: false
@@ -380,12 +385,53 @@ tasks:
     taskid: e2f791b7-8dad-5d82-a289-ecd97a2cfdc3
     timertriggers: []
     type: condition
-    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 1420\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": -430,\n    \"y\": 1420\n  }\n}"
     nexttasks:
       'Yes':
-      - '9'
+      - '40'
       'No':
       - '12'
+  '40':
+    id: '40'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: Eradication Plan - Reset Password ships only for Cortex XSIAM and Cortex Platform; on a tenant without it the step goes to the analyst.
+      id: 715b556f-176d-5205-8ca3-58f14d55f830
+      iscommand: false
+      name: Is Eradication Plan - Reset Password available?
+      type: condition
+      version: -1
+    taskid: 715b556f-176d-5205-8ca3-58f14d55f830
+    timertriggers: []
+    type: condition
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1620\n  }\n}"
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '9'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - left:
+            value:
+              simple: available
+          operator: isEqualString
+          right:
+            value:
+              simple: not available
+          right:marketplacev2:
+            value:
+              simple: available
+          right:platform:
+            value:
+              simple: available
+          ignorecase: true
   '9':
     id: '9'
     ignoreworker: false
@@ -405,10 +451,12 @@ tasks:
     taskid: f6fbc1c7-bbb2-5694-9d3d-88ace2a7f40a
     timertriggers: []
     type: playbook
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1620\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 1820\n  }\n}"
     nexttasks:
       '#none#':
-      - '11'
+      - '41'
+      '#error#':
+      - '30'
     scriptarguments:
       Username:
         complex:
@@ -416,6 +464,48 @@ tasks:
       UserRemediation:
         simple: 'True'
     continueonerror: true
+    continueonerrortype: errorPath
+  '41':
+    id: '41'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: Containment Plan - Clear User Sessions ships only for Cortex XSIAM and Cortex Platform; on a tenant without it the step goes to the analyst.
+      id: a1e7de88-8725-5ea6-bf92-bc6d40765ca1
+      iscommand: false
+      name: Is Containment Plan - Clear User Sessions available?
+      type: condition
+      version: -1
+    taskid: a1e7de88-8725-5ea6-bf92-bc6d40765ca1
+    timertriggers: []
+    type: condition
+    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 2220\n  }\n}"
+    nexttasks:
+      '#default#':
+      - '31'
+      'yes':
+      - '11'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - left:
+            value:
+              simple: available
+          operator: isEqualString
+          right:
+            value:
+              simple: not available
+          right:marketplacev2:
+            value:
+              simple: available
+          right:platform:
+            value:
+              simple: available
+          ignorecase: true
   '11':
     id: '11'
     ignoreworker: false
@@ -435,10 +525,12 @@ tasks:
     taskid: 3b371436-692c-5e5f-943e-66dc9ba174a3
     timertriggers: []
     type: playbook
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 1820\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2420\n  }\n}"
     nexttasks:
       '#none#':
       - '12'
+      '#error#':
+      - '31'
     scriptarguments:
       Username:
         complex:
@@ -449,6 +541,7 @@ tasks:
         complex:
           root: inputs.IAMUserDomain
     continueonerror: true
+    continueonerrortype: errorPath
   '12':
     id: '12'
     ignoreworker: false
@@ -458,7 +551,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ''
-      description: AutoDisableAccount decides whether disabling the account needs an analyst.
+      description: AutoDisableAccount decides whether the analyst is asked first; without CorporateDomains the analyst is always asked.
       id: bcdca172-b748-5175-a24e-9cc2dac7c0cf
       iscommand: false
       name: Disable without asking?
@@ -467,7 +560,7 @@ tasks:
     taskid: bcdca172-b748-5175-a24e-9cc2dac7c0cf
     timertriggers: []
     type: condition
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2020\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2820\n  }\n}"
     nexttasks:
       '#default#':
       - '13'
@@ -485,6 +578,11 @@ tasks:
             value:
               simple: 'True'
           ignorecase: true
+      - - left:
+            iscontext: true
+            value:
+              simple: inputs.CorporateDomains
+          operator: isNotEmpty
   '13':
     id: '13'
     ignoreworker: false
@@ -503,7 +601,7 @@ tasks:
     taskid: 98d18649-049d-546a-8369-af624ab36963
     timertriggers: []
     type: condition
-    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 2220\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 3020\n  }\n}"
     nexttasks:
       'Yes':
       - '14'
@@ -528,10 +626,12 @@ tasks:
     taskid: d1dfc9bc-32eb-5ad5-bd1a-a5688e60b36c
     timertriggers: []
     type: playbook
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2420\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 3220\n  }\n}"
     nexttasks:
       '#none#':
       - '15'
+      '#error#':
+      - '32'
     scriptarguments:
       Username:
         complex:
@@ -539,6 +639,7 @@ tasks:
       UserVerification:
         simple: 'False'
     continueonerror: true
+    continueonerrortype: errorPath
   '15':
     id: '15'
     ignoreworker: false
@@ -557,12 +658,12 @@ tasks:
     taskid: a2fadf53-f52a-5448-a161-69652ad041e1
     timertriggers: []
     type: condition
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2620\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 3620\n  }\n}"
     nexttasks:
       '#default#':
       - '99'
       ticket:
-      - '16'
+      - '42'
       device:
       - '17'
     conditions:
@@ -589,6 +690,69 @@ tasks:
             value:
               simple: incident.gibcompromisedeventsinformationtable.pcname
           operator: isNotEmpty
+  '42':
+    id: '42'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: Ticket Management - Generic ships only for Cortex XSIAM and Cortex Platform; on a tenant without it the step goes to the analyst.
+      id: 231315b0-f7e3-5972-b1dd-d1c81625d9a8
+      iscommand: false
+      name: Is Ticket Management - Generic available?
+      type: condition
+      version: -1
+    taskid: 231315b0-f7e3-5972-b1dd-d1c81625d9a8
+    timertriggers: []
+    type: condition
+    view: "{\n  \"position\": {\n    \"x\": -430,\n    \"y\": 3820\n  }\n}"
+    nexttasks:
+      '#default#':
+      - '33'
+      'yes':
+      - '16'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - left:
+            value:
+              simple: available
+          operator: isEqualString
+          right:
+            value:
+              simple: not available
+          right:marketplacev2:
+            value:
+              simple: available
+          right:platform:
+            value:
+              simple: available
+          ignorecase: true
+  '33':
+    id: '33'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: 'Ticket Management - Generic failed or is not available on this tenant: open a ticket in your ticketing system for the compromised device of ${inputs.Username} yourself.'
+      id: 8a074508-e527-5fe0-b51a-7043768c935b
+      iscommand: false
+      name: Open the ticket by hand
+      type: regular
+      version: -1
+    taskid: 8a074508-e527-5fe0-b51a-7043768c935b
+    timertriggers: []
+    type: regular
+    view: "{\n  \"position\": {\n    \"x\": -430,\n    \"y\": 4220\n  }\n}"
+    nexttasks:
+      '#none#':
+      - '17'
   '16':
     id: '16'
     ignoreworker: false
@@ -608,10 +772,12 @@ tasks:
     taskid: 5bd11fc3-2efb-5664-8b32-67d36d28a138
     timertriggers: []
     type: playbook
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2820\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 10,\n    \"y\": 4020\n  }\n}"
     nexttasks:
       '#none#':
       - '17'
+      '#error#':
+      - '33'
     scriptarguments:
       serviceNowShortDescription:
         simple: 'Group-IB: stealer log from ${incident.gibcompromisedeventsinformationtable.pcname}'
@@ -625,6 +791,7 @@ tasks:
       addCommentPerEndpoint:
         simple: 'False'
     continueonerror: true
+    continueonerrortype: errorPath
   '17':
     id: '17'
     ignoreworker: false
@@ -643,7 +810,7 @@ tasks:
     taskid: a75d3a40-db20-558c-a2d6-34387cc38cb6
     timertriggers: []
     type: regular
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 3020\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 10,\n    \"y\": 4420\n  }\n}"
     nexttasks:
       '#none#':
       - '99'
@@ -665,9 +832,75 @@ tasks:
     taskid: 1c7cf113-818d-5ebb-98bd-b0138cf2caa7
     timertriggers: []
     type: title
-    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 3220\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 4620\n  }\n}"
+  '30':
+    id: '30'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: 'Eradication Plan - Reset Password failed or is not available on this tenant: reset the password of ${inputs.Username} in your directory or IAM yourself.'
+      id: 6b9543cf-881e-536b-81a6-97f6e2d8d6e9
+      iscommand: false
+      name: Reset the password by hand
+      type: regular
+      version: -1
+    taskid: 6b9543cf-881e-536b-81a6-97f6e2d8d6e9
+    timertriggers: []
+    type: regular
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 2020\n  }\n}"
+    nexttasks:
+      '#none#':
+      - '41'
+  '31':
+    id: '31'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: 'Containment Plan - Clear User Sessions failed or is not available on this tenant: end the sessions of ${inputs.Username} yourself.'
+      id: bcb27ade-63ac-5b8b-a948-593625bc5569
+      iscommand: false
+      name: End the sessions by hand
+      type: regular
+      version: -1
+    taskid: bcb27ade-63ac-5b8b-a948-593625bc5569
+    timertriggers: []
+    type: regular
+    view: "{\n  \"position\": {\n    \"x\": 890,\n    \"y\": 2620\n  }\n}"
+    nexttasks:
+      '#none#':
+      - '12'
+  '32':
+    id: '32'
+    ignoreworker: false
+    note: false
+    quietmode: 0
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ''
+      description: 'Block Account - Generic v2 failed: disable ${inputs.Username} in your directory or IAM yourself.'
+      id: a3980bd0-2479-590e-a48c-b68ddbbfe104
+      iscommand: false
+      name: Disable the account by hand
+      type: regular
+      version: -1
+    taskid: a3980bd0-2479-590e-a48c-b68ddbbfe104
+    timertriggers: []
+    type: regular
+    view: "{\n  \"position\": {\n    \"x\": 10,\n    \"y\": 3420\n  }\n}"
+    nexttasks:
+      '#none#':
+      - '15'
 version: -1
-view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 3660,\n      \"width\": 820,\n      \"x\": 450,\n      \"y\": -180\n    }\n  }\n}"
+view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 5060,\n      \"width\": 2580,\n      \"x\": -430,\n      \"y\": -180\n    }\n  }\n}"
 fromversion: 6.10.0
 tests:
 - No tests (auto formatted)

@@ -11,7 +11,7 @@
             "gibrelatedindicatorsdata": {
                 "extractAsIsIndicatorTypeId": "",
                 "extractIndicatorTypesIDs": [
-                    "URL"
+                    "urlRep"
                 ],
                 "isExtractingAllIndicatorTypes": false
             }

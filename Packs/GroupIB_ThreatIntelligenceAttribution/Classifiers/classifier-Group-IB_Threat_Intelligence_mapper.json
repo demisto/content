@@ -1058,7 +1058,7 @@
             }
         },
         "GIB Compromised Account Group": {
-            "dontMapEventToLabels": false,
+            "dontMapEventToLabels": true,
             "internalMapping": {
                 "GIB Admiralty Code": {
                     "simple": "evaluation.admiraltyCode"
@@ -1137,7 +1137,7 @@
             }
         },
         "GIB Compromised Card Group": {
-            "dontMapEventToLabels": false,
+            "dontMapEventToLabels": true,
             "internalMapping": {
                 "GIB Admiralty Code": {
                     "simple": "evaluation.admiraltyCode"
@@ -2496,7 +2496,7 @@
             }
         },
         "GIB SPD": {
-            "dontMapEventToLabels": false,
+            "dontMapEventToLabels": true,
             "internalMapping": {
                 "GIB Admiralty Code": {
                     "simple": "evaluation.admiraltyCode"
@@ -2593,7 +2593,7 @@
                 "GIB Device Browser": {
                     "simple": "target.browser"
                 },
-                "GIB Device Name": {
+                "Device Name": {
                     "simple": "target.systemName"
                 },
                 "GIB Malware Name": {

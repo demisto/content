@@ -1374,6 +1374,7 @@ SPD_TYPES = (
     "QR Payment String",
     "Unknown",
 )
+SPD_CARD_TYPE = "Bank Card"
 OPEN_THREAT_SOURCE_TYPES = ("Blog", "Social Network")
 
 
@@ -1753,7 +1754,12 @@ FILTERS: dict[str, dict[str, FilterSpec]] = {
         TICollections.COMPROMISED_SPD: (
             _severity(),
             _age("Days back from the fetch by the date the payment detail was last seen.", "last_seen_at"),
-            _include("types", "Payment detail types a record needs one of.", values_at("spd_type"), SPD_TYPES),
+            _include(
+                "types",
+                "Payment detail types a record needs one of; unset, every type but `Bank Card`.",
+                values_at("spd_type"),
+                SPD_TYPES,
+            ),
             _include("service_types", "Service types a record needs one of.", values_at("service_type")),
             _min("min_illegal_score", "The lowest illegal score a record needs.", number_at("illegal_score")),
             _include("countries", "Country codes a record needs one of.", values_at("country")),
@@ -2104,10 +2110,18 @@ class RecordFilter:
     def accepts(self, collection_name: str, record: dict, now: datetime | None = None) -> bool:
         """Whether the record passes every record-level filter of its collection."""
         specs = FILTERS.get(collection_name, {})
+        rules = self.rules.get(collection_name, {})
         moment = now or datetime.fromtimestamp(self.clock(), tz=UTC)
+        if (
+            collection_name == TICollections.COMPROMISED_SPD
+            and "types" not in rules
+            and SPD_CARD_TYPE.casefold() in {str(item).casefold() for item in specs["types"].read(record)}
+        ):
+            # A card is read only when its type is selected: its indicator holds the card number in full.
+            return False
         return all(
             self._passes(specs[name], value, record, moment)
-            for name, value in self.rules.get(collection_name, {}).items()
+            for name, value in rules.items()
             if specs[name].kind not in ("kinds", "score") and name != "skip_unscored"
         )
 

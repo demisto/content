@@ -218,7 +218,7 @@ configuration:
   - Email
   - QR Payment String
   - Unknown
-  additionalinfo: 'Works only for compromised/spd. The payment detail types to read; empty (default) reads every type. A single selected type is also sent to the API; every record is checked when it arrives.'
+  additionalinfo: 'Works only for compromised/spd. The payment detail types to read; empty (default) reads every type except Bank Card. A single selected type is also sent to the API; every record is checked when it arrives. The value of a Bank Card indicator is the full, unmasked number of a card a fraud network collects payments on, so the feed creates these indicators only when Bank Card is selected; PCI DSS applies to a tenant that stores card numbers in full.'
 - display: IOC minimum risk score
   name: ioc_min_risk_score
   section: Collect
@@ -240,7 +240,7 @@ configuration:
   required: false
   type: 12
   additionalinfo: 'Every other filter, one per line as collection: filter = value, for example osi/vulnerability: min_cvss = 7 or suspicious_ip/*: excluded_countries = US, DE. The collection is a name or a pattern (suspicious_ip/*, *); the value is a comma-separated list, a number, true, a severity (Low, Medium or High), or addresses or CIDR networks, as the README says for each filter; an empty value removes the filter a setting above set for that collection; a line starting with # is a comment. A line the integration cannot apply fails the instance test and every command, naming the line. The README lists the filters of each collection.'
-- additionalinfo: Whether every malware family and threat actor a record names becomes a Malware / Threat Actor indicator related to the observable (indicator-of / related-to), apart from a defacer's handle; a GIB Victim IP gets no relationship. The feed creates those objects together with the observables. Disable it to keep the feed to plain observables.
+- additionalinfo: Whether every malware family and threat actor a record names becomes a Malware / Threat Actor indicator related to the observable (indicator-of / related-to), apart from a defacer's handle; a GIB Victim IP gets no relationship. The feed creates those objects together with the observables. Disable it to keep the feed to plain observables. Enabled is the default of a new instance; on an instance configured before the pack had this parameter it is disabled until you enable it.
   display: Create relationships
   name: create_relationships
   required: false

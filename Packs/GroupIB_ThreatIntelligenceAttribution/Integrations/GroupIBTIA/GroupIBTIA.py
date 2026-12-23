@@ -18,7 +18,8 @@ import threading
 import unicodedata
 import time
 import urllib.parse
-from collections.abc import Callable, Iterable, Iterator
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from copy import copy, deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -708,7 +709,7 @@ COLLECTIONS: dict[str, CollectionSpec] = {
                 "region": "cnc.ipv4.region",
                 "city": "cnc.ipv4.city",
             },
-            "target": {  # GIB Target Host, GIB Target Domain, GIB Device OS, GIB Device Browser, GIB Device Name
+            "target": {  # GIB Target Host, GIB Target Domain, GIB Device OS, GIB Device Browser, Device Name
                 "host": "target.host",
                 "domain": "target.domain",
                 "ip": "target.ipv4",
@@ -3663,17 +3664,15 @@ class PasswordMask:
         mode = next((mode for mode in cls.MODES if mode.lower() == raw.lower()), raw)
         return cls(mode)
 
-    def apply(self, collection_name: str, record: Any) -> Any:
-        """``record`` with its passwords and leaked secrets masked when the setting and the collection call for it."""
+    def apply(self, collection_name: str, record: Any, secrets: Iterable[str] = ()) -> Any:
+        """``record`` with its passwords and leaked secrets, and every copy of ``secrets``, masked when the setting says so."""
         if self.mode == self.OFF or not isinstance(record, dict):
             return record
-        has_texts = collection_name in self.TEXT_COLLECTIONS or CollectionSpec.of(collection_name).darkweb_post
-        exempt = self.ATTACKER_KEYS if collection_name == TICollections.COMPROMISED_ACCOUNT_GROUP else frozenset()
-        if collection_name == TICollections.OSI_PUBLIC_LEAK:
-            exempt = frozenset({"matches"})
+        has_texts = self._reads_texts(collection_name)
+        exempt = self._exempt(collection_name)
         # The secrets each text quotes, found once: they are also looked for in the record's other texts.
         quoted = {text: self._secret_spans(text) for text in self._texts(record, exempt)} if has_texts else {}
-        index = self._secret_index(self._known_secrets(collection_name, record, quoted)) if has_texts else {}
+        index = self._secret_index([*self._known_secrets(collection_name, record, quoted), *secrets]) if has_texts else {}
         field = self.FIELDS.get(collection_name)
         if field is not None and field in record:
             if self.mode == self.FULL:
@@ -3696,6 +3695,35 @@ class PasswordMask:
                 for key, item in record.items()
             }
         return record
+
+    def secrets(self, collection_name: str, record: Any) -> tuple[list[str], dict[str, list[int]]]:
+        """The record's passwords and secrets and the offsets at which each text begins one; nothing when the mask is off."""
+        if self.mode == self.OFF or not isinstance(record, dict) or not self._reads_texts(collection_name):
+            return [], {}
+        quoted = {text: self._secret_spans(text) for text in self._texts(record, self._exempt(collection_name))}
+        known = self._known_secrets(collection_name, record, quoted)
+        # A copy of a secret made of digits alone can be a group of a card number: it sets no offset.
+        index = self._secret_index([secret for secret in known if not secret.isdigit()])
+        starts = {text: self._starts([*spans, *self._known_spans(text, index)]) for text, spans in quoted.items()}
+        if collection_name == TICollections.OSI_PUBLIC_LEAK:
+            for value in self._texts(record.get("matches"), frozenset()):
+                starts.setdefault(value, self._starts(self._secret_spans(value)))
+        return known, starts
+
+    @classmethod
+    def _starts(cls, spans: list[tuple[int, int]]) -> list[int]:
+        return [start for start, _ in cls._merged(spans)]
+
+    @classmethod
+    def _reads_texts(cls, collection_name: str) -> bool:
+        return collection_name in cls.TEXT_COLLECTIONS or CollectionSpec.of(collection_name).darkweb_post
+
+    @classmethod
+    def _exempt(cls, collection_name: str) -> frozenset[str]:
+        """The keys whose texts are not searched for secrets."""
+        if collection_name == TICollections.OSI_PUBLIC_LEAK:
+            return frozenset({"matches"})
+        return cls.ATTACKER_KEYS if collection_name == TICollections.COMPROMISED_ACCOUNT_GROUP else frozenset()
 
     @classmethod
     def _known_secrets(cls, collection_name: str, record: dict, quoted: dict[str, list[tuple[int, int]]]) -> list[str]:
@@ -4070,9 +4098,22 @@ class PasswordMask:
 
 
 class CardDataMask:
-    """ "Mask card data": the first six and last four digits of a card number kept, the CVV dropped, the cardholder redacted."""
+    """ "Mask card data": a card number cut, the CVV dropped and the cardholder redacted, in a card record and a public leak."""
 
-    COLLECTIONS = frozenset({TICollections.COMPROMISED_BANK_CARD_GROUP, TICollections.COMPROMISED_MASKED_CARD})
+    COLLECTIONS = frozenset(
+        {
+            TICollections.COMPROMISED_BANK_CARD_GROUP,
+            TICollections.COMPROMISED_MASKED_CARD,
+            TICollections.COMPROMISED_SPD,
+            TICollections.OSI_PUBLIC_LEAK,
+        }
+    )
+    # The keys of a public leak that hold free text: the values the detectors extracted and the leak itself.
+    LEAK_TEXT_KEYS = ("matches", "data")
+    # The columns of a public leak's link list that can repeat the leak's text; the link is masked as a URL.
+    LEAK_LINK_TEXT_KEYS = ("title", "author")
+    # The type of a payment detail whose value is a card number.
+    PAYMENT_CARD_TYPE = "bank card"
     # The record-level keys that hold the card number.
     NUMBER_KEYS = ("name", "number")
     REDACTED = "[redacted]"
@@ -4090,6 +4131,8 @@ class CardDataMask:
         "owner_passport",
         "owner_tax_number",
     )
+    # The record-level keys of a masked card's CVV, PIN, dump and magnetic stripe track.
+    MASKED_CARD_SECRET_KEYS = ("cvv", "card_pin", "card_dump", "track")
 
     def __init__(self, enabled: bool = False) -> None:
         self.enabled = enabled
@@ -4109,14 +4152,37 @@ class CardDataMask:
             return value[:6] + "X" * (len(value) - 10) + value[-4:]
         return "X" * max(len(value) - 4, 0) + value[-4:]
 
-    def apply(self, collection_name: str, record: Any) -> Any:
-        """``record`` with its card data masked when the setting and the collection call for it."""
+    def apply(self, collection_name: str, record: Any, secrets: dict[str, list[int]] | None = None) -> Any:
+        """``record`` with its card data masked when the setting and the collection call for it.
+
+        ``secrets`` maps a text of a public leak to the offsets at which it begins a secret, for ``PostTextMask._cut_cards``."""
         if not self.enabled or collection_name not in self.COLLECTIONS or not isinstance(record, dict):
             return record
         if collection_name == TICollections.COMPROMISED_MASKED_CARD:
             for key in self.MASKED_CARD_OWNER_KEYS:
                 if record.get(key) not in (None, "", []):
                     record[key] = self.REDACTED
+            for key in self.MASKED_CARD_SECRET_KEYS:
+                # Dropped, not emptied: GIB CVV is a number field, which shows an empty value as 0.
+                record.pop(key, None)
+            return record
+        if collection_name == TICollections.OSI_PUBLIC_LEAK:
+            links = record.get("linkList")
+            for holder, keys, mask in (
+                (record, self.LEAK_TEXT_KEYS, PostTextMask.mask_text),
+                (links, self.LEAK_LINK_TEXT_KEYS, PostTextMask.mask_text),
+                (links, ("link",), PostTextMask.masked_url),
+            ):
+                for key in keys:
+                    if isinstance(holder, dict) and key in holder:
+                        holder[key] = self._texts_masked(holder[key], mask, secrets or {})
+            return record
+        if collection_name == TICollections.COMPROMISED_SPD:
+            if str(record.get("type") or "").strip().lower() == self.PAYMENT_CARD_TYPE:
+                # The incident is named after the value, and the indicators block repeats it.
+                for holder, key in ((record, "value"), (record.get("indicators"), "value_value")):
+                    if isinstance(holder, dict) and key in holder:
+                        holder[key] = self.mask_number(holder[key])
             return record
         for key in self.NUMBER_KEYS:
             if key in record:
@@ -4137,6 +4203,17 @@ class CardDataMask:
         """The column of the events table as a list; a record with one event may carry a scalar."""
         return values if isinstance(values, list) else [values]
 
+    @classmethod
+    def _texts_masked(cls, value: Any, mask: Callable[[str, Sequence[int]], str], secrets: dict[str, list[int]]) -> Any:
+        """``value`` with ``mask`` applied to every text in it."""
+        if isinstance(value, str):
+            return mask(value, secrets.get(value, ()))
+        if isinstance(value, list):
+            return [cls._texts_masked(item, mask, secrets) for item in value]
+        if isinstance(value, dict):
+            return {key: cls._texts_masked(item, mask, secrets) for key, item in value.items()}
+        return value
+
 
 class PostTextMask:
     """ "Mask dark web post text": Off, Partial (card numbers cut to the last four, CVV codes cleared) or Full (text withheld)."""
@@ -4148,17 +4225,64 @@ class PostTextMask:
     TEXT_KEYS = frozenset({"text", "translation", "clearText", "imageText", "highlight"})
     # A markup tag, as a highlighted copy wraps around the matched text: its digits are never card digits.
     TAG = r"</?[A-Za-z][^<>\n\r]{0,39}>"
+    # A tag that sets two values apart, a table cell or an element named after the CVV: the digits on its two sides are
+    # never one number.
+    CELL_TAG = r"</?(?i:t[dhr]\b|[\w.:\-]*(?:cvv|cvc|cv2|security))"
     # A run of digits, or groups of three to ten digits split by one to three tags or characters that are neither
     # letters, digits nor line breaks: the text a card number can hide in on one line. _cut_cards decides which part
     # is one.
     CARD_CANDIDATE_RE = re.compile(
-        r"(?<!\d)\d{3,19}(?:(?:" + TAG + r"|[^\w\n\r\v\f\x1c-\x1e\x85\u2028\u2029]|_){1,3}\d{3,10})*(?!\d)"
+        r"(?<!\d)\d{3,19}(?:(?:(?!" + CELL_TAG + ")" + TAG + r"|[^\w\n\r\v\f\x1c-\x1e\x85\u2028\u2029]|_){1,3}\d{3,10})*(?!\d)"
     )
     GROUP_RE = re.compile(TAG + r"|\d+")
     # An IPv4 address of four parts: its octets are never card digits, even when they pass the check digit. A port is
     # read like any other number, as a card may follow the colon.
     IPV4_RE = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d|\.\d)")
-    CVV_RE = re.compile(r"\b(CVV2?|CVC2?|CV2|CID)\s*(?:[:=]\s*)?\d{3,4}\b", re.IGNORECASE)
+    # What labels a CVV, alone or with "code", "number" or "no" after it: "CVV", "cvv_code", "securityCode", "CVC no.".
+    CVV_LABEL = r"(?:CVV2?|CVC2?|CV2|security[ _]?code)(?:[ _]?(?:code|number|num|no)\.?)?"
+    # A year is no CVV after a label's dash or a card number ("cvv - 2025 base", a date after the number), and neither
+    # is a count ("CVV 500 pcs").
+    NO_YEAR = r"(?!(?:19|20)\d\d(?!\d))"
+    NO_COUNT = r"(?![ \t]*(?:pcs|pieces|items)\b)"
+    # A labeled CVV: "CVV 123", "cvv: 123", "card_cvv=123", "CVV code: 123", "CVV-123". CID is a label before a blank, a
+    # colon or an equals sign only: anywhere else, and before a dash, it names an id.
+    CVV_RE = re.compile(
+        r"(?:((?<![A-Za-z\d])"
+        + CVV_LABEL
+        + r")(?:\s*(?:[:=#]\s*)?|\s*-\s*"
+        + NO_YEAR
+        + r")|(\bCID)(?=[\s:=])\s*(?:[:=]\s*)?)\d{3,4}\b"
+        + NO_COUNT,
+        re.IGNORECASE,
+    )
+    # A key or a tag whose name holds the label: "card_cvv", "cvvCode", "ns:cvv2".
+    CVV_KEY = r"[\w.:\-]{0,40}?" + CVV_LABEL + r"[\w.:\-]{0,40}?"
+    # A quote, bare or escaped as a JSON string inside a string writes it.
+    QUOTE = r"\\{0,3}[\"']"
+    # A CVV that quotes, brackets, an arrow or tags separate from its label: '"card_cvv":"123"', '\\"cvv\\":\\"123\\"',
+    # '"cvv":["123"]', "'cvv' => '123'", "[cvv] => 123", 'cvv="123"', "<cvv>123</cvv>", '<cvv type="n">123</cvv>',
+    # "<td>CVV</td><td>123</td>".
+    CVV_KEYED_RE = re.compile(
+        "(?:("
+        + QUOTE
+        + CVV_KEY
+        + QUOTE
+        + r"\s*(?::|=>?)\s*\[?\s*(?:"
+        + QUOTE
+        + r")?|\["
+        + CVV_KEY
+        + r"\]\s*=>\s*|<"
+        + CVV_KEY
+        + r"(?:\s[^<>\n\r]{0,60})?>\s*)|(?<![A-Za-z\d])("
+        + CVV_LABEL
+        + r"(?:\s*(?:=>|[:=])\s*"
+        + QUOTE
+        + r"|\s*=>\s*|(?:\s*"
+        + TAG
+        + r"){1,4}\s*)))\d{3,4}\b"
+        + NO_COUNT,
+        re.IGNORECASE,
+    )
     CARD_CUT = r"(?<![\d*])\d{0,6}\*{6,}\d{4}"
     # A CVV written before the expiry: MM|YY, MM|YYYY, YYYY|MM or YY|MM, with SEP for the line's separator, or MMYY or MMYYYY
     # after three digits only, as 1229|1234 is an expiry and a four-digit CVV.
@@ -4166,9 +4290,9 @@ class PostTextMask:
         r"(?:\d{3,4}(?=SEP(?:(?:0?[1-9]|1[0-2])SEP(?:20\d{2}|\d{2})|20\d{2}SEP(?:0?[1-9]|1[0-2])|\d{2}SEP(?:0?[1-9]|1[0-2]))(?!\d))"
         r"|\d{3}(?=SEP(?:0[1-9]|1[0-2])(?:20)?\d{2}(?!\d)))"
     )
-    # A CVV is no year: a date after a card number stays.
-    NO_YEAR = r"(?!(?:19|20)\d\d(?!\d))"
-    LINE_SEP = r"(?:[ \t]*[|:;,/=.\-][ \t]*|[ \t]+)"
+    # What splits the fields of a card line: a separator, which can stand between quoted values, blanks, or the tags
+    # between the cells of a table row.
+    LINE_SEP = r"(?:[\"']?[ \t]*[|:;,/=.\-][ \t]*[\"']?|[ \t]+|(?:[ \t]*" + TAG + r"){1,4}[ \t]*)"
     # The cardholder's name, which a dump line can hold between the card number, the expiry and the CVV.
     LINE_NAME = r"(?:[A-Za-z][A-Za-z .'\-]{0,40}" + LINE_SEP + r")?"
     # An amount there stays: "12/25 500$", "12/25 500 USD".
@@ -4182,7 +4306,9 @@ class PostTextMask:
         + CARD_CUT
         + LINE_SEP
         + LINE_NAME
-        + r"(?:\d{1,4}[|:;,/\-. \t]{1,3}\d{2,4}|\d{4}|\d{6})"
+        + r"(?:\d{1,4}(?:[|:;,/\-. \t]{1,3}|"
+        + LINE_SEP
+        + r")\d{2,4}|\d{4}|\d{6})"
         + LINE_SEP
         + LINE_NAME
         + ")"
@@ -4219,7 +4345,8 @@ class PostTextMask:
     URL_TRACK_RE = re.compile("(" + CARD_CUT + r"(?:=|%3[Dd]|(?:\^|%5[Ee]).{0,60}?(?:\^|%5[Ee])))[\d*]{7,}\d*")
     # A label takes a query's separators only: "free-cc-cvv.1234" is a thread's address.
     URL_CVV_RE = re.compile(
-        r"((?:cvv2?|cvc2?|cv2)(?:_?code)?(?:\]|%5[Dd])?(?:[ +=:]|%20|%3[Dd]|%3[Aa]){1,3})\d{3,4}(?!\d)", re.IGNORECASE
+        r"((?:cvv2?|cvc2?|cv2|security_?code)(?:_?code)?(?:\]|%5[Dd])?(?:[ +=:]|%20|%3[Dd]|%3[Aa]){1,3})\d{3,4}(?!\d)",
+        re.IGNORECASE,
     )
     # A forum post's subject, which can quote the post: Partial masks it, Full withholds it;
     # its URL keeps its address and is masked as a text is.
@@ -4236,64 +4363,72 @@ class PostTextMask:
         raw = str(params.get("mask_post_text") or cls.OFF).strip()
         return cls(next((mode for mode in cls.MODES if mode.lower() == raw.lower()), raw))
 
-    def apply(self, collection_name: str, record: Any) -> Any:
-        """The record with every text key masked; a record of another collection as it is."""
+    def apply(self, collection_name: str, record: Any, secrets: dict[str, list[int]] | None = None) -> Any:
+        """The record with every text key masked; a record of another collection as it is.
+
+        ``secrets`` maps a text to the offsets at which it begins a secret, for ``_cut_cards``."""
         if self.mode == self.OFF or not CollectionSpec.of(collection_name).darkweb_post:
             return record
-        masked = self._masked(record)
+        starts = secrets or {}
+        masked = self._masked(record, starts)
         if collection_name == TICollections.DARKWEB_FORUMS and isinstance(masked, dict):
             for key in self.SUBJECT_KEYS:
                 if isinstance(masked.get(key), str) and masked[key]:
-                    masked[key] = self.WITHHELD if self.mode == self.FULL else self.mask_text(masked[key])
+                    subject = masked[key]
+                    masked[key] = self.WITHHELD if self.mode == self.FULL else self.mask_text(subject, starts.get(subject, ()))
             # Under Full the incident takes its name from the forum.
             if self.mode == self.FULL:
                 masked.pop("name", None)
             if isinstance(masked.get("url"), str):
-                masked["url"] = self.masked_url(masked["url"])
+                masked["url"] = self.masked_url(masked["url"], starts.get(masked["url"], ()))
         return masked
 
     @classmethod
-    def masked_url(cls, url: str) -> str:
+    def masked_url(cls, url: str, secrets: Sequence[int] = ()) -> str:
         """The URL with card numbers cut to the last four digits; labeled and dump-line CVV codes and stripe data cleared."""
-        cards = cls._outside_addresses(url, lambda part: cls.URL_CARD_RE.sub(cls._cut_url_cards, part))
+        cards = cls._outside_addresses(
+            url,
+            lambda part, at: cls.URL_CARD_RE.sub(
+                lambda match: cls._cut_cards(match.group(0), True, at + match.start(), secrets), part
+            ),
+        )
         cards = cls.URL_TRACK_RE.sub(r"\1***", cards)
         cards = cls.URL_CVV_FIRST_RE.sub(r"\1***", cards)
         cards = cls.URL_LINE_CVV_RE.sub(r"\1***", cards)
         return cls.URL_CVV_RE.sub(r"\1***", cards)
 
     @classmethod
-    def _cut_url_cards(cls, match: re.Match) -> str:
-        return cls._cut_cards(match.group(0), url=True)
-
-    @classmethod
-    def _outside_addresses(cls, text: str, change: Callable[[str], str]) -> str:
-        """The text with ``change`` applied around its IPv4 addresses."""
+    def _outside_addresses(cls, text: str, change: Callable[[str, int], str]) -> str:
+        """The text with ``change`` applied to each part around its IPv4 addresses and to the part's offset."""
         pieces: list[str] = []
         position = 0
         for address in cls.IPV4_RE.finditer(text):
-            pieces += [change(text[position : address.start()]), address.group(0)]
+            pieces += [change(text[position : address.start()], position), address.group(0)]
             position = address.end()
-        return "".join(pieces) + change(text[position:])
+        return "".join(pieces) + change(text[position:], position)
 
     @classmethod
-    def mask_text(cls, text: str) -> str:
+    def mask_text(cls, text: str, secrets: Sequence[int] = ()) -> str:
         """The text with card numbers cut to the last four digits; labeled and dump-line CVV codes and stripe data cleared."""
-        cards = cls._outside_addresses(text, cls._cut_card_numbers)
-        cards = cls.CVV_RE.sub(lambda match: f"{match.group(1)}: ***", cards)
+        cards = cls._outside_addresses(text, lambda part, at: cls._cut_card_numbers(part, at, secrets))
+        cards = cls.CVV_KEYED_RE.sub(lambda match: f"{match.group(1) or match.group(2)}***", cards)
+        cards = cls.CVV_RE.sub(lambda match: f"{match.group(1) or match.group(2)}: ***", cards)
         cards = cls.TRACK_RE.sub(r"\1***", cards)
         cards = cls.CVV_FIRST_RE.sub(r"\1***", cards)
         return cls.CARD_LINE_CVV_RE.sub(r"\1***", cards)
 
     @classmethod
-    def _cut_card_numbers(cls, text: str) -> str:
+    def _cut_card_numbers(cls, text: str, at: int = 0, secrets: Sequence[int] = ()) -> str:
         """The text with the card numbers of each run of digit groups cut."""
-        return cls.CARD_CANDIDATE_RE.sub(lambda match: cls._cut_cards(match.group(0)), text)
+        return cls.CARD_CANDIDATE_RE.sub(lambda match: cls._cut_cards(match.group(0), False, at + match.start(), secrets), text)
 
     @classmethod
-    def _cut_cards(cls, chunk: str, url: bool = False) -> str:
+    def _cut_cards(cls, chunk: str, url: bool = False, at: int = 0, secrets: Sequence[int] = ()) -> str:
         """The chunk with each card number cut to its last four digits: one run of 13 to 19 digits, or Luhn-valid groups.
 
-        A run in a URL needs the Luhn check too; numbers that share a group are cut as one."""
+        A run in a URL needs the Luhn check too; numbers that share a group are cut as one. ``secrets`` are the offsets, in
+        order, at which the text begins a secret, and ``at`` is the chunk's own offset: digits that begin before a secret and
+        run into it are the end of one value and the start of the next, never one card number."""
         found = (cls.URL_GROUP_RE if url else cls.GROUP_RE).finditer(chunk)
         groups = [match for match in found if not match.group(0).startswith(("<", "%"))]
         runs: list[list[int]] = []
@@ -4303,7 +4438,9 @@ class PostTextMask:
             # A span stops growing past 19 digits, which keeps a long line of digit groups linear.
             for stop in range(start, len(groups)):
                 digits += groups[stop].group(0)
-                if len(digits) > 19:
+                if len(digits) > 19 or bisect_right(secrets, at + groups[start].start()) < bisect_left(
+                    secrets, at + groups[stop].end()
+                ):
                     break
                 if len(digits) >= 13 and ((stop == start and not url) or cls._luhn(digits)):
                     end = stop
@@ -4330,14 +4467,14 @@ class PostTextMask:
             total += number - 9 if number > 9 else number
         return total % 10 == 0
 
-    def _masked(self, value: Any, is_text: bool = False) -> Any:
+    def _masked(self, value: Any, secrets: dict[str, list[int]], is_text: bool = False) -> Any:
         if isinstance(value, dict):
             # Every string under a text key is text, a highlighted copy split by field included.
-            return {key: self._masked(item, is_text or key in self.TEXT_KEYS) for key, item in value.items()}
+            return {key: self._masked(item, secrets, is_text or key in self.TEXT_KEYS) for key, item in value.items()}
         if isinstance(value, list):
-            return [self._masked(item, is_text) for item in value]
+            return [self._masked(item, secrets, is_text) for item in value]
         if is_text and isinstance(value, str) and value:
-            return self.WITHHELD if self.mode == self.FULL else self.mask_text(value)
+            return self.WITHHELD if self.mode == self.FULL else self.mask_text(value, secrets.get(value, ()))
         return value
 
 
@@ -4356,9 +4493,15 @@ class Masking:
             record["hasPassword"] = bool(
                 texts(record.get("passwords")) or PasswordMask.credentials_in_details(collection_name, record)
             )
-        # The post mask reads a card number whole before the password mask can cut it.
-        record = self.post_mask.apply(collection_name, record)
-        return self.card_mask.apply(collection_name, self.password_mask.apply(collection_name, record))
+        # The post mask and the card mask read a card number whole before the password mask can cut it, and take the
+        # places of the record's secrets from that mask, so that no cut runs from one value into the secret after it.
+        cuts_leak = collection_name == TICollections.OSI_PUBLIC_LEAK and self.card_mask.enabled
+        cuts_post = self.post_mask.mode == PostTextMask.PARTIAL and CollectionSpec.of(collection_name).darkweb_post
+        secrets, starts = self.password_mask.secrets(collection_name, record) if cuts_leak or cuts_post else ([], {})
+        record = self.card_mask.apply(collection_name, self.post_mask.apply(collection_name, record, starts), starts)
+        # The card mask rewrites a leak's texts: a secret is looked for as the leak wrote it and as that mask leaves it.
+        copies = [*secrets, *(PostTextMask.mask_text(secret) for secret in secrets)] if cuts_leak else []
+        return self.password_mask.apply(collection_name, record, copies)
 
 
 """ BUILDERS """

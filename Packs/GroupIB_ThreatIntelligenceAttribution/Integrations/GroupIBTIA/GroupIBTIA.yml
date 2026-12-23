@@ -88,35 +88,35 @@ configuration:
   type: 0
   section: Collect
   advanced: true
-- additionalinfo: 'What happens to passwords and other leaked secrets before they reach Cortex XSOAR (incident fields, the lookup commands and gibti-local-search). It covers the passwords of compromised/account_group and compromised/breacheddb records (GIB Password, GIB Passwords), and the columns of a breached record''s leak (GIB Breach Record Details), at any depth, whose name says they hold a password, a secret, a salt, a token, a session ID, a password hash or a secret key such as an API, access, private or SSH key (user_pass, userPw, usersalt, accessToken, sessionId, apiKey, passwordHash, md5, senha, sshKey). It also covers the values Group-IB''s detectors extracted from an osi/public_leak record (GIB Matches Table) and the record''s raw text (GIB Leaked Data). In these records and in dark web posts, it masks a secret written after such a name (password: ..., accessToken=..., "clientSecret": "...", <dbPassword>...</dbPassword>), the password of an e-mail:password pair, a url:login:password line or a user:password@host URL, an Authorization header, a Bearer or Basic credential, a crypt hash, the LM and NT hashes of an NTLM dump line, a private key, a GitHub, GitLab, Slack or Stripe token, and every other copy of a password or secret the record names or a text quotes, where it stands apart from other letters and digits (from six characters, or from four in a sentence for a value the record names). A login:password line without an e-mail address or URL is not recognized, and the C&C address of a compromised account keeps its credentials, which are the attacker''s. A login, a parsed login domain, a service domain or a breached record''s e-mail address or e-mail domain stays as it is when the password is part of its name (`sample@example.com`, the user of `CORP\sample`) or the whole of it, so the incident keeps naming its account: a password equal to the login stays readable there under Partial and Full. In those fields, a `login:password`, a URL, a password in the domain of a `DOMAIN\user` login or a password written beside a login is masked. A hash of anything else (emailHash), a passport number (passportNumber) and a column that dates a credential, names its type or describes it (passwordChangedAt, hashType, passwordLength) do not count as credentials. A breached record that holds a credential makes the incident High under every setting; a credential column holding only a flag (true/false, 0/1), a placeholder (null, -) or nothing does not count. Off keeps everything as Group-IB delivers it. Partial keeps the first half of each password or secret followed by **** (of each part, for a value split by spaces, commas, semicolons or pipes), enough to recognize a reused password. Full drops the passwords and credential columns, puts [withheld] in place of every other secret and withholds the raw text of a public leak. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the new value, except that a password or column Full drops can stay on an incident that already holds it; clear it yourself.'
+- additionalinfo: 'What happens to passwords and other leaked secrets before they reach Cortex XSOAR (incident fields, the lookup commands and gibti-local-search). It covers the passwords of compromised/account_group and compromised/breacheddb records (GIB Password, GIB Passwords), and the columns of a breached record''s leak (GIB Breach Record Details), at any depth, whose name says they hold a password, a secret, a salt, a token, a session ID, a password hash or a secret key such as an API, access, private or SSH key (user_pass, userPw, usersalt, accessToken, sessionId, apiKey, passwordHash, md5, senha, sshKey). It also covers the values Group-IB''s detectors extracted from an osi/public_leak record (GIB Matches Table) and the record''s raw text (GIB Leaked Data). In these records and in dark web posts, it masks a secret written after such a name (password: ..., accessToken=..., "clientSecret": "...", <dbPassword>...</dbPassword>), the password of an e-mail:password pair, a url:login:password line or a user:password@host URL, an Authorization header, a Bearer or Basic credential, a crypt hash, the LM and NT hashes of an NTLM dump line, a private key, a GitHub, GitLab, Slack or Stripe token, and every other copy of a password or secret the record names or a text quotes, where it stands apart from other letters and digits (from six characters, or from four in a sentence for a value the record names). A login:password line without an e-mail address or URL is not recognized, and the C&C address of a compromised account keeps its credentials, which are the attacker''s. A login, a parsed login domain, a service domain or a breached record''s e-mail address or e-mail domain stays as it is when the password is part of its name (`sample@example.com`, the user of `CORP\sample`) or the whole of it, so the incident keeps naming its account: a password equal to the login stays readable there under Partial and Full. In those fields, a `login:password`, a URL, a password in the domain of a `DOMAIN\user` login or a password written beside a login is masked. A hash of anything else (emailHash), a passport number (passportNumber) and a column that dates a credential, names its type or describes it (passwordChangedAt, hashType, passwordLength) do not count as credentials. A breached record that holds a credential makes the incident High under every setting; a credential column holding only a flag (true/false, 0/1), a placeholder (null, -) or nothing does not count. Off keeps everything as Group-IB delivers it. The passwords and secrets are then stored in cleartext in incident fields that every user with access to the incident can read. The card numbers of a public leak follow Mask card data, and PCI DSS applies to a tenant that stores card numbers in full. Partial keeps the first half of each password or secret followed by **** (of each part, for a value split by spaces, commas, semicolons or pipes), enough to recognize a reused password. Full drops the passwords and credential columns, puts [withheld] in place of every other secret and withholds the raw text of a public leak. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the new value, except that a password or column Full drops can stay on an incident that already holds it; clear it yourself. Partial is the default of a new instance; on an instance configured before the pack had this parameter it is Off until you set it.'
   display: Mask passwords and leaked secrets
   name: mask_passwords
   required: false
   type: 15
   section: Collect
-  defaultvalue: 'Off'
+  defaultvalue: 'Partial'
   options:
   - 'Off'
   - Partial
   - Full
-- additionalinfo: Whether to mask the card data of compromised/bank_card_group records and the cardholder of compromised/masked_card records before they reach Cortex XSOAR (incidents, gibti-get-compromised-card-group-info, gibti-get-compromised-masked-card-info and gibti-local-search). The card number keeps its first six and last four digits, in the incident name too; the CVV is dropped; the cardholder's name and phone read [redacted]. The BIN, issuer, expiry and the shop the card was offered in stay. A masked card arrives with its number masked by Group-IB and its owner in plaintext; with the setting on, the owner's name, address, birthday, e-mail, phone, city, ZIP code, passport and tax number read [redacted], while the owner's state and country stay. Disabled keeps the card data as Group-IB delivers it. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the masked number, while a CVV it already holds stays.
+- additionalinfo: Whether to mask the card data of compromised/bank_card_group records, the cardholder of compromised/masked_card records and the card numbers of compromised/spd and osi/public_leak records before they reach Cortex XSOAR (incidents, gibti-get-compromised-card-group-info, gibti-get-compromised-masked-card-info, gibti-get-compromised-spd-info, gibti-get-osi-public-leak-info and gibti-local-search). The card number keeps its first six and last four digits, in the incident name too (a number shorter than 13 characters keeps its last four only); the CVV is dropped; the cardholder's name and phone read [redacted]. The BIN, issuer, expiry and the shop the card was offered in stay. A masked card arrives with its number masked by Group-IB and its owner in plaintext; with the setting on, the owner's name, address, birthday, e-mail, phone, city, ZIP code, passport and tax number read [redacted] and the record's CVV, PIN, dump and track are dropped, while the owner's state and country stay. A compromised/spd payment detail of type Bank Card keeps the first six and last four digits of its number, in the incident name too. In an osi/public_leak record, each card number in the extracted values (GIB Matches Table), the raw text (GIB Leaked Data) and the titles, authors and links of GIB Link List Table keeps its last four digits, or none of them where Mask passwords and leaked secrets masks the value too. The CVV codes that Mask dark web post text recognizes and the magnetic stripe data after a card number are cleared. The help of Mask dark web post text says what counts as a card number and as a CVV code in a text. Disabled keeps the card data as Group-IB delivers it. The full card number and each CVV are then stored in incident fields that every user with access to the incident can read, and PCI DSS applies to a tenant that stores card numbers in full. A change applies to what is fetched or looked up afterward; when Group-IB re-sends the record of an open incident, the incident takes the masked number, while a CVV, PIN, dump or track it already holds stays. Enabled is the default of a new instance; on an instance configured before the pack had this parameter it is disabled until you enable it.
   display: Mask card data
   name: mask_card_data
   required: false
   type: 8
   section: Collect
-  defaultvalue: "false"
+  defaultvalue: "true"
 - display: Mask dark web post text
   name: mask_post_text
   section: Collect
   required: false
   type: 15
-  defaultvalue: 'Off'
+  defaultvalue: 'Partial'
   options:
   - 'Off'
   - Partial
   - Full
-  additionalinfo: What happens to the text of compromised/messenger, compromised/discord and darkweb/forums posts before it reaches Cortex XSOAR (GIB Post Text, GIB Post Translation, GIB Reply Text, GIB Image Text, GIB Post Edits Table, the lookup commands and gibti-local-search). A post is free text that can quote anything its author wrote, card numbers and credentials included. Off keeps the text as Group-IB delivers it. Partial keeps the last four digits of each card number (13 to 19 digits in one run, or groups of three or more digits on one line that pass the card check digit) outside IPv4 addresses. It clears each CVV code labeled CVV, CVC, CV2 or CID or written on the card's line beside its expiry, and the magnetic stripe data after a card number. Partial covers the text and a forum post's topic and URL. In a URL, a number counts as a card only by the check digit and only apart from other digits, and `cid=` stays as an id. Passwords and other secrets follow the Mask passwords and leaked secrets setting. Full withholds the text and a forum post's topic, names the incident after the forum, masks its URL as Partial does and keeps the post's metadata (channel, author, dates, attachment, hash). A change applies to what is fetched or looked up afterward.
+  additionalinfo: What happens to the text of compromised/messenger, compromised/discord and darkweb/forums posts before it reaches Cortex XSOAR (GIB Post Text, GIB Post Translation, GIB Reply Text, GIB Image Text, GIB Post Edits Table, the lookup commands and gibti-local-search). A post is free text that can quote anything its author wrote, card numbers and credentials included. Off leaves the card data in the text as Group-IB delivers it. The card numbers a post quotes are then stored in full in incident fields that every user with access to the incident can read, and PCI DSS applies to a tenant that stores card numbers in full. Partial keeps the last four digits of each card number (13 to 19 digits in one run, or groups of three or more digits on one line that pass the card check digit) outside IPv4 addresses. Digits that end one value and begin a password or secret after it, as in a login:password line, are not read as one card number. It clears a CVV code written right after the label CVV, CVC, CV2, CID or security code, as text, a key or a tag, or on the card's line beside its expiry, and the magnetic stripe data after a card number; a CVV written another way stays. Partial covers the text and a forum post's topic and URL. In a URL, a number counts as a card only by the check digit and only apart from other digits, and `cid=` stays as an id, as does a `cid` written as a quoted key or a tag in a text. Passwords and other secrets follow the Mask passwords and leaked secrets setting. Full withholds the text and a forum post's topic, names the incident after the forum, masks its URL as Partial does and keeps the post's metadata (channel, author, dates, attachment, hash). A change applies to what is fetched or looked up afterward. Partial is the default of a new instance; on an instance configured before the pack had this parameter it is Off until you set it.
 - additionalinfo: 'The longest wait, in seconds, for the Group-IB requests of one value of the ip, domain, file and url reputation commands, which run up to Parallel requests per lookup at a time. A request that has not answered by then is left out, and the War Room note names it. A verdict is then set only if no missing answer could have raised it. A missing risk score or ioc/common, or the ioc/primary of a file, could make it Bad, so only a Bad verdict is set; a missing ioc/primary of an IP or domain or a missing suspicious_ip/* collection could make it Suspicious, so a Suspicious or Bad verdict is set and a lower one is not. Without a verdict, the indicator keeps the one it has. A url sends one request, so a url without an answer gets an error entry. A list of IPs or domains first waits up to the same time for its risk scores. 0 waits without a limit.'
   display: Lookup timeout (seconds)
   name: search_timeout
@@ -141,7 +141,7 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: 'false'
-- additionalinfo: 'Whether a reputation result below Suspicious carries as tags the collections in GIBTI.Reputation.collections, without their malware or actor names; for an ip result, a collection selected in Collections that keep an IP at least Suspicious is never among them. Disabled, such a result carries no tags. Disable it when tags on Good and Unknown indicators would start tag-based playbooks or searches.'
+- additionalinfo: 'Whether a reputation result below Suspicious carries as tags the collections in GIBTI.Reputation.collections, without their malware or actor names; for an ip result, a collection selected in Collections that keep an IP at least Suspicious is never among them. Disabled, such a result carries no tags. Disable it when tags on Good and Unknown indicators would start tag-based playbooks or searches. Enabled is the default of a new instance; on an instance configured before the pack had this parameter it is disabled until you enable it.'
   display: Collection tags at every verdict
   name: collection_tags_always
   required: false
@@ -149,7 +149,7 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: 'true'
-- additionalinfo: 'Whether ip and domain also read the Group-IB WHOIS record of the value and write its registry data to the indicator. For an IP: the ASN, the holder organization, the owner of the AS when the registry names it, and the abuse e-mail and phone. For a domain: the registrar and its abuse contact, the registrant''s organization and country, the registrant''s name and e-mail address unless WHOIS personal data is Drop, and the dates, statuses and name servers. One more request per value, two for a subdomain; it never decides the verdict.'
+- additionalinfo: 'Whether ip and domain also read the Group-IB WHOIS record of the value and write its registry data to the indicator. For an IP: the ASN, the holder organization, the owner of the AS when the registry names it, and the abuse e-mail and phone. For a domain: the registrar and its abuse contact, the registrant''s organization and country, the registrant''s name and e-mail address unless WHOIS personal data is Drop, and the dates, statuses and name servers. One more request per value, two for a subdomain; it never decides the verdict. Enabled is the default of a new instance; on an instance configured before the pack had this parameter it is disabled until you enable it.'
   display: Add WHOIS to ip and domain
   name: reputation_whois
   required: false
@@ -176,7 +176,7 @@ configuration:
   section: Collect
   advanced: true
   defaultvalue: 'false'
-- additionalinfo: Whether to relate the indicators of the lookup commands, and the Suspicious or Bad results of the reputation commands, to the Malware and Threat Actor objects their records name (indicator-of / related-to). A result made Suspicious only by Collections that keep an IP at least Suspicious gets none, and the defacer of an attacks/deface record is never related. The objects themselves are created by the feed integration or by the GIBTIEnrichIncidentIndicators automation. Disable it to keep the commands to plain observables.
+- additionalinfo: Whether to relate the indicators of the lookup commands, and the Suspicious or Bad results of the reputation commands, to the Malware and Threat Actor objects their records name (indicator-of / related-to). A result made Suspicious only by Collections that keep an IP at least Suspicious gets none, and the defacer of an attacks/deface record is never related. The objects themselves are created by the feed integration or by the GIBTIEnrichIncidentIndicators automation. Disable it to keep the commands to plain observables. Enabled is the default of a new instance; on an instance configured before the pack had this parameter it is disabled until you enable it.
   display: Create relationships
   name: create_relationships
   required: false
@@ -622,7 +622,7 @@ script:
     - description: The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567.
       name: id
       required: true
-    description: 'Deprecated. Use gibti-get-compromised-spd-info instead. Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or bc1) is returned as the indicator bitcoin:<address>, the value Cortex XSOAR''s extraction gives a base58check wallet. A Bank Card value is the full card number, unmasked: it is the card a fraud network collects payments on.'
+    description: 'Deprecated. Use gibti-get-compromised-spd-info instead. Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or bc1) is returned as the indicator bitcoin:<address>, the value Cortex XSOAR''s extraction gives a base58check wallet. A Bank Card value is the number of the card a fraud network collects payments on, in full unless Mask card data is on.'
     name: gibtia-get-compromised-spd-info
     deprecated: true
     outputs:
@@ -645,7 +645,7 @@ script:
       description: SPD Illegal Score.
       type: Number
     - contextPath: GIBTI.CompromisedSPD.value
-      description: SPD Value.
+      description: SPD Value; Mask card data keeps the first six and last four digits of a Bank Card.
       type: String
     - contextPath: GIBTI.CompromisedSPD.createdAt
       description: Date Created At.
@@ -908,7 +908,7 @@ script:
     - description: The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567.
       name: id
       required: true
-    description: Deprecated. Use gibti-get-osi-public-leak-info instead. Returns the osi/public_leak record with the given ID. The leaked data and the matches follow the Mask passwords and leaked secrets setting.
+    description: Deprecated. Use gibti-get-osi-public-leak-info instead. Returns the osi/public_leak record with the given ID. The leaked data, the matches and the link list follow the Mask passwords and leaked secrets and Mask card data settings.
     name: gibtia-get-osi-public-leak-info
     deprecated: true
     outputs:
@@ -4068,7 +4068,7 @@ script:
     - description: The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567.
       name: id
       required: true
-    description: 'Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or bc1) is returned as the indicator bitcoin:<address>, the value Cortex XSOAR''s extraction gives a base58check wallet. A Bank Card value is the full card number, unmasked: it is the card a fraud network collects payments on.'
+    description: 'Returns the compromised/spd (suspicious payment details) record with the given ID. The record is a payment identifier used to receive illegal payments (such as a cryptocurrency wallet, a bank account or a card), including type, value, events, sources, malware, and evaluation (severity, TLP, TTL). A Bitcoin wallet (base58check or bc1) is returned as the indicator bitcoin:<address>, the value Cortex XSOAR''s extraction gives a base58check wallet. A Bank Card value is the number of the card a fraud network collects payments on, in full unless Mask card data is on.'
     name: gibti-get-compromised-spd-info
     outputs:
     - contextPath: GIBTI.CompromisedSPD.name
@@ -4090,7 +4090,7 @@ script:
       description: SPD Illegal Score.
       type: Number
     - contextPath: GIBTI.CompromisedSPD.value
-      description: SPD Value.
+      description: SPD Value; Mask card data keeps the first six and last four digits of a Bank Card.
       type: String
     - contextPath: GIBTI.CompromisedSPD.createdAt
       description: Date Created At.
@@ -4357,7 +4357,7 @@ script:
     - description: The Group-IB record ID, for example 0123456789abcdef0123456789abcdef01234567.
       name: id
       required: true
-    description: Returns the osi/public_leak record with the given ID. The leaked data and the matches follow the Mask passwords and leaked secrets setting.
+    description: Returns the osi/public_leak record with the given ID. The leaked data, the matches and the link list follow the Mask passwords and leaked secrets and Mask card data settings.
     name: gibti-get-osi-public-leak-info
     outputs:
     - contextPath: GIBTI.PublicLeak.name
@@ -7143,10 +7143,10 @@ script:
       description: Card BIN.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.cvv
-      description: CVV.
+      description: CVV; empty with Mask card data.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.card_dump
-      description: Card Dump.
+      description: Card Dump; empty with Mask card data.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.issuer_country_code
       description: Card Issuer Country Code.
@@ -7161,7 +7161,7 @@ script:
       description: Card Number.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.card_pin
-      description: Card PIN.
+      description: Card PIN; empty with Mask card data.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.payment_system
       description: Payment System.
@@ -7332,7 +7332,7 @@ script:
       description: Threat Actor Country.
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.track
-      description: 'Track: the magnetic stripe track data of the card.'
+      description: 'Track: the magnetic stripe track data of the card; empty with Mask card data.'
       type: String
     - contextPath: GIBTI.CompromisedMaskedCard.portalLink
       description: Link to the record in the Group-IB portal.

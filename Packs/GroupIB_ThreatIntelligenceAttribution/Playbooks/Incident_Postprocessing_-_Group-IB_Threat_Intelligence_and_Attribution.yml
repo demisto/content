@@ -1,7 +1,7 @@
 description: |-
-  Enriches a Group-IB incident. The GIBTIEnrichIncidentIndicators automation reads the record again with the matching gibti-get-*-info command, so every observable of the record is created with the verdict, tags, malware family, TLP, geo data, ASN, file hashes and size, CVSS score and vector, CVE dates and description, and GIB Collection of the record, and related to the Malware / Threat Actor objects it names (the automation creates those objects). A Cryptocurrency Address indicator gets no tags, malware family or TLP, and an Email or CVE indicator no malware family. The names on a GIB Data Breach incident (the leak's publishers) and on a defacement incident (the defacer's handle) make no object. A phishing group that Group-IB flags as a false positive or allow-listed gives no indicator and no object. In an incident of a legacy type (a renamed or removed collection), the automation returns a note and enriches nothing.
+  Enriches a Group-IB incident. The GIBTIEnrichIncidentIndicators automation reads the record again with the matching gibti-get-*-info command, so every observable of the record is created with the verdict, tags, malware family, TLP, geo data, ASN, file hashes and size, CVSS score and vector, CVE dates and description, and GIB Collection of the record, and related to the Malware / Threat Actor objects it names (the automation creates those objects). A Cryptocurrency Address indicator gets no tags, malware family or TLP, and an Email or CVE indicator no malware family. The names on a GIB Data Breach incident (the leak's publishers) and on a defacement incident (the defacer's handle) make no object. A phishing group that Group-IB flags as a false positive or allow-listed gives no indicator and no object. The IPs and domains of a GIB Open Threat incident are not created, since a public post can name any host, your own included. In an incident of a legacy type (a renamed or removed collection), the automation returns a note and enriches nothing.
   Incidents that name threat actors then get every actor profile (hi/threat_actor or apt/threat_actor; the incident's APT flag picks the collection searched first, and an actor missing there is read from the other one) and the first threat report each kind of profile lists (hi/threat, apt/threat). An actor that neither actor collection publishes (a defacer known from attacks/deface only, or a profile Group-IB has not published) is noted in the War Room and the playbook goes on.
-  It is the default playbook of every Group-IB incident type, and none of them runs it automatically: start it from the incident, or turn on Run playbook automatically in the incident type. Incidents without a threat actor finish after the indicator enrichment. A failed lookup never stops the playbook.
+  It is the default playbook of every Group-IB incident type, and none of them runs it at the fetch. It starts when an analyst opens the incident, or at the fetch with Run playbook automatically on in the incident type. Incidents without a threat actor finish after the indicator enrichment. A failed lookup never stops the playbook.
 id: Incident Postprocessing - Group-IB Threat Intelligence & Attribution
 inputs: []
 name: Incident Postprocessing - Group-IB Threat Intelligence & Attribution
@@ -101,7 +101,7 @@ tasks:
       {
         "position": {
           "x": 680,
-          "y": -40
+          "y": 20
         }
       }
   "40":
@@ -118,7 +118,7 @@ tasks:
     skipunavailable: true
     task:
       brand: ""
-      description: Reads the record again with the matching gibti-get-*-info command and creates every observable of the record with the verdict, tags, malware family, TLP, geo data, ASN, file hashes and size, CVSS score and vector, CVE dates and description, and GIB Collection of the record, and related to the Malware / Threat Actor objects it names (the automation creates those objects). A Cryptocurrency Address indicator gets no tags, malware family or TLP, and an Email or CVE indicator no malware family. The names on a GIB Data Breach incident (the leak's publishers) and on a defacement incident (the defacer's handle) make no object. A phishing group that Group-IB flags as a false positive or allow-listed gives no indicator and no object. In an incident of a legacy type (a renamed or removed collection), it returns a note and enriches nothing.
+      description: Reads the record again with the matching gibti-get-*-info command and creates every observable of the record with the verdict, tags, malware family, TLP, geo data, ASN, file hashes and size, CVSS score and vector, CVE dates and description, and GIB Collection of the record, and related to the Malware / Threat Actor objects it names (the automation creates those objects). A Cryptocurrency Address indicator gets no tags, malware family or TLP, and an Email or CVE indicator no malware family. The names on a GIB Data Breach incident (the leak's publishers) and on a defacement incident (the defacer's handle) make no object. A phishing group that Group-IB flags as a false positive or allow-listed gives no indicator and no object. The IPs and domains of a GIB Open Threat incident are not created, since a public post can name any host, your own included. In an incident of a legacy type (a renamed or removed collection), it returns a note and enriches nothing.
       id: 5f0c1b2e-6d3a-4c6b-9a0e-7f2d4a1b8c40
       iscommand: false
       name: Enrich the incident's indicators
@@ -132,8 +132,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 140
+          "x": 240,
+          "y": 220
         }
       }
   "19":
@@ -172,8 +172,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 320
+          "x": 240,
+          "y": 420
         }
       }
   "10":
@@ -216,8 +216,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 500
+          "x": 1120,
+          "y": 620
         }
       }
   "16":
@@ -256,8 +256,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 680
+          "x": 1120,
+          "y": 820
         }
       }
   "30":
@@ -296,8 +296,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 1040
+          "x": 1120,
+          "y": 1220
         }
       }
   "11":
@@ -340,8 +340,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 450,
-          "y": 860
+          "x": 680,
+          "y": 1020
         }
       }
   "31":
@@ -384,8 +384,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 910,
-          "y": 1220
+          "x": 1120,
+          "y": 1420
         }
       }
   "7":
@@ -409,8 +409,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 680,
-          "y": 1400
+          "x": 240,
+          "y": 1620
         }
       }
 version: -1

@@ -157,9 +157,6 @@ ignore=IF115
 [file:incidentfield-GIB_Reporter.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Compromised_Events_Table.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Cybercriminal_Threat_Actor_Report_Authors.json]
 ignore=IF115
 
@@ -430,9 +427,6 @@ ignore=IF115
 [file:incidentfield-GIB_CNC_Port.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Passwords.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Cybercriminal_Threat_Description.json]
 ignore=IF115
 
@@ -461,9 +455,6 @@ ignore=IF115
 ignore=IF115
 
 [file:incidentfield-GIB_CNC_URL.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Compromised_Events_Information_Table.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Is_Tailored.json]
@@ -658,9 +649,6 @@ ignore=IF115
 [file:incidentfield-GIB_SPD_Value.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Card_Dump.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Owner_State.json]
 ignore=IF115
 
@@ -692,9 +680,6 @@ ignore=IF115
 ignore=IF115
 
 [file:incidentfield-GIB_TLP.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Card_PIN.json]
 ignore=IF115
 
 [file:incidentfield-GIB_CNC_Provider.json]
@@ -772,9 +757,6 @@ ignore=IF115
 [file:incidentfield-GIB_Is_Dump.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Track.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Owner_ZIP.json]
 ignore=IF115
 
@@ -799,25 +781,10 @@ ignore=IF115
 [file:incidentfield-GIB_Access_Type.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Attachment_Name.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Attachment_Size.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Attachment_Type.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Author_Handle.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Author_ID.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Author_Name.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Author_Profile_URL.json]
 ignore=IF115
 
 [file:incidentfield-GIB_CVE_IDs.json]
@@ -829,55 +796,13 @@ ignore=IF115
 [file:incidentfield-GIB_Channel_ID.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Channel_Messages.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Channel_Name.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Channel_Subscribers.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Channel_Title.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Company_Tags.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Device_Browser.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Device_Name.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Device_OS.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Forum.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Forum_Section.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Hunting_Rule_IDs.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Languages.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Post_Date.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Post_Deleted_Date.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Post_Edit_Date.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Post_URL.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Related_Emails.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Seller.json]
@@ -886,34 +811,13 @@ ignore=IF115
 [file:incidentfield-GIB_Server_Name.json]
 ignore=IF115
 
-[file:incidentfield-GIB_Shop_Domain.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Shop_IP.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Shop_URL.json]
-ignore=IF115
-
 [file:incidentfield-GIB_Source_Name.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Tags.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Target_Host.json]
 ignore=IF115
 
 [file:incidentfield-GIB_Thread_ID.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Tor_Exit.json]
-ignore=IF115
-
-[file:incidentfield-GIB_Tor_Flags.json]
-ignore=IF115
-
-[file:incidentfield-GIB_VPN_Types.json]
 ignore=IF115
 
 [file:layoutscontainer-GIB_Compromised_Access_Layout.json]
