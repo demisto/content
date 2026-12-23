@@ -5947,9 +5947,21 @@
             "integrations": "Palo Alto Networks Prisma AIRS - AI Runtime Security",
             "playbookID": "PaloAltoNetworks_Prisma_AIRs_Runtime_Scan_Test",
             "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "CertificateManagerSaaS",
+            "playbookID": "CertificateManagerSaaS - Test",
+            "fromversion": "6.10.0"
+        },
+        {
+            "integrations": "NextGenTrustSecurity",
+            "playbookID": "NextGenTrustSecurity - Test",
+            "fromversion": "6.10.0"
         }
     ],
     "skipped_tests": {
+        "TEST_AWS_WAF": "The credentials were expired - CRTXDO-27317",
+        "Test-GitLab-v2": "GitLab test token expired, test-module fails with 401 Unauthorized - CIAC-20055",
         "IBM Resilient Systems Test": "Fails consistently in nightly, test instance credentials need to be fixed - CIAC-19401",
         "Gmail Convert Html Test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
         "Get Original Email - Gmail v2 - test": "Gmail test instance service account key is invalid (invalid_grant: Invalid signature for token), test-module fails before and after content updates - CIAC-12587",
@@ -6110,6 +6122,7 @@
         "SymantecEndpointProtection_Test": "Issue 30157",
         "TestCloudflareWAFPlaybook": "No instance",
         "DBot Build Phishing Classifier Test - Multiple Algorithms": "Issue 48350",
+        "Create Phishing Classifier V2 ML Test": "Fails in CI because demisto_ml cannot be loaded in the script container on the build tenants",
         "Carbon Black Enterprise Protection V2 Test": "No credentials",
         "TruSTAR v2-Test": "No credentials",
         "AD v2 - debug-mode - Test": "No credentials",
@@ -6172,7 +6185,15 @@
         "playbook_TrendmicroCAS_Test": "Authentication token not found",
         "PaloAltoNetworks_DeviceSecurity-Test": "No instance",
         "Test_Bitbucket": "No instance",
-        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411"
+        "Playbook_TheHiveProject_Test": "TheHive test instance returns 503 Service Temporarily Unavailable, test-module fails before and after content updates - CIAC-19411",
+        "MSGraph_DeviceManagement_Test": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_dev": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_prod": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "MSGraph_DeviceManagement_Test_self_deployed_prod": "Test tenant has no Intune license and no enrolled devices - CRTX-306594",
+        "DisableUser - Test": "AD test server rejects the password used by ad-create-user (unwillingToPerform) and the created Graph user is not found in time",
+        "ExpirePassword - Test": "Intermittent, the created Graph user is not always found in time",
+        "CertificateManagerSaaS - Test": "No instance",
+        "NextGenTrustSecurity - Test": "No instance"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
