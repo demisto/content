@@ -36,9 +36,32 @@ OAuth 2.0 provides a more secure authentication method using the [Atlassian Deve
 | `read:confluence-groups` | Read group information |
 | `write:confluence-content` | Write content |
 | `write:confluence-space` | Write space data |
+| `read:page:confluence` | Retrieve page metadata and bodies using REST API v2 |
+| `write:page:confluence` | Create or update pages using REST API v2 |
+| `read:blogpost:confluence` | Retrieve blogpost metadata and bodies using REST API v2 |
+| `write:blogpost:confluence` | Create or update blogposts using REST API v2 |
+| `read:space:confluence` | Resolve space keys to space IDs using REST API v2 |
 | `offline_access` | Enables refresh token for unattended access |
 
 > **Note**: The `read:audit-log:confluence` scope is specifically required for the event fetching functionality (`fetch-events` and `confluence-cloud-get-events` commands). Without this scope, event collection will fail.
+
+### Content command REST API v2 migration
+
+The existing content command names and `ConfluenceCloud.Content` context prefix are retained:
+
+| Command | API behavior |
+| --- | --- |
+| `confluence-cloud-content-get` | Retrieves a page and its storage body through v2. A page HTTP 404 triggers a blogpost lookup; authentication, permission, rate-limit, and server errors do not trigger fallback. |
+| `confluence-cloud-content-create` | Resolves the existing `space_key` through v2, then creates a page or blogpost through v2. For pages, `ancestor_id` maps to `parentId`. |
+| `confluence-cloud-content-search` | Uses v1 CQL discovery, then retrieves page/blogpost bodies through v2. There is no equivalent v2 CQL endpoint. |
+
+Search always retrieves `body.storage.value` for pages and blogposts. Additional body expansions are limited to `body.view` and `body.atlas_doc_format`; `body.storage` is also accepted. Non-body expansions remain on CQL discovery. Other result types are returned as provided by discovery, without body hydration. Each page/blogpost requires at least one extra request, and each additional body format requires another request. A hydration error fails the command rather than silently returning partial results.
+
+Get supports pages and blogposts only, not comments or attachments. Native v2 fields such as `spaceId`, `authorId`, and `createdAt` are retained. Available metadata is also mapped to legacy `space.id`, `history.createdBy.accountId`, and `history.createdDate` paths. Get does not populate space names/keys, creator display names, or full ancestor chains. Create includes space metadata from its space-key lookup; search retains available discovery metadata. V1-only fields are not reconstructed.
+
+Create accepts only statuses `current` and `draft` and writable body representations `storage`, `atlas_doc_format`, and `wiki`. The default body representation is `storage`. Legacy view/editor representations and creating trashed content are rejected. Blogposts cannot have an `ancestor_id`.
+
+OAuth applications need the v2 read/write scopes for the commands they use, including space-read access for create. Retain the v1 scopes needed by CQL discovery and other existing commands. Reauthorize an instance if its granted scopes do not include the required access. Scopes do not override the account's Confluence permissions.
 
 ## Commands
 
@@ -2236,8 +2259,9 @@ A valid JSON schema can be found [here](https://developer.atlassian.com/cloud/co
 ### confluence-cloud-content-create
 
 ***
-Creates a page or blogpost for a given space.<br/>
-Note: To view the expansion of content properties, execute confluence-cloud-content-list and confluence-cloud-content-search commands.
+Creates a page or blogpost using REST API v2. Resolves `space_key` to a numeric `spaceId` and returns results under `ConfluenceCloud.Content`.
+
+For pages, `ancestor_id` maps to `parentId`. Blogposts cannot have an ancestor. The space-key lookup requires permission to read the target space.
 
 #### Base Command
 
@@ -2249,10 +2273,10 @@ Note: To view the expansion of content properties, execute confluence-cloud-cont
 | --- | --- | --- |
 | title | The title of the content.<br/><br/>Note: The maximum title length is 255 characters. | Required |
 | type | The type of the new content. <br/>Possible values: page, blogpost. | Required |
-| space_key | The space key that the content is being created in. | Required |
-| status | The status of the new content. <br/>Possible values: current, trashed, draft. <br/><br/>Note: The term 'current' refers to the content that is currently active.<br/><br/>Default is current. | Optional |
-| body_value | The body of the new content.<br/><br/>Note: 'body_value' must be a string. In order to reflect 'body_value', 'body_representation' is required. | Optional |
-| body_representation | The content format type. <br/>Possible values: view, export_view, styled_view, storage, editor2, anonymous_export_view. | Optional |
+| space_key | The space key, resolved to a numeric space ID through REST API v2. | Required |
+| status | The status of the new content: current or draft. Default is current. Creating trashed content is not supported. | Optional |
+| body_value | The body of the new content, as a string in the selected representation. | Optional |
+| body_representation | The writable body format: storage, atlas_doc_format, or wiki. Default is storage. View-only and legacy editor representations are not supported. | Optional |
 | ancestor_id | The ID of the parent content to create the child content.<br/><br/>Note: Supported for content type page only. To retrieve the ancestor_id, execute the confluence-cloud-content-search command using the query="type=page" argument. | Optional |
 
 #### Context Output
@@ -2263,84 +2287,34 @@ Note: To view the expansion of content properties, execute confluence-cloud-cont
 | ConfluenceCloud.Content.type | String | Type of the content. |
 | ConfluenceCloud.Content.status | String | Status of the content. |
 | ConfluenceCloud.Content.title | String | Title of the content. |
-| ConfluenceCloud.Content.childTypes.attachment.value | Boolean | Whether the attachment has the given content. |
-| ConfluenceCloud.Content.childTypes.attachment._links.self | String | Link to the attachment with the given content. |
-| ConfluenceCloud.Content.childTypes.comment.value | Boolean | Whether a comment is associated with the given content. |
-| ConfluenceCloud.Content.childTypes.comment._links.self | String | Link to the comment associated with the given content. |
-| ConfluenceCloud.Content.childTypes.page.value | Boolean | Whether the page is associated with the given content. |
-| ConfluenceCloud.Content.childTypes.page._links.self | String | Link to the page associated with given content. |
-| ConfluenceCloud.Content.space.id | Number | ID of the space that the content is being created in. |
+| ConfluenceCloud.Content.spaceId | String | The space ID returned by v2. |
+| ConfluenceCloud.Content.parentId | String | The parent page ID, when returned for a page. |
+| ConfluenceCloud.Content.authorId | String | The account ID of the content author. |
+| ConfluenceCloud.Content.createdAt | Date | The creation time in ISO 8601 format. |
+| ConfluenceCloud.Content.space.id | String | The space ID mapped to the legacy path. |
 | ConfluenceCloud.Content.space.key | String | Key of the space that the content is being created in. |
 | ConfluenceCloud.Content.space.name | String | Name of the space that the content is being created in. |
 | ConfluenceCloud.Content.space.type | String | Type of the space that the content is being created in. |
 | ConfluenceCloud.Content.space.status | String | Status of the space that the content is being created in. |
 | ConfluenceCloud.Content.space._links.webui | String | Web user interface link to the space that the content is being created in. |
-| ConfluenceCloud.Content.space._links.self | String | Link to the space that the content is being created in. |
-| ConfluenceCloud.Content.history.latest | Boolean | Whether the content is the latest content. |
-| ConfluenceCloud.Content.history.createdBy.type | String | Type of the user who created the content. |
 | ConfluenceCloud.Content.history.createdBy.accountId | String | Account ID of the user creating the content. |
-| ConfluenceCloud.Content.history.createdBy.accountType | String | Account type of the user creating the content. |
-| ConfluenceCloud.Content.history.createdBy.email | String | Email of the user creating the content. |
-| ConfluenceCloud.Content.history.createdBy.publicName | String | Public name of the user creating the content. |
-| ConfluenceCloud.Content.history.createdBy.profilePicture.path | String | Profile picture path of the user creating the content. |
-| ConfluenceCloud.Content.history.createdBy.profilePicture.width | Number | Width in pixels of the profile picture of the user. |
-| ConfluenceCloud.Content.history.createdBy.profilePicture.height | Number | Height in pixels of the profile picture of the user. |
-| ConfluenceCloud.Content.history.createdBy.profilePicture.isDefault | Boolean | Whether the profile picture is the default profile picture. |
-| ConfluenceCloud.Content.history.createdBy.displayName | String | Display name of the user who created the content. |
-| ConfluenceCloud.Content.history.createdBy.isExternalCollaborator | Boolean | Whether the user is an external collaborator. |
-| ConfluenceCloud.Content.history.createdBy._links.self | String | Link to the creator of the content. |
 | ConfluenceCloud.Content.history.createdDate | Date | Date and time, in ISO 8601 format, when the content was created. |
-| ConfluenceCloud.Content.history._links.self | String | Link to the history of the content |
-| ConfluenceCloud.Content.version.by.type | String | Type of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.accountId | String | Account ID of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.accountType | String | Account type of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.email | String | Email of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.publicName | String | Public name of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.profilePicture.path | String | Profile picture of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.profilePicture.width | Number | Width in pixels of the profile picture of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.profilePicture.height | Number | Height in pixels of the profile picture of the user who last updated the content. |
-| ConfluenceCloud.Content.version.by.profilePicture.isDefault | Boolean | Whether the profile picture is the default profile picture. |
-| ConfluenceCloud.Content.version.by.displayName | String | Display name of the user  who last updated the content. |
-| ConfluenceCloud.Content.version.by.isExternalCollaborator | Boolean | Whether the user is an external collaborator. |
-| ConfluenceCloud.Content.version.by._links.self | String | Link to the user who last updated the content. |
-| ConfluenceCloud.Content.version.when | Date | Date and time, in ISO 8601 format, when the content was updated. |
-| ConfluenceCloud.Content.version.friendlyWhen | String | Displays when the content was created. |
+| ConfluenceCloud.Content.version.authorId | String | The account ID of the version author. |
+| ConfluenceCloud.Content.version.createdAt | Date | The creation time of the version in ISO 8601 format. |
 | ConfluenceCloud.Content.version.message | String | Message of the updated content. |
 | ConfluenceCloud.Content.version.number | Number | Version number of the updated content. |
 | ConfluenceCloud.Content.version.minorEdit | Boolean | Whether the edit was minor. |
-| ConfluenceCloud.Content.version.confRev | String | The revision ID provided by Confluence to be used as a revision in Synchrony. |
-| ConfluenceCloud.Content.version.contentTypeModified | Boolean | True if the content type is modified in the version. \(e.g., page to blog\) |
-| ConfluenceCloud.Content.version._links.self | String | Link to the new version of the content. |
-| ConfluenceCloud.Content.ancestors.id | String | ID of the parent page of the content. |
-| ConfluenceCloud.Content.ancestors.type | String | Type of the parent page of the content. |
-| ConfluenceCloud.Content.ancestors.status | String | Status of the parent page of the content. |
-| ConfluenceCloud.Content.ancestors.title | String | Title of the parent page of the content. |
-| ConfluenceCloud.Content.ancestors.extensions.position | Number | The content extension position. |
-| ConfluenceCloud.Content.ancestors._links.self | String | Link to the parent page of the content. |
-| ConfluenceCloud.Content.ancestors._links.tinyui | String | Tiny link to the parent page of the content. |
-| ConfluenceCloud.Content.ancestors._links.editui | String | Edit user interface link to the parent page of the content. |
-| ConfluenceCloud.Content.ancestors._links.webui | String | Web user interface link to the parent page of the content. |
-| ConfluenceCloud.Content.container.id | Number | ID of the container of the content. |
-| ConfluenceCloud.Content.container.key | String | Key of the container of the content. |
-| ConfluenceCloud.Content.container.name | String | Name of the container of the content. |
-| ConfluenceCloud.Content.container.type | String | Type of the container of the content. |
-| ConfluenceCloud.Content.container.status | String | Status of the container of the content. |
-| ConfluenceCloud.Content.container._links.webui | String | Web user interface link to the container of the content. |
-| ConfluenceCloud.Content.container._links.self | String | Link to the container of the content. |
 | ConfluenceCloud.Content.body.storage.value | String | The body of the new content. |
 | ConfluenceCloud.Content.body.storage.representation | String | Representation format of the content. |
-| ConfluenceCloud.Content.extensions.position | Number | The content extension position. |
-| ConfluenceCloud.Content._links.editui | String | Edit user interface link of the content. |
+| ConfluenceCloud.Content.body.atlas_doc_format.value | String | The body in Atlassian Document Format, when returned. |
+| ConfluenceCloud.Content.body.atlas_doc_format.representation | String | The representation (atlas_doc_format), when returned. |
 | ConfluenceCloud.Content._links.webui | String | Web user interface link of the content. |
-| ConfluenceCloud.Content._links.context | String | Context link of the content. |
-| ConfluenceCloud.Content._links.self | String | Link to the content. |
 | ConfluenceCloud.Content._links.tinyui | String | Tiny link of the content. |
-| ConfluenceCloud.Content._links.collection | String | Collection link of the content. |
 | ConfluenceCloud.Content._links.base | String | Base link to the content. |
 
 #### Command Example
 
-```!confluence-cloud-content-create title="XSOAR_Page_234567" type=page space_key="XSOAR"```
+```!confluence-cloud-content-create title="Demo Page" type=page space_key="ABC" body_value="<p>Demo body.</p>" body_representation=storage```
 
 #### Context Example
 
@@ -2348,144 +2322,41 @@ Note: To view the expansion of content properties, execute confluence-cloud-cont
 {
     "ConfluenceCloud": {
         "Content": {
-            "_expandable": {
-                "children": "/rest/api/content/16711862/child",
-                "descendants": "/rest/api/content/16711862/descendant",
-                "restrictions": "/rest/api/content/16711862/restriction/byOperation"
-            },
             "_links": {
-                "base": "https://xsoar-bd.atlassian.net/wiki",
-                "collection": "/rest/api/content",
-                "context": "/wiki",
-                "editui": "/pages/resumedraft.action?draftId=16711862",
-                "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/content/16711862",
-                "tinyui": "/x/tgD-/",
-                "webui": "/spaces/XSOAR/pages/16711862/XSOAR_Page_234567"
+                "base": "https://example.atlassian.net/wiki",
+                "webui": "/spaces/ABC/pages/123456/Demo+Page"
             },
             "body": {
                 "storage": {
-                    "_expandable": {
-                        "content": "/rest/api/content/16711862"
-                    },
+                    "value": "<p>Demo body.</p>",
                     "representation": "storage"
                 }
             },
-            "container": {
-                "_expandable": {
-                    "lookAndFeel": "/rest/api/settings/lookandfeel?spaceKey=XSOAR",
-                    "settings": "/rest/api/space/XSOAR/settings",
-                    "theme": "/rest/api/space/XSOAR/theme"
-                },
-                "_links": {
-                    "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/space/XSOAR",
-                    "webui": "/spaces/XSOAR"
-                },
-                "history": {
-                    "createdBy": {
-                        "_links": {
-                            "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/user?accountId=5ff2e30b4d2179006ea18449"
-                        },
-                        "accountId": "5ff2e30b4d2179006ea18449",
-                        "accountType": "atlassian",
-                        "displayName": "John Doe",
-                        "email": "dummy.dummy@dummy.com",
-                        "isExternalCollaborator": false,
-                        "profilePicture": {
-                            "height": 48,
-                            "isDefault": false,
-                            "path": "/wiki/aa-avatar/5ff2e30b4d2179006ea18449",
-                            "width": 48
-                        },
-                        "publicName": "John Doe",
-                        "type": "known"
-                    },
-                    "createdDate": "2021-08-06T06:18:11.470Z"
-                },
-                "id": 2064386,
-                "key": "XSOAR",
-                "name": "XSOAR_Project",
-                "status": "current",
-                "type": "global"
-            },
-            "extensions": {
-                "position": 618
-            },
             "history": {
-                "_links": {
-                    "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/content/16711862/history"
-                },
                 "createdBy": {
-                    "_links": {
-                        "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/user?accountId=5ff2e30b4d2179006ea18449"
-                    },
-                    "accountId": "5ff2e30b4d2179006ea18449",
-                    "accountType": "atlassian",
-                    "displayName": "John Doe",
-                    "email": "dummy.dummy@dummy.com",
-                    "isExternalCollaborator": false,
-                    "profilePicture": {
-                        "height": 48,
-                        "isDefault": false,
-                        "path": "/wiki/aa-avatar/5ff2e30b4d2179006ea18449",
-                        "width": 48
-                    },
-                    "publicName": "John Doe",
-                    "type": "known"
+                    "accountId": "example-author"
                 },
-                "createdDate": "2021-09-02T06:36:33.937Z",
-                "latest": true
+                "createdDate": "2026-01-15T12:34:56Z"
             },
-            "id": "16711862",
+            "id": "123456",
+            "spaceId": "42",
+            "authorId": "example-author",
+            "createdAt": "2026-01-15T12:34:56Z",
             "space": {
-                "_expandable": {
-                    "lookAndFeel": "/rest/api/settings/lookandfeel?spaceKey=XSOAR",
-                    "settings": "/rest/api/space/XSOAR/settings",
-                    "theme": "/rest/api/space/XSOAR/theme"
-                },
-                "_links": {
-                    "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/space/XSOAR",
-                    "webui": "/spaces/XSOAR"
-                },
-                "id": 2064386,
-                "key": "XSOAR",
-                "name": "XSOAR_Project",
+                "id": "42",
+                "key": "ABC",
+                "name": "Demo Space",
                 "status": "current",
                 "type": "global"
             },
             "status": "current",
-            "title": "XSOAR_Page_234567",
+            "title": "Demo Page",
             "type": "page",
             "version": {
-                "_expandable": {
-                    "content": "/rest/api/content/16711862"
-                },
-                "_links": {
-                    "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/content/16711862/version/1"
-                },
-                "by": {
-                    "_links": {
-                        "self": "https://xsoar-bd.atlassian.net/wiki/rest/api/user?accountId=5ff2e30b4d2179006ea18449"
-                    },
-                    "accountId": "5ff2e30b4d2179006ea18449",
-                    "accountType": "atlassian",
-                    "displayName": "John Doe",
-                    "email": "dummy.dummy@dummy.com",
-                    "isExternalCollaborator": false,
-                    "profilePicture": {
-                        "height": 48,
-                        "isDefault": false,
-                        "path": "/wiki/aa-avatar/5ff2e30b4d2179006ea18449",
-                        "width": 48
-                    },
-                    "publicName": "John Doe",
-                    "type": "known"
-                },
-                "confRev": "confluence$content$16711862.2",
-                "contentTypeModified": false,
-                "friendlyWhen": "just a moment ago",
                 "minorEdit": false,
                 "number": 1,
-                "when": "2021-09-02T06:36:33.937Z"
+                "authorId": "example-author",
+                "createdAt": "2026-01-15T12:34:56Z"
             }
         }
     }
@@ -2496,9 +2367,9 @@ Note: To view the expansion of content properties, execute confluence-cloud-cont
 
 >### Content
 >
->|ID|Title|Type|Status|Space Name|Created By|Created At|
->|---|---|---|---|---|---|---|
->| 16711862 | [XSOAR_Page_234567](https://xsoar-bd.atlassian.net/wiki/spaces/XSOAR/pages/16711862/XSOAR_Page_234567) | page | current | XSOAR_Project | John Doe | 2021-09-02T06:36:33.937Z |
+>|ID|Title|Type|Status|Space Name|Created At|
+>|---|---|---|---|---|---|
+>| 123456 | [Demo Page](https://example.atlassian.net/wiki/spaces/ABC/pages/123456/Demo+Page) | page | current | Demo Space | 2026-01-15T12:34:56Z |
 
 ### confluence-cloud-comment-create
 
@@ -3687,7 +3558,9 @@ Note: Updating draft content is currently not supported.
 ### confluence-cloud-content-search
 
 ***
-Retrieves a list of content using the Confluence Query Language (CQL).
+Retrieves content using v1 Confluence Query Language (CQL) discovery, then retrieves page and blogpost bodies through REST API v2. Confluence has no equivalent v2 CQL endpoint.
+
+Discovery metadata and cursor pagination are preserved. Other content types are returned as provided by discovery, without body hydration. Each page/blogpost adds at least one API call, plus one per additional body format. Permission, rate-limit, and other hydration errors fail the command instead of returning partial results.
 
 For more information on CQL, see: https://developer.atlassian.com/cloud/confluence/advanced-searching-using-cql/.
 
@@ -3701,11 +3574,13 @@ For more information on CQL, see: https://developer.atlassian.com/cloud/confluen
 | --- | --- | --- |
 | query | The CQL (Confluence Query Language) string that is used to find the requested content. | Required |
 | limit | Number of records to retrieve in the response.<br/><br/>Note: The minimum value supported is 0 and the maximum value supported is int32. Default is 50. | Optional |
-| content_status | Filter the result based on the content status.<br/>Possible values: current, draft, archived.<br/><br/>Note: Supports multiple comma-separated values. Possible values are: . | Optional |
-| next_page_token | Retrieves the next page records for the given query (next_page_token retrieved in previous content response). | Optional |
-| expand | Indicates which properties to expand.<br/>For reference, visit https://developer.atlassian.com/cloud/confluence/rest/api-group-content/#api-wiki-rest-api-content-search-get.<br/><br/>Note: To separate multiple values, use commas. Expanded properties will be populated in context data only. | Optional |
+| content_status | Filter the result based on the content status, such as current, draft, or archived. Supports multiple comma-separated values. | Optional |
+| next_page_token | The cursor from ConfluenceCloud.PageToken.Content.next_page_token in the previous response. Use the same query when requesting the next page. | Optional |
+| expand | Comma-separated expansions. Page/blogpost storage bodies are always retrieved through v2. Additional supported body expansions are body.view and body.atlas_doc_format; body.storage is also accepted. Other body representations are rejected. Non-body expansions are passed to v1 CQL discovery. | Optional |
 
 #### Context Output
+
+Legacy fields below depend on the metadata returned by CQL discovery. The v2 body requests retain that metadata and add native v2 fields for page/blogpost results.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
@@ -3713,13 +3588,17 @@ For more information on CQL, see: https://developer.atlassian.com/cloud/confluen
 | ConfluenceCloud.Content.type | String | Type of the content. |
 | ConfluenceCloud.Content.status | String | Status of the content. |
 | ConfluenceCloud.Content.title | String | Title of the content. |
+| ConfluenceCloud.Content.spaceId | String | The v2 space ID, for pages and blogposts. |
+| ConfluenceCloud.Content.parentId | String | The parent page ID, when returned for a page. |
+| ConfluenceCloud.Content.authorId | String | The v2 author account ID, for pages and blogposts. |
+| ConfluenceCloud.Content.createdAt | Date | The v2 creation time in ISO 8601 format, for pages and blogposts. |
 | ConfluenceCloud.Content.childTypes.attachment.value | Boolean | Whether the attachment has the given content. |
 | ConfluenceCloud.Content.childTypes.attachment._links.self | String | Link to the attachment with the given content. |
 | ConfluenceCloud.Content.childTypes.comment.value | Boolean | Whether a comment is associated with the given content. |
 | ConfluenceCloud.Content.childTypes.comment._links.self | String | Link to the comment associated with the given content. |
 | ConfluenceCloud.Content.childTypes.page.value | Boolean | Whether the page is associated with the given content. |
 | ConfluenceCloud.Content.childTypes.page._links.self | String | Link to the page associated with the given content. |
-| ConfluenceCloud.Content.space.id | Number | ID of the space that the content is being created in. |
+| ConfluenceCloud.Content.space.id | String | The space ID; mapped from v2 for pages and blogposts. |
 | ConfluenceCloud.Content.space.key | String | Key of the space that the content is being created in. |
 | ConfluenceCloud.Content.space.name | String | Name of the space that the content is being created in. |
 | ConfluenceCloud.Content.space.type | String | Type of the space that the content is being created in. |
@@ -3757,6 +3636,8 @@ For more information on CQL, see: https://developer.atlassian.com/cloud/confluen
 | ConfluenceCloud.Content.version.friendlyWhen | String | Displays when the content was created. |
 | ConfluenceCloud.Content.version.message | String | Message of the updated content. |
 | ConfluenceCloud.Content.version.number | Number | Version number of the updated content. |
+| ConfluenceCloud.Content.version.authorId | String | The v2 version author account ID, for pages and blogposts. |
+| ConfluenceCloud.Content.version.createdAt | Date | The v2 version creation time in ISO 8601 format, for pages and blogposts. |
 | ConfluenceCloud.Content.version.minorEdit | Boolean | Whether the edit was minor. |
 | ConfluenceCloud.Content.version.confRev | String | The revision ID provided by Confluence to be used as a revision in Synchrony. |
 | ConfluenceCloud.Content.version.contentTypeModified | Boolean | True if the content type is modified in the version. \(e.g., page to blog\). |
@@ -3771,15 +3652,27 @@ For more information on CQL, see: https://developer.atlassian.com/cloud/confluen
 | ConfluenceCloud.Content.container.status | String | Status of the container of the content. |
 | ConfluenceCloud.Content.container._links.webui | String | Web user interface link to the container of the content. |
 | ConfluenceCloud.Content.container._links.self | String | Link to the container of the content. |
-| ConfluenceCloud.Content.body.storage.value | String | The body of the new content. |
+| ConfluenceCloud.Content.body.storage.value | String | The storage-format body retrieved through v2 for a page or blogpost. |
 | ConfluenceCloud.Content.body.storage.representation | String | Representation format of the content. |
+| ConfluenceCloud.Content.body.view.value | String | The rendered body, when body.view is requested. |
+| ConfluenceCloud.Content.body.view.representation | String | The body representation (view), when requested. |
+| ConfluenceCloud.Content.body.atlas_doc_format.value | String | The body in Atlassian Document Format, when requested. |
+| ConfluenceCloud.Content.body.atlas_doc_format.representation | String | The body representation (atlas_doc_format), when requested. |
 | ConfluenceCloud.Content.extensions.position | Number | The content extension position. |
 | ConfluenceCloud.Content._links.editui | String | Edit the user interface link of the content. |
 | ConfluenceCloud.Content._links.webui | String | Web user interface link of the content. |
 | ConfluenceCloud.Content._links.self | String | Link to the content. |
 | ConfluenceCloud.Content._links.tinyui | String | Tiny link of the content. |
-| ConfluenceCloud.PageToken.name | String | The command name. |
-| ConfluenceCloud.PageToken.next_token | String | The next page token. |
+| ConfluenceCloud.PageToken.Content.name | String | The command name. |
+| ConfluenceCloud.PageToken.Content.next_page_token | String | The cursor to pass to next_page_token for the next page of CQL results. |
+
+#### Command Examples
+
+`!confluence-cloud-content-search query="type=page AND space=ABC"`
+
+`!confluence-cloud-content-search query="type=page AND space=ABC" expand="body.view"`
+
+Storage bodies are available at `ConfluenceCloud.Content.body.storage.value`. When requested, rendered bodies are available at `ConfluenceCloud.Content.body.view.value`.
 
 ### confluence-cloud-user-list
 
@@ -4041,7 +3934,9 @@ Retrieves a list of events from the Atlassian Confluence Cloud instance.
 ### confluence-cloud-content-get
 
 ***
-Retrieves a piece of content (e.g., page, blogpost) from Confluence Cloud by its ID.
+Retrieves a page or blogpost, including its storage-format body, using REST API v2. Results remain under `ConfluenceCloud.Content`.
+
+The command tries the page endpoint first and falls back to the blogpost endpoint only on HTTP 404. Other errors propagate without fallback. Comments and attachments are not supported. Space names/keys, creator display names, and full ancestor chains are not retrieved; available IDs and creation metadata are mapped to legacy paths.
 
 #### Base Command
 
@@ -4051,7 +3946,7 @@ Retrieves a piece of content (e.g., page, blogpost) from Confluence Cloud by its
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| content_id | The ID of the content to retrieve. | Required |
+| content_id | The ID of the page or blogpost to retrieve, including its storage body. | Required |
 
 #### Context Output
 
@@ -4059,23 +3954,24 @@ Retrieves a piece of content (e.g., page, blogpost) from Confluence Cloud by its
 | --- | --- | --- |
 | ConfluenceCloud.Content.id | String | The content ID. |
 | ConfluenceCloud.Content.type | String | The type of the content (e.g., page, blogpost). |
-| ConfluenceCloud.Content.ari | String | The Atlassian Resource Identifier (ARI) for the content. |
-| ConfluenceCloud.Content.base64EncodedAri | String | The Base64 encoded ARI of the content. |
 | ConfluenceCloud.Content.status | String | The status of the content (e.g., current, archived, draft). |
 | ConfluenceCloud.Content.title | String | The title of the content. |
 | ConfluenceCloud.Content.body | Unknown | The body of the content. |
 | ConfluenceCloud.Content.body.storage.value | String | The raw storage-format value of the content body (may contain HTML/XML). |
-| ConfluenceCloud.Content.body.storage.representation | String | The representation format of the body (e.g., storage, view). |
-| ConfluenceCloud.Content.body.storage.embeddedContent | Unknown | A list of embedded content objects in the body. |
-| ConfluenceCloud.Content.body.storage._expandable | String | Link to the content resource for the body. |
-| ConfluenceCloud.Content.extensions.position | Number | Position of the content in the page tree or order. |
-| ConfluenceCloud.Content._links.editui | String | Link to edit the content in the UI. |
+| ConfluenceCloud.Content.body.storage.representation | String | The representation format of the body (storage). |
+| ConfluenceCloud.Content.spaceId | String | The space ID returned by v2. |
+| ConfluenceCloud.Content.space.id | String | The space ID mapped to the legacy path. |
+| ConfluenceCloud.Content.parentId | String | The parent page ID, when returned for a page. |
+| ConfluenceCloud.Content.authorId | String | The account ID of the content author. |
+| ConfluenceCloud.Content.createdAt | Date | The creation time in ISO 8601 format. |
+| ConfluenceCloud.Content.history.createdBy.accountId | String | The author account ID mapped to the legacy history path. |
+| ConfluenceCloud.Content.history.createdDate | Date | The creation time mapped to the legacy history path. |
+| ConfluenceCloud.Content.version.number | Number | The version number. |
+| ConfluenceCloud.Content.version.authorId | String | The account ID of the version author. |
+| ConfluenceCloud.Content.version.createdAt | Date | The creation time of the version in ISO 8601 format. |
+| ConfluenceCloud.Content.version.message | String | The message associated with the version. |
 | ConfluenceCloud.Content._links.webui | String | Web UI link to the content. |
-| ConfluenceCloud.Content._links.edituiv2 | String | Link to edit the content in the new UI. |
-| ConfluenceCloud.Content._links.context | String | Context path of the Confluence instance. |
-| ConfluenceCloud.Content._links.self | String | REST API self link for the content. |
 | ConfluenceCloud.Content._links.tinyui | String | Tiny link to the content. |
-| ConfluenceCloud.Content._links.collection | String | Link to the collection of content resources. |
 | ConfluenceCloud.Content._links.base | String | Base URL of the Confluence site. |
 
 #### Command Example
@@ -4090,28 +3986,34 @@ Retrieves a piece of content (e.g., page, blogpost) from Confluence Cloud by its
     "Content": {
       "id": "123456",
       "type": "page",
-      "ari": "ari:cloud:confluence::content/123456",
-      "base64EncodedAri": "YXJpOmNsb3VkOmNvbmZsdWVuY2U6OmNvbnRlbnQvMTIzNDU2",
       "status": "current",
       "title": "Demo Page",
+            "spaceId": "42",
+            "authorId": "example-author",
+            "createdAt": "2026-01-15T12:34:56Z",
+            "space": {
+                "id": "42"
+            },
+            "history": {
+                "createdBy": {
+                    "accountId": "example-author"
+                },
+                "createdDate": "2026-01-15T12:34:56Z"
+            },
       "body": {
         "storage": {
           "value": "<p>This is a demo body.</p>",
-          "representation": "storage",
-          "embeddedContent": []
+                    "representation": "storage"
         }
       },
-      "extensions": {
-        "position": 42
+            "version": {
+                "number": 1,
+                "authorId": "example-author",
+                "createdAt": "2026-01-15T12:34:56Z"
       },
       "_links": {
-        "editui": "/pages/editpage.action?pageId=123456",
-        "edituiv2": "/wiki/edit-v2/123456",
         "webui": "/spaces/ABC/pages/123456/Demo+Page",
-        "context": "/wiki",
-        "self": "https://example.atlassian.net/wiki/rest/api/content/123456",
         "tinyui": "/x/abc123",
-        "collection": "/rest/api/content",
         "base": "https://example.atlassian.net/wiki"
       }
     }
