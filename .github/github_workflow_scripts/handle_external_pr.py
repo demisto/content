@@ -644,7 +644,7 @@ def main():
             f"credit for your generous contribution please follow this [link]"
             f"(https://xsoar.pan.dev/docs/packs/packs-format#contributorsjson)."
         )
-    if XSOAR_SUPPORT_LEVEL_LABEL or COMMUNITY_SUPPORT_LEVEL_LABEL in labels_to_add and ver != "1.0.0":
+    if (XSOAR_SUPPORT_LEVEL_LABEL in labels_to_add or PARTNER_SUPPORT_LEVEL_LABEL in labels_to_add) and ver != "1.0.0":
         pr.create_issue_comment(contributors_body)
 
     post_ai_review_introduction(pr, reviewers, t)
