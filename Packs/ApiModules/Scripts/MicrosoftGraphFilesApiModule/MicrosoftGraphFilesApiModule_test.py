@@ -3128,3 +3128,41 @@ def test_get_driveitem_analytics_command_no_data(mocker: MockerFixture):
 
     assert "No analytics data was returned for item item-1" in result.readable_output
     assert "tenant plan" in result.readable_output
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"credentials_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+    ],
+)
+def test_run_integration_auth_id_precedence(mocker: MockerFixture, id_params: dict, expected_auth_id: str):
+    """
+    Given:
+        - Different combinations of the 'credentials_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - run_microsoft_graph_files_integration() is called with the test-module command.
+    Then:
+        - MsGraphClient is instantiated with auth_id by precedence:
+          'credentials_auth_id.identifier' > 'credentials_auth_id.password' > 'auth_id'.
+    """
+    from MicrosoftGraphFilesApiModule import run_microsoft_graph_files_integration
+
+    params = {"tenant_id": "tenant-id", "enc_key": "enc-key", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("MicrosoftGraphFilesApiModule.MsGraphClient")
+    mocker.patch("MicrosoftGraphFilesApiModule.test_function", return_value="ok")
+    mocker.patch("MicrosoftGraphFilesApiModule.return_results")
+    mock_return_error = mocker.patch("MicrosoftGraphFilesApiModule.return_error")
+
+    run_microsoft_graph_files_integration()
+
+    mock_return_error.assert_not_called()
+    assert mock_client_cls.call_args[1]["auth_id"] == expected_auth_id

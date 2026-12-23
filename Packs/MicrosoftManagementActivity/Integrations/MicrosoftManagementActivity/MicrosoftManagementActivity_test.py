@@ -858,3 +858,41 @@ def test_auth_reset(mocker):
     reset_auth_mock.assert_called_once()
     get_access_token_mock.assert_not_called()
     assert return_results_mock.called
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"credentials_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+    ],
+)
+def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
+    """
+    Given:
+        - Different combinations of the 'credentials_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - main() is called with the test-module command.
+    Then:
+        - Client is instantiated with auth_and_token_url by precedence:
+          'credentials_auth_id.identifier' > 'credentials_auth_id.password' > 'auth_id'.
+    """
+    import demistomock as demisto
+    from MicrosoftManagementActivity import main
+
+    params = {"enc_key": "client_secret", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("MicrosoftManagementActivity.Client")
+    mock_client_cls.return_value.get_access_token_data.return_value = ("token", {"tid": "tenant"})
+    mocker.patch("MicrosoftManagementActivity.test_module", return_value="ok")
+    mocker.patch("MicrosoftManagementActivity.return_results")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["auth_and_token_url"] == expected_auth_id
