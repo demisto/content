@@ -1,21 +1,533 @@
+register_module_line('Atlassian Confluence Cloud', 'start', __line__())
+CONSTANT_PACK_VERSION = '1.3.1'
+demisto.debug('pack id = AtlassianConfluenceCloud, pack version = 1.3.1')
 import json
 import re
 import urllib.parse
 from collections.abc import Callable
 from typing import Final
 
-import demistomock as demisto  # noqa: F401
+
 import requests
 import urllib3
-from CommonServerPython import *  # noqa: F401
+
 from markdownify import markdownify
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
-from CommonServerUserPython import *  # noqa
+
 
 # Import AtlassianApiModule for OAuth support
-from AtlassianApiModule import *  # type: ignore[import,assignment] # noqa: F401
+
+### GENERATED CODE ###: from AtlassianApiModule import *
+# This code was inserted in place of an API module.
+register_module_line('AtlassianApiModule', 'start', __line__(), wrapper=-3)
+"""Atlassian API Module - Shared OAuth 2.0 functionality for Atlassian products (Jira, Confluence)."""
+
+import base64
+import hashlib
+import os
+import re
+import time
+from abc import ABC, abstractmethod
+import requests
+
+
+ATLASSIAN_AUTH_URL = "https://auth.atlassian.com"
+
+
+class AtlassianOAuthClient(ABC):
+    """
+    Abstract base class for Atlassian OAuth 2.0 authentication.
+
+    This class provides common OAuth 2.0 functionality for Atlassian Cloud products.
+    Child classes should implement the abstract methods for their specific use cases.
+    """
+
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        callback_url: str,
+        cloud_id: str = "",
+        verify: bool = True,
+        proxy: bool = False,
+    ):
+        """
+        Initialize the Atlassian OAuth client.
+
+        Args:
+            client_id: OAuth 2.0 Client ID
+            client_secret: OAuth 2.0 Client Secret
+            callback_url: OAuth callback/redirect URL
+            cloud_id: Jira Cloud ID (required for Cloud instances)
+            verify: Whether to verify SSL certificates
+            proxy: Whether to use proxy settings
+        """
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.callback_url = callback_url
+        self.cloud_id = cloud_id
+        self.verify = verify
+        self.proxy = proxy
+
+    @abstractmethod
+    def get_oauth_scopes(self) -> list[str]:
+        """
+        Return the list of OAuth scopes required for this integration.
+
+        Returns:
+            List of OAuth scope strings
+        """
+
+    def get_access_token(self) -> str:
+        """
+        Get the access token from integration context or refresh if expired.
+
+        Returns:
+            Valid access token
+
+        Raises:
+            DemistoException: If no access token or refresh token is available
+        """
+        integration_context = get_integration_context()
+        token = integration_context.get("token", "")
+
+        if not token:
+            raise DemistoException(
+                "No access token configured. Please complete the authorization process using "
+                "the oauth-start and oauth-complete commands"
+            )
+
+        # Check if token is expired (with 10 second buffer)
+        valid_until = integration_context.get("valid_until", 0)
+        current_time = time.time()
+
+        if current_time >= valid_until - 10:
+            refresh_token = integration_context.get("refresh_token", "")
+            if not refresh_token:
+                raise DemistoException("No refresh token configured. Please complete the authorization process")
+            # Refresh the access token
+            self.oauth2_retrieve_access_token(refresh_token=refresh_token)
+            integration_context = get_integration_context()
+            token = integration_context.get("token", "")
+
+        return token
+
+    def oauth2_retrieve_access_token(self, code: str = "", refresh_token: str = "") -> None:
+        """
+        Exchange authorization code or refresh token for access token.
+
+        Args:
+            code: Authorization code from OAuth callback
+            refresh_token: Refresh token for renewing access token
+
+        Raises:
+            DemistoException: If both or neither code and refresh_token are provided
+        """
+        if code and refresh_token:
+            raise DemistoException("Both authorization code and refresh token were provided. Please provide only one")
+        if not (code or refresh_token):
+            raise DemistoException("No authorization code or refresh token provided")
+
+        grant_type = "authorization_code" if code else "refresh_token"
+        data = assign_params(
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+            code=code,
+            redirect_uri=self.callback_url if code else "",
+            refresh_token=refresh_token,
+            grant_type=grant_type,
+        )
+
+        token_url = urljoin(ATLASSIAN_AUTH_URL, "oauth/token")
+        demisto.debug(f"Requesting OAuth token from {token_url} with grant_type={grant_type}")
+        try:
+            response = requests.post(
+                token_url,
+                data=data,
+                verify=self.verify,
+                proxies=handle_proxy() if self.proxy else None,
+                timeout=60,
+            )
+            response.raise_for_status()
+        except requests.exceptions.HTTPError as e:
+            demisto.debug(f"OAuth token request failed with status {e.response.status_code}: {e.response.text}")
+            raise DemistoException(f"Failed to retrieve OAuth token (HTTP {e.response.status_code}): {e.response.text}") from e
+        except requests.exceptions.RequestException as e:
+            demisto.debug(f"OAuth token request failed: {e}")
+            raise DemistoException(f"Failed to connect to OAuth token endpoint: {e}") from e
+
+        res_access_token = response.json()
+        demisto.debug("Successfully retrieved OAuth token")
+
+        integration_context = get_integration_context()
+        new_authorization_context = {
+            "token": res_access_token.get("access_token", ""),
+            "scopes": res_access_token.get("scope", ""),
+            "valid_until": time.time() + res_access_token.get("expires_in", 0),
+            "refresh_token": res_access_token.get("refresh_token", ""),
+        }
+        integration_context |= new_authorization_context
+        set_integration_context(integration_context)
+
+    def oauth_start(self) -> str:
+        """
+        Start OAuth flow and return authorization URL.
+
+        Constructs the Atlassian OAuth 2.0 (3LO) authorization URL with all required
+        parameters including the 'state' parameter (required by Atlassian).
+
+        Returns:
+            Authorization URL for user to visit
+
+        Raises:
+            DemistoException: If no URL is returned
+        """
+        scopes = self.get_oauth_scopes()
+
+        # Generate a random state parameter for CSRF protection (required by Atlassian)
+        state = base64.urlsafe_b64encode(os.urandom(24)).decode("utf-8")
+
+        # Store state in integration context for validation on callback
+        integration_context = get_integration_context()
+        integration_context["oauth_state"] = state
+        set_integration_context(integration_context)
+
+        params = assign_params(
+            audience="api.atlassian.com",
+            client_id=self.client_id,
+            scope=" ".join(scopes),
+            redirect_uri=self.callback_url,
+            state=state,
+            response_type="code",
+            prompt="consent",
+        )
+
+        # Build the authorization URL directly instead of making a request
+        # Atlassian OAuth 2.0 (3LO) requires the user to visit the URL directly
+        from urllib.parse import urlencode
+
+        auth_url = f"{ATLASSIAN_AUTH_URL}/authorize?{urlencode(params)}"
+
+        return auth_url
+
+    def oauth_complete(self, code: str) -> None:
+        """
+        Complete OAuth flow by exchanging authorization code for tokens.
+
+        Args:
+            code: Authorization code from OAuth callback
+        """
+        self.oauth2_retrieve_access_token(code=code)
+
+    def test_connection(self) -> None:
+        """
+        Test the OAuth connection by attempting to get an access token.
+
+        Raises:
+            DemistoException: If authentication fails
+        """
+        self.get_access_token()
+
+
+class JiraCloudOAuthClient(AtlassianOAuthClient):
+    """OAuth client specifically for Jira Cloud instances."""
+
+    def get_oauth_scopes(self) -> list[str]:
+        """
+        Return the OAuth scopes required for Jira Cloud.
+
+        The audit log API requires both the classic 'manage:jira-configuration' scope
+        and the granular 'read:audit-log:jira' scope. The classic scope is needed because
+        the audit endpoint is an admin-level API. Both must also be configured in the
+        Atlassian Developer Console for the OAuth app.
+
+        Returns:
+            List of required OAuth scopes
+        """
+        return [
+            "read:audit-log:jira",  # Granular scope for audit log access
+            "manage:jira-configuration",  # Classic admin scope required by audit API
+            "read:jira-work",  # Required for API v3 access
+            "read:jira-user",  # User info access
+            "offline_access",  # For refresh token
+        ]
+
+
+class ConfluenceCloudOAuthClient(AtlassianOAuthClient):
+    """OAuth client specifically for Confluence Cloud instances."""
+
+    def get_oauth_scopes(self) -> list[str]:
+        """
+        Return the OAuth scopes required for Confluence Cloud.
+
+        This is the full granular scope set required to authorize both the v2
+        page/blogpost/space/comment commands and the retained v1 search/user/group/audit
+        commands with a single access token. Granular scopes must not be mixed with
+        classic scopes in the same authorize request.
+
+        Returns:
+            List of required OAuth scopes
+        """
+        return [
+            "read:content:confluence",
+            "write:content:confluence",
+            "read:content-details:confluence",
+            "read:space-details:confluence",
+            "delete:content:confluence",
+            "read:audit-log:confluence",
+            "read:page:confluence",
+            "write:page:confluence",
+            "delete:page:confluence",
+            "read:blogpost:confluence",
+            "write:blogpost:confluence",
+            "delete:blogpost:confluence",
+            "read:custom-content:confluence",
+            "write:custom-content:confluence",
+            "delete:custom-content:confluence",
+            "read:comment:confluence",
+            "write:comment:confluence",
+            "delete:comment:confluence",
+            "read:template:confluence",
+            "write:template:confluence",
+            "read:label:confluence",
+            "write:label:confluence",
+            "read:watcher:confluence",
+            "read:space:confluence",
+            "write:space:confluence",
+            "delete:space:confluence",
+            "read:group:confluence",
+            "offline_access",  # For refresh token
+        ]
+
+
+class JiraOnPremOAuthClient(AtlassianOAuthClient):
+    """OAuth client specifically for Jira On-Prem/Data Center instances."""
+
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        callback_url: str,
+        server_url: str,
+        verify: bool = True,
+        proxy: bool = False,
+    ):
+        """
+        Initialize the Jira On-Prem OAuth client.
+
+        Args:
+            client_id: OAuth 2.0 Client ID
+            client_secret: OAuth 2.0 Client Secret
+            callback_url: OAuth callback/redirect URL
+            server_url: Jira server URL (e.g., https://jira.company.com)
+            verify: Whether to verify SSL certificates
+            proxy: Whether to use proxy settings
+        """
+        super().__init__(
+            client_id=client_id,
+            client_secret=client_secret,
+            callback_url=callback_url,
+            cloud_id="",  # Not used for on-prem
+            verify=verify,
+            proxy=proxy,
+        )
+        self.server_url = server_url.rstrip("/")
+
+    def get_oauth_scopes(self) -> list[str]:
+        """
+        Return the OAuth scopes required for Jira On-Prem.
+
+        Returns:
+            List of required OAuth scopes (On-Prem uses single scope string)
+        """
+        return ["ADMIN"]
+
+    def oauth_start(self) -> str:
+        """
+        Start OAuth flow for On-Prem and return authorization URL.
+        Uses PKCE (Proof Key for Code Exchange) for enhanced security.
+
+        Returns:
+            Authorization URL for user to visit
+
+        Raises:
+            DemistoException: If no URL is returned
+        """
+        integration_context = get_integration_context()
+        try:
+            # Generate PKCE code verifier and challenge
+            code_verifier = base64.urlsafe_b64encode(os.urandom(40)).decode("utf-8")
+            code_verifier = re.sub("[^a-zA-Z0-9]+", "", code_verifier)
+            code_challenge_bytes = hashlib.sha256(code_verifier.encode("utf-8")).digest()
+            code_challenge = base64.urlsafe_b64encode(code_challenge_bytes).decode("utf-8")
+            code_challenge = code_challenge.replace("=", "")
+
+            # Store code_verifier in integration context for later use
+            integration_context["code_verifier"] = code_verifier
+            set_integration_context(integration_context)
+
+            params = assign_params(
+                client_id=self.client_id,
+                scope=" ".join(self.get_oauth_scopes()),
+                redirect_uri=self.callback_url,
+                code_challenge=code_challenge,
+                code_challenge_method="S256",
+                response_type="code",
+            )
+
+            authorize_url = f"{self.server_url}/rest/oauth2/latest/authorize"
+            demisto.debug(f"Requesting On-Prem OAuth authorization from {authorize_url}")
+            response = requests.get(
+                authorize_url,
+                params=params,
+                verify=self.verify,
+                proxies=handle_proxy() if self.proxy else None,
+                allow_redirects=False,
+                timeout=60,
+            )
+            demisto.debug(f"On-Prem OAuth authorization response status: {response.status_code}")
+
+            if response.url:
+                return response.url
+            raise DemistoException("No authorization URL was returned")
+        except Exception:
+            # Clean up code_verifier from integration context on failure
+            integration_context.pop("code_verifier", None)
+            set_integration_context(integration_context)
+            raise
+
+    def oauth2_retrieve_access_token(self, code: str = "", refresh_token: str = "") -> None:
+        """
+        Exchange authorization code or refresh token for access token (On-Prem version).
+
+        Args:
+            code: Authorization code from OAuth callback
+            refresh_token: Refresh token for renewing access token
+
+        Raises:
+            DemistoException: If both or neither code and refresh_token are provided
+        """
+        if code and refresh_token:
+            raise DemistoException("Both authorization code and refresh token were provided. Please provide only one")
+        if not (code or refresh_token):
+            raise DemistoException("No authorization code or refresh token provided")
+
+        integration_context = get_integration_context()
+        # Pop code_verifier as it's only needed during initial authorization
+        code_verifier = integration_context.pop("code_verifier", "")
+
+        grant_type = "authorization_code" if code else "refresh_token"
+        data = assign_params(
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+            code_verifier=code_verifier if code else "",
+            code=code,
+            redirect_uri=self.callback_url if code else "",
+            refresh_token=refresh_token,
+            grant_type=grant_type,
+        )
+
+        token_url = f"{self.server_url}/rest/oauth2/latest/token"
+        demisto.debug(f"Requesting On-Prem OAuth token from {token_url} with grant_type={grant_type}")
+        try:
+            response = requests.post(
+                token_url,
+                data=data,
+                verify=self.verify,
+                proxies=handle_proxy() if self.proxy else None,
+                timeout=60,
+            )
+            response.raise_for_status()
+        except requests.exceptions.HTTPError as e:
+            demisto.debug(f"On-Prem OAuth token request failed with status {e.response.status_code}: {e.response.text}")
+            raise DemistoException(
+                f"Failed to retrieve On-Prem OAuth token (HTTP {e.response.status_code}): {e.response.text}"
+            ) from e
+        except requests.exceptions.RequestException as e:
+            demisto.debug(f"On-Prem OAuth token request failed: {e}")
+            raise DemistoException(f"Failed to connect to On-Prem OAuth token endpoint: {e}") from e
+
+        res_access_token = response.json()
+        demisto.debug("Successfully retrieved On-Prem OAuth token")
+
+        new_authorization_context = {
+            "token": res_access_token.get("access_token", ""),
+            "scopes": res_access_token.get("scope", ""),
+            "valid_until": time.time() + res_access_token.get("expires_in", 0),
+            "refresh_token": res_access_token.get("refresh_token", ""),
+        }
+        integration_context |= new_authorization_context
+        set_integration_context(integration_context)
+
+
+def create_atlassian_oauth_client(
+    client_id: str,
+    client_secret: str,
+    callback_url: str,
+    cloud_id: str = "",
+    server_url: str = "",
+    verify: bool = True,
+    proxy: bool = False,
+    product: str = "jira",
+):
+    """
+    Factory function to create an Atlassian OAuth client.
+
+    Automatically determines whether to create a Cloud or On-Prem client
+    based on the presence of cloud_id.
+
+    Args:
+        client_id: OAuth 2.0 Client ID
+        client_secret: OAuth 2.0 Client Secret
+        callback_url: OAuth callback/redirect URL
+        cloud_id: Cloud ID (if provided, creates Cloud client)
+        server_url: Server URL (for On-Prem instances)
+        verify: Whether to verify SSL certificates
+        proxy: Whether to use proxy settings
+        product: Product type ('jira' or 'confluence')
+
+    Returns:
+        Configured Cloud or On-Prem OAuth client instance
+    """
+    if cloud_id:
+        # Cloud instance
+        if product.lower() == "confluence":
+            return ConfluenceCloudOAuthClient(
+                client_id=client_id,
+                client_secret=client_secret,
+                callback_url=callback_url,
+                cloud_id=cloud_id,
+                verify=verify,
+                proxy=proxy,
+            )
+        else:
+            return JiraCloudOAuthClient(
+                client_id=client_id,
+                client_secret=client_secret,
+                callback_url=callback_url,
+                cloud_id=cloud_id,
+                verify=verify,
+                proxy=proxy,
+            )
+    else:
+        # On-Prem instance (currently only Jira is supported)
+        return JiraOnPremOAuthClient(
+            client_id=client_id,
+            client_secret=client_secret,
+            callback_url=callback_url,
+            server_url=server_url,
+            verify=verify,
+            proxy=proxy,
+        )
+
+
+# Backward-compatible alias for integrations that import by the old name
+create_jira_oauth_client = create_atlassian_oauth_client
+
+register_module_line('AtlassianApiModule', 'end', __line__(), wrapper=1)
+### END GENERATED CODE ###  # type: ignore[import,assignment] # noqa: F401
 
 # Disable insecure warnings
 urllib3.disable_warnings()  # pylint: disable=no-member
@@ -221,7 +733,7 @@ class Client(BaseClient):
         Function to make http requests using inbuilt _http_request() method.
         """
 
-        kwargs["ok_codes"] = (200, 201, 204)
+        kwargs.setdefault("ok_codes", (200, 201, 204))
         kwargs["error_handler"] = self.exception_handler
         kwargs["resp_type"] = "response"
         return super()._http_request(*args, **kwargs)
@@ -1684,10 +2196,80 @@ def confluence_cloud_user_list_command(client: Client, args: dict[str, str]) -> 
     )
 
 
+def get_content_v2(
+    client: Client, content_id: str, content_type: str = "", body_format: str = "storage", status: str = ""
+) -> dict[str, Any]:
+    """Retrieve a page or blogpost body; only a page 404 triggers blogpost fallback."""
+    if not content_id:
+        raise ValueError(MESSAGES["MISSING_CONTENT_ID"])
+    if content_type and content_type not in LEGAL_CONTENT_TYPES:
+        raise ValueError(MESSAGES["INVALID_CONTENT_TYPE"])
+    if body_format not in LEGAL_BODY_FORMAT_V2:
+        raise ValueError(f"Unsupported v2 body format: {body_format}.")
+
+    encoded_id = urllib.parse.quote(str(content_id), safe="")
+    resource_types = [content_type] if content_type else ["page", "blogpost"]
+    for resource_type in resource_types:
+        request_args: dict[str, Any] = {
+            "method": "GET",
+            "url_suffix": f"{CONTENT_V2_CONFIG[resource_type]['url_suffix']}/{encoded_id}",
+            "params": {"body-format": body_format},
+        }
+        if status:
+            request_args["params"]["status"] = status
+        if not content_type and resource_type == "page":
+            request_args["ok_codes"] = (200, 404)
+        response = client.http_request(**request_args)
+        if not content_type and resource_type == "page" and response.status_code == 404:
+            continue
+        return normalize_content_v2(response.json(), resource_type)
+    raise ValueError(f"No page or blogpost found for content ID {content_id}.")
+
+
+def normalize_content_v2(content: dict[str, Any], content_type: str) -> dict[str, Any]:
+    """Map available v2 metadata to legacy paths while retaining native fields.
+
+    V2 does not return all v1 expansions, including full ancestor chains and space
+    names. Do not synthesize metadata that was not returned by the service.
+    """
+    result = dict(content)
+    result["type"] = content_type
+    if content.get("spaceId"):
+        result["space"] = {**content.get("space", {}), "id": content["spaceId"]}
+    history = dict(content.get("history", {}))
+    if content.get("createdAt"):
+        history["createdDate"] = content["createdAt"]
+    if content.get("authorId"):
+        history["createdBy"] = {**history.get("createdBy", {}), "accountId": content["authorId"]}
+    if history:
+        result["history"] = history
+    return result
+
+
+def hydrate_search_content_v2(client: Client, content: dict[str, Any], body_formats: list[str]) -> dict[str, Any]:
+    """Keep CQL metadata and hydrate supported resources using their v2 endpoints."""
+    content_type = content.get("type", "")
+    if content_type not in LEGAL_CONTENT_TYPES:
+        return content
+    result = dict(content)
+    for body_format in body_formats:
+        details = get_content_v2(client, content["id"], content_type, body_format, content.get("status", ""))
+        for key in ("body", "space", "history", "_links", "version"):
+            if key in details:
+                if key == "history" and "createdBy" in details[key]:
+                    details[key]["createdBy"] = {
+                        **result.get(key, {}).get("createdBy", {}), **details[key]["createdBy"]
+                    }
+                details[key] = {**result.get(key, {}), **details[key]}
+        result.update(details)
+    return result
+
+
 def confluence_cloud_content_search_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
     Returns the list of content that matches a Confluence Query Language (CQL) query.
-    The type of content can be a page, blogpost, or comment.
+    CQL discovery remains v1; page and blogpost bodies are retrieved with v2.
+    Other result types are returned as provided by CQL without body hydration.
 
     :type client: ``Client``
     :param client: Client object to be used.
@@ -1700,12 +2282,35 @@ def confluence_cloud_content_search_command(client: Client, args: dict[str, str]
     """
     params = prepare_search_content_argument(args)
 
+    # CQL has no v2 equivalent. Keep v1 discovery but request bodies through v2.
+    body_formats = ["storage"]
+    discovery_expansions = []
+    for expansion in params.get("expand", "").split(","):
+        expansion = expansion.strip()
+        if expansion == "body":
+            continue
+        if expansion.startswith("body."):
+            body_format = expansion.split(".")[1]
+            if body_format not in LEGAL_BODY_FORMAT_V2:
+                raise ValueError(f"Body expansion '{expansion}' is not supported by Confluence REST API v2.")
+            if body_format not in body_formats:
+                body_formats.append(body_format)
+        elif expansion:
+            discovery_expansions.append(expansion)
+    if discovery_expansions:
+        params["expand"] = ",".join(discovery_expansions)
+    else:
+        params.pop("expand", None)
+
     response = client.http_request(method="GET", url_suffix=URL_SUFFIX["CONTENT_SEARCH"], params=params)
     response_json = response.json()
     total_records = response_json.get("results", [])
 
     if not total_records:
         return CommandResults(readable_output=MESSAGES["NO_RECORDS_FOUND"].format("content(s)"))
+
+    total_records = [hydrate_search_content_v2(client, content, body_formats) for content in total_records]
+    response_json = {**response_json, "results": total_records}
 
     # Creating Context data
     context = remove_empty_elements_for_context(total_records)
@@ -1893,7 +2498,7 @@ def confluence_cloud_comment_create_command(client: Client, args: dict[str, str]
 
 def confluence_cloud_content_create_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
-    Create a page or blogpost for a specified space .
+    Create a page or blogpost using v2, resolving the legacy space_key argument.
 
     :type client: ``Client``
     :param client: Client object to be used.
@@ -1905,9 +2510,27 @@ def confluence_cloud_content_create_command(client: Client, args: dict[str, str]
     :rtype: ``CommandResults``
     """
     validate_create_content_args(args)
-    params = prepare_content_create_params(args)
-    response = client.http_request(method="POST", url_suffix=URL_SUFFIX["CONTENT"], json_data=params)
-    response_json = response.json()
+    content_type = args["type"].lower()
+    if content_type == "blogpost" and args.get("ancestor_id"):
+        raise ValueError("ancestor_id is only supported when creating a page.")
+
+    # Keep the public space_key argument and resolve its numeric v2 space ID.
+    v2_args = {**args, "space_id": "pending", "parent_id": args.get("ancestor_id", "")}
+    validate_content_create_args_v2(v2_args)
+    space_response = client.http_request(
+        method="GET", url_suffix=URL_SUFFIX_V2["SPACES"], params={"keys": args["space_key"]}
+    )
+    spaces = space_response.json().get("results", [])
+    space = next((space for space in spaces if space.get("key") == args["space_key"]), None)
+    if not space or not space.get("id"):
+        raise ValueError(f"No accessible Confluence space found for space_key '{args['space_key']}'.")
+    v2_args["space_id"] = str(space["id"])
+    params = prepare_content_create_params_v2(v2_args)
+    response = client.http_request(
+        method="POST", url_suffix=CONTENT_V2_CONFIG[content_type]["url_suffix"], json_data=params
+    )
+    response_json = normalize_content_v2(response.json(), content_type)
+    response_json["space"] = {**space, **response_json.get("space", {})}
     context = remove_empty_elements_for_context(response_json)
     readable_hr = prepare_hr_for_content_create(response_json, "Content")
     return CommandResults(
@@ -2028,7 +2651,7 @@ def get_events(client: Client, args: dict) -> tuple[list[dict], CommandResults]:
 
 def confluence_cloud_content_get_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
-    Execute the confluence-cloud-content-get command. Fetches content details from Confluence Cloud by content ID.
+    Fetch a page or blogpost, including its storage body, using REST API v2.
 
     :type client: ``Client``
     :param client: The client used to send HTTP requests to the Confluence Cloud API.
@@ -2043,10 +2666,7 @@ def confluence_cloud_content_get_command(client: Client, args: dict[str, str]) -
     content_id = args.get("content_id")
     if not content_id:
         raise ValueError(MESSAGES["MISSING_CONTENT_ID"])
-    params = {"expand": "body.storage"}
-    request_url = urljoin(URL_SUFFIX.get("CONTENT"), content_id)
-    response = client.http_request(method="GET", url_suffix=request_url, params=params)
-    response_json = response.json()
+    response_json = get_content_v2(client, content_id)
     context = remove_empty_elements(response_json)
     readable_hr = prepare_hr_for_content_create(response_json, "Content")
 
@@ -2706,3 +3326,5 @@ def main() -> None:  # pragma: no cover
 
 if __name__ in ("__main__", "__builtin__", "builtins"):
     main()
+
+register_module_line('Atlassian Confluence Cloud', 'end', __line__())
