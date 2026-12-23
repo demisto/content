@@ -19,8 +19,8 @@ configuration:
   section: Connect
 - name: creds_client_id
   type: 9
-  displaypassword: ID or Client ID
-  hiddenusername: true
+  display: ID or Client ID
+  hiddenpassword: true
   section: Connect
   required: false
 - name: creds_tenant_id
