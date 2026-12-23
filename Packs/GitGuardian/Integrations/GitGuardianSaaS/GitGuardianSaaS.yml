@@ -50,6 +50,14 @@ configuration:
       - Secret Incidents
       - Audit Logs
     section: Collect
+  - display: Events Fetch Interval
+    name: eventFetchInterval
+    type: 19
+    defaultvalue: "1"
+    additionalinfo: The interval, in minutes, between fetch cycles.
+    required: false
+    section: Collect
+    advanced: true
   - display: Maximum number of events per fetch per type
     name: max_events_per_fetch
     type: 0
@@ -90,7 +98,7 @@ script:
           predefined:
             - Secret Incidents
             - Audit Logs
-  dockerimage: demisto/fastapi:0.125.0.12689358
+  dockerimage: demisto/fastapi:0.168.3.16211938
   isfetchevents: true
   runonce: false
 marketplaces:

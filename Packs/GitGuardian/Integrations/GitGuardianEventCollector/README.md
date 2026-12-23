@@ -7,6 +7,8 @@ For the GitGuardian SaaS platform, use the **GitGuardian SaaS** integration.
 | --- | --- |
 | Server URL | False |
 | API key | True |
+| Fetch events | False |
+| Events Fetch Interval | False |
 | Max number of events per fetch | False |
 | Trust any certificate (not secure) | False |
 | Use system proxy settings | False |

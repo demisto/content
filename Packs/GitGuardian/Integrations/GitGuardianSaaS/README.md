@@ -12,6 +12,7 @@ This integration uses the GitGuardian v1.1 API. For GitGuardian Enterprise (`ent
 | Trust any certificate (not secure) | | False |
 | Fetch events | | False |
 | Event types | The event types to collect: Secret Incidents, Audit Logs. Default is both. | False |
+| Events Fetch Interval | The interval, in minutes, between fetch cycles. Default is 1. | False |
 | Maximum number of events per fetch per type | Default is 1000. | False |
 
 ## Fetch Events
