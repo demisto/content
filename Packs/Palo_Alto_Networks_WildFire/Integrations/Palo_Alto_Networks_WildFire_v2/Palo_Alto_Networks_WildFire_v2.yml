@@ -40,8 +40,8 @@ configuration:
   hiddenusername: true
   section: Connect
   required: false
-  additionalinfo: Legacy WildFire API key. Palo Alto Networks is moving the WildFire API to Strata Cloud Manager token-based authentication. Use the Client ID, Client Secret, and TSG ID instead.
-- additionalinfo: Source of WildFire API Key (legacy API key only) - other = NGFW, WildFire API - pcc = Prisma Cloud Compute - prismaaccessapi = Prisma Access - xsoartim = XSOAR TIM API Key
+  additionalinfo: The legacy WildFire API key. Palo Alto Networks is moving the WildFire API to Strata Cloud Manager token-based authentication. Use the Client ID, Client Secret, and TSG ID instead.
+- additionalinfo: The source of WildFire API Key (legacy API key only) - other = NGFW, WildFire API - pcc = Prisma Cloud Compute - prismaaccessapi = Prisma Access - xsoartim = Cortex XSOAR TIM API Key.
   defaultvalue: other
   display: API Key Type
   name: credentials_source
