@@ -103,48 +103,18 @@ EXCEPTION_MESSAGES = {
     "INVALID_RESPONSE": "Invalid response from GreyNoise. Response: {}",
     "QUERY_STATS_RESPONSE": "GreyNoise request failed. Reason: {}",
 }
-TEST_MODULE_IP = "8.8.8.8"
 """ CLIENT CLASS """
 
 
 class Client(GreyNoise):
     """Client class to interact with the service API"""
 
-    def ip(self, ip_address, workspace_labels=None):  # pylint: disable=C0103
-        """
-        Get context for an IP address from the GreyNoise global dataset.
-
-        The SDK's ip() always sends workspace_labels, by default "greynoise,community". The API answers
-        any workspace_labels value with a 403 unless the account has the Community Dataset entitlement,
-        which a free Community API key does not have. Without the parameter, the API queries the global
-        dataset, so this lookup leaves it out.
-
-        :type ip_address: ``str``
-        :param ip_address: IP address to look up.
-
-        :type workspace_labels: ``str``
-        :param workspace_labels: Not used. Kept so the signature matches the SDK method.
-
-        :return: Context for the IP address.
-        :rtype: ``dict``
-        """
-        util.validate_ip(ip_address)
-        response = self._request(self.EP_IP.format(ip_address=ip_address))
-        if "ip" not in response:
-            response["ip"] = ip_address
-            response["business_service_intelligence"] = {"found": False}
-            response["internet_scanner_intelligence"] = {"found": False}
-        return response
-
     def authenticate(self):
         """
         Used to authenticate GreyNoise credentials.
-
-        The ping endpoint accepts keys that cannot look up IPs, so the test also runs one IP lookup.
         """
         try:
             self.test_connection()
-            self.ip(TEST_MODULE_IP)
             return "ok"
 
         except exceptions.RateLimitError:
@@ -372,7 +342,9 @@ def ip_reputation_command(client: Client, args: dict, reliability: str) -> List[
     for ip in ips:
         try:
             demisto.debug(f"Querying GreyNoise with ip: {ip}")
-            api_response = client.ip(ip)
+            # SDK 3.2+ sends workspace_labels="greynoise,community" by default, and the community label needs the
+            # Community Dataset entitlement, which Community API keys do not have; the greynoise label works for them
+            api_response = client.ip(ip, workspace_labels="greynoise")
         except Exception as e:
             demisto.debug(f"Error in ip_reputation_command: {e}")
             raise DemistoException(EXCEPTION_MESSAGES["INVALID_RESPONSE"].format(e))

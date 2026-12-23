@@ -51,8 +51,8 @@ def test_test_module(api_key, api_response, status_code, expected_output, mocker
     api_config = GreyNoise_Community.APIConfig(api_key, "dummy_server", 10, "proxy", False, "dummy_integration")
     client = GreyNoise_Community.Client(api_config)
     if isinstance(api_key, str) and api_key == "true_key":
-        dummy_response = DummyResponse({"Content-Type": "application/json"}, json.dumps(api_response), status_code)
-        mocker.patch("requests.Session.get", return_value=dummy_response)
+        dummy_response = DummyResponse({}, api_response, status_code)
+        mocker.patch("greynoise.GreyNoise._request", return_value=dummy_response)
         response = GreyNoise_Community.test_module(client)
         assert response == expected_output
     else:
@@ -197,30 +197,11 @@ def build_community_client():
     return GreyNoise_Community.Client(api_config)
 
 
-def test_client_ip_queries_global_dataset_without_workspace_labels(mocker):
-    """
-    Given a Community API key,
-    When the client looks up an IP,
-    Then it calls the v3 IP endpoint without workspace_labels, which a Community key may not send.
-    """
-    client = build_community_client()
-    dummy_response = DummyResponse({"Content-Type": "application/json"}, json.dumps(valid_ip_response), 200)
-    get_mock = mocker.patch("requests.Session.get", return_value=dummy_response)
-
-    response = client.ip("71.6.135.131")
-
-    assert response["ip"] == "71.6.135.131"
-    url = get_mock.call_args[0][0]
-    params = get_mock.call_args[1]["params"]
-    assert url == f"{client.config.api_server}/v3/ip/71.6.135.131"
-    assert "workspace_labels" not in params
-
-
 def test_ip_reputation_command_community_key_response(mocker):
     """
     Given a Community API key and a found IP,
     When the ip command runs,
-    Then it returns the IP context and the request has no workspace_labels.
+    Then it returns the IP context and asks for the greynoise workspace label only.
     """
     client = build_community_client()
     dummy_response = DummyResponse({"Content-Type": "application/json"}, json.dumps(valid_ip_response), 200)
@@ -231,7 +212,7 @@ def test_ip_reputation_command_community_key_response(mocker):
     assert len(response) == 1
     assert response[0].outputs == valid_ip_response_expected
     assert response[0].indicator.dbot_score.score == 1
-    assert "workspace_labels" not in get_mock.call_args[1]["params"]
+    assert get_mock.call_args[1]["params"]["workspace_labels"] == "greynoise"
 
 
 def test_ip_reputation_command_community_dataset_forbidden(mocker):
@@ -249,44 +230,4 @@ def test_ip_reputation_command_community_dataset_forbidden(mocker):
 
     assert str(err.value) == GreyNoise_Community.EXCEPTION_MESSAGES["INVALID_RESPONSE"].format(
         (403, community_dataset_forbidden_response)
-    )
-
-
-def test_test_module_runs_ip_lookup(mocker):
-    """
-    Given a valid Community API key,
-    When the Test button runs,
-    Then it pings the API and also looks up an IP without workspace_labels.
-    """
-    client = build_community_client()
-    ping_response = DummyResponse({"Content-Type": "application/json"}, json.dumps({"message": "pong"}), 200)
-    ip_response = DummyResponse({"Content-Type": "application/json"}, json.dumps({"ip": "8.8.8.8"}), 200)
-    get_mock = mocker.patch("requests.Session.get", side_effect=[ping_response, ip_response])
-
-    assert GreyNoise_Community.test_module(client) == "ok"
-
-    urls = [call[0][0] for call in get_mock.call_args_list]
-    assert urls == [f"{client.config.api_server}/ping", f"{client.config.api_server}/v3/ip/8.8.8.8"]
-    assert "workspace_labels" not in get_mock.call_args_list[1][1]["params"]
-
-
-def test_test_module_fails_when_ip_lookup_forbidden(mocker):
-    """
-    Given a key that the ping endpoint accepts but the IP endpoint refuses,
-    When the Test button runs,
-    Then the test fails with the API's reason instead of returning ok.
-    """
-    client = build_community_client()
-    mocker.patch.object(demisto, "command", return_value="test-module")
-    ping_response = DummyResponse({"Content-Type": "application/json"}, json.dumps({"message": "pong"}), 200)
-    forbidden_response = DummyResponse(
-        {"Content-Type": "application/json"}, json.dumps(community_dataset_forbidden_response), 403
-    )
-    mocker.patch("requests.Session.get", side_effect=[ping_response, forbidden_response])
-
-    with pytest.raises(Exception) as err:
-        GreyNoise_Community.test_module(client)
-
-    assert str(err.value) == GreyNoise_Community.EXCEPTION_MESSAGES["COMMAND_FAIL"].format(
-        "test-module", str(community_dataset_forbidden_response)
     )
