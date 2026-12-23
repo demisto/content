@@ -293,7 +293,8 @@ def fetch_events_for_type(
     Args:
         client: GitGuardian SaaS client.
         event_type: The event type to fetch.
-        type_state: The saved state of this type (last_date, last_ids, and window_end / next_url during pagination).
+        type_state: The saved state of this type (last_date, last_ids, and window_end / next_url / pending_boundary_ids
+            during pagination).
         window_end: The upper bound of a new fetch window. Ignored while resuming pagination.
         max_events: Maximum number of events to fetch (rounded up to a whole page). Also caps the number of pages.
 
@@ -319,12 +320,19 @@ def fetch_events_for_type(
         events.extend(deduplicate_events(page, seen_keys, event_type))
         demisto.debug(f"[Pagination][{event_type.key}] Page {page_number}: {len(page)} events, total so far: {len(events)}")
 
+    # A window can span several fetch cycles, so the boundary keys are collected across all of its pages.
+    window_boundary_keys = set(type_state.get("pending_boundary_ids") or []) | set(get_boundary_keys(events, window_end))
     if next_url:
         demisto.debug(f"[Pagination][{event_type.key}] Reached the max events or pages limit, saving the next page link")
-        next_state = {**type_state, "window_end": window_end, "next_url": next_url}
+        next_state = {
+            **type_state,
+            "window_end": window_end,
+            "next_url": next_url,
+            "pending_boundary_ids": sorted(window_boundary_keys),
+        }
     else:
         demisto.debug(f"[Pagination][{event_type.key}] No next link, reached the last page")
-        next_state = {"last_date": window_end, "last_ids": get_boundary_keys(events, window_end)}
+        next_state = {"last_date": window_end, "last_ids": sorted(window_boundary_keys)}
     demisto.debug(
         f"{prefix} Done. Fetched {len(events)} events in {page_number} pages. Next state: last_date="
         f"{next_state['last_date']}, boundary keys: {len(next_state['last_ids'])}, pagination in progress: {bool(next_url)}"
@@ -479,7 +487,7 @@ def main() -> None:  # pragma: no cover
             max_events = parse_positive_int(
                 params.get("max_events_per_fetch"), "The maximum number of events per fetch", DEFAULT_MAX_EVENTS_PER_TYPE
             )
-            first_fetch = format_api_date(arg_to_datetime(DEFAULT_FIRST_FETCH))  # type: ignore[arg-type]
+            first_fetch = format_api_date(parse_date_arg(DEFAULT_FIRST_FETCH, "First fetch time"))
             clients = {event_type.key: create_client(params) for event_type in event_types}
             last_run = demisto.getLastRun()
             demisto.debug(f"[Last Run] Loaded: {last_run}")

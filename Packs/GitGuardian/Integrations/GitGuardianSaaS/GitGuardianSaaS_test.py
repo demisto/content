@@ -9,6 +9,7 @@ from ContentClientApiModule import ContentClientAuthenticationError, ContentClie
 from GitGuardianSaaS import (
     AUDIT_LOGS,
     FETCH_LAG_SECONDS,
+    PAGE_SIZE,
     SECRET_INCIDENTS,
     Client,
     UntrustedNextUrlError,
@@ -20,7 +21,9 @@ from GitGuardianSaaS import (
     get_dedup_key,
     get_entry_status,
     get_events_command,
+    is_stale_cursor_error,
     parse_event_types,
+    parse_iso_datetime,
     parse_next_link,
     parse_positive_int,
 )
@@ -211,6 +214,63 @@ def test_get_dedup_key_normalizes_date_format():
     )
 
 
+def test_get_dedup_key_without_date():
+    """
+    Given: An event with no date field.
+    When: Building the dedup key.
+    Then: The key is built from the id and None, without raising an error.
+    """
+    assert get_dedup_key({"id": 1}) == "1|None"
+
+
+# parse_iso_datetime / is_stale_cursor_error
+
+
+@pytest.mark.parametrize("value", [None, "", 1704103200, "not-a-date"])
+def test_parse_iso_datetime_invalid(value: Any):
+    """
+    Given: A missing, non-string or invalid timestamp.
+    When: Parsing it.
+    Then: None is returned instead of raising an error.
+    """
+    assert parse_iso_datetime(value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["2024-01-01T10:00:00Z", "2024-01-01T10:00:00+00:00", "2024-01-01T10:00:00"],
+)
+def test_parse_iso_datetime_valid(value: str):
+    """
+    Given: A timestamp with a Z suffix, an explicit offset, or no timezone (naive).
+    When: Parsing it.
+    Then: An aware UTC datetime is returned. A naive timestamp is treated as UTC.
+    """
+    assert parse_iso_datetime(value) == datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc)  # noqa: UP017
+
+
+@pytest.mark.parametrize(
+    "error, expected",
+    [
+        (make_http_error(400), True),
+        (make_http_error(404), True),
+        (make_http_error(410), True),
+        (make_http_error(401), False),
+        (make_http_error(403), False),
+        (make_http_error(429), False),
+        (make_http_error(500), False),
+        (ContentClientError("No response"), False),
+    ],
+)
+def test_is_stale_cursor_error(error: Exception, expected: bool):
+    """
+    Given: A request error with or without a response status code.
+    When: Checking whether it means the saved cursor is invalid.
+    Then: True only for 4xx codes other than auth (401/403) and rate limit (429).
+    """
+    assert is_stale_cursor_error(error) is expected
+
+
 # parse_event_types
 
 
@@ -351,7 +411,13 @@ def test_fetch_events_for_type_stops_at_budget_and_saves_cursor(client: Client, 
 
     assert get_page.call_count == 2
     assert len(events) == 200
-    assert next_state == {"last_date": WINDOW_START, "last_ids": [], "window_end": WINDOW_END, "next_url": NEXT_URL}
+    assert next_state == {
+        "last_date": WINDOW_START,
+        "last_ids": [],
+        "window_end": WINDOW_END,
+        "next_url": NEXT_URL,
+        "pending_boundary_ids": [],
+    }
 
 
 def test_fetch_events_for_type_page_cap_stops_empty_pages(client: Client, mocker):
@@ -480,6 +546,28 @@ def test_fetch_events_for_type_two_runs_boundary_flow(client: Client, mocker):
     assert [event["id"] for event in second_events] == [2]
     assert get_page.call_args.kwargs["params"]["date_after"] == WINDOW_END
     assert second_state == {"last_date": NEXT_WINDOW_END, "last_ids": []}
+
+
+def test_fetch_events_for_type_keeps_boundary_keys_across_cycles(client: Client, mocker):
+    """
+    Given: A window that spans two fetch cycles, where the events dated at the window end are on the FIRST page
+        (newest first), and a budget of one page per cycle.
+    When: Fetching the first cycle (saves the cursor) and then resuming it in the second cycle (last page).
+    Then: The boundary keys from the first cycle are carried in pending_boundary_ids and end up in the final last_ids,
+        so the next window does not collect the boundary events again.
+    """
+    boundary_event = make_event(1, WINDOW_END)
+    older_event = make_event(2, "2024-01-01T10:00:00Z")
+    mocker.patch.object(client, "get_page", side_effect=[([boundary_event], NEXT_URL), ([older_event], None)])
+
+    _, first_state = fetch_events_for_type(
+        client, SECRET_INCIDENTS, {"last_date": WINDOW_START, "last_ids": []}, WINDOW_END, PAGE_SIZE
+    )
+    second_events, second_state = fetch_events_for_type(client, SECRET_INCIDENTS, first_state, NEXT_WINDOW_END, PAGE_SIZE)
+
+    assert first_state["pending_boundary_ids"] == [get_dedup_key(boundary_event)]
+    assert second_events == [older_event]
+    assert second_state == {"last_date": WINDOW_END, "last_ids": [get_dedup_key(boundary_event)]}
 
 
 # fetch_events
@@ -793,3 +881,15 @@ def test_test_module_auth_error_names_event_type(client: Client, mocker):
     assert result.startswith("Authorization Error")
     assert "Audit Logs" in result
     assert "audit_logs:read" in result
+
+
+def test_test_module_reraises_non_auth_errors(client: Client, mocker):
+    """
+    Given: The API returns a non-auth error (500).
+    When: Running test-module.
+    Then: The error is raised (not reported as an authorization error), so main() shows the real failure.
+    """
+    mocker.patch.object(client, "get_page", side_effect=make_http_error(500))
+
+    with pytest.raises(ContentClientError, match="500"):
+        run_test_module(client, [SECRET_INCIDENTS])

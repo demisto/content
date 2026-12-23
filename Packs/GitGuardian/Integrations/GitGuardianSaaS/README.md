@@ -19,7 +19,8 @@ This integration uses the GitGuardian v1.1 API. For GitGuardian Enterprise (`ent
 - The event types are collected concurrently. A failure in one event type does not stop the others.
 - The first fetch collects events from the last hour.
 - Each fetch collects events up to 1 minute before the current time, so events that the API indexes with a short delay are not missed.
-- Events are filtered by the API `date` field (`date_after` / `date_before`). For secret incidents, `_ENTRY_STATUS` is `new` when `date` equals `triggered_at`, and `updated` otherwise. Audit logs are always `new`.
+- Events are filtered by the API `date` field (`date_after` / `date_before`). For secret incidents, `_ENTRY_STATUS` is `new` when `date` equals `triggered_at`, and `updated` otherwise (the incident was re-triggered). Audit logs are always `new`.
+- Secret incidents are collected by their trigger date. Status changes (resolved, ignored, assigned) that do not re-trigger the incident are not collected as updates, because the API does not support filtering incidents by update time.
 - If a saved pagination cursor is rejected by the API, the fetch restarts from the start of the current window. Some events may be collected again in this case.
 
 ## Commands
