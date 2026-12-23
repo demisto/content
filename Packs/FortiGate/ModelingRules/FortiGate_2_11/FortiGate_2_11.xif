@@ -29,7 +29,7 @@ alter // format, validate & regroup relevant raw data
     vpn_tunnel_assigned_ipv6 = if(FTNTFGTassignip ~= "(?:[a-fA-F\d]{0,4}\:){1,7}[a-fA-F\d]{0,4}", FTNTFGTassignip),
     xff_ipv4_addresses = regextract(FTNTFGTforwardedfor, "((?:\d{1,3}\.){3}\d{1,3})"),
     xff_ipv6_addresses = regextract(FTNTFGTforwardedfor, "((?:[a-fA-F\d]{0,4}\:){1,7}[a-fA-F\d]{0,4})"),
-    cat_string = to_string(FTNTFGTcat),
+    cat_string = to_string(coalesce(FTNTFGTcat, cat)),
 
     // group together risk artifacts 
     alert_risk_artifacts = object_create(
@@ -190,8 +190,8 @@ alter // format, validate & regroup relevant raw data
     xdm.source.identity.groups = arrayfilter(arraydistinct(arraycreate(FTNTFGTgroup, FTNTFGTadgroup)), "@element" != "N/A" and "@element" != ""),
     xdm.source.user.identifier = FTNTFGTfctuid,
     xdm.source.identity.identifier = FTNTFGTfctuid,
-    xdm.source.user.username = if(suser != null and suser != "" and suser != "N/A", suser, FTNTFGTlogin != null and FTNTFGTlogin != "" and FTNTFGTlogin != "N/A", FTNTFGTlogin, FTNTFGTinitiator != null and FTNTFGTinitiator != "" and FTNTFGTinitiator != "N/A", FTNTFGTinitiator, FTNTFGTunauthuser != null and FTNTFGTunauthuser != "" and FTNTFGTunauthuser != "N/A", FTNTFGTunauthuser),
-    xdm.source.identity.username = if(suser != null and suser != "" and suser != "N/A", suser, FTNTFGTlogin != null and FTNTFGTlogin != "" and FTNTFGTlogin != "N/A", FTNTFGTlogin, FTNTFGTinitiator != null and FTNTFGTinitiator != "" and FTNTFGTinitiator != "N/A", FTNTFGTinitiator, FTNTFGTunauthuser != null and FTNTFGTunauthuser != "" and FTNTFGTunauthuser != "N/A", FTNTFGTunauthuser),
+    xdm.source.user.username = coalesce(if(suser != "" and suser != "N/A", suser), if(FTNTFGTlogin != "" and FTNTFGTlogin != "N/A", FTNTFGTlogin), if(FTNTFGTinitiator != "" and FTNTFGTinitiator != "N/A", FTNTFGTinitiator), if(FTNTFGinitiator != "" and FTNTFGinitiator != "N/A", FTNTFGinitiator), if(FTNTFGTunauthuser != "" and FTNTFGTunauthuser != "N/A", FTNTFGTunauthuser)),
+    xdm.source.identity.username = coalesce(if(suser != "" and suser != "N/A", suser), if(FTNTFGTlogin != "" and FTNTFGTlogin != "N/A", FTNTFGTlogin), if(FTNTFGTinitiator != "" and FTNTFGTinitiator != "N/A", FTNTFGTinitiator), if(FTNTFGinitiator != "" and FTNTFGinitiator != "N/A", FTNTFGinitiator), if(FTNTFGTunauthuser != "" and FTNTFGTunauthuser != "N/A", FTNTFGTunauthuser)),
     xdm.target.application.name = if(FTNTFGTappid != null, concat(FTNTFGTapp, " (", to_string(FTNTFGTappid), ")"), FTNTFGTapp),
     xdm.target.file.file_type = FTNTFGTfiletype,
     xdm.target.file.filename = fname,
