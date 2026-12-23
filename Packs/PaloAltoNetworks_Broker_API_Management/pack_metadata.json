@@ -2,7 +2,7 @@
     "name": "Palo Alto Networks Broker API Management",
     "description": "Use this pack to manage Cortex Broker VMs in bulk, through the Cortex tenant API and each broker's on-appliance API.",
     "support": "preview",
-    "currentVersion": "1.0.0",
+    "currentVersion": "1.0.1",
     "author": "Palo Alto Networks (Preview)",
     "url": "https://www.paloaltonetworks.com/cortex",
     "created": "2026-12-08T10:57:14Z",
@@ -24,5 +24,8 @@
     "marketplaces": [
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "xsiam"
     ]
 }

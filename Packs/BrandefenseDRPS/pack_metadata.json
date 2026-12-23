@@ -2,7 +2,7 @@
     "name": "Brandefense Digital Risk Protection Services",
     "description": "Brandefense Digital Risk Protection, External Attack Surface Management, and Actionable Threat Intelligence integration for Cortex XSOAR.",
     "support": "partner",
-    "currentVersion": "1.1.0",
+    "currentVersion": "1.1.1",
     "author": "Brandefense",
     "url": "https://www.brandefense.io",
     "email": "support@brandefense.io",
@@ -39,5 +39,9 @@
         "xsoar",
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "xsiam",
+        "edr"
     ]
 }

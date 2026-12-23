@@ -2,7 +2,7 @@
     "name": "KELA Monitor",
     "description": "Track your organization's dark web exposure, such as leaked credentials, compromised accounts and hacking discussions, as Cortex incidents.",
     "support": "partner",
-    "currentVersion": "1.0.0",
+    "currentVersion": "1.0.1",
     "author": "KELA",
     "url": "https://www.kelacyber.com",
     "email": "support@ke-la.com",
@@ -33,5 +33,10 @@
         "xsoar",
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam",
+        "edr"
     ]
 }

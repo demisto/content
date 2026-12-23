@@ -2,7 +2,7 @@
     "name": "Panorays",
     "description": "The Panorays pack enables organizations to monitor their own security posture and the security posture of their supply chain by ingesting findings from the Panorays platform, creating incidents for critical supplier findings and automating third-party risk response.",
     "support": "partner",
-    "currentVersion": "1.2.0",
+    "currentVersion": "1.2.1",
     "author": "Panorays",
     "url": "https://panorays.com",
     "email": "support@panorays.com",
@@ -30,5 +30,10 @@
         "xsoar",
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam",
+        "edr"
     ]
 }

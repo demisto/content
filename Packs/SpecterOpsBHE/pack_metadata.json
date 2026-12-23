@@ -3,7 +3,7 @@
     "hidden": true,
     "description": "Deprecated. Use the SpecterOps BloodHound Enterprise pack instead. This content pack integrates with BloodHound Enterprise to automatically ingest and analyze attack path findings from Active Directory and Azure environments, helping security teams identify and remediate privilege escalation risks.",
     "support": "partner",
-    "currentVersion": "1.0.1",
+    "currentVersion": "1.0.2",
     "author": "SpecterOps",
     "url": "https://bloodhound.specterops.io",
     "email": "support@specterops.io",
@@ -24,5 +24,10 @@
     ],
     "githubUser": [
         "ishikap-metron"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam",
+        "edr"
     ]
 }
