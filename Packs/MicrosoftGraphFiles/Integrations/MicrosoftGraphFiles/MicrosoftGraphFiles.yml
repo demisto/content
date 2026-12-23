@@ -20,8 +20,8 @@ configuration:
   section: Connect
 - name: credentials_auth_id
   type: 9
-  displaypassword: Application ID / Client ID
-  hiddenusername: true
+  display: Application ID / Client ID
+  hiddenpassword: true
   required: false
   section: Connect
 - display: Token / Tenant ID
