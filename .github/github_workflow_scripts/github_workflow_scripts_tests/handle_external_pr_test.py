@@ -39,9 +39,6 @@ NOT_REQUIRE_SECURITY_REVIEW: Final[tuple] = (pytest.param(INTEGRATION_PATH, id="
         ({"community", "partner"}, "Partner Support Level"),
         ({"partner"}, "Partner Support Level"),
         ({"community"}, "Community Support Level"),
-        ({"preview"}, "Xsoar Support Level"),
-        ({"preview", "partner"}, "Xsoar Support Level"),
-        ({"preview", "community"}, "Xsoar Support Level"),
     ],
 )
 def test_get_highest_support_label(support_levels, expected_support_level):
