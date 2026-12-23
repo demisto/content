@@ -378,13 +378,14 @@ def delete_group_command(client: MsGraphClient, args: dict) -> tuple[str, dict, 
     client.delete_group(group_id)
 
     # get the group data from the context
-    group_data = demisto.dt(demisto.context(), f'{INTEGRATION_CONTEXT_NAME}(val.ID === "{group_id}")')
-    if isinstance(group_data, list):
-        group_data = group_data[0]
+    context_groups = argToList(demisto.get(demisto.context(), INTEGRATION_CONTEXT_NAME))
+    group_data: dict = next((group for group in context_groups if isinstance(group, dict) and group.get("ID") == group_id), {})
 
     # add a field that indicates that the group was deleted
-    group_data["Deleted"] = True  # add a field with the members to the group
-    entry_context = {f"{INTEGRATION_CONTEXT_NAME}(val.ID === obj.ID)": group_data}
+    entry_context: dict = {}
+    if group_data:
+        group_data["Deleted"] = True  # add a field with the members to the group
+        entry_context = {f"{INTEGRATION_CONTEXT_NAME}(val.ID === obj.ID)": group_data}
 
     human_readable = f'Group: "{group_id}" was deleted successfully.'
     return human_readable, entry_context, NO_OUTPUTS
@@ -414,11 +415,10 @@ def list_members_command(client: MsGraphClient, args: dict) -> tuple[str, dict, 
     members_readable, members_outputs = parse_outputs(members["value"])
 
     # get the group data from the context
-    group_data = demisto.dt(demisto.context(), f'{INTEGRATION_CONTEXT_NAME}(val.ID === "{group_id}")')
+    context_groups = argToList(demisto.get(demisto.context(), INTEGRATION_CONTEXT_NAME))
+    group_data: dict = next((group for group in context_groups if isinstance(group, dict) and group.get("ID") == group_id), {})
     if not group_data:
         return_error('Could not find group data in the context, please run "!msgraph-groups-get-group" to retrieve group data.')
-    if isinstance(group_data, list):
-        group_data = group_data[0]
 
     if "@odata.nextLink" in members:
         next_link_response = members["@odata.nextLink"]
@@ -488,7 +488,13 @@ def main():
     params: dict = demisto.params()
     base_url = params.get("url", "").rstrip("/") + "/v1.0/"
     tenant = params.get("creds_tenant_id", {}).get("password", "") or params.get("tenant_id") or params.get("_tenant_id")
-    auth_and_token_url = params.get("creds_auth_id", {}).get("password", "") or params.get("auth_id") or params.get("_auth_id")
+    auth_id_creds = params.get("creds_auth_id") or {}
+    auth_and_token_url = (
+        auth_id_creds.get("identifier", "")
+        or auth_id_creds.get("password", "")
+        or params.get("auth_id")
+        or params.get("_auth_id")
+    )
     enc_key = params.get("credentials", {}).get("password") or params.get("enc_key")
     verify = not params.get("insecure", False)
     redirect_uri = params.get("redirect_uri", "")
