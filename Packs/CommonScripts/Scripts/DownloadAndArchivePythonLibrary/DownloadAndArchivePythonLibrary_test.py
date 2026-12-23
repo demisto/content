@@ -1,4 +1,5 @@
 import subprocess
+import tempfile
 import unittest
 import zipfile
 from pathlib import Path
@@ -15,13 +16,13 @@ class TestInstallLibrary(unittest.TestCase):
     @patch("DownloadAndArchivePythonLibrary.subprocess.Popen")
     @patch("DownloadAndArchivePythonLibrary.zipfile.ZipFile")
     @patch("DownloadAndArchivePythonLibrary.os.walk")
-    @patch("DownloadAndArchivePythonLibrary.mkdtemp")
+    @patch("DownloadAndArchivePythonLibrary.TemporaryDirectory")
     @patch("DownloadAndArchivePythonLibrary.open", new_callable=mock_open, read_data=b"test data")
     @patch("DownloadAndArchivePythonLibrary.fileResult")
-    def test_installLibrary(self, mock_fileResult, mock_open, mock_mkdtemp, mock_os_walk, mock_zipfile, mock_popen):
+    def test_installLibrary(self, mock_fileResult, mock_open, mock_temporary_directory, mock_os_walk, mock_zipfile, mock_popen):
         # Prepare
         mock_dir_path = Path("/fake/dir")
-        mock_mkdtemp.return_value = mock_dir_path
+        mock_temporary_directory.return_value.__enter__.return_value = "/fake/archive"
 
         mock_popen_instance = MagicMock()
         mock_popen_instance.communicate.return_value = (b"success", b"")
@@ -55,8 +56,9 @@ class TestInstallLibrary(unittest.TestCase):
 
         # Ensure zipfile was created with the correct path and mode
         mock_zipfile.assert_called_once_with(
-            mock_dir_path / "fake_library.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+            Path("/fake/archive") / "fake_library.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
         )
+        mock_temporary_directory.return_value.__exit__.assert_called_once()
 
         # Ensure files were added to the zip archive
         expected_arcnames = [Path("python") / "file1.py", Path("python") / "file2.py"]
@@ -71,12 +73,13 @@ class TestInstallLibrary(unittest.TestCase):
     @patch("DownloadAndArchivePythonLibrary.return_results")
     @patch("DownloadAndArchivePythonLibrary.return_error")
     @patch("DownloadAndArchivePythonLibrary.Path")
-    @patch("DownloadAndArchivePythonLibrary.mkdtemp")
-    def test_main_success(self, mock_mkdtemp, mock_path, mock_return_error, mock_return_results, mock_args, mock_installLibrary):
+    @patch("DownloadAndArchivePythonLibrary.TemporaryDirectory")
+    def test_main_success(
+        self, mock_temporary_directory, mock_path, mock_return_error, mock_return_results, mock_args, mock_installLibrary
+    ):
         # Prepare
         mock_args.return_value = {"library_name": "fake_library"}
-        mock_dir_path = Path("/fake/dir")
-        mock_mkdtemp.return_value = mock_dir_path
+        mock_temporary_directory.return_value.__enter__.return_value = "/fake/dir"
 
         expected_result = {
             "Type": 3,
@@ -93,18 +96,20 @@ class TestInstallLibrary(unittest.TestCase):
         # Check
         mock_return_results.assert_called_once_with(expected_result)
         mock_return_error.assert_not_called()
+        mock_temporary_directory.return_value.__exit__.assert_called_once()
 
     @patch("DownloadAndArchivePythonLibrary.installLibrary")
     @patch("DownloadAndArchivePythonLibrary.demisto.args")
     @patch("DownloadAndArchivePythonLibrary.return_results")
     @patch("DownloadAndArchivePythonLibrary.return_error")
     @patch("DownloadAndArchivePythonLibrary.Path")
-    @patch("DownloadAndArchivePythonLibrary.mkdtemp")
-    def test_main_failure(self, mock_mkdtemp, mock_path, mock_return_error, mock_return_results, mock_args, mock_installLibrary):
+    @patch("DownloadAndArchivePythonLibrary.TemporaryDirectory")
+    def test_main_failure(
+        self, mock_temporary_directory, mock_path, mock_return_error, mock_return_results, mock_args, mock_installLibrary
+    ):
         # Prepare
         mock_args.return_value = {"library_name": "fake_library"}
-        mock_dir_path = Path("/fake/dir")
-        mock_mkdtemp.return_value = mock_dir_path
+        mock_temporary_directory.return_value.__enter__.return_value = "/fake/dir"
 
         mock_installLibrary.side_effect = Exception("Test Exception")
 
@@ -114,6 +119,7 @@ class TestInstallLibrary(unittest.TestCase):
         # Check
         mock_return_error.assert_called_once_with("An error occurred: Test Exception")
         mock_return_results.assert_not_called()
+        mock_temporary_directory.return_value.__exit__.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -194,6 +200,40 @@ def test_install_library_valid_name(mock_popen, library_name, tmp_path):
     )
     assert mock_file_result.call_args[0][0] == f"{library_name}.zip"
     assert result == {"File": "result"}
+
+
+@patch("DownloadAndArchivePythonLibrary.fileResult")
+@patch("DownloadAndArchivePythonLibrary.subprocess.Popen")
+def test_install_library_archive_contents(mock_popen, mock_file_result, tmp_path, monkeypatch):
+    """
+    Given:
+        - A target folder with files installed by pip.
+    When:
+        - Calling installLibrary.
+    Then:
+        - The archive contains exactly the installed files under 'python/', without an entry for the archive itself.
+        - No temporary files are left behind.
+    """
+    temp_root = tmp_path / "temp_root"
+    temp_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
+    target = tmp_path / "target"
+    (target / "pkg").mkdir(parents=True)
+    (target / "pkg" / "__init__.py").write_text("VALUE = 1\n")
+    (target / "pkg-1.0.dist-info").mkdir()
+    (target / "pkg-1.0.dist-info" / "METADATA").write_text("Name: pkg\n")
+    mock_popen.return_value.communicate.return_value = (b"", b"")
+    mock_popen.return_value.returncode = 0
+
+    installLibrary(target, "pkg")
+
+    file_name, zip_content = mock_file_result.call_args[0]
+    assert file_name == "pkg.zip"
+    returned_zip = tmp_path / file_name
+    returned_zip.write_bytes(zip_content)
+    with zipfile.ZipFile(returned_zip) as archive:
+        assert set(archive.namelist()) == {"python/pkg/__init__.py", "python/pkg-1.0.dist-info/METADATA"}
+    assert list(temp_root.iterdir()) == []
 
 
 if __name__ == "__main__":
