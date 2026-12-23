@@ -136,10 +136,10 @@ def test_empty_api_token(mocker):
 
 
 def test_user_secrets():
-    from WildFireReports import LOG, Client
+    import WildFireReports
 
-    client = Client(token="%%This_is_API_key%%", base_url="url")
-    res = LOG(client.token)
+    client = WildFireReports.Client(token="%%This_is_API_key%%", base_url="url")
+    res = WildFireReports.LOG(client.token)
     assert "%%This_is_API_key%%" not in res
 
 
@@ -357,9 +357,9 @@ def test_get_oauth_params(params, expected):
     When:  Reading the OAuth2 parameters.
     Then:  The parameters are returned only when all three values are set.
     """
-    from WildFireReports import get_oauth_params
+    import WildFireReports
 
-    assert get_oauth_params(params) == expected
+    assert WildFireReports.get_oauth_params(params) == expected
 
 
 def test_get_oauth_params_partial():
@@ -368,10 +368,10 @@ def test_get_oauth_params_partial():
     When:  Reading the OAuth2 parameters.
     Then:  A clear error naming the missing fields is raised.
     """
-    from WildFireReports import DemistoException, get_oauth_params
+    import WildFireReports
 
-    with pytest.raises(DemistoException, match="Missing: Client ID, Client Secret"):
-        get_oauth_params({"tsg_id": "123"})
+    with pytest.raises(WildFireReports.DemistoException, match="Missing: Client ID, Client Secret"):
+        WildFireReports.get_oauth_params({"tsg_id": "123"})
 
 
 def _oauth_client():
