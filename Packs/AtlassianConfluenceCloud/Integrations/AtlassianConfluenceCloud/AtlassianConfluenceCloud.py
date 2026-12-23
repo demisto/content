@@ -1,6 +1,3 @@
-register_module_line('Atlassian Confluence Cloud', 'start', __line__())
-CONSTANT_PACK_VERSION = '1.3.1'
-demisto.debug('pack id = AtlassianConfluenceCloud, pack version = 1.3.1')
 import json
 import re
 import urllib.parse
@@ -2819,5 +2816,3 @@ def main() -> None:  # pragma: no cover
 
 if __name__ in ("__main__", "__builtin__", "builtins"):
     main()
-
-register_module_line('Atlassian Confluence Cloud', 'end', __line__())
