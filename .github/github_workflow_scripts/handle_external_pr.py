@@ -21,6 +21,7 @@ from utils import (
     Checkout,
     get_content_reviewers,
     get_support_level,
+    XSOAR_REVIEW_SUPPORT_LEVELS,
     get_content_roles,
     get_metadata,
     post_ai_review_introduction,
@@ -244,10 +245,11 @@ def get_highest_support_label(packs_support_levels: set[str]) -> str:
     Get the highest support level.
 
     xsoar - highest support level of review, support level with the highest dev standards.
+    preview - reviewed at the same level as xsoar.
     partner - support level of review for partner packs.
     community - usually an individual contributor, lowest support level possible.
     """
-    if "xsoar" in packs_support_levels:
+    if packs_support_levels.intersection(XSOAR_REVIEW_SUPPORT_LEVELS):
         return XSOAR_SUPPORT_LEVEL_LABEL
     elif "partner" in packs_support_levels:
         return PARTNER_SUPPORT_LEVEL_LABEL
