@@ -1,4 +1,4 @@
-Provides the Cisco Meraki integrations used by the Cisco Meraki Standard Connector. They are configured automatically from the connector page.
+Satellite pack of the Cisco Meraki pack, used by the Cisco Meraki Standard Connector. Its integrations are configured automatically from the connector page and share the Meraki authentication and API logic with the Cisco Meraki pack through the `CiscoMerakiApiModule`.
 
 ## What does this pack do?
 
