@@ -79,6 +79,13 @@ configuration:
   required: false
   type: 0
   section: Collect
+- display: Max events to fetch
+  additionalinfo: The maximum number of incidents to create in each fetch. Used only when Fetch incidents is enabled.
+  name: max_fetch
+  required: false
+  type: 0
+  defaultvalue: '50'
+  section: Collect
 - name: creds_certificate
   display: Certificate
   type: 9
@@ -111,6 +118,10 @@ script:
     description: 'Deprecated. Azure Key Vault is no longer supported. Use the commvault-security-get-generate-token command instead.'
     execution: false
     name: commvault-security-get-access-token-from-keyvault
+    outputs:
+    - contextPath: CommvaultSecurityIQ.GetAccessToken
+      description: Status returned after getting the access token from KeyVault.
+      type: string
   - deprecated: false
     description: Renews the access token using the refresh token.
     execution: false

@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -37,6 +38,8 @@ MAX_SAMPLES = 20
 BUF_SIZE = 1024
 MAX_PORT: int = 65535
 RENEW_TOKEN_ENDPOINT = "/V4/AccessToken/Renew"
+DEFAULT_MAX_FETCH = 50
+FINGERPRINT_KEY = b"commvault-security-iq-token-fingerprint"
 TOKEN_EXPIRY_BUFFER_SECONDS = 60
 
 HTTP_ERRORS = {
@@ -475,7 +478,8 @@ class Client(BaseClient):
         """
         Fingerprint of the configured token pair, used to detect when the instance credentials were changed.
         """
-        return hashlib.sha256(f"{self.current_api_token}:{self.current_refresh_token}".encode()).hexdigest()
+        pair = f"{self.current_api_token}:{self.current_refresh_token}".encode()
+        return hmac.new(FINGERPRINT_KEY, pair, hashlib.sha256).hexdigest()
 
     def _get_token_pair(self) -> tuple[str, str, int | None]:
         """
@@ -689,7 +693,7 @@ class Client(BaseClient):
             severity = Constants.severity_high
         return severity
 
-    def fetch_file_details(self, job_id: Union[int, str] | None, subclient_id: Union[int, str]) -> tuple[list, list]:
+    def fetch_file_details(self, job_id: Union[int, str] | None, subclient_id: Union[int, str] | None) -> tuple[list, list]:
         """
         Function to fetch the scanned folders list during the backup job
         """
@@ -781,7 +785,8 @@ class Client(BaseClient):
         if anomaly_sub_type is None:
             return None
         try:
-            anomaly_sub_type = get_backup_anomaly(int(anomaly_sub_type))
+            anomaly_type = str(int(anomaly_sub_type))
+            anomaly_sub_type = get_backup_anomaly(int(anomaly_type))
         except (TypeError, ValueError):
             return None
         job_id = extract_from_regex(
@@ -798,10 +803,10 @@ class Client(BaseClient):
         if job_details is None:
             demisto.info(f"Invalid job [{job_id}]")
             return None
-        job_summary = job_details.get("jobs", [{}])[0].get("jobSummary", {})
+        job_summary = ((job_details.get("jobs") or [{}])[0] or {}).get("jobSummary") or {}
         job_start_time_raw = job_summary.get("jobStartTime")
         job_end_time_raw = job_summary.get("jobEndTime")
-        subclient_id = job_summary.get("subclient", {}).get("subclientId")
+        subclient_id = (job_summary.get("subclient") or {}).get("subclientId")
         try:
             job_start_time = int(job_start_time_raw) if job_start_time_raw is not None else 0
             job_end_time = int(job_end_time_raw) if job_end_time_raw is not None else 0
@@ -813,6 +818,7 @@ class Client(BaseClient):
             "subclient_id": subclient_id,
             "files_list": files_list,
             "scanned_folder_list": scanned_folder_list,
+            "anomaly_type": anomaly_type,
             "anomaly_sub_type": anomaly_sub_type,
             "severity": self.define_severity(anomaly_sub_type),
             "originating_client": extract_from_regex(
@@ -1256,7 +1262,41 @@ def get_last_fetched_time(last_run: Any, first_fetch_time: str) -> int:
         return int(first_fetch.timestamp())
 
 
-def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[list, None]]:
+def get_max_fetch(max_fetch: Any) -> int:
+    try:
+        value = int(max_fetch)
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_FETCH
+    return value if value > 0 else DEFAULT_MAX_FETCH
+
+
+def get_anomaly_reftime(item: Any) -> int | None:
+    if not isinstance(item, dict):
+        return None
+    try:
+        return int(item.get("refTime") or "")
+    except (TypeError, ValueError):
+        return None
+
+
+def select_new_anomalies(anomalies: list, last_fetched_time: int, max_fetch: int) -> list[tuple[int, dict]]:
+    """
+    Return the anomalies newer than the last fetched time, oldest first, limited to max_fetch. Anomalies that share the
+    reference time of the last selected one are kept as well, since the next fetch only takes anomalies that are newer.
+    """
+    new_anomalies = [
+        (reftime, anomaly)
+        for anomaly in anomalies
+        if (reftime := get_anomaly_reftime(anomaly)) is not None and reftime > last_fetched_time
+    ]
+    new_anomalies.sort(key=lambda item: item[0])
+    if len(new_anomalies) <= max_fetch:
+        return new_anomalies
+    cutoff_time = new_anomalies[max_fetch - 1][0]
+    return [item for item in new_anomalies if item[0] <= cutoff_time]
+
+
+def fetch_incidents(client, last_run, first_fetch_time, max_fetch=None) -> tuple[dict, Union[list, None]]:
     last_fetched_time = get_last_fetched_time(last_run, first_fetch_time)
     anomalies = client.get_events_list()
 
@@ -1273,30 +1313,13 @@ def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[lis
 
     latest_time = last_fetched_time
 
-    def get_anomaly_reftime(item: Any) -> int:
-        if not isinstance(item, dict):
-            return 0
-        try:
-            return int(item.get("refTime") or 0)
-        except (TypeError, ValueError):
-            return 0
-
-    for anomaly in sorted(anomalies, key=get_anomaly_reftime):
-        if not isinstance(anomaly, dict):
-            continue
+    for event_time, anomaly in select_new_anomalies(anomalies, last_fetched_time, get_max_fetch(max_fetch)):
         client_info = anomaly.get("client") or {}
         anomaly_type_id = anomaly.get("anomalyType")
         try:
             anomaly_sub_type = get_backup_anomaly(int(anomaly_type_id)) if anomaly_type_id is not None else "Undefined"
         except (TypeError, ValueError):
             anomaly_sub_type = "Undefined"
-        try:
-            event_time = int(anomaly.get("refTime") or "")
-        except (TypeError, ValueError):
-            demisto.debug(f"Skipping anomaly without a valid refTime: {client_info.get('clientName')}")
-            continue
-        if event_time <= last_fetched_time:
-            continue
         latest_time = max(latest_time, event_time)
         incident = {
             "facility": Constants.facility,
@@ -1515,6 +1538,7 @@ def main() -> None:
                 client,
                 last_run=({} if lr is None else lr).get("lastRun"),
                 first_fetch_time=first_fetch_time,
+                max_fetch=demisto.params().get("max_fetch"),
             )
             demisto.setLastRun(last_fetch)
             if (out is None) or len(out) == 0:

@@ -1,4 +1,4 @@
 {
     "breakingChanges": true,
-    "breakingChangesNotes": "The Commvault Cloud integration now requires the new Commvault Refresh Token parameter. Existing instances must be updated with both the access token and its refresh token. The Azure KeyVault parameters and the Max anomalies to fetch parameter were removed, and the commvault-security-get-access-token-from-keyvault command is deprecated and no longer works. Use the commvault-security-get-generate-token command to renew the access token."
+    "breakingChangesNotes": "The Commvault Cloud integration now requires the new Commvault Refresh Token parameter. Existing instances must be updated with both the access token and its refresh token. The Azure KeyVault parameters were removed, and the commvault-security-get-access-token-from-keyvault command is deprecated and no longer works. Use the commvault-security-get-generate-token command to renew the access token."
 }

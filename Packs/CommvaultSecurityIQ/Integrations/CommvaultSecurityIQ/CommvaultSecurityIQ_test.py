@@ -9,6 +9,7 @@ from datetime import datetime
 from fastapi.security import HTTPBasicCredentials
 from CommvaultSecurityIQ import (
     Client,
+    Constants,
     disable_data_aging,
     generate_access_token,
     fetch_incidents,
@@ -500,6 +501,43 @@ def test_fetch_incidents_without_anomalies_keeps_reference_time():
     last_run, resp = fetch_incidents(client, "1000", "2 Days")
     assert resp is None
     assert last_run == {"lastRun": "1000"}
+
+
+def test_fetch_incidents_caps_per_run_and_keeps_same_reftime_together():
+    """
+    Given: Five new anomalies where the 2nd and 3rd share a reference time.
+    When:  fetch_incidents runs with max_fetch=2.
+    Then:  Oldest first, the tie at the cut is kept so nothing is lost, and lastRun advances only to the last one created.
+    """
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    snapshot = [anomaly(500, 5), anomaly(200, 2), anomaly(100, 1), anomaly(200, 3), anomaly(300, 4)]
+    client.get_events_list = lambda: snapshot  # type: ignore
+    last_run, resp = fetch_incidents(client, "0", "2 Days", max_fetch="2")
+    assert sorted(incident["job_id"] for incident in resp) == [1, 2, 3]  # type: ignore
+    assert last_run == {"lastRun": "200"}
+
+    last_run, resp = fetch_incidents(client, last_run["lastRun"], "2 Days", max_fetch="2")
+    assert [incident["job_id"] for incident in resp] == [4, 5]  # type: ignore
+    assert last_run == {"lastRun": "500"}
+
+
+def test_get_incident_details_sets_anomaly_type_and_survives_null_job_data():
+    """
+    Given: A syslog message and job details with an empty jobs list or a null subclient.
+    When:  get_incident_details runs.
+    Then:  anomaly_type is set and no exception is raised.
+    """
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    client.fetch_file_details = lambda job_id, subclient_id: ([], [])  # type: ignore
+    message = (
+        f"{field_mapper(Constants.anomaly_sub_type)}:[1] {field_mapper(Constants.job_id)} [123] "
+        f"{field_mapper(Constants.originating_client)} [client1]"
+    )
+    for job_details in ({"jobs": []}, {"jobs": [{"jobSummary": {"subclient": None}}]}):
+        client.get_job_details = lambda job_id, jd=job_details: jd  # type: ignore
+        details = client.get_incident_details(message)
+        assert details["anomaly_type"] == "1"  # type: ignore
+        assert details["subclient_id"] is None  # type: ignore
 
 
 def test_get_backup_anomaly():

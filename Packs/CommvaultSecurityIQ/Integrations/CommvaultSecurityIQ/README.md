@@ -16,9 +16,10 @@ This integration was integrated and tested with version 6.9.0 of CommvaultSecuri
    | Incidents Fetch Interval| The interval between incident fetches. Used only when Fetch incidents is enabled.| False|
    | Forwarding Rule| The rule to use for forwarding events. None for Fetch incidents mode, or Syslog or Webhook for inbound forwarding.| False|
    | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days)| The time range for the first fetch. Used only when Fetch incidents is enabled.| False|
+   | Max events to fetch| The maximum number of incidents to create in each fetch. Used only when Fetch incidents is enabled.| False|
    | Webhook Listener Username| The username and password used to authenticate inbound webhook requests. Required when the Forwarding Rule is set to Webhook. Use `_header:&lt;HeaderName&gt;` as the username for custom-header API tokens.| False|
 
-**Note:** Enable "Fetch incidents" for polling the `/Client/Anomaly` API.
+**Note:** Enable "Fetch incidents" for polling the `/Client/Anomaly` API. Incidents are created oldest first, up to "Max events to fetch" per run. Anomalies are tracked by their reference time (in seconds), so an anomaly that appears later with the same reference time as an already fetched one is not fetched.
 
 **Note:** Enable "Inbound forwarding" only for Syslog or Webhook collection. Do not enable it with "Fetch incidents".
 
@@ -77,6 +78,25 @@ There are no input arguments for this command.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | CommvaultSecurityIQ.GenerateToken | string | Status indicating whether the access token was renewed successfully or not |
+
+### commvault-security-get-access-token-from-keyvault
+
+***
+Deprecated. Azure Key Vault is no longer supported. Use the commvault-security-get-generate-token command instead.
+
+#### Base Command
+
+`commvault-security-get-access-token-from-keyvault`
+
+#### Input
+
+There are no input arguments for this command.
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| CommvaultSecurityIQ.GetAccessToken | string | Status returned after getting the access token from KeyVault |
 
 ### commvault-security-set-disable-saml-provider
 
