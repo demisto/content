@@ -1,5 +1,8 @@
 category: Authentication & Identity Management
-provider: Vectra AI
+provider: Krontech
+sectionorder:
+- Connect
+- Collect
 commonfields:
   id: SingleConnect
   version: -1
@@ -9,25 +12,31 @@ configuration:
   name: url
   required: true
   type: 0
-- additionalinfo: The API Key to use for connection
+  section: Connect
+- additionalinfo: The username and password of the Kron PAM user.
   display: Credentials
   name: credentials
   required: true
   type: 9
+  section: Connect
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
   required: false
+  section: Connect
+  advanced: true
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
-description: Single Connect is a PAM product that enables enterprises to remove static passwords stored in applications by instead keeping passwords in a secure password vault. Single Connect provides a token-based authentication for 3rd party applications when accessing the password vault. This authentication process verifies the application identity and gives secure access to the password associated with that identity.
-display: Single Connect
+  section: Connect
+  advanced: true
+description: Kron PAM is a PAM product that enables enterprises to remove static passwords stored in applications by instead keeping passwords in a secure password vault. Kron PAM provides token-based authentication for third-party applications when accessing the password vault. This authentication process verifies the application identity and gives secure access to the password associated with that identity.
+display: Kron PAM
 name: SingleConnect
 script:
   commands:
-  - description: List all the accounts in the SAPM.
+  - description: Deprecated. Use kron-pam-vault-account-list-all instead.
     name: single-connect-sapm-account-list-all
     outputs:
     - contextPath: SingleConnect.SapmAccount.dbId
@@ -102,6 +111,7 @@ script:
     - contextPath: SingleConnect.SapmAccount.groupFullPath
       description: The full path of the SAPM group that the account is under.
       type: String
+    deprecated: true
   - arguments:
     - description: Password expiration time of account.
       name: password_expiration_in_minute
@@ -112,7 +122,7 @@ script:
     - description: Leave a comment explaining why the password is accessed.
       name: comment
       required: true
-    description: Get the password for a specific SAPM account.
+    description: Deprecated. Use kron-pam-vault-account-show-password instead.
     name: single-connect-sapm-account-show-password
     outputs:
     - contextPath: SingleConnect.SapmAccount.passwordPart
@@ -124,11 +134,12 @@ script:
     - contextPath: SingleConnect.SapmAccount.secretNotes
       description: Secret description defined for the account.
       type: String
+    deprecated: true
   - arguments:
     - description: Full or partial IP address of device.
       name: device_ip
       required: true
-    description: List all the SAPM accounts on a specific device.
+    description: Deprecated. Use kron-pam-device-list-vault-accounts instead.
     name: single-connect-device-list-sapm-accounts
     outputs:
     - contextPath: SingleConnect.SapmAccount.dbId
@@ -191,11 +202,12 @@ script:
     - contextPath: SingleConnect.SapmAccount.updatedAt
       description: The time the account was last edited.
       type: Date
+    deprecated: true
   - arguments:
     - description: Full or partial account name of the SAPM account.
       name: secret_name
       required: true
-    description: List the accounts with given secretName.
+    description: Deprecated. Use kron-pam-vault-account-search-with-secret-name instead.
     name: single-connect-sapm-account-search-with-secret-name
     outputs:
     - contextPath: SingleConnect.SapmAccount.dbId
@@ -270,7 +282,251 @@ script:
     - contextPath: SingleConnect.SapmAccount.groupFullPath
       description: The full path of the SAPM group that the account is under.
       type: String
-  dockerimage: demisto/python3:3.12.13.10116658
+    deprecated: true
+  - description: List all the accounts in the Password Vault.
+    name: kron-pam-vault-account-list-all
+    outputs:
+    - contextPath: KronPAM.VaultAccount.dbId
+      description: The ID of the Password Vault account.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.device.name
+      description: The name of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.device.accessProtocol
+      description: The protocol accessed on the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.device.managementIp
+      description: The IP address of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretName
+      description: The name of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.config.name
+      description: The configuration name where the account is managed in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.changePeriod
+      description: The password change period of the account in the Password Vault.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.username
+      description: The username of the account on the device.
+      type: String
+    - contextPath: KronPAM.VaultAccount.description
+      description: The description of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.lastChangeTime
+      description: The last time the account password was changed, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.nextChangeTime
+      description: The time of the next password change for the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.passwordSeenStatus
+      description: The password seen status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.validationStatus
+      description: The password validity status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.permissions.userGroupId
+      description: The ID of the user group that has access to the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.permissions.permission
+      description: The access permission level of the user group that has access to the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.managers.eid
+      description: The ID of the manager user group that approves the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.parentSapmGroup.name
+      description: The name of the Password Vault group the account is under.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretType
+      description: The type of account to be managed.
+      type: String
+    - contextPath: KronPAM.VaultAccount.owner
+      description: The owner of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.createdAt
+      description: The creation time of the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.updatedAt
+      description: The time the account was last edited, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.approvalRequired
+      description: Whether approval is required for the account.
+      type: Boolean
+    - contextPath: KronPAM.VaultAccount.privateType
+      description: The status of the account being private to account owner.
+      type: String
+    - contextPath: KronPAM.VaultAccount.groupFullPath
+      description: The full path of the Password Vault group that the account is under.
+      type: String
+  - arguments:
+    - description: The password expiration time of the account, in minutes.
+      name: password_expiration_in_minute
+      required: true
+    - description: The ID of the Password Vault account in the database (can be retrieved from kron-pam-vault-account-list-all or kron-pam-vault-account-search-with-secret-name commands' output).
+      name: vault_db_id
+      required: true
+    - description: The comment explaining why the password is accessed.
+      name: comment
+      required: true
+    description: Get the password for a specific Password Vault account.
+    name: kron-pam-vault-account-show-password
+    outputs:
+    - contextPath: KronPAM.VaultAccount.passwordPart
+      description: The full password or part of it.
+      type: String
+    - contextPath: KronPAM.VaultAccount.password
+      description: The account password.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretNotes
+      description: The secret description defined for the account.
+      type: String
+  - arguments:
+    - description: The full or partial IP address of the device.
+      name: device_ip
+      required: true
+    description: List all the Password Vault accounts on a specific device.
+    name: kron-pam-device-list-vault-accounts
+    outputs:
+    - contextPath: KronPAM.VaultAccount.dbId
+      description: The ID of the Password Vault account.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.configName
+      description: The configuration name where the account is managed in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.username
+      description: The username of the account on the device.
+      type: String
+    - contextPath: KronPAM.VaultAccount.description
+      description: The description of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.nextChangeTime
+      description: The time of the next password change for the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.lastChangeTime
+      description: The last time the account password was changed, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.passwordSeenStatus
+      description: The password seen status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.validationStatus
+      description: The password validity status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.approvalStatus
+      description: The status of the account requiring approval.
+      type: String
+    - contextPath: KronPAM.VaultAccount.ip
+      description: The IP address of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.hostName
+      description: The name of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.groupName
+      description: The name of the Password Vault group the account is under.
+      type: String
+    - contextPath: KronPAM.VaultAccount.groupFullPath
+      description: The full path of the Password Vault group that the account is under.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretName
+      description: The name of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretType
+      description: The type of account to be managed.
+      type: String
+    - contextPath: KronPAM.VaultAccount.owner
+      description: The owner of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.privateType
+      description: The status of the account being private to account owner.
+      type: String
+    - contextPath: KronPAM.VaultAccount.changePeriod
+      description: The password change period of the account in the Password Vault.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.createdAt
+      description: The creation time of the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.updatedAt
+      description: The time the account was last edited, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+  - arguments:
+    - description: The full or partial account name of the Password Vault account.
+      name: secret_name
+      required: true
+    description: List the accounts with given secretName.
+    name: kron-pam-vault-account-search-with-secret-name
+    outputs:
+    - contextPath: KronPAM.VaultAccount.dbId
+      description: The ID of the Password Vault account.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.device.name
+      description: The name of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.device.accessProtocol
+      description: The protocol accessed on the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.device.managementIp
+      description: The IP address of the device where the account is located.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretName
+      description: The name of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.config.name
+      description: The configuration name where the account is managed in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.changePeriod
+      description: The password change period of the account in the Password Vault.
+      type: Number
+    - contextPath: KronPAM.VaultAccount.username
+      description: The username of the account on the device.
+      type: String
+    - contextPath: KronPAM.VaultAccount.description
+      description: The description of the account in the Password Vault.
+      type: String
+    - contextPath: KronPAM.VaultAccount.lastChangeTime
+      description: The last time the account password was changed, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.nextChangeTime
+      description: The time of the next password change for the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.passwordSeenStatus
+      description: The password seen status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.validationStatus
+      description: The password validity status of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.permissions.userGroupId
+      description: The ID of the user group that has access to the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.permissions.permission
+      description: The access permission level of the user group that has access to the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.managers.eid
+      description: The ID of the manager user group that approves the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.parentSapmGroup.name
+      description: The name of the Password Vault group the account is under.
+      type: String
+    - contextPath: KronPAM.VaultAccount.secretType
+      description: The type of account to be managed.
+      type: String
+    - contextPath: KronPAM.VaultAccount.owner
+      description: The owner of the account.
+      type: String
+    - contextPath: KronPAM.VaultAccount.createdAt
+      description: The creation time of the account, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.updatedAt
+      description: The time the account was last edited, as a Unix timestamp in milliseconds (e.g., 1649081886802).
+      type: Date
+    - contextPath: KronPAM.VaultAccount.approvalRequired
+      description: Whether approval is required for the account.
+      type: Boolean
+    - contextPath: KronPAM.VaultAccount.privateType
+      description: The status of the account being private to account owner.
+      type: String
+    - contextPath: KronPAM.VaultAccount.groupFullPath
+      description: The full path of the Password Vault group that the account is under.
+      type: String
+  dockerimage: demisto/python3:3.12.16.15725557
   runonce: false
   script: '-'
   subtype: python3

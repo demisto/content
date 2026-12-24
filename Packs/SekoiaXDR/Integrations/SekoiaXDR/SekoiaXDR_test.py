@@ -5,6 +5,7 @@ from freezegun import freeze_time
 
 
 from datetime import datetime
+import copy
 import pytest
 import json
 
@@ -37,6 +38,36 @@ def context_cache_with_mirroring():
 @pytest.fixture()
 def context_cache_without_mirroring():
     return {}
+
+
+class VersionedContextStore:
+    """In-memory integration context with the server's optimistic locking semantics."""
+
+    def __init__(self) -> None:
+        self.context: dict = {}
+        self.version = 0
+
+    def get(self, *args, **kwargs) -> dict:
+        return copy.deepcopy(self.context)
+
+    def get_with_version(self, *args, **kwargs) -> tuple[dict, int]:
+        return copy.deepcopy(self.context), self.version
+
+    def set(self, context: dict, sync: bool = True, version: int = -1) -> None:
+        if version != -1 and version != self.version:
+            raise ValueError(f"DB version {self.version} does not match {version}")
+        self.context = copy.deepcopy(context)
+        self.version += 1
+
+
+@pytest.fixture()
+def context_store(mocker) -> VersionedContextStore:
+    store = VersionedContextStore()
+    mocker.patch.object(SekoiaXDR, "get_integration_context", side_effect=store.get)
+    mocker.patch.object(SekoiaXDR, "get_integration_context_with_version", side_effect=store.get_with_version)
+    mocker.patch.object(SekoiaXDR, "set_integration_context", side_effect=store.set)
+    mocker.patch.object(SekoiaXDR.time, "sleep")
+    return store
 
 
 """ TEST HELPER FUNCTIONS """
@@ -1189,7 +1220,7 @@ def test_handle_alert_events_query_pending_status(client, requests_mock):
 """ TEST MIRRORING WITH CACHE """
 
 
-def test_get_remote_data_with_cached_alert(client, requests_mock, mocker):
+def test_get_remote_data_with_cached_alert(client, requests_mock, context_store):
     """Test get_remote_data when alert is in cache waiting for events"""
     alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
     alert_cached["job_uuid"] = "df904d2e-2c57-488f"
@@ -1206,17 +1237,8 @@ def test_get_remote_data_with_cached_alert(client, requests_mock, mocker):
         json=mock_response_retrieve,
     )
 
-    # Mock the cache with the alert
-    cache_with_alert = {
-        "mirroring_cache": [
-            {
-                "alert": alert_cached,
-                "entries": [],
-            }
-        ]
-    }
-    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache_with_alert)
-    mocker.patch.object(SekoiaXDR, "set_integration_context")
+    # The alert is in the cache, waiting for its events
+    context_store.context = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
 
     args = {"lastUpdate": "2023-06-28T13:21:45", "id": "ALL1A4SKUiU2"}
 
@@ -1230,18 +1252,17 @@ def test_get_remote_data_with_cached_alert(client, requests_mock, mocker):
         reopen_incident=False,
     )
 
-    # Should return the alert with events
+    # Should return the alert with events and remove it from the cache
     assert result is not None
     assert "events" in result.mirrored_object
+    assert context_store.context["mirroring_cache"] == []
 
 
-def test_get_remote_data_cached_alert_job_gone_persists_new_job(client, requests_mock, mocker):
+def test_get_remote_data_cached_alert_job_gone_persists_new_job(client, requests_mock, context_store):
     """A 410 Gone on a cached events job must recreate the job and persist it, so the expired job is not polled forever."""
     alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
     alert_cached["job_uuid"] = "expired-job"
-    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
-    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
-    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
+    context_store.context = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
 
     requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
     requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
@@ -1261,8 +1282,9 @@ def test_get_remote_data_cached_alert_job_gone_persists_new_job(client, requests
     )
 
     assert result is None
-    set_context.assert_called_once()
-    persisted_alert = set_context.call_args[0][0]["mirroring_cache"][0]["alert"]
+    assert context_store.version == 1
+    assert len(context_store.context["mirroring_cache"]) == 1
+    persisted_alert = context_store.context["mirroring_cache"][0]["alert"]
     assert persisted_alert["job_uuid"] == "df904d2e-2c57-488f"
     assert persisted_alert["events_job_attempts"] == 1
 
@@ -1279,13 +1301,11 @@ def test_is_events_job_done(client, requests_mock):
         SekoiaXDR.is_events_job_done(client, "job")
 
 
-def test_get_remote_data_cached_alert_job_canceled_recreates_job(client, requests_mock, mocker):
+def test_get_remote_data_cached_alert_job_canceled_recreates_job(client, requests_mock, context_store):
     """A canceled cached events job must be recreated instead of being polled forever."""
     alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
     alert_cached["job_uuid"] = "canceled-job"
-    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
-    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
-    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
+    context_store.context = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
 
     requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/canceled-job", json={"status": 3})
     requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
@@ -1305,19 +1325,17 @@ def test_get_remote_data_cached_alert_job_canceled_recreates_job(client, request
     )
 
     assert result is None
-    persisted_alert = set_context.call_args[0][0]["mirroring_cache"][0]["alert"]
+    persisted_alert = context_store.context["mirroring_cache"][0]["alert"]
     assert persisted_alert["job_uuid"] == "df904d2e-2c57-488f"
     assert persisted_alert["events_job_attempts"] == 1
 
 
-def test_get_remote_data_cached_alert_job_gone_max_attempts(client, requests_mock, mocker):
+def test_get_remote_data_cached_alert_job_gone_max_attempts(client, requests_mock, context_store):
     """After MAX_EVENTS_JOB_ATTEMPTS, the alert is mirrored without events and removed from the cache."""
     alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
     alert_cached["job_uuid"] = "expired-job"
     alert_cached["events_job_attempts"] = SekoiaXDR.MAX_EVENTS_JOB_ATTEMPTS
-    cache = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
-    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
-    mocker.patch.object(SekoiaXDR, "set_integration_context")
+    context_store.context = {"mirroring_cache": [{"alert": alert_cached, "entries": []}]}
     create_job = requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json={})
     requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
 
@@ -1334,17 +1352,14 @@ def test_get_remote_data_cached_alert_job_gone_max_attempts(client, requests_moc
     assert result is not None
     assert "job_uuid" not in result.mirrored_object
     assert "events_job_attempts" not in result.mirrored_object
-    assert cache["mirroring_cache"] == []
+    assert context_store.context["mirroring_cache"] == []
     assert not create_job.called
 
 
-def test_fetch_incidents_cached_job_gone_ready_on_recreate(client, requests_mock, mocker):
+def test_fetch_incidents_cached_job_gone_ready_on_recreate(client, requests_mock, context_store):
     """A cached fetch incident whose job is gone is emitted once a recreated job returns its events."""
     alert_cached = util_load_json("test_data/SekoiaXDR_get_alert.json")
     alert_cached["job_uuid"] = "expired-job"
-    cache = {"fetch_cache": [{"name": "cached", "rawJSON": alert_cached}]}
-    mocker.patch.object(SekoiaXDR, "get_integration_context", return_value=cache)
-    set_context = mocker.patch.object(SekoiaXDR, "set_integration_context")
 
     requests_mock.get(MOCK_URL + "/v1/sic/conf/events/search/jobs/expired-job", status_code=410, json={})
     requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
@@ -1358,10 +1373,10 @@ def test_fetch_incidents_cached_job_gone_ready_on_recreate(client, requests_mock
     )
     requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [], "total": 0})
 
-    _, incidents = SekoiaXDR.fetch_incidents(
+    next_run, incidents = SekoiaXDR.fetch_incidents(
         client=client,
         max_results=10,
-        last_run={"last_fetch": 1714036855},
+        last_run={"last_fetch": 1714036855, "fetch_cache": [{"name": "cached", "rawJSON": alert_cached}]},
         first_fetch_time=None,
         alert_status=None,
         alert_urgency=None,
@@ -1377,7 +1392,8 @@ def test_fetch_incidents_cached_job_gone_ready_on_recreate(client, requests_mock
     assert "events" in raw_json
     assert "job_uuid" not in raw_json
     assert "events_job_attempts" not in raw_json
-    assert set_context.call_args_list[0][0][0]["fetch_cache"] == []
+    assert next_run["fetch_cache"] == []
+    assert context_store.version == 0
 
 
 def test_get_remote_data_close_incident_when_closed(client, requests_mock, mocker):
@@ -1536,3 +1552,144 @@ def test_run_query_command(client, requests_mock):
 
     result = SekoiaXDR.run_query_command(args=args, client=client)
     assert result["File"] == "result.csv"
+
+
+""" TEST FETCH CACHE IN LAST_RUN AND VERSIONED INTEGRATION CONTEXT """
+
+EVENTS_JOB_URL = MOCK_URL + "/v1/sic/conf/events/search/jobs/df904d2e-2c57-488f"
+
+
+def _fetch_with_all_events(client, last_run: dict) -> tuple[dict, list]:
+    return SekoiaXDR.fetch_incidents(client, 100, last_run, None, None, None, None, "Fetch With All Events", None, None, None)
+
+
+def _mock_events_job(requests_mock, done: bool) -> None:
+    requests_mock.post(MOCK_URL + "/v1/sic/conf/events/search/jobs", json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    status_file = "SekoiaXDR_query_events_status.json" if done else "SekoiaXDR_query_events_status_in_progress.json"
+    requests_mock.get(EVENTS_JOB_URL, json=util_load_json(f"test_data/{status_file}"))
+    requests_mock.get(EVENTS_JOB_URL + "/events", json=util_load_json("test_data/SekoiaXDR_retrieve_events.json"))
+
+
+def test_fetch_incidents_pending_events_kept_in_last_run(client, requests_mock, context_store):
+    """Alerts whose events are not ready are kept in last_run, not in the (shared) integration context."""
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json=util_load_json("test_data/SekoiaXDR_get_alerts.json"))
+    _mock_events_job(requests_mock, done=False)
+
+    next_run, incidents = _fetch_with_all_events(client, {"last_fetch": 1574065501})
+
+    assert incidents == []
+    assert next_run["last_fetch"] == 1574343161
+    assert [incident["rawJSON"]["short_id"] for incident in next_run["fetch_cache"]] == ["ALL1A4SKUUUU", "ALN1JwGVLxxx"]
+    assert context_store.version == 0  # the integration context is not written by fetch-incidents anymore
+
+
+def test_fetch_incidents_pending_survives_concurrent_mirroring_write(client, requests_mock, context_store):
+    """Regression (SekoiaLab/integration#2368): pending alerts must not be lost when a concurrent mirroring
+    execution rewrites the integration context while the fetch cursor already moved past them."""
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json=util_load_json("test_data/SekoiaXDR_get_alerts.json"))
+    _mock_events_job(requests_mock, done=False)
+    stale_context_read_by_mirroring = context_store.get()
+
+    next_run, incidents = _fetch_with_all_events(client, {"last_fetch": 1574065501})
+    assert incidents == []
+
+    # A get-remote-data execution that read the context before the fetch writes it back afterwards
+    context_store.set(stale_context_read_by_mirroring)
+
+    # Next fetch: the events jobs are done and the alerts are not listed anymore (cursor already past them)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [], "total": 0})
+    _mock_events_job(requests_mock, done=True)
+    next_run, incidents = _fetch_with_all_events(client, next_run)
+
+    assert sorted(json.loads(incident["rawJSON"])["short_id"] for incident in incidents) == ["ALL1A4SKUUUU", "ALN1JwGVLxxx"]
+    assert all("events" in json.loads(incident["rawJSON"]) for incident in incidents)
+    assert next_run["fetch_cache"] == []
+    assert next_run["last_fetch"] == 1574343161
+
+
+def test_fetch_incidents_failure_keeps_ready_pending_incidents_retryable(client, requests_mock, context_store):
+    """If the fetch fails after a pending incident became ready, last_run is not saved and the incident is
+    emitted exactly once by the next successful fetch."""
+    alert = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    alert["job_uuid"] = "df904d2e-2c57-488f"
+    last_run = {"last_fetch": 1714036855, "processed_ids": [], "fetch_cache": [{"name": "cached", "rawJSON": alert}]}
+    _mock_events_job(requests_mock, done=True)
+
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", status_code=400, json={"message": "boom"})
+    with pytest.raises(Exception):
+        _fetch_with_all_events(client, copy.deepcopy(last_run))
+
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [], "total": 0})
+    next_run, incidents = _fetch_with_all_events(client, copy.deepcopy(last_run))
+
+    assert [json.loads(incident["rawJSON"])["short_id"] for incident in incidents] == ["ALL1A4SKUiU2"]
+    assert next_run["fetch_cache"] == []
+
+
+def test_fetch_incidents_migrates_legacy_integration_context_cache(client, requests_mock, context_store):
+    """Pending incidents stored in the integration context by versions <= 1.2.2 are moved to last_run once,
+    deduplicated on the alert short ID, without touching the mirroring cache."""
+    legacy_alert = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    legacy_alert["job_uuid"] = "df904d2e-2c57-488f"
+    duplicated_alert = {"short_id": "ALDUPLICATE", "job_uuid": "df904d2e-2c57-488f"}
+    mirroring_cache = [{"alert": {"short_id": "ALMIRROR"}, "entries": []}]
+    context_store.context = {
+        "fetch_cache": [{"name": "legacy", "rawJSON": legacy_alert}, {"name": "dup", "rawJSON": dict(duplicated_alert)}],
+        "mirroring_cache": mirroring_cache,
+    }
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [], "total": 0})
+    _mock_events_job(requests_mock, done=False)
+
+    last_run = {"last_fetch": 1714036855, "fetch_cache": [{"name": "dup", "rawJSON": dict(duplicated_alert)}]}
+    next_run, incidents = _fetch_with_all_events(client, last_run)
+
+    assert incidents == []
+    assert [incident["rawJSON"]["short_id"] for incident in next_run["fetch_cache"]] == ["ALDUPLICATE", "ALL1A4SKUiU2"]
+    assert context_store.context == {"mirroring_cache": mirroring_cache}
+
+
+def test_update_integration_context_key_retries_on_concurrent_write(context_store):
+    """A write rejected because another execution updated the context is retried on fresh data,
+    so the other execution's keys are preserved."""
+    context_store.context = {"mirroring_cache": [], "other": "initial"}
+    original_get = context_store.get_with_version
+    calls = {"count": 0}
+
+    def get_then_concurrent_write(*args, **kwargs):
+        result = original_get()
+        calls["count"] += 1
+        if calls["count"] == 1:
+            context_store.set({**context_store.context, "other": "written concurrently"})
+        return result
+
+    SekoiaXDR.get_integration_context_with_version.side_effect = get_then_concurrent_write
+
+    SekoiaXDR.update_integration_context_key("mirroring_cache", lambda cache: (cache or []) + [{"alert": {"short_id": "A"}}])
+
+    assert calls["count"] == 2
+    assert context_store.context == {"mirroring_cache": [{"alert": {"short_id": "A"}}], "other": "written concurrently"}
+
+
+def test_update_integration_context_key_gives_up_after_max_attempts(context_store):
+    context_store.get_with_version = lambda *args, **kwargs: (context_store.get(), -42)  # always stale
+    SekoiaXDR.get_integration_context_with_version.side_effect = context_store.get_with_version
+
+    with pytest.raises(DemistoException, match="after"):
+        SekoiaXDR.update_integration_context_key("mirroring_cache", lambda cache: [])
+
+
+def test_upsert_mirroring_cache_replaces_same_alert(context_store):
+    """Caching an alert already in the mirroring cache replaces it instead of adding a duplicate."""
+    context_store.context = {
+        "mirroring_cache": [
+            {"alert": {"short_id": "A", "job_uuid": "old"}, "entries": []},
+            {"alert": {"short_id": "B", "job_uuid": "b"}, "entries": []},
+        ]
+    }
+
+    SekoiaXDR.upsert_mirroring_cache({"alert": {"short_id": "A", "job_uuid": "new"}, "entries": []})
+
+    assert context_store.context["mirroring_cache"] == [
+        {"alert": {"short_id": "B", "job_uuid": "b"}, "entries": []},
+        {"alert": {"short_id": "A", "job_uuid": "new"}, "entries": []},
+    ]

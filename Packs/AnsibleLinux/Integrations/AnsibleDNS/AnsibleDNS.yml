@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleDNS
   version: -1
@@ -9,18 +11,21 @@ configuration:
   name: server
   required: true
   type: 0
+  section: Connect
 - additionalinfo: Use this port when connecting to the Server
   display: DNS Server Port
   name: port
   required: true
   type: 0
   defaultvalue: '53'
+  section: Connect
 - additionalinfo: Use TSIG key name to authenticate against DNS `server'
   display: TSIG Key Name
   displaypassword: TSIG Key Secret
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: Specify key algorithm used by TSIG Key Secret
   defaultvalue: 'hmac-md5'
   display: Key Algorithm
@@ -35,6 +40,7 @@ configuration:
   - hmac-sha256
   - hmac-sha384
   - hmac-sha512
+  section: Connect
 - additionalinfo: Sets the transport protocol (TCP or UDP). TCP is the recommended and a more robust option.
   defaultvalue: 'tcp'
   display: Protocol
@@ -44,6 +50,7 @@ configuration:
   options:
   - tcp
   - udp
+  section: Connect
 description: Manage DNS records using NSUpdate.
 display: Ansible DNS
 fromversion: 6.0.0
@@ -98,7 +105,7 @@ script:
     - contextPath: DNS.Nsupdate.dns_rc_str
       description: dnspython return code (string representation).
       type: string
-  dockerimage: demisto/ansible-runner:1.0.0.14691907
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python
