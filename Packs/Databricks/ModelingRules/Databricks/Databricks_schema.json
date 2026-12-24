@@ -1,0 +1,17 @@
+{
+    "databricks_audit_raw": {
+        "event_id": {"type": "string", "is_array": false},
+        "account_id": {"type": "string", "is_array": false},
+        "workspace_id": {"type": "string", "is_array": false},
+        "audit_level": {"type": "string", "is_array": false},
+        "service_name": {"type": "string", "is_array": false},
+        "action_name": {"type": "string", "is_array": false},
+        "source_ip_address": {"type": "string", "is_array": false},
+        "user_agent": {"type": "string", "is_array": false},
+        "session_id": {"type": "string", "is_array": false},
+        "user_identity": {"type": "string", "is_array": false},
+        "request_params": {"type": "string", "is_array": false},
+        "response": {"type": "string", "is_array": false},
+        "identity_metadata": {"type": "string", "is_array": false}
+    }
+}
