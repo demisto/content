@@ -25,7 +25,7 @@ MERAKI_RATE_LIMIT_RETRIES = 3
 MERAKI_RATE_LIMIT_STATUS_CODES = [http.HTTPStatus.TOO_MANY_REQUESTS.value]
 
 # Values of the legacy integration's `auth_method` param.
-MERAKI_AUTH_METHOD_API_KEY = "API Key"
+MERAKI_AUTH_METHOD_API_KEY = "API Key"  # guardrails-disable-line
 MERAKI_AUTH_METHOD_OAUTH = "OAuth 2.0"
 
 # Values of the UCP connector's `endpoint_region` field. Europe, South America and Asia-Pacific
