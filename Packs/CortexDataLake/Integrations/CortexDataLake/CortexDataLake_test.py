@@ -616,6 +616,61 @@ def test_extract_client_args(
 
 
 @pytest.mark.parametrize(
+    "configured_reg_id_url, auth_mode, mock_is_fedramp_return_value, expected_result",
+    [
+        pytest.param(
+            "test_id_fr",
+            AUTH_MODE_OPROXY,
+            True,
+            (LEGACY_COMMERCIAL_TOKEN_URL, "test_id_fr"),
+            id="oproxy auth mode, FedRAMP tenant - legacy commercial URL",
+        ),
+        pytest.param(
+            "test_id_scm_fr",
+            AUTH_MODE_SCM,
+            True,
+            (SCM_GATEWAY_URL, "test_id_scm_fr"),
+            id="SCM auth mode, FedRAMP tenant - SCM commercial gateway URL",
+        ),
+        pytest.param(
+            "test_id_scm_std",
+            AUTH_MODE_SCM,
+            False,
+            (SCM_GATEWAY_URL, "test_id_scm_std"),
+            id="SCM auth mode, standard tenant - no effect, SCM commercial gateway URL",
+        ),
+        pytest.param(
+            "test_id_custom@https://custom.test.com/api",
+            AUTH_MODE_SCM,
+            True,
+            ("https://custom.test.com/api", "test_id_custom"),
+            id="SCM auth mode, URL in registration ID - configured URL takes precedence",
+        ),
+    ],
+)
+def test_extract_client_args_use_commercial_gateway(
+    mocker: MockerFixture,
+    configured_reg_id_url: str,
+    auth_mode: str,
+    mock_is_fedramp_return_value: bool,
+    expected_result: tuple,
+):
+    """
+    Given:
+        - Configured "Registration ID" param value, the authentication mode in use, and "Use commercial gateway" enabled.
+    When:
+        - Calling `extract_client_args`.
+    Then:
+        - Assert the commercial token retrieval URL is used, unless a URL is configured in the "Registration ID".
+    """
+    from CortexDataLake import extract_client_args
+
+    mocker.patch("CortexDataLake.is_fedramp_tenant", return_value=mock_is_fedramp_return_value)
+    result = extract_client_args(configured_reg_id_url, auth_mode, use_commercial_gateway=True)
+    assert result == expected_result
+
+
+@pytest.mark.parametrize(
     "license_field_url, integration_context, expected_is_fedramp",
     [
         pytest.param(

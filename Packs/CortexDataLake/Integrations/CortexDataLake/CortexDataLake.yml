@@ -55,6 +55,23 @@ configuration:
   section: Connect
   required: false
   display: ""
+- display: 'Use commercial gateway | Disclaimer: By enabling this feature, you acknowledge that it initiates outbound queries and connections to a commercial (non-FedRAMP) environment, and that your organization assumes sole responsibility for its own FedRAMP compliance and any associated risks.'
+  name: use_commercial_gateway
+  additionalinfo: |-
+    By enabling this feature, you acknowledge and agree to the following on behalf of your organization:
+
+    - Authority to Enable: You represent and warrant that you are authorized by your organization to enable this feature, accept these terms, and assume the associated compliance responsibilities on its behalf.
+
+    - Non-FedRAMP Commercial Environment: This optional feature initiates outbound calls, queries, and/or data transfers from your FedRAMP-authorized environment to a commercial environment outside the FedRAMP authorization boundary.
+
+    - Authorized Endpoints Only: Your organization will configure and use this feature strictly in accordance with all applicable restrictions, including those outlined in the Customer Responsibility Matrix (CRM) and System Security Plan (SSP), and will only connect to trusted, approved, and authorized endpoints.
+
+    - Assumption of Risk & Compliance: Upon enabling this feature, your organization assumes sole responsibility for assessing this data flow, obtaining written risk acceptance from its Authorizing Official (AO) prior to use where required, and managing all compliance obligations and risks, including any potential compliance violations.
+  defaultvalue: 'false'
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
 - display: Fetch incidents
   name: isFetch
   type: 8
