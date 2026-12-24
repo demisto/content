@@ -1,5 +1,7 @@
 category: IT Services
 provider: Open Source
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleOpenSSL
   version: -1
@@ -9,18 +11,21 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: The default port to use if one is not specified in the commands `host` argument.
   defaultvalue: 22
   display: Default SSH Port
   name: port
   required: true
   type: 0
+  section: Connect
 - additionalinfo: If multiple hosts are specified in a command, how many hosts should be interacted with concurrently.
   defaultvalue: '4'
   display: Concurrency Factor
   name: concurrency
   required: true
   type: 0
+  section: Connect
 - display: Escalate Privileges
   additionalinfo: |
     Ansible allows you to ‘become’ another user, different from the user that
@@ -32,6 +37,7 @@ configuration:
   - "Yes"
   - "No"
   defaultvalue: 'Yes'
+  section: Connect
 - display: Privilege Escalation Method
   additionalinfo: Which privilege escalation method should be used.
   name: become_method
@@ -42,17 +48,20 @@ configuration:
   - "su"
   - "doas"
   defaultvalue: 'sudo'
+  section: Connect
 - display: Privilege Escalation User
   additionalinfo: Set the user you become through privilege escalation
   name: become_user
   type: 0
   defaultvalue: 'root'
   required: false
+  section: Connect
 - display: Privileges Escalation Password
   additionalinfo: Set the privilege escalation password. If not set, will use the same as SSH password.
   name: become_password
   type: 4
   required: false
+  section: Connect
 description: Control OpenSSL on a remote Linux hosts.
 display: Ansible OpenSSL
 fromversion: 6.0.0
@@ -1184,7 +1193,7 @@ script:
     - contextPath: OpenSSL.GetCertificate.version
       description: The version number of the certificate.
       type: string
-  dockerimage: demisto/ansible-runner:1.0.0.14691907
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python
