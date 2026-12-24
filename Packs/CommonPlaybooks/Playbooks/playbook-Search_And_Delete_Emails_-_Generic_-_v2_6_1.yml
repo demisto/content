@@ -1162,7 +1162,7 @@ tasks:
         simple: KQLQuery
       value:
         simple: |-
-          from:"${inputs.From}" AND subject:"${inputs.Subject}"${.=(p => typeof p === 'string' ? p.replace(/([.][a-z0-9]*[a-z][a-z0-9]*) *, */gi, '$1|').split('|') : [].concat(p || []))(val.inputs.AttachmentName).map(s => String(s).split('"').join('').trim()).filter((s, i, a) => s && a.indexOf(s) === i && !/[.](eml|msg)$/i.test(s)).map(s => 'attachmentnames:"' + s + '"').join(' OR ').replace(/^(.+)$/, ' AND ($1)')}
+          from:"${inputs.From}" AND subject:"${inputs.Subject}"${.=(p => typeof p === 'string' ? p.replace(/([.][a-z0-9]*[a-z][a-z0-9]*) *, */gi, '$1|').split('|') : [].concat(p))(val.inputs.AttachmentName || []).map(s => String(s).split('"').join('').trim()).filter((s, i, a) => s && a.indexOf(s) === i && !/[.](eml|msg)$/i.test(s)).map(s => 'attachmentnames:"' + s + '"').join(' OR ').replace(/^(.+)$/, ' AND ($1)')}
     separatecontext: false
     skipunavailable: false
     task:
