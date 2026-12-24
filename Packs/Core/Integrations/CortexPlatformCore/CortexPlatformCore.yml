@@ -829,7 +829,7 @@ script:
         - contextPath: Core.CoreAsset.all_sources
           description: A list of all sources providing information about the asset.
     - arguments:
-      - description: A comma separated list of case IDs.
+      - description: The ID of the case to retrieve extra data for. Only a single numeric case ID is supported.
         isArray: true
         name: case_id
         required: true
