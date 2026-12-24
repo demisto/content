@@ -26,7 +26,12 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
     * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
     * **Registration ID**: From the authentication process.
         * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
-    * **Use commercial gateway (FedRAMP tenants only)**: Whether to connect a FedRAMP tenant to a commercial (non-FedRAMP) Strata Logging Service instance. Has no effect on commercial tenants, or when a URL is specified in the Registration ID parameter.
+    * **Use commercial gateway | Disclaimer: By enabling this feature, you acknowledge that it initiates outbound queries and connections to a commercial (non-FedRAMP) environment, and that your organization assumes sole responsibility for its own FedRAMP compliance and any associated risks.**
+        * By enabling this feature, you acknowledge and agree to the following on behalf of your organization:
+            * Authority to Enable: You represent and warrant that you are authorized by your organization to enable this feature, accept these terms, and assume the associated compliance responsibilities on its behalf.
+            * Non-FedRAMP Commercial Environment: This optional feature initiates outbound calls, queries, and/or data transfers from your FedRAMP-authorized environment to a commercial environment outside the FedRAMP authorization boundary.
+            * Authorized Endpoints Only: Your organization will configure and use this feature strictly in accordance with all applicable restrictions, including those outlined in the Customer Responsibility Matrix (CRM) and System Security Plan (SSP), and will only connect to trusted, approved, and authorized endpoints.
+            * Assumption of Risk & Compliance: Upon enabling this feature, your organization assumes sole responsibility for assessing this data flow, obtaining written risk acceptance from its Authorizing Official (AO) prior to use where required, and managing all compliance obligations and risks, including any potential compliance violations.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.
@@ -44,7 +49,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
 
 ### Connecting a FedRAMP Tenant to a Commercial Strata Logging Service Instance
 
-By default, a FedRAMP tenant connects to the FedRAMP Cortex Gateway. To connect to a commercial (non-FedRAMP) instance, select **Use commercial gateway (FedRAMP tenants only)**. This works with both authentication methods and shows which instances use the commercial gateway.
+By default, a FedRAMP tenant connects to the FedRAMP Cortex Gateway. To connect to a commercial (non-FedRAMP) instance, select the **Use commercial gateway | Disclaimer: By enabling this feature, you acknowledge that it initiates outbound queries and connections to a commercial (non-FedRAMP) environment, and that your organization assumes sole responsibility for its own FedRAMP compliance and any associated risks.** checkbox in the advanced settings. This works with both authentication methods and shows which instances use the commercial gateway.
 
 Alternatively, specify the token retrieval URL in the **Registration ID** parameter. This takes precedence over the checkbox:
 
