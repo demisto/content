@@ -23,6 +23,8 @@
     "marketplaces": [
         "platform"
     ],
+    "managed": true,
+    "source": "connectus",
     "supportedModules": [
         "xsiam",
         "cloud_runtime_security",
