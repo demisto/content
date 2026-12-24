@@ -25,11 +25,13 @@ filter SOURCE_LOG_TYPE in ("Account Audit Logs", "User Audit Logs")
         actor_type in ("system", "cloudflare"), XDM_CONST.PRIVILEGE_LEVEL_SYSTEM),
     xdm.event.description = if(action -> info != null, action -> info, to_string(metadata) != "{}", to_string(metadata)),
     xdm.event.id = id, // A string that uniquely identifies the audit log.
-    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "saas audit"),
+    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "alert"),
     xdm.event.tags = if(get_is_auth,
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
     xdm.event.original_event_type = action -> type, // A short string that describes the action that was performed.
+    xdm.alert.name = if(not get_is_auth and not get_is_entity_management, action -> type, null),
+    xdm.alert.severity = if(not get_is_auth and not get_is_entity_management, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
     xdm.event.operation = if(
         get_action = "login", XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
         get_action = "logout", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
@@ -42,7 +44,8 @@ filter SOURCE_LOG_TYPE in ("Account Audit Logs", "User Audit Logs")
     xdm.event.outcome = if(to_boolean(action_result) = false, XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_SUCCESS),
     xdm.observer.type = if(interface != "", interface), // The source of the event.
     xdm.source.host.ipv4_public_addresses = if(actor_ipv4 != null and not incidr(actor_ipv4, "10.0.0.0/8") and not incidr(actor_ipv4, "172.16.0.0/12") and not incidr(actor_ipv4, "192.168.0.0/16") and not incidr(actor_ipv4, "127.0.0.0/8") and not incidr(actor_ipv4, "169.254.0.0/16") and not incidr(actor_ipv4, "100.64.0.0/10"), arraycreate(actor_ipv4)),
-    xdm.source.ipv4 = actor_ipv4,
+    // Story rows with no IP get an empty value (the gate accepts it); alerts stay null.
+    xdm.source.ipv4 = if(actor_ipv4 != null, actor_ipv4, get_is_auth or get_is_entity_management, "", null),
     xdm.source.ipv6 = actor_ipv6,
     xdm.source.user.identifier = actor_id,
     xdm.source.identity.identifier = actor_id,
@@ -56,13 +59,19 @@ filter SOURCE_LOG_TYPE in ("Account Audit Logs", "User Audit Logs")
     xdm.source.identity.identity_type = if(get_is_user, XDM_CONST.IDENTITY_TYPE_USER, actor_type != null, XDM_CONST.IDENTITY_TYPE_SERVICE, null),
     xdm.source.identity.asset.type_id = if(get_is_user, XDM_CONST.ASSET_TYPE_CLOUDFLARE_USER, get_is_token_actor, XDM_CONST.ASSET_TYPE_CLOUDFLARE_API_TOKEN, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_CLOUDFLARE,
+    xdm.target.user.identifier = if(get_is_auth, actor_id, null),
     xdm.target.identity.identifier = if(get_is_auth, actor_id, null),
+    xdm.target.user.upn = if(get_is_auth, actor_email, null),
     xdm.target.identity.upn = if(get_is_auth, actor_email, null),
     xdm.target.identity.identity_type = if(get_is_auth, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.target.resource_before.value = resource_old_value, // The value of the resource before it was modified.
     xdm.target.resource.id = resource -> id, // An identifier for the resource that was affected by the action.
     xdm.target.resource.parent_id = get_account_id,
     xdm.target.resource.type = resource -> type, // A short string that describes the resource that was affected by the action.
+    xdm.target.resource.name = if(get_is_entity_management, null, "Cloudflare"),
+    xdm.auth.service = if(get_is_auth, "SP", null),
+    xdm.auth.logon_type = if(get_is_auth, XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, null),
+    xdm.auth.auth_method = if(get_is_auth, "OTHER", null),
     xdm.target.resource.value = resource_new_value,
     xdm.entity_management.target.type = if(
         get_is_entity_management and get_is_token, XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS,
@@ -71,7 +80,8 @@ filter SOURCE_LOG_TYPE in ("Account Audit Logs", "User Audit Logs")
         get_is_entity_management and get_action ~= "(^|_)(policy|policies)(_|$)", XDM_CONST.ENTITY_TYPE_POLICY,
         null),
     xdm.entity_management.target.id = if(get_is_entity_management, coalesce(metadata -> token_tag, resource -> id), null),
-    xdm.entity_management.target.name = if(get_is_entity_management and get_is_token, metadata -> token_name, null);
+    // token_update carries new_token_name / old_token_name instead of token_name.
+    xdm.entity_management.target.name = if(get_is_entity_management, coalesce(metadata -> token_name, metadata -> new_token_name, metadata -> token_tag, resource -> id), null);
 
 filter SOURCE_LOG_TYPE = "Access Authentication Logs"
 | alter
@@ -90,9 +100,10 @@ filter SOURCE_LOG_TYPE = "Access Authentication Logs"
     xdm.event.operation = if(get_action = "logout", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN),
     xdm.event.outcome = if(allowed = false, XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_SUCCESS),
     xdm.auth.service = connection,
+    xdm.auth.logon_type = XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE,
     xdm.auth.auth_method = if(get_connection = "onetimepin", "PASSWORDLESS", get_connection != null and get_connection != "", "OTHER", null),
     xdm.source.host.ipv4_public_addresses = if(user_ipv4 != null and not incidr(user_ipv4, "10.0.0.0/8") and not incidr(user_ipv4, "172.16.0.0/12") and not incidr(user_ipv4, "192.168.0.0/16") and not incidr(user_ipv4, "127.0.0.0/8") and not incidr(user_ipv4, "169.254.0.0/16") and not incidr(user_ipv4, "100.64.0.0/10"), arraycreate(user_ipv4)),
-    xdm.source.ipv4 = user_ipv4, // The IPv4 address of the authenticating user.
+    xdm.source.ipv4 = coalesce(user_ipv4, ""), // The IPv4 address of the authenticating user; empty when absent (story key).
     xdm.source.ipv6 = user_ipv6, // The IPv6 address of the authenticating user.
     xdm.source.location.country = uppercase(country),
     xdm.source.user.identifier = get_user_id,
@@ -105,14 +116,16 @@ filter SOURCE_LOG_TYPE = "Access Authentication Logs"
     xdm.source.identity.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
     xdm.source.identity.asset.type_id = XDM_CONST.ASSET_TYPE_CLOUDFLARE_USER,
     xdm.source.asset.provider = XDM_CONST.PROVIDER_CLOUDFLARE,
+    xdm.target.user.identifier = get_user_id,
     xdm.target.identity.identifier = get_user_id,
+    xdm.target.user.upn = get_user_email,
     xdm.target.identity.upn = get_user_email,
     xdm.target.identity.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
     xdm.target.asset.provider = XDM_CONST.PROVIDER_CLOUDFLARE,
     xdm.target.application.name = app_name,
     xdm.target.resource.id = app_uid,
     xdm.target.resource.type = app_type,
-    xdm.target.resource.name = app_name,
+    xdm.target.resource.name = coalesce(if(app_name != "", app_name, null), "Cloudflare Access"),
     xdm.target.url = app_domain; // The URL of the Access application.
 
 filter SOURCE_LOG_TYPE = "Account Audit Logs V2"
@@ -149,11 +162,13 @@ filter SOURCE_LOG_TYPE = "Account Audit Logs V2"
     get_is_entity_management = if(get_action in ("create", "update", "delete") and (get_is_token or get_is_role or get_is_group or get_is_policy or get_is_identity), true, false)
 | alter
     xdm.event.id = id,
-    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "saas audit"),
+    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", "alert"),
     xdm.event.tags = if(get_is_auth,
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
     xdm.event.original_event_type = json_extract_scalar(action, "$.type"),
+    xdm.alert.name = if(not get_is_auth and not get_is_entity_management, json_extract_scalar(action, "$.type"), null),
+    xdm.alert.severity = if(not get_is_auth and not get_is_entity_management, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
     xdm.event.description = get_action_desc,
     xdm.event.operation = if(
         get_action = "login", XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
@@ -177,7 +192,8 @@ filter SOURCE_LOG_TYPE = "Account Audit Logs V2"
     xdm.network.http.path = json_extract_scalar(raw, "$.uri"),
     xdm.source.user_agent = json_extract_scalar(raw, "$.user_agent"),
     xdm.source.host.ipv4_public_addresses = if(get_ipv4 != null and not incidr(get_ipv4, "10.0.0.0/8") and not incidr(get_ipv4, "172.16.0.0/12") and not incidr(get_ipv4, "192.168.0.0/16") and not incidr(get_ipv4, "127.0.0.0/8") and not incidr(get_ipv4, "169.254.0.0/16") and not incidr(get_ipv4, "100.64.0.0/10"), arraycreate(get_ipv4)),
-    xdm.source.ipv4 = get_ipv4,
+    // Story rows with no IP get an empty value (the gate accepts it); alerts stay null.
+    xdm.source.ipv4 = if(get_ipv4 != null, get_ipv4, get_is_auth or get_is_entity_management, "", null),
     xdm.source.ipv6 = get_ipv6,
     xdm.source.user.identifier = if(get_is_user, get_actor_id, get_token_id),
     xdm.source.identity.identifier = if(get_is_user, get_actor_id, get_token_id),
@@ -191,12 +207,17 @@ filter SOURCE_LOG_TYPE = "Account Audit Logs V2"
     xdm.source.identity.identity_type = if(get_is_user, XDM_CONST.IDENTITY_TYPE_USER, get_actor_type != null or get_is_token_actor, XDM_CONST.IDENTITY_TYPE_SERVICE, null),
     xdm.source.identity.asset.type_id = if(get_is_user, XDM_CONST.ASSET_TYPE_CLOUDFLARE_USER, get_is_token_actor, XDM_CONST.ASSET_TYPE_CLOUDFLARE_API_TOKEN, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_CLOUDFLARE,
+    xdm.target.user.identifier = if(get_is_auth, get_actor_id, null),
     xdm.target.identity.identifier = if(get_is_auth, get_actor_id, null),
+    xdm.target.user.upn = if(get_is_auth, get_actor_email, null),
     xdm.target.identity.upn = if(get_is_auth, get_actor_email, null),
     xdm.target.identity.identity_type = if(get_is_auth, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.target.resource.id = get_resource_id,
     xdm.target.resource.type = coalesce(get_resource_type, get_product),
-    xdm.target.resource.name = get_resource_name,
+    xdm.target.resource.name = coalesce(get_resource_name, if(get_is_entity_management, null, "Cloudflare")),
+    xdm.auth.service = if(get_is_auth, "SP", null),
+    xdm.auth.logon_type = if(get_is_auth, XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, null),
+    xdm.auth.auth_method = if(get_is_auth, "OTHER", null),
     xdm.target.resource.parent_id = get_account_id,
     xdm.observer.name = get_account_name,
     xdm.entity_management.target.type = if(
@@ -206,4 +227,4 @@ filter SOURCE_LOG_TYPE = "Account Audit Logs V2"
         get_is_entity_management and get_is_policy, XDM_CONST.ENTITY_TYPE_POLICY,
         null),
     xdm.entity_management.target.id = if(get_is_entity_management, get_resource_id, null),
-    xdm.entity_management.target.name = if(get_is_entity_management, get_resource_name, null);
+    xdm.entity_management.target.name = if(get_is_entity_management, coalesce(get_resource_name, get_token_name, get_resource_id), null);

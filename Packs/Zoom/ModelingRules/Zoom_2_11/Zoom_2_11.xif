@@ -25,14 +25,25 @@ filter
 | alter
     get_is_entity_management = if(get_operation != null, true, false)
 | alter
-    xdm.event.type = if(get_is_entity_management, "entity management", "saas audit"),
+    xdm.event.type = if(get_is_entity_management, "entity management", "alert"),
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
-    xdm.event.operation = get_operation,
+    xdm.alert.name = if(get_is_entity_management, null, coalesce(category_type, action)),
+    xdm.alert.severity = if(get_is_entity_management, null, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL),
+    xdm.target.resource.name = if(get_is_entity_management, null, "Zoom"),
+    // Operation logs carry no client IP; story rows get an empty value (the gate accepts it), alerts stay null.
+    xdm.source.ipv4 = if(get_is_entity_management, "", null),
+    // Non-identity changes (account settings, etc.) are alerts; their operation still comes from the action verb.
+    xdm.event.operation = coalesce(get_operation, if(
+        get_action ~= "create|add", XDM_CONST.OPERATION_TYPE_CREATE,
+        get_action ~= "delete", XDM_CONST.OPERATION_TYPE_DELETE,
+        get_action ~= "update|edit", XDM_CONST.OPERATION_TYPE_UPDATE,
+        null)),
     xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.source.user.identifier = operator,
     xdm.source.identity.identifier = operator,
     xdm.source.user.upn = operator,
     xdm.source.identity.upn = operator,
+    xdm.source.identity.identity_type = if(operator != null, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.source.identity.asset.type_id = if(operator != null, XDM_CONST.ASSET_TYPE_ZOOM_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_ZOOM,
     xdm.target.user.upn = if(get_is_user, get_target_upn, null),
@@ -40,7 +51,8 @@ filter
     xdm.target.identity.identity_type = if(get_is_user and get_target_upn != null, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.target.identity.asset.type_id = if(get_is_user and get_target_upn != null, XDM_CONST.ASSET_TYPE_ZOOM_USER, null),
     xdm.target.asset.provider = if(get_is_user, XDM_CONST.PROVIDER_ZOOM, null),
-    xdm.entity_management.target.name = if(get_role_change != null, get_role_change, get_is_group or get_is_role, get_entity_name, null),
+    // User lifecycle rows name the affected user (no ENTITY_TYPE for a user, so target.type stays null).
+    xdm.entity_management.target.name = if(get_role_change != null, get_role_change, get_is_group or get_is_role, get_entity_name, get_is_entity_management and get_is_user, get_target_upn, null),
     xdm.entity_management.target.type = if(get_role_change != null or get_is_role, XDM_CONST.ENTITY_TYPE_ROLE, get_is_group, XDM_CONST.ENTITY_TYPE_GROUP, null),
     xdm.entity_management.target.sub_type = if(get_is_user and get_role_change = null and get_is_entity_management, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
     xdm.entity_management.entity.name = if(get_role_change != null, get_target_upn, null),
@@ -56,7 +68,9 @@ filter
     get_ipv4 = if(is_ipv4(ip_address), ip_address, null),
     get_ipv6 = if(is_ipv6(ip_address), ip_address, null)
 | alter
-    xdm.event.type = if(get_is_auth, "authentication", "saas audit"),
+    xdm.event.type = if(get_is_auth, "authentication", "alert"),
+    xdm.alert.name = if(get_is_auth, null, type),
+    xdm.alert.severity = if(get_is_auth, null, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL),
     xdm.event.tags = if(get_is_auth, arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION), arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
     xdm.event.original_event_type = type,
     xdm.event.operation = if(type = "Sign in", XDM_CONST.OPERATION_TYPE_AUTH_LOGIN, type = "Sign out", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT, type),
@@ -65,18 +79,21 @@ filter
     xdm.source.identity.identifier = email,
     xdm.source.user.upn = email,
     xdm.source.identity.upn = email,
+    xdm.source.identity.identity_type = if(email != null, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.source.identity.asset.type_id = if(email != null, XDM_CONST.ASSET_TYPE_ZOOM_USER, null),
     xdm.source.asset.provider = XDM_CONST.PROVIDER_ZOOM,
+    // Sign-in records name the account that signed in; the auth story keys on that target identity.
     xdm.target.user.upn = if(get_is_auth, email, null),
     xdm.target.identity.upn = if(get_is_auth, email, null),
     xdm.target.identity.identity_type = if(get_is_auth, XDM_CONST.IDENTITY_TYPE_USER, null),
     xdm.target.identity.asset.type_id = if(get_is_auth, XDM_CONST.ASSET_TYPE_ZOOM_USER, null),
     xdm.target.asset.provider = if(get_is_auth, XDM_CONST.PROVIDER_ZOOM, null),
-    xdm.target.resource.name = if(get_is_auth, "Zoom", null),
+    xdm.target.resource.name = "Zoom",
     xdm.auth.service = if(get_is_auth, "SP", null),
     xdm.auth.auth_method = if(get_is_auth, "OTHER", null),
     xdm.auth.logon_type = if(get_is_auth, XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, null),
-    xdm.source.ipv4 = get_ipv4,
+    // Story rows with no IP get an empty value (the gate accepts it); alerts stay null.
+    xdm.source.ipv4 = if(get_ipv4 != null, get_ipv4, get_is_auth, "", null),
     xdm.source.ipv6 = get_ipv6,
     xdm.source.interface = client_type,
     xdm.observer.version = version;

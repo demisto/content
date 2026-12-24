@@ -6,9 +6,7 @@ Asana is a work management platform that helps teams organize, track and manage 
 This pack enables the normalization of Asana audit log events ingested into Cortex XSIAM via API-based collection.
 The normalized data can then be queried and used for investigation and analysis in Cortex XSIAM.
 
-## This pack includes
-
-Data normalization capabilities:
+## What does this pack do?
 
 * Rules for modeling Asana audit log events that are ingested via the API into Cortex XSIAM.
   * The ingested Asana logs can be queried in XQL Search using the *`asana_asana_raw`* dataset.

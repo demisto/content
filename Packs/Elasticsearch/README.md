@@ -25,17 +25,4 @@ The ingested logs can be queried in XQL Search using the *`elasticsearch_elastic
 | [Elasticsearch audit](https://www.elastic.co/guide/en/elasticsearch/reference/current/auditing-settings.html)    | Elasticsearch Audit     |
 | [Kibana audit](https://www.elastic.co/guide/en/kibana/current/xpack-security-audit-logging.html)                 | Kibana Audit            |
 
-### Elasticsearch side
-
-1. Enable audit logging in Elasticsearch (`xpack.security.audit.enabled: true`) and in Kibana (`xpack.security.audit.enabled: true`).
-2. Ship the audit logs to an Elasticsearch index, for example with Filebeat or Elastic Agent.
-
-For more information, see [Enable audit logging](https://www.elastic.co/guide/en/elasticsearch/reference/current/enable-audit-logging.html).
-
-### Cortex XSIAM side
-
-1. Navigate to **Settings** > **Configuration** > **Data Collection** > **Automation & Feed Integrations**.
-2. Search for **Elasticsearch Event Collector** and click **Add Instance**.
-3. Set the **Server URL**, the authorization details and the **Index to fetch incidents from** (the audit index), and enable **Fetch events**.
-
 </~XSIAM>
