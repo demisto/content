@@ -23,7 +23,17 @@ OAuth 2.0 provides a more secure authentication method using the Atlassian Devel
 1. Go to the [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/)
 2. Click **Create** and select **OAuth 2.0 integration**
 3. Enter a name for your app and click **Create**
-4. Navigate to **Permissions** and add the required Confluence API scopes. The integration uses the Confluence REST API v2 and requires the following granular scopes:
+4. Navigate to **Permissions** and add the required Confluence API scopes. Which scopes you need depends on the `extended_scopes` argument of `!confluence-cloud-oauth-start`.
+
+   **Default (`extended_scopes=false`):** the classic scopes used by the legacy commands and event fetching:
+   - `read:audit-log:confluence` — **Required for event fetching** (audit log access)
+   - `read:confluence-content.all`, `write:confluence-content` — Read and write content
+   - `read:confluence-space.summary`, `write:confluence-space` — Read and write spaces
+   - `read:confluence-user` — Read user information
+   - `read:confluence-groups` — Read group information
+   - `offline_access` — Enables refresh token for unattended access
+
+   **Extended (`extended_scopes=true`):** the granular scopes required by the REST API v2 commands (pages, blog posts, footer comments, and spaces):
    - `read:audit-log:confluence` — **Required for event fetching** (audit log access)
    - `read:content:confluence`, `write:content:confluence`, `delete:content:confluence` — Read, write, and delete content
    - `read:content-details:confluence` — Read content details
@@ -51,4 +61,4 @@ Your Cloud ID can be found by:
 3. Enter your Client Secret
 4. Enter your Cloud ID
 
-> **Note:** Upgrading from a previous version? The new REST API v2 commands (pages, blog posts, footer comments, and spaces) need additional granular OAuth scopes. Add the scopes listed above to your OAuth 2.0 app, then re-authenticate by running `!confluence-cloud-oauth-start` and `!confluence-cloud-oauth-complete`. This reissues the access token with the new permissions.
+> **Note:** Upgrading from a previous version? Your existing OAuth 2.0 app keeps working with the default classic scopes. To use the REST API v2 commands (pages, blog posts, footer comments, and spaces), add the extended granular scopes listed above to your OAuth 2.0 app, then re-authenticate by running `!confluence-cloud-oauth-start extended_scopes=true` and `!confluence-cloud-oauth-complete`. This reissues the access token with the new permissions. If you run a REST API v2 command without the extended scopes, the command fails with instructions to re-authorize.
