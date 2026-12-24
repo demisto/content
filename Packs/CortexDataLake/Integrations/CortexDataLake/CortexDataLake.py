@@ -1401,16 +1401,20 @@ def is_fedramp_tenant() -> bool:
     return is_fedramp
 
 
-def extract_client_args(configured_registration_id_and_url: str, auth_mode: str) -> tuple[str, str]:
+def extract_client_args(
+    configured_registration_id_and_url: str, auth_mode: str, use_commercial_gateway: bool = False
+) -> tuple[str, str]:
     """
     Extracts the API Client arguments, including token retrieval URL and the registration ID.
 
     If the URL is provided in the "Registration ID" parameter, it extracts the registration ID and URL directly.
-    Otherwise, it infers the token retrieval URL based on the tenant FedRAMP status.
+    Otherwise, it infers the token retrieval URL based on the tenant FedRAMP status, unless the commercial
+    gateway is explicitly requested.
 
     Args:
         configured_registration_id_and_url (str): The "Registration ID" parameter; may contain a URL joined with an "@" symbol.
         auth_mode (str): The authentication mode in use, inferred from credentials.
+        use_commercial_gateway (bool): Whether to use the commercial token retrieval URL on a FedRAMP tenant.
 
     Returns:
         tuple[str, str]: The token retrieval URL, registration ID
@@ -1425,16 +1429,16 @@ def extract_client_args(configured_registration_id_and_url: str, auth_mode: str)
         demisto.debug(f"{token_retrieval_url=}")
         return token_retrieval_url, registration_id
 
-    # Else, infer token URL based on tenant FedRAMP status
+    # Else, infer token URL based on tenant FedRAMP status, unless the commercial gateway is explicitly requested
     is_fr = is_fedramp_tenant()
-    demisto.debug(f"Working on tenant with {is_fr=}.")
+    demisto.debug(f"Working on tenant with {is_fr=}, {use_commercial_gateway=}.")
 
-    if is_fr:
+    if is_fr and not use_commercial_gateway:
         demisto.debug("Getting inferred token retrieval URL for FedRAMP tenant.")
         token_retrieval_url = LEGACY_FEDRAMP_TOKEN_URL if auth_mode == AUTH_MODE_OPROXY else SCM_GATEWAY_FEDERAL_URL
 
     else:
-        demisto.debug("Getting inferred token retrieval URL for standard tenant.")
+        demisto.debug("Getting inferred token retrieval URL for standard tenant or commercial gateway.")
         token_retrieval_url = LEGACY_COMMERCIAL_TOKEN_URL if auth_mode == AUTH_MODE_OPROXY else SCM_GATEWAY_URL
 
     demisto.debug(f"{token_retrieval_url=}")
@@ -1913,7 +1917,8 @@ def main():
         return_outputs(readable_output="Caching mechanism failure time counters have been successfully reset.")
         return
 
-    token_retrieval_url, registration_id = extract_client_args(registration_id_and_url, auth_mode)
+    use_commercial_gateway = argToBoolean(params.get("use_commercial_gateway", False))
+    token_retrieval_url, registration_id = extract_client_args(registration_id_and_url, auth_mode, use_commercial_gateway)
     client = Client(
         token_retrieval_url,
         registration_id,
