@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleAzure
   version: -1
@@ -9,23 +11,27 @@ configuration:
   name: subscription_id
   required: true
   type: 0
+  section: Connect
 - additionalinfo: Azure client ID
   display: Client ID
   displaypassword: Access Secret
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: Azure tenant ID
   display: Tenant ID
   name: tenant
   required: true
   type: 0
+  section: Connect
 - additionalinfo: For cloud environments other than the US public cloud, the environment name (as defined by Azure Python SDK, eg, `AzureChinaCloud`, `AzureUSGovernment`), or a metadata discovery endpoint URL (required for Azure Stack).
   defaultvalue: AzureCloud
   display: Azure Cloud Environment
   name: cloud_environment
   required: true
   type: 0
+  section: Connect
 - additionalinfo: Controls the certificate validation behavior for Azure endpoints. By default, all modules will validate the server certificate, but when an HTTPS proxy is in use, or against Azure Stack, it may be necessary to disable this behavior by passing `ignore`.
   defaultvalue: validate
   display: Certificate Validation Mode
@@ -35,12 +41,14 @@ configuration:
   - validate
   required: true
   type: 15
+  section: Connect
 - additionalinfo: Selects an API profile to use when communicating with Azure services. Default value of `latest` is appropriate for public clouds; future values will allow use with Azure Stack.
   defaultvalue: latest
   display: API Profile
   name: api_profile
   required: true
   type: 0
+  section: Connect
 description: Manage Azure resources.
 display: Ansible Azure
 fromversion: 6.0.0
@@ -2608,7 +2616,7 @@ script:
     - contextPath: Azure.AzureRmDnszoneInfo.dnszones
       description: List of zone dicts, which share the same layout as azure_rm_dnszone module parameter.
       type: unknown
-  dockerimage: demisto/ansible-runner:1.0.0.14691907
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python
