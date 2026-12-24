@@ -1823,7 +1823,32 @@ async def test_generate_login_url_authorization_code(mocker: MockerFixture, mock
 
     assert isinstance(result, CommandResults)
     assert "https://auth.example.com/oauth/authorize?client_id=123" in result.readable_output
+    assert "under the **Redirect URL or Authorization Code** parameter" in result.readable_output
     mock_oauth_handler.generate_authorization_code_login_url.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_generate_login_url_uses_custom_auth_code_param_display(mocker: MockerFixture, mock_oauth_handler: OAuthHandler):
+    """
+    Given: An integration whose redirect URL parameter has a custom display name.
+    When: generate_login_url is called with auth_code_param_display.
+    Then: The instructions name that parameter instead of the default one.
+    """
+    mocker.patch.object(
+        mock_oauth_handler,
+        "generate_authorization_code_login_url",
+        return_value=("https://auth.example.com/oauth/authorize?client_id=123", {"state": "abc"}),
+    )
+
+    result = await generate_login_url(
+        mock_oauth_handler,
+        AuthMethods.AUTHORIZATION_CODE,
+        "https://auth.example.com/oauth/authorize",
+        auth_code_param_display="Callback URL",
+    )
+
+    assert "under the **Callback URL** parameter" in result.readable_output
+    assert "Redirect URL or Authorization Code" not in result.readable_output
 
 
 @pytest.mark.asyncio

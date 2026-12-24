@@ -1,0 +1,337 @@
+import copy
+from unittest.mock import AsyncMock
+
+import pytest
+from pytest_mock import MockerFixture
+
+import demistomock as demisto
+from CommonServerPython import CommandResults
+from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
+
+INSTANCE_ID = "example"
+BEARER_AUTH_TYPE = "Bearer"
+
+
+def search_tool() -> dict:
+    """A Glean-like tool with a required '_user_goal' and an optional '_debug' input property."""
+    return {
+        "name": "search",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}, "cursor": {"type": "string"}, "_user_goal": {}, "_debug": {}},
+            "required": ["query", "_user_goal"],
+        },
+    }
+
+
+def list_tools_result(tools: list[dict]) -> CommandResults:
+    """Builds a list-tools result shaped like the one MCPApiModule's Client.list_tools returns."""
+    return CommandResults(outputs_prefix="ListTools", outputs={"server_name": "Glean MCP", "Tools": tools})
+
+
+def patch_client(mocker: MockerFixture):
+    """Patches the Client class and returns the class mock. Its return_value is the client mock."""
+    client = mocker.MagicMock()
+    client.close = AsyncMock()
+    return mocker.patch("GleanMCP.Client", return_value=client)
+
+
+def set_command(mocker: MockerFixture, command: str, params: dict, args: dict | None = None) -> None:
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value=args or {})
+    mocker.patch.object(demisto, "command", return_value=command)
+
+
+class TestBuildGleanMcpUrl:
+    def test_uses_instance_id_and_server_name(self):
+        """
+        Given: An instance ID and a server name.
+        When: build_glean_mcp_url is called.
+        Then: The per-instance MCP endpoint on the '-be' backend host is returned.
+        """
+        assert build_glean_mcp_url(INSTANCE_ID, "finance") == "https://example-be.glean.com/mcp/finance"
+
+    def test_defaults_server_name_to_default(self):
+        """
+        Given: An instance ID and an empty server name.
+        When: build_glean_mcp_url is called.
+        Then: The server name defaults to "default".
+        """
+        assert build_glean_mcp_url(INSTANCE_ID, "") == "https://example-be.glean.com/mcp/default"
+
+    def test_strips_whitespace_from_instance_id(self):
+        """
+        Given: An instance ID with surrounding whitespace.
+        When: build_glean_mcp_url is called.
+        Then: The whitespace is removed from the host.
+        """
+        assert build_glean_mcp_url(f" {INSTANCE_ID} ", "") == "https://example-be.glean.com/mcp/default"
+
+
+class TestDropUnderscoreInputProperties:
+    def test_drops_required_and_optional_underscore_properties(self):
+        """
+        Given: A tool with a required and an optional '_'-prefixed input property.
+        When: drop_underscore_input_properties is called.
+        Then: Both are removed from the properties and from 'required', and the other properties are kept.
+        """
+        result = drop_underscore_input_properties(search_tool())
+
+        assert result["inputSchema"]["properties"] == {"query": {"type": "string"}, "cursor": {"type": "string"}}
+        assert result["inputSchema"]["required"] == ["query"]
+        assert result["name"] == "search"
+
+    def test_logs_tool_name_dropped_and_remaining_properties(self, mocker: MockerFixture):
+        """
+        Given: A tool with a required and an optional '_'-prefixed input property.
+        When: drop_underscore_input_properties is called.
+        Then: The debug log names the tool, the dropped properties and the remaining ones, split into required and optional.
+        """
+        debug_mock = mocker.patch.object(demisto, "debug")
+
+        drop_underscore_input_properties(search_tool())
+
+        debug_mock.assert_called_once_with(
+            "Tool 'search': dropped '_'-prefixed input properties. Required: ['_user_goal']. Optional: ['_debug']. "
+            "Remaining input properties: required ['query'], optional ['cursor']."
+        )
+
+    def test_leaves_tool_without_underscore_properties_unchanged(self, mocker: MockerFixture):
+        """
+        Given: A tool whose input properties do not start with '_'.
+        When: drop_underscore_input_properties is called.
+        Then: The tool is returned as is and nothing is logged.
+        """
+        debug_mock = mocker.patch.object(demisto, "debug")
+        tool = {"name": "plain", "inputSchema": {"properties": {"query": {}}, "required": ["query"]}}
+
+        assert drop_underscore_input_properties(tool) == tool
+        debug_mock.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "tool",
+        [{"name": "no_schema"}, {"name": "no_properties", "inputSchema": {"type": "object"}}, {"inputSchema": "invalid"}],
+    )
+    def test_unusual_shapes_are_returned_unchanged(self, tool: dict):
+        """
+        Given: A tool without an input schema, without properties, or with a non-dict schema.
+        When: drop_underscore_input_properties is called.
+        Then: The tool is returned unchanged.
+        """
+        assert drop_underscore_input_properties(tool) == tool
+
+    def test_does_not_modify_input(self):
+        """
+        Given: A tool with '_'-prefixed input properties.
+        When: drop_underscore_input_properties is called.
+        Then: The original tool dictionary is not modified.
+        """
+        tool = search_tool()
+        original = copy.deepcopy(tool)
+
+        drop_underscore_input_properties(tool)
+
+        assert tool == original
+
+    def test_output_schema_is_not_changed(self):
+        """
+        Given: A tool whose output schema has a '_'-prefixed property.
+        When: drop_underscore_input_properties is called.
+        Then: The output schema is kept as is.
+        """
+        tool = {**search_tool(), "outputSchema": {"properties": {"_meta": {}}}}
+
+        assert drop_underscore_input_properties(tool)["outputSchema"] == {"properties": {"_meta": {}}}
+
+
+class TestMain:
+    @pytest.mark.asyncio
+    async def test_default_auth_type_is_dcr_with_loopback_redirect(self, mocker: MockerFixture):
+        """
+        Given: An instance with no authentication type selected.
+        When: Main processes a command.
+        Then: The client uses Dynamic Client Registration and the loopback redirect URI.
+        """
+        client_cls = patch_client(mocker)
+        client_cls.return_value.list_tools = AsyncMock(return_value=list_tools_result([]))
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID})
+        mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        kwargs = client_cls.call_args.kwargs
+        assert kwargs["auth_type"] == DEFAULT_AUTH_TYPE
+        assert kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
+        assert kwargs["base_url"] == "https://example-be.glean.com/mcp/default"
+
+    @pytest.mark.asyncio
+    async def test_test_module_dcr_raises_login_guidance(self, mocker: MockerFixture):
+        """
+        Given: An instance using Dynamic Client Registration.
+        When: The test-module command is run.
+        Then: The error tells the user to run the auth-test command instead.
+        """
+        patch_client(mocker)
+        set_command(mocker, "test-module", {"instance_id": INSTANCE_ID, "auth_type": DEFAULT_AUTH_TYPE})
+        mock_error = mocker.patch("GleanMCP.return_error")
+
+        await main()
+
+        message = mock_error.call_args[0][0]
+        assert "Test module is unavailable" in message
+        assert "glean-mcp-auth-test" in message
+
+    @pytest.mark.asyncio
+    async def test_test_module_bearer_calls_test_connection(self, mocker: MockerFixture):
+        """
+        Given: An instance using Bearer authentication with a token.
+        When: The test-module command is run.
+        Then: test_connection is awaited, the token is passed to the client, and the result is returned.
+        """
+        client_cls = patch_client(mocker)
+        client = client_cls.return_value
+        client.test_connection = AsyncMock(return_value={"status": "ok"})
+        set_command(
+            mocker,
+            "test-module",
+            {"instance_id": INSTANCE_ID, "auth_type": BEARER_AUTH_TYPE, "token": {"password": "test-token"}},
+        )
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        client.test_connection.assert_awaited_once()
+        assert client_cls.call_args.kwargs["token"] == "test-token"
+        mock_results.assert_called_once_with({"status": "ok"})
+
+    @pytest.mark.asyncio
+    async def test_bearer_without_token_reports_error(self, mocker: MockerFixture):
+        """
+        Given: An instance using Bearer authentication with no API token.
+        When: The test-module command is run.
+        Then: The error says the API token is required and no client is created.
+        """
+        client_cls = patch_client(mocker)
+        set_command(mocker, "test-module", {"instance_id": INSTANCE_ID, "auth_type": BEARER_AUTH_TYPE})
+        mock_error = mocker.patch("GleanMCP.return_error")
+
+        await main()
+
+        assert "API Token is required for Bearer authentication." in mock_error.call_args[0][0]
+        client_cls.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_list_tools_uses_server_name_and_drops_underscore_inputs(self, mocker: MockerFixture):
+        """
+        Given: An instance using Dynamic Client Registration, and a server tool with '_'-prefixed input properties.
+        When: The list-tools command is run.
+        Then: list_tools is called with the Glean MCP server name, and the returned tools have no '_'-prefixed inputs.
+        """
+        client_cls = patch_client(mocker)
+        client = client_cls.return_value
+        client.list_tools = AsyncMock(return_value=list_tools_result([search_tool()]))
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID})
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        client.list_tools.assert_awaited_once_with("Glean MCP")
+        outputs = mock_results.call_args[0][0].outputs
+        assert outputs["server_name"] == "Glean MCP"
+        [tool] = outputs["Tools"]
+        assert set(tool["inputSchema"]["properties"]) == {"query", "cursor"}
+        assert tool["inputSchema"]["required"] == ["query"]
+
+    @pytest.mark.asyncio
+    async def test_call_tool_passes_name_and_arguments(self, mocker: MockerFixture):
+        """
+        Given: The call-tool command with a tool name and arguments.
+        When: Main processes the command.
+        Then: call_tool is called with the provided name and arguments.
+        """
+        client_cls = patch_client(mocker)
+        client = client_cls.return_value
+        client.call_tool = AsyncMock(return_value={"result": "success"})
+        set_command(
+            mocker,
+            "call-tool",
+            {"instance_id": INSTANCE_ID},
+            {"name": "search", "arguments": '{"query": "runbook"}'},
+        )
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        client.call_tool.assert_awaited_once_with("search", '{"query": "runbook"}')
+        mock_results.assert_called_once_with({"result": "success"})
+
+    @pytest.mark.asyncio
+    async def test_auth_test_calls_test_connection_with_auth_test(self, mocker: MockerFixture):
+        """
+        Given: The glean-mcp-auth-test command.
+        When: Main processes the command.
+        Then: test_connection is called with auth_test=True.
+        """
+        client_cls = patch_client(mocker)
+        client = client_cls.return_value
+        client.test_connection = AsyncMock(return_value={"status": "authenticated"})
+        set_command(mocker, "glean-mcp-auth-test", {"instance_id": INSTANCE_ID})
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        client.test_connection.assert_awaited_once_with(auth_test=True)
+        mock_results.assert_called_once_with({"status": "authenticated"})
+
+    @pytest.mark.asyncio
+    async def test_generate_login_url_uses_loopback_redirect(self, mocker: MockerFixture):
+        """
+        Given: The glean-mcp-generate-login-url command.
+        When: Main processes the command.
+        Then: generate_login_url is called with the loopback redirect URI and names the Callback URL parameter.
+        """
+        patch_client(mocker)
+        generate_mock = mocker.patch(
+            "GleanMCP.generate_login_url", new=AsyncMock(return_value={"login_url": "https://example.com"})
+        )
+        set_command(mocker, "glean-mcp-generate-login-url", {"instance_id": INSTANCE_ID})
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        assert generate_mock.await_args is not None
+        assert generate_mock.await_args.kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
+        assert generate_mock.await_args.kwargs["auth_code_param_display"] == "Callback URL"
+        mock_results.assert_called_once_with({"login_url": "https://example.com"})
+
+    @pytest.mark.asyncio
+    async def test_callback_url_is_passed_to_client(self, mocker: MockerFixture):
+        """
+        Given: An instance with the Callback URL parameter set to the full redirect URL.
+        When: Main processes a command.
+        Then: The full URL is passed to the client as the authorization response.
+        """
+        callback_url = f"{GLEAN_REDIRECT_URI}?code=test-code&state=test-state"
+        client_cls = patch_client(mocker)
+        client_cls.return_value.list_tools = AsyncMock(return_value=list_tools_result([]))
+        set_command(mocker, "list-tools", {"instance_id": INSTANCE_ID, "callback_url": {"password": callback_url}})
+        mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        assert client_cls.call_args.kwargs["auth_code"] == callback_url
+
+    @pytest.mark.asyncio
+    async def test_unknown_command_reports_error(self, mocker: MockerFixture):
+        """
+        Given: An unknown command.
+        When: Main processes the command.
+        Then: The error names the command as not implemented.
+        """
+        patch_client(mocker)
+        set_command(mocker, "unknown-command", {"instance_id": INSTANCE_ID})
+        mock_error = mocker.patch("GleanMCP.return_error")
+
+        await main()
+
+        assert "Command unknown-command is not implemented" in mock_error.call_args[0][0]
