@@ -1118,8 +1118,27 @@ def _save_ledger(state, instance):
         raise RuntimeError("Could not verify persisted Marketplace state")
 
 
+ISSUE_TEXT_LIMIT = 2048
+ISSUE_NAME_LIMIT = 600
+
+
+def _clip_issue_text(value, limit=ISSUE_TEXT_LIMIT):
+    """Keep issue text within the XSIAM field size limit."""
+    text = str(value or "")
+    if len(text) <= limit:
+        return text
+    marker = "\n[truncated]"
+    return text[: max(0, limit - len(marker))] + marker
+
+
 def _create_issue(issue, instance):
-    response = core("post", "/public_api/v1/issue", instance, {"request_data": {"issue": issue}})
+    payload = dict(issue)
+    if "name" in payload:
+        payload["name"] = _clip_issue_text(payload.get("name"), ISSUE_NAME_LIMIT)
+    for field in ("description", "extended_description"):
+        if field in payload:
+            payload[field] = _clip_issue_text(payload.get(field))
+    response = core("post", "/public_api/v1/issue", instance, {"request_data": {"issue": payload}})
     return response.get("reply", response) if isinstance(response, dict) else {}
 
 
@@ -1186,7 +1205,7 @@ def _resolve_review_issue(issue, reason, instance):
                     "update_data": {
                         "status": "Resolved",
                         "status_resolution_reason": "resolved - other",
-                        "status_resolution_comment": str(reason)[:900],
+                        "status_resolution_comment": _clip_issue_text(reason),
                     }
                 }
             },

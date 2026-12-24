@@ -679,6 +679,45 @@ def test_publish_dry_run_creation_and_existing_deduplication(monkeypatch):
     assert saved
 
 
+def test_publish_and_review_clip_issue_text_to_field_limit(monkeypatch):
+    long_notes = "N" * 5000
+    finding = {
+        "key": "ExamplePack:2.0.0",
+        "status": "affected",
+        "pack_name": "Example",
+        "release_version": "2.0.0",
+        "release_notes": long_notes,
+        "breaking_notes": long_notes,
+    }
+    report = {"core_instance": "Core", "health": "completed", "counts": {"affected": 1}, "findings": [finding]}
+    posted = []
+
+    def fake_core(method, uri, instance, body=None):
+        posted.append(body)
+        return {"external_id": "external-long", "issue_id": "9"}
+
+    state = {"data": {}}
+    monkeypatch.setattr(marketplace, "_ledger", lambda *_args: state)
+    monkeypatch.setattr(marketplace, "_save_ledger", lambda *_args: None)
+    monkeypatch.setattr(marketplace, "core", fake_core)
+    created = marketplace.publish(report, "Core", False)
+    assert created["created"] == 1
+    issue = posted[0]["request_data"]["issue"]
+    assert len(issue["description"]) <= marketplace.ISSUE_TEXT_LIMIT
+    assert len(issue["extended_description"]) <= marketplace.ISSUE_TEXT_LIMIT
+    assert issue["extended_description"].endswith("[truncated]")
+
+    snapshot = _snapshot([_pack([{"version": "2.0.0", "notes": long_notes, "breaking_notes": long_notes}])])
+    review_report = {"core_instance": "Core", "findings": [finding]}
+    installation = {"held": [{"pack_id": "ExamplePack", "target_version": "2.0.0", "reason": "Uncertain"}], "failed": []}
+    posted.clear()
+    reviewed = marketplace.review_held(snapshot, review_report, installation, "Core", False)
+    assert reviewed["created"] == 1
+    review_issue = posted[0]["request_data"]["issue"]
+    assert len(review_issue["description"]) <= marketplace.ISSUE_TEXT_LIMIT
+    assert len(review_issue["extended_description"]) <= marketplace.ISSUE_TEXT_LIMIT
+
+
 def test_review_held_dry_run_and_creation_are_deduplicated(monkeypatch):
     snapshot = _snapshot([_pack([{"version": "2.0.0", "notes": "Changes"}])])
     report = {"core_instance": "Core", "findings": [{"pack_id": "ExamplePack", "release_version": "2.0.0"}]}
