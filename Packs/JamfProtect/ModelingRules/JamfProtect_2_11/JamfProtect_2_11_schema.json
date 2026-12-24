@@ -1,108 +1,135 @@
 {
     "jamf_protect_raw": {
+        "dataset_description": "Endpoint security events from Jamf Protect recording alerts, audit activity, and computer inventory for Apple devices.",
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Jamf Protect record."
         },
         "op": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The audit operation that was performed."
         },
         "ips": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP addresses reported for the computer."
         },
         "resourceId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the resource the audit operation affected."
         },
         "args": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The arguments passed to the audit operation."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or service that performed the audit operation."
         },
         "error": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error message returned for the operation."
         },
         "json": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw alert payload in JSON form."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the alert."
         },
         "computer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details object of the computer the alert came from."
         },
         "checkin": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the computer last checked in."
         },
         "created": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the agent was installed on the computer."
         },
         "hostName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the computer."
         },
         "memorySize": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The memory capacity of the computer in bytes."
         },
         "modelName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The hardware model of the computer."
         },
         "osString": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full operating system version string of the computer."
         },
         "serial": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The hardware serial number of the computer."
         },
         "uuid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique identifier of the computer record."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the Jamf Protect agent."
         },
         "signaturesVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the threat signatures on the computer."
         },
         "plan": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Jamf Protect plan applied to the computer."
         },
         "insightsStatsFail": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of compliance insights that failed on the computer."
         },
         "insightsStatsPass": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of compliance insights that passed on the computer."
         },
         "insightsStatsUnknown": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of compliance insights with an unknown result."
         },
         "scorecard": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The compliance scorecard results for the computer."
         },
         "lastConnectionIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the computer last connected from."
         }
     }
 }

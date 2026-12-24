@@ -1,20 +1,25 @@
 {
-    "riverbed_flow_gateways_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields1": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields2": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_header": {
-        "type": "string",
-        "is_array": false
-      }
+  "riverbed_flow_gateways_raw": {
+    "dataset_description": "NetFlow records and system events from Riverbed Flow Gateways.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
+    "parsed_fields1": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The first set of fields parsed out of the log line."
+    },
+    "parsed_fields2": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The second set of fields parsed out of the log line."
+    },
+    "parsed_header": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The syslog header parsed out of the log line."
     }
   }
+}

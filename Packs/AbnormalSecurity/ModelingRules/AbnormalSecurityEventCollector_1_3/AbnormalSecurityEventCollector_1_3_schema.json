@@ -1,100 +1,125 @@
 {
   "abnormal_security_email_protection_raw": {
+    "dataset_description": "Abnormal Security is a cloud email security platform that uses behavioral AI to stop phishing, business email compromise and other email attacks.",
     "threatId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the Abnormal Security threat."
     },
     "remediationStatus": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The remediation status of the malicious message."
     },
     "autoRemediated": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether Abnormal Security remediated the message automatically."
     },
     "postRemediated": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the message was remediated after it reached the mailbox."
     },
     "abxPortalUrl": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The link to the threat in the Abnormal Security portal."
     },
     "fromName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The display name of the message sender."
     },
     "attackedParty": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The party targeted by the email attack."
     },
     "replyToEmails": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Reply-To addresses of the message."
     },
     "attackVector": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The delivery vector of the email attack."
     },
     "isRead": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the recipient opened the message."
     },
     "attackType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the email attack."
     },
     "attackStrategy": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The strategy of the email attack."
     },
     "summaryInsights": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The insights Abnormal Security found that mark the message as suspicious."
     },
     "abxMessageId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Abnormal Security ID of the message."
     },
     "toAddresses": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The To recipient addresses of the message."
     },
     "recipientAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The address of the mailbox that received the message."
     },
     "attachmentNames": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The file names of the message attachments."
     },
     "subject": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The subject line of the email."
     },
     "ccEmails": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Cc recipient addresses of the message."
     },
     "fromAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The sender address of the message."
     },
     "returnPath": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Return-Path header of the message."
     },
     "internetMessageId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Internet Message-ID header of the email."
     },
     "senderIpAddress": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The IP address of the server that sent the message."
     },
     "urls": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The URLs found in the message body."
     }
   }
 }

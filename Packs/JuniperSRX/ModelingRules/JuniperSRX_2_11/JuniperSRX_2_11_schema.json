@@ -1,8 +1,10 @@
 {
   "juniper_srx_raw": {
+    "dataset_description": "Firewall, session, and threat events from Juniper SRX Series firewalls.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

@@ -1,64 +1,80 @@
 {
     "powerdns_powerdns_raw": {
+        "dataset_description": "DNS query and response records from PowerDNS servers.",
         "ede": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extended DNS error code returned."
         },
         "from_port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The port of the client that sent the query."
         },
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS message ID of the query."
         },
         "in_bytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the incoming query in bytes."
         },
         "initial_request_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the first request in the resolution chain."
         },
         "message_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the log message."
         },
         "meta": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra metadata attached to the record."
         },
         "question": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS question with its name, type, and class."
         },
         "response": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS response with its code and answer records."
         },
         "server_identity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity of the PowerDNS server."
         },
         "to": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the query was sent to."
         },
         "to_port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The port the query was sent to."
         },
         "type": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The numeric type of the DNS message."
         },
         "from": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that sent the query."
         },
         "ede_text": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The text of the extended DNS error."
         }
     }
 }

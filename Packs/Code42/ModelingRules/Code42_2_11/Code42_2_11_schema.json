@@ -1,72 +1,90 @@
 {
     "code42_code42_raw": {
+        "dataset_description": "Code42 Incydr file exposure events and audit records for insider risk.",
         "actorAgent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the actor who performed the action."
         },
         "actorId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the actor who performed the action."
         },
         "actorIpAddress": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the actor who performed the action."
         },
         "actorName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the actor who performed the action."
         },
         "actorType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the actor who performed the action."
         },
         "destination": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the destination the file was moved to."
         },
         "event": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the file event."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Code42 record."
         },
         "file": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the file involved in the event."
         },
         "process": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the process involved in the file event."
         },
         "responseControls": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The response controls applied to the event."
         },
         "risk": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The risk details of the file event."
         },
         "source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Details of the source the file came from."
         },
         "success": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the audited action succeeded."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the audited action."
         },
         "type_": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original type of the audit log record."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user tied to the file event."
         }
     }
 }

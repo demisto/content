@@ -1,28 +1,35 @@
 {
     "cisco_webex_raw": {
+        "dataset_description": "Cisco Webex activity events with admin audit and security audit events.",
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Cisco Webex record."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "actorId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the person who performed the action."
         },
         "data": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The JSON payload with the details of the event."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of action performed on the resource."
         },
         "resource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Webex resource the event relates to."
         }
     }
 }

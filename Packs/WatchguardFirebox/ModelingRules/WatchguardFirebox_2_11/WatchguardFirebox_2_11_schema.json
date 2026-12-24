@@ -1,88 +1,110 @@
 {
-    "watchguard_xtm_raw": {
-        "leefEventID": {
-          "type": "string",
-          "is_array": false
-        },
-        "srcPort": {
-          "type": "int",
-          "is_array": false
-        },
-        "dstPort": {
-          "type": "int",
-          "is_array": false
-        },
-        "op": {
-          "type": "string",
-          "is_array": false
-        },
-        "proto": {
-          "type": "string",
-          "is_array": false
-        },
-        "dst": {
-          "type": "string",
-          "is_array": false
-        },
-        "msg": {
-          "type": "string",
-          "is_array": false
-        },
-        "src": {
-          "type": "string",
-          "is_array": false
-        },
-        "cats": {
-          "type": "string",
-          "is_array": false
-        },
-        "disp": {
-          "type": "string",
-          "is_array": false
-        },
-        "dstname": {
-          "type": "string",
-          "is_array": false
-        },
-        "app": {
-          "type": "string",
-          "is_array": false
-        },
-        "policy": {
-          "type": "string",
-          "is_array": false
-        },
-        "duration": {
-          "type": "string",
-          "is_array": false
-        },
-        "src_user": {
-          "type": "string",
-          "is_array": false
-        },
-        "rcvd_bytes": {
-          "type": "string",
-          "is_array": false
-        },
-        "sent_bytes": {
-          "type": "string",
-          "is_array": false
-        },
-        "sys_name": {
-          "type": "string",
-          "is_array": false
-        },
-        "in_if": {
-          "type": "string",
-          "is_array": false
-        },
-        "out_if": {
-          "type": "string",
-          "is_array": false
-        },
-        "leefProductVersion": {
-          "type": "string",
-          "is_array": false
-        }
+  "watchguard_xtm_raw": {
+    "dataset_description": "WatchGuard Firebox traffic, proxy, and policy events in LEEF format.",
+    "leefEventID": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The WatchGuard message ID of the event."
+    },
+    "srcPort": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The source port of the connection."
+    },
+    "dstPort": {
+      "type": "int",
+      "is_array": false,
+      "field_description": "The destination port of the connection."
+    },
+    "op": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The HTTP method of the proxied request."
+    },
+    "proto": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The transport protocol of the traffic."
+    },
+    "dst": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the destination host."
+    },
+    "msg": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The message that describes the event."
+    },
+    "src": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address of the source host."
+    },
+    "cats": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The content categories of the requested URL."
+    },
+    "disp": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The disposition Firebox applied to the traffic."
+    },
+    "dstname": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The host name of the requested destination."
+    },
+    "app": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The application detected in the traffic."
+    },
+    "policy": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Firebox policy that handled the traffic."
+    },
+    "duration": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The length of the connection."
+    },
+    "src_user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user name of the source account."
+    },
+    "rcvd_bytes": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The number of bytes received from the destination."
+    },
+    "sent_bytes": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The number of bytes sent by the source."
+    },
+    "sys_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the Firebox that reported the event."
+    },
+    "in_if": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The interface the traffic entered the Firebox on."
+    },
+    "out_if": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The interface the traffic left the Firebox on."
+    },
+    "leefProductVersion": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Fireware version of the Firebox."
     }
+  }
 }

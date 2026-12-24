@@ -1,16 +1,20 @@
 {
-    "google_workspace_chrome_raw": {
-        "events": {
-          "type": "string",
-          "is_array": false
-        },
-        "event": {
-          "type": "string",
-          "is_array": false
-        },
-        "parameters": {
-          "type": "string",
-          "is_array": false
-        }
+  "google_workspace_chrome_raw": {
+    "dataset_description": "Google Workspace Chrome audit activity events from managed browsers and ChromeOS devices.",
+    "events": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The list of Chrome activity events in the record."
+    },
+    "event": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the Chrome activity event."
+    },
+    "parameters": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The parameters of the Chrome activity event."
     }
+  }
 }

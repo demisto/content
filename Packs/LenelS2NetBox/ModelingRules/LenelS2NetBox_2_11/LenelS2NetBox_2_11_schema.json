@@ -1,64 +1,80 @@
 {
   "lenels2_netbox_raw": {
+    "dataset_description": "Physical access control events from LenelS2 NetBox recording badge reads, door access, and alarms.",
     "type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of access control event."
     },
     "typecode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric code of the access event type."
     },
     "logkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique key of the event log entry."
     },
     "reason": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The reason given for the access decision."
     },
     "reasoncode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The numeric code of the access decision reason."
     },
     "firstname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The first name of the badge holder."
     },
     "lastname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The last name of the badge holder."
     },
     "personid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the badge holder."
     },
     "personkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The internal key of the badge holder record."
     },
     "portalkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The internal key of the door portal."
     },
     "portalname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the door portal where access occurred."
     },
     "readerkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The internal key of the badge reader."
     },
     "readername": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the badge reader."
     },
     "partitionkey": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The internal key of the partition that owns the reader."
     },
     "readerpartitionname": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the partition the reader belongs to."
     }
   }
 }

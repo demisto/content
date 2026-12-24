@@ -1,9 +1,10 @@
-
 {
-    "aws_elb_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "aws_elb_raw": {
+    "dataset_description": "Elastic Load Balancing (ELB) is an AWS service that distributes incoming application traffic across multiple targets.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

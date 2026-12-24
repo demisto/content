@@ -1,28 +1,35 @@
 {
     "synopsys_coverity_raw": {
+        "dataset_description": "Synopsys Coverity static analysis platform events.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         },
         "log_level": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the Coverity log record."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of Coverity event in the record."
         },
         "src_ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source client."
         },
         "src_hostname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the source client."
         },
         "src_username": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the account behind the source request."
         }
     }
-  }
+}

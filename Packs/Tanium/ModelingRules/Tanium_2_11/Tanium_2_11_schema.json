@@ -1,8 +1,10 @@
 {
     "tanium_integrity_monitor_raw": {
-      "_raw_log": {
-          "type": "string",
-          "is_array": false
+        "dataset_description": "Tanium Integrity Monitor file and registry change events on endpoints.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

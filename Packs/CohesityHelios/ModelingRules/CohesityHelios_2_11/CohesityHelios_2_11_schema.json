@@ -1,81 +1,100 @@
-
 {
-    "cohesity_helios_raw": {
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "entityType": {
-        "type": "string",
-        "is_array": false
-      },
-      "entityName": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertTypeBucket": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertState": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertCategory": {
-        "type": "string",
-        "is_array": false
-      },
-      "severity": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertDocument": {
-        "type": "string",
-        "is_array": false
-      },
-      "newRecord": {
-        "type": "string",
-        "is_array": false
-      },
-      "details": {
-        "type": "string",
-        "is_array": false
-      },
-      "domain": {
-        "type": "string",
-        "is_array": false
-      },
-      "ip": {
-        "type": "string",
-        "is_array": false
-      },
-      "username": {
-        "type": "string",
-        "is_array": false
-      },
-      "sourceType": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertName": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertCode": {
-        "type": "string",
-        "is_array": false
-      },
-      "clusterName": {
-        "type": "string",
-        "is_array": false
-      },
-      "alertId": {
-        "type": "string",
-        "is_array": false
-      },
-      "id": {
-        "type": "string",
-        "is_array": false
-      }
+  "cohesity_helios_raw": {
+    "dataset_description": "Cohesity Helios alerts and audit records for backup and data management clusters.",
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action recorded in the audit entry."
+    },
+    "entityType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the entity affected by the action."
+    },
+    "entityName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the entity affected by the action."
+    },
+    "alertTypeBucket": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The bucket the alert type belongs to."
+    },
+    "alertState": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The current state of the alert."
+    },
+    "alertCategory": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The category grouping the kind of problem the alert reports."
+    },
+    "severity": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The severity of the alert."
+    },
+    "alertDocument": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The document with the alert name and description."
+    },
+    "newRecord": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The new state of the record after the change."
+    },
+    "details": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Additional details of the audited action."
+    },
+    "domain": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The domain of the user who performed the action."
+    },
+    "ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the action came from."
+    },
+    "username": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the user who performed the action."
+    },
+    "sourceType": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the source that reported the event."
+    },
+    "alertName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the raised alert."
+    },
+    "alertCode": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Cohesity code identifying the kind of alert raised."
+    },
+    "clusterName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the cluster the alert relates to."
+    },
+    "alertId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the alert."
+    },
+    "id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the record."
     }
   }
+}

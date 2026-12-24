@@ -1,36 +1,45 @@
 {
     "fireeye_etp_raw": {
+        "dataset_description": "Trellix Email Security - Cloud email threat alerts and activity events.",
         "attributes": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The attributes of the email security alert."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the alert or activity entry."
         },
         "_ENTRY_STATUS": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The change status of the record since it was last read."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Trellix Email Security record."
         },
         "links": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The API links related to the alert."
         },
         "included": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Related objects returned with the alert."
         },
         "event_id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "_TIME": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time of the event."
         }
     }
 }

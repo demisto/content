@@ -1,32 +1,40 @@
 {
   "slack_slack_raw": {
+    "dataset_description": "Slack Enterprise Grid audit log events that record user and admin actions.",
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the Slack audit event."
     },
     "date_create": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the audit event occurred, in Unix epoch seconds."
     },
     "action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the action the actor performed."
     },
     "actor": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user or app that performed the action."
     },
     "entity": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object the action was performed on."
     },
     "context": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The workspace or enterprise, location, and client of the action."
     },
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Extra event-specific details, when the action provides them."
     }
   }
 }

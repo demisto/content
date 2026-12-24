@@ -1,176 +1,220 @@
 {
     "cyberark_epm_raw": {
+        "dataset_description": "CyberArk Endpoint Privilege Manager policy audits, admin audits, and endpoint events.",
         "Description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the audited administrative action."
         },
         "PermissionDescription": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the administrator permission."
         },
         "Role": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The role of the administrator in the set."
         },
         "SetName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the EPM set the event belongs to."
         },
         "Administrator": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The administrator account that performed the action."
         },
         "InternalSessionId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The internal ID of the administrator session."
         },
         "Feature": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The EPM feature the administrator used."
         },
         "LoggedFrom": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address the administrator logged in from."
         },
         "accessAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the access action was allowed."
         },
         "userName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user on the endpoint."
         },
         "operatingSystemType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system family of the endpoint."
         },
         "winEventType": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event type code of the event."
         },
         "fileName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file involved in the event."
         },
         "packageName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the application package involved in the event."
         },
         "policyName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the EPM policy that matched."
         },
         "publisher": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The publisher of the file or application."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of EPM endpoint event."
         },
         "filePath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path of the file involved in the event."
         },
         "runAsUsername": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name the process ran as."
         },
         "sourceProcessUsername": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the initiating process."
         },
         "fileSize": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the file in bytes."
         },
         "threatProtectionAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat protection action applied to the event."
         },
         "productName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The product name from the file metadata."
         },
         "bundleName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The macOS bundle name of the application."
         },
         "productVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The product version from the file metadata."
         },
         "bundleVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The macOS bundle version of the application."
         },
         "originUserUID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the user who started the activity."
         },
         "accessTargetType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of target the access request was made to."
         },
         "accessTargetName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the target the access request was made to."
         },
         "sourceProcessCommandLine": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line of the initiating process."
         },
         "processCommandLine": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line of the process in the event."
         },
         "sourceProcessHash": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The hash of the initiating process executable."
         },
         "sourceProcessSigner": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The signer of the initiating process executable."
         },
         "sourceWSName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the workstation the activity came from."
         },
         "computerName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the endpoint computer."
         },
         "sourceWSIp": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the workstation the activity came from."
         },
         "winEventRecordId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Windows event record ID of the event."
         },
         "agentId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the EPM agent on the endpoint."
         },
         "logonAttemptTypeId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The code of the logon attempt type."
         },
         "logonStatusId": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The code of the logon status."
         },
         "policyAction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the EPM policy applied."
         },
         "commandInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line details of the process."
         },
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the CyberArk EPM record."
         }
     }
 }

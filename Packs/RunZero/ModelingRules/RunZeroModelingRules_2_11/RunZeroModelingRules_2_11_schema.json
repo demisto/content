@@ -1,40 +1,50 @@
 {
     "runzero_runzero_raw": {
+        "dataset_description": "Audit events from runZero recording agent, task, and organization activity.",
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the runZero record."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "success": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the action completed without error."
         },
         "target_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of object the action affected."
         },
         "target_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the object the action affected."
         },
         "target_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the object the action affected."
         },
         "source_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the agent or user that performed the action."
         },
         "source_id": {
             "type": "string",
-            "is_array": false
-        },        
+            "is_array": false,
+            "field_description": "The ID of the agent or user that performed the action."
+        },
         "source_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of actor that performed the action."
         }
     }
 }

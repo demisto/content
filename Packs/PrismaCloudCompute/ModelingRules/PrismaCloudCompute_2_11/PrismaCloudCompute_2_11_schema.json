@@ -1,140 +1,175 @@
 {
     "prisma_cloud_compute_raw": {
+        "dataset_description": "Runtime, audit, and vulnerability alerts from Prisma Cloud Compute for containers, hosts, and serverless functions.",
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Prisma Cloud Compute record."
         },
         "container": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the audit event came from a container."
         },
         "image": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The image the container runs with."
         },
         "imageID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The image ID of the runtime profile."
         },
         "tags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tags attached to the image."
         },
         "host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the audit event came from a host."
         },
         "fqdn": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The fully qualified domain name of the affected host."
         },
         "function": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The serverless function involved."
         },
         "region": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The cloud region of the container."
         },
         "provider": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The cloud provider of the container."
         },
         "osRelease": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The release of the host operating system."
         },
         "osDistro": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the operating system distribution."
         },
         "runtime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The runtime of the serverless function."
         },
         "appID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the protected application."
         },
         "rule": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the rule that matched."
         },
         "message": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The runtime audit message."
         },
         "aggregated": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The aggregated audit details of the alert."
         },
         "rest": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The remaining alert details not parsed into fields."
         },
         "forensics": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The forensic data collected for the alert."
         },
         "accountID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The cloud account ID tied to the profile."
         },
         "cluster": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the cluster involved."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the incident."
         },
         "labels": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The labels attached to the profile."
         },
         "collections": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of collections the profile applies to."
         },
         "complianceIssues": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of compliance issues found."
         },
         "vulnerabilities": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The CVE vulnerabilities found in the image."
         },
         "aggregatedAlerts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of aggregated alerts."
         },
         "dropped": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the alert was dropped."
         },
         "command": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command that triggered the connection."
         },
         "startupProcess": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The process that runs when the container starts."
         },
         "namespaces": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Kubernetes namespaces involved."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who started the process."
         },
         "accountIDs": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of cloud account IDs involved."
         },
         "time": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the process was added or last modified."
         }
     }
 }

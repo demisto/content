@@ -1,72 +1,90 @@
 {
-    "paloaltonetworks_saassecurity_raw": {
-      "log_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "timestamp": {
-        "type": "datetime",
-        "is_array": false
-      },
-      "admin_role": {
-        "type": "string",
-        "is_array": false
-      },
-      "ip": {
-        "type": "string",
-        "is_array": false
-      },
-      "event_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "item_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "remoteAddress": {
-        "type": "string",
-        "is_array": false
-      },
-      "resource_value_old": {
-        "type": "string",
-        "is_array": false
-      },
-      "resource_value_new": {
-        "type": "string",
-        "is_array": false
-      },
-      "asset_id": {
-        "type": "string",
-        "is_array": false
-      },
-      "user": {
-        "type": "string",
-        "is_array": false
-      },
-      "source_ip": {
-        "type": "string",
-        "is_array": false
-      },
-      "location": {
-        "type": "string",
-        "is_array": false
-      },
-      "target_name": {
-        "type": "string",
-        "is_array": false
-      },
-      "_reporting_device_ip": {
-        "type": "string",
-        "is_array": false
-      },
-      "cloud_app_instance": {
-        "type": "string",
-        "is_array": false
-      }
-}
+  "paloaltonetworks_saassecurity_raw": {
+    "dataset_description": "Activity and policy events from Palo Alto Networks SaaS Security recording user, admin, and asset actions in sanctioned SaaS apps.",
+    "log_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of SaaS Security record."
+    },
+    "timestamp": {
+      "type": "datetime",
+      "is_array": false,
+      "field_description": "The ISO 8601 time when the event occurred."
+    },
+    "admin_role": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The role of the admin who performed the action."
+    },
+    "ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the admin acted from."
+    },
+    "event_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of activity the record reports."
+    },
+    "item_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The kind of object affected by the action."
+    },
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action performed."
+    },
+    "remoteAddress": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the request came from."
+    },
+    "resource_value_old": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The prior setting before the change."
+    },
+    "resource_value_new": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The updated setting after the change."
+    },
+    "asset_id": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The ID of the affected cloud app asset."
+    },
+    "user": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The cloud app user who performed the action."
+    },
+    "source_ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The original session client IP address."
+    },
+    "location": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The location of the cloud app user who performed the event."
+    },
+    "target_name": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the object the action affected."
+    },
+    "_reporting_device_ip": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Text data."
+    },
+    "cloud_app_instance": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The name of the sanctioned app tenant involved."
+    }
   }
+}

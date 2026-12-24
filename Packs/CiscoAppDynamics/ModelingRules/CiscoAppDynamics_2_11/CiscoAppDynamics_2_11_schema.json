@@ -1,40 +1,50 @@
 {
     "cisco_appdynamics_raw": {
-      "objectId": {
-          "type": "int",
-          "is_array": false
+        "dataset_description": "Cisco AppDynamics audit records of user and configuration activity.",
+        "objectId": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The ID of the object affected by the audited action."
         },
-      "changes": {
-          "type": "string",
-          "is_array": false
+        "changes": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The changes made to the object by the audited action."
         },
-      "userName": {
-          "type": "string",
-          "is_array": false
+        "userName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the user who performed the audited action."
         },
-      "objectName": {
-          "type": "string",
-          "is_array": false
+        "objectName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the object affected by the audited action."
         },
-      "objectType": {
-          "type": "string",
-          "is_array": false
+        "objectType": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The type of the object affected by the audited action."
         },
-      "description": {
-          "type": "string",
-          "is_array": false
+        "description": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The text describing the audited action."
         },
-      "applicationName": {
-          "type": "string",
-          "is_array": false
+        "applicationName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the application the audited action relates to."
         },
-      "securityProviderType": {
-          "type": "string",
-          "is_array": false
+        "securityProviderType": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The kind of security provider that authenticated the user."
         },
-      "action": {
-          "type": "string",
-          "is_array": false
-        }                
+        "action": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The audited action performed by the user."
+        }
     }
 }

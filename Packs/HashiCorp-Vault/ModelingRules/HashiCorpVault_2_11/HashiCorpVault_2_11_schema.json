@@ -1,8 +1,10 @@
 {
     "hashicorp_vault_raw": {
+        "dataset_description": "HashiCorp Vault audit log records of secret access and authentication requests.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

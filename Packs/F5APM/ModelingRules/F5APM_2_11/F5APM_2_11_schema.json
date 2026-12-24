@@ -1,8 +1,10 @@
 {
     "f5_apm_raw": {
+        "dataset_description": "F5 BIG-IP Access Policy Manager access, session, and authentication records.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

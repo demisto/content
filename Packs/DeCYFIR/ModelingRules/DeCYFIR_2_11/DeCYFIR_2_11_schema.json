@@ -1,56 +1,70 @@
 {
     "cyfirma_decyfir_raw": {
+        "dataset_description": "CYFIRMA DeCYFIR external threat landscape events about assets and account activity.",
         "principal": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The principal user tied to the event."
         },
         "uid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user ID tied to the event."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of DeCYFIR event."
         },
         "ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address tied to the event."
         },
         "name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the item the event relates to."
         },
         "asset_comments": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The comments recorded on the asset."
         },
         "event_action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action recorded in the event."
         },
         "asset_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the asset the event relates to."
         },
         "vendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the asset or product."
         },
         "modified_by": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who last modified the asset."
         },
         "version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the asset or product."
         },
         "asset_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the asset the event relates to."
         },
         "source_log_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the DeCYFIR record."
         }
     }
 }

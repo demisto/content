@@ -1,192 +1,240 @@
 {
     "fortinet_fortiweb_raw": {
+        "dataset_description": "Fortinet FortiWeb web application firewall attack and traffic records.",
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
         },
         "cat": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category the product assigned to the event."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source IP address of the request."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs2Label."
         },
         "app": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application protocol of the request."
         },
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the firewall took on the request."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs3Label."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4Label."
         },
         "dhost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination host name of the request."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL the request was made to."
         },
         "requestMethod": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the request."
         },
         "requestClientApplication": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client application that made the request."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs6Label."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs5Label."
         },
         "cipher_suite": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The TLS cipher used on the connection."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination IP address of the request."
         },
         "http_host": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host header of the HTTP request."
         },
         "original_src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The original client IP address before proxying."
         },
         "http_retcode": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP status code returned to the client."
         },
         "service": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The service protocol of the request."
         },
         "user_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the authenticated user."
         },
         "http_method": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP method of the client request."
         },
         "http_url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL path of the HTTP request."
         },
         "http_refer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The HTTP referrer of the request."
         },
         "http_agent": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user agent of the HTTP client."
         },
         "status": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The status of the request processing."
         },
         "spt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port of the request."
         },
         "dpt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the request."
         },
         "cn3": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn3Label."
         },
         "http_response_bytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the HTTP response in bytes."
         },
         "dst_port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the connection."
         },
         "http_request_bytes": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the HTTP request in bytes."
         },
         "src_port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port of the connection."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport-layer protocol of the traffic."
         },
         "deviceexternalid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The serial number of the FortiWeb appliance."
         },
         "cn1": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn1Label."
         },
         "in": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes received by the source."
         },
         "out": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes sent by the source."
         },
         "reason": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The reason the event was generated."
         },
         "outcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the activity."
         },
         "log_timestamp": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the log entry was written in epoch format."
         },
         "rt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was recorded by the appliance."
         }
     }
 }

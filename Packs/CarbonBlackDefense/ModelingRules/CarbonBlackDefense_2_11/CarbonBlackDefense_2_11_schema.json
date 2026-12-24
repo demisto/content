@@ -1,168 +1,210 @@
 {
     "vmware_carbon_black_cloud_raw": {
-            "org_key": {
-                "type": "string",
-                "is_array": false
+        "dataset_description": "VMware Carbon Black Cloud alerts and audit log records for endpoints.",
+        "org_key": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The key of the Carbon Black Cloud organization."
         },
-            "alert_url": {
-                "type": "string",
-                "is_array": false
+        "alert_url": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The console URL of the alert."
         },
-            "id": {
-                "type": "string",
-                "is_array": false
+        "id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the alert."
         },
-            "type": {
-                "type": "string",
-                "is_array": false
+        "type": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Carbon Black Cloud record."
         },
-            "severity": {
-                "type": "int",
-                "is_array": false
+        "severity": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The severity of the alert."
         },
-            "reason": {
-                "type": "string",
-                "is_array": false
+        "reason": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The reason the alert was raised."
         },
-            "threat_id": {
-                "type": "string",
-                "is_array": false
+        "threat_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the threat behind the alert."
         },
-            "primary_event_id": {
-                "type": "string",
-                "is_array": false
+        "primary_event_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the primary event that triggered the alert."
         },
-            "policy_applied": {
-                "type": "string",
-                "is_array": false
+        "policy_applied": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "Whether a policy was applied to the alert activity."
         },
-            "run_state": {
-                "type": "string",
-                "is_array": false
+        "run_state": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The run state of the process when the alert fired."
         },
-            "sensor_action": {
-                "type": "string",
-                "is_array": false
+        "sensor_action": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The action the sensor took on the activity."
         },
-            "device_id": {
-                "type": "int",
-                "is_array": false
+        "device_id": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The unique ID of the device that raised the alert."
         },
-            "device_name": {
-                "type": "string",
-                "is_array": false
+        "device_name": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the device that raised the alert."
         },
-            "device_target_value": {
-                "type": "string",
-                "is_array": false
+        "device_target_value": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The target priority assigned to the device."
         },
-            "device_policy": {
-                "type": "string",
-                "is_array": false
+        "device_policy": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the policy assigned to the device."
         },
-            "device_policy_id": {
-                "type": "int",
-                "is_array": false
+        "device_policy_id": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The ID of the policy assigned to the device."
         },
-            "device_os": {
-                "type": "string",
-                "is_array": false
+        "device_os": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The operating system of the device."
         },
-            "device_os_version": {
-                "type": "string",
-                "is_array": false
+        "device_os_version": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The operating system version of the device."
         },
-            "device_username": {
-                "type": "string",
-                "is_array": false
+        "device_username": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The user name logged in on the device."
         },
-            "device_external_ip": {
-                "type": "string",
-                "is_array": false
+        "device_external_ip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The external IP address of the device."
         },
-            "device_internal_ip": {
-                "type": "string",
-                "is_array": false
+        "device_internal_ip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The internal IP address of the device."
         },
-            "report_id": {
-                "type": "string",
-                "is_array": false
+        "report_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the threat report tied to the alert."
         },
-            "report_name": {
-                "type": "string",
-                "is_array": false
+        "report_name": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the threat report tied to the alert."
         },
-            "report_description": {
-                "type": "string",
-                "is_array": false
+        "report_description": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The description of the threat report tied to the alert."
         },
-            "report_link": {
-                "type": "string",
-                "is_array": false
+        "report_link": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The link to the threat report."
         },
-            "process_pid": {
-                "type": "int",
-                "is_array": false
+        "process_pid": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The process ID of the process that triggered the alert."
         },
-            "process_name": {
-                "type": "string",
-                "is_array": false
+        "process_name": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the process that triggered the alert."
         },
-            "process_sha256": {
-                "type": "string",
-                "is_array": false
+        "process_sha256": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The SHA256 hash of the process executable."
         },
-            "process_md5": {
-                "type": "string",
-                "is_array": false
+        "process_md5": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The MD5 hash of the process executable."
         },
-            "process_cmdline": {
-                "type": "string",
-                "is_array": false
+        "process_cmdline": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The command line of the process that triggered the alert."
         },
-            "process_username": {
-                "type": "string",
-                "is_array": false
+        "process_username": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The user name the process ran as."
         },
-            "process_issuer": {
-                "type": "string",
-                "is_array": false
-        },     
-            "parent_pid": {
-                "type": "int",
-                "is_array": false
+        "process_issuer": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The issuer of the process executable signature."
         },
-            "ml_classification_final_verdict": {
-                "type": "string",
-                "is_array": false
+        "parent_pid": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The process ID of the parent process."
         },
-            "description": {
-                "type": "string",
-                "is_array": false
+        "ml_classification_final_verdict": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The final machine learning verdict for the alert."
         },
-            "orgName": {
-                "type": "string",
-                "is_array": false
+        "description": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The description of the audit log entry."
         },
-            "requestUrl": {
-                "type": "string",
-                "is_array": false
+        "orgName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the Carbon Black Cloud organization."
         },
-            "loginName": {
-                "type": "string",
-                "is_array": false
+        "requestUrl": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The URL of the audited request."
         },
-            "clientIp": {
-                "type": "string",
-                "is_array": false
+        "loginName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The login name of the user who performed the action."
         },
-            "eventId": {
-                "type": "string",
-                "is_array": false
+        "clientIp": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the client that performed the action."
         },
-            "flagged": {
-                "type": "boolean",
-                "is_array": false
-        }    
-    }   
+        "eventId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the audit log entry."
+        },
+        "flagged": {
+            "type": "boolean",
+            "is_array": false,
+            "field_description": "Whether the audit log entry is flagged."
+        }
+    }
 }

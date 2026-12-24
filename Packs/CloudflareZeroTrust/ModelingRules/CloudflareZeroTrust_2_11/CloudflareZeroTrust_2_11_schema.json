@@ -1,80 +1,100 @@
 {
     "cloudflare_zerotrust_raw": {
+        "dataset_description": "Cloudflare Zero Trust access requests and account audit records.",
         "SOURCE_LOG_TYPE": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Cloudflare Zero Trust record."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action recorded in the audit or access event."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The actor who performed the action."
         },
         "allowed": {
             "type": "boolean",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the access request was allowed."
         },
         "app_domain": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain of the Access application."
         },
         "app_uid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Access application."
         },
         "connection": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The identity provider connection used for the login."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "interface": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The interface the action was performed through."
         },
         "ip_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the user or actor."
         },
         "metadata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Additional metadata about the event."
         },
         "newValue": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The new value of the changed resource."
         },
         "newValueJson": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The new value of the changed resource as JSON."
         },
         "oldValue": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The previous value of the changed resource."
         },
         "oldValueJson": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The previous value of the changed resource as JSON."
         },
         "owner": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The owner of the changed resource."
         },
         "ray_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique Cloudflare ID of the request."
         },
         "resource": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The resource affected by the action."
         },
         "user_email": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the user who made the access request."
         }
     }
 }

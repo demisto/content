@@ -1,10 +1,10 @@
 {
-    "proofpoint_casb_raw": {
-      "event": {
-        "type": "string",
-        "is_array": false
-      }
+  "proofpoint_casb_raw": {
+    "dataset_description": "Cloud app security events from Proofpoint CASB recording user activity and threats in SaaS apps.",
+    "event": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The event details object with user, location, and activity data."
     }
   }
-
-
+}

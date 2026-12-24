@@ -1,298 +1,373 @@
 {
     "trend_micro_deep_security_manager_raw": {
+        "dataset_description": "Trend Micro Deep Security Manager system and audit events.",
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The signature ID that tells what kind of event occurred."
         },
         "cefDeviceProduct": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
         },
         "cefDeviceVendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the manager that produced the event."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity the product assigned to the event."
         },
         "cefVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the CEF format the event uses."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message with details of the event."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source host."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the source account."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The account or computer the event is about."
         },
         "targetID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the target entity in the manager."
         },
         "targetType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of target entity of the event."
         },
         "TrendMicroDsTags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event tags assigned to the event."
         },
         "TrendMicroDsTenant": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Deep Security tenant."
         },
         "TrendMicroDsTenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Deep Security tenant."
         }
     },
     "trend_micro_deep_security_agent_raw": {
+        "dataset_description": "Trend Micro Deep Security Agent protection events from workloads.",
         "act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action Deep Security took on the event."
         },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The signature ID that tells what kind of event occurred."
         },
         "cefDeviceProduct": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
         },
         "cefDeviceVendor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
         },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the agent that produced the event."
         },
         "cefName": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable name of the event."
         },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity the product assigned to the event."
         },
         "cefVersion": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The version of the CEF format the event uses."
         },
         "cn1": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn1Label."
         },
         "cn2": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn2Label."
         },
         "cn3": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn3Label."
         },
         "cnt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of times the event was seen."
         },
         "cs1": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
         },
         "cs2": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs2Label."
         },
         "cs3": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs3Label."
         },
         "cs4": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4Label."
         },
         "cs5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs5Label."
         },
         "cs6": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs6Label."
         },
         "dmac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the destination host."
         },
         "dpt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The destination port of the connection."
         },
         "dst": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the destination host."
         },
         "duser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the destination account."
         },
         "dvc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IPv4 address of the agent host that reported the event."
         },
         "dvchost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name or IPv6 address of the agent host that reported the event."
         },
         "fileHash": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA256 hash of the file the event relates to."
         },
         "filePath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The full path of the file the event relates to."
         },
         "fname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the file the event relates to."
         },
         "fsize": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The size of the file in bytes."
         },
         "in": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes received by the source."
         },
         "msg": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message with details of the event."
         },
         "oldfilePath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The old path of the file, for renamed actions only."
         },
         "out": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The number of bytes sent by the source."
         },
         "proto": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The transport protocol of the traffic."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The URL the request was made to."
         },
         "result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the action taken on the malware."
         },
         "shost": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the source host."
         },
         "smac": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the source host."
         },
         "sproc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the source process."
         },
         "spt": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source port of the connection."
         },
         "src": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the source host."
         },
         "suid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user ID of the source account."
         },
         "suser": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user name of the source account."
         },
         "TrendMicroDsBehaviorRuleID": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The behavior monitoring rule ID for malware case tracking."
         },
         "TrendMicroDsBehaviorType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of behavior monitoring event."
         },
         "TrendMicroDsCommandLine": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line the subject process ran."
         },
         "TrendMicroDsCve": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The CVE IDs linked to the process behavior."
         },
         "TrendMicroDsFileMD5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MD5 hash of the detected file."
         },
         "TrendMicroDsFileSHA256": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA256 hash of the detected file."
         },
         "TrendMicroDsMitre": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MITRE technique IDs linked to the process behavior."
         },
         "TrendMicroDsProcess": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the process linked to the detection."
         },
         "TrendMicroDsMalwareTarget": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file, process, or registry key the malware targeted."
         },
         "TrendMicroDsMalwareTargetType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The kind of resource the malware targeted."
         },
         "TrendMicroDsRelevantDetectionNames": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The names of other detections related to the threat."
         },
         "TrendMicroDsTags": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event tags assigned to the event."
         },
         "TrendMicroDsTenant": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the Deep Security tenant."
         },
         "TrendMicroDsTenantId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Deep Security tenant."
         },
         "xff": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the last hub in the X-Forwarded-For header."
         }
     }
 }

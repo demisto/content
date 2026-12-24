@@ -1,48 +1,60 @@
 {
   "imanage_threat_raw": {
+    "dataset_description": "iManage Threat Manager alerts on unusual user behavior in knowledge work platforms.",
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the alert."
     },
     "task_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the detection task that raised the alert."
     },
     "task_id": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the detection task that raised the alert."
     },
     "risk_score": {
       "type": "int",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk score of the alert."
     },
     "risk_level": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The risk level of the alert."
     },
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user tied to the alert."
     },
     "email": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The email address of the user."
     },
     "location": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The location of the user."
     },
     "action_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of response action taken."
     },
     "action_state": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The state of the response action."
     },
     "_source_log_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the iManage log."
     }
   }
 }

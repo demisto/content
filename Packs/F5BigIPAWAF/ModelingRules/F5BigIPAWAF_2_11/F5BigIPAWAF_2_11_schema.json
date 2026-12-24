@@ -1,8 +1,10 @@
 {
-    "f5_waf_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "f5_waf_raw": {
+    "dataset_description": "F5 BIG-IP Advanced WAF application security and attack mitigation records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

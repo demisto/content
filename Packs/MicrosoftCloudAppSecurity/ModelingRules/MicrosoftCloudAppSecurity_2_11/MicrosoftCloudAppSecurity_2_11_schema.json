@@ -1,76 +1,95 @@
 {
-  "microsoft_defender_cloud_apps_raw": {
-      "idValue": {
-          "type": "int",
-          "is_array": false
-      },
-      "event_type_name": {
-          "type": "string",
-          "is_array": false
-      },
-      "device": {
-          "type": "string",
-          "is_array": false
-      },
-      "location": {
-          "type": "string",
-          "is_array": false
-      },
-      "mainInfo": {
-          "type": "string",
-          "is_array": false
-      },
-      "user": {
-          "type": "string",
-          "is_array": false
-      },
-      "rawDataJson": {
-          "type": "string",
-          "is_array": false
-      },
-      "appName": {
-          "type": "string",
-          "is_array": false
-      },
-      "description": {
-          "type": "string",
-          "is_array": false
-      },
-      "severity": {
-          "type": "string",
-          "is_array": false
-      },
-      "eventTypeValue": {
-          "type": "string",
-          "is_array": false
-      },
-      "entities": {
-          "type": "string",
-          "is_array": false
-      },
-      "severityValue": {
-          "type": "int",
-          "is_array": false
-      },
-      "title": {
-          "type": "string",
-          "is_array": false
-      },
-      "resolutionStatusValue": {
-          "type": "int",
-          "is_array": false
-      },
-      "stories": {
-          "type": "string",
-          "is_array": false
-      },
-      "evidence": {
-          "type": "string",
-          "is_array": false
-      },
-      "timestamp": {
-          "type": "int",
-          "is_array": false
-      }
-  }
+    "microsoft_defender_cloud_apps_raw": {
+        "dataset_description": "Alerts and activities from Microsoft Defender for Cloud Apps recording cloud app usage and detected threats.",
+        "idValue": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric ID of the activity or alert."
+        },
+        "event_type_name": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Microsoft Defender for Cloud Apps record."
+        },
+        "device": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The device details with its IP address and user agent."
+        },
+        "location": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The geographic location the activity came from."
+        },
+        "mainInfo": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The main details of the activity and its outcome."
+        },
+        "user": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The user details tied to the activity."
+        },
+        "rawDataJson": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw activity data in JSON form."
+        },
+        "appName": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The name of the cloud app involved."
+        },
+        "description": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The text describing the activity or alert."
+        },
+        "severity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The severity level of the alert."
+        },
+        "eventTypeValue": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The internal code of the activity type."
+        },
+        "entities": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The list of entities involved in the alert."
+        },
+        "severityValue": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric severity level of the alert."
+        },
+        "title": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The title of the alert."
+        },
+        "resolutionStatusValue": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The numeric resolution status of the alert."
+        },
+        "stories": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The list of threat stories tied to the alert."
+        },
+        "evidence": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The evidence items supporting the alert."
+        },
+        "timestamp": {
+            "type": "int",
+            "is_array": false,
+            "field_description": "The event time in epoch milliseconds."
+        }
+    }
 }

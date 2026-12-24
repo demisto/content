@@ -1,8 +1,10 @@
 {
     "cisco_esa_raw": {
-      "_raw_log": {
-          "type": "string",
-          "is_array": false
-      }
+        "dataset_description": "Email security events from Cisco Secure Email Gateway (IronPort) recording message delivery, filtering, and threat verdicts.",
+        "_raw_log": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
+        }
     }
-  }
+}

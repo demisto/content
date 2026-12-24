@@ -1,8 +1,10 @@
 {
   "apache_tomcat_raw": {
+    "dataset_description": "Apache Tomcat is an open-source Java servlet container and web server that runs Java web applications.",
     "_raw_log": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

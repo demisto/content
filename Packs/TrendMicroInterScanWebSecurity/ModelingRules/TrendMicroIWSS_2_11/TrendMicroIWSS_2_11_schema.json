@@ -1,8 +1,10 @@
 {
-    "trendmicro_iwss_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "trendmicro_iwss_raw": {
+    "dataset_description": "Trend Micro InterScan Web Security web traffic and threat events.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
+  }
 }

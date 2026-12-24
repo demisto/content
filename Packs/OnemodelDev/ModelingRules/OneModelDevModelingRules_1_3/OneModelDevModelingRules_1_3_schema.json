@@ -1,8 +1,10 @@
 {
-    "OneModel_raw": {
-      "act": {
-        "type": "string",
-        "is_array": false
-      }
+  "OneModel_raw": {
+    "dataset_description": "Internal test records from the deprecated OneModel development pack.",
+    "act": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The outcome of the recorded activity."
     }
-}    
+  }
+}

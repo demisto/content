@@ -1,8 +1,10 @@
 {
     "secureauth_idp_raw": {
+        "dataset_description": "Authentication events from the SecureAuth Identity Platform recording user sign-ins and MFA activity.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

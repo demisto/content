@@ -1,8 +1,10 @@
 {
-    "squid_squid_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "squid_squid_raw": {
+    "dataset_description": "Squid caching web proxy access records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

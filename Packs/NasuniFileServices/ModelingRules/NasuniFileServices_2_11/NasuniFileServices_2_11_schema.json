@@ -1,32 +1,40 @@
 {
     "nasuni_file_services_raw": {
+        "dataset_description": "File system activity events from Nasuni File Services recording file and folder operations.",
         "parsed_fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The fields parsed out of the Nasuni log line."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of file operation that occurred."
         },
         "result": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the file operation."
         },
         "is_dir": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Whether the affected item is a directory."
         },
         "path": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The path of the affected file or folder."
         },
         "newpath": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The new path of the file or folder after a rename or move."
         },
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
-  }
+}

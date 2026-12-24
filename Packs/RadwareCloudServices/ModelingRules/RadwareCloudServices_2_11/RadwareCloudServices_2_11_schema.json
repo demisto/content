@@ -1,14 +1,18 @@
 {
     "radware_access_logs_raw": {
+        "dataset_description": "Web access logs from Radware Cloud WAF services recording HTTP requests to protected applications.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     },
     "radware_appwall_raw": {
+        "dataset_description": "Web application security events from Radware AppWall recording attacks blocked by the cloud WAF.",
         "_raw_log": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
-      }
+    }
 }

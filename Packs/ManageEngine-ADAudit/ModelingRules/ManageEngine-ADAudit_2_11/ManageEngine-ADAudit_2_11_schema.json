@@ -1,120 +1,150 @@
 {
     "manageengine_adauditplus_raw": {
+        "dataset_description": "Active Directory audit events from ManageEngine ADAudit Plus recording logons, object changes, and file access.",
         "cn2": {
-          "type": "string",
-          "is_array": false
+            "type": "string",
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn2Label."
         },
         "cn3": {
             "type": "int",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn3Label."
+        },
         "cn1": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined number whose meaning is named by cn1Label."
+        },
         "cs2": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs2Label."
+        },
         "shost": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The host name of the source machine."
+        },
         "cs3": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs3Label."
+        },
         "cs4": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs4Label."
+        },
         "msg": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The free-text message with details of the event."
+        },
         "duid": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The destination user ID targeted by the action."
+        },
         "suid": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The source user ID that performed the action."
+        },
         "cs1": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs1Label."
+        },
         "type": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The kind of CEF record the event represents."
+        },
         "duser": {
             "type": "string",
-            "is_array": false
-          },              
+            "is_array": false,
+            "field_description": "The destination user name targeted by the action."
+        },
         "sproc": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The source process name that performed the action."
+        },
         "suser": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The source user name that performed the action."
+        },
         "reason": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The reason the event was generated."
+        },
         "sntdom": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The source Windows domain of the user."
+        },
         "cefName": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The human-readable name of the event type."
+        },
         "cat": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The category the product assigned to the event."
+        },
         "outcome": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The result of the audited activity."
+        },
         "fileName": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The name of the file accessed or changed."
+        },
         "filePath": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The full path of the file accessed or changed."
+        },
         "cs5": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "A vendor-defined value whose meaning is named by cs5Label."
+        },
         "cefSeverity": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The importance of the event as rated by the product."
+        },
         "fileLocation": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The directory of the file accessed or changed."
+        },
         "cefDeviceVendor": {
             "type": "string",
-            "is_array": false
-          },
+            "is_array": false,
+            "field_description": "The vendor of the product that produced the event."
+        },
         "cefDeviceProduct": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The name of the product that produced the event."
+        },
         "cefDeviceVersion": {
             "type": "string",
-            "is_array": false
-          }, 
+            "is_array": false,
+            "field_description": "The version of the product that produced the event."
+        },
         "cefDeviceEventClassId": {
             "type": "string",
-            "is_array": false
-          }
+            "is_array": false,
+            "field_description": "The vendor identifier of the event type."
+        }
     }
 }

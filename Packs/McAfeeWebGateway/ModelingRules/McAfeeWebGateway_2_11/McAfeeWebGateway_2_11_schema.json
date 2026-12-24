@@ -1,8 +1,10 @@
 {
-    "mcafee_webgateway_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      }
+  "mcafee_webgateway_raw": {
+    "dataset_description": "Web proxy events from McAfee Web Gateway recording URL requests, filtering decisions, and malware detections.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
+}

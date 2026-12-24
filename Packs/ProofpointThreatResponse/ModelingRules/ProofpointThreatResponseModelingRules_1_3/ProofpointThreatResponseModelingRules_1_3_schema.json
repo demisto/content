@@ -1,24 +1,30 @@
 {
     "proofpoint_threat_response_raw": {
+        "dataset_description": "Incidents from Proofpoint Threat Response recording email threat events, affected hosts, and response details.",
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the incident."
         },
         "event": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The incident event with its category and severity."
         },
         "hosts": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The attacker and target hosts tied to the incident."
         },
         "incident_field_values": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of custom incident attributes and their settings."
         },
         "updated_at": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the incident was last updated."
         }
     }
 }

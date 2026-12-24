@@ -1,68 +1,85 @@
 {
     "cisco_secure_endpoint_raw": {
+        "dataset_description": "Cisco Secure Endpoint is an endpoint detection and response (EDR) solution that prevents, detects and responds to malware and advanced threats.",
         "computer": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The computer the event occurred on."
         },
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the Cisco Secure Endpoint event."
         },
         "event_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the Cisco Secure Endpoint event."
         },
         "file": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file involved in the event."
         },
         "detection_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The ID of the threat detection that raised the event."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the detected threat."
         },
         "detection": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the detected threat."
         },
         "connector_guid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The GUID of the Secure Endpoint connector on the computer."
         },
         "tactics": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MITRE ATT&CK tactics associated with the event."
         },
         "techniques": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MITRE ATT&CK techniques associated with the event."
         },
         "cloud_ioc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The cloud indicator of compromise that matched the event."
         },
         "command_line": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The command line of the process involved in the event."
         },
         "vulnerabilities": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The vulnerabilities associated with the event."
         },
         "error": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The error reported in the event."
         },
         "threat_hunting": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat hunting details associated with the event."
         },
         "network_info": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network activity associated with the event."
         }
     }
 }

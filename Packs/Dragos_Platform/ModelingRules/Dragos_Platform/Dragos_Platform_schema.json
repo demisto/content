@@ -1,76 +1,95 @@
 {
-  "dragos_platform_raw": {
-      "src_asset_ip": {
-          "type": "string",
-          "is_array": false
-      },
-      "asset_ip": {
-          "type": "string",
-          "is_array": false
-      },
-      "src_asset_mac": {
-          "type": "string",
-          "is_array": false
-      },
-      "asset_mac": {
-          "type": "string",
-          "is_array": false
-      },
-      "src_asset_id": {
-          "type": "string",
-          "is_array": false
-      },
-      "asset_id": {
-          "type": "string",
-          "is_array": false
-      },
-      "content": {
-          "type": "string",
-          "is_array": false
-      },
-      "detection_quad": {
-          "type": "string",
-          "is_array": false
-      },
-      "cefSeverity": {
-          "type": "string",
-          "is_array": false
-      },
-      "matchedRuleId": {
-          "type": "string",
-          "is_array": false
-      },
-      "type": {
-          "type": "string",
-          "is_array": false
-      },
-      "id": {
-          "type": "string",
-          "is_array": false
-      },
-      "src_asset_hostname": {
-          "type": "string",
-          "is_array": false
-      },
-      "asset_hostname": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst_asset_ip": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst_asset_hostname": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst_asset_mac": {
-          "type": "string",
-          "is_array": false
-      },
-      "dst_asset_id": {
-          "type": "string",
-          "is_array": false
-      }
-  }
+    "dragos_platform_raw": {
+        "dataset_description": "Dragos Platform detections and notifications for industrial control system networks.",
+        "src_asset_ip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the source asset."
+        },
+        "asset_ip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the affected asset."
+        },
+        "src_asset_mac": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The MAC address of the source asset."
+        },
+        "asset_mac": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The MAC address of the affected asset."
+        },
+        "src_asset_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The Dragos ID of the source asset."
+        },
+        "asset_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The Dragos ID of the affected asset."
+        },
+        "content": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The detailed text of the detection."
+        },
+        "detection_quad": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The detection category of the threat."
+        },
+        "cefSeverity": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The severity of the event as rated by the product."
+        },
+        "matchedRuleId": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The ID of the detection rule that matched."
+        },
+        "type": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The event type of the Dragos record."
+        },
+        "id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The unique ID of the notification."
+        },
+        "src_asset_hostname": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host name of the source asset."
+        },
+        "asset_hostname": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host name of the affected asset."
+        },
+        "dst_asset_ip": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The IP address of the destination asset."
+        },
+        "dst_asset_hostname": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The host name of the destination asset."
+        },
+        "dst_asset_mac": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The MAC address of the destination asset."
+        },
+        "dst_asset_id": {
+            "type": "string",
+            "is_array": false,
+            "field_description": "The Dragos ID of the destination asset."
+        }
+    }
 }

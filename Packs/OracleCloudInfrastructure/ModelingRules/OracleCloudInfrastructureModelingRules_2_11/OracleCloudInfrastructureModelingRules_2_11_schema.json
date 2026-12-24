@@ -1,32 +1,40 @@
 {
   "oracle_cloud_infrastructure_raw": {
+    "dataset_description": "Audit log events from Oracle Cloud Infrastructure recording API calls made on tenancy resources.",
     "cloudEventsVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the CloudEvents specification used."
     },
     "contentType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The content type of the event payload."
     },
     "eventId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The UUID of the event."
     },
     "eventTime": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time of the event in RFC 3339 format."
     },
     "eventType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event type of the Oracle Cloud Infrastructure record."
     },
     "eventTypeVersion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The version of the event type definition."
     },
     "data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The payload of the event from the emitting resource."
     }
   }
 }

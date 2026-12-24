@@ -1,92 +1,115 @@
 {
     "infoblox_bloxone_threat_defense_raw": {
+        "dataset_description": "DNS security events from Infoblox BloxOne Threat Defense recording queries, responses, threat feed hits, and policy actions.",
         "qip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the client that sent the DNS query."
         },
         "rip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address returned in the DNS response."
         },
         "private_ip": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The private IP address of the querying device."
         },
         "qtype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS record type requested by the query."
         },
         "rcode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The DNS response code returned for the query."
         },
         "user_groups": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user groups the querying user belongs to."
         },
         "mac_address": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MAC address of the device that sent the query."
         },
         "qname": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The domain name requested by the DNS query."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the user who sent the DNS query."
         },
         "rdata": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The record data returned in the DNS answer."
         },
         "device": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The host name of the device that sent the query."
         },
         "tclass": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat class assigned to the detected threat."
         },
         "country": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The geographic country of the queried target."
         },
         "network": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The network zone or site the querying device belongs to."
         },
         "app_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the application that sent the query."
         },
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The threat category assigned to the matched query."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the detected threat."
         },
         "feed_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the threat feed that matched the query."
         },
         "feed_type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the threat feed that matched the query."
         },
         "os_version": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The operating system version of the querying device."
         },
         "policy_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the security policy applied to the query."
         },
         "policy_action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action the security policy took on the query."
         }
     }
 }

@@ -1,28 +1,35 @@
 {
     "hello_world_raw": {
+        "dataset_description": "Hello World sample events used as a getting-started reference.",
         "id": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the event."
         },
         "t_port": {
             "type": "int",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The target port of the event."
         },
         "protocol": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The application protocol of the event."
         },
         "description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the event."
         },
         "custom_details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Custom details attached to the event."
         },
         "created_time": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was created."
         }
     }
 }

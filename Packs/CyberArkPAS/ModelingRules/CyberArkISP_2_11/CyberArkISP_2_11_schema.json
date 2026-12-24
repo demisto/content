@@ -1,132 +1,165 @@
 {
   "cyberark_isp_raw": {
+    "dataset_description": "CyberArk Identity Security Platform audit events across identity and privileged access services.",
     "uuid": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the audit event."
     },
     "tenantId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the CyberArk tenant."
     },
     "timestamp": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the audit event occurred."
     },
     "username": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the user who performed the action."
     },
     "applicationCode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The code of the service that produced the event."
     },
     "auditCode": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The code of the audit event type."
     },
     "auditType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The category of the audit event."
     },
     "action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The action recorded in the audit event."
     },
     "userId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the user who performed the action."
     },
     "source": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The source address or host of the action."
     },
     "actionType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of action performed."
     },
     "component": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The platform component that produced the event."
     },
     "serviceName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the service that produced the event."
     },
     "accessMethod": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The method used to access the target."
     },
     "accountId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the privileged account involved."
     },
     "target": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The target of the audited action."
     },
     "command": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The command run in the session."
     },
     "sessionId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the session tied to the event."
     },
     "message": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The message describing the audit event."
     },
     "customData": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Additional custom data of the audit event."
     },
     "cloudProvider": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud provider involved in the action."
     },
     "cloudWorkspacesAndRoles": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud workspaces and roles involved in the action."
     },
     "cloudIdentities": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud identities involved in the action."
     },
     "cloudAssets": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The cloud assets involved in the action."
     },
     "safe": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The Safe that holds the privileged account."
     },
     "accountName": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The name of the privileged account involved."
     },
     "targetPlatform": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The platform of the target account."
     },
     "targetAccount": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The account targeted by the action."
     },
     "identityType": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the identity that performed the action."
     },
     "correlationId": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID that correlates related audit events."
     },
     "isDr": {
       "type": "boolean",
-      "is_array": false
+      "is_array": false,
+      "field_description": "Whether the event came from a disaster recovery site."
     },
     "originRegion": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The region the event originated from."
     }
   }
 }

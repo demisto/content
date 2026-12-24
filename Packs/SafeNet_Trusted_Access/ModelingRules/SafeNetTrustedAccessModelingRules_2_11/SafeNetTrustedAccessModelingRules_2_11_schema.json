@@ -1,20 +1,25 @@
 {
   "safenet_trusted_access_raw": {
+    "dataset_description": "Access and authentication logs from Thales SafeNet Trusted Access recording user sign-ins and app access.",
     "id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The unique ID of the log entry."
     },
     "timeStamp": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The time the event occurred."
     },
     "context": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event context with tenant ID and originating address."
     },
     "details": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The event details with the log type and user."
     }
   }
 }

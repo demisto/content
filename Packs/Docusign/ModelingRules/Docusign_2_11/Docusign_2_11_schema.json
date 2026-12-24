@@ -1,112 +1,140 @@
 {
-    "docusign_docusign_raw": {
-      "action": {
-        "type": "string",
-        "is_array": false
-      },
-      "browser": {
-        "type": "string",
-        "is_array": false
-      },
-      "city": {
-        "type": "string",
-        "is_array": false
-      },
-      "country": {
-        "type": "string",
-        "is_array": false
-      },
-      "data": {
-        "type": "string",
-        "is_array": false
-      },
-      "email": {
-        "type": "string",
-        "is_array": false
-      },
-      "eventId": {
-        "type": "string",
-        "is_array": false
-      },
-      "firstName": {
-        "type": "string",
-        "is_array": false
-      },
-      "groupList": {
-        "type": "string",
-        "is_array": false
-      },
-      "ipAddress": {
-        "type": "string",
-        "is_array": false
-      },
-      "isAdmin": {
-        "type": "string",
-        "is_array": false
-      },
-      "isNAREnabled": {
-        "type": "string",
-        "is_array": false
-      },
-      "lastName": {
-        "type": "string",
-        "is_array": false
-      },
-      "latitude": {
-        "type": "float",
-        "is_array": false
-      },
-      "longitude": {
-        "type": "float",
-        "is_array": false
-      },
-      "object": {
-        "type": "string",
-        "is_array": false
-      },
-      "os": {
-        "type": "string",
-        "is_array": false
-      },
-      "result": {
-        "type": "string",
-        "is_array": false
-      },
-      "site": {
-        "type": "string",
-        "is_array": false
-      },
-      "source": {
-        "type": "string",
-        "is_array": false
-      },
-      "source_log_type": {
-        "type": "string",
-        "is_array": false
-      },
-      "uri": {
-        "type": "string",
-        "is_array": false
-      },
-      "userAgent": {
-        "type": "string",
-        "is_array": false
-      },
-      "userId": {
-        "type": "string",
-        "is_array": false
-      },
-      "userName": {
-        "type": "string",
-        "is_array": false
-      },
-      "userStatus": {
-        "type": "string",
-        "is_array": false
-      },
-      "workAddress": {
-        "type": "string",
-        "is_array": false
-      }
+  "docusign_docusign_raw": {
+    "dataset_description": "Docusign security and audit events of user logins, document actions, and admin changes.",
+    "action": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The action performed by the user."
+    },
+    "browser": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The browser the request came from."
+    },
+    "city": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The city the request came from."
+    },
+    "country": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The country the request came from."
+    },
+    "data": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The details of the changed object."
+    },
+    "email": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The email address of the user."
+    },
+    "eventId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the event."
+    },
+    "firstName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The first name of the user."
+    },
+    "groupList": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The groups the user belongs to."
+    },
+    "ipAddress": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The IP address the request came from."
+    },
+    "isAdmin": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the user is an administrator."
+    },
+    "isNAREnabled": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "Whether the user has the NAR setting turned on."
+    },
+    "lastName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The last name of the user."
+    },
+    "latitude": {
+      "type": "float",
+      "is_array": false,
+      "field_description": "The latitude of the request location."
+    },
+    "longitude": {
+      "type": "float",
+      "is_array": false,
+      "field_description": "The longitude of the request location."
+    },
+    "object": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of object the action was performed on."
+    },
+    "os": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The operating system of the client."
+    },
+    "result": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The outcome of the action."
+    },
+    "site": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The Docusign site that handled the request."
+    },
+    "source": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The application or channel the request came from."
+    },
+    "source_log_type": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The type of the Docusign log."
+    },
+    "uri": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The URI of the request."
+    },
+    "userAgent": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The user agent of the client."
+    },
+    "userId": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The unique ID of the user."
+    },
+    "userName": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The display name of the Docusign account holder."
+    },
+    "userStatus": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The account status of the user."
+    },
+    "workAddress": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The work address of the user."
     }
   }
+}

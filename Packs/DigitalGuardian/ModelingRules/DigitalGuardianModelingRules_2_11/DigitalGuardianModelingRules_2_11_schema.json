@@ -1,52 +1,65 @@
 {
     "digital_guardian_arc_raw": {
+        "dataset_description": "Digital Guardian ARC data loss prevention incidents and watchlist events.",
         "dg_name": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the alert or incident."
         },
         "inc_creator": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who created the incident."
         },
         "inc_assign": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user the incident is assigned to."
         },
         "inc_state": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The current state of the incident."
         },
         "dg_description": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The description of the alert or incident."
         },
         "inc_id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the incident."
         },
         "dg_comment": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The comment recorded on the event."
         },
         "inc_mtime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the incident was last modified."
         },
         "dg_guid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique GUID of the event."
         },
         "inc_sev": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the incident."
         },
         "dg_utype": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Digital Guardian record."
         },
         "dg_tenant": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The tenant the event belongs to."
         }
     }
 }

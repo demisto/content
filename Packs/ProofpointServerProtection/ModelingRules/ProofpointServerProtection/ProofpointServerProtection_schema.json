@@ -1,12 +1,15 @@
 {
     "proofpoint_ps_raw": {
+        "dataset_description": "Email filtering records from Proofpoint Server Protection appliances.",
         "parsed_fields": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The fields parsed out of the log line."
         },
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
-  }
+}

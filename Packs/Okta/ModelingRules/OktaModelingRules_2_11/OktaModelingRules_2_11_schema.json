@@ -1,126 +1,158 @@
 {
     "okta_okta_raw": {
+        "dataset_description": "System log events from Okta recording user sign-ins, admin actions, policy evaluations, and lifecycle changes.",
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The client details of the request with IP address, user agent, and zone."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or API client that performed the action."
         },
         "uuid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the Okta event."
         },
         "securityContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The security context of the client IP with ASN and ISP details."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Okta event type that identifies the action."
         },
         "outcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The result of the action with its reason."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of entities the action was performed on."
         },
         "debugContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra debugging details of the event."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request details with the IP chain it passed through."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the event."
         },
         "displayMessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable message describing the event."
         },
         "transaction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the transaction the event belongs to."
         },
         "legacyEventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The legacy Okta event type name."
         },
         "authenticationContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication details with provider and credential type."
         },
         "published": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was published."
         }
     },
     "okta_sso_raw": {
+        "dataset_description": "Raw Single Sign-On (SSO) logs from Okta.",
         "client": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Client (user or system) that performed the NGFW configuration change, used to attribute admin actions on the firewall."
         },
         "actor": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user or API client that performed the action."
         },
         "uuid": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Equivalent to the 'event_id'."
         },
         "securityContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The security context of the client IP with ASN and ISP details."
         },
         "eventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Okta event type that identifies the action."
         },
         "outcome": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "Represents the outcome of a login event, indicating whether it was successful or not. The value is determined by the 'action_evtlog_event_id' field. For Windows, event IDs 4625 and 4825 are mapped to 'FAILURE', while all other event IDs are mapped to 'SUCCESS'. For macOS, event IDs 2, 3, 1003, and 1033 are mapped to 'FAILURE', and others to 'SUCCESS'."
         },
         "target": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of entities the action was performed on."
         },
         "debugContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The extra debugging details of the event."
         },
         "request": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The request details with the IP chain it passed through."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity level of the event."
         },
         "displayMessage": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The human-readable message describing the event."
         },
         "transaction": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the transaction the event belongs to."
         },
         "legacyEventType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The legacy Okta event type name."
         },
         "authenticationContext": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The authentication details with provider and credential type."
         },
         "published": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event was published."
         }
     }
 }

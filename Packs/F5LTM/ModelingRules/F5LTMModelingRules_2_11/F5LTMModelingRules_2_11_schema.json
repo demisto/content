@@ -1,8 +1,10 @@
 {
-    "f5_ltm_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
+  "f5_ltm_raw": {
+    "dataset_description": "F5 BIG-IP Local Traffic Manager traffic and system records.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
     }
   }
 }

@@ -1,32 +1,40 @@
 {
     "recorded_future_intelligence_cloud_raw": {
+        "dataset_description": "Threat intelligence alerts from Recorded Future recording rule hits on monitored entities.",
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the alert."
         },
         "hits": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The list of references that triggered the alert."
         },
         "url": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The link to the alert in the Recorded Future portal."
         },
         "rule": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The alerting rule that triggered the alert."
         },
         "type": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event type of the Recorded Future record."
         },
         "title": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The title of the alert."
         },
         "ai_insights": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The AI-generated summary of the alert."
         }
     }
 }

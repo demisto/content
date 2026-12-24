@@ -1,8 +1,10 @@
 {
     "kiteworks_kiteworks_raw": {
+        "dataset_description": "Activity events from the Kiteworks platform recording file sharing, email, and admin actions on sensitive content.",
         "_raw_log": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The raw log as arrived from the source."
         }
     }
 }

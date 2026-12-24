@@ -1,100 +1,125 @@
 {
-   "radware_cloud_ddos_raw":{
+   "radware_cloud_ddos_raw": {
+      "dataset_description": "Attack and security events from Radware Cloud DDoS Protection Service recording detected and mitigated DDoS attacks.",
       "source_log_type": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The kind of Radware log the record came from."
       },
       "accountId": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The ID of the Radware customer account."
       },
       "accountName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the Radware customer account."
       },
       "siteName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the protected site."
       },
       "averageByteRate": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The average traffic rate of the attack in bytes."
       },
       "category": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The category of the security event."
       },
       "classification": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The attack classification assigned by Radware."
       },
       "duration": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The duration of the attack."
       },
       "packetCount": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The number of packets in the attack."
       },
       "protocol": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The network protocol of the attack traffic."
       },
       "risk": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The risk level of the attack."
       },
       "status": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The current status of the attack."
       },
       "sourcePort": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The source port of the attack traffic."
       },
       "targetPort": {
-         "type":"int",
-         "is_array":false
+         "type": "int",
+         "is_array": false,
+         "field_description": "The destination port the attack aimed at."
       },
       "sourceAddress": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The source IP address of the attack traffic."
       },
       "targetAddress": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The destination IP address the attack aimed at."
       },
       "vectorName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the attack vector."
       },
       "action": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The action Radware took on the traffic."
       },
       "severity": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The severity level of the event."
       },
       "triggerName": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The name of the alert trigger."
       },
       "triggerDescription": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The text explaining the alert trigger."
       },
       "triggerOrigin": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The source that fired the alert."
       },
       "context": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The network context of the attack with protocol and port."
       },
       "description": {
-         "type":"string",
-         "is_array":false
+         "type": "string",
+         "is_array": false,
+         "field_description": "The text explaining the event."
       }
    }
 }

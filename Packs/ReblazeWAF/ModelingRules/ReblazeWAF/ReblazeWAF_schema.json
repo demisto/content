@@ -1,16 +1,20 @@
 {
-    "reblaze_waf_raw": {
-      "_raw_log": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields": {
-        "type": "string",
-        "is_array": false
-      },
-      "parsed_fields_get_headers": {
-        "type": "string",
-        "is_array": false
-      }
+  "reblaze_waf_raw": {
+    "dataset_description": "Web application firewall events from Reblaze recording HTTP requests and security decisions.",
+    "_raw_log": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The raw log as arrived from the source."
+    },
+    "parsed_fields": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The fields parsed out of the request log."
+    },
+    "parsed_fields_get_headers": {
+      "type": "string",
+      "is_array": false,
+      "field_description": "The HTTP headers parsed out of the request log."
     }
+  }
 }

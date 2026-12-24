@@ -1,56 +1,70 @@
 {
   "netbox_irm_raw": {
+    "dataset_description": "Change log and journal entries from NetBox recording changes to infrastructure objects.",
     "user": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user object of the person who made the change."
     },
     "comments": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The text comments of the journal entry."
     },
     "kind": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The kind of journal entry with its value and label."
     },
     "assigned_object": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object the journal entry is attached to."
     },
     "assigned_object_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the object the journal entry is attached to."
     },
     "request_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the request that made the change."
     },
     "display": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The display text of the change record."
     },
     "action": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The change action with its value and label."
     },
     "changed_object_id": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The ID of the object that was changed."
     },
     "changed_object": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object that was changed."
     },
     "changed_object_type": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The type of the object that was changed."
     },
     "prechange_data": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The object data before the change."
     },
     "user_name": {
       "type": "string",
-      "is_array": false
+      "is_array": false,
+      "field_description": "The user name of the person who made the change."
     }
   }
 }

@@ -1,32 +1,40 @@
 {
     "withsecure_endpoint_protection_raw": {
+        "dataset_description": "WithSecure Elements security events and EDR incidents from protected devices.",
         "details": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The event-specific details reported by WithSecure."
         },
         "severity": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The severity of the WithSecure event."
         },
         "engine": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The WithSecure engine that reported the event."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the WithSecure event."
         },
         "action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action recorded for the event."
         },
         "source": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The source of the event."
         },
         "device": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The device the event occurred on."
         }
     }
 }

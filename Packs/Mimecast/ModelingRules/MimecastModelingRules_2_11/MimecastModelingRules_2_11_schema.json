@@ -1,108 +1,135 @@
 {
     "mimecast_mimecast_raw": {
+        "dataset_description": "Email security and audit events from Mimecast recording message delivery, scanning verdicts, and admin activity.",
         "category": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The category of the audit event."
         },
         "eventInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details text of the audit event."
         },
         "auditType": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The type of the audit event."
         },
         "user": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The user who performed the audited action."
         },
         "id": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique ID of the audit event."
         },
         "acc": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The Mimecast account code."
         },
         "aCode": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The unique code of the log entry."
         },
         "Act": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action recorded for the message."
         },
         "AttNames": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file names of the email attachments."
         },
         "datetime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the event occurred."
         },
         "IP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the remote mail server."
         },
         "MsgId": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The message ID from the email header."
         },
         "Sender": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the sender."
         },
         "Subject": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The subject line of the email."
         },
         "Virus": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The name of the virus detected in the email."
         },
         "fileExt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The file extension of the attachment."
         },
         "fileMime": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MIME type of the attachment."
         },
         "md5": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The MD5 hash of the attachment."
         },
         "sha256": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The SHA-256 hash of the attachment."
         },
         "SourceIP": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The IP address of the server that sent the email."
         },
         "ScanResultInfo": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The details of the attachment scan result."
         },
         "Action": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The action applied to the email by policy."
         },
         "Rcpt": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email address of the message recipient."
         },
         "Recipient": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The email addresses of the message recipients."
         },
         "xsiem_classifier": {
             "type": "string",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The log type label assigned to the record."
         },
         "eventTime": {
             "type": "datetime",
-            "is_array": false
+            "is_array": false,
+            "field_description": "The time the email event occurred."
         }
     }
 }
