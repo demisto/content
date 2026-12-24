@@ -2430,6 +2430,32 @@ def test_create_access_token_command(mocker):
 
 
 @pytest.mark.parametrize(
+    "method_name, args",
+    [
+        ("list_users", ("", "https://other.example/x", "")),
+        ("list_authenticator_methods", ("user", 10, "https://other.example/x")),
+        ("list_phone_methods", ("user", "https://other.example/x")),
+        ("list_owned_devices", ("https://other.example/x", "user", "", 10)),
+    ],
+)
+def test_pagination_rejects_page_url_on_other_host(mocker, client, method_name, args):
+    """
+    Given:
+        - A next_page URL pointing at a host other than the configured Graph host.
+    When:
+        - Calling a list method with pagination.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    from CommonServerPython import DemistoException
+
+    http_request = mocker.patch.object(client.ms_client, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        getattr(client, method_name)(*args)
+    http_request.assert_not_called()
+
+
+@pytest.mark.parametrize(
     "id_params, expected_auth_id",
     [
         ({"creds_auth_id": {"identifier": "visible-id"}}, "visible-id"),

@@ -263,7 +263,9 @@ class AzureSentinelClient:
         """
         Wrapped the client's `http_request` for adding some required params and headers
         """
-        if not full_url:
+        if full_url:
+            full_url = self._client.validate_next_link(full_url)
+        else:
             params = params or {}
             params["api-version"] = API_VERSION
 
