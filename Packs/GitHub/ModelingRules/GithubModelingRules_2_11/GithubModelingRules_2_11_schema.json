@@ -1,28 +1,108 @@
 {
     "github_github_audit_raw": {
-      "actor_location": {
-        "type": "string",
-        "is_array": false
-      },
-      "org": {
-        "type": "string",
-        "is_array": false
-      },
-      "repo": {
-        "type": "string",
-        "is_array": false
-      },
-      "created_at": {
-        "type": "int",
-        "is_array": false
-      },
-      "actor": {
-        "type": "string",
-        "is_array": false
-      },
-      "action": {
-        "type": "string",
-        "is_array": false
-      }
+        "actor_location": {
+            "type": "string",
+            "is_array": false
+        },
+        "org": {
+            "type": "string",
+            "is_array": false
+        },
+        "repo": {
+            "type": "string",
+            "is_array": false
+        },
+        "created_at": {
+            "type": "int",
+            "is_array": false
+        },
+        "actor": {
+            "type": "string",
+            "is_array": false
+        },
+        "action": {
+            "type": "string",
+            "is_array": false
+        },
+        "_document_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "actor_id": {
+            "type": "int",
+            "is_array": false
+        },
+        "actor_ip": {
+            "type": "string",
+            "is_array": false
+        },
+        "actor_is_bot": {
+            "type": "boolean",
+            "is_array": false
+        },
+        "org_id": {
+            "type": "int",
+            "is_array": false
+        },
+        "user": {
+            "type": "string",
+            "is_array": false
+        },
+        "user_id": {
+            "type": "int",
+            "is_array": false
+        },
+        "team": {
+            "type": "string",
+            "is_array": false
+        },
+        "operation_type": {
+            "type": "string",
+            "is_array": false
+        },
+        "external_identity_nameid": {
+            "type": "string",
+            "is_array": false
+        },
+        "issuer": {
+            "type": "string",
+            "is_array": false
+        },
+        "user_agent": {
+            "type": "string",
+            "is_array": false
+        },
+        "business": {
+            "type": "string",
+            "is_array": false
+        },
+        "token_id": {
+            "type": "int",
+            "is_array": false
+        },
+        "hook_id": {
+            "type": "int",
+            "is_array": false
+        },
+        "integration": {
+            "type": "string",
+            "is_array": false
+        },
+        "name": {
+            "type": "string",
+            "is_array": false
+        },
+        "permission": {
+            "type": "string",
+            "is_array": false
+        },
+        "application_name": {
+            "type": "string",
+            "is_array": false
+        },
+        "reason": {
+            "type": "string",
+            "is_array": false
+        }
     }
-  }
+}

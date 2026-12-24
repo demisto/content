@@ -177,6 +177,22 @@
         "timestamp": {
             "type": "string",
             "is_array": false
+        },
+        "action_data": {
+            "type": "string",
+            "is_array": false
+        },
+        "event_type": {
+            "type": "string",
+            "is_array": false
+        },
+        "event_details": {
+            "type": "string",
+            "is_array": false
+        },
+        "conversation": {
+            "type": "string",
+            "is_array": false
         }
     }
 }
