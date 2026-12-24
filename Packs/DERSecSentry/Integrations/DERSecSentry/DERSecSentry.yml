@@ -1,0 +1,546 @@
+category: Network Security
+provider: DER Security
+sectionorder:
+- Connect
+- Collect
+commonfields:
+  id: DERSecSentry
+  version: -1
+configuration:
+- name: url
+  display: API base URL
+  defaultvalue: https://rulesapi.dersec.io/v1
+  additionalinfo: The DERSec Sentry API. For a standalone Sentry, use its own API address, for example https://sentry.example.com/api.
+  type: 0
+  required: true
+  section: Connect
+- name: auth_method
+  display: Authentication method
+  defaultvalue: Access token
+  additionalinfo: An access token, or an OAuth 2.0 client ID and secret exchanged at the token endpoint for a short-lived access token.
+  type: 15
+  required: true
+  section: Connect
+  options:
+  - Access token
+  - OAuth 2.0 client credentials
+- name: access_token
+  displaypassword: Access Token
+  additionalinfo: An access token created on the Access Tokens page of the DERSec Sentry. Used with the Access token method.
+  type: 9
+  required: false
+  hiddenusername: true
+  section: Connect
+- name: client_credentials
+  display: Client ID
+  displaypassword: Client Secret
+  additionalinfo: Used with the OAuth 2.0 client credentials method.
+  type: 9
+  required: false
+  section: Connect
+- name: token_url
+  display: Token endpoint
+  additionalinfo: The OAuth 2.0 token endpoint, as an HTTPS URL or as a path on the host of the API base URL. Used with the OAuth 2.0 client credentials method.
+  type: 0
+  required: false
+  section: Connect
+- name: oauth_scope
+  display: OAuth 2.0 scope
+  additionalinfo: Space-separated scopes to request with client credentials, for example "alerts:read assets:read". Leave empty to receive the client's default scopes.
+  type: 0
+  required: false
+  section: Connect
+  advanced: true
+- name: sentry_ids
+  display: Sentry deployment IDs
+  additionalinfo: A comma-separated list of the Sentry deployments to read. Leave empty to read every deployment the credential reaches. A standalone Sentry needs its deployment ID here.
+  type: 0
+  required: false
+  section: Connect
+- name: insecure
+  display: Trust any certificate (not secure)
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- name: proxy
+  display: Use system proxy settings
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+- name: first_fetch
+  display: First fetch time
+  defaultvalue: 24 hours
+  additionalinfo: How far back the first fetch reads, for example "24 hours" or "2026-11-01T00:00:00Z". Later fetches continue from where the previous one stopped.
+  type: 0
+  required: false
+  section: Collect
+- name: feed_page_size
+  display: Findings per request
+  defaultvalue: '100'
+  additionalinfo: How many stored alerts each findings feed request reads, from 1 to 500.
+  type: 0
+  required: false
+  section: Collect
+  advanced: true
+- name: isFetchEvents
+  display: Fetch events
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- name: eventFetchInterval
+  display: Events Fetch Interval
+  defaultvalue: '1'
+  type: 19
+  required: false
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- name: max_events_fetch
+  display: Maximum number of events per fetch
+  defaultvalue: '1000'
+  additionalinfo: The fetch reads whole feed pages, so one fetch can return up to one page more than this number.
+  type: 0
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- name: isFetch
+  display: Fetch incidents
+  type: 8
+  required: false
+  section: Collect
+  supportedModules:
+  - xsiam
+- name: incidentType
+  display: Incident type
+  type: 13
+  required: false
+  section: Connect
+  supportedModules:
+  - xsiam
+- name: incidentFetchInterval
+  display: Incidents Fetch Interval
+  defaultvalue: '1'
+  type: 19
+  required: false
+  section: Collect
+  advanced: true
+  supportedModules:
+  - xsiam
+- name: max_fetch
+  display: Maximum number of incidents per fetch
+  defaultvalue: '50'
+  additionalinfo: The fetch reads whole feed pages, so one fetch can return up to one page more than this number.
+  type: 0
+  required: false
+  section: Collect
+  supportedModules:
+  - xsiam
+- name: min_severity
+  display: Minimum severity of incidents to fetch
+  defaultvalue: Low
+  type: 15
+  required: false
+  section: Collect
+  options:
+  - Informational
+  - Low
+  - Medium
+  - High
+  - Critical
+  supportedModules:
+  - xsiam
+description: Reads DERSec Sentry detections, sites, devices and CVE findings from distributed energy resource (DER) sites. Fetches detections as issues of the DERSec Sentry Alert type, and in Cortex XSIAM can also send them as events to the dersec_sentry_raw dataset.
+display: DERSec Sentry
+name: DERSecSentry
+supportlevelheader: xsoar
+script:
+  commands:
+  - name: dersec-sentry-alert-list
+    description: Lists the alerts of a Sentry deployment, newest first by default.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: limit
+      description: The maximum number of alerts to return, from 1 to 500.
+      defaultValue: '50'
+    - name: offset
+      description: The number of alerts to skip, for paging.
+      defaultValue: '0'
+    - name: hours
+      description: Return only alerts from the last number of hours, up to 8760.
+    - name: severity
+      description: Return only alerts in this severity band.
+      auto: PREDEFINED
+      predefined:
+      - info
+      - low
+      - medium
+      - high
+      - critical
+    - name: alert_type
+      description: Return only alerts of this type.
+    - name: rule_group
+      description: Return only alerts raised by rules in this rule group.
+    - name: site_id
+      description: Return only alerts from this site.
+    - name: search
+      description: Return only alerts whose text contains this value.
+    - name: sort
+      description: The sort order of the alert time.
+      auto: PREDEFINED
+      predefined:
+      - desc
+      - asc
+      defaultValue: desc
+    outputs:
+    - contextPath: DERSecSentry.Alert.id
+      description: The alert ID.
+      type: Number
+    - contextPath: DERSecSentry.Alert.sentry_id
+      description: The Sentry deployment that holds the alert.
+      type: String
+    - contextPath: DERSecSentry.Alert.timestamp
+      description: The time the Sentry raised the alert.
+      type: Date
+    - contextPath: DERSecSentry.Alert.alert_type
+      description: The alert type.
+      type: String
+    - contextPath: DERSecSentry.Alert.rule_name
+      description: The name of the rule that raised the alert.
+      type: String
+    - contextPath: DERSecSentry.Alert.rule_group
+      description: The rule group of the rule that raised the alert.
+      type: String
+    - contextPath: DERSecSentry.Alert.severity
+      description: The severity the Sentry stored for the alert.
+      type: Number
+    - contextPath: DERSecSentry.Alert.message
+      description: The alert message.
+      type: String
+    - contextPath: DERSecSentry.Alert.site_id
+      description: The site of the alert.
+      type: String
+    - contextPath: DERSecSentry.Alert.device_id
+      description: The device the alert is about.
+      type: String
+    - contextPath: DERSecSentry.Alert.device_type
+      description: The type of the device the alert is about.
+      type: String
+    - contextPath: DERSecSentry.Alert.signature_id
+      description: The network signature that matched, for a network signature alert.
+      type: String
+    - contextPath: DERSecSentry.Alert.suppressed
+      description: Whether an operator suppressed the alert.
+      type: Boolean
+  - name: dersec-sentry-finding-list
+    description: Lists the OCSF findings of a Sentry deployment. Detection Findings (class 2004) are the alerts, Vulnerability Findings (class 2002) describe vulnerable devices, and Incident Findings (class 2005) are the Sentry's incidents.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: class_uid
+      description: Return only findings of this OCSF class.
+      auto: PREDEFINED
+      predefined:
+      - '2002'
+      - '2004'
+      - '2005'
+    - name: hours
+      description: The lookback for Detection Findings, in hours, up to 8760. Default is 24.
+    - name: limit
+      description: The maximum number of findings per class, from 1 to 500.
+      defaultValue: '50'
+    outputs:
+    - contextPath: DERSecSentry.Finding.sentry_id
+      description: The Sentry deployment that holds the finding.
+      type: String
+    - contextPath: DERSecSentry.Finding.class_uid
+      description: The OCSF class of the finding.
+      type: Number
+    - contextPath: DERSecSentry.Finding.time
+      description: The finding time, in epoch milliseconds for Detection Findings.
+      type: Unknown
+    - contextPath: DERSecSentry.Finding.severity
+      description: The finding severity.
+      type: String
+    - contextPath: DERSecSentry.Finding.finding_info.uid
+      description: The finding ID.
+      type: String
+    - contextPath: DERSecSentry.Finding.finding_info.title
+      description: The finding title.
+      type: String
+    - contextPath: DERSecSentry.Finding.finding_info.desc
+      description: The finding description.
+      type: String
+    - contextPath: DERSecSentry.Finding.evidences
+      description: The network evidence of the finding.
+      type: Unknown
+    - contextPath: DERSecSentry.Finding.resources
+      description: The devices the finding is about.
+      type: Unknown
+    - contextPath: DERSecSentry.Finding.unmapped
+      description: Sentry context of the finding, such as the site name and rule group.
+      type: Unknown
+  - name: dersec-sentry-site-list
+    description: Lists the sites of a Sentry deployment.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    outputs:
+    - contextPath: DERSecSentry.Site.sentry_id
+      description: The Sentry deployment of the site.
+      type: String
+    - contextPath: DERSecSentry.Site.site_id
+      description: The site ID.
+      type: String
+    - contextPath: DERSecSentry.Site.site_name
+      description: The site name.
+      type: String
+    - contextPath: DERSecSentry.Site.cidrs
+      description: The IP ranges declared for the site.
+      type: String
+    - contextPath: DERSecSentry.Site.metadata
+      description: The metadata stored for the site.
+      type: Unknown
+  - name: dersec-sentry-device-list
+    description: Lists the devices of a Sentry deployment, one page at a time.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: site_id
+      description: A comma-separated list of sites to return devices from.
+      isArray: true
+    - name: search
+      description: Return only devices whose name, address or identity contains this value.
+    - name: device_class
+      description: A comma-separated list of device classes to return.
+      isArray: true
+    - name: vendor
+      description: A comma-separated list of vendors to return.
+      isArray: true
+    - name: protocol
+      description: A comma-separated list of protocols to return.
+      isArray: true
+    - name: page
+      description: The page number, starting at 1.
+      defaultValue: '1'
+    - name: page_size
+      description: The number of devices per page, from 1 to 500.
+      defaultValue: '50'
+    outputs:
+    - contextPath: DERSecSentry.Device.sentry_id
+      description: The Sentry deployment of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.id
+      description: The device ID.
+      type: String
+    - contextPath: DERSecSentry.Device.name
+      description: The device name.
+      type: String
+    - contextPath: DERSecSentry.Device.site_id
+      description: The site of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.site_name
+      description: The name of the site of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.primary_ip
+      description: The primary IP address of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.mac_address
+      description: The MAC address of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.type
+      description: The device type.
+      type: String
+    - contextPath: DERSecSentry.Device.device_type_display
+      description: The device type as the Sentry shows it.
+      type: String
+    - contextPath: DERSecSentry.Device.device_class
+      description: The device class.
+      type: String
+    - contextPath: DERSecSentry.Device.vendor
+      description: The device vendor.
+      type: String
+    - contextPath: DERSecSentry.Device.protocols
+      description: The protocols the device uses.
+      type: Unknown
+    - contextPath: DERSecSentry.Device.purdue_level
+      description: The Purdue model level of the device.
+      type: Number
+    - contextPath: DERSecSentry.Device.cpe
+      description: The CPE name the device was matched on for CVE enrichment.
+      type: String
+    - contextPath: DERSecSentry.Device.vulnerabilities
+      description: The CVEs matched to the device.
+      type: Unknown
+  - name: dersec-sentry-device-get
+    description: Gets the detail of one device.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: site_id
+      description: The site of the device.
+      required: true
+    - name: device_id
+      description: The device ID.
+      required: true
+    outputs:
+    - contextPath: DERSecSentry.Device.sentry_id
+      description: The Sentry deployment of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.site_id
+      description: The site of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.id
+      description: The device ID.
+      type: String
+    - contextPath: DERSecSentry.Device.name
+      description: The device name.
+      type: String
+    - contextPath: DERSecSentry.Device.primary_ip
+      description: The primary IP address of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.mac_address
+      description: The MAC address of the device.
+      type: String
+    - contextPath: DERSecSentry.Device.device_type_display
+      description: The device type as the Sentry shows it.
+      type: String
+    - contextPath: DERSecSentry.Device.vendor
+      description: The device vendor.
+      type: String
+    - contextPath: DERSecSentry.Device.product
+      description: The device product.
+      type: String
+    - contextPath: DERSecSentry.Device.version
+      description: The device version.
+      type: String
+    - contextPath: DERSecSentry.Device.firmware_version
+      description: The device firmware version.
+      type: String
+    - contextPath: DERSecSentry.Device.serial_number
+      description: The device serial number.
+      type: String
+    - contextPath: DERSecSentry.Device.device_class
+      description: The device class.
+      type: String
+    - contextPath: DERSecSentry.Device.purdue_level
+      description: The Purdue model level of the device.
+      type: Number
+    - contextPath: DERSecSentry.Device.criticality
+      description: The criticality of the device.
+      type: Number
+    - contextPath: DERSecSentry.Device.protocols
+      description: The protocols the device uses.
+      type: Unknown
+    - contextPath: DERSecSentry.Device.first_seen
+      description: When the Sentry first saw the device.
+      type: Date
+    - contextPath: DERSecSentry.Device.last_seen
+      description: When the Sentry last saw the device.
+      type: Date
+  - name: dersec-sentry-cve-finding-list
+    description: Lists the CVEs matched to the devices of a Sentry deployment, highest CVSS score first.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: site_id
+      description: Return only findings from this site.
+    - name: device_id
+      description: Return only findings for this device.
+    - name: min_cvss
+      description: Return only findings with at least this CVSS score, from 0 to 10.
+    - name: limit
+      description: The maximum number of findings to return, from 1 to 5000.
+      defaultValue: '50'
+    outputs:
+    - contextPath: DERSecSentry.CVEFinding.sentry_id
+      description: The Sentry deployment of the finding.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.site_id
+      description: The site of the device.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.device_id
+      description: The device ID.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.cve_id
+      description: The CVE ID.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.ip
+      description: The IP address of the device.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.cvss_score
+      description: The CVSS score.
+      type: Number
+    - contextPath: DERSecSentry.CVEFinding.is_kev
+      description: Whether the CVE is in the Known Exploited Vulnerabilities catalog.
+      type: Boolean
+    - contextPath: DERSecSentry.CVEFinding.epss_score
+      description: The EPSS score.
+      type: Number
+    - contextPath: DERSecSentry.CVEFinding.cwe_id
+      description: The CWE ID.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.summary
+      description: The CVE summary.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.tier
+      description: How the CVE was matched to the device.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.provenance
+      description: The source of the finding.
+      type: String
+    - contextPath: DERSecSentry.CVEFinding.first_seen_utc
+      description: When the finding was first recorded.
+      type: Date
+    - contextPath: DERSecSentry.CVEFinding.last_seen_utc
+      description: When the finding was last confirmed.
+      type: Date
+  - name: dersec-sentry-get-events
+    description: Reads detections from the findings feed of a Sentry deployment without changing the fetch position. Use this command for development and debugging only, as it can produce duplicate events and counts against the API rate limit.
+    arguments:
+    - name: sentry_id
+      description: The Sentry deployment to read. Required when the credential reaches more than one deployment.
+    - name: since
+      description: The time to read from, for example "1 hour" or "2026-11-01T00:00:00Z".
+      defaultValue: 1 hour
+    - name: limit
+      description: The maximum number of stored alerts to read, from 1 to 500.
+      defaultValue: '10'
+    - name: should_push_events
+      description: Whether to send the events to the dersec_sentry_raw dataset (Cortex XSIAM only).
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+  dockerimage: demisto/python3:3.12.16.15577199
+  isfetch: true
+  isfetchevents: true
+  isfetchevents:xsoar: false
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+defaultclassifier: DERSec Sentry - Classifier
+defaultmapperin: DERSec Sentry - Incoming Mapper
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+- marketplacev2
+- platform
+supportedModules:
+- xsiam
+tests:
+- DERSec Sentry - Test

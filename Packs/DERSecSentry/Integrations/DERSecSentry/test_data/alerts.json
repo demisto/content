@@ -1,0 +1,29 @@
+{
+    "alerts": [
+        {
+            "id": 4711,
+            "timestamp": "2026-11-20T18:42:07.512000+00:00",
+            "site_id": "site-solar",
+            "device_id": "inv-12",
+            "device_type": "PV Inverter",
+            "alert_type": "measurement_violation",
+            "rule_group": "write_limit",
+            "rule_name": "SunSpec WMaxLimPct write above limit",
+            "rule_hash": null,
+            "severity": 8,
+            "message": "Write to WMaxLimPct (model 123) of 140 is above the permitted maximum of 100.",
+            "alert": null,
+            "value": 140,
+            "min": 0,
+            "max": 100,
+            "regex": null,
+            "signature_id": null,
+            "suppressed": false,
+            "origin": "local",
+            "origin_ref": "",
+            "ingested_at": null
+        }
+    ],
+    "total": 1,
+    "hours": 24
+}
