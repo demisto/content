@@ -84,6 +84,17 @@ configuration:
   - xsoar
   supportedModules:
   - xsiam
+- defaultvalue: 1
+  display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  section: Collect
+  advanced: true
+  required: false
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 description: Fetches and manages incidents from iZOOlogic, enabling automated ingestion, incident creation, and advanced filtering for brand protection and threat management.
 script:
   commands:
