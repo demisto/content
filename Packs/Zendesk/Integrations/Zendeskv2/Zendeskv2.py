@@ -393,6 +393,9 @@ class ZendeskClient(BaseClient):
         return_empty_response: bool = False,
         **kwargs,
     ):
+        if headers := kwargs.get("headers"):
+            kwargs["headers"] = {**(self._headers or {}), **headers}
+
         if params:
             final_params_list = []
             for k, v in params.items():
@@ -785,6 +788,7 @@ class ZendeskClient(BaseClient):
             collaborators: str | None = None,
             comment: str | None = None,
             html_comment: str | None = None,
+            comment_author_id: str | None = None,
             public: str | bool | None = None,
             email_ccs: str | None = None,
             priority: str | None = None,
@@ -807,6 +811,8 @@ class ZendeskClient(BaseClient):
                 self._data["comment"] = {"body": comment}
             if html_comment:
                 self._data["comment"] = {"html_body": html_comment}
+            if comment_author_id and (comment or html_comment):
+                self._data["comment"]["author_id"] = self.try_int(comment_author_id)
             if public:
                 self._data.setdefault("comment", {"body": ""})["public"] = argToBoolean(public)
             if uploads:

@@ -3,6 +3,7 @@ import uuid
 from datetime import UTC
 
 import demistomock as demisto
+import Gmail
 import pytest
 from freezegun import freeze_time
 from Gmail import validate_gmail_message_id
@@ -768,6 +769,257 @@ def test_last_run_after_fetch_incidents(mocker):
     assert demisto.setLastRun.call_args[0][0]["gmt_time"] == "2022-11-10T03:45:45Z"
 
 
+INITIAL_GMT_TIME = "2017-10-24T14:13:20Z"
+
+
+def _mock_fetch_with_failing_email(mocker, error: Exception, skip_unparsable_emails: bool, fail_in: str = "get", last_run=None):
+    """
+    Sets up fetch_incidents with 3 listed emails, where the second one ('bad_id') fails with `error`.
+    fail_in="get" raises while retrieving the email, fail_in="parse" raises while parsing it.
+    Returns the setLastRun mock, the updateModuleHealth mock and the mocked messages().get method.
+    """
+    import Gmail
+
+    listed_ids = ["1845fa4c3a5618cd", "bad_id", "1845fa4c2d5dfbb1"]
+    emails = {"1845fa4c3a5618cd": input_data.third_message, "1845fa4c2d5dfbb1": input_data.fourth_message}
+
+    def get_side_effect(id=None, userId=None):
+        request = mocker.Mock()
+        if id == "bad_id":
+            if fail_in == "get":
+                request.execute.side_effect = error
+            else:
+                request.execute.return_value = {"id": "bad_id"}
+        else:
+            request.execute.return_value = emails[id]
+        return request
+
+    mocked_messages = mocker.Mock()
+    mocked_messages.list.return_value.execute.return_value = {"messages": [{"id": msg_id} for msg_id in listed_ids]}
+    mocked_messages.get.side_effect = get_side_effect
+    mocked_service = mocker.Mock()
+    mocked_service.users.return_value.messages.return_value = mocked_messages
+    mocker.patch.object(Gmail, "get_service", return_value=mocked_service)
+
+    if fail_in == "parse":
+        original_mail_to_incident = Gmail.mail_to_incident
+
+        def mail_to_incident_side_effect(msg, service, user_key):
+            if msg.get("id") == "bad_id":
+                raise error
+            return original_mail_to_incident(msg, service, user_key)
+
+        mocker.patch.object(Gmail, "mail_to_incident", side_effect=mail_to_incident_side_effect)
+
+    mocker.patch.object(
+        demisto,
+        "params",
+        return_value={"queryUserKey": "111", "query": "", "fetch_limit": "3", "skip_unparsable_emails": skip_unparsable_emails},
+    )
+    mocker.patch.object(demisto, "getLastRun", return_value=last_run or {"gmt_time": INITIAL_GMT_TIME})
+    mocker.patch.object(demisto, "error")  # demistomock prints to stdout, which the conftest fails on
+    return mocker.patch.object(demisto, "setLastRun"), mocker.patch.object(demisto, "updateModuleHealth"), mocked_messages.get
+
+
+def _http_error(status_code: int):
+    from googleapiclient.errors import HttpError
+    import httplib2
+
+    return HttpError(httplib2.Response({"status": status_code}), b"error")
+
+
+def _decode_ratio_error():
+    from httplib2.decode import DecodeRatioError
+
+    return DecodeRatioError("Amplification ratio 107.1 (14035850/131072) exceeds limit 100")
+
+
+@pytest.mark.parametrize(
+    "error_factory, fail_in",
+    [
+        (_decode_ratio_error, "get"),
+        (lambda: _http_error(400), "get"),
+        (lambda: _http_error(404), "get"),
+        (lambda: ValueError("Malformed MIME structure"), "parse"),
+    ],
+    ids=["decode_ratio_error", "http_400", "http_404", "parsing_error"],
+)
+def test_fetch_incidents_skips_email_specific_error(mocker, error_factory, fail_in):
+    """
+    Given:
+        - skip_unparsable_emails is enabled.
+        - One email fails with an error caused by the email itself (decompression error, HTTP 400/404, parsing error).
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The other emails are still returned as incidents.
+        - The failing email is added to ignore_ids and the fetch time moves forward.
+        - A warning (is_error=False) naming the skipped message ID is sent to the fetch history.
+    """
+    from Gmail import fetch_incidents
+
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, error_factory(), skip_unparsable_emails=True, fail_in=fail_in
+    )
+
+    incidents = fetch_incidents()
+
+    assert len(incidents) == 2
+    last_run = mock_set_last_run.call_args[0][0]
+    assert last_run["ignore_ids"] == ["bad_id"]
+    assert last_run["ignore_list_used"] is True
+    assert last_run["gmt_time"] != INITIAL_GMT_TIME
+    mock_module_health.assert_called_once()
+    assert "message ID bad_id" in mock_module_health.call_args[0][0]
+    assert mock_module_health.call_args[1] == {"is_error": False}
+
+
+def test_fetch_incidents_second_run_does_not_retry_skipped_email(mocker):
+    """
+    Given:
+        - skip_unparsable_emails is enabled and one email always fails with a decompression error.
+    When:
+        - Running fetch_incidents twice, feeding the saved last run into the second run.
+    Then:
+        - The second run does not retrieve the failing email again and does not fail.
+        - The failing email stays in ignore_ids.
+    """
+    from Gmail import fetch_incidents
+
+    mock_set_last_run, _, _ = _mock_fetch_with_failing_email(mocker, _decode_ratio_error(), skip_unparsable_emails=True)
+    fetch_incidents()
+    first_last_run = mock_set_last_run.call_args[0][0]
+
+    mock_set_last_run, mock_module_health, mocked_get = _mock_fetch_with_failing_email(
+        mocker, _decode_ratio_error(), skip_unparsable_emails=True, last_run=first_last_run
+    )
+    fetch_incidents()
+
+    assert "bad_id" not in [call.kwargs.get("id") for call in mocked_get.call_args_list]
+    assert "bad_id" in mock_set_last_run.call_args[0][0]["ignore_ids"]
+    mock_module_health.assert_not_called()
+
+
+def test_fetch_incidents_unparsable_email_fails_by_default(mocker):
+    """
+    Given:
+        - skip_unparsable_emails is disabled (default).
+        - One email fails with a decompression error.
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The error is raised (the fetch fails as before) and the last run is not updated.
+    """
+    from httplib2.decode import DecodeRatioError
+    from Gmail import fetch_incidents
+
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, _decode_ratio_error(), skip_unparsable_emails=False
+    )
+
+    with pytest.raises(DecodeRatioError):
+        fetch_incidents()
+
+    mock_set_last_run.assert_not_called()
+    mock_module_health.assert_not_called()
+
+
+def _google_refresh_error():
+    from google.auth.exceptions import RefreshError
+
+    return RefreshError("token refresh failed")
+
+
+def _incomplete_read_error():
+    import http.client
+
+    return http.client.IncompleteRead(b"partial attachment")
+
+
+@pytest.mark.parametrize(
+    "error_factory, fail_in",
+    [
+        *[(lambda code=code: _http_error(code), "get") for code in (401, 403, 429, 500, 503)],
+        (lambda: TimeoutError("timed out"), "get"),
+        (lambda: ConnectionResetError("connection reset"), "get"),
+        (lambda: __import__("httplib2").ServerNotFoundError("Unable to find the server"), "get"),
+        (_google_refresh_error, "get"),
+        (lambda: Exception("unknown error while retrieving"), "get"),
+        (lambda: TimeoutError("timed out while downloading an attachment"), "parse"),
+        (_incomplete_read_error, "parse"),
+    ],
+    ids=[
+        "http_401",
+        "http_403",
+        "http_429",
+        "http_500",
+        "http_503",
+        "timeout",
+        "connection_reset",
+        "server_not_found",
+        "google_auth_refresh",
+        "unknown_get_error",
+        "timeout_during_parsing",
+        "incomplete_read_during_parsing",
+    ],
+)
+def test_fetch_incidents_does_not_skip_non_email_errors(mocker, error_factory, fail_in):
+    """
+    Given:
+        - skip_unparsable_emails is enabled.
+        - One email fails with an error that is not caused by the email (network, auth, quota, server or unknown
+          retrieval error).
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The error is raised instead of skipping the email, so the email is not lost and is fetched again next run.
+    """
+    from Gmail import fetch_incidents
+
+    error = error_factory()
+    mock_set_last_run, mock_module_health, _ = _mock_fetch_with_failing_email(
+        mocker, error, skip_unparsable_emails=True, fail_in=fail_in
+    )
+
+    with pytest.raises(type(error)):
+        fetch_incidents()
+
+    mock_set_last_run.assert_not_called()
+    mock_module_health.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error_factory, during_parsing, expected",
+    [
+        (_decode_ratio_error, False, True),
+        (lambda: __import__("httplib2.decode", fromlist=["DecodeLimitError"]).DecodeLimitError("too big"), False, True),
+        (lambda: __import__("httplib2").FailedToDecompressContent("failed", {}, b""), False, True),
+        (lambda: _http_error(400), False, True),
+        (lambda: _http_error(404), False, True),
+        (lambda: _http_error(429), False, False),
+        (lambda: _http_error(500), False, False),
+        (TimeoutError, True, False),
+        (lambda: __import__("httplib2").ServerNotFoundError(), True, False),
+        (_google_refresh_error, True, False),
+        (_incomplete_read_error, True, False),
+        (lambda: ValueError("bad email"), True, True),
+        (lambda: ValueError("unknown"), False, False),
+    ],
+)
+def test_is_email_specific_error(error_factory, during_parsing, expected):
+    """
+    Given:
+        - An error raised while retrieving or parsing an email.
+    When:
+        - Calling is_email_specific_error.
+    Then:
+        - Only errors caused by the email itself are email-specific.
+    """
+    from Gmail import is_email_specific_error
+
+    assert is_email_specific_error(error_factory(), during_parsing=during_parsing) is expected
+
+
 EMAIL_NO_INTERNALDATE = input_data.email_without_date
 EXPECTED_OCCURRED_NO_INTERNALDATE = datetime.datetime(2020, 12, 21, 20, 11, 57, tzinfo=UTC)
 EMAIL_INTERNALDATE_EARLY = input_data.email_with_early_internalDate
@@ -1287,3 +1539,143 @@ def test_get_credentials_does_not_accumulate_scopes(mocker):
     with_scopes_calls = mocked_from_info.return_value.with_scopes.call_args_list
     assert with_scopes_calls[1].args[0] == [*original_scopes, "scope-b"]
     assert original_scopes == Gmail.SCOPES
+
+
+# The PSIRT case from XSUP-83877: relayed through a Google Group, so the internalDate (21:27:33) is earlier
+# than the arrival in the mailbox (top X-Received, 21:28:14). The previous fetch saved a cursor of 21:27:36.
+RELAYED_MSG = {
+    "id": "relayed_id",
+    "internalDate": "1796765253000",  # 2026-12-08T21:27:33Z
+    "payload": {"headers": [{"name": "X-Received", "value": "by 2002:a05:6214:1d0b; Tue, 08 Dec 2026 21:28:14 +0000"}]},
+}
+RELAYED_OCCURRED = datetime.datetime(2026, 12, 8, 21, 27, 33, tzinfo=UTC)
+RELAYED_ARRIVAL = datetime.datetime(2026, 12, 8, 21, 28, 14, tzinfo=UTC)
+CURSOR_BETWEEN = "2026-12-08T21:27:36Z"
+
+
+@pytest.mark.parametrize(
+    "email_data, expected",
+    [
+        (RELAYED_MSG, RELAYED_ARRIVAL),  # header wins over an earlier internalDate
+        # no date header: internalDate
+        ({"internalDate": "1796765253000", "payload": {"headers": [{"name": "Subject", "value": "x"}]}}, RELAYED_OCCURRED),
+        ({"payload": {"headers": [{"name": "Subject", "value": "x"}]}}, None),  # no date at all
+    ],
+)
+def test_get_arrival_date(email_data, expected):
+    """
+    Given:
+        - An email with an X-Received header later than its internalDate, one with only an internalDate, one with neither.
+    When:
+        - Calling get_arrival_date.
+    Then:
+        - The header date is used first, the internalDate is the fallback, and None is returned when there is no date.
+    """
+    from Gmail import get_arrival_date
+
+    assert get_arrival_date(email_data) == expected
+
+
+@freeze_time("2026-12-08 21:28:00", tz_offset=+0)
+def test_get_arrival_date_future_header_capped():
+    """
+    Given:
+        - An email whose X-Received header (21:28:14) is later than the current time (21:28:00).
+    When:
+        - Calling get_arrival_date.
+    Then:
+        - The current time is returned, so the fetch cursor can't move past emails that haven't arrived yet.
+    """
+    from Gmail import get_arrival_date
+
+    assert get_arrival_date(RELAYED_MSG) == datetime.datetime(2026, 12, 8, 21, 28, 0, tzinfo=UTC)
+
+
+def _run_fetch_with_msgs(mocker, last_run, msgs, next_page_token=""):
+    """Run fetch_incidents with the given messages listed, mocking mail_to_incident. Returns (incidents, saved last run)."""
+    by_id = {m["id"]: m for m in msgs}
+    service = mocker.patch.object(Gmail, "get_service").return_value
+    service.users().messages().list().execute.return_value = {
+        "messages": [{"id": m["id"]} for m in msgs],
+        "nextPageToken": next_page_token,
+    }
+    service.users().messages().get.side_effect = lambda id, userId: mocker.Mock(execute=lambda: by_id[id])
+    mocker.patch.object(
+        Gmail,
+        "mail_to_incident",
+        side_effect=lambda msg, *_: ({"name": msg["id"]}, Gmail.get_occurred_date(msg)[0], True),
+    )
+    mocker.patch.object(demisto, "params", return_value={"queryUserKey": "111", "query": "", "fetch_limit": "50"})
+    mocker.patch.object(demisto, "getLastRun", return_value=last_run)
+    set_last_run = mocker.patch.object(demisto, "setLastRun")
+    incidents = Gmail.fetch_incidents()
+    return incidents, set_last_run.call_args[0][0]
+
+
+def test_fetch_incidents_relayed_email_not_skipped(mocker):
+    """
+    Given:
+        - A last run saved by this version, with a cursor (21:27:36) between the email's internalDate and its arrival.
+    When:
+        - Running fetch_incidents and the query returns the relayed email.
+    Then:
+        - The email is fetched (it used to be skipped as "lower date"), its occurred time is unchanged,
+          and the cursor moves to its arrival + 1 second.
+    """
+    incidents, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN, "cursor_type": "arrival"}, [RELAYED_MSG])
+
+    assert [i["name"] for i in incidents] == ["relayed_id"]
+    assert last_run["gmt_time"] == "2026-12-08T21:28:15Z"
+    assert last_run["last_fetched_ids"] == ["relayed_id"]
+    assert last_run["cursor_type"] == "arrival"
+
+
+def test_fetch_incidents_legacy_last_run_keeps_old_skip_once(mocker):
+    """
+    Given:
+        - A last run saved by an older version (no cursor_type), so its cursor was built from the occurred date.
+    When:
+        - Running fetch_incidents once after the upgrade.
+    Then:
+        - The old occurred-based skip check is used for this run only, so emails fetched by the old version are not
+          created again, and the saved last run switches to the arrival cursor.
+    """
+    incidents, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN}, [RELAYED_MSG])
+
+    assert incidents == []
+    assert last_run["cursor_type"] == "arrival"
+    assert last_run["gmt_time"] == "2026-12-08T21:28:15Z"
+
+
+def test_fetch_incidents_legacy_last_run_while_paging(mocker):
+    """
+    Given:
+        - A last run saved by an older version, and the query result has another page.
+    When:
+        - Running fetch_incidents.
+    Then:
+        - The cursor is kept and the last run stays legacy until the paging ends.
+    """
+    _, last_run = _run_fetch_with_msgs(mocker, {"gmt_time": CURSOR_BETWEEN}, [RELAYED_MSG], next_page_token="token")
+
+    assert last_run["gmt_time"] == CURSOR_BETWEEN
+    assert last_run["cursor_type"] is None
+
+
+def test_fetch_incidents_no_duplicate_from_previous_run(mocker):
+    """
+    Given:
+        - A last run that lists an email ID as fetched in the previous run.
+    When:
+        - The inclusive `after:` query returns that email again.
+    Then:
+        - No incident is created for it, and the previous IDs are kept since nothing new was fetched.
+    """
+    incidents, last_run = _run_fetch_with_msgs(
+        mocker,
+        {"gmt_time": CURSOR_BETWEEN, "cursor_type": "arrival", "last_fetched_ids": ["relayed_id"]},
+        [RELAYED_MSG],
+    )
+
+    assert incidents == []
+    assert last_run["last_fetched_ids"] == ["relayed_id"]

@@ -534,9 +534,10 @@ def policy_delete_command(client: AzureWAFClient, **args):
         if status.status_code in [200, 202]:
             if not context:
                 context = {}
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.Policy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.Policy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.Policy(val.id === obj.id)"] = old_context
 
@@ -720,18 +721,20 @@ def front_door_policy_delete_command(client: AzureWAFClient, **args):
         md = ""
         context: dict = {}
         if status.status_code in [200, 202]:
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.FrontDoorPolicy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.FrontDoorPolicy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.FrontDoorPolicy(val.id === obj.id)"] = old_context
 
             md = f"Front Door Policy {policy_name} was deleted successfully."
 
         if status.status_code == 204:
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.FrontDoorPolicy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.FrontDoorPolicy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.FrontDoorPolicy(val.id === obj.id)"] = old_context
             md = f"Front Door policy {policy_name} was deleted or not found."
