@@ -137,6 +137,7 @@ alter
     xdm.source.identity.is_disabled = is_account_disabled,
     xdm.source.user.is_password_expired = is_password_change_required,
     xdm.source.identity.is_password_expired = is_password_change_required,
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
     // Target: the account the session is opened for (the story gate requires a target identity on authentication)
     xdm.target.resource.name = "Workday",
     xdm.target.resource.id = API_Client_ID,
