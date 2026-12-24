@@ -1,6 +1,7 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
+import os
 import shutil
 
 
@@ -23,13 +24,16 @@ def main():
                 entry_id = file["EntryID"]
                 break
 
-        file_path = demisto.getFilePath(entry_id)["path"]
-        file_name = demisto.getFilePath(entry_id)["name"]
-        shutil.copy(file_path, file_name)
-        f = open(file_name, "rb")
-        text = f.read().decode("utf-8")
-        f.close()
-        shutil.rmtree(file_name, ignore_errors=True)
+        file_info = demisto.getFilePath(entry_id)
+        file_path = file_info["path"]
+        file_name = os.path.basename(file_info["name"])
+        try:
+            shutil.copy(file_path, file_name)
+            with open(file_name, "rb") as f:
+                text = f.read().decode("utf-8")
+        finally:
+            if os.path.isfile(file_name):
+                os.remove(file_name)
         args["text"] = text
 
         execute_command("setIncident", {"customFields": {"anythingllmupload": json.dumps(args)}})
