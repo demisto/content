@@ -31,7 +31,6 @@ from TaegisXDRv2 import (
 
 from test_data.data import *  # nopycln: import
 
-
 """ UTILITY FUNCTIONS """
 
 
@@ -61,15 +60,21 @@ def test_execute_playbook(requests_mock):
         },
     }
 
-    response = execute_playbook_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = execute_playbook_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == TAEGIS_PLAYBOOK_EXECUTION_ID
 
-    with pytest.raises(ValueError, match="Cannot execute playbook, missing playbook_id"):
+    with pytest.raises(
+        ValueError, match="Cannot execute playbook, missing playbook_id"
+    ):
         assert execute_playbook_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
 
     client = mock_client(requests_mock, EXECUTE_PLAYBOOK_BAD_RESPONSE)
     with pytest.raises(ValueError, match="Failed to execute playbook: must be defined"):
-        assert execute_playbook_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert execute_playbook_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_fetch_alerts(requests_mock):
@@ -91,13 +96,19 @@ def test_fetch_alerts_by_id(requests_mock):
     client = mock_client(requests_mock, FETCH_ALERTS_BY_ID_RESPONSE)
 
     # Test with IDs set (list)
-    args = {"ids": ["alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"]}
+    args = {
+        "ids": [
+            "alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"
+        ]
+    }
     response = fetch_alerts_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
     assert response.outputs[0] == TAEGIS_ALERT
     assert len(response.outputs) == len([TAEGIS_ALERT])
 
     # Test with IDs set (comma separated list)
-    args = {"ids": "alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"}
+    args = {
+        "ids": "alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"
+    }
     response = fetch_alerts_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
     assert response.outputs[0] == TAEGIS_ALERT
     assert len(response.outputs) == len([TAEGIS_ALERT])
@@ -132,12 +143,16 @@ def test_create_comment(requests_mock):
     client = mock_client(requests_mock, CREATE_COMMENT_RESPONSE)
 
     # comment not set
-    with pytest.raises(ValueError, match="Cannot create comment, comment cannot be empty"):
+    with pytest.raises(
+        ValueError, match="Cannot create comment, comment cannot be empty"
+    ):
         assert create_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
 
     # id not set
     with pytest.raises(ValueError, match="Cannot create comment, id cannot be empty"):
-        assert create_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args={"comment": "Test comment"})
+        assert create_comment_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"comment": "Test comment"}
+        )
 
     args = {
         "comment": "Test Comment",
@@ -147,7 +162,9 @@ def test_create_comment(requests_mock):
 
     # Successful fetch - Comment created
     response = create_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
-    assert response.outputs == CREATE_COMMENT_RESPONSE["data"]["addCommentToInvestigation"]
+    assert (
+        response.outputs == CREATE_COMMENT_RESPONSE["data"]["addCommentToInvestigation"]
+    )
 
     # Comment creation failed
     client = mock_client(requests_mock, CREATE_UPDATE_COMMENT_BAD_RESPONSE)
@@ -202,12 +219,18 @@ def test_update_comment(requests_mock):
     client = mock_client(requests_mock, UPDATE_COMMENT_RESPONSE)
 
     # comment not set
-    with pytest.raises(ValueError, match="Cannot update comment, comment id cannot be empty"):
+    with pytest.raises(
+        ValueError, match="Cannot update comment, comment id cannot be empty"
+    ):
         assert update_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
 
     # comment_id not set
-    with pytest.raises(ValueError, match="Cannot update comment, comment cannot be empty"):
-        assert update_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args={"id": "test"})
+    with pytest.raises(
+        ValueError, match="Cannot update comment, comment cannot be empty"
+    ):
+        assert update_comment_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"id": "test"}
+        )
 
     args = {
         "comment": FETCH_COMMENT_RESPONSE["data"]["comment"]["comment"],
@@ -216,7 +239,10 @@ def test_update_comment(requests_mock):
 
     #  # Successful fetch - Comment created
     response = update_comment_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
-    assert response.outputs == UPDATE_COMMENT_RESPONSE["data"]["updateInvestigationComment"]
+    assert (
+        response.outputs
+        == UPDATE_COMMENT_RESPONSE["data"]["updateInvestigationComment"]
+    )
 
     # Comment creation failed
     client = mock_client(requests_mock, CREATE_UPDATE_COMMENT_BAD_RESPONSE)
@@ -229,7 +255,9 @@ def test_fetch_endpoint(requests_mock):
     client = mock_client(requests_mock, FETCH_ENDPOINT_RESPONSE)
 
     # comment_id not set
-    with pytest.raises(ValueError, match="Cannot fetch endpoint information, missing id"):
+    with pytest.raises(
+        ValueError, match="Cannot fetch endpoint information, missing id"
+    ):
         assert fetch_endpoint_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
 
     args = {"id": "110d1fd3a23c95c0120d0d10451cb001"}
@@ -245,7 +273,10 @@ def test_fetch_endpoint(requests_mock):
 
 
 def test_connectivity(requests_mock):
-    response = {"revision": "1e9c12c7f3f51d5ecc0da91d1ac8bcb27e3566a7", "timestamp": "2022-01-01T17:02:01Z"}
+    response = {
+        "revision": "1e9c12c7f3f51d5ecc0da91d1ac8bcb27e3566a7",
+        "timestamp": "2022-01-01T17:02:01Z",
+    }
     client = mock_client(requests_mock, response)
     assert connectivity_test(client=client) == "ok"
 
@@ -253,15 +284,27 @@ def test_connectivity(requests_mock):
 def test_fetch_incidents_alerts(requests_mock):
     """Tests taegis-fetch-incidents (alerts) command function"""
     client = mock_client(requests_mock, FETCH_ALERTS_RESPONSE)
-    response = fetch_incidents(client=client, env=TAEGIS_ENVIRONMENT, fetch_type="alerts")
-    assert response[0]["name"] == FETCH_ALERTS_RESPONSE["data"]["alertsServiceSearch"]["alerts"]["list"][0]["metadata"]["title"]
+    response = fetch_incidents(
+        client=client, env=TAEGIS_ENVIRONMENT, fetch_type="alerts"
+    )
+    assert (
+        response[0]["name"]
+        == FETCH_ALERTS_RESPONSE["data"]["alertsServiceSearch"]["alerts"]["list"][0][
+            "metadata"
+        ]["title"]
+    )
 
 
 def test_fetch_incidents_investigations(requests_mock):
     """Tests taegis-fetch-incidents (investigations) command function"""
     client = mock_client(requests_mock, FETCH_INCIDENTS_RESPONSE)
     response = fetch_incidents(client=client, env=TAEGIS_ENVIRONMENT)
-    assert response[0]["name"] == FETCH_INCIDENTS_RESPONSE["data"]["investigationsSearch"]["investigations"][0]["description"]
+    assert (
+        response[0]["name"]
+        == FETCH_INCIDENTS_RESPONSE["data"]["investigationsSearch"]["investigations"][
+            0
+        ]["description"]
+    )
 
     # Invalid max_fetch
     with pytest.raises(ValueError, match="Max Fetch must be between 1 and 200"):
@@ -271,7 +314,9 @@ def test_fetch_incidents_investigations(requests_mock):
 
     # Invalid fetch_type
     with pytest.raises(ValueError, match="Incident Type is invalid"):
-        assert fetch_incidents(client=client, env=TAEGIS_ENVIRONMENT, fetch_type="BAD_TYPE")
+        assert fetch_incidents(
+            client=client, env=TAEGIS_ENVIRONMENT, fetch_type="BAD_TYPE"
+        )
 
     # Failure from Taegis API
     client = mock_client(requests_mock, FETCH_INCIDENTS_BAD_RESPONSE)
@@ -285,7 +330,9 @@ def test_fetch_incidents_investigations(requests_mock):
     assert len(response) == 0
 
     # Ignore incidents that have been archived
-    FETCH_INCIDENTS_RESPONSE["data"]["investigationsSearch"]["investigations"][0]["archived_at"] = "2022-02-03T13:53:35Z"
+    FETCH_INCIDENTS_RESPONSE["data"]["investigationsSearch"]["investigations"][0][
+        "archived_at"
+    ] = "2022-02-03T13:53:35Z"
     client = mock_client(requests_mock, FETCH_INCIDENTS_RESPONSE)
     response = fetch_incidents(client=client, env=TAEGIS_ENVIRONMENT)
     assert len(response) == 0
@@ -303,19 +350,28 @@ def test_fetch_investigation(requests_mock):
         "page_sie": 1,
     }
 
-    response = fetch_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs[0] == TAEGIS_INVESTIGATION
     assert response.outputs[0]["url"] == f"{TAEGIS_URL}/investigations/{args['id']}"
 
     # Investigation not found
-    mock_result = {"errors": [{"message": "record not found"}], "data": {"investigationV2": None}}
+    mock_result = {
+        "errors": [{"message": "record not found"}],
+        "data": {"investigationV2": None},
+    }
     client = mock_client(requests_mock, mock_result)
-    response = fetch_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert len(response.outputs) == 0
 
     # Invalid query response
     client = mock_client(requests_mock, {})
-    response = fetch_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert len(response.outputs) == 0
 
 
@@ -331,7 +387,9 @@ def test_fetch_investigations(requests_mock):
         "page_size": 1,
     }
 
-    response = fetch_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs == [TAEGIS_INVESTIGATION]
 
 
@@ -342,18 +400,26 @@ def test_fetch_investigation_alerts(requests_mock):
         "id": "c2e09554-833e-41a1-bc9d-8160aec0d70d",
     }
 
-    response = fetch_investigation_alerts_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_alerts_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs[0] == TAEGIS_ALERT
     assert len(response.outputs) == len([TAEGIS_ALERT])
 
     # No alerts returned
     client = mock_client(requests_mock, {})
-    response = fetch_investigation_alerts_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_investigation_alerts_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert len(response.outputs) == 0
 
     # Investigation ID not provided
-    with pytest.raises(ValueError, match="Cannot fetch investigation, missing investigation_id"):
-        assert fetch_investigation_alerts_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+    with pytest.raises(
+        ValueError, match="Cannot fetch investigation, missing investigation_id"
+    ):
+        assert fetch_investigation_alerts_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
 
 def test_fetch_playbook_execution(requests_mock):
@@ -363,16 +429,24 @@ def test_fetch_playbook_execution(requests_mock):
         "id": TAEGIS_PLAYBOOK_EXECUTION_ID,
     }
 
-    response = fetch_playbook_execution_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = fetch_playbook_execution_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs == TAEGIS_PLAYBOOK_EXECUTION
 
     client = mock_client(requests_mock, FETCH_PLAYBOOK_EXECUTION_RESPONSE)
-    with pytest.raises(ValueError, match="Cannot fetch playbook execution, missing execution id"):
-        assert fetch_playbook_execution_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+    with pytest.raises(
+        ValueError, match="Cannot fetch playbook execution, missing execution id"
+    ):
+        assert fetch_playbook_execution_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
     client = mock_client(requests_mock, FETCH_PLAYBOOK_EXECUTION_BAD_RESPONSE)
     with pytest.raises(ValueError, match="Failed to fetch playbook execution"):
-        assert fetch_playbook_execution_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert fetch_playbook_execution_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_create_investigation(requests_mock):
@@ -380,33 +454,58 @@ def test_create_investigation(requests_mock):
     client = mock_client(requests_mock, CREATE_INVESTIGATION_RESPONSE)
 
     # Invalid assignee_id
-    with pytest.raises(ValueError, match="assigneeId MUST be in 'auth0|12345' format or '@secureworks'"):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"assignee_id": "BadID"})
+    with pytest.raises(
+        ValueError, match="assigneeId MUST be in 'auth0|12345' format or '@secureworks'"
+    ):
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"assignee_id": "BadID"}
+        )
 
     # Invalid priority
     with pytest.raises(ValueError, match="Priority must be between 1-4"):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"priority": 7})
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"priority": 7}
+        )
 
     # Invalid status
-    with pytest.raises(ValueError, match="The provided status, BAD_STATUS, is not valid for updating an investigation"):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"status": "BAD_STATUS"})
+    with pytest.raises(
+        ValueError,
+        match="The provided status, BAD_STATUS, is not valid for updating an investigation",
+    ):
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"status": "BAD_STATUS"}
+        )
 
     # Invalid type
-    with pytest.raises(ValueError, match="The provided type, BAD_TYPE, is not valid for updating an investigation."):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"type": "BAD_TYPE"})
+    with pytest.raises(
+        ValueError,
+        match="The provided type, BAD_TYPE, is not valid for updating an investigation.",
+    ):
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"type": "BAD_TYPE"}
+        )
 
     # Invalid title
     with pytest.raises(ValueError, match="Title must be defined"):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
     # Successul Creation
-    response = create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"title": "Test Title"})
-    assert response.outputs["id"] == CREATE_INVESTIGATION_RESPONSE["data"]["createInvestigationV2"]["id"]
+    response = create_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args={"title": "Test Title"}
+    )
+    assert (
+        response.outputs["id"]
+        == CREATE_INVESTIGATION_RESPONSE["data"]["createInvestigationV2"]["id"]
+    )
 
     # Investigation creation failed
     client = mock_client(requests_mock, FETCH_INCIDENTS_BAD_RESPONSE)
     with pytest.raises(ValueError, match="Failed to create investigation:"):
-        assert create_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={"title": "Test Title"})
+        assert create_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={"title": "Test Title"}
+        )
 
 
 def test_update_investigation(requests_mock):
@@ -415,8 +514,12 @@ def test_update_investigation(requests_mock):
     args = {}
 
     # id not set
-    with pytest.raises(ValueError, match="Cannot fetch investigation without id defined"):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError, match="Cannot fetch investigation without id defined"
+    ):
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["id"] = UPDATE_INVESTIGATION_RESPONSE["data"]["updateInvestigationV2"]["id"]
 
@@ -424,37 +527,57 @@ def test_update_investigation(requests_mock):
     args["status"] = "BadStatus"
     bad_status = r"The provided status, BadStatus, is not valid for updating an investigation. Supported Status Values:.*"
     with pytest.raises(ValueError, match=bad_status):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["status"] = "ACTIVE"
 
     # Invalid assigneeId Format
     args["assigneeId"] = "BadAssigneeIDFormat"
-    with pytest.raises(ValueError, match="assigneeId MUST be in 'auth0|12345' format or '@secureworks'"):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError, match="assigneeId MUST be in 'auth0|12345' format or '@secureworks'"
+    ):
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["assigneeId"] = "@secureworks"
 
     # Invalid priority
     args["priority"] = 10
     with pytest.raises(ValueError, match="Priority must be between 1-4"):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["priority"] = 1
 
     # Invalid type
     args["type"] = "BAD_TYPE"
-    with pytest.raises(ValueError, match="The provided type, BAD_TYPE, is not valid for updating an investigation."):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError,
+        match="The provided type, BAD_TYPE, is not valid for updating an investigation.",
+    ):
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # No valid update fields set
     args = {"id": UPDATE_INVESTIGATION_RESPONSE["data"]["updateInvestigationV2"]["id"]}
-    with pytest.raises(ValueError, match="No valid investigation fields provided. Supported Update Fields"):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError,
+        match="No valid investigation fields provided. Supported Update Fields",
+    ):
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # Tags defined
     args["tags"] = "test_tag01"
-    response = update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = update_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == args["id"]
 
     # Successful Update
@@ -464,13 +587,17 @@ def test_update_investigation(requests_mock):
         "priority": 2,
         "status": "ACTIVE",
     }
-    response = update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = update_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == args["id"]
 
     # Investigation update failure
     client = mock_client(requests_mock, FETCH_COMMENTS_BAD_RESPONSE)
     with pytest.raises(ValueError, match="Failed to locate/update investigation"):
-        assert update_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert update_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_archive_investigation(requests_mock):
@@ -479,18 +606,26 @@ def test_archive_investigation(requests_mock):
 
     # Test Archiving
     args = {"id": TAEGIS_INVESTIGATION["id"]}
-    response = archive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = archive_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == args["id"]
     assert response.raw_response["data"]["archiveInvestigation"]
 
     # investigation id not set
-    with pytest.raises(ValueError, match="Cannot archive investigation, missing investigation id"):
-        assert archive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+    with pytest.raises(
+        ValueError, match="Cannot archive investigation, missing investigation id"
+    ):
+        assert archive_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
     # Investigation archive not found
     client = mock_client(requests_mock, INVESTIGATION_ARCHIVE_ALREADY_COMPLETE)
     with pytest.raises(ValueError, match="Could not locate investigation with id:.*"):
-        assert archive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert archive_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_unarchive_investigation(requests_mock):
@@ -499,17 +634,25 @@ def test_unarchive_investigation(requests_mock):
 
     # Test Unarchiving
     args = {"id": TAEGIS_INVESTIGATION["id"]}
-    response = unarchive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = unarchive_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == args["id"]
     assert response.raw_response["data"]["unArchiveInvestigation"]
 
     # investigation id not set
-    with pytest.raises(ValueError, match="Cannot unarchive investigation, missing investigation id"):
-        assert unarchive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+    with pytest.raises(
+        ValueError, match="Cannot unarchive investigation, missing investigation id"
+    ):
+        assert unarchive_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
     # Investigation is not archived
     client = mock_client(requests_mock, INVESTIGATION_ARCHIVE_ALREADY_COMPLETE)
-    response = unarchive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = unarchive_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
     assert response.outputs["id"] == args["id"]
     assert response.outputs["status"] == "Investigation is not currently archived"
 
@@ -517,7 +660,9 @@ def test_unarchive_investigation(requests_mock):
     args = {"id": "InvalidInvestigationId"}
     client = mock_client(requests_mock, INVESTIGATION_NOT_ARCHIVED_RESPONSE)
     with pytest.raises(ValueError, match="Could not locate investigation with id:.*"):
-        assert unarchive_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert unarchive_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_isolate_asset(requests_mock):
@@ -589,58 +734,89 @@ def test_update_alert_status(requests_mock):
 
     # alert ids not set
     with pytest.raises(ValueError, match="Alert IDs must be defined"):
-        assert update_alert_status_command(client=client, env=TAEGIS_ENVIRONMENT, args={})
+        assert update_alert_status_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args={}
+        )
 
     # status not set
     with pytest.raises(ValueError, match="Alert status must be defined"):
-        assert update_alert_status_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert update_alert_status_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["status"] = "Bad Status"
-    with pytest.raises(ValueError, match="The provided status, Bad Status, is not valid for updating an alert"):
-        assert update_alert_status_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError,
+        match="The provided status, Bad Status, is not valid for updating an alert",
+    ):
+        assert update_alert_status_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # Successful update
     args["status"] = "NOT_ACTIONABLE"
-    response = update_alert_status_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
-    assert response.outputs == UPDATE_ALERT_STATUS_RESPONSE["data"]["alertsServiceUpdateResolutionInfo"]
+    response = update_alert_status_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
+    assert (
+        response.outputs
+        == UPDATE_ALERT_STATUS_RESPONSE["data"]["alertsServiceUpdateResolutionInfo"]
+    )
 
     # Alert not updated
     client = mock_client(requests_mock, UPDATE_ALERT_STATUS_BAD_RESPONSE)
     with pytest.raises(ValueError, match="Failed to locate/update alert"):
-        assert update_alert_status_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert update_alert_status_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_add_evidence_to_investigation(requests_mock):
     """Tests taegis-add-evidence-to-investigation command function"""
-    alerts = ["alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"]
+    alerts = [
+        "alert://priv:crowdstrike:11772:1666247222095:4e41ec02-ca53-5ff7-95cc-eda434221ba6"
+    ]
 
     client = mock_client(requests_mock, TAEGIS_ADD_EVIDENCE_TO_INVESTIGATION_RESPONSE)
     args = {
         "id": UPDATE_INVESTIGATION_RESPONSE["data"]["updateInvestigationV2"]["id"],
         "alerts": alerts,
     }
-    response = add_evidence_to_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    response = add_evidence_to_investigation_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
 
     assert response.outputs["investigationId"] == args["id"]
 
     args = {}
 
     # investigation_id not set
-    with pytest.raises(ValueError, match="Cannot add evidence to investigation, id cannot be empty"):
-        assert add_evidence_to_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError, match="Cannot add evidence to investigation, id cannot be empty"
+    ):
+        assert add_evidence_to_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["id"] = UPDATE_INVESTIGATION_RESPONSE["data"]["updateInvestigationV2"]["id"]
 
     # alerts not set
-    with pytest.raises(ValueError, match="Cannot add evidence to investigation. alerts, events, or alert_query must be defined"):
-        assert add_evidence_to_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError,
+        match="Cannot add evidence to investigation. alerts, events, or alert_query must be defined",
+    ):
+        assert add_evidence_to_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     args["alerts"] = alerts
 
     # Unknown error
     client = mock_client(requests_mock, {"errors": [{"message": "Unknown Error"}]})
     with pytest.raises(ValueError, match="Failed to create investigation"):
-        assert add_evidence_to_investigation_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert add_evidence_to_investigation_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_create_sharelink(requests_mock):
@@ -652,27 +828,45 @@ def test_create_sharelink(requests_mock):
 
     # id not set
     with pytest.raises(ValueError, match="Cannot create ShareLink, id cannot be empty"):
-        assert create_sharelink_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert create_sharelink_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # type not set
     args["id"] = UPDATE_INVESTIGATION_RESPONSE["data"]["updateInvestigationV2"]["id"]
-    with pytest.raises(ValueError, match="Cannot create ShareLink, type cannot be empty"):
-        assert create_sharelink_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError, match="Cannot create ShareLink, type cannot be empty"
+    ):
+        assert create_sharelink_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # Unknown type
     args["type"] = "BAD_TYPE"
-    with pytest.raises(ValueError, match="The provided ShareLink type, BAD_TYPE, is not valid for creating a ShareLink."):
-        assert create_sharelink_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+    with pytest.raises(
+        ValueError,
+        match="The provided ShareLink type, BAD_TYPE, is not valid for creating a ShareLink.",
+    ):
+        assert create_sharelink_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
     # Successful Creation
     args["type"] = "investigationId"
-    response = create_sharelink_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
-    assert response.outputs["id"] == CREATE_SHARELINK_RESPONSE["data"]["createShareLink"]["id"]
+    response = create_sharelink_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args
+    )
+    assert (
+        response.outputs["id"]
+        == CREATE_SHARELINK_RESPONSE["data"]["createShareLink"]["id"]
+    )
 
     # Unknown error
     client = mock_client(requests_mock, {"errors": [{"message": "Unknown Error"}]})
     with pytest.raises(ValueError, match="Failed to create ShareLink"):
-        assert create_sharelink_command(client=client, env=TAEGIS_ENVIRONMENT, args=args)
+        assert create_sharelink_command(
+            client=client, env=TAEGIS_ENVIRONMENT, args=args
+        )
 
 
 def test_fetch_events(requests_mock):
@@ -706,14 +900,23 @@ def test_fetch_events(requests_mock):
     # Fetch by IDs
     client = mock_client(requests_mock, FETCH_EVENTS_BY_ID_RESPONSE)
     args_by_id = {"ids": [TAEGIS_EVENT["id"]]}
-    response = fetch_events_command(client=client, env=TAEGIS_ENVIRONMENT, args=args_by_id)
-    assert response.outputs == FETCH_EVENTS_BY_ID_RESPONSE["data"]["eventsServiceRetrieveEventsById"]
+    response = fetch_events_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args_by_id
+    )
+    assert (
+        response.outputs
+        == FETCH_EVENTS_BY_ID_RESPONSE["data"]["eventsServiceRetrieveEventsById"]
+    )
 
     # Fetch next page using cursor
     client = mock_client(requests_mock, FETCH_EVENTS_PAGE_RESPONSE)
     args_next = {"next": TAEGIS_EVENT_NEXT_PAGE}
-    response = fetch_events_command(client=client, env=TAEGIS_ENVIRONMENT, args=args_next)
-    assert response.outputs == FETCH_EVENTS_PAGE_RESPONSE["data"]["eventsServiceEventPage"]
+    response = fetch_events_command(
+        client=client, env=TAEGIS_ENVIRONMENT, args=args_next
+    )
+    assert (
+        response.outputs == FETCH_EVENTS_PAGE_RESPONSE["data"]["eventsServiceEventPage"]
+    )
 
     # Query failure
     client = mock_client(requests_mock, FETCH_EVENTS_BAD_RESPONSE)
