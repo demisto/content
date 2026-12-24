@@ -1,41 +1,51 @@
-# TypeSafe Jev - Marketplace Release Analysis
+Review a batch of Marketplace releases with TypeSafe Jev using the supplied source notes, installed versions and observed enabled integrations. Return all Jev answers for validation by the parent playbook.
 
-Reviews one immutable batch of Marketplace release evidence with the selected
-TypeSafe Jev instance and model. This internal sub-playbook returns the complete
-Jev response to the parent playbook, where deterministic validation and policy
-enforcement take place.
-
-![TypeSafe Jev - Marketplace Release Analysis](../doc_files/TypeSafe_Jev_-_Marketplace_Release_Analysis.png)
+This playbook is available in Cortex XSIAM only.
 
 ## Dependencies
 
+This playbook uses the following sub-playbooks, integrations, and scripts.
+
+### Sub-playbooks
+
+This playbook does not use any sub-playbooks.
+
 ### Integrations
 
-- TypeSafe Jev
+* TypeSafe Jev
 
 ### Scripts
 
-- TypeSafeJevMarketplaceAssessment
+* DeleteContext
+* TypeSafeJevMarketplaceAssessment
 
 ### Commands
 
-- `jev-evaluate`
+* jev-evaluate
 
-## Inputs
+## Playbook Inputs
 
-| Input | Description | Required |
-|---|---|---|
-| `BatchJSON` | Serialized release evidence, state, and questions produced by the parent playbook. | Yes |
-| `JevModel` | TypeSafe Jev model alias expected in the response. | Yes |
+---
 
-## Outputs
+| **Name** | **Description** | **Default Value** | **Required** |
+| --- | --- | --- | --- |
+| BatchJSON | One serialized review batch: items, StateJSON and QuestionsJSON. |  | Required |
+| JevModel | TypeSafe Jev model alias used for this batch. |  | Required |
 
-| Context path | Description | Type |
-|---|---|---|
-| `TypeSafeJevMarketplace.AnalystBatch` | Wrapped Jev answers returned to the parent validator. | Unknown |
+## Playbook Outputs
+
+---
+
+| **Path** | **Description** | **Type** |
+| --- | --- | --- |
+| TypeSafeJevMarketplace.AnalystBatch | Wrapped Jev batch answers returned to the parent validator. | Unknown |
+
+## Playbook Image
+
+---
+
+![TypeSafe Jev - Marketplace Release Analysis](../doc_files/TypeSafe_Jev_-_Marketplace_Release_Analysis.png)
 
 ## Safety
 
-This sub-playbook does not install packs or manage cases. It treats release
-notes and tenant inventory as untrusted evidence and delegates all response
-validation and tenant changes to the parent workflow.
+This sub-playbook does not install packs or manage cases. It treats release notes and tenant inventory as untrusted evidence and delegates all response validation and tenant changes to the parent workflow. Each batch starts by clearing leftover batch context from an earlier loop iteration or retry.

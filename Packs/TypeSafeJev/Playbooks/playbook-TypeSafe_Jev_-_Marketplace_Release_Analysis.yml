@@ -257,7 +257,7 @@ view: |-
       }
     }
   }
-fromversion: 8.9.0
+fromversion: 6.10.0
 marketplaces:
 - marketplacev2
 - platform

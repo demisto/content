@@ -1,9 +1,10 @@
-description: Daily Jev Marketplace assessment with recursive mandatory dependency planning, supported ContentPackInstaller execution, verified versions, and deduplicated issues for evidenced breaking impact. Held, unresolved or failed updates get one deduplicated manual-review case each.
+description: Daily Jev Marketplace assessment with recursive mandatory dependency planning, optional ContentPackInstaller execution, verified versions, and deduplicated issues for evidenced breaking impact. Held, unresolved or failed updates get one deduplicated manual-review case each. After a completed run, this playbook closes only the investigation created for that run; review cases stay open.
 id: TypeSafe Jev - Marketplace Daily Assessment
 inputSections:
 - description: Generic group for inputs
   inputs:
   - DryRun
+  - AutoInstallUpdates
   - CoreInstance
   - JevModel
   name: General (Inputs group)
@@ -14,6 +15,12 @@ inputs:
   required: false
   value:
     simple: "true"
+- description: Install approved Marketplace pack updates. Defaults to false so DryRun=false can create validation issues and review cases without installing packs. Installation also requires DryRun=false.
+  key: AutoInstallUpdates
+  playbookInputQuery:
+  required: false
+  value:
+    simple: "false"
 - description: Core REST API integration instance name. An explicit instance prevents tenant inventory or state-changing requests from being sent to multiple instances.
   key: CoreInstance
   playbookInputQuery:
@@ -30,8 +37,32 @@ name: TypeSafe Jev - Marketplace Daily Assessment
 outputSections:
 - description: Generic group for outputs
   name: General (Outputs group)
-  outputs: []
-outputs: []
+  outputs:
+  - TypeSafeJevMarketplace.Snapshot
+  - TypeSafeJevMarketplace.ReviewPlan
+  - TypeSafeJevMarketplace.Assessment
+  - TypeSafeJevMarketplace.Routing
+  - TypeSafeJevMarketplace.Installation
+  - TypeSafeJevMarketplace.Review
+outputs:
+- contextPath: TypeSafeJevMarketplace.Snapshot
+  description: Installed packs, newer releases, dependencies, and enabled integrations.
+  type: Unknown
+- contextPath: TypeSafeJevMarketplace.ReviewPlan
+  description: Immutable evidence batches sent to Jev.
+  type: Unknown
+- contextPath: TypeSafeJevMarketplace.Assessment
+  description: Validated release decisions and hold reasons.
+  type: Unknown
+- contextPath: TypeSafeJevMarketplace.Routing
+  description: Validation issue routing results.
+  type: Unknown
+- contextPath: TypeSafeJevMarketplace.Installation
+  description: Installed, held, failed, and already-current packs.
+  type: Unknown
+- contextPath: TypeSafeJevMarketplace.Review
+  description: Review issues created or retained for held or failed updates.
+  type: Unknown
 starttaskid: "0"
 tasks:
   "0":
@@ -349,7 +380,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#error#':
-      - "9"
+      - "12"
       '#none#':
       - "9"
     note: false
@@ -359,6 +390,8 @@ tasks:
         simple: install
       assessment:
         simple: ${TypeSafeJevMarketplace.Assessment}
+      auto_install:
+        simple: ${inputs.AutoInstallUpdates}
       core_instance:
         simple: ${inputs.CoreInstance}
       dry_run:
@@ -369,7 +402,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Install reviewed exact-version packs using CommonScripts ContentPackInstaller, then verify each installed version. A failed dependency blocks its dependents.
+      description: Install reviewed exact-version packs using CommonScripts ContentPackInstaller only when DryRun is false and AutoInstallUpdates is true, then verify each installed version. A failed dependency blocks its dependents.
       id: 5e03eeb3-d3ab-48a1-8a16-ce7458ece6f8
       iscommand: false
       name: Install approved updates and verify versions
@@ -505,6 +538,54 @@ tasks:
           "y": 960
         }
       }
+  "12":
+    continueonerror: true
+    continueonerrortype: errorPath
+    id: "12"
+    ignoreworker: false
+    isautoswitchedtoquietmode: false
+    isoversize: false
+    nexttasks:
+      '#error#':
+      - "9"
+      '#none#':
+      - "9"
+    note: false
+    quietmode: 0
+    scriptarguments:
+      action:
+        simple: record_install_failure
+      assessment:
+        simple: ${TypeSafeJevMarketplace.Assessment}
+      core_instance:
+        simple: ${inputs.CoreInstance}
+      dry_run:
+        simple: ${inputs.DryRun}
+      error_message:
+        simple: The install task failed before a verified installation result was produced.
+      snapshot:
+        simple: ${TypeSafeJevMarketplace.Snapshot}
+    separatecontext: false
+    skipunavailable: false
+    task:
+      brand: ""
+      description: Record the failed installation so the review step can still create a case or retain a notification for each pending update.
+      id: 7c2e9a14-6b8f-4d21-9a55-1f0c8e4b7d32
+      iscommand: false
+      name: Record failed installation for review
+      script: TypeSafeJevMarketplaceAssessment
+      type: regular
+      version: -1
+    taskid: 7c2e9a14-6b8f-4d21-9a55-1f0c8e4b7d32
+    timertriggers: []
+    type: regular
+    view: |-
+      {
+        "position": {
+          "x": 280,
+          "y": 1790
+        }
+      }
 version: -1
 view: |-
   {
@@ -512,13 +593,13 @@ view: |-
     "paper": {
       "dimensions": {
         "height": 2095,
-        "width": 492.5,
+        "width": 620,
         "x": 50,
         "y": 50
       }
     }
   }
-fromversion: 8.9.0
+fromversion: 6.10.0
 marketplaces:
 - marketplacev2
 - platform

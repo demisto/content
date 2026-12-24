@@ -1,4 +1,4 @@
-Reviews Cortex Marketplace updates with Jev and installs eligible updates after dependency checks and verified results.
+Reviews Cortex Marketplace updates with Jev and installs eligible updates only when dry_run is false and auto_install is true, after dependency checks and verified results.
 
 ## Script Data
 
@@ -16,12 +16,14 @@ Reviews Cortex Marketplace updates with Jev and installs eligible updates after 
 
 | **Argument Name** | **Description** |
 | --- | --- |
-| action | collect, assess, prepare_ai, unpack_ai, wrap_ai, apply_ai, publish, install, review, pack_detail \(read-only pack review details\), or close_review \(resolve a linked review issue and case after verifying the exact installed target\). |
+| action | collect, assess, prepare_ai, unpack_ai, wrap_ai, apply_ai, publish, install, record_install_failure, review, pack_detail \(read-only pack review details\), or close_review \(resolve a linked review issue and case after verifying the exact installed target\). |
 | core_instance | The Core REST API integration instance name. Required for actions that access tenant APIs. |
 | jev_model | Expected TypeSafe Jev model alias for prepared and validated review batches. |
 | snapshot | Marketplace snapshot returned by the collect action. |
 | assessment | Validated Marketplace assessment returned by the assess or apply_ai action. |
 | dry_run | Whether state-changing actions should only report the changes they would make. |
+| auto_install | Whether the install action may call ContentPackInstaller. Installation also requires dry_run=false. Defaults to false so review cases can be created without installing packs. |
+| error_message | Error text recorded by record_install_failure when the install task fails. |
 | review_plan | Release review plan returned by the prepare_ai action. |
 | analysis_response | A list of JSON-serialized Jev response objects, one per analysis batch. A single response can also be passed as a JSON string. |
 | batch_json | Serialized release evidence batch supplied to the analysis sub-playbook. |
@@ -77,7 +79,7 @@ Reviews Cortex Marketplace updates with Jev and installs eligible updates after 
 
 ### Example command
 
-```text
+```
 !TypeSafeJevMarketplaceAssessment action=unpack_ai batch_json="{\"items\":[],\"StateJSON\":\"{}\",\"QuestionsJSON\":\"{}\"}"
 ```
 
@@ -105,30 +107,14 @@ Reviews Cortex Marketplace updates with Jev and installs eligible updates after 
 
 ## Workflow and safety
 
-Use this automation through the **TypeSafe Jev - Marketplace Daily Assessment**
-playbook. The automation gathers Marketplace and enabled-integration evidence,
-prepares bounded Jev review batches, validates returned judgments, checks
-mandatory dependencies, and verifies installation results.
+Use this automation through the **TypeSafe Jev - Marketplace Daily Assessment** playbook. The automation gathers Marketplace and enabled-integration evidence, prepares bounded Jev review batches, validates returned judgments, checks mandatory dependencies, and verifies installation results. This automation is available in Cortex XSIAM only.
 
-`dry_run` defaults to `true`. Keep it enabled while validating the assessment.
-For `close_review`, dry-run verifies the installed target and linked issue/case,
-then returns a preview without resolving them or changing the review ledger.
-The `publish`, `install`, `review`, and `close_review` actions can change tenant
-state when `dry_run=false`; they may create or resolve review issues and cases
-or install Marketplace content. `pack_detail`, `collect`, and assessment
-preparation are read-only. Configure the selected Core REST API instance with
-only the permissions required by the actions you enable.
+`dry_run` defaults to `true`. Keep it enabled while validating the assessment. `auto_install` defaults to `false`. The `install` action calls `ContentPackInstaller` only when `dry_run=false` and `auto_install=true`. For `close_review`, dry-run verifies the installed target and linked issue/case, then returns a preview without resolving them or changing the review ledger. The `publish`, `install`, `review`, and `close_review` actions can change tenant state when `dry_run=false`; they may create or resolve review issues and cases. Installation also requires `auto_install=true`. `record_install_failure` writes an installation result so review cases can still be created after a failed install task. `pack_detail`, `collect`, and assessment preparation are read-only. Use a dedicated Core REST API instance. The minimum predefined role that covers pack installation is Security Engineer. Configure that instance with only the permissions required by the actions you enable.
 
-Jev output is not authorization. Automatic installation requires valid typed
-answers bound to the submitted evidence, resolved dependencies, and
-probability and confidence thresholds of at least 0.80. Uncertain, unsupported,
-or potentially affected releases are held for review.
+Jev output is not authorization. Automatic installation requires valid typed answers bound to the submitted evidence, resolved dependencies, and probability and confidence thresholds of at least 0.80. Uncertain, unsupported, or potentially affected releases are held for review. Publisher-marked breaking releases are never installed automatically.
 
 ## Known limitations
 
-- The Marketplace assessment workflow is supported on Cortex XSIAM.
-- Marketplace metadata and release notes are limited to the data exposed by
-  Marketplace APIs.
-- The inventory covers enabled integration instances. It does not claim full
-  coverage of active playbook, script, or rule bindings, or external service
-  versions.
+- The Marketplace assessment workflow is supported on Cortex XSIAM only.
+- Marketplace metadata and release notes are limited to the data exposed by Marketplace APIs.
+- The inventory covers enabled integration instances. It does not claim full coverage of active playbook, script, or rule bindings, or external service versions.

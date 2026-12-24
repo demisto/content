@@ -253,7 +253,7 @@ def test_install_uses_content_pack_installer_and_verifies_exact_target(monkeypat
     reads = iter([[{"id": "ExamplePack", "currentVersion": "1.0.0"}], [{"id": "ExamplePack", "currentVersion": "2.0.0"}]])
     monkeypatch.setattr(marketplace, "core", lambda *_args, **_kwargs: next(reads))
     monkeypatch.setattr(marketplace, "_command", lambda name, args: calls.append((name, args)) or [{"Type": 1, "Contents": "ok"}])
-    result = marketplace.install_updates(snapshot, report, "Core", False)
+    result = marketplace.install_updates(snapshot, report, "Core", False, True)
     assert result["installed"] == [
         {"pack_id": "ExamplePack", "previous_version": "1.0.0", "version": "2.0.0", "dependency_install": False}
     ]
@@ -714,7 +714,10 @@ def test_main_parses_dry_run_with_arg_to_boolean(monkeypatch):
     monkeypatch.setattr(
         marketplace,
         "install_updates",
-        lambda snapshot, assessment, instance, dry_run: captured.update(dry_run=dry_run) or {"ok": True},
+        lambda snapshot, assessment, instance, dry_run, auto_install=False: captured.update(
+            dry_run=dry_run, auto_install=auto_install
+        )
+        or {"ok": True},
     )
     monkeypatch.setattr(marketplace, "CommandResults", lambda **kwargs: kwargs, raising=False)
     monkeypatch.setattr(marketplace, "return_results", lambda _result: None, raising=False)
@@ -723,6 +726,7 @@ def test_main_parses_dry_run_with_arg_to_boolean(monkeypatch):
     marketplace.main({"action": "install", "core_instance": "Core", "dry_run": "false"})
 
     assert captured["dry_run"] is False
+    assert captured["auto_install"] is False
 
 
 def test_dependency_metadata_helpers_validate_exact_versions(monkeypatch):
@@ -900,3 +904,102 @@ def test_review_records_resolve_failed_when_stale_close_raises(monkeypatch):
     assert result["stale"][0]["action"] == "resolve_failed"
     assert "close exploded" in result["stale"][0]["reason"]
     assert state["data"]["review:OldPack:1.0.0"]["status"] == "open"
+
+
+def test_install_without_auto_install_never_calls_installer(monkeypatch):
+    timestamp = marketplace.now_iso()
+    snapshot = {
+        "core_instance": "Core",
+        "collected_at": timestamp,
+        "packs": [
+            {
+                "id": "ExamplePack",
+                "name": "Example",
+                "installed_version": "1.0.0",
+                "target_version": "2.0.0",
+                "update_available": True,
+                "releases": [{"version": "2.0.0"}],
+                "dependencies": {},
+            }
+        ],
+    }
+    report = {
+        "core_instance": "Core",
+        "assessed_at": timestamp,
+        "analysis_provider": "TypeSafe Jev",
+        "ai_decision_count": 1,
+        "expected_ai_decision_count": 1,
+        "findings": [
+            {"pack_id": "ExamplePack", "release_version": "2.0.0", "status": "not_flagged", "release_notes": "Routine fix"}
+        ],
+    }
+    monkeypatch.setattr(marketplace, "_command", lambda *_args, **_kwargs: pytest.fail("Installer called without auto_install"))
+    monkeypatch.setattr(marketplace, "core", lambda *_args, **_kwargs: [{"id": "ExamplePack", "currentVersion": "1.0.0"}])
+    result = marketplace.install_updates(snapshot, report, "Core", False, False)
+    assert result["installed"] == []
+    assert result["auto_install"] is False
+    assert result["held"][0]["reason"].startswith("Automatic installation is disabled")
+
+
+def test_main_install_defaults_auto_install_to_false(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        marketplace,
+        "install_updates",
+        lambda snapshot, assessment, instance, dry_run, auto_install=False: captured.update(
+            dry_run=dry_run, auto_install=auto_install
+        )
+        or {"ok": True},
+    )
+    monkeypatch.setattr(marketplace, "CommandResults", lambda **kwargs: kwargs, raising=False)
+    monkeypatch.setattr(marketplace, "return_results", lambda _result: None, raising=False)
+    monkeypatch.setattr(marketplace, "demisto", types.SimpleNamespace(setContext=lambda *_args: None), raising=False)
+
+    marketplace.main({"action": "install", "core_instance": "Core", "dry_run": "false", "auto_install": "true"})
+    assert captured["auto_install"] is True
+
+    marketplace.main({"action": "install", "core_instance": "Core", "dry_run": "true", "auto_install": "true"})
+    assert captured["dry_run"] is True
+    assert captured["auto_install"] is True
+
+
+def test_record_install_failure_and_review_without_installation(monkeypatch):
+    snapshot = _snapshot([_pack([{"version": "2.0.0", "notes": "Changes"}])])
+    report = {"core_instance": "Core", "findings": [{"pack_id": "ExamplePack", "release_version": "2.0.0"}]}
+    failure = marketplace.record_install_failure(snapshot, report, "Core", False, "Installer timed out")
+    assert failure["install_task_failed"] is True
+    assert failure["failed"][0]["pack_id"] == "ExamplePack"
+    assert "Installer timed out" in failure["failed"][0]["reason"]
+
+    state = {"data": {}}
+    monkeypatch.setattr(marketplace, "_ledger", lambda *_args: state)
+    monkeypatch.setattr(marketplace, "_save_ledger", lambda *_args: None)
+    monkeypatch.setattr(marketplace, "_create_issue", lambda *_args: {"external_id": "review-fail-1", "issue_id": "77"})
+    created = marketplace.review_held(snapshot, report, None, "Core", False)
+    assert created["created"] == 1
+    assert state["data"]["review:ExamplePack:2.0.0"]["status"] == "open"
+
+    dry = marketplace.review_held(snapshot, report, None, "Core", True)
+    assert dry["would_create"] == 1
+    assert dry["created"] == 0
+
+
+def test_main_record_install_failure_writes_installation(monkeypatch):
+    snapshot = _snapshot([_pack([{"version": "2.0.0", "notes": "Changes"}])])
+    report = {"core_instance": "Core", "findings": []}
+    output = {}
+    monkeypatch.setattr(marketplace, "CommandResults", lambda **kwargs: kwargs["outputs"], raising=False)
+    monkeypatch.setattr(marketplace, "return_results", lambda value: output.update(value), raising=False)
+    monkeypatch.setattr(marketplace, "demisto", types.SimpleNamespace(setContext=lambda *_args: None), raising=False)
+    marketplace.main(
+        {
+            "action": "record_install_failure",
+            "core_instance": "Core",
+            "snapshot": json.dumps(snapshot),
+            "assessment": json.dumps(report),
+            "dry_run": "false",
+            "error_message": "task 8 failed",
+        }
+    )
+    assert output["install_task_failed"] is True
+    assert output["failed"][0]["reason"] == "task 8 failed"

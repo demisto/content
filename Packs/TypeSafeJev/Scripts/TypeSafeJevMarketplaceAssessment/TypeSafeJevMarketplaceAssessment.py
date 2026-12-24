@@ -766,7 +766,7 @@ def dependency_groups(candidates, current):
     return groups
 
 
-def install_updates(snapshot, report, instance, dry_run):
+def install_updates(snapshot, report, instance, dry_run, auto_install=False):
     """Use the marketplace's supported ContentPackInstaller and verify exact targets."""
     snapshot, report = parse(snapshot), parse(report)
     ensure_fresh(snapshot.get("collected_at"))
@@ -779,6 +779,7 @@ def install_updates(snapshot, report, instance, dry_run):
         raise ValueError("Complete validated Jev assessment required")
     result = {
         "dry_run": dry_run,
+        "auto_install": bool(auto_install) and not dry_run,
         "installed": [],
         "held": [],
         "failed": [],
@@ -898,6 +899,17 @@ def install_updates(snapshot, report, instance, dry_run):
         )
         result["completed_at"] = now_iso()
         return result
+    if not auto_install:
+        result["held"].extend(
+            {
+                "pack_id": p["id"],
+                "target_version": p["version"],
+                "reason": "Automatic installation is disabled: eligible for exact-version ContentPackInstaller",
+            }
+            for p in eligible
+        )
+        result["completed_at"] = now_iso()
+        return result
     for group in dependency_groups(eligible, current):
         ensure_fresh(snapshot.get("collected_at"))
         ensure_fresh(report.get("assessed_at"))
@@ -975,6 +987,44 @@ def install_updates(snapshot, report, instance, dry_run):
             )
     result["completed_at"] = now_iso()
     return result
+
+
+def record_install_failure(snapshot, report, instance, dry_run, error_message=""):
+    """Build an installation result so review cases can still be created after a failed install task."""
+    snapshot = parse(snapshot) if snapshot else {}
+    report = parse(report) if report else {}
+    if not isinstance(snapshot, dict):
+        snapshot = {}
+    if not isinstance(report, dict):
+        report = {}
+    if snapshot.get("core_instance") and snapshot.get("core_instance") != instance:
+        raise ValueError("Installation evidence targets another integration")
+    if report.get("core_instance") and report.get("core_instance") != instance:
+        raise ValueError("Assessment targets another integration")
+    reason = str(error_message or "Installation task failed before a verified result was produced")[:500]
+    failed = []
+    for pack in snapshot.get("packs") or []:
+        if pack.get("update_available"):
+            failed.append(
+                {
+                    "pack_id": pack.get("id"),
+                    "target_version": pack.get("target_version"),
+                    "reason": reason,
+                }
+            )
+    if not failed:
+        failed.append({"pack_id": "Marketplace", "target_version": "unknown", "reason": reason})
+    return {
+        "dry_run": dry_run,
+        "auto_install": False,
+        "installed": [],
+        "held": [],
+        "failed": failed,
+        "already_current": [],
+        "installer": "ContentPackInstaller",
+        "install_task_failed": True,
+        "completed_at": now_iso(),
+    }
 
 
 def _ledger(name, instance) -> dict[str, Any]:
@@ -1199,11 +1249,20 @@ def _review_payload(pack, held, findings, failed_reason=None):
 
 def review_held(snapshot, report, installation, instance, dry_run):
     """Create one deduplicated review issue per held or failed pack update."""
-    snapshot, report, installation = parse(snapshot), parse(report), parse(installation)
+    snapshot, report = parse(snapshot), parse(report)
+    installation = parse(installation) if installation not in (None, "", []) else None
     if report.get("core_instance") != instance:
         raise ValueError("Assessment targets another integration")
     if not isinstance(installation, dict) or not isinstance(installation.get("held"), list):
-        raise ValueError("Installation result required")
+        installation = record_install_failure(
+            snapshot,
+            report,
+            instance,
+            dry_run,
+            "Installation result was missing after the install task",
+        )
+    if not isinstance(installation.get("failed"), list):
+        installation["failed"] = []
     packs = {p["id"]: p for p in snapshot.get("packs", [])}
     findings: dict[str, list[dict[str, Any]]] = {}
     for finding in report.get("findings", []):
@@ -1671,6 +1730,7 @@ def main(args):
     action = args.get("action", "collect")
     instance = str(args.get("core_instance") or "").strip()
     dry_run = argToBoolean(args.get("dry_run", "true"))
+    auto_install = argToBoolean(args.get("auto_install", "false"))
     if action not in ("unpack_ai", "wrap_ai") and not instance:
         raise ValueError(f"core_instance is required for action {action}")
     if action == "collect":
@@ -1689,7 +1749,18 @@ def main(args):
     elif action == "install":
         key, value = (
             CONTEXT + ".Installation",
-            install_updates(args.get("snapshot"), args.get("assessment"), instance, dry_run),
+            install_updates(args.get("snapshot"), args.get("assessment"), instance, dry_run, auto_install),
+        )
+    elif action == "record_install_failure":
+        key, value = (
+            CONTEXT + ".Installation",
+            record_install_failure(
+                args.get("snapshot"),
+                args.get("assessment"),
+                instance,
+                dry_run,
+                args.get("error_message"),
+            ),
         )
     elif action == "review":
         key, value = (

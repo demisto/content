@@ -10,7 +10,9 @@
     "categories": [
         "Analytics & SIEM"
     ],
-    "tags": [],
+    "tags": [
+        "Security"
+    ],
     "useCases": [
         "Incident Response"
     ],
@@ -21,13 +23,16 @@
         "classification",
         "scoring"
     ],
+    "githubUser": [
+        "codingalpha368"
+    ],
     "dependencies": {
         "DemistoRESTAPI": {
-            "mandatory": true,
+            "mandatory": false,
             "display_name": "Cortex REST API"
         },
         "CommonScripts": {
-            "mandatory": true,
+            "mandatory": false,
             "display_name": "Common Scripts"
         }
     },

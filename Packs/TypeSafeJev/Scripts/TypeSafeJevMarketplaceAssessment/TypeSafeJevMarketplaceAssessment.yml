@@ -1,6 +1,6 @@
 args:
 - defaultValue: collect
-  description: 'collect, assess, prepare_ai, unpack_ai, wrap_ai, apply_ai, publish, install, review, pack_detail (read-only pack review details), or close_review (resolve a linked review issue and case after verifying the exact installed target).'
+  description: 'collect, assess, prepare_ai, unpack_ai, wrap_ai, apply_ai, publish, install, record_install_failure, review, pack_detail (read-only pack review details), or close_review (resolve a linked review issue and case after verifying the exact installed target).'
   name: action
   predefined:
   - collect
@@ -11,6 +11,7 @@ args:
   - apply_ai
   - publish
   - install
+  - record_install_failure
   - review
   - pack_detail
   - close_review
@@ -30,6 +31,14 @@ args:
   predefined:
   - 'true'
   - 'false'
+- defaultValue: 'false'
+  description: Whether the install action may call ContentPackInstaller. Installation also requires dry_run=false. Defaults to false so review cases can be created without installing packs.
+  name: auto_install
+  predefined:
+  - 'true'
+  - 'false'
+- description: Error text recorded by record_install_failure when the install task fails.
+  name: error_message
 - description: Release review plan returned by the prepare_ai action.
   name: review_plan
 - isArray: true
@@ -49,7 +58,7 @@ args:
   name: case_id
 - description: 'close_review: resolution comment for issue and case. Optional; default "Marketplace Guard: <pack> updated to <target_version>, verified".'
   name: comment
-comment: Reviews Cortex Marketplace updates with Jev and installs eligible updates after dependency checks and verified results.
+comment: Reviews Cortex Marketplace updates with Jev and installs eligible updates only when dry_run is false and auto_install is true, after dependency checks and verified results.
 commonfields:
   id: TypeSafeJevMarketplaceAssessment
   version: -1
