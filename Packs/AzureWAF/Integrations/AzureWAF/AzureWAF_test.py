@@ -766,7 +766,7 @@ def test_front_door_policy_delete_command(mocker):
         status_code = 200
 
     m = mocker.patch.object(client, "http_request", return_value=MockResponse())
-    mocker.patch.object(demisto, "dt", return_value=None)
+    mocker.patch.object(demisto, "context", return_value={})
 
     commandResult = waf.front_door_policy_delete_command(client, **demisto_args)
 
@@ -798,8 +798,95 @@ def test_front_door_policy_delete_command_not_found(mocker):
         status_code = 204
 
     mocker.patch.object(client, "http_request", return_value=MockResponse())
-    mocker.patch.object(demisto, "dt", return_value=None)
+    mocker.patch.object(demisto, "context", return_value={})
 
     commandResult = waf.front_door_policy_delete_command(client, **demisto_args)
 
     assert "Front Door policy fd_pol1 was deleted or not found." in commandResult.readable_output
+
+
+POLICY_ID_PREFIX = "/subscriptions/test/resourceGroups/res1/providers/Microsoft.Network/"
+
+
+@pytest.mark.parametrize(
+    "command_name, context_key, policy_path, status_code",
+    [
+        ("policy_delete_command", "Policy", "ApplicationGatewayWebApplicationFirewallPolicies", 200),
+        ("front_door_policy_delete_command", "FrontDoorPolicy", "FrontDoorWebApplicationFirewallPolicies", 200),
+        ("front_door_policy_delete_command", "FrontDoorPolicy", "FrontDoorWebApplicationFirewallPolicies", 204),
+    ],
+)
+@pytest.mark.parametrize(
+    "policy_name, expected_match",
+    [
+        ("pol2", "pol2"),
+        ('pol3" || val.id == "x', 'pol3" || val.id == "x'),
+        ('x") || (val.id === "' + POLICY_ID_PREFIX + "pol1", None),
+        ("missing", None),
+    ],
+)
+def test_policy_delete_command_context_special_characters(
+    mocker, command_name, context_key, policy_path, status_code, policy_name, expected_match
+):
+    """
+    Given:
+        - Several policies in the context, one of them with quotes and operators in its id.
+        - A policy_name argument, some of them containing quotes, parentheses, '||', '==' and '==='.
+
+    When:
+        - Deleting a policy or a Front Door policy.
+
+    Then:
+        - Ensure only the context entry whose id equals the built policy id is marked as deleted.
+        - Ensure no other entry is returned when there is no exact match.
+    """
+    policies = [
+        {"id": f"{POLICY_ID_PREFIX}{policy_path}/{name}", "name": name} for name in ("pol1", "pol2", 'pol3" || val.id == "x')
+    ]
+    mocker.patch.object(demisto, "context", return_value={"AzureWAF": {context_key: policies}})
+    client = waf.AzureWAFClient(
+        app_id="", subscription_id="test", resource_group_name="test", verify=True, proxy=False, auth_type="Device"
+    )
+
+    mocker.patch.object(client, "http_request", return_value=mocker.Mock(status_code=status_code))
+
+    command_result = getattr(waf, command_name)(client, policy_name=policy_name, resource_group_name="res1")
+
+    if expected_match is None:
+        assert command_result.outputs == {}
+    else:
+        assert command_result.outputs == {
+            f"AzureWAF.{context_key}(val.id === obj.id)": {
+                "id": f"{POLICY_ID_PREFIX}{policy_path}/{expected_match}",
+                "name": expected_match,
+                "IsDeleted": True,
+            }
+        }
+
+
+@pytest.mark.parametrize("command_name", ["policy_delete_command", "front_door_policy_delete_command"])
+def test_policy_delete_command_no_context(mocker, command_name):
+    """
+    Given:
+        - No AzureWAF key in the context.
+
+    When:
+        - Deleting a policy or a Front Door policy.
+
+    Then:
+        - Ensure the command succeeds with empty outputs.
+    """
+    mocker.patch.object(demisto, "context", return_value={})
+    client = waf.AzureWAFClient(
+        app_id="", subscription_id="test", resource_group_name="test", verify=True, proxy=False, auth_type="Device"
+    )
+
+    class MockResponse:
+        status_code = 200
+
+    mocker.patch.object(client, "http_request", return_value=MockResponse())
+
+    command_result = getattr(waf, command_name)(client, policy_name="pol1", resource_group_name="res1")
+
+    assert command_result.outputs == {}
+    assert "was deleted successfully" in command_result.readable_output
