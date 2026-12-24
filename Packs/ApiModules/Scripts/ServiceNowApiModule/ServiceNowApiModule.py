@@ -9,6 +9,258 @@ from CommonServerUserPython import *
 
 OAUTH_URL = "/oauth_token.do"
 
+""" CONNECTUS (UCP) HELPERS """
+# Used by the ServiceNow integrations that run under the ServiceNow standard connector
+# (connector `service-now`). The connector delivers the credential through a connection
+# profile instead of demisto.params():
+#   - plain                      -> Basic authentication (username / password).
+#   - oauth2_client_credentials  -> a platform-managed access token (the platform runs the
+#                                   client credentials grant against /oauth_token.do).
+#   - passthrough (JWT)          -> the JWT Bearer Grant inputs (client id / secret, RSA
+#                                   private key, kid, sub, iss). The integration signs the
+#                                   assertion itself, as BaseClient has no branch for it.
+# Profiles that carry an `interpolation_mapping` (the grouped connector) have already been
+# interpolated into demisto.params(), so they are left alone and the legacy path runs.
+
+SERVICENOW_UCP_AUTH_BASIC = "basic"
+SERVICENOW_UCP_AUTH_OAUTH2 = "oauth2"
+SERVICENOW_UCP_AUTH_JWT = "jwt"
+SERVICENOW_UCP_JWT_FIELDS = ("client_id", "client_secret", "private_key", "kid", "sub", "iss")
+
+# The Automation and Remediation sub-capability of the running integration, e.g.
+# "automation-and-remediation_servicenow-v2". Several ServiceNow handlers share the
+# automation-and-remediation capability with different profiles, so commands select their
+# profile by sub-capability. Set once by the integration with set_servicenow_ucp_sub_capability().
+SERVICENOW_UCP_SUB_CAPABILITY: str | None = None
+
+
+def set_servicenow_ucp_sub_capability(sub_capability: str | None) -> None:
+    """
+    Set the Automation and Remediation sub-capability used to select the UCP profile.
+
+    Args:
+        sub_capability: The sub-capability id of the running integration.
+    """
+    global SERVICENOW_UCP_SUB_CAPABILITY
+    SERVICENOW_UCP_SUB_CAPABILITY = sub_capability
+
+
+def resolve_servicenow_ucp_capability() -> tuple[str, str | None]:
+    """
+    Resolve the (capability, sub_capability) pair for the current command.
+
+    The sub-capability is only used for Automation and Remediation commands: fetch-incidents
+    and fetch-events select their profile by their own capability.
+
+    Returns:
+        The capability and the sub-capability (or None).
+    """
+    capability = resolve_ucp_capability()
+    sub_capability = SERVICENOW_UCP_SUB_CAPABILITY if capability == "automation-and-remediation" else None
+    return capability, sub_capability
+
+
+def get_servicenow_ucp_method_unique_id() -> str:
+    """
+    Return the method_unique_id of the UCP profile for the current command.
+
+    Returns:
+        The method_unique_id.
+    """
+    capability, sub_capability = resolve_servicenow_ucp_capability()
+    return get_ucp_method_unique_id(capability, sub_capability)
+
+
+def _is_servicenow_ucp_enabled() -> bool:
+    """
+    Check whether the instance runs under ConnectUs (UCP).
+
+    Older CommonServerPython versions do not define the UCP helpers, so a missing helper
+    means the instance is not a UCP instance.
+
+    Returns:
+        True if UCP connector metadata is present.
+    """
+    try:
+        return is_ucp_enabled()
+    except NameError:
+        return False
+
+
+def _get_servicenow_ucp_profile() -> dict[str, Any]:
+    """
+    Return the connection profile UCP selected for the current command.
+
+    Returns:
+        The profile dict from the connector metadata, or an empty dict when it cannot be found.
+    """
+    try:
+        method_unique_id = get_servicenow_ucp_method_unique_id()
+        for profile in (demisto.unifiedConnectorMetadata() or {}).get("connectionProfiles") or []:
+            if profile.get("method_unique_id") == method_unique_id:
+                return profile
+    except Exception as e:
+        demisto.debug(f"[UCP][ServiceNowApiModule.py] Could not resolve the connection profile ({e}).")
+    return {}
+
+
+def _is_interpolated_profile(profile: dict[str, Any]) -> bool:
+    """
+    Check whether a connection profile is interpolated into demisto.params().
+
+    Args:
+        profile: The connection profile from the connector metadata.
+
+    Returns:
+        True if the profile carries an `interpolation_mapping`.
+    """
+    return bool(((profile.get("metadata") or {}).get("xsoar") or {}).get("interpolation_mapping"))
+
+
+def get_servicenow_ucp_passthrough_parameters(credentials: dict[str, Any]) -> dict[str, Any]:
+    """
+    Read the fields of a `passthrough` credential envelope.
+
+    The envelope is {"type": "passthrough", "passthrough": {"parameters": {...}}}; older
+    platform versions put the fields directly under "passthrough".
+
+    Args:
+        credentials: The credential envelope returned by get_ucp_credentials().
+
+    Returns:
+        The passthrough fields, keyed by their `metadata.auth.parameter`.
+    """
+    type_data = credentials.get("passthrough") or {}
+    parameters = type_data.get("parameters", type_data)
+    return parameters if isinstance(parameters, dict) else {}
+
+
+def get_servicenow_ucp_auth() -> dict[str, Any]:
+    """
+    Read the UCP credential of the selected connection profile in a flat shape.
+
+    Returns:
+        {} when UCP is off or the profile is interpolated into the params, otherwise one of:
+        {"type": "basic", "username": ..., "password": ...}
+        {"type": "oauth2"}  (the access token is fetched per request)
+        {"type": "jwt", "client_id": ..., "client_secret": ..., "private_key": ..., "kid": ..., "sub": ..., "iss": ...}
+
+    Raises:
+        UcpException: If the credential type is not supported, or a required secret is empty.
+    """
+    if not _is_servicenow_ucp_enabled():
+        return {}
+    if _is_interpolated_profile(_get_servicenow_ucp_profile()):
+        demisto.debug("[UCP][ServiceNowApiModule.py] The profile is interpolated; using the integration params.")
+        return {}
+
+    credentials = get_ucp_credentials(get_servicenow_ucp_method_unique_id()) or {}
+    envelope_type = str(credentials.get("type") or "")
+    demisto.debug(f"[UCP][ServiceNowApiModule.py] Credential envelope type: {envelope_type}.")
+
+    if envelope_type.startswith("oauth2"):
+        return {"type": SERVICENOW_UCP_AUTH_OAUTH2}
+
+    if envelope_type == "plain":
+        plain = credentials.get("plain", credentials)
+        if not plain.get("username"):
+            demisto.error("[UCP][ServiceNowApiModule.py] The username is empty in the UCP plain credentials.")
+            raise UcpException
+        return {"type": SERVICENOW_UCP_AUTH_BASIC, "username": plain["username"], "password": plain.get("password") or ""}
+
+    if envelope_type == "passthrough":
+        parameters = get_servicenow_ucp_passthrough_parameters(credentials)
+        jwt_auth = {field: str(parameters.get(field) or "") for field in SERVICENOW_UCP_JWT_FIELDS}
+        missing = [field for field in ("client_id", "client_secret", "private_key", "kid", "sub") if not jwt_auth[field]]
+        if missing:
+            demisto.error(f"[UCP][ServiceNowApiModule.py] The JWT credentials are missing {missing}.")
+            raise UcpException
+        return {"type": SERVICENOW_UCP_AUTH_JWT, **jwt_auth}
+
+    demisto.error(f'[UCP][ServiceNowApiModule.py] Unsupported credential type "{envelope_type}".')
+    raise UcpException
+
+
+def apply_servicenow_ucp_auth(params: dict[str, Any]) -> dict[str, Any]:
+    """
+    Return the integration params with the UCP credential written into the legacy auth params.
+
+    The ServiceNow integrations read their credentials from `basic_credentials`, `credentials`,
+    `use_oauth`, `use_jwt`, `private_key`, `kid`, `sub` and `iss`. Under the standard
+    connector those params are not set, so this fills them from the selected profile and the
+    rest of the integration runs unchanged. Without UCP the params are returned as they are.
+
+    Args:
+        params: The integration params (demisto.params()).
+
+    Returns:
+        A copy of the params with the auth params set from the UCP credential.
+    """
+    ucp_auth = get_servicenow_ucp_auth()
+    if not ucp_auth:
+        return params
+
+    params = dict(params)
+    auth_type = ucp_auth["type"]
+    if auth_type == SERVICENOW_UCP_AUTH_BASIC:
+        basic = {"identifier": ucp_auth["username"], "password": ucp_auth["password"]}
+        params.update({"use_oauth": False, "use_jwt": False, "basic_credentials": basic, "credentials": basic})
+    elif auth_type == SERVICENOW_UCP_AUTH_OAUTH2:
+        params.update({"use_oauth": True, "use_jwt": False, "credentials": {}, "client_credentials": {}})
+    else:
+        params.update(
+            {
+                "use_oauth": False,
+                "use_jwt": True,
+                "credentials": {"identifier": ucp_auth["client_id"], "password": ucp_auth["client_secret"]},
+                "private_key": {"password": ucp_auth["private_key"]},
+                "kid": ucp_auth["kid"],
+                "sub": ucp_auth["sub"],
+                "iss": ucp_auth["iss"] or ucp_auth["client_id"],
+            }
+        )
+    demisto.debug(f"[UCP][ServiceNowApiModule.py] Applied the UCP {auth_type} credential to the params.")
+    return params
+
+
+def is_servicenow_ucp_oauth2() -> bool:
+    """
+    Check whether the access token comes from a platform-managed UCP OAuth 2.0 profile.
+
+    Returns:
+        True if the selected profile is an OAuth 2.0 profile that is not interpolated.
+    """
+    if not _is_servicenow_ucp_enabled():
+        return False
+    try:
+        return get_servicenow_ucp_auth().get("type") == SERVICENOW_UCP_AUTH_OAUTH2
+    except UcpException:
+        return False
+
+
+def get_servicenow_ucp_access_token(force_refresh: bool = False) -> str:
+    """
+    Return the platform-managed access token of the selected UCP OAuth 2.0 profile.
+
+    Args:
+        force_refresh: Drop the cached credential first, e.g. after a 401 response.
+
+    Returns:
+        The access token.
+
+    Raises:
+        UcpException: If the access token is empty.
+    """
+    method_unique_id = get_servicenow_ucp_method_unique_id()
+    if force_refresh:
+        invalidate_ucp_credentials(method_unique_id)
+    credentials = get_ucp_credentials(method_unique_id) or {}
+    access_token = (credentials.get("oauth2") or credentials).get("access_token", "")
+    if not access_token:
+        demisto.error("[UCP][ServiceNowApiModule.py] The access token is empty in the UCP OAuth 2.0 credentials.")
+        raise UcpException
+    return access_token
+
 
 class ServiceNowClient(BaseClient):
     def __init__(
@@ -43,6 +295,9 @@ class ServiceNowClient(BaseClient):
         self.use_oauth = use_oauth
         self.username = username
         self.password = password
+        # A platform-managed access token from a UCP OAuth 2.0 profile (standard connector).
+        # The platform runs the token exchange, so no client id/secret or refresh token is kept.
+        self.use_ucp_oauth = bool(use_oauth and not jwt_params and is_servicenow_ucp_oauth2())
 
         if self.use_oauth:  # if user selected the `Use OAuth` box use OAuth authorization, else use basic authorization
             self.client_id = client_id
@@ -59,6 +314,12 @@ class ServiceNowClient(BaseClient):
         self.base_url = url
         super().__init__(base_url=self.base_url, verify=verify, proxy=proxy, headers=headers, auth=self.auth)  # type
         # : ignore[misc]
+
+    def _resolve_ucp_capability(self):
+        """
+        Select the UCP profile by the integration's Automation and Remediation sub-capability.
+        """
+        return resolve_servicenow_ucp_capability()
 
     def http_request(
         self,
@@ -102,6 +363,8 @@ class ServiceNowClient(BaseClient):
                     raise DemistoException(f"Failed to parse json object from response: {res.content}", exception)
 
             if res.status_code in [401]:
+                if self.use_ucp_oauth:
+                    raise DemistoException(f"Unauthorized request: \n{res.text}")
                 if self.use_oauth:
                     if demisto.getIntegrationContext().get("expiry_time", 0) <= date_to_timestamp(datetime.now()):
                         access_token = self.get_access_token()
@@ -127,6 +390,11 @@ class ServiceNowClient(BaseClient):
         """
         Generate a refresh token using the given client credentials and save it in the integration context.
         """
+        if self.use_ucp_oauth:
+            raise DemistoException(
+                "The OAuth 2.0 login command is not needed when the connection uses the OAuth 2.0 Client Credentials "
+                "profile of the ServiceNow connector: the platform obtains and renews the access token."
+            )
         data = {
             "client_id": self.client_id,
             "client_secret": self.client_secret,
@@ -242,6 +510,9 @@ class ServiceNowClient(BaseClient):
         Args:
             retry_attempted: Internal flag to prevent infinite retry loops. Should not be set by callers.
         """
+        if self.use_ucp_oauth:
+            return get_servicenow_ucp_access_token(force_refresh=retry_attempted)
+
         ok_codes = (200, 201, 401)
         previous_token = get_integration_context()
 
