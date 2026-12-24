@@ -1,17 +1,18 @@
 """Unit tests for the shared AnthropicClaudeApiModule.
 
 The shared module owns every integration concern: the ``AnthropicClient`` (LLM Messages
-API), the ``ComplianceClient`` (with the ``_apply_ucp_api_key`` override), the event
+API), the ``ComplianceClient`` (both override only ``_apply_ucp_api_key``), the event
 collector, all fourteen read-only and delete compliance commands, all four LLM commands,
-and the ``run_anthropic_claude_integration()`` dispatcher. Both consuming integrations
-(``AnthropicClaude`` parent + ``AnthropicClaudeStandardConnector`` satellite) are
-byte-identical shims that just call the dispatcher — the YAML is the enforcement boundary.
+and the ``run_anthropic_claude_integration()`` dispatcher. The legacy ``AnthropicClaude``
+integration and the three Standard Connector integrations (compliance, model, event
+collector) are shims that call the dispatcher with their ``IntegrationScope``.
 """
 
 import json
 import os
 from types import SimpleNamespace
 
+import CommonServerPython
 import pytest
 import requests
 from CommonServerPython import CommandResults, DemistoException, UcpException
@@ -21,6 +22,7 @@ from AnthropicClaudeApiModule import (
     ApiPaths,
     ComplianceClient,
     Config,
+    IntegrationScope,
     _delete_command,
     add_time_to_events,
     chat_file_delete_command,
@@ -47,6 +49,7 @@ from AnthropicClaudeApiModule import (
     project_document_delete_command,
     resolve_org_uuid,
     module_test_llm,
+    run_anthropic_claude_integration,
     send_message_command,
 )
 
@@ -59,7 +62,7 @@ def build_compliance_client() -> ComplianceClient:
 
 
 def build_llm_client() -> AnthropicClient:
-    return AnthropicClient(url=BASE_URL, api_key="llm-key", model="claude-3-haiku-20240307", proxy=False, verify=False)
+    return AnthropicClient(url=BASE_URL, api_key="llm-key", model="claude-sonnet-5-5", proxy=False, verify=False)
 
 
 def load_test_data(filename: str) -> dict:
@@ -304,6 +307,20 @@ def test_fetch_events_first_run(mocker):
     assert kwargs["created_at_gte"] is not None
     assert kwargs["after_id"] is None
     assert next_run["newest_created_at"] == "2026-06-11T07:00:02Z"
+
+
+def test_fetch_events_command_passes_params(mocker):
+    """Unfilled params arrive as None under UCP; the command falls back to its defaults."""
+    client = build_compliance_client()
+    mocker.patch("AnthropicClaudeApiModule.demisto.getLastRun", return_value={})
+    mocker.patch("AnthropicClaudeApiModule.demisto.setLastRun")
+    fetch_mock = mocker.patch("AnthropicClaudeApiModule.fetch_events_with_pagination", return_value=([], {}))
+
+    fetch_events_command(client, params={"max_events_per_fetch": None, "activity_types": "user.login,chat.created"})
+
+    assert fetch_mock.call_args.args[2] == Config.DEFAULT_MAX_EVENTS_PER_FETCH
+    assert fetch_mock.call_args.args[3] == ["user.login", "chat.created"]
+    assert len(fetch_mock.call_args.args) == 4
 
 
 def test_fetch_events_subsequent_run(mocker):
@@ -758,7 +775,7 @@ def test_module_test_compliance_other_error_raises(mocker):
 def test_anthropic_client_constructor_sets_llm_headers():
     client = build_llm_client()
     assert client.api_key == "llm-key"
-    assert client.model == "claude-3-haiku-20240307"
+    assert client.model == "claude-sonnet-5-5"
     assert client.headers["x-api-key"] == "llm-key"
     assert client.headers["Content-Type"] == "application/json"
     assert client.headers["anthropic-version"]  # populated to the module constant
@@ -800,7 +817,7 @@ def test_send_message_command_happy_path(mocker):
         client,
         "get_messages",
         return_value={
-            "model": "claude-3-haiku-20240307",
+            "model": "claude-sonnet-5-5",
             "content": [{"type": "text", "text": "hi there"}],
             "usage": {"input_tokens": 5, "output_tokens": 2},
         },
@@ -839,3 +856,345 @@ def test_module_test_llm_other_error_raises(mocker):
     mocker.patch.object(client, "get_messages", side_effect=DemistoException("500 Server Error"))
     with pytest.raises(DemistoException):
         module_test_llm(client, params={"max_tokens": "1024"})
+
+
+def test_module_test_llm_handles_none_max_tokens(mocker):
+    """ConnectUs delivers unfilled fields as None; max_tokens must fall back to 1024, not crash."""
+    client = build_llm_client()
+    get_mock = mocker.patch.object(client, "get_messages", return_value={})
+    assert module_test_llm(client, params={"max_tokens": None}) == "ok"
+    assert get_mock.call_args.kwargs["completion_params"]["max_tokens"] == 1024
+
+
+# ── UCP (ConnectUs) path ──────────────────────────────────────────────────────
+# Each Standard Connector integration has its own handler, so an instance's connectionProfiles
+# hold exactly one profile: the one bound to that handler's capability or sub-capability.
+
+COMPLIANCE_PROFILE = {
+    "capability": "automation-and-remediation",
+    "sub_capabilities": ["automation-and-remediation_compliance"],
+    "method_unique_id": "compliance-mid",
+    "type": "api_key",
+}
+MODEL_PROFILE = {
+    "capability": "automation-and-remediation",
+    "sub_capabilities": ["automation-and-remediation_model"],
+    "method_unique_id": "model-mid",
+    "type": "api_key",
+}
+LOG_COLLECTION_PROFILE = {
+    "capability": "log-collection",
+    "sub_capabilities": [],
+    "method_unique_id": "collection-mid",
+    "type": "api_key",
+}
+
+
+def mock_ucp(mocker, profiles: list[dict], command: str = "test-module", params: dict | None = None):
+    """Puts the module on the UCP path with the given connection profiles."""
+    mocker.patch("AnthropicClaudeApiModule.demisto.unifiedConnectorMetadata", return_value={"connectionProfiles": profiles})
+    mocker.patch("AnthropicClaudeApiModule.should_use_ucp_auth", return_value=True)
+    mocker.patch("AnthropicClaudeApiModule.demisto.command", return_value=command)
+    mocker.patch("AnthropicClaudeApiModule.demisto.params", return_value=params or {})
+    mocker.patch("AnthropicClaudeApiModule.demisto.args", return_value={})
+
+
+def test_clients_skip_legacy_header_on_ucp_path(mocker):
+    """Guard site 1: no legacy x-api-key header (None) is built when UCP brokers the credential."""
+    mock_ucp(mocker, [COMPLIANCE_PROFILE, MODEL_PROFILE])
+    compliance = ComplianceClient(url=BASE_URL, api_key=None, proxy=False, verify=False)
+    llm = AnthropicClient(url=BASE_URL, api_key=None, model="claude-3-haiku-20240307", proxy=False, verify=False)
+    assert "x-api-key" not in compliance.headers
+    assert "x-api-key" not in llm.headers
+    assert llm.headers["anthropic-version"]
+
+
+def test_anthropic_client_apply_ucp_api_key_writes_x_api_key():
+    client = build_llm_client()
+    ctx = _make_ctx()
+    client._apply_ucp_api_key({"type": "api_key", "api_key": {"key": "sk-ant-model"}}, ctx)
+    assert ctx.headers["x-api-key"] == "sk-ant-model"
+    assert "Authorization" not in ctx.headers
+
+
+def test_anthropic_client_apply_ucp_api_key_raises_on_empty(mocker):
+    mocker.patch("AnthropicClaudeApiModule.demisto.error")
+    with pytest.raises(UcpException):
+        build_llm_client()._apply_ucp_api_key({"type": "api_key"}, _make_ctx())
+
+
+@pytest.mark.parametrize(
+    "client_factory, profile, command, key",
+    [
+        (build_llm_client, MODEL_PROFILE, "claude-send-message", "sk-ant-model"),
+        (build_llm_client, MODEL_PROFILE, "test-module", "sk-ant-model"),
+        (build_compliance_client, COMPLIANCE_PROFILE, "claude-list-chats", "sk-ant-compliance"),
+        (build_compliance_client, COMPLIANCE_PROFILE, "test-module", "sk-ant-compliance"),
+        (build_compliance_client, LOG_COLLECTION_PROFILE, "fetch-events", "sk-ant-collection"),
+        (build_compliance_client, LOG_COLLECTION_PROFILE, "test-module", "sk-ant-collection"),
+    ],
+)
+def test_default_ucp_resolution_uses_the_instance_profile(mocker, client_factory, profile, command, key):
+    """No _resolve_ucp_capability override: the CSP default resolves to the instance's single profile."""
+    mocker.patch.dict(CommonServerPython._ucp_creds_cache, clear=True)
+    mock_ucp(mocker, [profile], command=command)
+    get_creds = mocker.patch.object(
+        CommonServerPython.demisto, "getUCPCredentials", create=True, return_value={"type": "api_key", "api_key": {"key": key}}
+    )
+    ctx = _make_ctx()
+
+    method_unique_id = client_factory()._inject_ucp_credentials(ctx)
+
+    assert method_unique_id == profile["method_unique_id"]
+    assert get_creds.call_args.args[0] == profile["method_unique_id"]
+    assert ctx.headers["x-api-key"] == key
+    assert "Authorization" not in ctx.headers
+
+
+@pytest.mark.parametrize(
+    "scope, expect_llm, expect_compliance",
+    [
+        (IntegrationScope.COMPLIANCE, False, True),
+        (IntegrationScope.MODEL, True, False),
+        (IntegrationScope.LOG_COLLECTION, False, True),
+    ],
+)
+def test_test_module_on_ucp_tests_scope_key_without_params(mocker, scope, expect_llm, expect_compliance):
+    """Guard site 3: test-module runs under UCP although no key is in params."""
+    mock_ucp(mocker, [COMPLIANCE_PROFILE], params={"apikey": None, "compliance_apikey": None, "max_tokens": None})
+    llm_test = mocker.patch("AnthropicClaudeApiModule.module_test_llm", return_value="ok")
+    compliance_test = mocker.patch("AnthropicClaudeApiModule.module_test_compliance", return_value="ok")
+    results = mocker.patch("AnthropicClaudeApiModule.return_results")
+
+    run_anthropic_claude_integration(scope)
+
+    assert llm_test.called is expect_llm
+    assert compliance_test.called is expect_compliance
+    results.assert_called_once_with("ok")
+
+
+@pytest.mark.parametrize(
+    "command, target",
+    [
+        ("fetch-events", "fetch_events_command"),
+        ("claude-list-roles", "list_roles_command"),
+        ("claude-list-chats", "list_chats_command"),
+        ("claude-send-message", "send_message_command"),
+    ],
+)
+def test_commands_skip_legacy_key_checks_on_ucp(mocker, command, target):
+    """Guard site 2: no 'key not configured' error under UCP, for every command family."""
+    mock_ucp(mocker, [COMPLIANCE_PROFILE, MODEL_PROFILE, LOG_COLLECTION_PROFILE], command=command)
+    handler = mocker.patch(f"AnthropicClaudeApiModule.{target}", return_value=(CommandResults(readable_output="x"), {}))
+    mocker.patch("AnthropicClaudeApiModule.return_results")
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+
+    run_anthropic_claude_integration()
+
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+def test_legacy_path_still_requires_keys(mocker):
+    """Outside UCP the fail-fast key checks are unchanged."""
+    mocker.patch("AnthropicClaudeApiModule.should_use_ucp_auth", return_value=False)
+    mocker.patch("AnthropicClaudeApiModule.demisto.command", return_value="claude-list-chats")
+    mocker.patch("AnthropicClaudeApiModule.demisto.params", return_value={})
+    mocker.patch("AnthropicClaudeApiModule.demisto.args", return_value={})
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+
+    run_anthropic_claude_integration()
+
+    assert "Compliance Access Key" in error.call_args.args[0]
+
+
+# ── Integration scope (one Standard Connector integration per sub-capability) ──
+
+LOG_COLLECTION_FAMILY = [
+    ("fetch-events", "fetch_events_command"),
+    ("claude-get-events", "get_events_command"),
+]
+COMPLIANCE_FAMILY = [
+    ("claude-list-roles", "list_roles_command"),
+    ("claude-list-chats", "list_chats_command"),
+    ("claude-chat-file-delete", "chat_file_delete_command"),
+]
+MODEL_FAMILY = [
+    ("claude-send-message", "send_message_command"),
+    ("claude-check-email-header", "check_email_headers_command"),
+    ("claude-create-soc-email-template", "create_soc_email_template_command"),
+]
+ALL_PROFILES = [COMPLIANCE_PROFILE, MODEL_PROFILE, LOG_COLLECTION_PROFILE]
+
+
+def _run_scoped(mocker, scope, command, target):
+    """Run *command* under *scope* with every profile present; return (handler mock, return_error mock)."""
+    mock_ucp(mocker, ALL_PROFILES, command=command)
+    handler = mocker.patch(
+        f"AnthropicClaudeApiModule.{target}",
+        return_value=([], CommandResults(readable_output="x"))
+        if target == "get_events_command"
+        else CommandResults(readable_output="x"),
+    )
+    if target == "send_message_command":
+        handler.return_value = (CommandResults(readable_output="x"), {})
+    mocker.patch("AnthropicClaudeApiModule.return_results")
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+    run_anthropic_claude_integration(scope)
+    return handler, error
+
+
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + COMPLIANCE_FAMILY + MODEL_FAMILY)
+def test_scope_all_dispatches_every_family(mocker, command, target):
+    """The default scope is the legacy behaviour: every command dispatches."""
+    handler, error = _run_scoped(mocker, IntegrationScope.ALL, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY)
+def test_scope_compliance_dispatches_compliance_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.COMPLIANCE, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + MODEL_FAMILY)
+def test_scope_compliance_rejects_other_families(mocker, command, target):
+    """Out-of-scope commands are not implemented in this integration, even with their key present.
+
+    Includes fetch-events: event collection lives in the event collector integration.
+    """
+    handler, error = _run_scoped(mocker, IntegrationScope.COMPLIANCE, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize("command, target", MODEL_FAMILY)
+def test_scope_model_dispatches_model_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.MODEL, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY + COMPLIANCE_FAMILY)
+def test_scope_model_rejects_other_families(mocker, command, target):
+    """Includes fetch-events: the model integration never collects events."""
+    handler, error = _run_scoped(mocker, IntegrationScope.MODEL, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize("command, target", LOG_COLLECTION_FAMILY)
+def test_scope_log_collection_dispatches_log_collection_family(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.LOG_COLLECTION, command, target)
+    error.assert_not_called()
+    handler.assert_called_once()
+
+
+@pytest.mark.parametrize("command, target", COMPLIANCE_FAMILY + MODEL_FAMILY)
+def test_scope_log_collection_rejects_other_families(mocker, command, target):
+    handler, error = _run_scoped(mocker, IntegrationScope.LOG_COLLECTION, command, target)
+    handler.assert_not_called()
+    assert "is not implemented" in error.call_args.args[0]
+
+
+@pytest.mark.parametrize(
+    "scope, expect_llm, expect_compliance",
+    [
+        (IntegrationScope.ALL, True, True),
+        (IntegrationScope.COMPLIANCE, False, True),
+        (IntegrationScope.MODEL, True, False),
+        (IntegrationScope.LOG_COLLECTION, False, True),
+    ],
+)
+def test_test_module_tests_only_in_scope_keys(mocker, scope, expect_llm, expect_compliance):
+    """Each integration verifies only its own key, even when the connector carries both profiles."""
+    mock_ucp(mocker, ALL_PROFILES)
+    llm_test = mocker.patch("AnthropicClaudeApiModule.module_test_llm", return_value="ok")
+    compliance_test = mocker.patch("AnthropicClaudeApiModule.module_test_compliance", return_value="ok")
+    results = mocker.patch("AnthropicClaudeApiModule.return_results")
+
+    run_anthropic_claude_integration(scope)
+
+    assert llm_test.called is expect_llm
+    assert compliance_test.called is expect_compliance
+    results.assert_called_once_with("ok")
+
+
+@pytest.mark.parametrize(
+    "scope, expected_fragment",
+    [
+        (IntegrationScope.COMPLIANCE, "'Compliance Access Key'"),
+        (IntegrationScope.MODEL, "'Messages API Key'"),
+        (IntegrationScope.LOG_COLLECTION, "'Compliance Access Key'"),
+    ],
+)
+def test_legacy_test_module_without_keys_names_the_scoped_key(mocker, scope, expected_fragment):
+    mocker.patch("AnthropicClaudeApiModule.should_use_ucp_auth", return_value=False)
+    mocker.patch("AnthropicClaudeApiModule.demisto.command", return_value="test-module")
+    mocker.patch("AnthropicClaudeApiModule.demisto.params", return_value={})
+    mocker.patch("AnthropicClaudeApiModule.demisto.args", return_value={})
+    error = mocker.patch("AnthropicClaudeApiModule.return_error")
+
+    run_anthropic_claude_integration(scope)
+
+    assert expected_fragment in error.call_args.args[0]
+
+
+def test_unknown_scope_fails_loudly():
+    """A typo in a shim must not silently turn every command into 'not implemented'."""
+    with pytest.raises(ValueError, match="Unknown integration scope"):
+        run_anthropic_claude_integration("modle")
+
+
+def test_get_messages_model_not_found_raises_actionable_error(requests_mock):
+    """
+    Given:
+        - An LLM client configured with a model that Anthropic has retired.
+    When:
+        - The Messages API responds with 404 not_found_error.
+    Then:
+        - The raised error names the model, says it may be retired, and points to the model parameters.
+    """
+    retired_model = "claude-sonnet-4-5"
+    client = AnthropicClient(url=BASE_URL, api_key="llm-key", model=retired_model, proxy=False, verify=False)
+    requests_mock.post(
+        f"{BASE_URL}v1/messages",
+        status_code=404,
+        json={"type": "error", "error": {"type": "not_found_error", "message": f"model: {retired_model}"}},
+    )
+
+    with pytest.raises(DemistoException) as exc_info:
+        client.get_messages(chat_context=[{"role": "user", "content": "test"}], completion_params={})
+
+    message = str(exc_info.value)
+    assert f"did not find the model '{retired_model}'" in message
+    assert "retired" in message
+    assert "Model (Optional - overrides selected choice)" in message
+    assert "not_found_error" in message
+    assert exc_info.value.res.status_code == 404
+
+
+def test_get_messages_other_http_error_is_not_rewritten(requests_mock):
+    """
+    Given:
+        - An LLM client.
+    When:
+        - The Messages API responds with a non-404 error (400 invalid_request_error).
+    Then:
+        - The original error is raised unchanged, without the retired-model hint.
+    """
+    client = build_llm_client()
+    requests_mock.post(
+        f"{BASE_URL}v1/messages",
+        status_code=400,
+        json={"type": "error", "error": {"type": "invalid_request_error", "message": "temperature is not supported"}},
+    )
+
+    with pytest.raises(DemistoException) as exc_info:
+        client.get_messages(chat_context=[{"role": "user", "content": "test"}], completion_params={"temperature": "0.5"})
+
+    message = str(exc_info.value)
+    assert "invalid_request_error" in message
+    assert "retired" not in message

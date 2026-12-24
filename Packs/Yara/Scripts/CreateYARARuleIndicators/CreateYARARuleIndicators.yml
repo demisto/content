@@ -9,6 +9,8 @@ args:
   required: false
   defaultValue: 'false'
   description: Create relationships with CVEs, Attack Patterns and APTs.
+comment: |-
+  Note: The extraction output is limited to 1000 values per indicator type.
 commonfields:
   id: 'CreateYARARuleIndicators'
   version: -1
