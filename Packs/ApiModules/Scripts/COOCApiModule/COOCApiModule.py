@@ -158,20 +158,24 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: list = None)
         "account_id": account_id,
         "outpost_id": cloud_info_context.get("outpostID"),
         "cloud_type": cloud_type,
+        "duration_in_seconds": 300,  # 5 minutes
     }
 
     if scopes:
         request_data["scopes"] = scopes
 
     demisto.debug(f"[COOC API] Request data for credentials retrieval: {request_data}")
-    response = None
+    # Never log or raise the response body, it may contain credentials. Only its status is safe to expose.
+    status_info = ""
 
     try:
         response = demisto._platformAPICall(path=GET_CTS_ACCOUNTS_TOKEN, method="POST", data={"request_data": request_data})
+        if status := response.get("status"):
+            status_info = f" Response status: {status}."
         raw_data = response.get("data")
 
         if not raw_data:
-            raise ValueError(f"No 'data' field in CTS response: {response}")
+            raise ValueError(f"No 'data' field in CTS response.{status_info}")
 
         if isinstance(raw_data, str):
             res_json = json.loads(raw_data)
@@ -186,11 +190,15 @@ def get_cloud_credentials(cloud_type: str, account_id: str, scopes: list = None)
 
         expiration_time = credentials.get("expiration_time")
         demisto.debug(f"[COOC API] {account_id}: Received credentials. Expiration time: {expiration_time}")
+
         return credentials
 
     except Exception as e:
-        demisto.debug(f"[COOC API] {account_id}: Error while retrieving credentials: {str(e)}. Response: {response}")
-        raise DemistoException(f"Failed to get credentials from CTS: {str(e)}. Response: {response}")
+        error_message = f"Failed to get credentials from CTS: {str(e)}"
+        if status_info not in error_message:
+            error_message += f".{status_info}"
+        demisto.debug(f"[COOC API] {account_id}: {error_message}")
+        raise DemistoException(error_message)
 
 
 def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1) -> list:

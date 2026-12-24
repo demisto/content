@@ -172,6 +172,33 @@ def test_get_cloud_credentials_parse_error(mocker):
     assert "Failed to get credentials from CTS" in str(excinfo.value)
 
 
+def test_get_cloud_credentials_error_does_not_leak_token(mocker):
+    """
+    Given: A successful CTS response which contains credentials but fails to be processed.
+    When: The get_cloud_credentials function is called.
+    Then: Neither the raised exception nor the debug logs contain the access token.
+    """
+    mocker.patch.object(demisto, "callingContext", {"context": {}})
+    debug = mocker.patch.object(demisto, "debug")
+    # The final closing brace is intentionally missing, so parsing fails while the response still holds the credentials.
+    api_response = {
+        "status": 200,
+        "data": '{"data":{"expiration_time":1798037742000,"access_token":"access-token","key":"key-content",'
+        '"session_token":"session-token","x_data":null}',
+    }
+    mocker.patch.object(demisto, "_platformAPICall", return_value=api_response)
+
+    with pytest.raises(DemistoException) as excinfo:
+        get_cloud_credentials(CloudTypes.AWS.value, account_id="test-account-id")
+
+    assert "access-token" not in str(excinfo.value)
+    assert "access-token" not in str(debug.call_args_list)
+    assert "key-content" not in str(excinfo.value)
+    assert "key-content" not in str(debug.call_args_list)
+    assert "session-token" not in str(excinfo.value)
+    assert "session-token" not in str(debug.call_args_list)
+
+
 def test_get_accounts_by_connector_id_with_max_results(mocker):
     """
     Given: A connector_id parameter and max_results parameter.
