@@ -10,8 +10,10 @@
         "fieldCliNameToExtractSettings": {
             "gibrelatedindicatorsdata": {
                 "extractAsIsIndicatorTypeId": "",
-                "extractIndicatorTypesIDs": [],
-                "isExtractingAllIndicatorTypes": true
+                "extractIndicatorTypesIDs": [
+                    "urlRep"
+                ],
+                "isExtractingAllIndicatorTypes": false
             }
         },
         "mode": "Specific"

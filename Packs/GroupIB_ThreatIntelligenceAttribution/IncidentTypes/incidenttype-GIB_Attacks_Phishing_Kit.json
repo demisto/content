@@ -12,6 +12,13 @@
                 "extractAsIsIndicatorTypeId": "",
                 "extractIndicatorTypesIDs": [],
                 "isExtractingAllIndicatorTypes": true
+            },
+            "gibrelatedemails": {
+                "extractAsIsIndicatorTypeId": "",
+                "extractIndicatorTypesIDs": [
+                    "emailRep"
+                ],
+                "isExtractingAllIndicatorTypes": false
             }
         },
         "mode": "Specific"
