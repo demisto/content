@@ -41,6 +41,8 @@ Select **Access Control**, for the **Infrastructure** function, grant **View** r
 For the **URL List**, set to **Manage and Apply**.
 ![Manage and Apply](../../doc_files/NetskopeAPIv2_step2_manage_and_apply.png)
 
+To use the destination profile commands, add the `/api/v2/profiles/destinations` endpoint to the token scope of the Service Account (**Settings > Administration > Administrators & Roles > Administrators > Service Account**) with the **Read** or **Read + Write** privilege.
+
 #### For DLP
 
 For **DLP Incident**, set to **View**.
@@ -1177,6 +1179,228 @@ Fetch DLP incidents.
 > |Object Id|Status|Severity|Activity|Assignee|Timestamp|Acting User|App|Instance Id|Object Type|
 > |---|---|---|---|---|---|---|---|---|---|
 > | 12 | new | High | FormPost | None | 1725903291 | None | Form |
+
+### netskope-destination-profile-list
+
+---
+
+Get a destination profile by ID, or list destination profiles. Destination profiles are the successor to URL lists.
+
+#### Base Command
+
+`netskope-destination-profile-list`
+
+#### Input
+
+| **Argument Name** | **Description**                                                                                                                                      | **Required** |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| profile_id        | The destination profile ID (UUID). When supplied, returns that single profile and the list arguments are ignored.                                    | Optional     |
+| details           | Whether to return the profile values in the response body. Used only when profile_id is supplied. Default is true. Possible values are: true, false. | Optional     |
+| filter            | Filter expression. Used only when profile_id is not supplied.                                                                                        | Optional     |
+| fields            | Comma-separated field names to return. Used only when profile_id is not supplied.                                                                    | Optional     |
+| sortby            | The field to sort by. Used only when profile_id is not supplied. Default is name. Possible values are: name, create_time, modify_time.               | Optional     |
+| sortorder         | The sort direction. Used only when profile_id is not supplied. Default is asc. Possible values are: asc, desc.                                       | Optional     |
+| limit             | The maximum number of profiles to return (page size). Maximum value: 100. Used only when profile_id is not supplied. Default is 50.                  | Optional     |
+| offset            | The zero-based offset of the first profile to return. Used only when profile_id is not supplied. Default is 0.                                       | Optional     |
+
+#### Context Output
+
+| **Path**                                 | **Type** | **Description**                                                                                    |
+| ---------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| Netskope.DestinationProfile.id           | String   | The destination profile ID (UUID).                                                                 |
+| Netskope.DestinationProfile.name         | String   | The destination profile name.                                                                      |
+| Netskope.DestinationProfile.description  | String   | The destination profile description.                                                               |
+| Netskope.DestinationProfile.type         | String   | The matching type for the profile values (regex, sensitive, or insensitive).                       |
+| Netskope.DestinationProfile.values       | String   | The destination URLs and domains in the profile.                                                   |
+| Netskope.DestinationProfile.values_count | Number   | The number of values in the profile.                                                               |
+| Netskope.DestinationProfile.label_ids    | String   | The label IDs associated with the profile.                                                         |
+| Netskope.DestinationProfile.status       | String   | The deployment status of the profile (pending-create, pending-update, pending-delete, or applied). |
+| Netskope.DestinationProfile.create_by    | String   | The user or token that created the profile.                                                        |
+| Netskope.DestinationProfile.create_time  | Date     | The profile creation time.                                                                         |
+| Netskope.DestinationProfile.modify_by    | String   | The user or token that last modified the profile.                                                  |
+| Netskope.DestinationProfile.modify_time  | Date     | The profile last modification time.                                                                |
+
+### netskope-destination-profile-create
+
+---
+
+Create a destination profile.
+
+#### Base Command
+
+`netskope-destination-profile-create`
+
+#### Input
+
+| **Argument Name** | **Description**                                                                                               | **Required** |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- | ------------ |
+| name              | The profile name. Maximum length: 100 characters.                                                             | Required     |
+| type              | The matching type for the profile values. Possible values are: regex, sensitive, insensitive.                 | Required     |
+| description       | The profile description. Maximum length: 200 characters.                                                      | Optional     |
+| values            | A comma-separated list of destination URLs or domains (for example, *.example.com).                           | Optional     |
+| label_ids         | A comma-separated list of label IDs to associate with the profile.                                            | Optional     |
+| interactive       | Whether to create the profile in a pending state. Default is false. Possible values are: true, false.         | Optional     |
+| details           | Whether to return the profile values in the response body. Default is true. Possible values are: true, false. | Optional     |
+
+#### Context Output
+
+| **Path**                                 | **Type** | **Description**                                                                                    |
+| ---------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| Netskope.DestinationProfile.id           | String   | The destination profile ID (UUID).                                                                 |
+| Netskope.DestinationProfile.name         | String   | The destination profile name.                                                                      |
+| Netskope.DestinationProfile.description  | String   | The destination profile description.                                                               |
+| Netskope.DestinationProfile.type         | String   | The matching type for the profile values (regex, sensitive, or insensitive).                       |
+| Netskope.DestinationProfile.values       | String   | The destination URLs and domains in the profile.                                                   |
+| Netskope.DestinationProfile.values_count | Number   | The number of values in the profile.                                                               |
+| Netskope.DestinationProfile.label_ids    | String   | The label IDs associated with the profile.                                                         |
+| Netskope.DestinationProfile.status       | String   | The deployment status of the profile (pending-create, pending-update, pending-delete, or applied). |
+| Netskope.DestinationProfile.create_by    | String   | The user or token that created the profile.                                                        |
+| Netskope.DestinationProfile.create_time  | Date     | The profile creation time.                                                                         |
+| Netskope.DestinationProfile.modify_by    | String   | The user or token that last modified the profile.                                                  |
+| Netskope.DestinationProfile.modify_time  | Date     | The profile last modification time.                                                                |
+
+### netskope-destination-profile-update
+
+---
+
+Update a destination profile. Only the supplied arguments are sent.
+
+#### Base Command
+
+`netskope-destination-profile-update`
+
+#### Input
+
+| **Argument Name** | **Description**                                                                                                                 | **Required** |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| profile_id        | The destination profile ID (UUID). Use the netskope-destination-profile-list command to get profile IDs.                        | Required     |
+| name              | The updated profile name. Maximum length: 100 characters.                                                                       | Optional     |
+| description       | The updated profile description. Maximum length: 200 characters.                                                                | Optional     |
+| type              | The matching type for the profile values. Required when values is supplied. Possible values are: regex, sensitive, insensitive. | Optional     |
+| values            | A comma-separated list of destination URLs or domains. Replaces the existing values.                                            | Optional     |
+| label_ids         | A comma-separated list of label IDs to associate with the profile.                                                              | Optional     |
+| interactive       | Whether to leave the change pending instead of applying it immediately. Default is false. Possible values are: true, false.     | Optional     |
+| details           | Whether to return the profile values in the response body. Default is true. Possible values are: true, false.                   | Optional     |
+
+#### Context Output
+
+| **Path**                                 | **Type** | **Description**                                                                                    |
+| ---------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| Netskope.DestinationProfile.id           | String   | The destination profile ID (UUID).                                                                 |
+| Netskope.DestinationProfile.name         | String   | The destination profile name.                                                                      |
+| Netskope.DestinationProfile.description  | String   | The destination profile description.                                                               |
+| Netskope.DestinationProfile.type         | String   | The matching type for the profile values (regex, sensitive, or insensitive).                       |
+| Netskope.DestinationProfile.values       | String   | The destination URLs and domains in the profile.                                                   |
+| Netskope.DestinationProfile.values_count | Number   | The number of values in the profile.                                                               |
+| Netskope.DestinationProfile.label_ids    | String   | The label IDs associated with the profile.                                                         |
+| Netskope.DestinationProfile.status       | String   | The deployment status of the profile (pending-create, pending-update, pending-delete, or applied). |
+| Netskope.DestinationProfile.create_by    | String   | The user or token that created the profile.                                                        |
+| Netskope.DestinationProfile.create_time  | Date     | The profile creation time.                                                                         |
+| Netskope.DestinationProfile.modify_by    | String   | The user or token that last modified the profile.                                                  |
+| Netskope.DestinationProfile.modify_time  | Date     | The profile last modification time.                                                                |
+
+### netskope-destination-profile-delete
+
+---
+
+Delete a destination profile.
+
+#### Base Command
+
+`netskope-destination-profile-delete`
+
+#### Input
+
+| **Argument Name** | **Description**                                                                                          | **Required** |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------ |
+| profile_id        | The destination profile ID (UUID). Use the netskope-destination-profile-list command to get profile IDs. | Required     |
+
+#### Context Output
+
+There is no context output for this command.
+
+### netskope-custom-category-list
+
+---
+
+Get a custom category by ID, or list custom categories.
+
+#### Base Command
+
+`netskope-custom-category-list`
+
+#### Input
+
+| **Argument Name** | **Description**                                                                                                                                         | **Required** |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| category_id       | The custom category ID (UUID). When supplied, returns that single category and the list arguments are ignored.                                          | Optional     |
+| details           | Whether to return the category details in the response body. Used only when category_id is supplied. Default is true. Possible values are: true, false. | Optional     |
+| filter            | Filter expression. Used only when category_id is not supplied.                                                                                          | Optional     |
+| sortby            | The field to sort by. Used only when category_id is not supplied.                                                                                       | Optional     |
+| sortorder         | The sort direction. Used only when category_id is not supplied.                                                                                         | Optional     |
+| offset            | The zero-based offset of the first category to return. Used only when category_id is not supplied.                                                      | Optional     |
+| limit             | The maximum number of categories to return (page size). Used only when category_id is not supplied. Default is 50.                                      | Optional     |
+
+#### Context Output
+
+| **Path**                                               | **Type** | **Description**                                                                                            |
+| ------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| Netskope.CustomCategory.id                             | String   | The custom category ID (UUID).                                                                             |
+| Netskope.CustomCategory.name                           | String   | The custom category name.                                                                                  |
+| Netskope.CustomCategory.description                    | String   | The custom category description.                                                                           |
+| Netskope.CustomCategory.included_predefined_categories | String   | The IDs of the predefined categories included in the custom category.                                      |
+| Netskope.CustomCategory.included_url_lists             | String   | The IDs of the URL lists included in the custom category.                                                  |
+| Netskope.CustomCategory.excluded_url_lists             | String   | The IDs of the URL lists excluded from the custom category.                                                |
+| Netskope.CustomCategory.included_destination_profiles  | String   | The IDs of the destination profiles included in the custom category.                                       |
+| Netskope.CustomCategory.excluded_destination_profiles  | String   | The IDs of the destination profiles excluded from the custom category.                                     |
+| Netskope.CustomCategory.status                         | String   | The deployment status of the custom category (pending-create, pending-update, pending-delete, or applied). |
+| Netskope.CustomCategory.create_by                      | String   | The user or token that created the custom category.                                                        |
+| Netskope.CustomCategory.create_time                    | Date     | The custom category creation time.                                                                         |
+| Netskope.CustomCategory.modify_by                      | String   | The user or token that last modified the custom category.                                                  |
+| Netskope.CustomCategory.modify_time                    | Date     | The custom category last modification time.                                                                |
+
+### netskope-custom-category-update
+
+---
+
+Update a custom category. Only the supplied arguments are sent. Use this command to re-point a category from URL lists to destination profiles.
+
+#### Base Command
+
+`netskope-custom-category-update`
+
+#### Input
+
+| **Argument Name**              | **Description**                                                                                                             | **Required** |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| category_id                    | The custom category ID (UUID). Use the netskope-custom-category-list command to get category IDs.                           | Required     |
+| name                           | The updated category name. Must be unique per tenant. Maximum length: 100 characters.                                       | Optional     |
+| description                    | The updated category description. Maximum length: 200 characters.                                                           | Optional     |
+| included_predefined_categories | A comma-separated list of predefined category IDs (numeric strings) to include.                                             | Optional     |
+| included_url_lists             | A comma-separated list of URL list IDs (numeric strings) to include.                                                        | Optional     |
+| excluded_url_lists             | A comma-separated list of URL list IDs (numeric strings) to exclude.                                                        | Optional     |
+| included_destination_profiles  | A comma-separated list of destination profile IDs (UUIDs) to include.                                                       | Optional     |
+| excluded_destination_profiles  | A comma-separated list of destination profile IDs (UUIDs) to exclude.                                                       | Optional     |
+| interactive                    | Whether to leave the change pending instead of applying it immediately. Default is false. Possible values are: true, false. | Optional     |
+| details                        | Whether to return the category details in the response body. Default is true. Possible values are: true, false.             | Optional     |
+
+#### Context Output
+
+| **Path**                                               | **Type** | **Description**                                                                                            |
+| ------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| Netskope.CustomCategory.id                             | String   | The custom category ID (UUID).                                                                             |
+| Netskope.CustomCategory.name                           | String   | The custom category name.                                                                                  |
+| Netskope.CustomCategory.description                    | String   | The custom category description.                                                                           |
+| Netskope.CustomCategory.included_predefined_categories | String   | The IDs of the predefined categories included in the custom category.                                      |
+| Netskope.CustomCategory.included_url_lists             | String   | The IDs of the URL lists included in the custom category.                                                  |
+| Netskope.CustomCategory.excluded_url_lists             | String   | The IDs of the URL lists excluded from the custom category.                                                |
+| Netskope.CustomCategory.included_destination_profiles  | String   | The IDs of the destination profiles included in the custom category.                                       |
+| Netskope.CustomCategory.excluded_destination_profiles  | String   | The IDs of the destination profiles excluded from the custom category.                                     |
+| Netskope.CustomCategory.status                         | String   | The deployment status of the custom category (pending-create, pending-update, pending-delete, or applied). |
+| Netskope.CustomCategory.create_by                      | String   | The user or token that created the custom category.                                                        |
+| Netskope.CustomCategory.create_time                    | Date     | The custom category creation time.                                                                         |
+| Netskope.CustomCategory.modify_by                      | String   | The user or token that last modified the custom category.                                                  |
+| Netskope.CustomCategory.modify_time                    | Date     | The custom category last modification time.                                                                |
 
 ### get-mapping-fields
 
