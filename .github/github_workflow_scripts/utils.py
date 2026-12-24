@@ -37,6 +37,9 @@ ORGANIZATION_NAME = "demisto"
 REPO_NAME = "content"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 
+# pack support levels which are reviewed at the XSOAR level
+XSOAR_REVIEW_SUPPORT_LEVELS = ("xsoar", "preview")
+
 # override print so we have a timestamp with each print
 org_print = print
 CallArgs = Iterable[tuple[Any] | tuple[Any, dict]]
