@@ -457,8 +457,8 @@ def test_convert_epoch_to_timestamp_milliseconds(mock_debug):
     result = convert_epoch_to_timestamp(epoch_milliseconds)
 
     assert result == expected_datetime
-    # For milliseconds, debug should be called with the appropriate message
-    mock_debug.assert_called_once_with(f"converting {epoch_milliseconds} epoch milliseconds to timestamp")
+    # Called once per event, so it must not log (each log is a server round trip, XSUP-81993)
+    mock_debug.assert_not_called()
 
 
 @patch("GenericAPIEventCollector.demisto.debug")
@@ -471,8 +471,8 @@ def test_convert_epoch_to_timestamp_microseconds(mock_debug):
     result = convert_epoch_to_timestamp(epoch_microseconds)
 
     assert result == expected_datetime
-    # For microseconds, debug should be called with the appropriate message
-    mock_debug.assert_called_once_with(f"converting {epoch_microseconds} epoch microseconds to timestamp")
+    # Called once per event, so it must not log (each log is a server round trip, XSUP-81993)
+    mock_debug.assert_not_called()
 
 
 @patch("GenericAPIEventCollector.demisto.debug")
@@ -1695,3 +1695,26 @@ def test_derive_authorize_url_edge_cases(token_url, expected):
     Then: a well-formed authorize URL is produced without empty or doubled path segments.
     """
     assert derive_authorize_url(token_url) == expected
+
+
+def test_fetch_events_logging_does_not_scale_with_event_count(mocker):
+    """
+    Given: a response with many events, most older than the last fetch and several with a bad timestamp.
+    When: fetch_events processes them.
+    Then: the number of demisto.debug/error calls does not grow with the event count, because each
+          call is a synchronous server round trip that made large fetches time out (XSUP-81993).
+    """
+    mock_debug = mocker.patch.object(demisto, "debug")
+    mock_error = mocker.patch.object(demisto, "error")
+    old_events = [{"datetime": "2020-04-16T16:36:26", "seq": i} for i in range(500)]
+    bad_events = [{"datetime": "NOT-A-TIMESTAMP", "seq": 1000 + i} for i in range(5)]
+    client = RecordingClient([{"items": old_events + bad_events + [{"datetime": "2026-10-12T00:00:00", "seq": 9999}]}])
+
+    _, events = run_fetch(client, {"id_keys": "seq", "id_type": "string"}, {"@first_fetch_datetime": "2026-10-11T00:00:00"})
+
+    assert [event["seq"] for event in events] == [9999]
+    assert mock_debug.call_count < 30
+    mock_error.assert_called_once()
+    summary = next(call.args[0] for call in mock_debug.call_args_list if call.args[0].startswith("Processed "))
+    assert "506 events: 1 new, 500 older than" in summary
+    assert "5 with an unparsable timestamp" in summary
