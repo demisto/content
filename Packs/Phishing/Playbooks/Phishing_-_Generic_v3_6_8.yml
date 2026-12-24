@@ -3525,7 +3525,7 @@ tasks:
       id: 0e039379-221b-42da-ad7b-fe9dea4a909b
       version: -1
       name: Search And Delete Emails - Generic v2
-      description: 'This playbook searches and deletes emails with similar attributes of a malicious email using one of the following integrations: * EWS * Microsoft Graph Security * Gmail * Agari Phishing Defense.'
+      description: 'This playbook searches and deletes emails with similar attributes of a malicious email using one of the following integrations: * EWS * Microsoft Graph Security * Gmail * Agari Phishing Defense. With Microsoft Graph Security, emails must match the sender, the subject and, if available, at least one attachment name (.eml and .msg files are ignored). Attachment names that contain commas may not match. If the email is not found, edit the MsgKQL value in this task.'
       playbookName: Search And Delete Emails - Generic v2
       type: playbook
       iscommand: false
@@ -3547,7 +3547,8 @@ tasks:
       MsgDeleteType:
         simple: ${inputs.MsgDeleteType}
       MsgKQL:
-        simple: from:${incident.reportedemailfrom} AND subject:"${incident.reportedemailsubject}"
+        simple: |-
+          from:${incident.reportedemailfrom} AND subject:"${incident.reportedemailsubject}"${.=(p => typeof p === 'string' ? p.replace(/([.][a-z0-9]*[a-z][a-z0-9]*) *, */gi, '$1|').split('|') : p)((l => l.length ? l : (val.incident.attachmentname || ''))([].concat(val.Email || []).reduce((a, e) => a.concat((e && e.AttachmentNames) || []), []))).map(s => String(s).split('"').join('').trim()).filter((s, i, a) => s && a.indexOf(s) === i && !/[.](eml|msg)$/i.test(s)).map(s => 'attachmentnames:"' + s + '"').join(' OR ').replace(/^(.+)$/, ' AND ($1)')}
       MsgMailboxExclusion:
         simple: ${inputs.MsgMailboxExclusion}
       MsgMailboxScope:
