@@ -16,14 +16,62 @@ import IsMalicious
         ({"malicious": False, "sources": [{"name": "context-only"}]}, 0),
         ({"malicious": False, "riskScore": {"score": 0, "level": "safe"}}, 0),
         ({"malicious": True, "delisted": True}, 0),
-        ({"malicious": True, "evidence": {"verdict": "malicious"}}, 3),
-        ({"malicious": False, "evidence": {"verdict": "suspicious"}}, 2),
-        ({"malicious": False, "evidence": {"verdict": "clean"}}, 1),
+        ({"malicious": True, "delisted": True, "evidence": {"recommendedAction": "block"}}, 0),
         ({"malicious": True}, 3),
+        # evidence.verdict is the API risk level, never "clean": no response maps to a good score.
+        ({"malicious": False, "evidence": {"verdict": "clean"}}, 0),
+        ({"malicious": False, "evidence": {"verdict": "safe", "recommendedAction": "allow"}}, 0),
+        ({"malicious": False, "evidence": None}, 0),
+        ({"malicious": False, "evidence": {"recommendedAction": ["block"]}}, 0),
     ],
 )
 def test_dbot_mapping(response, expected):
     assert dbot_verdict(response)[0] == expected
+
+
+@pytest.mark.parametrize(
+    "action,expected",
+    [
+        ("block", (Common.DBotScore.BAD, "malicious")),
+        ("escalate", (Common.DBotScore.BAD, "high risk")),
+        ("review", (Common.DBotScore.SUSPICIOUS, "suspicious")),
+        ("monitor", (Common.DBotScore.NONE, "low risk")),
+        ("allow", (Common.DBotScore.NONE, "not listed")),
+    ],
+)
+def test_dbot_follows_recommended_action(action, expected):
+    assert dbot_verdict({"malicious": False, "evidence": {"verdict": "high", "recommendedAction": action}}) == expected
+
+
+def test_high_risk_ip_without_scanner_flag_is_bad():
+    """An IP scored high from blocklist listings but flagged by no scanner carries malicious=false."""
+    response = {
+        "malicious": False,
+        "riskScore": {"score": 79, "level": "high"},
+        "blocklistHits": 20,
+        "evidence": {"verdict": "high", "score": 79, "recommendedAction": "escalate"},
+    }
+    assert dbot_verdict(response) == (Common.DBotScore.BAD, "high risk")
+
+
+@pytest.mark.parametrize(
+    "risk_level,expected",
+    [
+        ("critical", (Common.DBotScore.BAD, "high risk")),
+        ("high", (Common.DBotScore.BAD, "high risk")),
+        ("medium", (Common.DBotScore.SUSPICIOUS, "suspicious")),
+        ("low", (Common.DBotScore.NONE, "unknown")),
+        ("safe", (Common.DBotScore.NONE, "unknown")),
+        ("unknown", (Common.DBotScore.NONE, "unknown")),
+    ],
+)
+def test_risk_level_fallback_without_recommended_action(risk_level, expected):
+    assert dbot_verdict({"malicious": False, "evidence": {"verdict": risk_level}}) == expected
+
+
+def test_unknown_hash_stays_unknown_whatever_the_action():
+    response = {"malicious": False, "lookupStatus": "unknown", "evidence": {"verdict": "unknown", "recommendedAction": "review"}}
+    assert dbot_verdict(response) == (Common.DBotScore.NONE, "unknown")
 
 
 def client():
@@ -78,7 +126,7 @@ def test_standard_and_vendor_context(kind, value, context):
     c = Mock()
     c.check.return_value = {
         "malicious": True,
-        "evidence": {"verdict": "malicious", "reasons": ["synthetic"]},
+        "evidence": {"verdict": "critical", "recommendedAction": "block", "reasons": ["synthetic"]},
         "riskScore": {"score": 90},
         "confidence": {"score": 60},
         "blocklistHits": 2,
