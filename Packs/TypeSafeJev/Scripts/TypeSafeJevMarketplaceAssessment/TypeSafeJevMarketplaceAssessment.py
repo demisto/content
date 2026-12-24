@@ -5,6 +5,7 @@
 import json
 import re
 import traceback
+import uuid
 from datetime import datetime, UTC
 from functools import cmp_to_key
 from typing import Any
@@ -16,7 +17,59 @@ except ModuleNotFoundError:
     # Cortex automation runtimes inject `demisto`; demistomock is a local test shim.
     pass
 
-from CommonServerPython import *  # noqa: F401,F403
+# Marketplace pack builds unify CommonServerPython into the uploaded script.
+# A raw XSIAM upload of this file does not, so keep the required import for
+# content CI and fall back to the helpers this automation actually uses.
+_common_server_python: Any = None
+try:
+    import CommonServerPython as _imported_common_server_python
+
+    _common_server_python = _imported_common_server_python
+except ModuleNotFoundError:
+    pass
+
+if _common_server_python is not None:
+    from CommonServerPython import *  # noqa: F401,F403
+else:
+
+    class CommandResults:  # type: ignore[no-redef]
+        """Small runtime-neutral result container for Cortex automation workers."""
+
+        def __init__(self, readable_output=None, outputs_prefix=None, outputs=None, **_kwargs):
+            self.readable_output = readable_output
+            self.outputs_prefix = outputs_prefix
+            self.outputs = outputs
+
+    def is_error(entry):  # type: ignore[no-redef]
+        """Return whether an executeCommand result represents an error."""
+        return isinstance(entry, dict) and (entry.get("Type") == 4 or bool(entry.get("Error")))
+
+    def argToBoolean(value):  # type: ignore[no-redef]
+        """Convert common XSOAR boolean argument representations."""
+        if isinstance(value, bool):
+            return value
+        return str(value or "").strip().lower() in ("1", "true", "yes", "y", "on")
+
+    def return_results(result):  # type: ignore[no-redef]
+        """Return outputs and context using the injected Cortex demisto API."""
+        demisto.results(
+            {
+                "Type": 1,
+                "ContentsFormat": "json",
+                "Contents": result.outputs,
+                "HumanReadable": result.readable_output,
+                "EntryContext": {result.outputs_prefix: result.outputs},
+            }
+        )
+
+    def return_error(message, error=None, outputs=None):  # type: ignore[no-redef]
+        """Return a failed automation result without CommonServerPython helpers."""
+        if error is not None:
+            demisto.error(str(error))
+        demisto.results({"Type": 4, "ContentsFormat": "text", "Contents": message})
+        if outputs:
+            demisto.results({"Type": 1, "ContentsFormat": "json", "Contents": outputs})
+
 
 CONTEXT = "TypeSafeJevMarketplace"
 MODEL_DEFAULT = "jev-1.13.0"
@@ -570,6 +623,13 @@ def prepare_ai(snapshot, instance, model):
     question_json = json.dumps(questions)
     if len(question_json) > 500000:
         raise ValueError("Analysis payload exceeds configured budget; no evidence was truncated")
+    run_id = uuid.uuid4().hex
+
+    def batch_json(entries, entry_questions):
+        return json.dumps(
+            {"run_id": run_id, "items": entries, "StateJSON": state_json, "QuestionsJSON": json.dumps(entry_questions)}
+        )
+
     batches: list[str] = []
     batch_items: list[dict[str, Any]] = []
     batch_questions: dict[str, Any] = {}
@@ -578,9 +638,7 @@ def prepare_ai(snapshot, instance, model):
         for key in (item["id"], item["id"] + "_component"):
             trial[key] = questions[key]
         if batch_items and (len(json.dumps(trial)) > 32000 or len(batch_items) >= 5):
-            batches.append(
-                json.dumps({"items": batch_items, "StateJSON": state_json, "QuestionsJSON": json.dumps(batch_questions)})
-            )
+            batches.append(batch_json(batch_items, batch_questions))
             batch_items, batch_questions = [], {}
             trial = {item["id"]: questions[item["id"]], item["id"] + "_component": questions[item["id"] + "_component"]}
         if len(json.dumps(trial)) > 60000:
@@ -588,7 +646,7 @@ def prepare_ai(snapshot, instance, model):
         batch_questions = trial
         batch_items.append(item)
     if batch_items:
-        batches.append(json.dumps({"items": batch_items, "StateJSON": state_json, "QuestionsJSON": json.dumps(batch_questions)}))
+        batches.append(batch_json(batch_items, batch_questions))
     if len(batches) > 100:
         raise ValueError("Analysis batch count exceeds the playbook loop limit")
     return {
@@ -596,6 +654,7 @@ def prepare_ai(snapshot, instance, model):
         "model_alias": model,
         "collected_at": snapshot["collected_at"],
         "prepared_at": now_iso(),
+        "run_id": run_id,
         "StateJSON": state_json,
         "QuestionsJSON": question_json,
         "Required": bool(items),
@@ -607,25 +666,35 @@ def prepare_ai(snapshot, instance, model):
 
 def normalize_analysis(plan, response):
     response = parse(response)
-    if isinstance(response, list):
-        values = response
-    else:
-        values = [response]
+    run_id = str(plan.get("run_id") or "").strip()
+    if not run_id:
+        raise ValueError("Review plan has no run_id; rerun the playbook from collection")
     expected = {key for item in plan["items"] for key in (item["id"], item["id"] + "_component")}
     answers: dict[str, Any] = {}
-    model, batches = None, 0
-    while values:
-        value = parse(values.pop(0))
+    model, batches, stale = None, 0, 0
+
+    # Walk envelopes in append order so later results stay later.
+    # Ignore results stamped for another run. Within this run, a repeated
+    # question keeps the most recent answer instead of failing the playbook.
+    def walk(value, stamp):
+        nonlocal model, batches, stale
+        value = parse(value)
         if value is None:
-            continue
+            return
         if isinstance(value, list):
-            values.extend(value)
-            continue
+            for child in value:
+                walk(child, stamp)
+            return
         if not isinstance(value, dict):
             raise ValueError("Jev returned an invalid result")
+        if "run_id" in value:
+            stamp = str(value.get("run_id") or "").strip()
         if any(k in value for k in ("result", "Contents", "response")):
-            values.append(value.get("result", value.get("Contents", value.get("response"))))
-            continue
+            walk(value.get("result", value.get("Contents", value.get("response"))), stamp)
+            return
+        if stamp != run_id:
+            stale += 1
+            return
         if not isinstance(value.get("answers"), dict):
             raise ValueError("Jev answers are missing")
         if value.get("model") != plan["model_alias"]:
@@ -635,10 +704,12 @@ def normalize_analysis(plan, response):
         for key, answer in value["answers"].items():
             if key not in expected:
                 raise ValueError("Jev result contains a question outside this review plan")
-            if key in answers and answers[key] != answer:
-                raise ValueError("Conflicting Jev answers were returned")
             answers[key] = answer
+
+    walk(response, None)
     if not batches:
+        if stale:
+            raise ValueError(f"No Jev batches from this run were received ({stale} from other runs ignored)")
         raise ValueError("No Jev batches were received")
     decisions = []
     for item in plan["items"]:
@@ -1742,8 +1813,22 @@ def main(args):
     elif action == "unpack_ai":
         key, value = CONTEXT + ".Batch", parse(args.get("batch_json"))
     elif action == "wrap_ai":
+        run_id = args.get("run_id")
+        if isinstance(run_id, str) and run_id.strip().startswith("["):
+            try:
+                run_id = json.loads(run_id)
+            except ValueError:
+                pass
+        if isinstance(run_id, list):
+            run_id = run_id[-1] if run_id else ""
+        run_id = str(run_id or "").strip()
+        if not run_id:
+            raise ValueError("run_id is required for wrap_ai")
         raw = parse(args.get("analysis_response"))
-        key, value = CONTEXT + ".AnalystBatch", [{"result": raw[0] if isinstance(raw, list) and len(raw) == 1 else raw}]
+        key, value = (
+            CONTEXT + ".AnalystBatch",
+            [{"run_id": run_id, "result": raw[0] if isinstance(raw, list) and len(raw) == 1 else raw}],
+        )
     elif action == "apply_ai":
         key, value = CONTEXT + ".Assessment", apply_ai(args.get("review_plan"), args.get("analysis_response"), instance)
     elif action == "install":
@@ -1790,7 +1875,7 @@ def main(args):
     return_results(CommandResults(readable_output=json.dumps(value, indent=2), outputs_prefix=key, outputs=value))
 
 
-if __name__ in ("__builtin__", "__main__"):
+if __name__ in ("__main__", "__builtin__", "builtins"):
     try:
         main(demisto.args())
     except Exception as exc:  # noqa: BLE001 - surface safe, actionable automation errors

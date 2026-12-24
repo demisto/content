@@ -46,6 +46,8 @@ args:
   name: analysis_response
 - description: Serialized release evidence batch supplied to the analysis sub-playbook.
   name: batch_json
+- description: Run ID stamped on the current review plan and batch. Required for wrap_ai.
+  name: run_id
 - description: TypeSafeJevMarketplace.Installation result (for action=review).
   name: installation
 - description: Pack ID (e.g. HelloWorld, Core). Required for pack_detail and close_review.

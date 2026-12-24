@@ -93,7 +93,11 @@ def test_choice_validation_rejects_malformed_distributions():
 
 def test_analysis_rejects_unknown_questions_and_binds_selected_component():
     component = {"id": "instance-1", "pack_id": "ExamplePack", "enabled": True}
-    plan = {"model_alias": "jev-1.13.0", "items": [{"id": "release_0", "key": "pack:2.0.0", "candidates": [component]}]}
+    plan = {
+        "model_alias": "jev-1.13.0",
+        "run_id": "run-1",
+        "items": [{"id": "release_0", "key": "pack:2.0.0", "candidates": [component]}],
+    }
     response = {
         "model": "jev-1.13.0",
         "answers": {
@@ -111,13 +115,13 @@ def test_analysis_rejects_unknown_questions_and_binds_selected_component():
             },
         },
     }
-    decision = marketplace.normalize_analysis(plan, response)[0]
+    decision = marketplace.normalize_analysis(plan, {"run_id": "run-1", "result": response})[0]
     assert decision["key"] == "pack:2.0.0"
     assert decision["status"] == "affected"
     assert decision["component_ids"] == ["instance-1"]
     response["answers"]["unexpected"] = response["answers"]["release_0"]
     with pytest.raises(ValueError, match="outside this review plan"):
-        marketplace.normalize_analysis(plan, response)
+        marketplace.normalize_analysis(plan, {"run_id": "run-1", "result": response})
 
 
 def test_dependency_groups_keep_cycles_together_and_order_dependencies_first():
@@ -440,6 +444,8 @@ def test_prepare_ai_builds_evidence_bound_questions_and_empty_plan():
     )
     plan = marketplace.prepare_ai(snapshot, "Core", "jev-1.13.0")
     assert plan["Required"] is True
+    assert plan["run_id"]
+    assert json.loads(plan["BatchJSON"][0])["run_id"] == plan["run_id"]
     assert plan["items"][0]["candidates"] == [component]
     questions = json.loads(json.loads(plan["BatchJSON"][0])["QuestionsJSON"])
     assert questions["release_0"]["instructions"]["evidence"]["observed_enabled_components"] == [component]
@@ -471,14 +477,15 @@ def test_normalize_and_apply_ai_validate_evidence_and_impact_paths():
             "release_0_component": _answer("component_0", ["none", "unobserved", "component_0"]),
         },
     }
-    decisions = marketplace.normalize_analysis(plan, {"Contents": json.dumps(response)})
+    stamped = {"run_id": plan["run_id"], "result": response}
+    decisions = marketplace.normalize_analysis(plan, {"Contents": json.dumps(stamped)})
     assert decisions[0]["component_ids"] == ["instance-1"]
-    report = marketplace.apply_ai(plan, response, "Core")
+    report = marketplace.apply_ai(plan, stamped, "Core")
     assert report["findings"][0]["status"] == "affected"
     assert report["analysis_provider"] == "TypeSafe Jev"
     for bad in ({"model": "wrong", "answers": {}}, {"model": plan["model_alias"], "answers": {"other": {}}}):
         with pytest.raises(ValueError):
-            marketplace.normalize_analysis(plan, bad)
+            marketplace.normalize_analysis(plan, {"run_id": plan["run_id"], "result": bad})
     with pytest.raises(ValueError, match="another integration"):
         marketplace.apply_ai(plan, response, "OtherCore")
 
@@ -514,7 +521,7 @@ def test_nonbreaking_jev_cannot_clear_a_baseline_hold(monkeypatch, breaking, bre
             "action": "apply_ai",
             "core_instance": "Core",
             "review_plan": json.dumps(plan),
-            "analysis_response": json.dumps(response),
+            "analysis_response": json.dumps({"run_id": plan["run_id"], "result": response}),
         }
     )
     finding = output["findings"][0]
@@ -556,7 +563,9 @@ def test_jev_can_add_a_hold_to_a_clean_baseline(monkeypatch, answer, expected, e
             "release_0": _answer(answer, list(marketplace.IMPACT_OPTIONS)),
             "release_0_component": _answer("component_0", ["none", "unobserved", "component_0"]),
         }
-    report = marketplace.apply_ai(plan, {"model": plan["model_alias"], "answers": answers}, "Core")
+    report = marketplace.apply_ai(
+        plan, {"run_id": plan["run_id"], "result": {"model": plan["model_alias"], "answers": answers}}, "Core"
+    )
     assert report["findings"][0]["status"] == expected
     assert report["counts"][expected] == 1
     assert (report["health"] == "incomplete") == (expected == "unresolved")
@@ -1003,3 +1012,83 @@ def test_main_record_install_failure_writes_installation(monkeypatch):
     )
     assert output["install_task_failed"] is True
     assert output["failed"][0]["reason"] == "task 8 failed"
+
+
+def test_script_entry_guard_includes_python3_builtins_name():
+    source = SCRIPT.read_text()
+    assert 'if __name__ in ("__main__", "__builtin__", "builtins"):' in source
+
+
+def test_script_loads_without_common_server_python(monkeypatch):
+    monkeypatch.delitem(sys.modules, "CommonServerPython", raising=False)
+    spec = importlib.util.spec_from_file_location("marketplace_assessment_raw", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.argToBoolean("true") is True
+    assert module.is_error({"Type": 4}) is True
+    result = module.CommandResults(readable_output="ok", outputs_prefix="Prefix", outputs={"a": 1})
+    assert result.outputs_prefix == "Prefix"
+    assert result.outputs == {"a": 1}
+
+
+def test_wrap_ai_requires_and_stamps_run_id(monkeypatch):
+    output = {}
+    monkeypatch.setattr(marketplace, "CommandResults", lambda **kwargs: kwargs, raising=False)
+    monkeypatch.setattr(marketplace, "return_results", lambda value: output.update(result=value["outputs"]), raising=False)
+    monkeypatch.setattr(marketplace, "demisto", types.SimpleNamespace(setContext=lambda *_args: None), raising=False)
+    with pytest.raises(ValueError, match="run_id is required"):
+        marketplace.main({"action": "wrap_ai", "analysis_response": json.dumps({"model": "jev-1.13.0", "answers": {}})})
+    marketplace.main(
+        {
+            "action": "wrap_ai",
+            "run_id": "run-9",
+            "analysis_response": json.dumps({"model": "jev-1.13.0", "answers": {"release_0": {"choice": "nonbreaking"}}}),
+        }
+    )
+    assert output["result"][0]["run_id"] == "run-9"
+    assert output["result"][0]["result"]["answers"]["release_0"]["choice"] == "nonbreaking"
+
+
+def test_normalize_analysis_ignores_other_runs_and_keeps_latest_answer():
+    component = {"id": "instance-1", "pack_id": "ExamplePack", "enabled": True}
+    plan = {
+        "model_alias": "jev-1.13.0",
+        "run_id": "run-current",
+        "items": [{"id": "release_0", "key": "pack:2.0.0", "candidates": [component]}],
+    }
+    first = {
+        "model": "jev-1.13.0",
+        "answers": {
+            "release_0": _answer("nonbreaking", list(marketplace.IMPACT_OPTIONS)),
+            "release_0_component": _answer("none", ["none", "unobserved", "component_0"]),
+        },
+    }
+    later = {
+        "model": "jev-1.13.0",
+        "answers": {
+            "release_0": dict(_answer("nonbreaking", list(marketplace.IMPACT_OPTIONS)), confidence=0.91),
+            "release_0_component": _answer("none", ["none", "unobserved", "component_0"]),
+        },
+    }
+    other_run = {
+        "run_id": "run-old",
+        "result": {
+            "model": "jev-1.13.0",
+            "answers": {
+                "release_0": _answer("affected", list(marketplace.IMPACT_OPTIONS)),
+                "release_0_component": _answer("component_0", ["none", "unobserved", "component_0"]),
+            },
+        },
+    }
+    decisions = marketplace.normalize_analysis(
+        plan,
+        [
+            other_run,
+            {"run_id": "run-current", "result": first},
+            {"run_id": "run-current", "result": later},
+        ],
+    )
+    assert decisions[0]["status"] == "nonbreaking"
+    assert decisions[0]["confidence"] == 0.91
+    with pytest.raises(ValueError, match="other runs ignored"):
+        marketplace.normalize_analysis(plan, [other_run])

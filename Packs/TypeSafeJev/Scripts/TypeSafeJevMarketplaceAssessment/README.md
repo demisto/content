@@ -27,6 +27,7 @@ Reviews Cortex Marketplace updates with Jev and installs eligible updates only w
 | review_plan | Release review plan returned by the prepare_ai action. |
 | analysis_response | A list of JSON-serialized Jev response objects, one per analysis batch. A single response can also be passed as a JSON string. |
 | batch_json | Serialized release evidence batch supplied to the analysis sub-playbook. |
+| run_id | Run ID stamped on the current review plan and batch. Required for wrap_ai. |
 | installation | TypeSafeJevMarketplace.Installation result \(for action=review\). |
 | pack | Pack ID \(e.g. HelloWorld, Core\). Required for pack_detail and close_review. |
 | target_version | Target pack version. Optional for pack_detail \(defaults to latest\); required for close_review \(must equal the installed version\). |
