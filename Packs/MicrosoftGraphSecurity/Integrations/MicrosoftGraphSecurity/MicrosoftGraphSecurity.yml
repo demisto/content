@@ -32,8 +32,8 @@ configuration:
 - name: creds_auth_id
   type: 9
   section: Connect
-  displaypassword: Application ID or Client ID
-  hiddenusername: true
+  display: Application ID or Client ID
+  hiddenpassword: true
   required: false
 - name: creds_tenant_id
   type: 9
@@ -3282,7 +3282,7 @@ script:
   - arguments: []
     description: Updates the remote incidents/alerts with local incident changes. Use this method for debugging purposes only. This method does not update the current incident.
     name: update-remote-system
-  dockerimage: demisto/crypto:1.0.0.12833174
+  dockerimage: demisto/crypto:1.0.0.15350938
   isfetch: true
   ismappable: true
   isremotesyncin: true

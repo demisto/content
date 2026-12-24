@@ -1101,6 +1101,8 @@ script:
       description: A comment to add to the ticket.
     - name: html_comment
       description: An HTML comment to add to the ticket.
+    - name: comment_author_id
+      description: The user ID displayed as the author of the comment. Applies only when comment, html_comment, or the initial description is provided; otherwise, it is ignored. Does not change the requester; the authenticated account remains the API request actor.
     - name: public
       description: true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it.
       defaultValue: 'true'
@@ -1311,6 +1313,8 @@ script:
       description: A comment to add to the ticket.
     - name: html_comment
       description: An HTML comment to add to the ticket.
+    - name: comment_author_id
+      description: The user ID displayed as the author of the comment. Applies only when comment or html_comment is provided; otherwise, it is ignored. Does not change the requester; the authenticated account remains the API request actor.
     - name: public
       description: true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it.
       defaultValue: 'true'
@@ -1638,7 +1642,7 @@ script:
     name: get-modified-remote-data
   - description: Updates local incident changes in the remote incident. This method is only used for debugging purposes and will not update the current incident.
     name: update-remote-system
-  dockerimage: demisto/python3:3.12.15.14069087
+  dockerimage: demisto/python3:3.12.16.15725557
   isfetch: true
   subtype: python3
   ismappable: true

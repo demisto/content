@@ -21,8 +21,8 @@ tasks:
       description: ''
     nexttasks:
       '#none#':
-      - "11"
-      - "3"
+      - "14"
+      - "12"
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -57,52 +57,7 @@ tasks:
       {
         "position": {
           "x": 480,
-          "y": 820
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 0
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  "3":
-    id: "3"
-    taskid: 720afdc3-e823-421a-8762-960d88a19fc7
-    type: condition
-    task:
-      id: 720afdc3-e823-421a-8762-960d88a19fc7
-      version: -1
-      name: Is there a risky user?
-      description: Checks if there is a risky user, as outputted by the "xdr-list-risky-users" command.
-      type: condition
-      iscommand: false
-      brand: ""
-    nexttasks:
-      '#default#':
-      - "13"
-      "yes":
-      - "12"
-    separatecontext: false
-    conditions:
-    - label: "yes"
-      condition:
-      - - operator: isNotEmpty
-          left:
-            value:
-              complex:
-                root: inputs.XDRRiskyUsers
-                accessor: risk_level
-            iscontext: true
-          right:
-            value: {}
-    continueonerrortype: ""
-    view: |-
-      {
-        "position": {
-          "x": 1150,
-          "y": 190
+          "y": 605
         }
       }
     note: false
@@ -133,7 +88,7 @@ tasks:
       {
         "position": {
           "x": -1100,
-          "y": 630
+          "y": 415
         }
       }
     note: false
@@ -171,7 +126,7 @@ tasks:
       {
         "position": {
           "x": 1570,
-          "y": 615
+          "y": 400
         }
       }
     note: false
@@ -209,7 +164,7 @@ tasks:
       {
         "position": {
           "x": 1150,
-          "y": 615
+          "y": 400
         }
       }
     note: false
@@ -247,52 +202,7 @@ tasks:
       {
         "position": {
           "x": 740,
-          "y": 615
-        }
-      }
-    note: false
-    timertriggers: []
-    ignoreworker: false
-    skipunavailable: false
-    quietmode: 0
-    isoversize: false
-    isautoswitchedtoquietmode: false
-  "11":
-    id: "11"
-    taskid: c664dcd0-2767-4a2a-87df-78f20e41bc19
-    type: condition
-    task:
-      id: c664dcd0-2767-4a2a-87df-78f20e41bc19
-      version: -1
-      name: Is there a risky host?
-      description: Checks if there is a risky host, as outputted by the "xdr-list-risky-hosts" command.
-      type: condition
-      iscommand: false
-      brand: ""
-    nexttasks:
-      '#default#':
-      - "4"
-      "yes":
-      - "14"
-    separatecontext: false
-    conditions:
-    - label: "yes"
-      condition:
-      - - operator: isNotEmpty
-          left:
-            value:
-              complex:
-                root: inputs.XDRRiskyHosts
-                accessor: risk_level
-            iscontext: true
-          right:
-            value: {}
-    continueonerrortype: ""
-    view: |-
-      {
-        "position": {
-          "x": -210,
-          "y": 190
+          "y": 400
         }
       }
     note: false
@@ -310,7 +220,7 @@ tasks:
       id: 123cb178-a4d8-4bbf-8b37-e4fc5cdf9106
       version: -1
       name: What is the highest risk level associated with the users?
-      description: Checks which user has the highest risk level, and sets a severity output accordingly.
+      description: Checks which user has the highest risk level, and sets a severity output accordingly. If no user has a High, Medium, or Low risk level (for example, the risk level is NONE or no users were provided), the playbook continues to the "No Risky Users" branch.
       type: condition
       iscommand: false
       brand: ""
@@ -321,6 +231,8 @@ tasks:
       - "8"
       Medium:
       - "7"
+      '#default#':
+      - "13"
     separatecontext: false
     conditions:
     - label: High
@@ -384,7 +296,7 @@ tasks:
       {
         "position": {
           "x": 1150,
-          "y": 405
+          "y": 190
         }
       }
     note: false
@@ -415,7 +327,7 @@ tasks:
       {
         "position": {
           "x": 2000,
-          "y": 630
+          "y": 415
         }
       }
     note: false
@@ -433,7 +345,7 @@ tasks:
       id: 2130a3eb-dea1-467b-8334-bc6ab3b3a496
       version: -1
       name: What is the highest risk level associated with the hosts?
-      description: Checks which host has the highest risk level, and sets a severity output accordingly.
+      description: Checks which host has the highest risk level, and sets a severity output accordingly. If no host has a High, Medium, or Low risk level (for example, the risk level is NONE or no hosts were provided), the playbook continues to the "No Risky Hosts" branch.
       type: condition
       iscommand: false
       brand: ""
@@ -444,6 +356,8 @@ tasks:
       - "15"
       Medium:
       - "16"
+      '#default#':
+      - "4"
     separatecontext: false
     conditions:
     - label: High
@@ -507,7 +421,7 @@ tasks:
       {
         "position": {
           "x": -210,
-          "y": 405
+          "y": 190
         }
       }
     note: false
@@ -545,7 +459,7 @@ tasks:
       {
         "position": {
           "x": 210,
-          "y": 615
+          "y": 400
         }
       }
     note: false
@@ -583,7 +497,7 @@ tasks:
       {
         "position": {
           "x": -210,
-          "y": 615
+          "y": 400
         }
       }
     note: false
@@ -621,7 +535,7 @@ tasks:
       {
         "position": {
           "x": -640,
-          "y": 615
+          "y": 400
         }
       }
     note: false
@@ -636,7 +550,7 @@ view: |-
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 835,
+        "height": 620,
         "width": 3480,
         "x": -1100,
         "y": 50
