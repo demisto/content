@@ -1,8 +1,10 @@
 import contextlib
+import hashlib
 import io
 import os
 import shutil
 import tarfile
+import time
 from collections.abc import Callable
 from traceback import format_exc
 
@@ -39,6 +41,14 @@ BODY_DICT: dict = {}
 PARAMS_DICT: dict = {}
 TOKEN = None
 
+# OAuth2 (Strata Cloud Manager service account) authentication.
+# When OAUTH_CLIENT is set, every request carries a Bearer token and no apikey/agent fields.
+DEFAULT_AUTH_URL = "https://auth.apps.paloaltonetworks.com/am/oauth2/access_token"
+DEFAULT_TOKEN_TTL_SECONDS = 900
+TOKEN_REFRESH_BUFFER_SECONDS = 60
+OAUTH_CONTEXT_KEY = "oauth_token"
+OAUTH_CLIENT: "WildFireOAuth | None" = None
+
 if URL and not URL.endswith("/publicapi"):
     if URL[-1] != "/":
         URL += "/"
@@ -57,7 +67,8 @@ URL_DICT = {
 }
 
 ERROR_DICT = {
-    "401": "Unauthorized, API key invalid",
+    "401": "Unauthorized, the API key or access token is invalid. If you use a Client ID and Client Secret, make sure "
+    "a WildFire API key is bound to the service account in Strata Cloud Manager",
     "404": "Not Found, The report was not found",
     "405": "Method Not Allowed, Method other than POST used",
     "413": "Request Entity Too Large, Sample file size over max limit",
@@ -156,6 +167,174 @@ def return_metrics() -> None:
         return_results(EXECUTION_METRICS.metrics)
 
 
+class WildFireOAuth:
+    """
+    Generates and caches OAuth2 access tokens for a Strata Cloud Manager (SCM) service account.
+
+    WildFire accepts the token as `Authorization: Bearer <token>` on all /publicapi endpoints and resolves it
+    to the WildFire API key bound to the service account. The token is cached in the integration context and
+    reused until shortly before it expires, because token issuance is rate limited.
+    """
+
+    def __init__(self, client_id: str, client_secret: str, tsg_id: str, auth_url: str = DEFAULT_AUTH_URL, verify: bool = True):
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.tsg_id = tsg_id
+        self.auth_url = auth_url or DEFAULT_AUTH_URL
+        self.verify = verify
+        add_sensitive_log_strs(client_secret)
+        # In-memory copy of the current token, so the integration context is read at most once per run.
+        self._access_token: str | None = None
+        self._refresh_at: int = 0
+        # True when the current token was generated during this run (and not taken from the cache).
+        self.token_is_new = False
+
+    @property
+    def fingerprint(self) -> str:
+        """Identifies the configuration a cached token belongs to, so a configuration change invalidates the cache."""
+        return hashlib.sha256(f"{self.client_id}|{self.tsg_id}|{self.auth_url}".encode()).hexdigest()
+
+    def get_access_token(self, force_refresh: bool = False) -> str:
+        """
+        Return a valid access token, from memory or the integration context when possible.
+
+        Args:
+            force_refresh: Generate a new token even if a cached one is still valid (used after a 401).
+
+        Returns:
+            The access token.
+        """
+        if not force_refresh:
+            if self._access_token and self._refresh_at > time.time():
+                return self._access_token
+            cached = (get_integration_context() or {}).get(OAUTH_CONTEXT_KEY) or {}
+            access_token = cached.get("access_token")
+            refresh_at = get_token_refresh_at(cached)
+            if access_token and cached.get("fingerprint") == self.fingerprint and refresh_at > time.time():
+                add_sensitive_log_strs(access_token)
+                demisto.debug("WildFire_v2: using the cached OAuth2 access token.")
+                self._access_token, self._refresh_at, self.token_is_new = access_token, refresh_at, False
+                return access_token
+        return self._generate_access_token()
+
+    def _generate_access_token(self) -> str:
+        demisto.debug(f"WildFire_v2: generating a new OAuth2 access token from {self.auth_url}.")
+        try:
+            response = requests.post(
+                self.auth_url,
+                auth=(self.client_id, self.client_secret),
+                data={"grant_type": "client_credentials", "scope": f"tsg_id:{self.tsg_id}"},
+                headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+                verify=self.verify,
+                timeout=60,
+            )
+        except requests.exceptions.RequestException as exc:
+            count_request_exception(exc)
+            raise DemistoException(f"Failed to connect to the authentication URL {self.auth_url}. Error: {exc}")
+
+        if response.status_code in (400, 401, 403):
+            EXECUTION_METRICS.auth_error += 1
+            raise DemistoException(
+                f"Failed to generate an OAuth2 access token (status {response.status_code}). "
+                "Verify the Client ID, Client Secret, and TSG ID. "
+                f"Response: {response.text[:500]}"
+            )
+        if not response.ok:
+            EXECUTION_METRICS.general_error += 1
+            raise DemistoException(
+                f"Failed to generate an OAuth2 access token (status {response.status_code}). Response: {response.text[:500]}"
+            )
+
+        try:
+            token_data = response.json()
+        except ValueError:
+            EXECUTION_METRICS.general_error += 1
+            raise DemistoException(f"Failed to parse the authentication response as JSON: {response.text[:500]}")
+
+        access_token = token_data.get("access_token")
+        if not access_token:
+            EXECUTION_METRICS.general_error += 1
+            raise DemistoException("The authentication response does not contain an access token.")
+        add_sensitive_log_strs(access_token)
+
+        expires_in = arg_to_number(token_data.get("expires_in")) or DEFAULT_TOKEN_TTL_SECONDS
+        now = int(time.time())
+        refresh_at = now + expires_in - token_refresh_buffer(expires_in)
+        integration_context = get_integration_context() or {}
+        integration_context[OAUTH_CONTEXT_KEY] = {
+            "access_token": access_token,
+            "expires_at": now + expires_in,
+            "refresh_at": refresh_at,
+            "fingerprint": self.fingerprint,
+        }
+        set_integration_context(integration_context)
+        self._access_token, self._refresh_at, self.token_is_new = access_token, refresh_at, True
+        return access_token
+
+    def auth_headers(self, force_refresh: bool = False) -> dict:
+        return {"Authorization": f"Bearer {self.get_access_token(force_refresh=force_refresh)}"}
+
+
+def token_refresh_buffer(expires_in: int) -> int:
+    """How long before expiry a token is replaced: 60 seconds, or half the lifetime for short-lived tokens."""
+    return min(TOKEN_REFRESH_BUFFER_SECONDS, max(expires_in, 0) // 2)
+
+
+def get_token_refresh_at(cached: dict) -> int:
+    """Return when a cached token should be replaced (supports entries written without `refresh_at`)."""
+    refresh_at = arg_to_number(cached.get("refresh_at"))
+    if refresh_at is not None:
+        return refresh_at
+    return (arg_to_number(cached.get("expires_at")) or 0) - TOKEN_REFRESH_BUFFER_SECONDS
+
+
+def count_request_exception(exc: Exception) -> None:
+    """Count a requests exception in the matching execution metric."""
+    # SSLError and ProxyError are subclasses of ConnectionError, so they are checked first.
+    if isinstance(exc, requests.exceptions.Timeout):
+        EXECUTION_METRICS.timeout_error += 1
+    elif isinstance(exc, requests.exceptions.SSLError):
+        EXECUTION_METRICS.ssl_error += 1
+    elif isinstance(exc, requests.exceptions.ProxyError):
+        EXECUTION_METRICS.proxy_error += 1
+    elif isinstance(exc, requests.exceptions.ConnectionError):
+        EXECUTION_METRICS.connection_error += 1
+    else:
+        EXECUTION_METRICS.general_error += 1
+
+
+def _rewind_files(files) -> None:
+    """Rewind file objects in a `files=` mapping so the request body can be sent again."""
+    if not isinstance(files, dict):
+        return
+    for value in files.values():
+        file_obj = value[1] if isinstance(value, tuple) and len(value) > 1 else value
+        if hasattr(file_obj, "seek"):
+            file_obj.seek(0)
+
+
+def send_request(method: str, url: str, headers: dict | None, body, params, files):
+    """
+    Send the HTTP request, adding the OAuth2 Bearer header when OAuth2 authentication is configured.
+
+    In OAuth2 mode, a 401 for a token taken from the cache triggers one token refresh and one retry, in case the
+    cached token was revoked or expired early. A 401 for a token generated during this run is returned as is,
+    because a new token would be rejected the same way (for example, no API key is bound to the service account).
+    File streams are rewound before the retry.
+    """
+    if not OAUTH_CLIENT:
+        return requests.request(method, url, headers=headers, data=body, verify=USE_SSL, params=params, files=files)
+
+    request_headers = {**(headers or {}), **OAUTH_CLIENT.auth_headers()}
+    result = requests.request(method, url, headers=request_headers, data=body, verify=USE_SSL, params=params, files=files)
+    if result.status_code == 401 and not OAUTH_CLIENT.token_is_new:
+        demisto.debug("WildFire_v2: received 401 with a cached OAuth2 token, refreshing the token and retrying once.")
+        _rewind_files(files)
+        request_headers = {**(headers or {}), **OAUTH_CLIENT.auth_headers(force_refresh=True)}
+        result = requests.request(method, url, headers=request_headers, data=body, verify=USE_SSL, params=params, files=files)
+    return result
+
+
 def http_request(
     url: str,
     method: str,
@@ -169,7 +348,7 @@ def http_request(
 ):
     LOG(f"running request with url={url}")
     try:
-        result = requests.request(method, url, headers=headers, data=body, verify=USE_SSL, params=params, files=files)
+        result = send_request(method, url, headers=headers, body=body, params=params, files=files)
     except requests.exceptions.Timeout:
         EXECUTION_METRICS.timeout_error += 1
         raise
@@ -228,7 +407,7 @@ def http_request(
             raise Exception(f"Request Failed with status: {result.status_code} Reason is: {result.reason}")
     if result.text.find("Forbidden. (403)") != -1:
         EXECUTION_METRICS.auth_error += 1
-        raise Exception("Request Forbidden - 403, check SERVER URL and API Key")
+        raise Exception("Request Forbidden - 403, check the Server URL and the credentials (API key or Client ID/Secret)")
 
     if (
         ("Content-Type" in result.headers and result.headers["Content-Type"] == "application/octet-stream")
@@ -458,6 +637,9 @@ def create_relationship(name: str, entities: tuple, types: tuple) -> list[Entity
 def test_module():
     """Test API connectivity by querying a well-known hash via /get/verdict."""
     test_hash = "dca86121cc7427e375fd24fe5871d727"
+    if OAUTH_CLIENT:
+        # Validate the Client ID, Client Secret and TSG ID first, so a credentials error is reported as such.
+        OAUTH_CLIENT.get_access_token(force_refresh=True)
     try:
         wildfire_get_verdict(file_hash=test_hash)
     except NotFoundError:
@@ -813,7 +995,7 @@ def wildfire_get_verdicts_command():
 
 @logger
 def wildfire_get_webartifacts(url: str, types: str) -> dict:
-    get_webartifacts_uri = f'{URL}{URL_DICT["webartifacts"]}'
+    get_webartifacts_uri = f"{URL}{URL_DICT['webartifacts']}"
 
     PARAMS_DICT["url"] = url
 
@@ -1627,6 +1809,57 @@ def resolve_token(params: dict) -> str:
     return clean_token(params.get("token")) or clean_token((params.get("credentials") or {}).get("password"))
 
 
+def build_oauth_client(params: dict) -> WildFireOAuth | None:
+    """
+    Build the OAuth2 client from the instance configuration.
+
+    OAuth2 is used only when the Client ID, Client Secret and TSG ID are all configured. When none of them is
+    configured, the legacy API key flow is used. A partial configuration is an error, so the legacy key is never
+    used silently when the user intended to use OAuth2.
+
+    Args:
+        params: The integration instance parameters.
+
+    Returns:
+        A WildFireOAuth client, or None when OAuth2 is not configured.
+    """
+    client_credentials = params.get("client_credentials") or {}
+    oauth_fields = {
+        "Client ID": clean_token(client_credentials.get("identifier")),
+        "Client Secret": clean_token(client_credentials.get("password")),
+        "TSG ID": clean_token(params.get("tsg_id")),
+    }
+    missing = [name for name, value in oauth_fields.items() if not value]
+    if len(missing) == len(oauth_fields):
+        return None
+    if missing:
+        raise DemistoException(
+            f"To use OAuth2 authentication, fill in the Client ID, Client Secret, and TSG ID. Missing: {', '.join(missing)}."
+        )
+    return WildFireOAuth(
+        client_id=oauth_fields["Client ID"],
+        client_secret=oauth_fields["Client Secret"],
+        tsg_id=oauth_fields["TSG ID"],
+        auth_url=clean_token(params.get("auth_url")) or DEFAULT_AUTH_URL,
+        verify=USE_SSL,
+    )
+
+
+def set_oauth_params(oauth_client: WildFireOAuth) -> None:
+    """Switch the integration to OAuth2 mode: Bearer header on every request, no apikey/agent fields."""
+    global AGENT_VALUE
+    global BODY_DICT
+    global PARAMS_DICT
+    global TOKEN
+    global OAUTH_CLIENT
+
+    OAUTH_CLIENT = oauth_client
+    AGENT_VALUE = None
+    BODY_DICT = {}
+    PARAMS_DICT = {}
+    TOKEN = None
+
+
 def set_http_params(token, agent_value):
     global AGENT_VALUE
     global BODY_DICT
@@ -1642,6 +1875,64 @@ def set_http_params(token, agent_value):
     TOKEN = token
 
 
+def configure_legacy_auth(params: dict, command: str) -> None:
+    """
+    Configure the legacy API key authentication: the configured API key, or the license token as a fallback.
+
+    Args:
+        params: The integration instance parameters.
+        command: The command being executed.
+    """
+    token = resolve_token(params)
+    # get the source of the credentials to ensure the correct agent is set for all API calls
+    # other = ngfw or wf api based keys that are 32 chars long and require no agent
+    # pcc and prismaaccessapi are 64 char long and require the correct agent= value in the api call
+    if not token:
+        # Added support for all platforms from version 2.1.42.
+        with contextlib.suppress(Exception):
+            token = demisto.getLicenseCustomField("WildFire-Reports.token")
+
+    if not token:
+        # If token is empty when test-module is running, return a more readable output to the user.
+        if command == "test-module":
+            raise DemistoException(
+                "Authorization Error: No credentials are configured and no up-to-date TIM license was found. "
+                "Fill in the Client ID, Client Secret, and TSG ID (recommended), or the API key, "
+                "or update your TIM license and try again."
+            )
+        else:
+            return_results(
+                {
+                    "status": "error",
+                    "error": {
+                        "title": "Couldn't execute Wildfire command.",
+                        "description": "The token can't be empty.",
+                        "techInfo": "No credentials are configured. Fill in the Client ID, Client Secret, and TSG ID, "
+                        "or the API key, in the instance configuration, or update your TIM license.",
+                    },
+                }
+            )
+            sys.exit()
+
+    # update the default headers with the correct agent version based on the selection in the instance config.
+    agent_value = get_agent(params.get("credentials_source") or "", token)
+
+    # if the apikey is longer than 32 characters agent is not set, and we're not in XSIAM or XSOAR SaaS, send exception
+    # otherwise API calls will fail.
+    if len(token) > 32 and not agent_value:
+        # the token is longer than 32 so one of pcc, prismaaccessapi, xsoartim, xdr needs to be set or a
+        # license from XSIAM/XSOAR NG.
+        raise DemistoException(
+            "API Key is longer than 32 characters. Select an 'API Key Type' in the integration's instance configuration."
+        )
+    set_http_params(token, agent_value)
+
+    # Log diagnostic info for troubleshooting credential/agent issues.
+    token_type = type(token).__name__
+    token_length = len(token) if isinstance(token, str) else "N/A"
+    demisto.info(f"WildFire_v2: using agent_value={agent_value}, token_type={token_type}, token_length={token_length}")
+
+
 def main():  # pragma: no cover
     command = demisto.command()
     args = demisto.args()
@@ -1649,53 +1940,16 @@ def main():  # pragma: no cover
     demisto.info(f"command is {command}")
 
     try:
-        token = resolve_token(params)
-        # get the source of the credentials to ensure the correct agent is set for all API calls
-        # other = ngfw or wf api based keys that are 32 chars long and require no agent
-        # pcc and prismaaccessapi are 64 char long and require the correct agent= value in the api call
-        if not token:
-            # Added support for all platforms from version 2.1.42.
-            with contextlib.suppress(Exception):
-                token = demisto.getLicenseCustomField("WildFire-Reports.token")
-
-        if not token:
-            # If token is empty when test-module is running, return a more readable output to the user.
-            if command == "test-module":
-                raise DemistoException(
-                    "Authorization Error: It's seems that the token is empty and you have not a TIM license "
-                    "that is up-to-date, Please fill the token or update your TIM license and try again."
-                )
-            else:
-                return_results(
-                    {
-                        "status": "error",
-                        "error": {
-                            "title": "Couldn't execute Wildfire command.",
-                            "description": "The token can't be empty.",
-                            "techInfo": "The token can't be empty, Please fill the token in the instance configuration "
-                            "or update your TIM license.",
-                        },
-                    }
-                )
-                sys.exit()
-
-        # update the default headers with the correct agent version based on the selection in the instance config.
-        agent_value = get_agent(params.get("credentials_source"), token)
-
-        # if the apikey is longer than 32 characters agent is not set, and we're not in XSIAM or XSOAR SaaS, send exception
-        # otherwise API calls will fail.
-        if len(token) > 32 and not agent_value:
-            # the token is longer than 32 so one of pcc, prismaaccessapi, xsoartim, xdr needs to be set or a
-            # license from XSIAM/XSOAR NG.
-            raise DemistoException(
-                "API Key is longer than 32 characters. Select an 'API Key Type' in the integration's instance configuration."
+        oauth_client = build_oauth_client(params)
+        if oauth_client:
+            set_oauth_params(oauth_client)
+            demisto.info("WildFire_v2: using OAuth2 (Strata Cloud Manager service account) authentication.")
+        else:
+            configure_legacy_auth(params, command)
+            demisto.debug(
+                "WildFire_v2: using legacy API key authentication. Configure a Client ID, Client Secret, and TSG ID "
+                "to use OAuth2 authentication."
             )
-        set_http_params(token, agent_value)
-
-        # Log diagnostic info for troubleshooting credential/agent issues.
-        token_type = type(token).__name__
-        token_length = len(token) if isinstance(token, str) else "N/A"
-        demisto.info(f"WildFire_v2: using agent_value={agent_value}, token_type={token_type}, token_length={token_length}")
 
         if command == "test-module":
             return_results(test_module())

@@ -13,13 +13,35 @@ configuration:
   required: true
   type: 0
   section: Connect
-- displaypassword: API Key
+- display: Client ID
+  displaypassword: Client Secret
+  name: client_credentials
+  type: 9
+  section: Connect
+  required: false
+  additionalinfo: The Client ID and Client Secret of a Strata Cloud Manager (SCM) service account. A WildFire API key must be bound to the service account in SCM. When the Client ID, Client Secret, and TSG ID are all set, they are used instead of the API key.
+- display: TSG ID
+  name: tsg_id
+  type: 0
+  section: Connect
+  required: false
+  additionalinfo: The Tenant Service Group (TSG) ID of your Strata Cloud Manager tenant. Required for OAuth2 authentication.
+- display: Authentication URL
+  name: auth_url
+  type: 0
+  defaultvalue: https://auth.apps.paloaltonetworks.com/am/oauth2/access_token
+  section: Connect
+  advanced: true
+  required: false
+  additionalinfo: The OAuth2 token endpoint used with the Client ID and Client Secret.
+- displaypassword: API Key (Legacy)
   name: credentials
   type: 9
   hiddenusername: true
   section: Connect
   required: false
-- additionalinfo: Source of WildFire API Key - other = NGFW, WildFire API - pcc = Prisma Cloud Compute - prismaaccessapi = Prisma Access - xsoartim = XSOAR TIM API Key
+  additionalinfo: The legacy WildFire API key. Palo Alto Networks is moving the WildFire API to Strata Cloud Manager token-based authentication. Use the Client ID, Client Secret, and TSG ID instead.
+- additionalinfo: The source of WildFire API Key (legacy API key only) - other = NGFW, WildFire API - pcc = Prisma Cloud Compute - prismaaccessapi = Prisma Access - xsoartim = Cortex XSOAR TIM API Key.
   defaultvalue: other
   display: API Key Type
   name: credentials_source
@@ -1265,7 +1287,7 @@ script:
     - contextPath: InfoFile.Type
       description: The web artifacts file type.
       type: string
-  dockerimage: demisto/python3:3.12.16.14990175
+  dockerimage: demisto/python3:3.12.16.15725557
   runonce: false
   script: '-'
   subtype: python3

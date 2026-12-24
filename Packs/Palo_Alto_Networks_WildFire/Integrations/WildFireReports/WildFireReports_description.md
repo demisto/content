@@ -1,6 +1,16 @@
 This integration is set up by default on Cortex XSOAR with the Threat Intel Module (TIM). It is designed for internal use with the TIM Sample Analysis feature. To run ad hoc CLI commands to generate WildFire reports, use the Palo Alto Networks WildFire v2 integration instead.
 
-#### How to retrieve a Palo Alto Networks WildFire Reports API key
+#### OAuth2 with a Strata Cloud Manager service account
+To authenticate with your own Strata Cloud Manager (SCM) credentials instead of the license or an API key:
+
+1. In Strata Cloud Manager, create a service account in your tenant and copy its **Client ID** and **Client Secret**.
+2. In the SCM WildFire settings, create a WildFire API key and bind it to the service account.
+3. Copy your tenant's **TSG ID**.
+4. In the integration configuration, fill in **Client ID**, **Client Secret**, and **TSG ID**.
+
+When all three are set, they are used instead of the API key and the license.
+
+#### How to retrieve a Palo Alto Networks WildFire Reports API key (legacy)
 
 Note: If you have a TIM license that is up-to-date, you do not need to set up an API key.
 The required information is automatically retrieved from your Cortex XSOAR TIM license.

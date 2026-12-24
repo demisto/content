@@ -1,5 +1,17 @@
-#### How to retrieve a WildFire API key
-This API key is used in the *API Key* field in the integration configuration.
+#### Authentication
+Palo Alto Networks is moving the WildFire API from static API keys to token-based authentication with Strata Cloud Manager (SCM) service accounts. Use **OAuth2 (recommended)** for new instances, and move existing instances from the legacy API key.
+
+##### OAuth2 with a Strata Cloud Manager service account (recommended)
+Prerequisites: an SCM tenant with a WildFire or Advanced WildFire license (NGFW, Prisma Access, or standalone WildFire API).
+1. In Strata Cloud Manager, create a service account in your tenant and copy its **Client ID** and **Client Secret**.
+2. In the SCM WildFire settings, create a WildFire API key and bind it to the service account. Requests are rejected with *401 Unauthorized* when no API key is bound to the service account.
+3. Copy your tenant's **TSG ID**.
+4. In the integration configuration, fill in **Client ID**, **Client Secret**, and **TSG ID**. Leave the legacy **API Key** empty.
+
+When the Client ID, Client Secret, and TSG ID are all set, the integration uses them and ignores the legacy API key. The integration generates short-lived access tokens and refreshes them automatically. Allow outbound access to the **Authentication URL** (default: `https://auth.apps.paloaltonetworks.com/am/oauth2/access_token`) from the Cortex tenant or engine.
+
+##### Legacy API key
+This API key is used in the *API Key (Legacy)* field in the integration configuration.
 1. First, navigate to your [WildFire Account](https://wildfire.paloaltonetworks.com/wildfire/account).
 2. Next, log in to your *WildFire* account.
 3. Select the *Account* tab from the menu.
