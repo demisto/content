@@ -1,8 +1,8 @@
 {
     "name": "NVIDIA OpenShell",
-    "description": "NVIDIA OpenShell is a sandbox supervisor and network proxy for containerized workloads that logs network activity, policy enforcement and configuration events in OCSF format. This pack provides a modeling rule that maps OpenShell logs to the Cortex Data Model (XDM).",
+    "description": "NVIDIA OpenShell is the open source runtime, now a CNCF project, that runs autonomous AI agents in isolated, policy-governed sandboxes. This pack maps OpenShell OCSF events (agent network activity, policy enforcement, configuration changes and gateway access) to the Cortex Data Model (XDM).",
     "support": "xsoar",
-    "currentVersion": "1.0.0",
+    "currentVersion": "1.1.2",
     "author": "Cortex XSIAM",
     "url": "https://www.paloaltonetworks.com/cortex",
     "email": "",

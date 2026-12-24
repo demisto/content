@@ -2110,6 +2110,7 @@ Creates a network security group. Required Permissions: Microsoft.Network/networ
 | Azure.VirtualNetworks.SecurityGroups.name | String | The security group's name. |
 | Azure.VirtualNetworks.SecurityGroups.id | String | The security group's ID. |
 | Azure.VirtualNetworks.SecurityGroups.etag | String | The security group's ETag. |
+| Azure.VirtualNetworks.SecurityGroups.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityGroups.type | String | The resource type. |
 | Azure.VirtualNetworks.SecurityGroups.location | String | The resource location. |
 | Azure.VirtualNetworks.SecurityGroups.properties.provisioningState | String | The provisioning state of the network security group resource. |
@@ -2381,6 +2382,7 @@ Gets network interfaces in a resource group. Required permissions: Microsoft.Net
 | Azure.VirtualNetworks.NetworkInterfaces.id | String | The network interface's ID. |
 | Azure.VirtualNetworks.NetworkInterfaces.kind | String | The kind of the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | The ETag of the network interface. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The location of the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.managedBy | String | The entity that manages the network interface. |
 | Azure.VirtualNetworks.NetworkInterfaces.tags | String | The tags associated with the network interface. |
@@ -2418,6 +2420,7 @@ Gets public IP addresses in a resource group. Required permissions: Microsoft.Ne
 | Azure.VirtualNetworks.PublicIPAddresses.sku | String | The public IP address's SKU. |
 | Azure.VirtualNetworks.PublicIPAddresses.type | String | The type of the public IP address. |
 | Azure.VirtualNetworks.PublicIPAddresses.etag | String | The public IP address's ETag. |
+| Azure.VirtualNetworks.PublicIPAddresses.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.provisioningState | String | The public IP address's provisioning state. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.publicIPAddressVersion | String | The public IP address's version. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.ipAddress | String | The public IP address's IP address. |
@@ -2452,6 +2455,7 @@ List all network security groups. Required permissions: Microsoft.Network/networ
 | Azure.VirtualNetworks.SecurityGroups.type | String | The security group's type. |
 | Azure.VirtualNetworks.SecurityGroups.location | String | The security group's location. |
 | Azure.VirtualNetworks.SecurityGroups.etag | String | The security group's ETag. |
+| Azure.VirtualNetworks.SecurityGroups.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityGroups.tags | String | The security group's tags. |
 | Azure.VirtualNetworks.SecurityGroups.properties.defaultSecurityRules | List | The default security rules. |
 | Azure.VirtualNetworks.SecurityGroups.properties.networkInterfaces | List | The network interfaces. |
@@ -2493,6 +2497,7 @@ Create a security rule. Required permissions: Microsoft.Network/networkSecurityG
 | Azure.VirtualNetworks.SecurityRules.name | String | The rule's name. |
 | Azure.VirtualNetworks.SecurityRules.id | String | The rule's ID. |
 | Azure.VirtualNetworks.SecurityRules.etag | String | The rule's ETag. |
+| Azure.VirtualNetworks.SecurityRules.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityRules.type | String | The rule's type. |
 | Azure.VirtualNetworks.SecurityRules.properties.provisioningState | String | The rule's provisioning state. |
 | Azure.VirtualNetworks.SecurityRules.properties.protocol | String | The protocol, which can be "TCP", "UDP", "ICMP", or "\*". |
@@ -2579,6 +2584,7 @@ Updates a network interface. Required Permissions: Microsoft.Network/networkInte
 | Azure.VirtualNetworks.NetworkInterfaces.name | String | The network interface name. |
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The Azure region where the network interface is deployed. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | A unique read-only string that changes whenever the network interface resource is updated. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.type | String | The resource type. |
 | Azure.VirtualNetworks.NetworkInterfaces.tags | Unknown | The resource tags. |
 | Azure.VirtualNetworks.NetworkInterfaces.extendedLocation | Unknown | The extended location of the network interface. |
@@ -2654,6 +2660,7 @@ Get a specific rule. Required permissions: Microsoft.Network/networkSecurityGrou
 | Azure.VirtualNetworks.SecurityRules.id | String | The rule's ID. |
 | Azure.VirtualNetworks.SecurityRules.location | String | The rule's location. |
 | Azure.VirtualNetworks.SecurityRules.etag | String | The rule's ETag. |
+| Azure.VirtualNetworks.SecurityRules.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.SecurityRules.type | String | The rule's type. |
 | Azure.VirtualNetworks.SecurityRules.properties.provisioningState | String | The rule's provisioning state. |
 | Azure.VirtualNetworks.SecurityRules.properties.protocol | String | The protocol, which can be "TCP", "UDP", "ICMP", or "\*". |
@@ -2776,6 +2783,7 @@ Gets the properties of a given network interface. Required permissions: Microsof
 | Azure.VirtualNetworks.NetworkInterfaces.location | String | The interface location. |
 | Azure.VirtualNetworks.NetworkInterfaces.id | String | The interface ID. |
 | Azure.VirtualNetworks.NetworkInterfaces.etag | String | A unique read-only string that changes whenever the network interface resource is updated. |
+| Azure.VirtualNetworks.NetworkInterfaces.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.NetworkInterfaces.kind | String | The type of the network interface resource, used for Azure internal classification. |
 | Azure.VirtualNetworks.NetworkInterfaces.properties.tapConfigurations | String | The list of tap configurations attached to the network interface for traffic mirroring. |
 | Azure.VirtualNetworks.NetworkInterfaces.properties.allowPort25Out | String | Indicates whether outbound traffic on port 25 \(SMTP\) is allowed from this network interface. |
@@ -2811,6 +2819,7 @@ Gets the properties of a given public IP address. Permissions required: Microsof
 | Azure.VirtualNetworks.PublicIPAddresses.sku | String | The public IP address's SKU. |
 | Azure.VirtualNetworks.PublicIPAddresses.type | String | The type of the public IP address. |
 | Azure.VirtualNetworks.PublicIPAddresses.etag | String | The public IP address's ETag. |
+| Azure.VirtualNetworks.PublicIPAddresses.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.provisioningState | String | The public IP address's provisioning state. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.publicIPAddressVersion | String | The public IP address's version. |
 | Azure.VirtualNetworks.PublicIPAddresses.properties.ipAddress | String | The public IP address's IP address. |
@@ -4607,6 +4616,98 @@ Deletes an IP group resource. Required permissions: Microsoft.Network/ipGroups/d
 
 There is no context output for this command.
 
+### azure-dns-zones-list
+
+***
+Lists the DNS zones in all resource groups in a subscription. Use the next_token argument to view the next page of results. Required permissions: Microsoft.Network/dnszones/read.
+
+#### Base Command
+
+`azure-dns-zones-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| limit | The maximum number of DNS zones to return. The value must be between 1 and 1000. If you do not specify a value, Azure returns up to 100 zones. The command ignores this argument if you provide next_token. | Optional |
+| next_token | The token for retrieving the next page of results. Use the Azure.DNS.ZonesNextToken value from the previous response. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.DNS.Zones.id | String | The DNS zone resource ID. |
+| Azure.DNS.Zones.name | String | The name of the DNS zone. |
+| Azure.DNS.Zones.type | String | The resource type. |
+| Azure.DNS.Zones.location | String | The resource location. |
+| Azure.DNS.Zones.etag | String | The ETag of the DNS zone. |
+| Azure.DNS.Zones.tags | Unknown | A list of the tags assigned to the DNS zone. |
+| Azure.DNS.Zones.properties.maxNumberOfRecordSets | Number | The maximum number of record sets that can be created in the DNS zone. |
+| Azure.DNS.Zones.properties.maxNumberOfRecordsPerRecordSet | Number | The maximum number of records per record set that can be created in the DNS zone. |
+| Azure.DNS.Zones.properties.numberOfRecordSets | Number | The current number of record sets in the DNS zone. |
+| Azure.DNS.Zones.properties.nameServers | Unknown | A list of the name servers for the DNS zone. |
+| Azure.DNS.Zones.properties.zoneType | String | The type of the DNS zone \(Public or Private\). |
+| Azure.DNS.Zones.properties.registrationVirtualNetworks | Unknown | A list of references to the virtual networks that register hostnames in the private DNS zone. |
+| Azure.DNS.Zones.properties.resolutionVirtualNetworks | Unknown | A list of references to the virtual networks that resolve records in the private DNS zone. |
+| Azure.DNS.ZonesNextToken | String | The URI to use when requesting the next set of DNS zones. |
+
+### azure-dns-cname-record-set-get
+
+***
+Retrieves a DNS record set of type CNAME. Required permissions: Microsoft.Network/dnszones/CNAME/read.
+
+#### Base Command
+
+`azure-dns-cname-record-set-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The name of the resource group. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| zone_name | The name of the DNS zone \(without a terminating dot\). | Required |
+| relative_record_set_name | The name of the CNAME record set, relative to the name of the zone. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Azure.DNS.RecordSets.id | String | The ID of the record set. |
+| Azure.DNS.RecordSets.name | String | The name of the record set. |
+| Azure.DNS.RecordSets.type | String | The type of the record set. |
+| Azure.DNS.RecordSets.etag | String | The ETag of the record set. |
+| Azure.DNS.RecordSets.properties.metadata | Unknown | A dictionary of the metadata attached to the record set. |
+| Azure.DNS.RecordSets.properties.TTL | Number | The TTL \(time-to-live\) of the records in the record set. |
+| Azure.DNS.RecordSets.properties.fqdn | String | The fully qualified domain name of the record set. |
+| Azure.DNS.RecordSets.properties.provisioningState | String | The provisioning state of the record set. |
+| Azure.DNS.RecordSets.properties.targetResource | Unknown | The reference to the Azure resource that provides the DNS resource value and contains the id field. |
+| Azure.DNS.RecordSets.properties.CNAMERecord.cname | String | The canonical name for the CNAME record. |
+
+### azure-dns-cname-record-set-delete
+
+***
+Deletes a DNS record set of type CNAME from a DNS zone. You cannot undo this operation. Required permissions: Microsoft.Network/dnszones/CNAME/delete.
+
+#### Base Command
+
+`azure-dns-cname-record-set-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| subscription_id | The Azure subscription ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| resource_group_name | The name of the resource group. Required for Cortex Platform (which includes Cortex XSIAM version &gt;= 3.0, Cortex Cloud, and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
+| zone_name | The name of the DNS zone \(without a terminating dot\). | Required |
+| relative_record_set_name | The name of the CNAME record set, relative to the name of the zone. | Required |
+| etag | The ETag of the record set, which the azure-dns-cname-record-set-get command returns in Azure.DNS.RecordSets.etag. If you provide this argument, the command deletes the record set only if the record set has not changed since you retrieved the ETag. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
 ### azure-firewall-list
 
 ***
@@ -5094,6 +5195,7 @@ Gets virtual networks in a resource group. Required permissions: Microsoft.Netwo
 | Azure.VirtualNetworks.VirtualNetworks.name | String | The virtual network's name. |
 | Azure.VirtualNetworks.VirtualNetworks.id | String | The virtual network's ID. |
 | Azure.VirtualNetworks.VirtualNetworks.etag | String | The virtual network's ETag. |
+| Azure.VirtualNetworks.VirtualNetworks.originalETag | String | The original ETag as returned by Azure, including the weak validator prefix and the quotes (for example, W/"abc"). |
 | Azure.VirtualNetworks.VirtualNetworks.type | String | The resource type. |
 | Azure.VirtualNetworks.VirtualNetworks.location | String | The virtual network's location. |
 | Azure.VirtualNetworks.VirtualNetworks.tags | Unknown | The tags associated with the virtual network. |
