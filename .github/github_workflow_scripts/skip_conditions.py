@@ -7,7 +7,7 @@ from git import Repo, GitCommandError
 from github.PullRequest import PullRequest
 from packaging.version import Version
 from blessings import Terminal
-from utils import load_json, Checkout, timestamped_print
+from utils import load_json, Checkout, timestamped_print, XSOAR_REVIEW_SUPPORT_LEVELS
 
 
 print = timestamped_print
@@ -19,7 +19,6 @@ LAST_SUITABLE_PR_UPDATE_TIME_DAYS = 14
 t = Terminal()
 FAILED_TO_MERGE = "Failed to merge"
 
-XSOAR_SUPPORT = "xsoar"
 PARTNER_SUPPORT = "partner"
 COMMUNITY_SUPPORT = "community"
 CURRENT_VERSION = "currentVersion"
@@ -381,7 +380,7 @@ class HasConflictOnAllowedFilesCondition(BaseCondition):
 
 
 class PackSupportCondition(MetadataCondition):
-    ALLOWED_SUPPORT_TYPES = (XSOAR_SUPPORT, PARTNER_SUPPORT, COMMUNITY_SUPPORT)
+    ALLOWED_SUPPORT_TYPES = (*XSOAR_REVIEW_SUPPORT_LEVELS, PARTNER_SUPPORT, COMMUNITY_SUPPORT)
 
     def generate_skip_reason(self, support_type: str | None, **kwargs) -> str:  # type: ignore[override]
         """
