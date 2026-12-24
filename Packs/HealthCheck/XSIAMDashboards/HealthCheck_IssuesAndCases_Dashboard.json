@@ -92,7 +92,7 @@
                             "data": {
                                 "type": "Custom XQL",
                                 "height": 400,
-                                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = divide(multiply(playbook_touched, 100), total)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
+                                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = if(total > 0, divide(multiply(playbook_touched, 100), total), 0)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -149,7 +149,7 @@
                             "data": {
                                 "type": "Custom XQL",
                                 "height": 400,
-                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = divide(multiply(automated, 100), issues)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
+                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = if(issues > 0, divide(multiply(automated, 100), issues), 0)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -617,7 +617,7 @@
             "creation_time": 1794231832295,
             "description": "Number of cases by the share of their issues handled by a playbook.",
             "data": {
-                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = divide(multiply(automated, 100), issues)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
+                "phrase": "dataset = issues\r\n| filter xdm.issue.domain != \"POSTURE\"\r\n| filter xdm.issue.case_ids != null\r\n| alter case_id = arrayindex(xdm.issue.case_ids, 0)\r\n| comp count() as issues,\r\n       sum(if(playbook_run_status != null, 1, 0)) as automated\r\n   by case_id\r\n| alter coverage_pct = if(issues > 0, divide(multiply(automated, 100), issues), 0)\r\n| alter coverage_band = if(coverage_pct \u003c 1, \"0% - fully manual\",\r\n                           coverage_pct \u003c 25, \"1-24%\",\r\n                           coverage_pct \u003c 50, \"25-49%\",\r\n                           coverage_pct \u003c 75, \"50-74%\",\r\n                           coverage_pct \u003c 100, \"75-99%\",\r\n                           \"100% - fully automated\")\r\n| comp count() as cases by coverage_band\r\n| sort desc cases",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -698,7 +698,7 @@
             "creation_time": 1794231649643,
             "description": "Percentage of issues handled by a playbook.",
             "data": {
-                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = divide(multiply(playbook_touched, 100), total)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
+                "phrase": "dataset = issues\r\n| filter `xdm.issue.domain` != \"POSTURE\"\r\n| comp count() as total,\r\n       sum(if(`playbook_run_status` != null, 1, 0)) as playbook_touched\r\n| alter automation_coverage_pct = if(total > 0, divide(multiply(playbook_touched, 100), total), 0)\r\n| fields automation_coverage_pct\n| view graph type = single subtype = standard xaxis = automation_coverage_pct yaxis = automation_coverage_pct scale_threshold(\"#ef0808\",\"#ef9309\",\"50\",\"#229D80\",\"71\") headcolor = \"#0cef19\" ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },

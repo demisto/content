@@ -245,7 +245,7 @@
                             "data": {
                                 "type": "Custom XQL",
                                 "height": 400,
-                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain ~= \"HEALTH\"\r\n| comp count() as raised,\r\n       sum(if(xdm.issue.status.progress ~= \"RESOLVED\", 1, 0)) as resolved\r\n| alter resolution_rate_pct = divide(multiply(resolved, 100), raised)\r\n| fields resolution_rate_pct\n| view graph type = gauge subtype = radial yaxis = resolution_rate_pct maxscalerange = 100 scale_threshold(\"#d03b3b\",\"#ec835a\",\"30\",\"#fab219\",\"60\",\"#0ca30c\",\"80\") ",
+                                "phrase": "dataset = issues\r\n| filter xdm.issue.domain ~= \"HEALTH\"\r\n| comp count() as raised,\r\n       sum(if(xdm.issue.status.progress ~= \"RESOLVED\", 1, 0)) as resolved\r\n| alter resolution_rate_pct = if(raised > 0, divide(multiply(resolved, 100), raised), 0)\r\n| fields resolution_rate_pct\n| view graph type = gauge subtype = radial yaxis = resolution_rate_pct maxscalerange = 100 scale_threshold(\"#d03b3b\",\"#ec835a\",\"30\",\"#fab219\",\"60\",\"#0ca30c\",\"80\") ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -366,7 +366,7 @@
                                 "type": "Custom XQL",
                                 "width": 50.0,
                                 "height": 400,
-                                "phrase": "config timeframe = 7d \r\n| dataset = xdr_data\r\n| fields _time, backtrace_identities\r\n| alter backtrace_identities_json = to_json_string(backtrace_identities)\r\n| filter backtrace_identities_json contains \"firewall\"\r\n| arrayexpand backtrace_identities\r\n| alter\r\n    bundle_id = to_json_string(backtrace_identities) -\u003e bundle_id,\r\n    firewall_serial = to_json_string(backtrace_identities) -\u003e serial\r\n| filter bundle_id contains \"firewall\" and firewall_serial != null and array_length(regextract(firewall_serial, \"[a-zA-Z]\")) = 0\r\n| fields _time, firewall_serial, bundle_id\r\n| alter log_type = arrayindex(regextract(bundle_id, \"(?:clcs/)?firewall\\.([^/]+)\"), 0)\r\n| fields _time, firewall_serial, log_type\r\n| comp values(log_type) as log_types, latest(_time) as last_log_time by firewall_serial\r\n| alter\r\n    eal_status = if(array_any(log_types, \"@element\" = \"eal\"), \"Active\", \"Missing\"),\r\n//    system_status = if(array_any(log_types, \"@element\" = \"system\"), \"Active\", \"Missing\"),\r\n    traffic_status = if(array_any(log_types, \"@element\" = \"traffic\"), \"Active\", \"Missing\"),\r\n    threat_status = if(array_any(log_types, \"@element\" = \"threat\"), \"Active\", \"Missing\"),\r\n    url_status = if(array_any(log_types, \"@element\" = \"url\"), \"Active\", \"Missing\"),\r\n    file_data_status = if(array_any(log_types, \"@element\" = \"file_data\"), \"Active\", \"Missing\"),\r\n    globalprotect_status = if(array_any(log_types, \"@element\" = \"globalprotect\"), \"Active\", \"Missing\")\r\n//    userid_status = if(array_any(log_types, \"@element\" = \"userid\"), \"Active\", \"Missing\"),\r\n//    config_status = if(array_any(log_types, \"@element\" = \"config\"), \"Active\", \"Missing\")\r\n| fields last_log_time, firewall_serial, eal_status, /*system_status,*/ traffic_status, threat_status, url_status, file_data_status, globalprotect_status/*, userid_status, config_status*/\r\n| sort asc firewall_serial\r\n\r\n",
+                                "phrase": "config timeframe = 7d \r\n| dataset = xdr_data\r\n| fields _time, backtrace_identities\r\n| alter backtrace_identities_json = to_json_string(backtrace_identities)\r\n| filter backtrace_identities_json contains \"firewall\"\r\n| arrayexpand backtrace_identities\r\n| alter\r\n    bundle_id = to_json_string(backtrace_identities) -\u003e bundle_id,\r\n    firewall_serial = to_json_string(backtrace_identities) -\u003e serial\r\n| filter bundle_id contains \"firewall\" and firewall_serial != null and array_length(regextract(firewall_serial, \"[a-zA-Z]\")) = 0\r\n| fields _time, firewall_serial, bundle_id\r\n| alter log_type = arrayindex(regextract(bundle_id, \"(?:clcs/)?firewall\\.([^/]+)\"), 0)\r\n| fields _time, firewall_serial, log_type\r\n| comp values(log_type) as log_types, latest(_time) as last_log_time by firewall_serial\r\n| alter\r\n    eal_status = if(array_any(log_types, \"@element\" = \"eal\"), \"Active\", \"Missing\"),\r\n    traffic_status = if(array_any(log_types, \"@element\" = \"traffic\"), \"Active\", \"Missing\"),\r\n    threat_status = if(array_any(log_types, \"@element\" = \"threat\"), \"Active\", \"Missing\"),\r\n    url_status = if(array_any(log_types, \"@element\" = \"url\"), \"Active\", \"Missing\"),\r\n    file_data_status = if(array_any(log_types, \"@element\" = \"file_data\"), \"Active\", \"Missing\"),\r\n    globalprotect_status = if(array_any(log_types, \"@element\" = \"globalprotect\"), \"Active\", \"Missing\")\r\n| fields last_log_time, firewall_serial, eal_status, traffic_status, threat_status, url_status, file_data_status, globalprotect_status\r\n| sort asc firewall_serial\r\n\r\n",
                                 "timeSpan": {
                                     "toTime": "now",
                                     "fromTime": "7d",
@@ -487,7 +487,7 @@
                                 "type": "Custom XQL",
                                 "width": 50.0,
                                 "height": 400,
-                                "phrase": "config timeframe = 3d| preset = authentication_story  |  alter assacioatedproducts = split(associated_products ,\",\") | arrayexpand  assacioatedproducts| dedup assacioatedproducts | fields  assacioatedproducts ",
+                                "phrase": "config timeframe = 3d| preset = authentication_story  |  alter associatedproducts = split(associated_products ,\",\") | arrayexpand  associatedproducts| dedup associatedproducts | fields  associatedproducts ",
                                 "timeSpan": {
                                     "toTime": "now",
                                     "fromTime": "3d",
@@ -509,7 +509,7 @@
                                 "type": "Custom XQL",
                                 "width": 50.0,
                                 "height": 400,
-                                "phrase": "config timeframe =3d | preset = network_story |  alter assacioatedproducts = split(associated_products ,\",\") | arrayexpand  assacioatedproducts| dedup assacioatedproducts| fields assacioatedproducts",
+                                "phrase": "config timeframe =3d | preset = network_story |  alter associatedproducts = split(associated_products ,\",\") | arrayexpand  associatedproducts| dedup associatedproducts| fields associatedproducts",
                                 "timeSpan": {
                                     "toTime": "now",
                                     "fromTime": "3d",
@@ -598,7 +598,7 @@
             "creation_time": 1794247374837,
             "description": "Percentage of raised health issues that were resolved.",
             "data": {
-                "phrase": "dataset = issues\r\n| filter xdm.issue.domain ~= \"HEALTH\"\r\n| comp count() as raised,\r\n       sum(if(xdm.issue.status.progress ~= \"RESOLVED\", 1, 0)) as resolved\r\n| alter resolution_rate_pct = divide(multiply(resolved, 100), raised)\r\n| fields resolution_rate_pct\n| view graph type = gauge subtype = radial yaxis = resolution_rate_pct maxscalerange = 100 scale_threshold(\"#d03b3b\",\"#ec835a\",\"30\",\"#fab219\",\"60\",\"#0ca30c\",\"80\") ",
+                "phrase": "dataset = issues\r\n| filter xdm.issue.domain ~= \"HEALTH\"\r\n| comp count() as raised,\r\n       sum(if(xdm.issue.status.progress ~= \"RESOLVED\", 1, 0)) as resolved\r\n| alter resolution_rate_pct = if(raised > 0, divide(multiply(resolved, 100), raised), 0)\r\n| fields resolution_rate_pct\n| view graph type = gauge subtype = radial yaxis = resolution_rate_pct maxscalerange = 100 scale_threshold(\"#d03b3b\",\"#ec835a\",\"30\",\"#fab219\",\"60\",\"#0ca30c\",\"80\") ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -782,7 +782,7 @@
             "creation_time": 1789581322758,
             "description": "Products that contributed to network stories in the last 3 days.",
             "data": {
-                "phrase": "config timeframe =3d | preset = network_story |  alter assacioatedproducts = split(associated_products ,\",\") | arrayexpand  assacioatedproducts| dedup assacioatedproducts| fields assacioatedproducts",
+                "phrase": "config timeframe =3d | preset = network_story |  alter associatedproducts = split(associated_products ,\",\") | arrayexpand  associatedproducts| dedup associatedproducts| fields associatedproducts",
                 "timeSpan": {
                     "toTime": "now",
                     "fromTime": "3d",
@@ -921,7 +921,7 @@
             "creation_time": 1789581319275,
             "description": "Log types received from each firewall in the last 7 days.",
             "data": {
-                "phrase": "config timeframe = 7d \r\n| dataset = xdr_data\r\n| fields _time, backtrace_identities\r\n| alter backtrace_identities_json = to_json_string(backtrace_identities)\r\n| filter backtrace_identities_json contains \"firewall\"\r\n| arrayexpand backtrace_identities\r\n| alter\r\n    bundle_id = to_json_string(backtrace_identities) -\u003e bundle_id,\r\n    firewall_serial = to_json_string(backtrace_identities) -\u003e serial\r\n| filter bundle_id contains \"firewall\" and firewall_serial != null and array_length(regextract(firewall_serial, \"[a-zA-Z]\")) = 0\r\n| fields _time, firewall_serial, bundle_id\r\n| alter log_type = arrayindex(regextract(bundle_id, \"(?:clcs/)?firewall\\.([^/]+)\"), 0)\r\n| fields _time, firewall_serial, log_type\r\n| comp values(log_type) as log_types, latest(_time) as last_log_time by firewall_serial\r\n| alter\r\n    eal_status = if(array_any(log_types, \"@element\" = \"eal\"), \"Active\", \"Missing\"),\r\n//    system_status = if(array_any(log_types, \"@element\" = \"system\"), \"Active\", \"Missing\"),\r\n    traffic_status = if(array_any(log_types, \"@element\" = \"traffic\"), \"Active\", \"Missing\"),\r\n    threat_status = if(array_any(log_types, \"@element\" = \"threat\"), \"Active\", \"Missing\"),\r\n    url_status = if(array_any(log_types, \"@element\" = \"url\"), \"Active\", \"Missing\"),\r\n    file_data_status = if(array_any(log_types, \"@element\" = \"file_data\"), \"Active\", \"Missing\"),\r\n    globalprotect_status = if(array_any(log_types, \"@element\" = \"globalprotect\"), \"Active\", \"Missing\")\r\n//    userid_status = if(array_any(log_types, \"@element\" = \"userid\"), \"Active\", \"Missing\"),\r\n//    config_status = if(array_any(log_types, \"@element\" = \"config\"), \"Active\", \"Missing\")\r\n| fields last_log_time, firewall_serial, eal_status, /*system_status,*/ traffic_status, threat_status, url_status, file_data_status, globalprotect_status/*, userid_status, config_status*/\r\n| sort asc firewall_serial\r\n\r\n",
+                "phrase": "config timeframe = 7d \r\n| dataset = xdr_data\r\n| fields _time, backtrace_identities\r\n| alter backtrace_identities_json = to_json_string(backtrace_identities)\r\n| filter backtrace_identities_json contains \"firewall\"\r\n| arrayexpand backtrace_identities\r\n| alter\r\n    bundle_id = to_json_string(backtrace_identities) -\u003e bundle_id,\r\n    firewall_serial = to_json_string(backtrace_identities) -\u003e serial\r\n| filter bundle_id contains \"firewall\" and firewall_serial != null and array_length(regextract(firewall_serial, \"[a-zA-Z]\")) = 0\r\n| fields _time, firewall_serial, bundle_id\r\n| alter log_type = arrayindex(regextract(bundle_id, \"(?:clcs/)?firewall\\.([^/]+)\"), 0)\r\n| fields _time, firewall_serial, log_type\r\n| comp values(log_type) as log_types, latest(_time) as last_log_time by firewall_serial\r\n| alter\r\n    eal_status = if(array_any(log_types, \"@element\" = \"eal\"), \"Active\", \"Missing\"),\r\n    traffic_status = if(array_any(log_types, \"@element\" = \"traffic\"), \"Active\", \"Missing\"),\r\n    threat_status = if(array_any(log_types, \"@element\" = \"threat\"), \"Active\", \"Missing\"),\r\n    url_status = if(array_any(log_types, \"@element\" = \"url\"), \"Active\", \"Missing\"),\r\n    file_data_status = if(array_any(log_types, \"@element\" = \"file_data\"), \"Active\", \"Missing\"),\r\n    globalprotect_status = if(array_any(log_types, \"@element\" = \"globalprotect\"), \"Active\", \"Missing\")\r\n| fields last_log_time, firewall_serial, eal_status, traffic_status, threat_status, url_status, file_data_status, globalprotect_status\r\n| sort asc firewall_serial\r\n\r\n",
                 "timeSpan": {
                     "toTime": "now",
                     "fromTime": "7d",
@@ -955,7 +955,7 @@
             "creation_time": 1789581321141,
             "description": "Products that contributed to authentication stories in the last 3 days.",
             "data": {
-                "phrase": "config timeframe = 3d| preset = authentication_story  |  alter assacioatedproducts = split(associated_products ,\",\") | arrayexpand  assacioatedproducts| dedup assacioatedproducts | fields  assacioatedproducts ",
+                "phrase": "config timeframe = 3d| preset = authentication_story  |  alter associatedproducts = split(associated_products ,\",\") | arrayexpand  associatedproducts| dedup associatedproducts | fields  associatedproducts ",
                 "timeSpan": {
                     "toTime": "now",
                     "fromTime": "3d",
