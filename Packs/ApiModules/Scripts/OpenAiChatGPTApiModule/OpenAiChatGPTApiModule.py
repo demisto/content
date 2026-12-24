@@ -1840,13 +1840,17 @@ def parse_event_types_to_fetch(raw_event_types: Any, service: str = Service.LEGA
     return event_types_to_fetch
 
 
-def parse_integration_params(params: dict[str, Any], service: str = Service.LEGACY) -> dict[str, Any]:
+def parse_integration_params(params: dict[str, Any]) -> dict[str, Any]:
     """Parse the connection/credential settings into a config dict for the `OpenAiClient`.
 
     Collector run-time params (event types, max-fetch, first-fetch) are parsed by
-    `parse_collector_params`. The cred-vs-events correlation check runs here so
-    misconfigured instances fail at save-time. Under UCP auth the keys come from the
-    connection profiles, not from `params`, so the correlation check is skipped.
+    `parse_collector_params` and checked against the credentials by `validate_collector_config`.
+
+    Args:
+        params: The integration instance parameters from ``demisto.params()``.
+
+    Returns:
+        The connection/credential settings used to build the ``OpenAiClient``.
     """
     base_url = (params.get("url") or "https://api.openai.com/").rstrip("/") + "/"
     api_key = _extract_credential(params.get("apikey"))
@@ -1861,21 +1865,12 @@ def parse_integration_params(params: dict[str, Any], service: str = Service.LEGA
     verify = not argToBoolean(params.get("insecure") or False)
     proxy = argToBoolean(params.get("proxy") or False)
 
-    event_types_to_fetch = parse_event_types_to_fetch(params.get("event_types_to_fetch"), service=service)
-    if not should_use_ucp_auth():
-        validate_event_types_credentials_correlation(
-            event_types_to_fetch=event_types_to_fetch,
-            admin_api_key=admin_api_key,
-            compliance_api_key=compliance_api_key,
-        )
-
     demisto.debug(f"[Config] URL: {base_url} | ChatGPT URL: {chatgpt_base_url}")
     demisto.debug(f"[Config] Model: {model or '<none>'} | verify={verify} | proxy={proxy}")
     demisto.debug(
         f"[Config] Credentials present: chat={bool(api_key)} | "
         f"admin={bool(admin_api_key)} | compliance={bool(compliance_api_key)}"
     )
-    demisto.debug(f"[Config] event_types_to_fetch={event_types_to_fetch or '<none>'}")
 
     return {
         "base_url": base_url,
@@ -1932,6 +1927,73 @@ def validate_event_types_credentials_correlation(
             "ChatGPT Compliance logs. "
             "Either provide the Compliance API Key or remove the Compliance event types from the selection."
         )
+
+
+def should_validate_collector_config(command: str, params: dict[str, Any], service: str = Service.LEGACY) -> bool:
+    """Return True when the event-collector settings are relevant for this execution.
+
+    The event-types/credentials cross-check only matters when events are collected. On the legacy
+    integration that is `fetch-events`, `openai-get-events`, and `test-module` on an instance with
+    "Fetch events" enabled. Chat/GPT commands must not be blocked by collector settings (e.g. the
+    default event types selection, which is hidden in XSOAR) that the instance does not use.
+    The standard-connector event collector services always collect events, and the API Platform
+    service has no collector.
+
+    Args:
+        command: The name of the command being executed.
+        params: The integration instance parameters (``isFetchEvents`` is read for ``test-module``).
+        service: Which integration shim is running (``Service.*``).
+
+    Returns:
+        True if the event types vs. credentials validation should run, False otherwise.
+    """
+    if service != Service.LEGACY:
+        return service != Service.API_PLATFORM
+    if command in ("fetch-events", GET_EVENTS_COMMAND_BY_SERVICE[Service.LEGACY]):
+        return True
+    return command == "test-module" and argToBoolean(params.get("isFetchEvents") or False)
+
+
+def validate_collector_config(
+    command: str,
+    params: dict[str, Any],
+    args: dict[str, Any],
+    config: dict[str, Any],
+    service: str = Service.LEGACY,
+) -> None:
+    """Validate that the event types this execution will fetch have their required API keys.
+
+    Skipped for commands that do not collect events (e.g. chat commands), and under UCP auth, where
+    the keys come from the connection profiles instead of `params`. For the manual get-events command
+    the `event_type` argument overrides the instance param, so the validated selection is the one the
+    command will actually fetch.
+
+    Args:
+        command: The name of the command being executed.
+        params: The integration instance parameters from ``demisto.params()``.
+        args: The command arguments from ``demisto.args()``.
+        config: The parsed connection settings returned by ``parse_integration_params``.
+        service: Which integration shim is running (``Service.*``).
+
+    Raises:
+        DemistoException: If an invalid event type is selected, or a selected event type is missing
+            its required API key.
+    """
+    if should_use_ucp_auth():
+        demisto.debug("[Config] Skipping event collector credentials check (UCP auth: keys come from the connector).")
+        return
+    if not should_validate_collector_config(command, params, service):
+        demisto.debug(f"[Config] Skipping event collector credentials check ('{command}' does not collect events).")
+        return
+
+    collector_args = args if command == GET_EVENTS_COMMAND_BY_SERVICE.get(service) else None
+    collector_params = parse_collector_params(params, args=collector_args, service=service)
+    demisto.debug(f"[Config] event_types_to_fetch={collector_params.event_types_to_fetch or '<none>'}")
+    validate_event_types_credentials_correlation(
+        event_types_to_fetch=collector_params.event_types_to_fetch,
+        admin_api_key=config["admin_api_key"],
+        compliance_api_key=config["compliance_api_key"],
+    )
 
 
 # endregion
@@ -2831,7 +2893,8 @@ def run_openai_integration(service: str = Service.LEGACY) -> None:  # pragma: no
         # Backfill GPT chat args from instance params when missing.
         setup_args(args, params)
 
-        config = parse_integration_params(params, service=service)
+        config = parse_integration_params(params)
+        validate_collector_config(command, params, args, config, service=service)
 
         client = OpenAiClient(
             url=config["base_url"],
