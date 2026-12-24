@@ -1160,6 +1160,29 @@ def _find_issue_by_external_id(external_id, instance):
     return rows[0] if rows else None
 
 
+def _validation_issue_name(finding):
+    return "TypeSafe Jev Marketplace: validate {} {}".format(finding.get("pack_name"), finding.get("release_version"))
+
+
+def _find_validation_issue(finding, instance):
+    """Find a validation issue created before its external ID was recorded."""
+    name = _validation_issue_name(finding)
+    response = core(
+        "post",
+        "/incidents/search",
+        instance,
+        {"filter": {"query": 'type:"Marketplace Change"', "size": 500, "sort": [{"field": "created", "asc": False}]}},
+    )
+    for issue in response.get("data") or []:
+        if str(issue.get("name") or "") != name:
+            continue
+        fields = issue.get("CustomFields") or {}
+        external_id = fields.get("external_id") or issue.get("external_id")
+        if external_id:
+            return {"id": issue.get("id"), "external_id": external_id, "status": issue.get("status")}
+    return None
+
+
 def _find_review_issue(review, instance):
     """Find an issue created before its external ID was recorded in the ledger."""
     response = core(
@@ -1246,20 +1269,41 @@ def publish(report, instance, dry_run):
         if state is None:
             raise RuntimeError("Deduplication state is unavailable")
         prior = state["data"].get(key)
-        if prior:
-            result["existing" if prior.get("external_id") else "pending"] += 1
-            result["issues"].append(
-                {
-                    "key": key,
-                    "external_id": prior.get("external_id"),
-                    "action": "existing" if prior.get("external_id") else "pending_outcome_requires_reconciliation",
-                }
-            )
+        if prior and prior.get("external_id"):
+            result["existing"] += 1
+            result["issues"].append({"key": key, "external_id": prior.get("external_id"), "action": "existing"})
             continue
+        if prior:
+            found = None
+            try:
+                found = _find_validation_issue(finding, instance)
+            except Exception:  # noqa: BLE001 - do not create a duplicate while reconciliation is unavailable
+                result["pending"] += 1
+                result["issues"].append({"key": key, "action": "reconcile_search_failed"})
+                continue
+            if found:
+                state["data"][key] = {
+                    "status": "created",
+                    "external_id": found["external_id"],
+                    "issue_id": found.get("id"),
+                    "created_at": prior.get("created_at") or now_iso(),
+                    "reconciled_at": now_iso(),
+                }
+                _save_ledger(state, instance)
+                result["existing"] += 1
+                result["issues"].append(
+                    {
+                        "key": key,
+                        "external_id": found["external_id"],
+                        "issue_id": found.get("id"),
+                        "action": "reconciled_existing",
+                    }
+                )
+                continue
         state["data"][key] = {"status": "pending", "started_at": now_iso()}
         _save_ledger(state, instance)
         issue = {
-            "name": "TypeSafe Jev Marketplace: validate {} {}".format(finding.get("pack_name"), finding.get("release_version")),
+            "name": _validation_issue_name(finding),
             "description": json.dumps(finding, indent=2),
             "extended_description": json.dumps(finding, indent=2),
             "observation_time": int(datetime.now(UTC).timestamp() * 1000),
@@ -1271,11 +1315,37 @@ def publish(report, instance, dry_run):
             "is_starred": False,
             "custom_fields": {},
         }
-        response = _create_issue(issue, instance)
+        create_error = None
+        try:
+            response = _create_issue(issue, instance)
+        except Exception as exc:  # noqa: BLE001 - the issue may exist even when the create call failed
+            response = {}
+            create_error = str(exc)[:500]
         external_id = response.get("external_id")
         if not external_id:
-            raise RuntimeError("Issue creation outcome is unknown; deduplication entry remains pending")
-        state["data"][key] = {"status": "created", "external_id": external_id, "created_at": now_iso()}
+            found = None
+            try:
+                found = _find_validation_issue(finding, instance)
+            except Exception:
+                found = None
+            if found:
+                external_id = found["external_id"]
+                response = found
+            else:
+                state["data"][key] = {
+                    "status": "failed",
+                    "started_at": state["data"][key]["started_at"],
+                    "failed_at": now_iso(),
+                    "last_error": create_error or "Issue API returned no external_id",
+                }
+                _save_ledger(state, instance)
+                raise RuntimeError("Issue creation outcome is unknown; deduplication entry remains pending")
+        state["data"][key] = {
+            "status": "created",
+            "external_id": external_id,
+            "issue_id": response.get("issue_id") or response.get("id"),
+            "created_at": now_iso(),
+        }
         _save_ledger(state, instance)
         result["created"] += 1
         result["issues"].append({"key": key, "external_id": external_id, "action": "created"})

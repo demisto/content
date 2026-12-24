@@ -679,6 +679,60 @@ def test_publish_dry_run_creation_and_existing_deduplication(monkeypatch):
     assert saved
 
 
+def test_publish_retries_stale_pending_validation_issue(monkeypatch):
+    report = {
+        "core_instance": "Core",
+        "health": "incomplete",
+        "counts": {"affected": 1},
+        "findings": [
+            {
+                "key": "typesafe-jev-marketplace-v2:MicrosoftGraphMail:1.8.16",
+                "status": "affected",
+                "pack_name": "Microsoft Graph Mail",
+                "release_version": "1.8.16",
+            }
+        ],
+    }
+    state = {
+        "data": {
+            "typesafe-jev-marketplace-v2:MicrosoftGraphMail:1.8.16": {
+                "status": "pending",
+                "started_at": "2026-12-24T15:58:18Z",
+            }
+        }
+    }
+    created = []
+    monkeypatch.setattr(marketplace, "_ledger", lambda *_args: state)
+    monkeypatch.setattr(marketplace, "_save_ledger", lambda *_args: None)
+    monkeypatch.setattr(marketplace, "_find_validation_issue", lambda *_args: None)
+    monkeypatch.setattr(
+        marketplace,
+        "_create_issue",
+        lambda issue, _instance: created.append(issue["name"]) or {"external_id": "mail-1", "issue_id": "140300"},
+    )
+    result = marketplace.publish(report, "Core", False)
+    assert result["created"] == 1
+    assert result["pending"] == 0
+    assert created == ["TypeSafe Jev Marketplace: validate Microsoft Graph Mail 1.8.16"]
+    assert state["data"]["typesafe-jev-marketplace-v2:MicrosoftGraphMail:1.8.16"]["external_id"] == "mail-1"
+
+    created.clear()
+    state["data"]["typesafe-jev-marketplace-v2:MicrosoftGraphMail:1.8.16"] = {
+        "status": "pending",
+        "started_at": "2026-12-24T15:58:18Z",
+    }
+    monkeypatch.setattr(
+        marketplace,
+        "_find_validation_issue",
+        lambda *_args: {"id": "140300", "external_id": "mail-existing"},
+    )
+    reconciled = marketplace.publish(report, "Core", False)
+    assert reconciled["existing"] == 1
+    assert reconciled["issues"][0]["action"] == "reconciled_existing"
+    assert created == []
+    assert state["data"]["typesafe-jev-marketplace-v2:MicrosoftGraphMail:1.8.16"]["external_id"] == "mail-existing"
+
+
 def test_publish_and_review_clip_issue_text_to_field_limit(monkeypatch):
     long_notes = "N" * 5000
     finding = {
