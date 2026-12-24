@@ -2209,6 +2209,271 @@ def test_pages_puller(requests_mock):
     assert last_next_link == response.get("@odata.nextLink")
 
 
+INVALID_NEXT_LINK_ERROR = "Invalid next link: it must be the link returned by a previous call to the same command."
+
+
+def test_validate_next_link_accepts_graph_link():
+    """
+    Given:
+      - An HTTPS link on the Microsoft Graph host.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - The link is returned unchanged.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://graph.microsoft.com/v1.0/chats/test_next_link?$skiptoken=abc"
+
+    # when
+    result = validate_next_link(link)
+
+    # then
+    assert result == link
+
+
+def test_validate_next_link_rejects_other_host():
+    """
+    Given:
+      - An HTTPS link on a host other than Microsoft Graph.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://other.example/v1.0/chats"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_http_scheme():
+    """
+    Given:
+      - A plain HTTP link on the Microsoft Graph host.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "http://graph.microsoft.com/v1.0/chats"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_backslash():
+    """
+    Given:
+      - A link with a backslash before '@', which urllib and urllib3 parse to different hosts.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    # "\\" in the Python literal is a single backslash in the link.
+    link = "https://other.example\\@graph.microsoft.com/x"
+    assert link.count("\\") == 1
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_user_info():
+    """
+    Given:
+      - A link with user info on the Microsoft Graph host.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://user@graph.microsoft.com/x"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_graph_host_as_user_info():
+    """
+    Given:
+      - A link where the Microsoft Graph host is the user info part and the real host is another one.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://graph.microsoft.com@other.example/x"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_empty_link():
+    """
+    Given:
+      - An empty link.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link("")
+
+
+def test_validate_next_link_accepts_uppercase_link_with_default_port():
+    """
+    Given:
+      - An HTTPS link on the Microsoft Graph host with an uppercase scheme and host and an explicit port 443.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - The link is returned unchanged.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    # Scheme and host are case-insensitive, and the port is not part of the hostname, so this is still a Graph link.
+    link = "HTTPS://GRAPH.MICROSOFT.COM:443/v1.0/chats?$skiptoken=abc"
+
+    # when
+    result = validate_next_link(link)
+
+    # then
+    assert result == link
+
+
+def test_validate_next_link_rejects_graph_host_in_fragment():
+    """
+    Given:
+      - A link on another host where the Microsoft Graph host appears only in the fragment.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    # Everything after '#' is the fragment, so the host is other.example.
+    link = "https://other.example/x#@graph.microsoft.com"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_validate_next_link_rejects_username_and_password():
+    """
+    Given:
+      - A link with a username and password on the Microsoft Graph host.
+    When:
+      - Calling 'validate_next_link'.
+    Then:
+      - A DemistoException is raised.
+    """
+    from MicrosoftTeams import validate_next_link
+
+    # given
+    link = "https://user:pass@graph.microsoft.com/v1.0/chats"
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        validate_next_link(link)
+
+
+def test_chat_message_list_command_rejects_invalid_next_link(mocker):
+    """
+    Given:
+      - A next_link argument on a host other than Microsoft Graph.
+    When:
+      - Executing the 'microsoft-teams-chat-message-list' command.
+    Then:
+      - A DemistoException is raised and no request is sent.
+    """
+    from MicrosoftTeams import chat_message_list_command
+
+    # given
+    mocker.patch("MicrosoftTeams.get_chat_id_and_type", return_value=(GROUP_CHAT_ID, "group"))
+    http_request = mocker.patch("MicrosoftTeams.http_request", return_value={})
+    mocker.patch("MicrosoftTeams.return_results")
+    mocker.patch.object(demisto, "args", return_value={"chat": "test group 1", "next_link": "https://other.example/x"})
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        chat_message_list_command()
+    http_request.assert_not_called()
+
+
+def test_list_messages_command_rejects_invalid_next_link(mocker):
+    """
+    Given:
+      - A next_link argument on a host other than Microsoft Graph.
+    When:
+      - Executing the 'microsoft-teams-list-messages' command.
+    Then:
+      - A DemistoException is raised and no request is sent.
+    """
+    from MicrosoftTeams import list_messages_command
+
+    # given
+    http_request = mocker.patch("MicrosoftTeams.http_request", return_value={})
+    mocker.patch("MicrosoftTeams.return_results")
+    mocker.patch.object(demisto, "args", return_value={"conversation_id": GROUP_CHAT_ID, "next_link": "https://other.example/x"})
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        list_messages_command()
+    http_request.assert_not_called()
+
+
+def test_chat_list_command_rejects_invalid_next_link(mocker):
+    """
+    Given:
+      - A next_link argument on a host other than Microsoft Graph.
+    When:
+      - Executing the 'microsoft-teams-chat-list' command.
+    Then:
+      - A DemistoException is raised and no request is sent.
+    """
+    from MicrosoftTeams import chat_list_command
+
+    # given
+    http_request = mocker.patch("MicrosoftTeams.http_request", return_value={})
+    mocker.patch("MicrosoftTeams.return_results")
+    mocker.patch.object(demisto, "args", return_value={"next_link": "https://other.example/x", "page_size": 3})
+
+    # when / then
+    with pytest.raises(DemistoException, match=INVALID_NEXT_LINK_ERROR):
+        chat_list_command()
+    http_request.assert_not_called()
+
+
 def test_get_chat_id_and_type(mocker, requests_mock):
     """
     Given:
