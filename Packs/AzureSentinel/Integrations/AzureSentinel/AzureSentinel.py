@@ -75,9 +75,12 @@ ENTITIES_RETENTION_PERIOD_MESSAGE = (
 )
 
 DEFAULT_LIMIT = 50
-FETCH_MAX_LIMIT = 20
+
 COMMAND_MAX_LIMIT = 200
 MAX_INCIDENT_COMMENT_LIMIT = 50
+
+DEFAULT_FETCH_LIMIT = 20
+FETCH_MAX_LIMIT = 50
 
 DEFAULT_SOURCE = "Microsoft Sentinel"
 
@@ -1633,7 +1636,13 @@ def fetch_incidents(
 
     """
     # Get the last fetch details, if exist
-    limit = min(arg_to_number(demisto.params().get("limit")) or FETCH_MAX_LIMIT, FETCH_MAX_LIMIT)
+    configured_limit = arg_to_number(demisto.params().get("limit")) or DEFAULT_FETCH_LIMIT
+    limit = min(configured_limit, FETCH_MAX_LIMIT)
+    if configured_limit > FETCH_MAX_LIMIT:
+        demisto.debug(
+            f"Configured fetch limit {configured_limit} exceeds the maximum allowed ({FETCH_MAX_LIMIT}); "
+            f"using {FETCH_MAX_LIMIT} instead."
+        )
     last_fetch_time = last_run.get("last_fetch_time")
     last_fetch_ids = last_run.get("last_fetch_ids", [])
     last_incident_number = last_run.get("last_incident_number")
@@ -1909,8 +1918,8 @@ def build_query_filter(args):
     filtering_args = {
         "minConfidence": args.get("min_confidence", ""),
         "maxConfidence": args.get("max_confidence", ""),
-        "minValidUntil": format_date(args.get("min_valid_from", "")),
-        "maxValidUntil": format_date(args.get("max_valid_from", "")),
+        "minValidUntil": format_date(args.get("min_valid_until", "")),
+        "maxValidUntil": format_date(args.get("max_valid_until", "")),
         "sources": argToList(args.get("sources")),
         "keywords": " ".join(argToList(args.get("keywords"))),
         "threatTypes": argToList(args.get("threat_types")),
@@ -1921,8 +1930,8 @@ def build_query_filter(args):
     if indicator_types:
         for ind_type in indicator_types:
             pattern_type = {
-                "ipv4": "{ind_type}-address",
-                "ipv6": "{ind_type}-address",
+                "ipv4": "{ind_type}-addr",
+                "ipv6": "{ind_type}-addr",
                 "domain": "{ind_type}-name",
             }.get(ind_type, "{ind_type}").format(ind_type=ind_type)
             filtering_args["patternTypes"].append(pattern_type)
@@ -2482,7 +2491,12 @@ def main():
 
     demisto.debug(f"Command being called is {command}")
     try:
-        client_id = params.get("creds_client_id", {}).get("password") or params.get("credentials", {}).get("identifier")
+        client_id_creds = params.get("creds_client_id") or {}
+        client_id = (
+            client_id_creds.get("identifier")
+            or client_id_creds.get("password")
+            or params.get("credentials", {}).get("identifier")
+        )
         client_secret = params.get("credentials", {}).get("password")
         certificate_thumbprint = params.get("creds_certificate", {}).get("identifier") or params.get("certificate_thumbprint")
         private_key = replace_spaces_in_credential(params.get("creds_certificate", {}).get("password")) or params.get(

@@ -1,6 +1,6 @@
 import json
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from enum import Enum
@@ -25,6 +25,7 @@ Integration for fetching Alerts and Audit Logs from the KOI API.
 # Constants and helpers
 # =================================
 INTEGRATION_NAME = "KOI"
+USER_AGENT = f"Koi-Cortex-XSIAM/{get_pack_version() or 'unknown'}"
 
 
 class ApiPaths:
@@ -72,7 +73,8 @@ class Config:
     # Pagination
     DEFAULT_PAGE_SIZE = 50
     MAX_PAGE_SIZE = 500
-    MAX_PAGES_PER_FETCH = 10
+    # Kept below the API's 30 requests/minute per route, so one fetch cycle never trips the limit.
+    MAX_PAGES_PER_FETCH = 20
     DEFAULT_PAGE = 1
     DEFAULT_LIMIT = 50
     MAX_LIMIT = 1000
@@ -81,6 +83,9 @@ class Config:
     DEFAULT_MAX_FETCH = 5000
     # Default lookback time for first fetch or get-events command
     DEFAULT_FROM_TIME = "5 minutes ago"
+    # KOI writes events asynchronously, so an event can land with a timestamp slightly in the past.
+    # Fetching only up to now minus this lag keeps the cursor from passing events still in flight.
+    INGESTION_LAG_SECONDS = 120
 
     # API sort direction for chronological ordering
     SORT_DIRECTION = "asc"
@@ -93,13 +98,38 @@ class Config:
 class LogType(Enum):
     """Enum to hold all configuration for different log types."""
 
-    ALERTS = ("alerts", "Alerts", ApiPaths.ALERTS)
-    AUDIT = ("audit", "Audit", ApiPaths.AUDIT_LOGS)
+    # Alerts stay at 250: at 500 the KOI database switches to a plan that joins the whole backlog
+    # before paging, which turns a catch-up page from milliseconds into tens of seconds.
+    ALERTS = ("alerts", "Alerts", ApiPaths.ALERTS, "alerts", 250)
+    AUDIT = ("audit", "Audit", ApiPaths.AUDIT_LOGS, "items", 500)
 
-    def __init__(self, type_string: str, title: str, api_endpoint: str):
+    def __init__(self, type_string: str, title: str, api_endpoint: str, response_key: str, page_size: int):
         self.type_string = type_string
         self.title = title
         self.api_endpoint = api_endpoint
+        self.response_key = response_key
+        self.page_size = page_size
+
+
+LEGACY_LAST_RUN_KEY_PREFIXES = ("last_fetch_", "previous_ids_", "page_", "page_size_", "window_end_")
+
+API_WITHOUT_CURSOR_ERROR = (
+    "The KOI API did not return a next_cursor. This integration version requires cursor paging on "
+    "/api/external/v2/alerts and /audit-logs; contact KOI support."
+)
+
+
+@dataclass
+class EventsPage:
+    """One page of events and the cursor that continues after it."""
+
+    events: list[dict]
+    next_cursor: str | None
+
+
+def is_auth_error(error: Exception) -> bool:
+    error_msg = str(error)
+    return "401" in error_msg or "403" in error_msg
 
 
 # Valid audit log type filters
@@ -214,7 +244,7 @@ def get_log_types_from_titles(event_types_to_fetch: list[str]) -> list[LogType]:
 def extract_time_from_event(event: dict, log_type: LogType) -> str | None:
     """Extract the time field value from an event based on log type.
 
-    For alerts: finding_info.created_time (epoch ms) -> converted to ISO 8601.
+    For alerts: the top-level "time" field (epoch ms) -> converted to ISO 8601.
     For audit logs: created_at (ISO 8601 string).
 
     Args:
@@ -225,14 +255,13 @@ def extract_time_from_event(event: dict, log_type: LogType) -> str | None:
         ISO 8601 formatted time string, or None if not found.
     """
     if log_type == LogType.ALERTS:
-        finding_info = event.get("finding_info", {})
-        created_time_ms = finding_info.get("created_time")
-        if created_time_ms:
+        event_time_ms = event.get("time")
+        if event_time_ms:
             try:
-                dt = datetime.fromtimestamp(created_time_ms / 1000, tz=UTC)
+                dt = datetime.fromtimestamp(int(event_time_ms) / 1000, tz=UTC)
                 return dt.strftime(Config.DATE_FORMAT)
             except (ValueError, TypeError, OSError):
-                demisto.debug(f"[Time Extract] Failed to parse alert created_time: {created_time_ms}")
+                demisto.debug(f"[Time Extract] Failed to parse alert time: {event_time_ms}")
                 return None
     else:
         return event.get("created_at")
@@ -260,7 +289,11 @@ def add_time_to_events(events: list[dict], log_type: LogType) -> None:
 
 
 def get_event_id(event: dict) -> str | None:
-    """Extract the event ID from an event dictionary.
+    """Extract the unique event ID from an event dictionary.
+
+    For alerts, KOI's stable per-instance identifier is metadata.notification_event_id
+    (one per affected device); it is the documented key for deduplication and tracking
+    ingestion progress. The event.id observable is not unique as it repeats across devices.
 
     Args:
         event: The event dictionary.
@@ -268,6 +301,11 @@ def get_event_id(event: dict) -> str | None:
     Returns:
         The event ID string, or None if not found.
     """
+    metadata = event.get("metadata")
+    notification_event_id = metadata.get("notification_event_id") if isinstance(metadata, dict) else None
+    if notification_event_id:
+        return str(notification_event_id)
+
     for id_field in ("id", "alert_id", "log_id", "uuid"):
         event_id = event.get(id_field)
         if event_id:
@@ -551,6 +589,7 @@ class Client(ContentClient):
             verify=verify,
             proxy=proxy,
             auth_handler=auth_handler,
+            headers={"User-Agent": USER_AGENT},
             client_name="KOI",
             timeout=60,
             retry_policy=retry_policy,
@@ -559,53 +598,32 @@ class Client(ContentClient):
     def get_events_page(
         self,
         log_type: LogType,
+        cursor: str | None = None,
         created_at_gte: str | None = None,
         created_at_lte: str | None = None,
-        page: int = 1,
-        page_size: int = Config.DEFAULT_PAGE_SIZE,
+        page_size: int | None = None,
         audit_types: list[str] | None = None,
-    ) -> list[dict]:
-        """Fetch a single page of events from the KOI API.
-
-        This is the single unified method used by all commands (test-module,
-        fetch-events, get-events) to retrieve events from the API.
-
-        Args:
-            log_type: The LogType to fetch (ALERTS or AUDIT).
-            created_at_gte: Filter events created at or after this datetime (ISO 8601).
-            created_at_lte: Filter events created at or before this datetime (ISO 8601).
-            page: Page number (1-based).
-            page_size: Number of results per page (max 500).
-            audit_types: Optional list of audit log types to filter by (only for AUDIT).
-
-        Returns:
-            List of event dictionaries from the API response.
-        """
+    ) -> EventsPage:
+        """Fetch the events after `cursor` (or from `created_at_gte` when there is no cursor), oldest first."""
         params: dict[str, Any] = {
-            "page": page,
-            "page_size": min(page_size, Config.MAX_PAGE_SIZE),
+            "page_size": min(page_size or log_type.page_size, Config.MAX_PAGE_SIZE),
             "sort_direction": Config.SORT_DIRECTION,
+            "include_total": "false",
         }
-
-        if created_at_gte:
+        if cursor:
+            params["cursor"] = cursor
+        elif created_at_gte:
             params["created_at_gte"] = created_at_gte
         if created_at_lte:
             params["created_at_lte"] = created_at_lte
         if log_type == LogType.AUDIT and audit_types:
             params["types"] = ",".join(audit_types)
 
-        demisto.debug(f"[API Fetch] {log_type.type_string} | Page: {page} | Params: {params}")
-
-        response = self._http_request(
-            method="GET",
-            url_suffix=log_type.api_endpoint,
-            params=params,
-        )
-
-        events = response.get("alerts") or response.get("data") or response.get("items") or response.get("results") or []
-        demisto.debug(f"[API Fetch] {log_type.type_string} | Page {page}: {len(events)} events returned")
-
-        return events
+        demisto.debug(f"[API Fetch] {log_type.type_string} | Params: {params}")
+        response = self._http_request(method="GET", url_suffix=log_type.api_endpoint, params=params)
+        events = response.get(log_type.response_key) or []
+        demisto.debug(f"[API Fetch] {log_type.type_string} | {len(events)} events returned")
+        return EventsPage(events=events, next_cursor=response.get("next_cursor"))
 
     def get_policies(
         self,
@@ -985,18 +1003,27 @@ class Client(ContentClient):
         demisto.debug("[API] Inventory search response received")
         return response
 
-    def send_events(self, events: list[dict]) -> None:
-        """Send events to XSIAM using the ContentClient context.
+    def send_events(self, events: list[dict], use_streaming_send: bool = False) -> None:
+        """Send events to XSIAM.
 
         Wraps send_events_to_xsiam to keep event sending encapsulated
         within the client class for consistent logging and diagnostics.
 
         Args:
             events: List of event dicts to send.
+            use_streaming_send: When True, gzip events one at a time to keep memory flat.
+                Consumes (empties) the input list, so use only on the fetch path — not on
+                display paths that need the events afterwards (e.g. koi-get-events).
         """
-        demisto.debug(f"[API] Sending {len(events)} events to XSIAM")
-        send_events_to_xsiam(events=events, vendor=Config.VENDOR, product=Config.PRODUCT)
-        demisto.debug(f"[API] Successfully sent {len(events)} events to XSIAM")
+        event_count = len(events)
+        demisto.debug(f"[API] Sending {event_count} events to XSIAM (streaming={use_streaming_send})")
+        send_events_to_xsiam(
+            events=events,
+            vendor=Config.VENDOR,
+            product=Config.PRODUCT,
+            use_streaming_send=use_streaming_send,
+        )
+        demisto.debug(f"[API] Successfully sent {event_count} events to XSIAM")
 
 
 # endregion
@@ -1008,36 +1035,27 @@ class Client(ContentClient):
 
 
 def test_module(client: Client) -> str:
-    """Test API connectivity by fetching a small number of events.
-
-    Args:
-        client: The KOI client.
-
-    Returns:
-        'ok' if test passed, otherwise raises an exception.
-    """
-    demisto.debug("[Test Module] Starting...")
+    """Check that the API key can read every event type selected for fetching."""
+    params = demisto.params()
+    log_types = get_log_types_from_titles(argToList(params.get("event_types_to_fetch", ["Alerts", "Audit"])))
+    audit_types = argToList(params.get("audit_types_filter")) or None
+    created_after = get_formatted_utc_time(f"{Config.TEST_MODULE_LOOKBACK_MINUTES} minutes ago")
     try:
-        utc_now = datetime.now(UTC)
-        test_time = (utc_now - timedelta(minutes=Config.TEST_MODULE_LOOKBACK_MINUTES)).strftime(Config.DATE_FORMAT)
-
-        demisto.debug(f"[Test Module] Fetching alerts from: {test_time}")
-        fetch_events_with_pagination(
-            client,
-            log_type=LogType.ALERTS,
-            created_after=test_time,
-            max_events=Config.TEST_MODULE_MAX_EVENTS,
-        )
-
-        demisto.debug("[Test Module] Success")
-        return "ok"
-
+        for log_type in log_types or list(LogType):
+            fetch_events_with_pagination(
+                client,
+                log_type=log_type,
+                created_after=created_after,
+                max_events=Config.TEST_MODULE_MAX_EVENTS,
+                audit_types=audit_types,
+            )
     except Exception as error:
-        error_msg = str(error)
-        demisto.debug(f"[Test Module] Failed: {error_msg}")
-        if "401" in error_msg or "403" in error_msg:
+        demisto.debug(f"[Test Module] Failed: {error!s}")
+        demisto.debug(traceback.format_exc())
+        if is_auth_error(error):
             return "Authorization Error: Verify your API Key."
         raise
+    return "ok"
 
 
 def fetch_events_with_pagination(
@@ -1048,69 +1066,25 @@ def fetch_events_with_pagination(
     max_events: int = Config.DEFAULT_MAX_FETCH,
     audit_types: list[str] | None = None,
 ) -> list[dict]:
-    """Fetch events with pagination support.
-
-    This is the single unified pagination function used by all commands
-    (test-module, fetch-events, get-events).
-
-    Args:
-        client: The KOI client.
-        log_type: The LogType to fetch.
-        created_after: Start time (ISO 8601).
-        created_before: End time (ISO 8601) or None.
-        max_events: Maximum number of events to fetch.
-        audit_types: Optional list of audit log types to filter by.
-
-    Returns:
-        List of event dictionaries.
-    """
+    """Collect up to max_events events in [created_after, created_before] for the display paths
+    (test-module and koi-get-events). fetch-events streams pages itself to keep memory flat."""
     events: list[dict] = []
-    page = 1
-    page_size = min(Config.MAX_PAGE_SIZE, max_events)
-
-    demisto.debug(
-        f"[Pagination Loop] Start | Type: {log_type.type_string} | Goal: {max_events} | "
-        f"Time: {created_after} -> {created_before or 'Now'}"
-    )
-
-    while len(events) < max_events:
-        page_events = client.get_events_page(
+    cursor: str | None = None
+    for _ in range(Config.MAX_PAGES_PER_FETCH):
+        page_size = min(log_type.page_size, max_events - len(events))
+        page = client.get_events_page(
             log_type=log_type,
+            cursor=cursor,
             created_at_gte=created_after,
             created_at_lte=created_before,
-            page=page,
             page_size=page_size,
             audit_types=audit_types if log_type == LogType.AUDIT else None,
         )
-
-        if not page_events:
-            demisto.debug(f"[Pagination Loop] Page {page}: Empty. Stopping.")
+        events.extend(page.events)
+        if len(page.events) < page_size or len(events) >= max_events or not page.next_cursor:
             break
-
-        events.extend(page_events)
-        demisto.debug(f"[Pagination Loop] Page {page}: +{len(page_events)} events. Total: {len(events)}")
-
-        if len(page_events) < page_size:
-            demisto.debug("[Pagination Loop] Last page (partial). Stopping.")
-            break
-
-        page += 1
-
-        if page > Config.MAX_PAGES_PER_FETCH:
-            demisto.debug(f"[Pagination Loop] Max page limit reached ({Config.MAX_PAGES_PER_FETCH}). Stopping.")
-            break
-
-        if len(events) >= max_events:
-            demisto.debug(f"[Pagination Loop] Threshold reached ({len(events)} >= {max_events}). Stopping.")
-            break
-
-    # Slice to limit
-    if len(events) > max_events:
-        demisto.debug(f"[Pagination Result] Slicing {len(events)} events to limit {max_events}")
-        events = events[:max_events]
-
-    demisto.debug(f"[Pagination Result] Returning {len(events)} {log_type.type_string} events")
-    return events
+        cursor = page.next_cursor
+    return events[:max_events]
 
 
 def get_events_command(client: Client, args: dict, params: dict) -> CommandResults | str:
@@ -1174,206 +1148,144 @@ def get_events_command(client: Client, args: dict, params: dict) -> CommandResul
 
 @dataclass
 class FetchResult:
-    """Result of fetching events for a single log type."""
+    """Outcome of one fetch cycle for a single log type.
+
+    last_run_updates always holds the cursor after the last page that was sent, even when a later
+    page failed, so a failure costs at most the failing page and never re-sends earlier ones.
+    """
 
     log_type: LogType
-    new_events: list[dict] = field(default_factory=list)
-    last_run_updates: dict[str, str | list[str]] = field(default_factory=dict)
-    error: str | None = None
+    new_event_count: int = 0
+    last_run_updates: dict[str, str] = field(default_factory=dict)
+    error: Exception | None = None
 
 
 def _fetch_single_log_type(
     client: Client,
     log_type: LogType,
-    last_run: dict[str, str | list[str]],
+    last_run: dict[str, Any],
     max_events: int,
     audit_types: list[str] | None,
+    window_end: str,
 ) -> FetchResult:
-    """Fetch and process events for a single log type.
-
-    This function is executed in a separate thread by fetch_events_command via
-    ThreadPoolExecutor, enabling parallel fetching of multiple log types.
-    Each thread receives an immutable copy of last_run to avoid shared mutable state.
-
-    The function handles its own errors — if an API call fails, the error is captured
-    in FetchResult.error and the thread returns gracefully without affecting other threads.
-
-    Thread safety:
-        - Receives a dict copy of last_run (no shared mutable state).
-        - Returns a FetchResult with last_run_updates (merged by the main thread after completion).
-        - Uses demisto.debug() for logging (thread-safe in XSOAR runtime).
-
-    Args:
-        client: The KOI client (thread-safe — ContentClient uses httpx which is thread-safe).
-        log_type: The LogType to fetch (ALERTS or AUDIT).
-        last_run: Immutable copy of the current last_run state dict.
-        max_events: Maximum events to fetch per type.
-        audit_types: Optional audit type filter (only applied for AUDIT log type).
-
-    Returns:
-        FetchResult containing new_events, last_run_updates, and any error message.
-    """
+    """Read events after the stored cursor, up to window_end, streaming each page to XSIAM."""
     result = FetchResult(log_type=log_type)
+    cursor_key = f"cursor_{log_type.type_string}"
+    stored_cursor = last_run.get(cursor_key)
+    cursor: str | None = stored_cursor if isinstance(stored_cursor, str) and stored_cursor else None
 
+    # State written by versions before cursor paging: start once from its timestamp and drop, on every
+    # page of this cycle, the events it already sent at that timestamp. Then the cursor takes over.
+    legacy_ids: list[str] = []
+    created_after: str | None = None
+    fetched = 0
     try:
-        last_fetch_key = f"last_fetch_{log_type.type_string}"
-        previous_ids_key = f"previous_ids_{log_type.type_string}"
-
-        raw_timestamp = last_run.get(last_fetch_key)
-        last_fetch_timestamp: str | None = raw_timestamp if isinstance(raw_timestamp, str) else None
-        raw_ids = last_run.get(previous_ids_key)
-        last_fetched_ids: list[str] = raw_ids if isinstance(raw_ids, list) else []
-
-        if last_fetch_timestamp:
-            time_input = last_fetch_timestamp
-            demisto.debug(
-                f"[Fetch] {log_type.type_string}: Continuing from {time_input}. " f"Prev ID count: {len(last_fetched_ids)}"
+        if not cursor:
+            legacy_timestamp = last_run.get(f"last_fetch_{log_type.type_string}")
+            created_after = get_formatted_utc_time(
+                legacy_timestamp if isinstance(legacy_timestamp, str) else Config.DEFAULT_FROM_TIME
             )
-        else:
-            time_input = Config.DEFAULT_FROM_TIME
-            demisto.debug(f"[Fetch] {log_type.type_string}: First run - starting from default time")
+            raw_ids = last_run.get(f"previous_ids_{log_type.type_string}")
+            legacy_ids = raw_ids if isinstance(raw_ids, list) else []
+            if created_after > window_end:
+                demisto.debug(f"[Fetch] {log_type.type_string}: start {created_after} is inside the lag window. Waiting.")
+                return result
 
-        created_after = get_formatted_utc_time(time_input)
-
-        # Fetch events using the unified pagination function
-        events = fetch_events_with_pagination(
-            client,
-            log_type=log_type,
-            created_after=created_after,
-            max_events=max_events,
-            audit_types=audit_types if log_type == LogType.AUDIT else None,
-        )
-
-        if not events:
-            demisto.debug(f"[Fetch] {log_type.type_string}: No events found.")
-            return result
-
-        # Pre-compute time values to avoid redundant extract_time_from_event calls.
-        # Events are already sorted chronologically by the API (sort_direction=asc).
-        event_times: list[str] = [extract_time_from_event(event, log_type) or "" for event in events]
-
-        # Deduplicate
-        new_events = deduplicate_events(events, last_fetched_ids)
-
-        if new_events:
+        for _ in range(Config.MAX_PAGES_PER_FETCH):
+            page_size = min(log_type.page_size, max_events - fetched)
+            if page_size <= 0:
+                break
+            page = client.get_events_page(
+                log_type=log_type,
+                cursor=cursor,
+                created_at_gte=created_after,
+                created_at_lte=window_end,
+                page_size=page_size,
+                audit_types=audit_types if log_type == LogType.AUDIT else None,
+            )
+            if not page.events:
+                # An empty page can still move the cursor past rows the API filtered out.
+                if page.next_cursor and page.next_cursor != cursor:
+                    cursor = page.next_cursor
+                    result.last_run_updates[cursor_key] = cursor
+                break
+            if not page.next_cursor:
+                raise DemistoException(API_WITHOUT_CURSOR_ERROR)
+            fetched += len(page.events)
+            new_events = deduplicate_events(page.events, legacy_ids) if legacy_ids else page.events
             add_time_to_events(new_events, log_type)
-            result.new_events = new_events
-            demisto.debug(f"[Fetch] {log_type.type_string}: {len(new_events)} new events after dedup")
-        else:
-            demisto.debug(f"[Fetch] {log_type.type_string}: All events were duplicates.")
+            count = len(new_events)
+            if new_events:
+                client.send_events(new_events, use_streaming_send=True)
+            cursor = page.next_cursor
+            result.new_event_count += count
+            result.last_run_updates[cursor_key] = cursor
+            if len(page.events) < page_size:
+                break
+    except Exception as error:
+        result.error = error
+        demisto.debug(f"[Fetch] {log_type.type_string}: failed after {result.new_event_count} events: {error!s}")
+        demisto.debug(traceback.format_exc())
 
-        # Update Last Run - always update based on ALL fetched events (not just new_events)
-        new_last_run_time = event_times[-1] if event_times else None
-
-        if new_last_run_time:
-            # Collect IDs for the new high-water mark timestamp using pre-computed times
-            ids_at_last_timestamp: list[str] = [
-                event_id
-                for event, event_time in zip(events, event_times)
-                if event_time == new_last_run_time and (event_id := get_event_id(event))
-            ]
-
-            # If the HWM timestamp hasn't changed, merge with previous IDs to prevent duplicates
-            if new_last_run_time == last_fetch_timestamp:
-                ids_at_last_timestamp = list(set(last_fetched_ids) | set(ids_at_last_timestamp))
-
-            result.last_run_updates[last_fetch_key] = new_last_run_time
-            result.last_run_updates[previous_ids_key] = ids_at_last_timestamp
-            demisto.debug(f"[Fetch] {log_type.type_string}: State updated. New HWM: {new_last_run_time}")
-        else:
-            demisto.debug(f"[Fetch] {log_type.type_string}: Warning: Last event missing time. State not updated.")
-
-    except Exception as e:
-        result.error = str(e)
-        demisto.debug(f"[Fetch] {log_type.type_string}: Error fetching events: {e!s}.")
-
+    demisto.debug(f"[Fetch] {log_type.type_string}: sent {result.new_event_count} events, cursor: {cursor}")
     return result
 
 
+def _merge_last_run(last_run: dict[str, Any], results: list[FetchResult]) -> dict[str, Any]:
+    """Apply each type's cursor and drop the pre-cursor state keys of every type that has one."""
+    merged = dict(last_run)
+    for result in results:
+        merged.update(result.last_run_updates)
+        if merged.get(f"cursor_{result.log_type.type_string}"):
+            for prefix in LEGACY_LAST_RUN_KEY_PREFIXES:
+                merged.pop(f"{prefix}{result.log_type.type_string}", None)
+    return merged
+
+
 def fetch_events_command(client: Client) -> None:
-    """Scheduled command to fetch events using parallel threads.
+    """Fetch every selected log type in parallel, save progress, then fail loudly on any error.
 
-    Uses ThreadPoolExecutor to fetch all configured log types (Alerts, Audit)
-    simultaneously. This ensures that if one type takes a long time or fails,
-    the other type still completes within the XSOAR execution timeout.
-
-    Architecture:
-        1. Single getLastRun() read at the start.
-        2. Each log type is fetched in a separate thread via _fetch_single_log_type().
-           Each thread receives an immutable copy of last_run (no shared mutable state).
-        3. After all threads complete, results are merged sequentially:
-           - New events from successful types are collected.
-           - last_run updates from successful types are applied.
-           - Failed types are skipped (their previous state is preserved).
-        4. All events are sent to XSIAM in a single batch.
-        5. Single setLastRun() write at the end.
-
-    Race condition prevention:
-        - One getLastRun() call, one setLastRun() call.
-        - Threads don't share mutable state — each gets a dict copy.
-        - Merge happens after all threads complete (no concurrent writes).
-
-    Args:
-        client: The KOI client.
+    Progress is saved before raising, so the error is shown in the XSIAM integration status without
+    losing (or re-sending) the pages that were already ingested.
     """
     params = demisto.params()
     max_events_to_fetch = int(params.get("max_fetch", Config.DEFAULT_MAX_FETCH))
-
-    event_types_to_fetch = argToList(params.get("event_types_to_fetch", ["Alerts", "Audit"]))
-    log_types = get_log_types_from_titles(event_types_to_fetch)
-
+    log_types = get_log_types_from_titles(argToList(params.get("event_types_to_fetch", ["Alerts", "Audit"])))
     audit_types_filter = argToList(params.get("audit_types_filter")) or None
+    window_end = (datetime.now(UTC) - timedelta(seconds=Config.INGESTION_LAG_SECONDS)).strftime(Config.DATE_FORMAT)
 
-    # Single read of last_run state — no race condition
     last_run = demisto.getLastRun()
-    demisto.debug(f"[Fetch] Starting with last_run: {last_run}")
-
-    # Guard against an empty log_types selection — ThreadPoolExecutor(max_workers=0) raises ValueError.
+    demisto.debug(f"[Fetch] Starting with last_run: {last_run}, window end: {window_end}")
     if not log_types:
-        demisto.debug("[Fetch] No event types selected. Nothing to fetch. Preserving last_run as-is.")
+        demisto.debug("[Fetch] No event types selected. Nothing to fetch.")
         demisto.setLastRun(last_run)
         return
 
-    # Fetch all log types in parallel so one slow type doesn't block the other
-    results: list[FetchResult] = []
     with ThreadPoolExecutor(max_workers=len(log_types)) as executor:
-        futures = {
-            executor.submit(
-                _fetch_single_log_type,
-                client=client,
-                log_type=log_type,
-                last_run=dict(last_run),
-                max_events=max_events_to_fetch,
-                audit_types=audit_types_filter,
-            ): log_type
-            for log_type in log_types
-        }
-        for future in as_completed(futures):
-            log_type = futures[future]
-            try:
-                result = future.result()
-                results.append(result)
-            except Exception as e:
-                demisto.debug(f"[Fetch] {log_type.type_string}: Thread failed: {e!s}")
+        results = list(
+            executor.map(
+                lambda log_type: _fetch_single_log_type(
+                    client=client,
+                    log_type=log_type,
+                    last_run=dict(last_run),
+                    max_events=max_events_to_fetch,
+                    audit_types=audit_types_filter,
+                    window_end=window_end,
+                ),
+                log_types,
+            )
+        )
 
-    # Merge results — collect all new events and last_run updates
-    all_new_events: list[dict] = []
-    updated_last_run: dict[str, str | list[str]] = dict(last_run)
-
-    for result in results:
-        if result.error:
-            demisto.debug(f"[Fetch] {result.log_type.type_string}: Skipped due to error: {result.error}")
-            continue
-        all_new_events.extend(result.new_events)
-        updated_last_run.update(result.last_run_updates)
-
-    # Send all successfully fetched events to XSIAM
-    if all_new_events:
-        client.send_events(all_new_events)
-
-    # Single write of last_run state — preserves progress from successful types
+    updated_last_run = _merge_last_run(last_run, results)
     demisto.setLastRun(updated_last_run)
-    demisto.debug(f"[Fetch] Last run updated: {updated_last_run}")
+    demisto.debug(f"[Fetch] Sent {sum(r.new_event_count for r in results)} events. Last run: {updated_last_run}")
+
+    failures = [result for result in results if result.error]
+    if any(is_auth_error(result.error) for result in failures if result.error):
+        raise DemistoException("Authorization Error: the KOI API rejected the API key. Create a new key and update the instance.")
+    if failures:
+        details = "; ".join(f"{result.log_type.title}: {result.error!s}" for result in failures)
+        raise DemistoException(f"Failed to fetch KOI events. Progress up to the last ingested page is saved. {details}")
 
 
 def koi_policy_list_command(client: Client, args: dict[str, Any]) -> CommandResults:

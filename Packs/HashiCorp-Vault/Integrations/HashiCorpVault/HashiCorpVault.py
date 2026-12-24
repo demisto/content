@@ -18,7 +18,7 @@ CACHE_TOKEN = argToBoolean(demisto.params().get("cache_token", "false") or "fals
 NAMESPACE = demisto.params().get("namespace")
 USE_APPROLE_AUTH_METHOD = argToBoolean(demisto.params().get("use_approle", "false") or "false")
 BASE_URL = demisto.params().get("server", "")
-SERVER_URL = BASE_URL + "/v1"
+SERVER_URL = urljoin(BASE_URL, "/v1")
 
 DEFAULT_STATUS_CODES = {429, 472, 473}
 TIME_BUFFER = 5
@@ -95,6 +95,134 @@ def send_request(path, method="get", body=None, params=None, headers=None):
     if res.content:
         return res.json()
     return ""
+
+
+def build_kv2_path(engine_path: str, kind: str, secret_path: str) -> str:
+    """
+    Build a normalized KV V2 API path, tolerating leading/trailing slashes on both inputs.
+    Args:
+        engine_path (str): The KV V2 engine path, e.g., "kv", "kv/" or "/kv/".
+        kind (str): The KV V2 endpoint kind. Either "data" or "metadata".
+        secret_path (str): The secret path, e.g., "my-secret" or "/folder/my-secret".
+    Returns:
+        str: The normalized path, e.g., "kv/data/folder/my-secret".
+    """
+    stripped_engine_path = str(engine_path or "").strip("/")
+    stripped_secret_path = str(secret_path or "").strip("/")
+    return f"{stripped_engine_path}/{kind}/{stripped_secret_path}"
+
+
+def parse_json_object_arg(raw: Any, arg_name: str) -> dict:
+    """
+    Parse a command argument that is expected to hold a JSON object (a key/value map).
+    Args:
+        raw (Any): The raw argument value, as received from the user.
+        arg_name (str): The name of the argument, used in error messages.
+    Returns:
+        dict: The parsed JSON object.
+    Raises:
+        DemistoException: If the value is not valid JSON, or if it is valid JSON but not an object.
+    """
+    try:
+        parsed = json.loads(raw)
+    except Exception as err:
+        raise DemistoException(f'Failed to parse the "{arg_name}" argument. It must be a valid JSON object.', err)
+
+    if not isinstance(parsed, dict):
+        raise DemistoException(
+            f'The "{arg_name}" argument must be a JSON object (a key/value map), not a {type(parsed).__name__}.'
+        )
+
+    return parsed
+
+
+# Maps a structured Vault secret field to its Cortex XSOAR credential object key.
+STRUCTURED_SECRET_FIELDS = {
+    "username": "user",
+    "password": "password",
+    "certificate": "sshkey",
+    "workgroup": "workgroup",
+}
+
+
+def is_structured_secret(secret_values: dict) -> bool:
+    """
+    Check whether a secret has at least one of the Cortex XSOAR credential fields.
+
+    Args:
+        secret_values: The secret key-value pairs.
+
+    Returns:
+        True if the secret has at least one of username, password, certificate or workgroup.
+    """
+    return any(field in secret_values for field in STRUCTURED_SECRET_FIELDS)
+
+
+def parse_structured_secret(secret_values: dict, secret_name: str, concat_username: bool) -> dict:
+    """
+    Convert a secret that has the Cortex XSOAR credential structure into one credential object.
+
+    Fields: username -> user, password -> password, certificate -> sshkey (stored by the server
+    in the Certificate field), workgroup -> workgroup. Values are converted to strings, and missing
+    (or null) fields are returned as empty strings.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+
+    Returns:
+        A credential dictionary with name, user, password, sshkey and workgroup keys.
+    """
+    credential = {
+        cred_key: "" if secret_values.get(field) is None else str(secret_values[field])
+        for field, cred_key in STRUCTURED_SECRET_FIELDS.items()
+    }
+    username = credential["user"]
+    credential["name"] = f"{secret_name}_{username}" if concat_username and username else secret_name
+    return credential
+
+
+def parse_legacy_secret(secret_values: dict, secret_name: str, concat_username: bool) -> list[dict]:
+    """
+    Convert secret key-value pairs (key = username, value = password) into Cortex XSOAR credential objects.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+
+    Returns:
+        A list of credential dictionaries.
+    """
+    credentials = []
+    for username, password in secret_values.items():
+        name = f"{secret_name}_{username}" if concat_username else secret_name
+        credentials.append({"user": username, "password": password, "name": name})
+    return credentials
+
+
+def secret_to_credentials(
+    secret_values: dict, secret_name: str, concat_username: bool, use_structured_secrets: bool
+) -> list[dict]:
+    """
+    Convert a Vault secret into Cortex XSOAR credential objects.
+
+    When use_structured_secrets is enabled and the secret has at least one credential field,
+    the secret is returned as a single credential. Otherwise, the legacy format is used.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+        use_structured_secrets: Whether the "Use structured secrets" parameter is enabled.
+
+    Returns:
+        A list of credential dictionaries.
+    """
+    if use_structured_secrets and is_structured_secret(secret_values):
+        return [parse_structured_secret(secret_values, secret_name, concat_username)]
+    return parse_legacy_secret(secret_values, secret_name, concat_username)
 
 
 """ FUNCTIONS """
@@ -275,6 +403,68 @@ def get_secret_metadata(engine_path, secret_path):
     path = engine_path + "/metadata/" + secret_path
 
     return send_request(path, "get")
+
+
+def build_secret_metadata_body(args: dict) -> dict:
+    """
+    Build the request body for the KV V2 metadata endpoints (create / update secret metadata).
+    Args:
+        args (dict): The command arguments. Supports "max_versions", "cas_required",
+            "delete_version_after" and "custom_metadata", all optional.
+    Returns:
+        dict: The flat request body.
+    """
+    body: dict = {}
+
+    max_versions = arg_to_number(args.get("max_versions"))
+    if max_versions is not None:
+        body["max_versions"] = max_versions
+
+    cas_required = args.get("cas_required")
+    if cas_required not in (None, ""):
+        body["cas_required"] = argToBoolean(cas_required)
+
+    delete_version_after = args.get("delete_version_after")
+    if delete_version_after:
+        body["delete_version_after"] = delete_version_after
+
+    custom_metadata = args.get("custom_metadata")
+    if custom_metadata:
+        body["custom_metadata"] = parse_json_object_arg(custom_metadata, "custom_metadata")
+
+    return body
+
+
+def create_update_secret_metadata_command():
+    """
+    Create or replace the metadata of a secret at the specified location in a KV V2 engine.
+    Fields that are not supplied are reset to their server defaults.
+    Args:
+        args (dict): A dictionary containing the following keys:
+            - 'engine' (required): The KV V2 engine path, e.g., "kv/".
+            - 'secret_path' (required): The secret path, e.g., "my-secret".
+            - 'max_versions': The number of versions to keep per key.
+            - 'cas_required': Whether the cas parameter is required on all write requests to this key.
+            - 'delete_version_after': A duration, e.g., "3h25m19s", after which new versions are deleted.
+            - 'custom_metadata': A JSON object of user-provided metadata, e.g., {"foo": "abc"}.
+    Returns:
+        CommandResults: The command results object containing a success message as readable output.
+    """
+    args = demisto.args()
+    engine_path = args.get("engine")
+    secret_path = args.get("secret_path")
+
+    if not engine_path:
+        raise DemistoException('The "engine" argument must be provided.')
+    if not secret_path:
+        raise DemistoException('The "secret_path" argument must be provided.')
+
+    path = build_kv2_path(engine_path, "metadata", secret_path)
+    body = build_secret_metadata_body(args)
+
+    send_request(path, "post", body=body)
+
+    return_results(CommandResults(readable_output=f'Secret "{secret_path}" was successfully written to engine "{engine_path}"'))
 
 
 def delete_secret_command():  # pragma: no cover
@@ -651,6 +841,7 @@ def fetch_credentials():  # pragma: no cover
     engines = argToList(demisto.params().get("engines", []))
     identifier = demisto.args().get("identifier")
     concat_username_to_cred_name = argToBoolean(demisto.params().get("concat_username_to_cred_name") or "false")
+    use_structured_secrets = argToBoolean(demisto.params().get("use_structured_secrets") or "false")
     if len(engines) == 0:
         return_error("No secrets engines specified")
     for engine_type in engines:
@@ -664,11 +855,13 @@ def fetch_credentials():  # pragma: no cover
             if "version" not in engine:
                 return_error("Version not configured for KV engine, re-configure the engine")
             if engine["version"] == "1":
-                credentials += get_kv1_secrets(engine["path"], concat_username_to_cred_name)
+                credentials += get_kv1_secrets(engine["path"], concat_username_to_cred_name, use_structured_secrets)
             elif engine["version"] == "2":
-                credentials += get_kv2_secrets(engine["path"], concat_username_to_cred_name, engine.get("folder"))
+                credentials += get_kv2_secrets(
+                    engine["path"], concat_username_to_cred_name, engine.get("folder"), use_structured_secrets
+                )
         elif engine["type"] == "Cubbyhole":
-            credentials += get_ch_secrets(engine["path"], concat_username_to_cred_name)
+            credentials += get_ch_secrets(engine["path"], concat_username_to_cred_name, use_structured_secrets)
 
         elif engine["type"] == "AWS":
             aws_roles_list = []
@@ -682,7 +875,7 @@ def fetch_credentials():  # pragma: no cover
     demisto.credentials(credentials)
 
 
-def get_kv1_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: no cover
+def get_kv1_secrets(engine_path, concat_username_to_cred_name=False, use_structured_secrets=False):  # pragma: no cover
     path = engine_path
     params = {"list": "true"}
 
@@ -695,12 +888,8 @@ def get_kv1_secrets(engine_path, concat_username_to_cred_name=False):  # pragma:
 
     for secret in res["data"].get("keys", []):
         secret_data = get_kv1_secret(engine_path, secret)
-        for k, v in secret_data.get("data", {}).items():
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": v, "name": name})
+        kv_dict = secret_data.get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 
@@ -711,7 +900,9 @@ def get_kv1_secret(engine_path, secret):
     return send_request(path, "get")
 
 
-def get_kv2_secrets(engine_path, concat_username_to_cred_name=False, folder=None):  # pragma: no cover
+def get_kv2_secrets(
+    engine_path, concat_username_to_cred_name=False, folder=None, use_structured_secrets=False
+):  # pragma: no cover
     secrets = []
     res = list_secrets(engine_path, "2", folder)
     if not res or "data" not in res:
@@ -723,13 +914,8 @@ def get_kv2_secrets(engine_path, concat_username_to_cred_name=False, folder=None
             continue
 
         secret_data = get_kv2_secret(engine_path, secret, folder)
-        secret_info = secret_data.get("data", {}).get("data", {})
-        for k in secret_data.get("data", {}).get("data", {}):
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": secret_info[k], "name": name})
+        kv_dict = secret_data.get("data", {}).get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 
@@ -743,7 +929,7 @@ def get_kv2_secret(engine_path, secret, folder=None):
     return send_request(path, "get")
 
 
-def get_ch_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: no cover
+def get_ch_secrets(engine_path, concat_username_to_cred_name=False, use_structured_secrets=False):  # pragma: no cover
     path = engine_path
 
     params = {"list": "true"}
@@ -757,12 +943,8 @@ def get_ch_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: 
 
     for secret in res["data"].get("keys", []):
         secret_data = get_ch_secret(engine_path, secret)
-        for k, v in secret_data.get("data", {}).items():
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": v, "name": name})
+        kv_dict = secret_data.get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 
@@ -868,6 +1050,8 @@ if __name__ in ("__main__", "__builtin__", "builtins"):  # pragma: no cover
             get_policy_command()
         elif command == "hashicorp-get-secret-metadata":
             get_secret_metadata_command()
+        elif command == "hashicorp-create-update-secret-metadata":
+            create_update_secret_metadata_command()
         elif command == "hashicorp-delete-secret":
             delete_secret_command()
         elif command == "hashicorp-undelete-secret":

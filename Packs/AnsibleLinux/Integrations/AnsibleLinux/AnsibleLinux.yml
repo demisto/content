@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleLinux
   version: -1
@@ -9,18 +11,21 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: The default port to use if one is not specified in the commands `host` argument.
   defaultvalue: 22
   display: Default SSH Port
   name: port
   required: true
   type: 0
+  section: Connect
 - additionalinfo: If multiple hosts are specified in a command, how many hosts should be interacted with concurrently.
   defaultvalue: '4'
   display: Concurrency Factor
   name: concurrency
   required: true
   type: 0
+  section: Connect
 - display: Escalate Privileges
   additionalinfo: |
     Ansible allows you to ‘become’ another user, different from the user that
@@ -32,6 +37,7 @@ configuration:
   - "Yes"
   - "No"
   defaultvalue: 'Yes'
+  section: Connect
 - display: Privilege Escalation Method
   additionalinfo: Which privilege escalation method should be used.
   name: become_method
@@ -42,18 +48,21 @@ configuration:
   - "su"
   - "doas"
   defaultvalue: 'sudo'
+  section: Connect
 - display: Privilege Escalation User
   additionalinfo: Set the user you become through privilege escalation
   name: become_user
   type: 0
   defaultvalue: 'root'
   required: false
+  section: Connect
 - display: Privileges Escalation Password
   additionalinfo: Set the privilege escalation password. If not set, will use the same as SSH password.
   name: become_password
   type: 4
   required: false
-description: Agentlesss Linux host management over SSH
+  section: Connect
+description: Agentlesss Linux host management over SSH.
 display: Linux
 fromversion: 6.0.0
 name: AnsibleLinux
@@ -1235,7 +1244,7 @@ script:
       description: The rule(s) that was/were changed.  This is only available in Ansible 2.4 and was removed in Ansible 2.5.
       type: string
     - contextPath: Linux.Pamd.action
-      description: 'That action that was taken and is one of: update_rule, insert_before_rule, insert_after_rule, args_present, args_absent, absent. This was available in Ansible 2.4 and removed in Ansible 2.8'
+      description: 'That action that was taken and is one of: update_rule, insert_before_rule, insert_after_rule, args_present, args_absent, absent. This was available in Ansible 2.4 and removed in Ansible 2.8.'
       type: string
     - contextPath: Linux.Pamd.dest
       description: Path to pam.d service that was changed.  This is only available in Ansible 2.3 and was removed in Ansible 2.4.
@@ -1657,7 +1666,7 @@ script:
       name: sleep
     - description: 'If the service does not respond to the status command, name a substring to look for as would be found in the output of the `ps` command as a stand-in for a status result. If the string is found, the service will be assumed to be started.'
       name: pattern
-    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`'
+    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`.'
       name: enabled
     - defaultValue: default
       description: 'For OpenRC init scripts (e.g. Gentoo) only. The runlevel that this service belongs to.'
@@ -1748,7 +1757,7 @@ script:
       - restarted
       - started
       - stopped
-    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`'
+    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`.'
       name: enabled
     - description: Whether to override existing symlinks.
       name: force
@@ -1811,7 +1820,7 @@ script:
       - stopped
       - restarted
       - reloaded
-    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`'
+    - description: 'Whether the service should start on boot. `At least one of state and enabled are required.`.'
       name: enabled
     - defaultValue: '1'
       description: If the service is being `restarted` or `reloaded` then sleep this many seconds between the stop and start command. This helps to workaround badly behaving services.
@@ -1840,10 +1849,10 @@ script:
       isArray: true
       name: host
       required: true
-    - description: 'Name of the timezone for the system clock. Default is to keep current setting. `At least one of name and hwclock are required.`'
+    - description: 'Name of the timezone for the system clock. Default is to keep current setting. `At least one of name and hwclock are required.`.'
       name: name
     - auto: PREDEFINED
-      description: 'Whether the hardware clock is in UTC or in local timezone. Default is to keep current setting. Note that this option is recommended not to change and may fail to configure, especially on virtual environments such as AWS. `At least one of name and hwclock are required.` `Only used on Linux.`'
+      description: 'Whether the hardware clock is in UTC or in local timezone. Default is to keep current setting. Note that this option is recommended not to change and may fail to configure, especially on virtual environments such as AWS. `At least one of name and hwclock are required.` `Only used on Linux.`.'
       name: hwclock
       predefined:
       - local
@@ -3796,34 +3805,34 @@ script:
       required: true
     - description: The name of the Perl library to install. You may use the "full distribution path", e.g.  MIYAGAWA/Plack-0.99_05.tar.gz
       name: name
-    - description: The local directory from where to install
+    - description: The local directory from where to install.
       name: from_path
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Do not run unit tests
+      description: Do not run unit tests.
       name: notest
       predefined:
       - 'Yes'
       - 'No'
-    - description: Specify the install base to install modules
+    - description: Specify the install base to install modules.
       name: locallib
-    - description: Specifies the base URL for the CPAN mirror to use
+    - description: Specifies the base URL for the CPAN mirror to use.
       name: mirror
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Use the mirror's index file instead of the CPAN Meta DB
+      description: Use the mirror's index file instead of the CPAN Meta DB.
       name: mirror_only
       predefined:
       - 'Yes'
       - 'No'
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Only install dependencies
+      description: Only install dependencies.
       name: installdeps
       predefined:
       - 'Yes'
       - 'No'
-    - description: minimum version of perl module to consider acceptable
+    - description: minimum version of perl module to consider acceptable.
       name: version
     - auto: PREDEFINED
       defaultValue: 'No'
@@ -3832,7 +3841,7 @@ script:
       predefined:
       - 'Yes'
       - 'No'
-    - description: Override the path to the cpanm executable
+    - description: Override the path to the cpanm executable.
       name: executable
     description: "Manages Perl library dependencies.\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/cpanm_module.html"
     name: linux-cpanm
@@ -3858,12 +3867,12 @@ script:
     - defaultValue: 'yes'
       description: Whether to include dependencies or not.
       name: include_dependencies
-    - description: The repository from which the gem will be installed
+    - description: The repository from which the gem will be installed.
       name: repository
     - defaultValue: 'yes'
-      description: Install gem in user's local gems cache or for all users
+      description: Install gem in user's local gems cache or for all users.
       name: user_install
-    - description: Override the path to the gem executable
+    - description: Override the path to the gem executable.
       name: executable
     - description: Install the gems into a specific directory. These gems will be independent from the global installed ones. Specifying this requires user_install to be false.
       name: install_dir
@@ -3878,7 +3887,7 @@ script:
     - defaultValue: 'no'
       description: Install with or without docs.
       name: include_doc
-    - description: Allow adding build flags for gem compilation
+    - description: Allow adding build flags for gem compilation.
       name: build_flags
     - defaultValue: 'no'
       description: Force gem to install, bypassing dependency checks.
@@ -3891,42 +3900,42 @@ script:
       isArray: true
       name: host
       required: true
-    - description: The Maven groupId coordinate
+    - description: The Maven groupId coordinate.
       name: group_id
       required: true
-    - description: The maven artifactId coordinate
+    - description: The maven artifactId coordinate.
       name: artifact_id
       required: true
     - defaultValue: latest
-      description: The maven version coordinate
+      description: The maven version coordinate.
       name: version
-    - description: The maven classifier coordinate
+    - description: The maven classifier coordinate.
       name: classifier
     - defaultValue: jar
-      description: The maven type/extension coordinate
+      description: The maven type/extension coordinate.
       name: extension
     - defaultValue: http://repo1.maven.org/maven2
-      description: 'The URL of the Maven Repository to download from. Use s3://... if the repository is hosted on Amazon S3, added in version 2.2. Use file://... if the repository is local, added in version 2.6'
+      description: 'The URL of the Maven Repository to download from. Use s3://... if the repository is hosted on Amazon S3, added in version 2.2. Use file://... if the repository is local, added in version 2.6.'
       name: repository_url
-    - description: The username to authenticate as to the Maven Repository. Use AWS secret key of the repository is hosted on S3
+    - description: The username to authenticate as to the Maven Repository. Use AWS secret key of the repository is hosted on S3.
       name: username
-    - description: The password to authenticate with to the Maven Repository. Use AWS secret access key of the repository is hosted on S3
+    - description: The password to authenticate with to the Maven Repository. Use AWS secret access key of the repository is hosted on S3.
       name: password
     - description: Add custom HTTP headers to a request in hash/dict format.
       isArray: true
       name: headers
-    - description: 'The path where the artifact should be written to If file mode or ownerships are specified and destination path already exists, they affect the downloaded file'
+    - description: 'The path where the artifact should be written to If file mode or ownerships are specified and destination path already exists, they affect the downloaded file.'
       name: dest
       required: true
     - auto: PREDEFINED
       defaultValue: present
-      description: The desired state of the artifact
+      description: The desired state of the artifact.
       name: state
       predefined:
       - present
       - absent
     - defaultValue: '10'
-      description: Specifies a timeout in seconds for the connection attempt
+      description: Specifies a timeout in seconds for the connection attempt.
       name: timeout
     - defaultValue: 'yes'
       description: If `no`, SSL certificates will not be validated. This should only be set to `no` when no other option exists.
@@ -3975,20 +3984,20 @@ script:
       isArray: true
       name: host
       required: true
-    - description: The name of a node.js library to install
+    - description: The name of a node.js library to install.
       name: name
-    - description: The base path where to install the node.js libraries
+    - description: The base path where to install the node.js libraries.
       name: path
-    - description: The version to be installed
+    - description: The version to be installed.
       name: version
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Install the node.js library globally
+      description: Install the node.js library globally.
       name: global
       predefined:
       - 'Yes'
       - 'No'
-    - description: 'The executable location for npm. This is useful if you are using a version manager, such as nvm'
+    - description: 'The executable location for npm. This is useful if you are using a version manager, such as nvm.'
       name: executable
     - auto: PREDEFINED
       defaultValue: 'No'
@@ -4006,14 +4015,14 @@ script:
       - 'No'
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Install packages based on package-lock file, same as running npm ci
+      description: Install packages based on package-lock file, same as running npm ci.
       name: ci
       predefined:
       - 'Yes'
       - 'No'
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Install dependencies in production mode, excluding devDependencies
+      description: Install dependencies in production mode, excluding devDependencies.
       name: production
       predefined:
       - 'Yes'
@@ -4022,7 +4031,7 @@ script:
       name: registry
     - auto: PREDEFINED
       defaultValue: present
-      description: The state of the node.js library
+      description: The state of the node.js library.
       name: state
       predefined:
       - present
@@ -4047,7 +4056,7 @@ script:
       - present
       - absent
       - latest
-    - description: Path to the pear executable
+    - description: Path to the pear executable.
       name: executable
     description: "Manage pear/pecl packages\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/pear_module.html"
     name: linux-pear
@@ -4088,7 +4097,7 @@ script:
     - defaultValue: 'no'
       description: Pass the editable flag.
       name: editable
-    - description: cd into this directory before running the command
+    - description: cd into this directory before running the command.
       name: chdir
     - description: 'The explicit executable or pathname for the pip executable, if different from the Ansible Python interpreter. For example `pip3.3`, if there are both Python 2.7 and 3.3 installations in the system and you want to run pip for the Python 3.3 installation. Mutually exclusive with `virtualenv` (added in 2.1). Does not affect the Ansible Python interpreter. The setuptools package must be installed for both the Ansible Python interpreter and for the version of Python specified by this option.'
       name: executable
@@ -4098,19 +4107,19 @@ script:
     name: linux-pip
     outputs:
     - contextPath: Linux.Pip.cmd
-      description: pip command used by the module
+      description: pip command used by the module.
       type: string
     - contextPath: Linux.Pip.name
-      description: list of python modules targetted by pip
+      description: list of python modules targetted by pip.
       type: unknown
     - contextPath: Linux.Pip.requirements
-      description: Path to the requirements file
+      description: Path to the requirements file.
       type: string
     - contextPath: Linux.Pip.version
-      description: Version of the package specified in 'name'
+      description: Version of the package specified in 'name'.
       type: string
     - contextPath: Linux.Pip.virtualenv
-      description: Path to the virtualenv
+      description: Path to the virtualenv.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4125,7 +4134,7 @@ script:
     name: linux-pip-package-info
     outputs:
     - contextPath: Linux.PipPackageInfo.packages
-      description: a dictionary of installed package data
+      description: a dictionary of installed package data.
       type: unknown
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4136,11 +4145,11 @@ script:
       name: name
     - description: 'The base path where Node.js libraries will be installed. This is where the node_modules folder lives.'
       name: path
-    - description: 'The version of the library to be installed. Must be in semver format. If "latest" is desired, use "state" arg instead'
+    - description: 'The version of the library to be installed. Must be in semver format. If "latest" is desired, use "state" arg instead.'
       name: version
     - auto: PREDEFINED
       defaultValue: 'No'
-      description: Install the node.js library globally
+      description: Install the node.js library globally.
       name: global
       predefined:
       - 'Yes'
@@ -4165,7 +4174,7 @@ script:
       name: registry
     - auto: PREDEFINED
       defaultValue: present
-      description: 'Installation state of the named node.js library If absent is selected, a name option must be provided'
+      description: 'Installation state of the named node.js library If absent is selected, a name option must be provided.'
       name: state
       predefined:
       - present
@@ -4175,13 +4184,13 @@ script:
     name: linux-yarn
     outputs:
     - contextPath: Linux.Yarn.changed
-      description: Whether Yarn changed any package data
+      description: Whether Yarn changed any package data.
       type: boolean
     - contextPath: Linux.Yarn.msg
-      description: Provides an error message if Yarn syntax was incorrect
+      description: Provides an error message if Yarn syntax was incorrect.
       type: string
     - contextPath: Linux.Yarn.invocation
-      description: Parameters and values used during execution
+      description: Parameters and values used during execution.
       type: unknown
     - contextPath: Linux.Yarn.out
       description: Output generated from Yarn with emojis removed.
@@ -4216,7 +4225,7 @@ script:
     name: linux-apk
     outputs:
     - contextPath: Linux.Apk.packages
-      description: a list of packages that have been changed
+      description: a list of packages that have been changed.
       type: unknown
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4244,7 +4253,7 @@ script:
     - defaultValue: 'no'
       description: Will force purging of configuration files if the module state is set to `absent`.
       name: purge
-    - description: Corresponds to the `-t` option for `apt` and sets pin priorities
+    - description: Corresponds to the `-t` option for `apt` and sets pin priorities.
       name: default_release
     - description: Corresponds to the `--no-install-recommends` option for `apt`. `yes` installs recommended packages.  `no` does not install recommended packages. By default, Ansible will use the same defaults as the operating system. Suggested packages are never installed.
       name: install_recommends
@@ -4252,7 +4261,7 @@ script:
       description: 'Corresponds to the `--force-yes` to `apt-get` and implies `allow_unauthenticated: yes` This option will disable checking both the packages'' signatures and the certificates of the web servers they are downloaded from. This option *is not* the equivalent of passing the `-f` flag to `apt-get` on the command line **This is a destructive operation with the potential to destroy your system, and it should almost never be used.** Please also see `man apt-get` for more information.'
       name: force
     - defaultValue: 'no'
-      description: 'Ignore if packages cannot be authenticated. This is useful for bootstrapping environments that manage their own apt-key setup. `allow_unauthenticated` is only supported with state: `install`/`present`'
+      description: 'Ignore if packages cannot be authenticated. This is useful for bootstrapping environments that manage their own apt-key setup. `allow_unauthenticated` is only supported with state: `install`/`present`.'
       name: allow_unauthenticated
     - auto: PREDEFINED
       description: 'If yes or safe, performs an aptitude safe-upgrade. If full, performs an aptitude full-upgrade. If dist, performs an apt-get dist-upgrade. Note: This does not upgrade a specific package, use state=latest for that. Note: Since 2.4, apt-get is used as a fall-back if aptitude is not present.'
@@ -4264,7 +4273,7 @@ script:
       - safe
       - 'yes'
     - defaultValue: force-confdef,force-confold
-      description: 'Add dpkg options to apt command. Defaults to ''-o "Dpkg::Options::=--force-confdef" -o "Dpkg::Options::=--force-confold"'' Options should be supplied as comma separated list'
+      description: 'Add dpkg options to apt command. Defaults to ''-o "Dpkg::Options::=--force-confdef" -o "Dpkg::Options::=--force-confold"'' Options should be supplied as comma separated list.'
       name: dpkg_options
     - description: 'Path to a .deb package on the remote machine. If :// in the path, ansible will attempt to download deb before installing. (Version added 2.1) Requires the `xz-utils` package to extract the control file of the deb package to install.'
       name: deb
@@ -4280,22 +4289,22 @@ script:
       description: Only upgrade a package if it is already installed.
       name: only_upgrade
     - defaultValue: 'no'
-      description: Force usage of apt-get instead of aptitude
+      description: Force usage of apt-get instead of aptitude.
       name: force_apt_get
     description: "Manages apt-packages\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/apt_module.html"
     name: linux-apt
     outputs:
     - contextPath: Linux.Apt.cache_updated
-      description: if the cache was updated or not
+      description: if the cache was updated or not.
       type: boolean
     - contextPath: Linux.Apt.cache_update_time
-      description: time of the last cache update (0 if unknown)
+      description: time of the last cache update (0 if unknown).
       type: number
     - contextPath: Linux.Apt.stdout
-      description: output from apt
+      description: output from apt.
       type: string
     - contextPath: Linux.Apt.stderr
-      description: error output from apt
+      description: error output from apt.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4343,7 +4352,7 @@ script:
       - absent
       - present
     - defaultValue: 'no'
-      description: 'Remove other then added repositories Used if `state=present`'
+      description: 'Remove other then added repositories Used if `state=present`.'
       name: remove_others
     - defaultValue: 'no'
       description: Update the package database after changing repositories.
@@ -4377,7 +4386,7 @@ script:
       name: validate_certs
     - description: Sets the name of the source list file in sources.list.d. Defaults to a file name based on the repository source url. The .list extension will be automatically added.
       name: filename
-    - description: Override the distribution codename to use for PPA repositories. Should usually only be set when working with a PPA on a non-Ubuntu target (e.g. Debian or Mint)
+    - description: Override the distribution codename to use for PPA repositories. Should usually only be set when working with a PPA on a non-Ubuntu target (e.g. Debian or Mint).
       name: codename
     description: "Add and remove APT repositories\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/apt_repository_module.html"
     name: linux-apt-repository
@@ -4408,7 +4417,7 @@ script:
       isArray: true
       name: host
       required: true
-    - description: Name of the package
+    - description: Name of the package.
       name: name
       required: true
     - auto: PREDEFINED
@@ -4455,19 +4464,19 @@ script:
     name: linux-flatpak
     outputs:
     - contextPath: Linux.Flatpak.command
-      description: The exact flatpak command that was executed
+      description: The exact flatpak command that was executed.
       type: string
     - contextPath: Linux.Flatpak.msg
-      description: Module error message
+      description: Module error message.
       type: string
     - contextPath: Linux.Flatpak.rc
-      description: Return code from flatpak binary
+      description: Return code from flatpak binary.
       type: number
     - contextPath: Linux.Flatpak.stderr
-      description: Error output from flatpak binary
+      description: Error output from flatpak binary.
       type: string
     - contextPath: Linux.Flatpak.stdout
-      description: Output from flatpak binary
+      description: Output from flatpak binary.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4500,33 +4509,33 @@ script:
     name: linux-flatpak-remote
     outputs:
     - contextPath: Linux.FlatpakRemote.command
-      description: The exact flatpak command that was executed
+      description: The exact flatpak command that was executed.
       type: string
     - contextPath: Linux.FlatpakRemote.msg
-      description: Module error message
+      description: Module error message.
       type: string
     - contextPath: Linux.FlatpakRemote.rc
-      description: Return code from flatpak binary
+      description: Return code from flatpak binary.
       type: number
     - contextPath: Linux.FlatpakRemote.stderr
-      description: Error output from flatpak binary
+      description: Error output from flatpak binary.
       type: string
     - contextPath: Linux.FlatpakRemote.stdout
-      description: Output from flatpak binary
+      description: Output from flatpak binary.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
       isArray: true
       name: host
       required: true
-    - description: list of names of packages to install/remove
+    - description: list of names of packages to install/remove.
       name: name
     - defaultValue: /usr/local/bin
       description: A ':' separated list of paths to search for 'brew' executable. Since a package (`formula` in homebrew parlance) location is prefixed relative to the actual path of `brew` command, providing an alternative `brew` path enables managing different set of packages in an alternative location in the system.
       name: path
     - auto: PREDEFINED
       defaultValue: present
-      description: state of the package
+      description: state of the package.
       name: state
       predefined:
       - head
@@ -4536,12 +4545,12 @@ script:
       - linked
       - unlinked
     - defaultValue: 'no'
-      description: update homebrew itself first
+      description: update homebrew itself first.
       name: update_homebrew
     - defaultValue: 'no'
-      description: upgrade all homebrew packages
+      description: upgrade all homebrew packages.
       name: upgrade_all
-    - description: options flags to install a package
+    - description: options flags to install a package.
       name: install_options
     description: "Package manager for Homebrew\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/homebrew_module.html"
     name: linux-homebrew
@@ -4551,7 +4560,7 @@ script:
       isArray: true
       name: host
       required: true
-    - description: name of cask to install/remove
+    - description: name of cask to install/remove.
       name: name
       required: true
     - defaultValue: /usr/local/bin
@@ -4559,7 +4568,7 @@ script:
       name: path
     - auto: PREDEFINED
       defaultValue: present
-      description: state of the cask
+      description: state of the cask.
       name: state
       predefined:
       - present
@@ -4570,19 +4579,19 @@ script:
     - defaultValue: 'no'
       description: update homebrew itself first. Note that `brew cask update` is a synonym for `brew update`.
       name: update_homebrew
-    - description: options flags to install a package
+    - description: options flags to install a package.
       name: install_options
     - defaultValue: 'no'
-      description: allow external apps
+      description: allow external apps.
       name: accept_external_apps
     - defaultValue: 'no'
-      description: upgrade all casks (mutually exclusive with `upgrade`)
+      description: upgrade all casks (mutually exclusive with `upgrade`).
       name: upgrade_all
     - defaultValue: 'no'
-      description: upgrade all casks (mutually exclusive with `upgrade_all`)
+      description: upgrade all casks (mutually exclusive with `upgrade_all`).
       name: upgrade
     - defaultValue: 'no'
-      description: upgrade casks that auto update; passes --greedy to brew cask outdated when checking if an installed cask has a newer version available
+      description: upgrade casks that auto update; passes --greedy to brew cask outdated when checking if an installed cask has a newer version available.
       name: greedy
     description: "Install/uninstall homebrew casks.\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/homebrew_cask_module.html"
     name: linux-homebrew-cask
@@ -4675,7 +4684,7 @@ script:
     name: linux-package-facts
     outputs:
     - contextPath: Linux.PackageFacts.facts
-      description: facts to add to facts
+      description: facts to add to facts.
       type: unknown
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -4694,7 +4703,7 @@ script:
     - description: 'A package name or package specifier with version, like `name-1.0`. If a previous version is specified, the task also needs to turn `allow_downgrade` on. See the `allow_downgrade` documentation for caveats with downgrading packages. When using state=latest, this can be `''*''` which means run `yum -y update`. You can also pass a url or a local path to a rpm file (using state=present). To operate on several packages this can accept a comma separated string of packages or (as of 2.0) a list of packages.'
       isArray: true
       name: name
-    - description: Package name(s) to exclude when state=present, or latest
+    - description: Package name(s) to exclude when state=present, or latest.
       name: exclude
     - description: 'Package name to run the equivalent of yum list --show-duplicates <package> against. In addition to listing packages, use can also list the following: `installed`, `updates`, `available` and `repos`. This parameter is mutually exclusive with `name`.'
       name: list
@@ -4707,9 +4716,9 @@ script:
       - latest
       - present
       - removed
-    - description: '`Repoid` of repositories to enable for the install/update operation. These repos will not persist beyond the transaction. When specifying multiple repos, separate them with a `","`. As of Ansible 2.7, this can alternatively be a list instead of `","` separated string'
+    - description: '`Repoid` of repositories to enable for the install/update operation. These repos will not persist beyond the transaction. When specifying multiple repos, separate them with a `","`. As of Ansible 2.7, this can alternatively be a list instead of `","` separated string.'
       name: enablerepo
-    - description: '`Repoid` of repositories to disable for the install/update operation. These repos will not persist beyond the transaction. When specifying multiple repos, separate them with a `","`. As of Ansible 2.7, this can alternatively be a list instead of `","` separated string'
+    - description: '`Repoid` of repositories to disable for the install/update operation. These repos will not persist beyond the transaction. When specifying multiple repos, separate them with a `","`. As of Ansible 2.7, this can alternatively be a list instead of `","` separated string.'
       name: disablerepo
     - description: The remote yum configuration file to use for the transaction.
       name: conf_file
@@ -4726,7 +4735,7 @@ script:
       description: 'This only applies if using a https url as the source of the rpm. e.g. for localinstall. If set to `no`, the SSL certificates will not be validated. This should only set to `no` used on personally controlled sites using self-signed certificates as it avoids verifying the source site. Prior to 2.1 the code worked as if this was set to `yes`.'
       name: validate_certs
     - defaultValue: 'no'
-      description: 'When using latest, only update installed packages. Do not install packages. Has an effect only if state is `latest`'
+      description: 'When using latest, only update installed packages. Do not install packages. Has an effect only if state is `latest`.'
       name: update_only
     - defaultValue: /
       description: Specifies an alternative installroot, relative to which all packages will be installed.
@@ -4747,7 +4756,7 @@ script:
     - description: Specifies an alternative release from which all packages will be installed.
       name: releasever
     - defaultValue: 'no'
-      description: 'If `yes`, removes all "leaf" packages from the system that were originally installed as dependencies of user-installed packages but which are no longer required by any such package. Should be used alone or when state is `absent` NOTE: This feature requires yum >= 3.4.3 (RHEL/CentOS 7+)'
+      description: 'If `yes`, removes all "leaf" packages from the system that were originally installed as dependencies of user-installed packages but which are no longer required by any such package. Should be used alone or when state is `absent` NOTE: This feature requires yum >= 3.4.3 (RHEL/CentOS 7+).'
       name: autoremove
     - description: 'Disable the excludes defined in YUM config files. If set to `all`, disables all excludes. If set to `main`, disable excludes defined in [main] in yum.conf. If set to `repoid`, disable excludes defined for given repo id.'
       name: disable_excludes
@@ -4758,7 +4767,7 @@ script:
       description: Amount of time to wait for the yum lockfile to be freed.
       name: lock_timeout
     - defaultValue: 'yes'
-      description: 'Will also install all packages linked by a weak dependency relation. NOTE: This feature requires yum >= 4 (RHEL/CentOS 8+)'
+      description: 'Will also install all packages linked by a weak dependency relation. NOTE: This feature requires yum >= 4 (RHEL/CentOS 8+).'
       name: install_weak_deps
     - description: 'Specifies an alternate directory to store packages. Has an effect only if `download_only` is specified.'
       name: download_dir
@@ -4952,10 +4961,10 @@ script:
     name: linux-yum-repository
     outputs:
     - contextPath: Linux.YumRepository.repo
-      description: repository name
+      description: repository name.
       type: string
     - contextPath: Linux.YumRepository.state
-      description: state of the target, after execution
+      description: state of the target, after execution.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -5023,7 +5032,7 @@ script:
       predefined:
       - absent
       - present
-    - description: A description of the repository
+    - description: A description of the repository.
       name: description
     - defaultValue: 'no'
       description: 'Whether to disable GPG signature checking of all packages. Has an effect only if state is `present`. Needs zypper version >= 1.6.2.'
@@ -5077,19 +5086,19 @@ script:
     name: linux-snap
     outputs:
     - contextPath: Linux.Snap.classic
-      description: Whether or not the snaps were installed with the classic confinement
+      description: Whether or not the snaps were installed with the classic confinement.
       type: boolean
     - contextPath: Linux.Snap.channel
-      description: The channel the snaps were installed from
+      description: The channel the snaps were installed from.
       type: string
     - contextPath: Linux.Snap.cmd
-      description: The command that was executed on the host
+      description: The command that was executed on the host.
       type: string
     - contextPath: Linux.Snap.snaps_installed
-      description: The list of actually installed snaps
+      description: The list of actually installed snaps.
       type: unknown
     - contextPath: Linux.Snap.snaps_removed
-      description: The list of actually removed snaps
+      description: The list of actually removed snaps.
       type: unknown
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -5098,55 +5107,55 @@ script:
       required: true
     - auto: PREDEFINED
       defaultValue: present
-      description: whether to register and subscribe (`present`), or unregister (`absent`) a system
+      description: whether to register and subscribe (`present`), or unregister (`absent`) a system.
       name: state
       predefined:
       - present
       - absent
-    - description: access.redhat.com or Sat6  username
+    - description: access.redhat.com or Sat6  username.
       name: username
-    - description: access.redhat.com or Sat6 password
+    - description: access.redhat.com or Sat6 password.
       name: password
-    - description: Specify an alternative Red Hat Subscription Management or Sat6 server
+    - description: Specify an alternative Red Hat Subscription Management or Sat6 server.
       name: server_hostname
-    - description: Enable or disable https server certificate verification when connecting to `server_hostname`
+    - description: Enable or disable https server certificate verification when connecting to `server_hostname`.
       name: server_insecure
-    - description: Specify CDN baseurl
+    - description: Specify CDN baseurl.
       name: rhsm_baseurl
-    - description: Specify an alternative location for a CA certificate for CDN
+    - description: Specify an alternative location for a CA certificate for CDN.
       name: rhsm_repo_ca_cert
-    - description: Specify a HTTP proxy hostname
+    - description: Specify a HTTP proxy hostname.
       name: server_proxy_hostname
-    - description: Specify a HTTP proxy port
+    - description: Specify a HTTP proxy port.
       name: server_proxy_port
-    - description: Specify a user for HTTP proxy with basic authentication
+    - description: Specify a user for HTTP proxy with basic authentication.
       name: server_proxy_user
-    - description: Specify a password for HTTP proxy with basic authentication
+    - description: Specify a password for HTTP proxy with basic authentication.
       name: server_proxy_password
     - defaultValue: 'no'
       description: 'Upon successful registration, auto-consume available subscriptions Added in favor of deprecated autosubscribe in 2.5.'
       name: auto_attach
-    - description: supply an activation key for use with registration
+    - description: supply an activation key for use with registration.
       name: activationkey
-    - description: Organization ID to use in conjunction with activationkey
+    - description: Organization ID to use in conjunction with activationkey.
       name: org_id
-    - description: Register with a specific environment in the destination org. Used with Red Hat Satellite 6.x or Katello
+    - description: Register with a specific environment in the destination org. Used with Red Hat Satellite 6.x or Katello.
       name: environment
     - defaultValue: ^$
       description: 'Specify a subscription pool name to consume.  Regular expressions accepted. Use `pool_ids` instead if possible, as it is much faster. Mutually exclusive with `pool_ids`.'
       name: pool
     - description: 'Specify subscription pool IDs to consume. Prefer over `pool` when possible as it is much faster. A pool ID may be specified as a `string` - just the pool ID (ex. `0123456789abcdef0123456789abcdef`), or as a `dict` with the pool ID as the key, and a quantity as the value (ex. `0123456789abcdef0123456789abcdef: 2`. If the quantity is provided, it is used to consume multiple entitlements from a pool (the pool must support this). Mutually exclusive with `pool`.'
       name: pool_ids
-    - description: The type of unit to register, defaults to system
+    - description: The type of unit to register, defaults to system.
       name: consumer_type
-    - description: Name of the system to register, defaults to the hostname
+    - description: Name of the system to register, defaults to the hostname.
       name: consumer_name
     - description: 'References an existing consumer ID to resume using a previous registration for this system. If the  system''s identity certificate is lost or corrupted, this option allows it to resume using its previous identity and subscriptions. The default is to not specify a consumer ID so a new ID is created.'
       name: consumer_id
     - defaultValue: 'no'
-      description: Register the system even if it is already registered
+      description: Register the system even if it is already registered.
       name: force_register
-    - description: Set a release version
+    - description: Set a release version.
       name: release
     - description: Set syspurpose attributes in file `/etc/rhsm/syspurpose/syspurpose.json` and synchronize these attributes with RHSM server. Syspurpose attributes help attach the most appropriate subscriptions to the system automatically. When `syspurpose.json` file already contains some attributes, then new attributes overwrite existing attributes. When some attribute is not listed in the new list of attributes, the existing attribute will be removed from `syspurpose.json` file. Unknown attributes are ignored.
       isArray: true
@@ -5155,7 +5164,7 @@ script:
     name: linux-redhat-subscription
     outputs:
     - contextPath: Linux.RedhatSubscription.subscribed_pool_ids
-      description: List of pool IDs to which system is now subscribed
+      description: List of pool IDs to which system is now subscribed.
       type: unknown
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -5234,14 +5243,14 @@ script:
       isArray: true
       name: host
       required: true
-    - description: RHSM release version to use (use null to unset)
+    - description: RHSM release version to use (use null to unset).
       name: release
       required: true
     description: "Set or Unset RHSM Release version\n Further documentation available at https://docs.ansible.com/ansible/2.9/modules/rhsm_release_module.html"
     name: linux-rhsm-release
     outputs:
     - contextPath: Linux.RhsmRelease.current_release
-      description: The current RHSM release version value
+      description: The current RHSM release version value.
       type: string
   - arguments:
     - description: hostname or IP of target. Optionally the port can be specified using :PORT. If multiple targets are specified using an array, the integration will use the configured concurrency factor for high performance.
@@ -5302,13 +5311,13 @@ script:
       isArray: true
       name: host
       required: true
-    - description: HTTP, HTTPS, or FTP URL in the form (http|https|ftp)://[user[:pass]]@host.domain[:port]/path
+    - description: HTTP, HTTPS, or FTP URL in the form (http|https|ftp)://[user[:pass]]@host.domain[:port]/path.
       name: url
       required: true
     - description: 'Absolute path of where to download the file to. If `dest` is a directory, either the server provided filename or, if none provided, the base name of the URL on the remote server will be used. If a directory, `force` has no effect. If `dest` is a directory, the file will always be downloaded (regardless of the `force` option), but replaced only if the contents changed..'
       name: dest
       required: true
-    - description: 'Absolute path of where temporary file is downloaded to. When run on Ansible 2.5 or greater, path defaults to ansible''s remote_tmp setting When run on Ansible prior to 2.5, it defaults to `TMPDIR`, `TEMP` or `TMP` env variables or a platform specific value. `https://docs.python.org/2/library/tempfile.html#tempfile.tempdir`'
+    - description: 'Absolute path of where temporary file is downloaded to. When run on Ansible 2.5 or greater, path defaults to ansible''s remote_tmp setting When run on Ansible prior to 2.5, it defaults to `TMPDIR`, `TEMP` or `TMP` env variables or a platform specific value. `https://docs.python.org/2/library/tempfile.html#tempfile.tempdir`.'
       name: tmp_dest
     - auto: PREDEFINED
       defaultValue: 'No'
@@ -5395,60 +5404,60 @@ script:
     name: linux-get-url
     outputs:
     - contextPath: Linux.GetUrl.backup_file
-      description: name of backup file created after download
+      description: name of backup file created after download.
       type: string
     - contextPath: Linux.GetUrl.checksum_dest
-      description: sha1 checksum of the file after copy
+      description: sha1 checksum of the file after copy.
       type: string
     - contextPath: Linux.GetUrl.checksum_src
-      description: sha1 checksum of the file
+      description: sha1 checksum of the file.
       type: string
     - contextPath: Linux.GetUrl.dest
-      description: destination file/path
+      description: destination file/path.
       type: string
     - contextPath: Linux.GetUrl.elapsed
-      description: The number of seconds that elapsed while performing the download
+      description: The number of seconds that elapsed while performing the download.
       type: number
     - contextPath: Linux.GetUrl.gid
-      description: group id of the file
+      description: group id of the file.
       type: number
     - contextPath: Linux.GetUrl.group
-      description: group of the file
+      description: group of the file.
       type: string
     - contextPath: Linux.GetUrl.md5sum
-      description: md5 checksum of the file after download
+      description: md5 checksum of the file after download.
       type: string
     - contextPath: Linux.GetUrl.mode
-      description: permissions of the target
+      description: permissions of the target.
       type: string
     - contextPath: Linux.GetUrl.msg
-      description: the HTTP message from the request
+      description: the HTTP message from the request.
       type: string
     - contextPath: Linux.GetUrl.owner
-      description: owner of the file
+      description: owner of the file.
       type: string
     - contextPath: Linux.GetUrl.secontext
-      description: the SELinux security context of the file
+      description: the SELinux security context of the file.
       type: string
     - contextPath: Linux.GetUrl.size
-      description: size of the target
+      description: size of the target.
       type: number
     - contextPath: Linux.GetUrl.src
-      description: source file used after download
+      description: source file used after download.
       type: string
     - contextPath: Linux.GetUrl.state
-      description: state of the target
+      description: state of the target.
       type: string
     - contextPath: Linux.GetUrl.status_code
-      description: the HTTP status code from the request
+      description: the HTTP status code from the request.
       type: number
     - contextPath: Linux.GetUrl.uid
-      description: owner id of the file, after execution
+      description: owner id of the file, after execution.
       type: number
     - contextPath: Linux.GetUrl.url
-      description: the actual URL used for the request
+      description: the actual URL used for the request.
       type: string
-  dockerimage: demisto/ansible-runner:1.0.0.10189215
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python

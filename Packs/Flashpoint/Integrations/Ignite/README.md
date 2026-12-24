@@ -589,7 +589,7 @@ Retrieves a list of alerts based on the filter values provided in the command ar
 | cursor | The cursor to retrieve next page data. Used for pagination only. The value of the cursor can be found from the output context path (Ignite.PageToken.Alert.cursor) or the HR output of the flashpoint-ignite-alert-list command. | Optional |
 | status | Filter alerts by status. Possible values are: Archived, Starred, Sent, None. | Optional |
 | origin | Filter alerts by origin. Possible values are: Searches, Assets. | Optional |
-| sources | Filter alerts by source. Possible values are: Github, Gitlab, Bitbucket, Communities, Images, Marketplaces. | Optional |
+| sources | Filter alerts by source. Possible values are: Github, Gitlab, Bitbucket, Communities, Images, Marketplaces, Reports, Vulnerabilities. | Optional |
 | tags | A comma-separated list of alerts filtered by tags. | Optional |
 | asset_type | Filter alerts by asset type. | Optional |
 | asset_ip | Filter alerts by asset IP. | Optional |
@@ -3960,6 +3960,7 @@ List Vulnerabilities using provided filters.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
+| vulnerability_ids | Filter by the vulnerability IDs assigned by Flashpoint. Supports comma-separated values.<br/><br/>Example: 463513, FP-VULN-463512. | Optional |
 | updated_after | Get vulnerabilities that were updated after the specified date or relative timestamp.<br/><br/>Formats accepted: 2 minutes, 2 hours, 2 days, 2 weeks, 2 months, 2 years, yyyy-mm-dd, yyyy-mm-ddTHH:MM:SSZ. | Optional |
 | updated_before | Get vulnerabilities that were updated before the specified date or relative timestamp.<br/><br/>Formats accepted: 2 minutes, 2 hours, 2 days, 2 weeks, 2 months, 2 years, yyyy-mm-dd, yyyy-mm-ddTHH:MM:SSZ. | Optional |
 | disclosed_after | Get vulnerabilities that were disclosed after the specified date or relative timestamp.<br/><br/>Formats accepted: 2 minutes, 2 hours, 2 days, 2 weeks, 2 months, 2 years, yyyy-mm-dd, yyyy-mm-ddTHH:MM:SSZ. | Optional |
@@ -4687,6 +4688,56 @@ List products using provided filters.
 | [10002](https://app.flashpoint.io/vuln/products/10002) | dummy product2 | 2 | dummy vendor2 |
 
 #### To retrieve the next set of result use, from = 2, size = 2
+
+### flashpoint-ignite-source-media-download
+
+***
+Retrieves the source media file for the provided asset ID.
+
+#### Base Command
+
+`flashpoint-ignite-source-media-download`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_id | The URL-encoded URI for the source media. The asset ID can be retrieved from the output context path \(Ignite.Alert.resource.media_v2.storage_uri\) of the flashpoint-ignite-alert-list command, the output context path \(Ignite.IP.media.storage_uri\) of the ip command, or some other investigation. | Required |
+| cdn | Whether to route the request for the media through the Content Delivery Network (CDN).<br/><br/>Note: Set this to false if your network blocks access to the CDN location. Possible values are: True, False. Default is True. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| InfoFile.Name | String | The name of the downloaded media file. |
+| InfoFile.EntryID | String | The entry ID of the downloaded media file. |
+| InfoFile.Size | Number | The size of the downloaded media file in bytes. |
+| InfoFile.Type | String | The type of the downloaded media file. |
+| InfoFile.Extension | String | The extension of the downloaded media file. |
+| InfoFile.Info | String | The info of the downloaded media file. |
+
+#### Command example
+
+```!flashpoint-ignite-source-media-download asset_id="kr://00/asset_123"```
+
+#### Context Example
+
+```json
+{
+    "InfoFile": {
+        "EntryID": "10000@a1b2c3d4-e5f6",
+        "Extension": "jpg",
+        "Info": "image/jpeg",
+        "Name": "asset_123.jpg",
+        "Size": 84288,
+        "Type": "JPEG image data, JFIF standard 1.01, aspect ratio, density 1x1, segment length 16, progressive, precision 8, 750x422, components 3"
+    }
+}
+```
+
+#### Human Readable Output
+
+>Uploaded file: asset_123.jpg
 
 ## Migration Guide
 

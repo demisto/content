@@ -1,49 +1,69 @@
 ## Overview
----
-
-Palo Alto Networks Strata Logging Service XSOAR Connector provides cloud-based, centralized log storage and aggregation for your on premise, virtual (private cloud and public cloud) firewalls, for Prisma Access, and for cloud-delivered services such as Cortex XDR.
-This integration was integrated and tested with version 2 of Strata Logging Service XSOAR Connector.
-
-
 
 ---
 
-## Configure Strata Logging Service XSOAR Connector on Cortex XSOAR 
+Palo Alto Networks Strata Logging Service XSOAR Connector provides cloud-based, centralized log storage and aggregation for your on-premises, virtual (private cloud and public cloud) firewalls, for Prisma Access, and for cloud-delivered services such as Cortex XDR.
+This integration was tested with version 2 of Strata Logging Service XSOAR Connector.
 
 ---
 
-1. In the War Room, run the command `!GetLicenseID` to get the `license ID`.
-2. Go to __Settings__ > __ABOUT__ > __License__ to get the `Customer Name`.
-3. Go to the [HUB](https://apps.paloaltonetworks.com/apps) and login using your **Palo Alto Networks** credentials. 
-4. Under the `Cortex™ XSOAR` app select the relevant instance. If you don't have an active `Cortex™ XSOAR` app check out the Hub [Docs site](https://docs.paloaltonetworks.com/hub/hub-getting-started) to learn about app activation.
-5. Insert the `license ID` and the `Customer Name` in the required fields and complete the authentication process in order  
-to get the __Authentication Token__  __Registration ID__ __Encryption Key__
-6. Navigate to __Settings__ > __Integrations__ > __Servers & Services__.
-7. Search for Palo Alto Networks Cortex v2.
-8. Click __Add instance__ to create and configure a new integration instance.
-    * __Name__: A textual name for the integration instance.
-    * __Authentication Token__: From the authentication process
-    * __Registration ID__: From the authentication process
-       * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the __Registration ID__ parameter in the format `REGISTRATION_ID@URL`.
-    * __Encryption Key__: From the authentication process
-    * __proxy__: Use system proxy settings
-    * __insecure__: Trust any certificate (not secure)
-    * __Fetch incidents__: Whether to fetch incidents or not
-    * __first_fetch_timestamp__: First fetch time (<number> <time unit>, e.g., 12 hours, 7 days, 3 months, 1 year)
-    * __Severity of events to fetch (Firewall)__: Select from all,Critical,High,Medium,Low,Informational,Unused
-    * __Subtype of events to fetch (Firewall)__: Select from all,attack,url,virus,spyware,vulnerability,file,scan,flood,packet,resource,data,url-content,wildfire,extpcap,wildfire-virus,http-hdr-insert,http-hdr,email-hdr,spyware-dns,spyware-wildfire-dns,spyware-wpc-dns,spyware-custom-dns,spyware-cloud-dns,spyware-raven,spyware-wildfire-raven,spyware-wpc-raven,wpc-virus,sctp
-9. Click __Test__ to validate the URLs, token, and connection.
+## Configure Strata Logging Service XSOAR Connector on Cortex XSOAR
+
+---
+
+1. Go to the [HUB](https://apps.paloaltonetworks.com/apps) and log in using your Palo Alto Networks credentials.
+2. Under the `Cortex XSOAR` app, select the relevant instance. If you don't have an active `Cortex XSOAR` app, check out the Hub [Docs site](https://docs.paloaltonetworks.com/hub/hub-getting-started/get-started) to learn about app activation.
+3. Get the credentials from the HUB authentication page (see [Credentials](#credentials)):
+    * **Cortex Gateway (recommended)**: Click **Start Authorization Process** and complete the authentication process to get the **Encryption Key**, **Client Secret**, and **Registration ID**.
+    * **OProxy (deprecated)**: See [Legacy OProxy Authentication (Deprecated)](#legacy-oproxy-authentication-deprecated).
+4. Depending on your tenant, navigate to either of the following:
+    * Cortex Agentix: **Settings** > **Data Collection** > **Data Sources & Integrations**.
+    * Cortex XSOAR: **Settings** > **Integrations** > **Instances**.
+5. Search for Strata Logging Service.
+6. Click **Add instance** to create and configure a new integration instance.
+    * **Name**: A textual name for the integration instance.
+    * **Encryption Key**: From the authentication process.
+    * **Client Secret** OR **Authentication Token**: From the authentication process. Provide exactly one of them.
+    * **Registration ID**: From the authentication process.
+        * The token retrieval URL is inferred based on the tenant's FedRAMP status unless explicitly specified in the **Registration ID** parameter in the format `REGISTRATION_ID@URL`.
+    * **proxy**: Use system proxy settings.
+    * **insecure**: Trust any certificate (not secure).
+    * **Fetch incidents**: Whether to fetch incidents.
+    * **First fetch time**: First fetch time (\<number\> \<time unit\>, e.g., 12 hours, 7 days, 3 months, 1 year).
+    * **Fetch Table**: The table incidents are fetched from.
+    * **Fetch Filter**: A query used to filter the fetched incidents. Cannot be used in combination with specific **Severity of events to fetch (Firewall)** or **Subtype of events to fetch (Firewall)** values. When using a Fetch Filter, leave those parameters empty or set them to "all".
+    * **Severity of events to fetch (Firewall)**: Select from all, Critical, High, Medium, Low, Informational, or Unused.
+    * **Subtype of events to fetch (Firewall)**: Select from all, attack, url, virus, spyware, vulnerability, file, scan, flood, packet, resource, data, url-content, wildfire, extpcap, wildfire-virus, http-hdr-insert, http-hdr, email-hdr, spyware-dns, spyware-wildfire-dns, spyware-wpc-dns, spyware-custom-dns, spyware-cloud-dns, spyware-raven, spyware-wildfire-raven, spyware-wpc-raven, wpc-virus, or sctp.
+7. Click **Test** to validate the credentials and connection.
+
+### Credentials
+
+* The authentication process in the HUB provides a set of credentials: an **Encryption Key**, a **Client Secret**, and a **Registration ID**.
+* Using the same set of credentials in multiple integration instances, including instances on different tenants, is supported but not recommended. When one instance authenticates, other instances using the same credentials are signed out, which can interrupt running commands and fetches. Use each set of credentials in a single integration instance.
+
+### Legacy OProxy Authentication (Deprecated)
+
+The legacy OProxy authentication uses an **Authentication Token** instead of a **Client Secret**.
+
+* To get the credentials, insert the `license ID` and the `Customer Name` in the required fields of the HUB authentication page, then complete the authentication process to get the **Encryption Key**, **Authentication Token**, and **Registration ID**.
+  * To get the `license ID`, run the command `!GetLicenseID` in the War Room.
+  * To get the `Customer Name`, go to **Settings** > **ABOUT** > **License**.
+* Existing instances configured with an **Authentication Token** continue to work. Once the **Authentication Token** expires, complete the authentication process in the HUB again and reconfigure the instance with the new credentials.
+* The integration selects the authentication method by the configured secret. Provide either a **Client Secret** or an **Authentication Token**, but not both.
+* Replacing an **Authentication Token** with a **Client Secret** in an existing instance triggers a new authentication.
+* The `oproxy.demisto.ninja` domain must be accessible.
 
 ## CDL Server - API Calls Caching Mechanism
-The integration implements a caching mechanism for repetitive error when requesting access token from CDL server.
-When the intgeration reaches the limit of allowed calls, the following error will be shown:
 
-```We have found out that your recent attempts to authenticate against the CDL server have failed. Therefore we have limited the number of calls that the CDL integration performs.```
+The integration implements a caching mechanism for repetitive errors when requesting an access token from the CDL server.
+When the integration reaches the limit of allowed calls, the following error will be shown:
+
+```We have found out that your recent attempts to authenticate against the CDL server have failed. Therefore, we have limited the number of calls that the CDL integration performs.```
 
 The integration will re-attempt authentication if the command was called under the following cases:
 
 1. First hour - once every minute.
 2. First 48 hours - once in 10 minutes.
-3. After that every 60 minutes.
+3. After that, every 60 minutes.
 
-If you wish to try authenticating again, run the 'cdl-reset-authentication-timeout' command and retry.
+To try authenticating again, run the 'cdl-reset-authentication-timeout' command and retry.

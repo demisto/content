@@ -11,10 +11,15 @@ import os
 import re
 import shutil
 import tempfile
+import traceback
 import zipfile
 from pathlib import Path
-from urllib.parse import urlparse
+from collections.abc import Iterable
+import urllib.parse
+from urllib.parse import unquote, urlparse
 from typing import Any
+
+import requests
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -54,10 +59,83 @@ DOWNLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MB streaming chunks
 DEFAULT_DOWNLOAD_TIMEOUT = 300  # seconds
 DEFAULT_TEST_TIMEOUT = 15  # seconds
 
+# Where a pack ZIP may be downloaded from. The download installs the archive as
+# system content, so the source is restricted to the SOC Framework releases;
+# an instance can allow more prefixes (e.g. a fork) via a parameter.
+DEFAULT_DOWNLOAD_URL_PREFIXES = ("https://github.com/Palo-Cortex/secops-framework/releases/download/",)
+# GitHub serves release assets by redirecting to these hosts.
+DOWNLOAD_REDIRECT_HOSTS = frozenset({"objects.githubusercontent.com", "release-assets.githubusercontent.com"})
+MAX_DOWNLOAD_REDIRECTS = 5
+REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
+
+
+def _has_safe_https_authority(url: str) -> bool:
+    """Whether ``url`` is https on the default port, with no userinfo or dot segments."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not parsed.hostname or port not in (None, 443):
+        return False
+    if parsed.username or parsed.password or "\\" in url:
+        return False
+    segments = unquote(parsed.path).split("/")
+    return not any(segment in (".", "..") for segment in segments)
+
+
+def _matches_url_prefix(url: str, prefix: str) -> bool:
+    """Whether ``url`` has the same host as ``prefix`` and a path under the prefix path."""
+    parsed_url, parsed_prefix = urlparse(url), urlparse(prefix)
+    prefix_path = parsed_prefix.path if parsed_prefix.path.endswith("/") else f"{parsed_prefix.path}/"
+    return (parsed_url.hostname or "").lower() == (parsed_prefix.hostname or "").lower() and parsed_url.path.startswith(
+        prefix_path
+    )
+
+
+def is_allowed_download_url(url: str, allowed_prefixes: Iterable[str], is_redirect: bool = False) -> bool:
+    """Whether a pack ZIP may be fetched from ``url``.
+
+    The requested URL must fall under one of ``allowed_prefixes``. A redirect
+    target may also be one of GitHub's release asset hosts.
+    """
+    if not _has_safe_https_authority(url):
+        return False
+    if is_redirect and (urlparse(url).hostname or "").lower() in DOWNLOAD_REDIRECT_HOSTS:
+        return True
+    return any(_matches_url_prefix(url, prefix) for prefix in allowed_prefixes)
+
+
+def parse_download_url_prefixes(raw_value: str | None) -> list[str]:
+    """Default download prefixes plus any valid ones configured on the instance."""
+    prefixes = list(DEFAULT_DOWNLOAD_URL_PREFIXES)
+    for value in re.split(r"[\s,]+", raw_value or ""):
+        if not value:
+            continue
+        if _has_safe_https_authority(value):
+            prefixes.append(value)
+        else:
+            demisto.error(f"Ignoring allowed download URL prefix that is not a plain https URL: {value!r}")
+    return prefixes
+
 
 # ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
+
+
+class DownloadClient(BaseClient):
+    """HTTP client for pack ZIP downloads from hosts other than the tenant.
+
+    It is built without headers or auth, and UCP credential injection is
+    disabled, so no request it sends can carry tenant credentials. It must not
+    be given any.
+    """
+
+    _skip_ucp_auth = True
+
+    def __init__(self, verify: bool, proxy: bool):
+        super().__init__(base_url="", verify=verify, proxy=proxy)
 
 
 class ContentClient(BaseClient):
@@ -76,6 +154,7 @@ class ContentClient(BaseClient):
         api_key: str,
         verify: bool,
         proxy: bool,
+        allowed_download_prefixes: Iterable[str] = DEFAULT_DOWNLOAD_URL_PREFIXES,
     ):
         # public_api endpoints are served from api-<tenant>.xdr...
         api_base = (base_url or "").rstrip("/")
@@ -96,6 +175,8 @@ class ContentClient(BaseClient):
         self._api_key = api_key
         self._raw_base_url = base_url.rstrip("/")
         self._api_base_url = api_base
+        self._allowed_download_prefixes = list(allowed_download_prefixes)
+        self._download_client = DownloadClient(verify=verify, proxy=proxy)
 
     # -- connectivity -------------------------------------------------------
 
@@ -117,17 +198,11 @@ class ContentClient(BaseClient):
 
         Reads ``Content-Length`` up front when present, then bounds the actual
         bytes written so a server that lies about (or omits) length cannot
-        blow past the cap. Uses BaseClient TLS verify / proxy settings.
+        blow past the cap. Uses the instance TLS verify / proxy settings.
 
         Returns the number of bytes written.
         """
-        resp = self._http_request(
-            method="GET",
-            full_url=url,
-            timeout=DEFAULT_DOWNLOAD_TIMEOUT,
-            resp_type="response",
-            stream=True,
-        )
+        resp = self._open_download(url)
 
         advertised = resp.headers.get("Content-Length")
         if advertised is not None:
@@ -151,6 +226,52 @@ class ContentClient(BaseClient):
                     raise DemistoException(f"Pack ZIP exceeds size limit during download " f"(> {MAX_DOWNLOAD_BYTES} bytes)")
                 fh.write(chunk)
         return written
+
+    def upload_pack_zip_direct(self, zip_path: str) -> dict:
+        """Install by POSTing the release ZIP as-is. NOT the default path.
+
+        The alternative, upload_pack_as_system_content, unpacks the archive and
+        rebuilds it through demisto-sdk, which constructs a content graph.
+        Measured at 63s end-to-end for a one-rule pack on a healthy tenant --
+        nearly all of it that rebuild. Inside the integration container that is
+        what exhausts the command timeout, and the install dies part-way with
+        no useful error.
+
+        The release ZIP from soc-packs-release.yml is already the shape this
+        endpoint reads, so the rebuild produces nothing the download did not
+        already have.
+
+        skipVerify=true is required -- the ZIP is unsigned and without it the
+        endpoint returns 400 errInvalidPackSignature. skipValidation stays
+        false so the platform still validates content, which is what surfaces a
+        bad correlation rule as 101704 instead of installing nothing quietly.
+        """
+        with open(zip_path, "rb") as fh:
+            resp = self._http_request(
+                method="POST",
+                full_url=f"{self._api_base_url}/xsoar/contentpacks/installed/upload",
+                params={"skipVerify": "true", "skipValidation": "false"},
+                files={"file": (os.path.basename(zip_path), fh, "application/zip")},
+                resp_type="response",
+                timeout=600,
+                ok_codes=(200, 201),
+            )
+        return {
+            "success": True,
+            "message": f"Installed {os.path.basename(zip_path)} (direct)",
+            "status_code": resp.status_code,
+        }
+
+    def installed_pack_versions(self) -> dict:
+        """Installed pack id -> currentVersion, as the tenant reports it."""
+        resp = self._http_request(
+            method="GET",
+            full_url=f"{self._api_base_url}/xsoar/public/v1/contentpacks/metadata/installed",
+            resp_type="json",
+            timeout=120,
+        )
+        packs = resp if isinstance(resp, list) else (resp or {}).get("response", [])
+        return {p["id"]: str(p.get("currentVersion") or "") for p in packs if p.get("id")}
 
     def upload_pack_as_system_content(self, pack_path: str) -> dict:
         """Upload a pack directory as system content via demisto-sdk.
@@ -194,6 +315,43 @@ class ContentClient(BaseClient):
             return {"success": True, "message": f"Uploaded {pack_path}"}
 
     # -- internals ----------------------------------------------------------
+
+    def _open_download(self, url: str) -> requests.Response:
+        """Open a streaming GET for ``url``, following redirects one hop at a time.
+
+        The download goes through ``self._download_client``, not this client:
+        this client's default headers carry the tenant API key, and the
+        download host is not the tenant. Every hop is checked against the
+        allowed download URLs before it is requested.
+        """
+        current_url = url
+        for _ in range(MAX_DOWNLOAD_REDIRECTS + 1):
+            if not is_allowed_download_url(current_url, self._allowed_download_prefixes, is_redirect=current_url != url):
+                raise DemistoException(f"Pack download URL is not allowed: {current_url}")
+            resp = self._fetch_unauthenticated(current_url)
+            if resp.status_code not in REDIRECT_STATUS_CODES:
+                if not resp.ok:
+                    raise DemistoException(f"Pack download failed with HTTP {resp.status_code} from {current_url}")
+                return resp
+            location = resp.headers.get("Location") or ""
+            resp.close()
+            if not location:
+                raise DemistoException(f"Pack download redirect from {current_url} has no Location header")
+            current_url = urllib.parse.urljoin(current_url, location)
+        raise DemistoException(f"Pack download exceeded {MAX_DOWNLOAD_REDIRECTS} redirects starting at {url}")
+
+    def _fetch_unauthenticated(self, url: str) -> requests.Response:
+        """Single GET through the credential-free download client, without automatic redirects."""
+        return self._download_client._http_request(
+            method="GET",
+            full_url=url,
+            headers={"Accept": "application/zip, application/octet-stream"},
+            timeout=DEFAULT_DOWNLOAD_TIMEOUT,
+            resp_type="response",
+            ok_codes=(200, *REDIRECT_STATUS_CODES),
+            stream=True,
+            allow_redirects=False,
+        )
 
     def _set_sdk_env(self) -> None:
         """Set env vars required by ``demisto-sdk upload_content_entity``."""
@@ -329,6 +487,24 @@ def test_module(client: ContentClient) -> str:
     return "ok"
 
 
+def _version_from_filename(filename: str) -> str:
+    """'soc-crowdstrike-idp-v1.1.8.zip' -> '1.1.8'.
+
+    Release assets are named <pack-id>-v<version>.zip by soc-packs-release.yml,
+    so the version being installed is knowable without a catalog lookup.
+    Returns "" for anything else, which degrades to the previous
+    no-verification behaviour rather than failing a valid install.
+    """
+    m = re.search(r"-v(\d+\.\d+\.\d+)\.zip$", filename or "")
+    return m.group(1) if m else ""
+
+
+def _pack_id_from_filename(filename: str) -> str:
+    """'soc-crowdstrike-idp-v1.1.8.zip' -> 'soc-crowdstrike-idp'."""
+    m = re.match(r"^(.+?)-v\d+\.\d+\.\d+\.zip$", filename or "")
+    return m.group(1) if m else ""
+
+
 def install_pack_command(client: ContentClient, args: dict[str, Any]) -> CommandResults:
     """Download a pack ZIP from ``url`` and install it as system content.
 
@@ -337,6 +513,13 @@ def install_pack_command(client: ContentClient, args: dict[str, Any]) -> Command
     """
     url = (args.get("url") or "").strip()
     filename = (args.get("filename") or "").strip()
+
+    if not is_allowed_download_url(url, client._allowed_download_prefixes):
+        raise DemistoException(
+            f"Pack download URL is not allowed: {url}. Packs can be installed only from "
+            f"{', '.join(client._allowed_download_prefixes)}. To allow another source, add its https URL prefix "
+            "to the 'Additional allowed download URL prefixes' instance parameter."
+        )
 
     if not filename:
         filename = url.rstrip("/").split("/")[-1]
@@ -352,9 +535,52 @@ def install_pack_command(client: ContentClient, args: dict[str, Any]) -> Command
     zip_path = os.path.join(tmp_dir, filename)
     try:
         client.stream_download_zip(url, zip_path)
-        pack_path = _prepare_pack_dir(zip_path, filename)
-        result = client.upload_pack_as_system_content(pack_path)
 
+        # Default is the demisto-sdk path. The direct ZIP POST was made the
+        # default and REVERTED: it registers the pack version on the tenant and
+        # installs NO CONTENT. Verified on deathstar 19 Sep 2026 with
+        # soc-optimization-unified v3.20.3 -- direct POST set the version and
+        # left all 24 scripts and lists missing; the same zip through the SDK
+        # path installed all 24. The speed difference (27s vs 63s) was the
+        # absence of the work, not an optimisation.
+        #
+        # use_sdk=false still selects the direct POST, for a caller that wants
+        # a pack record without content. It must not be the default.
+        if not argToBoolean(args.get("use_sdk", True)):
+            result = client.upload_pack_zip_direct(zip_path)
+        else:
+            pack_path = _prepare_pack_dir(zip_path, filename)
+            result = client.upload_pack_as_system_content(pack_path)
+
+        # Verify the version actually landed before reporting success.
+        #
+        # The upload call returning without raising is NOT proof the pack
+        # installed. Reproduced on a live tenant 19 Sep 2026: requesting
+        # soc-crowdstrike-idp 1.1.2 returned "installed successfully" while the
+        # tenant stayed on 1.1.8. Because the pack id is already present on any
+        # upgrade, nothing downstream notices -- the operator is told it worked,
+        # reinstalls change nothing, and the tenant keeps serving old content.
+        # That is the failure mode behind "the pack installed but my rule isn't
+        # there".
+        expected = _version_from_filename(filename)
+        pack_id = _pack_id_from_filename(filename)
+        installed = ""
+        if expected and pack_id:
+            try:
+                installed = client.installed_pack_versions().get(pack_id, "")
+            except Exception as exc:  # verification must not mask the install
+                demisto.debug(f"post-install version check failed: {exc}\n{traceback.format_exc()}")
+                installed = ""
+
+            if installed and installed != expected:
+                raise DemistoException(
+                    f"Install of {filename} did NOT take. Tenant reports "
+                    f"{pack_id} at {installed}, expected {expected}. The pack "
+                    f"was not upgraded and the tenant is still running the "
+                    f"older content -- do not treat this as installed."
+                )
+
+        verified = " (verified)" if (expected and installed == expected) else ""
         return CommandResults(
             outputs_prefix="SOCFramework.PackInstall",
             outputs_key_field="filename",
@@ -362,9 +588,11 @@ def install_pack_command(client: ContentClient, args: dict[str, Any]) -> Command
                 "filename": filename,
                 "url": url,
                 "status": "success",
+                "expected_version": expected,
+                "installed_version": installed,
                 "response": result,
             },
-            readable_output=f"Pack **{filename}** installed successfully.",
+            readable_output=f"Pack **{filename}** installed successfully{verified}.",
         )
     finally:
         try:
@@ -445,6 +673,7 @@ def main() -> None:
         api_key=api_key,
         verify=(not insecure),
         proxy=proxy,
+        allowed_download_prefixes=parse_download_url_prefixes(params.get("allowed_download_url_prefixes")),
     )
 
     try:

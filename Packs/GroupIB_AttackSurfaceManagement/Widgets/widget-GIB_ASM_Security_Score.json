@@ -1,0 +1,22 @@
+{
+    "id": "gib-asm-security-score",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Security Score",
+    "dataType": "scripts",
+    "widgetType": "text",
+    "query": "GIBASMDashboardWidget",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "byFrom": "days",
+            "fromValue": 30
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "size": 1,
+    "description": "The Group-IB ASM security score, 0 to 10, its change against the previous score and when ASM gave it: for the company given in the script argument `company_id` or, without one, for up to ten active companies the enabled instances can reach, the first ten by name, worst score first. A render asks ASM for a company's score once the last request is older than the script argument `max_age`, an hour by default, or sooner when that request failed and the render can wait at least twice as long as that request did and at least a minute longer, and shows the score the instance kept until then. Where ASM takes longer than a render can wait, a recurring job that runs the Group-IB ASM - Refresh Security Scores playbook keeps the scores current. The dashboard date range does not apply."
+}

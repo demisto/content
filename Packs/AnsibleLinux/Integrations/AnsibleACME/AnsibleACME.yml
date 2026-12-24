@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleACME
   version: -1
@@ -9,18 +11,21 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: The default port to use if one is not specified in the commands `host` argument.
   defaultvalue: 22
   display: Default SSH Port
   name: port
   required: true
   type: 0
+  section: Connect
 - additionalinfo: If multiple hosts are specified in a command, how many hosts should be interacted with concurrently.
   defaultvalue: '4'
   display: Concurrency Factor
   name: concurrency
   required: true
   type: 0
+  section: Connect
 - display: Escalate Privileges
   additionalinfo: |
     Ansible allows you to ‘become’ another user, different from the user that
@@ -32,6 +37,7 @@ configuration:
   - "Yes"
   - "No"
   defaultvalue: 'Yes'
+  section: Connect
 - display: Privilege Escalation Method
   additionalinfo: Which privilege escalation method should be used.
   name: become_method
@@ -42,17 +48,20 @@ configuration:
   - "su"
   - "doas"
   defaultvalue: 'sudo'
+  section: Connect
 - display: Privilege Escalation User
   additionalinfo: Set the user you become through privilege escalation
   name: become_user
   type: 0
   defaultvalue: 'root'
   required: false
+  section: Connect
 - display: Privilege Escalation Password
   additionalinfo: Set the privilege escalation password.
   name: become_password
   type: 4
   required: false
+  section: Connect
 description: Control Automatic Certificate Management Environment on Linux hosts.
 display: Ansible ACME
 fromversion: 6.0.0
@@ -469,7 +478,7 @@ script:
     - contextPath: ACME.AcmeInspect.output_json
       description: The output parsed as JSON.
       type: unknown
-  dockerimage: demisto/ansible-runner:1.0.0.10189215
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python

@@ -20,6 +20,7 @@ Use the Gmail Single User integration to send emails and fetch emails as inciden
 | fetch_time         | First fetch timestamp, in days                                                                                                                     | False        |
 | query              | Events query (e.g., "from:example@demisto.com")                                                                                                    | False        |
 | fetch_limit        | Maximum number of emails to pull per fetch. Default is 50.<br/>The maximum number is 200 emails per fetch (even if a higher number is configured). | False        |
+| skip_unparsable_emails | Skip unparsable emails during fetch incidents. When selected, an email that cannot be retrieved or parsed is skipped, and a message with its message ID appears in the Fetch History panel, instead of failing the whole fetch on every run. Only errors caused by the email itself (for example, a decompression or parsing error) are skipped. Network, authentication, quota and server errors still fail the fetch. Default is false. | False        |
 | insecure           | Trust any certificate (not secure)                                                                                                                 | False        |
 | proxy              | Use system proxy settings                                                                                                                          | False        |
 

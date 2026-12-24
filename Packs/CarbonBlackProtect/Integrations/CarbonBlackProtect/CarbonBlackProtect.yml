@@ -49,11 +49,17 @@ configuration:
   type: 8
   section: Collect
   required: false
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Incident type
   name: incidentType
   type: 13
   section: Connect
   required: false
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
@@ -72,6 +78,9 @@ configuration:
   type: 19
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 description: VMware Carbon Black App Control (formerly known as Carbon Black Enterprise Protection) is a next-generation endpoint threat prevention solution to deliver a portfolio of protection policies, real-time visibility across environments, and comprehensive compliance rule sets in a single platform. This integration only supports Carbon Black on-premise APIs.
 display: VMware Carbon Black App Control v2
 name: CarbonBlackProtectionV2
@@ -1351,6 +1360,13 @@ script:
       - 'false'
     - auto: PREDEFINED
       description: (Boolean) "True" if reputation approvals are enabled for this file. "False" if reputation approvals are disabled for this file.
+      name: reputationApprovalsEnabled
+      predefined:
+      - 'true'
+      - 'false'
+    - auto: PREDEFINED
+      deprecated: true
+      description: Deprecated. Use the reputationApprovalsEnabled argument instead.
       name: 'reputationApprovalsEnabled '
       predefined:
       - 'true'
@@ -1497,10 +1513,10 @@ script:
       type: String
     - contextPath: CBP.UserDisable.ID
       description: The ID of the user in Carbon Black.
-      type: String 
+      type: String
     - contextPath: CBP.UserDisable.Name
       description: The name of the user account.
-      type: String 
+      type: String
   - arguments:
     - description: Email address of user account to retrieve data for.
       name: user_email
@@ -1519,11 +1535,47 @@ script:
       type: String
     - contextPath: CBP.UserDisable.ID
       description: The ID of the user in Carbon Black.
-      type: String 
+      type: String
     - contextPath: CBP.UserDisable.Name
       description: The name of the user account.
       type: String 
-  dockerimage: demisto/python3:3.12.13.10116658
+  - name: cbp-user-delete
+    arguments:
+    - name: user_id
+      required: true
+      description: ID of the user to delete. Retrieved from cbp-user-data-get.
+    outputs:
+    - contextPath: CBP.UserDelete.Department
+      description: The department of the user.
+    - contextPath: CBP.UserDelete.EmailAddress
+      description: The email of the user.
+    - contextPath: CBP.UserDelete.ID
+      description: The ID of the user in Carbon Black.
+    - contextPath: CBP.UserDelete.Name
+      description: The name of the user account.
+    description: Sends request to delete user account.
+  - name: cbp-fileCatalog-local-approve
+    arguments:
+    - name: computerId
+      required: true
+      type: number
+      description: The ID of the computer on which to approve the file locally.
+    - name: fileCatalogId
+      required: true
+      type: number
+      description: The ID of the file catalog entry to approve locally.
+    description: Submits a local file approval request for a specific computer.
+    outputs:
+    - contextPath: CBP.LocalApproval.ComputerID
+      description: The ID of the computer targeted by the request.
+      type: Number
+    - contextPath: CBP.LocalApproval.FileCatalogID
+      description: The ID of the file catalog entry targeted by the request.
+      type: Number
+    - contextPath: CBP.LocalApproval.Status
+      description: The submission status of the local approval request, not the agent's final file state.
+      type: String
+  dockerimage: demisto/python3:3.12.16.15110613
   subtype: python3
   isfetch: true
   script: ''

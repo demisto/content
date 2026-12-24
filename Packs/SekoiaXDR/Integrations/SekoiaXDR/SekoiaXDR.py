@@ -3,10 +3,13 @@ from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa: F401
 
 import json
+import random
+import time
 import urllib3
 import dateparser  # type: ignore
+from collections.abc import Callable
 from typing import Any, cast
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 import re
 import pytz  # type: ignore
 
@@ -24,6 +27,17 @@ INCIDENT_TYPE_NAME = "Sekoia XDR"
 API_RETRIES = 3
 API_BACKOFF_FACTOR = 1
 API_STATUS_LIST_TO_RETRY = [429, 500, 502, 503, 504]
+# Max number of times an expired/gone events search job is recreated before giving up on the events
+MAX_EVENTS_JOB_ATTEMPTS = 3
+# Event search job statuses: 0 not started, 1 in-progress, 2 done, 3 canceled
+EVENTS_JOB_STATUS_DONE = 2
+EVENTS_JOB_STATUS_CANCELED = 3
+# Key of the incidents pending their events search, kept in last_run (and formerly in the integration context)
+FETCH_CACHE_KEY = "fetch_cache"
+# Key of the mirrored alerts pending their events search, kept in the integration context
+MIRRORING_CACHE_KEY = "mirroring_cache"
+# Max attempts of a versioned (optimistic locking) integration context update before giving up
+CONTEXT_UPDATE_MAX_ATTEMPTS = 5
 SEKOIA_INCIDENT_FIELDS = {
     "short_id": "The ID of the alert to edit",
     "status": "The name of the status.",
@@ -269,6 +283,52 @@ class Client(BaseClient):
             return self._http_request(method=method, url_suffix=url_suffix, params=params, data=data)
 
         return self._http_request(method=method, url_suffix=url_suffix, params=params)
+
+    def trigger_query_execution(
+        self,
+        query_definition: dict[str, Any],
+        query_parameters: dict | None = None,
+        query_uuid: str | None = None,
+        parent_uuid: str | None = None,
+        parent_slug: str | None = None,
+        parent_type: str | None = None,
+        community_uuid: str | None = None,
+    ) -> dict[str, Any]:
+        request_params: dict[str, Any] = {"query_definition": query_definition}
+
+        if query_uuid:
+            request_params["query_uuid"] = query_uuid
+
+        if query_parameters:
+            request_params["query_parameters"] = query_parameters
+
+        if parent_uuid:
+            request_params["parent_uuid"] = parent_uuid
+
+        if parent_slug:
+            request_params["parent_slug"] = parent_slug
+
+        if parent_type:
+            request_params["parent_type"] = parent_type
+
+        if community_uuid:
+            request_params["community_uuid"] = community_uuid
+
+        # https://docs.sekoia.com/developer/api/#/investigation/notebooks/execute_query_v1_notebooks_queries_runs_post
+        return self._http_request(method="POST", url_suffix="/v1/notebooks/queries/runs", json_data=request_params)
+
+    def get_query_run_by_uuid(self, query_run_uuid: str) -> dict[str, Any]:
+        # https://docs.sekoia.com/developer/api/#/investigation/notebooks/get_query_run_v1_notebooks_queries_runs__query_run_uuid__get
+        return self._http_request(method="GET", url_suffix=f"/v1/notebooks/queries/runs/{query_run_uuid}")
+
+    def download_query_result(self, query_run_uuid: str, result_format: str) -> Any:
+        # https://docs.sekoia.com/developer/api/#/investigation/notebooks/download_query_run_results_v1_notebooks_queries_runs__query_run_uuid__download_get
+        return self._http_request(
+            method="GET",
+            url_suffix=f"/v1/notebooks/queries/runs/{query_run_uuid}/download",
+            params={"download_format": result_format},
+            resp_type="file",
+        )
 
 
 """ HELPER FUNCTIONS """
@@ -559,6 +619,7 @@ def handle_alert_events_query(
         # Events are ready - add them to the alert
         undoted_events = undot(json_data=events)
         alert["events"] = undoted_events
+        alert.pop("job_uuid", None)
         demisto.debug(f"Events ready for alert {alert.get('short_id')}")
     else:
         # Events not ready yet - store job_uuid for later retry
@@ -566,6 +627,44 @@ def handle_alert_events_query(
         demisto.debug(f"Events not ready for alert {alert.get('short_id')}, stored job_uuid {search_job_uuid}")
 
     return alert, is_ready
+
+
+def recreate_events_job(client: Client, alert: dict[str, Any]) -> bool:
+    """
+    Recreate the events search job of a cached alert whose previous job is no longer available (e.g. HTTP 410 Gone).
+
+    Returns:
+        bool: True if the alert can leave the cache (events retrieved or max attempts reached), False otherwise.
+    """
+    attempts = alert.pop("events_job_attempts", 0) + 1
+    if attempts > MAX_EVENTS_JOB_ATTEMPTS:
+        demisto.debug(f"Giving up retrieving events for alert {alert.get('short_id')} after {MAX_EVENTS_JOB_ATTEMPTS} attempts")
+        alert.pop("job_uuid", None)
+        return True
+
+    alert["events_job_attempts"] = attempts
+    try:
+        # Upper bound: current time (or later if the alert timestamps are in the future), to capture
+        # events indexed slightly after last_seen_at (results stay scoped via the alert_short_ids term).
+        _, is_ready = handle_alert_events_query(
+            client, alert, alert["first_seen_at"], get_events_latest_time(alert), f"alert_short_ids:{alert['short_id']}"
+        )
+    except Exception as e:
+        demisto.debug(f"Failed to recreate events job for alert {alert.get('short_id')} (attempt {attempts}): {e}")
+        return False
+
+    return is_ready
+
+
+def is_events_job_done(client: Client, job_uuid: str) -> bool:
+    """
+    Returns True if the events search job is done, False if still running.
+    Raises DemistoException if the job was canceled.
+    """
+    query_status = client.query_events_status(event_search_job_uuid=job_uuid)
+    if query_status["status"] == EVENTS_JOB_STATUS_CANCELED:
+        raise DemistoException(f"Events search job {job_uuid} was canceled")
+    return query_status["status"] == EVENTS_JOB_STATUS_DONE
 
 
 def check_id_in_context(alert_id: str, cache: dict[str, Any] | None) -> tuple[dict[str, Any], int] | None:
@@ -578,7 +677,7 @@ def check_id_in_context(alert_id: str, cache: dict[str, Any] | None) -> tuple[di
         tuple: The alert object and the index of the alert in the cache.
     """
     if cache:
-        mirror_cache = cache.get("mirroring_cache")
+        mirror_cache = cache.get(MIRRORING_CACHE_KEY)
         if mirror_cache:
             for item in mirror_cache:
                 cached_alert_id = item.get("alert").get("short_id")
@@ -621,13 +720,164 @@ def apply_time_buffer(date_str: str, delta_minutes: int) -> str:
         return date_str
 
 
+def parse_iso_datetime(date_str: str) -> datetime:
+    """
+    Parse an ISO 8601 date string into a timezone-aware datetime (naive values are assumed UTC).
+    """
+    clean_date_str = date_str.replace("Z", "+00:00") if date_str.endswith("Z") else date_str
+    dt_obj = datetime.fromisoformat(clean_date_str)
+    return dt_obj if dt_obj.tzinfo else dt_obj.replace(tzinfo=UTC)
+
+
+def get_events_latest_time(alert: dict) -> str:
+    """
+    Compute the upper bound of the events search for an alert.
+
+    Uses the current UTC time, but never earlier than the alert's first_seen_at / last_seen_at.
+    Alerts can carry timestamps in the future (e.g. a log source sending local time flagged as UTC),
+    and sending "now" in that case makes the Sekoia API reject the search with
+    "Earliest time must be anterior to latest time" (ES104).
+
+    Args:
+        alert (dict): The Sekoia alert.
+
+    Returns:
+        str: The latest time in ISO 8601 format (UTC, 'Z' suffix).
+    """
+    candidates = [datetime.now(UTC)]
+    for field in ("first_seen_at", "last_seen_at"):
+        value = alert.get(field)
+        if not value:
+            continue
+        try:
+            candidates.append(parse_iso_datetime(value))
+        except ValueError as e:
+            demisto.debug(f"Could not parse {field}={value} of alert {alert.get('short_id')}: {e}")
+
+    latest = max(candidates).astimezone(UTC)
+    return latest.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def update_integration_context_key(key: str, update_fn: Callable[[Any], Any]) -> None:
+    """
+    Update a single key of the integration context with optimistic locking.
+
+    fetch-incidents and the mirroring commands run in separate, possibly concurrent, executions that share the
+    integration context. A plain read-modify-write of the whole context can overwrite what another execution
+    wrote in the meantime (lost update). This reads the latest context with its version, applies ``update_fn``
+    to the value of ``key`` only, and writes it back with that version: if another execution updated the
+    context in between, the server rejects the write (ValueError) and the update is retried on fresh data.
+
+    Args:
+        key (str): The integration context key to update.
+        update_fn (Callable): Receives the current value of the key (None if missing) and returns the new value
+            (None removes the key). Must not mutate its input, since it may be called several times.
+    """
+    for attempt in range(1, CONTEXT_UPDATE_MAX_ATTEMPTS + 1):
+        context, version = get_integration_context_with_version()
+        context = dict(context or {})
+        new_value = update_fn(context.get(key))
+        if new_value is None:
+            context.pop(key, None)
+        else:
+            context[key] = new_value
+        try:
+            set_integration_context(context, version=version)
+            return
+        except ValueError as e:
+            demisto.debug(f"Integration context changed while updating {key} (attempt {attempt}): {e}")
+            time.sleep(random.uniform(0.05, 0.5))  # pylint: disable=E9003
+
+    raise DemistoException(f"Failed to update {key} in the integration context after {CONTEXT_UPDATE_MAX_ATTEMPTS} attempts")
+
+
+def get_cached_alert_short_id(item: dict[str, Any]) -> str | None:
+    """Return the alert short ID of a mirroring cache item."""
+    return (item.get("alert") or {}).get("short_id")
+
+
+def upsert_mirroring_cache(alert_object: dict[str, Any]) -> None:
+    """Add (or replace, matching on the alert short ID) an alert pending its events in the mirroring cache."""
+    short_id = get_cached_alert_short_id(alert_object)
+
+    def upsert(cache: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        return [item for item in cache or [] if get_cached_alert_short_id(item) != short_id] + [alert_object]
+
+    update_integration_context_key(MIRRORING_CACHE_KEY, upsert)
+
+
+def remove_from_mirroring_cache(short_id: str) -> None:
+    """Remove an alert from the mirroring cache, matching on the alert short ID."""
+
+    def remove(cache: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        return [item for item in cache or [] if get_cached_alert_short_id(item) != short_id]
+
+    update_integration_context_key(MIRRORING_CACHE_KEY, remove)
+
+
+def get_pending_fetch_incidents(last_run: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """
+    Get the incidents pending their events search from last_run.
+
+    Versions <= 1.2.2 stored them in the integration context, shared with (and overwritten by) the mirroring
+    commands. Incidents still stored there are merged once, deduplicated on the alert short ID.
+
+    Returns:
+        tuple: (pending incidents, whether a legacy integration context cache was found and must be cleared)
+    """
+    pending: list[dict[str, Any]] = list(last_run.get(FETCH_CACHE_KEY) or [])
+    legacy_cache: list[dict[str, Any]] = (get_integration_context() or {}).get(FETCH_CACHE_KEY) or []
+    if not legacy_cache:
+        return pending, False
+
+    known_ids = {incident["rawJSON"].get("short_id") for incident in pending}
+    for incident in legacy_cache:
+        if incident["rawJSON"].get("short_id") not in known_ids:
+            pending.append(incident)
+    demisto.debug(f"Migrated {len(legacy_cache)} pending incident(s) from the integration context to last_run")
+    return pending, True
+
+
+def process_pending_fetch_incidents(
+    client: Client, pending: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    Check the events search jobs of the incidents pending their events.
+
+    Returns:
+        tuple: (incidents ready to be created, incidents still pending)
+    """
+    ready: list[dict[str, Any]] = []
+    still_pending: list[dict[str, Any]] = []
+    for incident in pending:
+        raw_alert = incident["rawJSON"]
+        try:
+            if not is_events_job_done(client, raw_alert["job_uuid"]):
+                still_pending.append(incident)
+                continue
+
+            events = client.retrieve_events(event_search_job_uuid=raw_alert["job_uuid"])
+            raw_alert["events"] = undot(json_data=events)
+        except Exception as e:
+            # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
+            demisto.debug(f"Error fetching incident {raw_alert.get('short_id')}: {e}")
+            if not recreate_events_job(client, raw_alert):
+                still_pending.append(incident)
+                continue
+
+        raw_alert.pop("job_uuid", None)
+        raw_alert.pop("events_job_attempts", None)
+        ready.append({**incident, "rawJSON": json.dumps(raw_alert)})
+    return ready, still_pending
+
+
 """ COMMAND FUNCTIONS """
 
 
 def fetch_incidents(
     client: Client,
     max_results: int | None,
-    last_run: dict[str, int | list[str]],
+    last_run: dict[str, Any],
     first_fetch_time: int | None,
     alert_status: str | None,
     alert_urgency: str | None,
@@ -636,7 +886,7 @@ def fetch_incidents(
     mirror_direction: str | None,
     fetch_with_assets: bool | None,
     fetch_with_kill_chain: bool | None,
-) -> tuple[dict[str, int | list[str]], list[dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """
     This function retrieves new alerts every interval (default is 1 minute).
     It has to implement the logic of making sure that incidents are fetched only onces and no incidents are missed.
@@ -647,7 +897,8 @@ def fetch_incidents(
     Args:
         client (Client): Sekoia XDR client to use.
         max_results (int): Maximum numbers of incidents per fetch.
-        last_run (dict): A dict with a key containing the latest incident created time we got from last fetch.
+        last_run (dict): The latest alert created time (``last_fetch``), the alert IDs processed at that time
+            (``processed_ids``) and the incidents still pending their events search (``fetch_cache``).
         first_fetch_time(int): If last_run is None (first time we are fetching), it contains the timestamp in
             milliseconds on when to start fetching incidents.
         alert_status (str): status of the alert to search for.
@@ -658,58 +909,15 @@ def fetch_incidents(
         fetch_with_assets (bool): If the alert will include the assets information on the fetching.
         fetch_with_kill_chain (bool): If the alert will include the kill chain information on the fetching.
     Returns:
-        dict: Next run dictionary containing the timestamp that will be used in ``last_run`` on the next fetch.
+        dict: Next run dictionary (same keys as ``last_run``) that will be used in ``last_run`` on the next fetch.
         list: List of incidents that will be created in XSOAR.
     """
-    # Initialize an empty list of incidents to return
-    # Each incident is a dict with a string as a key
-    incidents: list[dict[str, Any]] = []
-
-    # Getting the fetch cached context
-    cached_context = get_integration_context()
-    not_finished_incident = []  # List to store incidents that are not finished
-
-    # Making sure that the context is not empty and contains the fetch cache
-    if cached_context:
-        fetch_context = cached_context.get("fetch_cache")
-        if fetch_context:
-            # Loop through the cached incidents and check their status
-            # If the status is not finished, we will keep it in the cache
-            # If the status is finished, we will add it to the incidents list
-            for incident in fetch_context:
-                incident_job_uuid = incident["rawJSON"]["job_uuid"]
-                try:
-                    query_status = client.query_events_status(event_search_job_uuid=incident_job_uuid)
-                    finished_status = query_status["status"] == 2
-
-                    if not finished_status:
-                        not_finished_incident.append(incident)
-                        continue
-
-                    events = client.retrieve_events(event_search_job_uuid=incident_job_uuid)
-                    undoted_events = undot(json_data=events)
-                    incident["rawJSON"]["events"] = undoted_events
-                    # Serialize the rawJSON to a string
-                    incident["rawJSON"] = json.dumps(incident["rawJSON"])
-                    incidents.append(incident)
-                except Exception as e:
-                    # Case where the job uuid is not valid anymore
-                    demisto.debug(f"Error fetching incident {incident['rawJSON']['short_id']}: {e}")
-                    # Rerun command to get events
-                    earliest_time = incident["rawJSON"]["first_seen_at"]
-                    # Upper bound "now": capture events timestamped/indexed slightly after last_seen_at
-                    # (results stay scoped to this alert via the alert_short_ids term).
-                    latest_time = "now"
-                    term = f"alert_short_ids:{incident['rawJSON']['short_id']}"
-
-                    alert, _ = handle_alert_events_query(client, incident["rawJSON"], earliest_time, latest_time, term)
-                    incident["rawJSON"] = alert
-                    # If the incident is not finished, we will keep it in the cache
-                    not_finished_incident.append(incident)
-
-        # If there are any incidents that are not finished, we will keep them in the cache
-        cached_context["fetch_cache"] = not_finished_incident
-        set_integration_context(cached_context)
+    # Incidents pending their events search are kept in last_run, which only fetch-incidents writes and which
+    # XSOAR persists together with the returned incidents. Storing them in the integration context (shared with
+    # the mirroring commands) let concurrent executions overwrite them after the cursor had moved past them.
+    # If this fetch fails, last_run is not saved, so the pending incidents are retried on the next fetch.
+    pending_incidents, has_legacy_cache = get_pending_fetch_incidents(last_run)
+    incidents, not_finished_incidents = process_pending_fetch_incidents(client, pending_incidents)
 
     # Get the last fetch time and processed alert IDs from last_run
     last_fetch = last_run.get("last_fetch")
@@ -811,12 +1019,17 @@ def fetch_incidents(
         # Add events information to the alert, if fetch_mode is set to "Fetch With All Events"
         if fetch_mode == "Fetch With All Events":
             earliest_time = alert["first_seen_at"]
-            # Upper bound "now": capture events timestamped/indexed slightly after last_seen_at
-            # (results stay scoped to this alert via the alert_short_ids term).
-            latest_time = "now"
+            # Upper bound: current time (or later if the alert timestamps are in the future), to capture
+            # events indexed slightly after last_seen_at (results stay scoped via the alert_short_ids term).
+            latest_time = get_events_latest_time(alert)
             term = f"alert_short_ids:{alert['short_id']}"
 
-            alert, _ = handle_alert_events_query(client, alert, earliest_time, latest_time, term)
+            try:
+                alert, _ = handle_alert_events_query(client, alert, earliest_time, latest_time, term)
+            except Exception as e:
+                # Don't block the whole fetch: create the incident without its events
+                demisto.error(f"Failed to query events for alert {alert_id}, creating the incident without events: {e}")
+                demisto.debug(traceback.format_exc())
 
         # Start building the incident
         incident = {
@@ -855,22 +1068,16 @@ def fetch_incidents(
             if alert_id not in current_processed_ids:
                 current_processed_ids.append(alert_id)
 
-    # Store the list of all alert in the cache
-    if len(cached_incidents) > 0:
-        context_cache = get_integration_context() or {}
-        # If the context is empty, we will create a new one
-        if not context_cache:
-            context_cache["fetch_cache"] = cached_incidents
-            set_integration_context(context_cache)
-        else:
-            # If the context is not empty, we will append the new incidents to the existing list
-            fetch_cache_list = context_cache["fetch_cache"]
-            fetch_cache_list.extend(cached_incidents)
-            context_cache["fetch_cache"] = fetch_cache_list
-            set_integration_context(context_cache)
+    if has_legacy_cache:
+        # The legacy cache was merged into the pending incidents saved in last_run below
+        update_integration_context_key(FETCH_CACHE_KEY, lambda _: None)
 
-    # Save the next_run with both timestamp and processed IDs in last_run (persistent)
-    next_run: dict[str, int | list[str]] = {"last_fetch": latest_created_time, "processed_ids": current_processed_ids}
+    # Save the cursor, the processed IDs and the incidents still pending their events in last_run (persistent)
+    next_run: dict[str, Any] = {
+        "last_fetch": latest_created_time,
+        "processed_ids": current_processed_ids,
+        FETCH_CACHE_KEY: not_finished_incidents + cached_incidents,
+    }
     return next_run, incidents
 
 
@@ -935,9 +1142,9 @@ def get_remote_data_command(
         # Add the events to the alert
         if mirror_events and alert["status"]["name"] not in ["Closed", "Rejected"]:
             earliest_time = alert["first_seen_at"]
-            # Upper bound "now": capture events timestamped/indexed slightly after last_seen_at
-            # (results stay scoped to this alert via the alert_short_ids term).
-            latest_time = "now"
+            # Upper bound: current time (or later if the alert timestamps are in the future), to capture
+            # events indexed slightly after last_seen_at (results stay scoped via the alert_short_ids term).
+            latest_time = get_events_latest_time(alert)
             term = f"alert_short_ids:{alert['short_id']}"
 
             alert, _ = handle_alert_events_query(client, alert, earliest_time, latest_time, term)
@@ -991,57 +1198,32 @@ def get_remote_data_command(
             demisto.debug("#### Leaving MIRRORING IN - get_remote_data_command ####")
             return GetRemoteDataResponse(mirrored_object=alert, entries=entries)
         else:
-            # If the job uuid is present, we will add the alert to the context
-            context_cache = get_integration_context() or {}
-            mirroring_cache = context_cache.get("mirroring_cache")
-            alert_dict = {"alert": alert, "entries": entries}
-            if not mirroring_cache:
-                context_cache["mirroring_cache"] = [alert_dict]
-                set_integration_context(context_cache)
-            else:
-                mirroring_cache.append(alert_dict)
-                context_cache["mirroring_cache"] = mirroring_cache
-                set_integration_context(context_cache)
+            # Events still pending: cache the alert until its events search job is done
+            upsert_mirroring_cache({"alert": alert, "entries": entries})
             return None
     else:
         # If the alert id is in the context, we will get the alert from the context
-        alert_object, index = check_id
+        alert_object, _ = check_id
+        cached_alert = alert_object["alert"]
         try:
-            alert_job_uuid = alert_object["alert"]["job_uuid"]
-            query_status = client.query_events_status(event_search_job_uuid=alert_job_uuid)
-            finished_status = query_status["status"] == 2
-
-            # If the alert is not finished, we will not return it
-            if not finished_status:
+            if not is_events_job_done(client, cached_alert["job_uuid"]):
                 return None
 
-            # If the alert is finished, we will get the events
-            events = client.retrieve_events(event_search_job_uuid=alert_job_uuid)
-            undoted_events = undot(json_data=events)
-            alert_object["alert"]["events"] = undoted_events
-
-            # Delete the object from the context
-            del context_cache["mirroring_cache"][index]
-            set_integration_context(context_cache)
-
-            return GetRemoteDataResponse(mirrored_object=alert_object["alert"], entries=alert_object["entries"])
+            events = client.retrieve_events(event_search_job_uuid=cached_alert["job_uuid"])
+            cached_alert["events"] = undot(json_data=events)
         except Exception as e:
-            # Case where the job uuid is not valid anymore
-            demisto.debug(f"Error fetching incident {alert_object['alert']['short_id']}: {e}")
-            # Rerun command to get events
-            earliest_time = alert_object["alert"]["first_seen_at"]
-            # Upper bound "now": capture events timestamped/indexed slightly after last_seen_at
-            # (results stay scoped to this alert via the alert_short_ids term).
-            latest_time = "now"
-            term = f"alert_short_ids:{alert_object['alert']['short_id']}"
+            # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
+            demisto.debug(f"Error fetching incident {cached_alert.get('short_id')}: {e}")
+            if not recreate_events_job(client, cached_alert):
+                # Persist the recreated job (or attempts count) of this alert only
+                upsert_mirroring_cache(alert_object)
+                return None
 
-            alert, _ = handle_alert_events_query(client, alert_object["alert"], earliest_time, latest_time, term)
-            alert_object["alert"] = alert
+        cached_alert.pop("job_uuid", None)
+        cached_alert.pop("events_job_attempts", None)
+        remove_from_mirroring_cache(cached_alert["short_id"])
 
-            # Update the cached alert in the context
-            context_cache["mirroring_cache"][index]["alert"] = alert_object["alert"]
-
-            return None
+        return GetRemoteDataResponse(mirrored_object=cached_alert, entries=alert_object["entries"])
 
 
 def get_modified_remote_data_command(client: Client, args):
@@ -1062,7 +1244,7 @@ def get_modified_remote_data_command(client: Client, args):
     # Check if the context is not empty and contains the mirroring cache
     # If it's not empty, we will add the alert ids to the list
     if cached_context:
-        mirroring_context = cached_context.get("mirroring_cache")
+        mirroring_context = cached_context.get(MIRRORING_CACHE_KEY)
         if mirroring_context:
             for alert_object in mirroring_context:
                 modified_alert_ids.append(alert_object.get("alert", {}).get("short_id"))
@@ -1567,6 +1749,148 @@ def http_request_command(client: Client, args: dict[str, Any]) -> CommandResults
     )
 
 
+def trigger_query_execution_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    parent_uuid, parent_slug, parent_type = args.get("parent_uuid"), args.get("parent_slug"), args.get("parent_type")
+    community_uuid, query_uuid = args.get("community_uuid"), args.get("query_uuid")
+
+    try:
+        query_definition = json.loads(args["query_definition"])
+
+    except json.JSONDecodeError as e:
+        raise DemistoException(f"query_definition argument is not a valid JSON: {e}")
+
+    try:
+        query_parameters = json.loads(args["query_parameters"]) if "query_parameters" in args else None
+
+    except json.JSONDecodeError as e:
+        raise DemistoException(f"query_parameters argument is not a valid JSON: {e}")
+
+    result = client.trigger_query_execution(
+        query_uuid=query_uuid,
+        parent_uuid=parent_uuid,
+        parent_slug=parent_slug,
+        parent_type=parent_type,
+        community_uuid=community_uuid,
+        query_definition=query_definition,
+        query_parameters=query_parameters,
+    )
+
+    readable_output = tableToMarkdown("Triggered query execution:", result)
+
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="SekoiaXDR.QueryRun",
+        outputs_key_field="uuid",
+        outputs=result,
+    )
+
+
+def get_query_run_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    query_run_uuid = args["query_run_uuid"]
+    status = client.get_query_run_by_uuid(query_run_uuid=query_run_uuid)
+
+    readable_output = tableToMarkdown(
+        f"Status of the query run {query_run_uuid}:",
+        status,
+        headers=[
+            "community_uuid",
+            "created_at",
+            "created_by",
+            "created_by_type",
+            "duration",
+            "error",
+            "parent_slug",
+            "parent_type",
+            "parent_uuid",
+            "status",
+            "total",
+        ],
+    )
+
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="SekoiaXDR.QueryRun",
+        outputs_key_field="uuid",
+        outputs=status,
+    )
+
+
+def download_query_result_command(client: Client, args: dict[str, Any]) -> dict[str, Any]:
+    query_run_uuid = args["query_run_uuid"]
+    result_format = args["result_format"]
+
+    if result_format not in ("jsonl", "csv"):
+        raise DemistoException("result_format should be either 'jsonl' or 'csv'")
+
+    filename = "result.csv" if result_format == "csv" else "result.jsonl"
+    result = client.download_query_result(query_run_uuid=query_run_uuid, result_format=result_format)
+
+    return fileResult(
+        filename=filename,
+        data=result.content,
+    )
+
+
+@polling_function(name="sekoia-xdr-run-query", requires_polling_arg=False)
+def run_query_command(args: dict[str, Any], client: Client) -> PollResult:
+    parent_uuid, parent_slug, parent_type = args.get("parent_uuid"), args.get("parent_slug"), args.get("parent_type")
+    community_uuid, query_uuid = args.get("community_uuid"), args.get("query_uuid")
+
+    result_format = args["result_format"]
+    if result_format not in ("jsonl", "csv"):
+        raise DemistoException("result_format should be either 'jsonl' or 'csv'")
+
+    if not (query_run_uuid := args.get("query_run_uuid")):
+        try:
+            query_definition = json.loads(args["query_definition"])
+
+        except json.JSONDecodeError as e:
+            raise DemistoException(f"query_definition argument is not a valid JSON: {e}")
+
+        try:
+            query_parameters = json.loads(args["query_parameters"]) if "query_parameters" in args else None
+
+        except json.JSONDecodeError as e:
+            raise DemistoException(f"query_parameters argument is not a valid JSON: {e}")
+
+        query_run_result = client.trigger_query_execution(
+            query_uuid=query_uuid,
+            parent_uuid=parent_uuid,
+            parent_slug=parent_slug,
+            parent_type=parent_type,
+            community_uuid=community_uuid,
+            query_definition=query_definition,
+            query_parameters=query_parameters,
+        )
+        query_run_uuid = query_run_result["uuid"]
+
+    query_run = client.get_query_run_by_uuid(query_run_uuid=query_run_uuid)
+    query_run_status = query_run["status"]
+
+    finished_status = query_run_status == "finished"
+    if query_run_status == "error":
+        return_error(f"The query run {query_run_uuid} failed with error.")
+
+    elif not finished_status:
+        return PollResult(
+            response=None,
+            continue_to_poll=True,
+            args_for_next_run=(args | {"query_run_uuid": query_run_uuid}),
+            partial_result=CommandResults(readable_output=f"Query is still running. Current state: {query_run_status}."),
+        )
+
+    filename = "result.csv" if result_format == "csv" else "result.jsonl"
+    download_result = client.download_query_result(query_run_uuid=query_run_uuid, result_format=result_format)
+
+    return PollResult(
+        response=fileResult(
+            filename=filename,
+            data=download_result.content,
+        ),
+        continue_to_poll=False,
+    )
+
+
 def test_module(client: Client) -> str:
     """
     Tests API connectivity and authentication'
@@ -1710,6 +2034,14 @@ def main() -> None:
             return_results(get_kill_chain_command(client, args))
         elif command == "sekoia-xdr-http-request":
             return_results(http_request_command(client, args))
+        elif command == "sekoia-xdr-execute-query":
+            return_results(trigger_query_execution_command(client, args))
+        elif command == "sekoia-xdr-get-query-run":
+            return_results(get_query_run_command(client, args))
+        elif command == "sekoia-xdr-download-query-result":
+            return_results(download_query_result_command(client, args))
+        elif command == "sekoia-xdr-run-query":
+            return_results(run_query_command(args, client))
         elif command == "get-remote-data":
             return_results(
                 get_remote_data_command(

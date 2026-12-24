@@ -1,5 +1,7 @@
 category: IT Services
 provider: Alibaba Group
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleAlibabaCloud
   version: -1
@@ -10,11 +12,13 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: Aliyun Cloud region
   display: Region
   name: alicloud_region
   required: true
   type: 0
+  section: Connect
 description: Manage Alibaba Cloud Elastic Compute Instances.
 display: Ansible Alibaba Cloud
 fromversion: 6.0.0
@@ -159,7 +163,7 @@ script:
     - contextPath: AlibabaCloud.AliInstanceInfo.ids
       description: List of ECS instance IDs.
       type: unknown
-  dockerimage: demisto/ansible-runner:1.0.0.10189215
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python

@@ -105,6 +105,8 @@ ENRICHMENT_TYPE_TO_ENRICHMENT_STATUS = {
 }
 COMMENT_MIRRORED_FROM_XSOAR = "***Mirrored from Cortex XSOAR***"
 USER_RELATED_FIELDS = ["user", "src_user"]
+# Max number of entity IDs per mc_notes KV-store query (the query goes in the URL; 200 IDs hit HTTP 414).
+MC_NOTES_QUERY_BATCH_SIZE = 50
 
 # =========== Not Missing Events Mechanism Globals ===========
 CUSTOM_ID = "custom_id"
@@ -542,6 +544,10 @@ def raw_to_dict(raw: str) -> dict[str, str]:
     try:
         result = json.loads(raw)
     except ValueError:
+        # Values of repeated keys are collected in lists and joined once at the end, so parsing stays linear in
+        # the size of `raw`. Re-joining strings (or rebuilding the key list) per field is quadratic and made fetch
+        # time out on findings with very large `_raw` fields.
+        values: dict[str, list[str]] = {}
         if '"message"' in raw:
             raw = raw.replace('"', "").strip("{").strip("}")
             key_val_arr = raw.split(",")
@@ -552,8 +558,8 @@ def raw_to_dict(raw: str) -> dict[str, str]:
                 if len(single_key_val) > 1:
                     val = single_key_val[1]
                     key = single_key_val[0].strip()
-
-                    result[key] = f"{result[key]},{val}" if key in tuple(result.keys()) else val
+                    values.setdefault(key, []).append(val)
+            result = {key: ",".join(vals) for key, vals in values.items()}
         else:
             # search for the pattern: `key="value", `
             # (the double quotes are optional)
@@ -565,12 +571,10 @@ def raw_to_dict(raw: str) -> dict[str, str]:
                     continue
 
                 if "=" in key_value:
-                    key_and_val = key_value.split("=", 1)
-                    if key_and_val[0] not in result:
-                        result[key_and_val[0]] = key_and_val[1]
-                    else:
-                        # If there are multiple values for a key, append them.
-                        result[key_and_val[0]] = ", ".join([result[key_and_val[0]], key_and_val[1]])
+                    key, val = key_value.split("=", 1)
+                    # If there are multiple values for a key, they are joined with ", ".
+                    values.setdefault(key, []).append(val)
+            result = {key: ", ".join(vals) for key, vals in values.items()}
 
     if REPLACE_FLAG:
         result = replace_keys(result)
@@ -2115,6 +2119,32 @@ def get_drilldown_timeframe(finding_data, raw) -> tuple[str, str]:
     return earliest_offset, latest_offset
 
 
+def escape_invalid_backslashes_in_drilldown_json(drilldown_search: str) -> str:
+    """Escapes backslashes that are not part of a valid JSON escape sequence.
+
+    Splunk may place placeholder values that contain a single backslash directly into the
+    drilldown search JSON payload (e.g. ``object="PREFIX\\Admin"`` or
+    ``user="NT SERVICE\\WinCollect"``). Such a lone backslash followed by a character that is
+    not a valid JSON escape (``"``, ``\\``, ``/``, ``b``, ``f``, ``n``, ``r``, ``t`` or ``u``)
+    makes the whole payload invalid JSON, so ``json.loads`` raises ``Invalid \\escape`` before any
+    later escaping can run (XSUP-75731).
+
+    This function doubles only those "invalid" backslashes so the payload becomes valid JSON,
+    while leaving valid escape sequences (including ``\\uXXXX``) untouched. It is applied before
+    ``json.loads``; the SPL-level re-escaping of backslashes happens afterwards in
+    ``escape_backslashes_in_field_filters``.
+
+    Args:
+        drilldown_search (str): The raw drilldown search JSON string.
+
+    Returns:
+        str: The drilldown search JSON string with invalid backslash escapes doubled.
+    """
+    # A backslash is "valid" only when followed by one of the JSON escape chars. Any other
+    # backslash (including one at the very end of the string) is doubled so json.loads accepts it.
+    return re.sub(r'\\(?!["\\/bfnrtu])', r"\\\\", drilldown_search)
+
+
 def escape_invalid_chars_in_drilldown_json(drilldown_search: str) -> str:
     """Goes over the drilldown search, and replace the unescaped or invalid chars.
 
@@ -2124,6 +2154,10 @@ def escape_invalid_chars_in_drilldown_json(drilldown_search: str) -> str:
     Returns:
         str: The escaped drilldown search.
     """
+    # escape lone backslashes (invalid JSON escapes) coming from placeholder values such as
+    # 'object="PREFIX\Admin"' so json.loads can parse the payload (XSUP-75731)
+    drilldown_search = escape_invalid_backslashes_in_drilldown_json(drilldown_search)
+
     # escape the " of string from the form of 'some_key="value"' which the " char are invalid in json value
     for unescaped_val in re.findall(r"(?<==)\s*\"[^\"]*\"", drilldown_search):
         escaped_val = unescaped_val.replace('"', '\\"')
@@ -2938,31 +2972,34 @@ def enrich_with_splunk_notes_v2(
 
     entity_ids = list(id_to_entity_map.keys())
 
-    # Filter notes by either `notable_id` (findings) or `incident_id` (investigations)
-    # so we only fetch notes that belong to the entities passed in `id_to_entity_map`.
-    # The additional `update_time` filter (added below) bounds the lookup to the last 7 days.
-    query_filter: dict[str, Any] = {
-        "$or": [
-            {"notable_id": {"$in": entity_ids}},
-            {"incident_id": {"$in": entity_ids}},
-        ]
-    }
-
     # Always query notes from the last 7 days (regardless of last_update_splunk_timestamp).
     # `last_update_splunk_timestamp` is used later only to decide which notes should be
     # surfaced as XSOAR war-room note entries.
     # update_time in mc_notes is stored as a numeric epoch value.
     seven_days_ago_epoch = (datetime.now(tz=UTC) - timedelta(days=7)).timestamp()
-    query_filter["update_time"] = {"$gte": seven_days_ago_epoch}
-
-    query = json.dumps(query_filter)
-    demisto.debug(
-        f"enrich_with_splunk_notes_v2: Querying mc_notes KV store directly for {len(entity_ids)} entities, " f"{query=}"
-    )
 
     try:
         start_time = time.time()
-        mc_notes = service.kvstore["mc_notes"].data.query(query=query)
+        mc_notes = []
+        # The KV-store query is sent in the request URL, so querying too many IDs at once fails with
+        # "HTTP 414 Request-URI Too Large". Query the IDs in batches.
+        for batch_start in range(0, len(entity_ids), MC_NOTES_QUERY_BATCH_SIZE):
+            batch_ids = entity_ids[batch_start : batch_start + MC_NOTES_QUERY_BATCH_SIZE]
+            # Filter notes by either `notable_id` (findings) or `incident_id` (investigations)
+            # so we only fetch notes that belong to the entities passed in `id_to_entity_map`.
+            query_filter: dict[str, Any] = {
+                "$or": [
+                    {"notable_id": {"$in": batch_ids}},
+                    {"incident_id": {"$in": batch_ids}},
+                ],
+                "update_time": {"$gte": seven_days_ago_epoch},
+            }
+            query = json.dumps(query_filter)
+            demisto.debug(
+                f"enrich_with_splunk_notes_v2: Querying mc_notes KV store directly for {len(batch_ids)} of "
+                f"{len(entity_ids)} entities, {query=}"
+            )
+            mc_notes.extend(service.kvstore["mc_notes"].data.query(query=query))
         query_time = time.time() - start_time
         demisto.debug(
             f"enrich_with_splunk_notes_v2: mc_notes KV store query completed in {query_time:.3f} sec, "
@@ -4086,6 +4123,25 @@ class ResponseReaderWrapper(io.RawIOBase):
         return len(cleaned_data)
 
 
+def _post_json(service: client.Service, endpoint: str, body: dict[str, Any], **query: str) -> Any:
+    """POST a JSON body to a splunkd REST endpoint with an explicit JSON content type.
+
+    Without a Content-Type header, splunklib sends POST bodies as ``application/x-www-form-urlencoded``,
+    so splunkd validates the JSON payload as URI-encoded data and rejects any literal ``%`` that is not
+    a valid escape (e.g. "100%") with ``HTTP 400 Unparsable URI-encoded request data``.
+
+    Args:
+        service: Splunk service connection.
+        endpoint: The REST endpoint (relative to the service namespace).
+        body: The JSON-serializable request body.
+        **query: Optional query-string parameters (e.g. ``notable_time``).
+
+    Returns:
+        The splunklib response object.
+    """
+    return service.post(endpoint, headers=[("Content-Type", "application/json")], body=json.dumps(body), **query)
+
+
 def add_investigation_note(
     service: client.Service,
     investigation_or_finding_id: str,
@@ -4121,14 +4177,14 @@ def add_investigation_note(
         first_call_kwargs["notable_time"] = finding_time
 
     try:
-        response = service.post(endpoint, body=json.dumps(body), **first_call_kwargs)
+        response = _post_json(service, endpoint, body, **first_call_kwargs)
     except Exception as e:
         demisto.debug(
             f"Failed to add note to investigation/finding {investigation_or_finding_id} "
             f"{'with notable_time=' + finding_time if finding_time else 'without notable_time param'}, "
             f"retrying with notable_time=now. Error: {e!s}"
         )
-        response = service.post(endpoint, body=json.dumps(body), notable_time="now")
+        response = _post_json(service, endpoint, body, notable_time="now")
 
     response_data = response.body.read()
     result = json.loads(response_data)
@@ -4204,14 +4260,14 @@ def update_investigation_or_finding(
         first_call_kwargs["notable_time"] = finding_time
 
     try:
-        response = service.post(endpoint, body=json.dumps(body), **first_call_kwargs)
+        response = _post_json(service, endpoint, body, **first_call_kwargs)
     except Exception as e:
         demisto.debug(
             f"Failed to update investigation/finding {investigation_or_finding_id} "
             f"{'with notable_time=' + finding_time if finding_time else 'without notable_time param'}, "
             f"retrying with notable_time=now. Error: {e!s}"
         )
-        response = service.post(endpoint, body=json.dumps(body), notable_time="now")
+        response = _post_json(service, endpoint, body, notable_time="now")
 
     response_data = response.body.read()
     result = json.loads(response_data)
@@ -4257,7 +4313,7 @@ def _es_rest_request(
         if method_upper == "GET":
             response = service.get(path, **(query or {}))
         elif method_upper == "POST":
-            response = service.post(path, body=json.dumps(body or {}))
+            response = _post_json(service, path, body or {})
         else:
             raise DemistoException(f"Unsupported HTTP method for ES REST helper: {method}")
     except HTTPError as exc:
@@ -5138,7 +5194,7 @@ def add_findings_to_investigation(
 
     demisto.debug(f"Adding {len(finding_ids)} finding(s) to investigation {investigation_id} via endpoint {endpoint}")
 
-    response = service.post(endpoint, body=json.dumps(body))
+    response = _post_json(service, endpoint, body)
     response_data = response.body.read()
     result = json.loads(response_data) if response_data else {}
     demisto.debug(f"Findings added to investigation {investigation_id}: {result}")

@@ -14,7 +14,11 @@ SUBMISSION_API_LIMIT = 1000
 MAX_FETCH_DEFAULT = 10
 TAKEDOWN_OK_CODE = "TD_OK"
 
+# Format used for the Netcraft API's `date_from` parameter and for lastRun
 LOOKBACK_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+# Format used for the XSOAR incident `occurred` field.
+DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 RES_CODE_TO_MESSAGE = {
     TAKEDOWN_OK_CODE: "The attack was submitted to Netcraft successfully.",
@@ -180,6 +184,20 @@ class Client(BaseClient):
         return self.takedown_http_request(
             "GET",
             "api/v1/attack-types/",
+            params=params,
+        )
+
+    def impersonation_target_list(self, params: dict) -> list[dict]:
+        return self.takedown_http_request(
+            "GET",
+            "api/v1/impersonation-targets/",
+            params=params,
+        )
+
+    def impersonation_target_profile_list(self, params: dict) -> list[dict]:
+        return self.takedown_http_request(
+            "GET",
+            "api/v1/impersonation-targets/profiles/",
             params=params,
         )
 
@@ -545,7 +563,6 @@ def fetch_incidents_with_lookback(client: Client, look_back: int) -> list[dict[s
     demisto.debug(f"{prefix}API returned {len(raw_incidents)} incidents")
 
     xsoar_incidents = [to_xsoar_incident(incident, date_format=LOOKBACK_DATE_FORMAT) for incident in raw_incidents]
-
     xsoar_incidents = filter_incidents_by_duplicates_and_limit(
         incidents_res=xsoar_incidents,
         last_run=last_run,
@@ -567,6 +584,13 @@ def fetch_incidents_with_lookback(client: Client, look_back: int) -> list[dict[s
     )
 
     demisto.setLastRun(last_run)
+
+    # convert the occurred field to the format expected by the server-side.
+    for incident in xsoar_incidents:
+        incident["occurred"] = datetime.strptime(  # noqa: DTZ007
+            incident["occurred"], LOOKBACK_DATE_FORMAT
+        ).strftime(DATE_FORMAT)
+
     return xsoar_incidents
 
 
@@ -892,6 +916,50 @@ def attack_type_list_command(args: dict, client: Client) -> CommandResults:
         outputs_prefix="Netcraft.AttackType",
         outputs=response_to_context(response),
         readable_output=response_to_readable(response),
+    )
+
+
+def limit_results(response: list[dict], args: dict) -> list[dict]:
+    """Truncates a non-paginated list response according to the `limit` and `all_results` arguments."""
+    if argToBoolean(args.get("all_results", False)):
+        return response
+    limit = arg_to_number(args.get("limit"))
+    if limit is not None and limit <= 0:
+        raise DemistoException("limit must be greater than 0.")
+    return response[: limit if limit is not None else 50]
+
+
+def impersonation_target_list_command(args: dict, client: Client) -> CommandResults:
+    response = client.impersonation_target_list({"region": args.get("region") or PARAMS.get("region")})
+    response = limit_results(response, args)
+    return CommandResults(
+        outputs_prefix="Netcraft.ImpersonationTarget",
+        outputs_key_field="id",
+        outputs=response,
+        readable_output=tableToMarkdown(
+            "Netcraft Impersonation Targets",
+            response,
+            ["id", "name", "role", "has_detection", "regions"],
+            headerTransform=lambda h: "ID" if h == "id" else string_to_table_header(h),
+            removeNull=True,
+        ),
+    )
+
+
+def impersonation_target_profile_list_command(args: dict, client: Client) -> CommandResults:
+    response = client.impersonation_target_profile_list({"id": args["impersonation_target_id"]})
+    response = limit_results(response, args)
+    return CommandResults(
+        outputs_prefix="Netcraft.ImpersonationTargetProfile",
+        outputs_key_field="profile",
+        outputs=response,
+        readable_output=tableToMarkdown(
+            "Netcraft Impersonation Target Profiles",
+            response,
+            ["platform", "profile"],
+            headerTransform=string_to_table_header,
+            removeNull=True,
+        ),
     )
 
 
@@ -1248,6 +1316,10 @@ def main() -> None:
             return_results(takedown_note_list_command(args, client))
         elif command == "netcraft-attack-type-list":
             return_results(attack_type_list_command(args, client))
+        elif command == "netcraft-impersonation-target-list":
+            return_results(impersonation_target_list_command(args, client))
+        elif command == "netcraft-impersonation-target-profile-list":
+            return_results(impersonation_target_profile_list_command(args, client))
         elif command == "netcraft-submission-list":
             return_results(submission_list_command(args, client))
         elif command == "netcraft-submission-file-list":

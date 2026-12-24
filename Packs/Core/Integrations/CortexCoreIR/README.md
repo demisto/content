@@ -1,3 +1,86 @@
+# Deprecation Notice
+
+As part of our ongoing commitment to platform performance, reliability, and standardization, the **Investigation & Response (Cortex Core - IR)** integration and its commands within the "Core" pack will be officially deprecated in mid-January 2027.
+
+## What this means for you
+
+- **Existing custom playbooks:** Automations and playbooks currently using commands from this integration will continue to function as expected. No existing workflows will abruptly break upon deprecation. We recommend migrating them to the native Cortex built-in commands, which offer higher execution performance and unified platform syntax.
+- **Out-of-the-box Cortex playbooks:** All out-of-the-box playbooks shipped with the platform will be updated by Palo Alto Networks to use built-in commands natively. No action is required on your part for uncustomized, standard playbooks.
+- **Maintenance and support:** Following the deprecation date, this integration will no longer receive feature updates, enhancements, or bug fixes.
+
+The [Command mapping](#command-mapping) section below provides the command-by-command replacement mapping for this integration. For usage examples and full details of the built-in commands, refer to the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide).
+
+## Command mapping
+
+The following table maps each command in this integration to its Cortex built-in command. Argument names and output paths can differ between a command and its built-in replacement, so review the built-in command's arguments before migrating. See the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide) for details.
+
+| Deprecated command | Built-in command | Category |
+|---|---|---|
+| `core-isolate-endpoint` | `isolateEndpoint` | endpoints |
+| `core-unisolate-endpoint` | `unisolateEndpoint` | endpoints |
+| `core-get-endpoints` | `getEndpoints` | endpoints |
+| `core-endpoint-alias-change` | `setEndpointAlias` | endpoints |
+| `core-get-distribution-versions` | `getDistributionVersions` | distributions |
+| `core-create-distribution` | `createDistribution` | distributions |
+| `core-get-distribution-url` | `getDistributionURL` | distributions |
+| `core-get-create-distribution-status` | `getDistributionStatus` | distributions |
+| `core-get-audit-management-logs` | `getAuditManagementLogs` | audit |
+| `core-get-audit-agent-reports` | `getAuditAgentReports` | audit |
+| `core-blocklist-files` | `addFileToBlocklist` | hash_exceptions |
+| `core-allowlist-files` | `addFileToAllowlist` | hash_exceptions |
+| `core-quarantine-files` | `quarantineFile` | files |
+| `core-get-quarantine-status` | `getFileQuarantineStatus` | files |
+| `core-restore-file` | `restoreFile` | files |
+| `core-endpoint-scan` | `endpointScan` | endpoints |
+| `core-endpoint-scan-abort` | `abortEndpointScan` | endpoints |
+| `core-get-policy` | `getEndpointPolicy` | endpoints |
+| `core-get-scripts` | `getScripts` | scripts |
+| `core-delete-endpoints` | `deleteEndpoints` | endpoints |
+| `core-get-endpoint-device-control-violations` | `getEndpointDeviceControlViolations` | endpoints |
+| `core-retrieve-files` | `retrieveFiles` | endpoints |
+| `core-retrieve-file-details` | `retrieveFileDetails` | actions |
+| `core-get-script-metadata` | `getScriptMetadata` | scripts |
+| `core-get-script-code` | `getScriptCode` | scripts |
+| `core-action-status-get` | `getActionStatus` | actions |
+| `core-run-script` | `scriptRun` | scripts |
+| `core-run-snippet-code-script` | `runSnippetCodeScript` | scripts |
+| `core-get-script-execution-status` | `getScriptExecutionStatus` | scripts |
+| `core-get-script-execution-results` | `getScriptExecutionResults` | scripts |
+| `core-get-script-execution-result-files` | `getScriptExecutionResultFiles` | scripts |
+| `core-run-script-execute-commands` | `runScriptExecuteCommands` | scripts |
+| `core-run-script-delete-file` | `runScriptDeleteFile` | scripts |
+| `core-run-script-file-exists` | `runScriptFileExists` | scripts |
+| `core-run-script-kill-process` | `runScriptKillProcess` | scripts |
+| `endpoint` | `endpoint` | endpoints |
+| `core-report-incorrect-wildfire` | `reportIncorrectWildfire` | files |
+| `core-remove-allowlist-files` | `removeFileFromAllowlist` | hash_exceptions |
+| `core-remove-blocklist-files` | `removeFileFromBlocklist` | hash_exceptions |
+| `core-add-exclusion` | `addExclusion` | exclusions |
+| `core-delete-exclusion` | `deleteExclusion` | exclusions |
+| `core-get-exclusion` | `getExclusions` | exclusions |
+| `core-get-cloud-original-alerts` | `getRawAlerts` | issues |
+| `core-get-dynamic-analysis` | `getRawAlerts` | issues |
+| `core-get-hash-analytics-prevalence` | `getHashAnalyticsPrevalence` | prevalence |
+| `core-get-IP-analytics-prevalence` | `getIPAnalyticsPrevalence` | prevalence |
+| `core-get-domain-analytics-prevalence` | `getDomainAnalyticsPrevalence` | prevalence |
+| `core-get-process-analytics-prevalence` | `getProcessAnalyticsPrevalence` | prevalence |
+| `core-get-registry-analytics-prevalence` | `getRegistryAnalyticsPrevalence` | prevalence |
+| `core-get-cmd-analytics-prevalence` | `getCmdAnalyticsPrevalence` | prevalence |
+| `core-add-endpoint-tag` | `addEndpointTag` | endpoints |
+| `core-remove-endpoint-tag` | `removeEndpointTag` | endpoints |
+| `core-list-users` | `getSystemUsers` | users |
+| `core-list-risky-users` | `getRiskyUsers` | risk |
+| `core-list-risky-hosts` | `getRiskyHosts` | risk |
+| `core-list-user-groups` | `getUserGroups` | users |
+| `core-script-run` | `scriptRun` | scripts |
+| `core-terminate-process` | `terminateProcess` | endpoints |
+| `core-terminate-causality` | `terminateCausality` | endpoints |
+| `core-execute-command` | `runScriptExecuteCommands` | scripts |
+| `core-add-indicator-rule` | `addIOCRule` | indicators |
+| `core-get-contributing-event` | `getContributingEvents` | correlations |
+| `core-block-ip` | `blockIPs` | endpoints |
+| `core-get-asset-details` | `getAssets` | assets |
+
 The Cortex Core IR integration uses the Cortex API for detection and response, by natively integrating network, endpoint, and cloud data to stop sophisticated attacks.
 
 ## Configure Investigation & Response in Cortex
@@ -1093,6 +1176,7 @@ Retrieves files from selected endpoints. You can retrieve up to 20 files from no
 | linux_file_paths | A comma-separated list of file paths on the Linux platform. | Optional |
 | mac_file_paths | A comma-separated list of file paths on the Mac platform. | Optional |
 | generic_file_path | A comma-separated list of file paths in any platform. Can be used instead of the mac/windows/linux file paths. The order of the files path list must be parellel to the endpoints list order, therefore, the first file path in the list is related to the first endpoint and so on. | Optional |
+| paths_separator | The delimiter used to separate multiple file paths. Set to a different character (for example, ";") when a file path contains a comma. Default is ,. | Optional |
 | action_id | For polling use. | Optional |
 | interval_in_seconds | Interval in seconds between each poll. | Optional |
 | timeout_in_seconds | Polling timeout in seconds. | Optional |
@@ -3424,3 +3508,48 @@ Note: This action is only supported on XDR Agent version 8.9 and above.
 |---|---|---|
 | Success | AAA | 1.1.1.1 |
 | Failure: Endpoint Disconnected | AAA | 2.2.2.2 |
+
+<~PLATFORM>
+
+## License Requirements
+
+The following commands require one of these licenses: **Cortex XSIAM**, **EP / EDR - Endpoint Protection**, or **Cloud Runtime Security**:
+
+- `core-isolate-endpoint`
+- `core-isolate-endpoint-quick-action`
+- `core-unisolate-endpoint`
+- `core-get-endpoints`
+- `core-get-audit-agent-reports`
+- `core-blocklist-files`
+- `core-allowlist-files`
+- `core-quarantine-files`
+- `core-quarantine-files-quick-action`
+- `core-get-quarantine-status`
+- `core-restore-file`
+- `core-restore-file-quick-action`
+- `core-endpoint-scan`
+- `core-endpoint-scan-quick-action`
+- `core-endpoint-scan-abort`
+- `core-retrieve-files`
+- `core-retrieve-files-quick-action`
+- `core-retrieve-file-details`
+- `core-action-status-get`
+- `core-run-script`
+- `core-run-snippet-code-script`
+- `core-get-script-execution-status`
+- `core-get-script-execution-results`
+- `core-get-script-execution-result-files`
+- `core-run-script-execute-commands`
+- `core-run-script-delete-file`
+- `core-run-script-file-exists`
+- `core-run-script-kill-process`
+- `endpoint`
+- `core-remove-allowlist-files`
+- `core-remove-blocklist-files`
+- `core-script-run`
+- `core-script-run-quick-action`
+- `core-terminate-process`
+- `core-terminate-causality`
+- `core-terminate-causality-quick-action`
+
+</~PLATFORM>

@@ -15,6 +15,12 @@
                 "Vega Detection ID": {
                     "simple": "detectionId"
                 },
+                "Vega Detection Version ID": {
+                    "simple": "detectionVersionId"
+                },
+                "Vega Detection Mode": {
+                    "simple": "detectionMode"
+                },
                 "Vega Verdict": {
                     "simple": "verdict"
                 },
@@ -35,6 +41,9 @@
                 },
                 "Vega Created At": {
                     "simple": "createdAt"
+                },
+                "Vega Last Updated": {
+                    "simple": "updatedAt"
                 },
                 "occurred": {
                     "simple": "createdAt"
@@ -66,6 +75,12 @@
                 "Vega Related Incidents": {
                     "simple": "relatedIncidents"
                 },
+                "Vega Actors": {
+                    "simple": "actors"
+                },
+                "Vega Targets": {
+                    "simple": "targets"
+                },
                 "Vega Alert Link": {
                     "simple": "link"
                 },
@@ -77,6 +92,9 @@
                 },
                 "Vega Comments": {
                     "simple": "vegaComments"
+                },
+                "Vega Comments Source": {
+                    "simple": "VegaCommentsSource"
                 },
                 "dbotMirrorDirection": {
                     "simple": "mirror_direction"
@@ -104,6 +122,9 @@
                 "Vega Incident Status": {
                     "simple": "status"
                 },
+                "Vega Investigation Status": {
+                    "simple": "investigationStatus"
+                },
                 "Vega Assignee": {
                     "simple": "assignee.displayName"
                 },
@@ -125,6 +146,12 @@
                 "Vega Last Updated": {
                     "simple": "lastUpdated"
                 },
+                "Vega Resolved At": {
+                    "simple": "resolvedAt"
+                },
+                "Vega Verdict Agreement": {
+                    "simple": "verdictAgreement"
+                },
                 "Vega Incident Summary": {
                     "simple": "incidentSummary"
                 },
@@ -132,13 +159,22 @@
                     "simple": "vegaIncidentFindings"
                 },
                 "Vega Assets": {
+                    "simple": "typedAssets"
+                },
+                "Vega Assets Value": {
                     "simple": "assets"
                 },
                 "Vega Observables": {
                     "simple": "observables"
                 },
+                "Vega Typed Observables": {
+                    "simple": "typedObservables"
+                },
                 "Vega Alerts Count": {
                     "simple": "alertsCount"
+                },
+                "Vega Alerts": {
+                    "simple": "alerts"
                 },
                 "Vega Incident Link": {
                     "simple": "link"
@@ -146,8 +182,14 @@
                 "Vega Timeline Events": {
                     "simple": "vegaTimelineEvents"
                 },
+                "Vega Timeline Events Source": {
+                    "simple": "timelineEvents"
+                },
                 "Vega Comments": {
                     "simple": "vegaComments"
+                },
+                "Vega Comments Source": {
+                    "simple": "VegaCommentsSource"
                 },
                 "Vega Recommended Actions": {
                     "simple": "recommendedActions"

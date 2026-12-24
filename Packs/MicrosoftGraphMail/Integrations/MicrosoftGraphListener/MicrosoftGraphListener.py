@@ -1,4 +1,5 @@
 import json
+import traceback
 
 import demistomock as demisto  # noqa: F401
 import urllib3
@@ -132,7 +133,8 @@ def main():  # pragma: no cover
     proxy = params.get("proxy", False)
     ok_codes = (200, 201, 202)
     refresh_token = params.get("creds_refresh_token", {}).get("password") or params.get("refresh_token", "")
-    auth_and_token_url = params.get("creds_auth_id", {}).get("password") or params.get("auth_id", "")
+    auth_id_creds = params.get("creds_auth_id") or {}
+    auth_and_token_url = auth_id_creds.get("identifier") or auth_id_creds.get("password") or params.get("auth_id", "")
     enc_key = params.get("creds_enc_key", {}).get("password") or params.get("enc_key", "")
     certificate_thumbprint = params.get("creds_certificate", {}).get("identifier") or params.get("certificate_thumbprint")
     private_key = replace_spaces_in_credential(params.get("creds_certificate", {}).get("password")) or params.get("private_key")
@@ -211,7 +213,17 @@ def main():  # pragma: no cover
                 # cannot use test module due to the lack of ability to set refresh token to integration context
                 raise Exception("Please use !msgraph-mail-test instead")
         if command == "msgraph-mail-test":
-            client.test_connection()
+            try:
+                client.test_connection()
+            except Exception as e:
+                demisto.error(traceback.format_exc())
+                error_message = str(e)
+                if auth_code:
+                    error_message = (
+                        "Note: Make sure you created the authorization code with the same Microsoft user "
+                        f"you configured the integration instance with.\n\n{error_message}"
+                    )
+                raise DemistoException(error_message) from e
             return_results(CommandResults(readable_output="```✅ Success!```"))
         if command == "msgraph-mail-auth-reset":
             return_results(reset_auth())

@@ -1,3 +1,4 @@
+import copy
 import json
 import time
 
@@ -111,11 +112,74 @@ def test_first_fetch(mocker):
 
 def test_delete_command(mocker):
     mocker.patch.object(Client, "delete_ticket_request", return_value={"Result": "Success"})
-    mocker.patch.object(demisto, "dt", return_value=DEMISTO_DT_RESPONSE)
+    mocker.patch.object(demisto, "context", return_value={"QuestKace": {"Ticket": copy.deepcopy(DEMISTO_DT_RESPONSE)}})
     mocker.patch.object(Client, "get_token", return_value=(1, 1))
     client = Client(url="http://test.com", username="admin", password="123", verify=False, proxy=False)
     deleted_ticket = delete_ticket_command(client=client, args={"ticket_id": "1"})
     assert deleted_ticket[1] == DELETE_COMMAND_RESPONSE
+
+
+@pytest.mark.parametrize("context_ticket_id", [2, "2"])
+def test_delete_command_matching_ticket(mocker, context_ticket_id):
+    """
+    Given
+    - Several tickets in the context, with the ticket ID stored as an int or a str.
+    When
+    - Running the delete ticket command with a ticket_id that matches one of them.
+    Then
+    - Validate only the matching ticket is returned and marked as deleted.
+    """
+    context_tickets = [{"ID": 1, "title": "first"}, {"ID": context_ticket_id, "title": "second"}, {"ID": 3, "title": "third"}]
+    mocker.patch.object(Client, "delete_ticket_request", return_value={"Result": "Success"})
+    mocker.patch.object(demisto, "context", return_value={"QuestKace": {"Ticket": context_tickets}})
+    mocker.patch.object(Client, "get_token", return_value=(1, 1))
+    client = Client(url="http://test.com", username="admin", password="123", verify=False, proxy=False)
+    _, context, _ = delete_ticket_command(client=client, args={"ticket_id": "2"})
+    assert context == {"QuestKace.Ticket(val.ID === obj.ID)": {"ID": context_ticket_id, "title": "second", "IsDeleted": True}}
+
+
+@pytest.mark.parametrize(
+    "ticket_id",
+    ["1 || true", "1) || (true", "1 == 1", '"1"', "1' || '1' == '1", "val.ID"],
+)
+def test_delete_command_special_characters(mocker, ticket_id):
+    """
+    Given
+    - Several tickets in the context.
+    When
+    - Running the delete ticket command with a ticket_id containing quotes, parentheses or operators.
+    Then
+    - Validate no other ticket in the context is matched, so the context output is empty.
+    """
+    context_tickets = [{"ID": 1, "title": "first"}, {"ID": "2", "title": "second"}]
+    mocker.patch.object(Client, "delete_ticket_request", return_value={"Result": "Success"})
+    mocker.patch.object(demisto, "context", return_value={"QuestKace": {"Ticket": context_tickets}})
+    mocker.patch.object(Client, "get_token", return_value=(1, 1))
+    client = Client(url="http://test.com", username="admin", password="123", verify=False, proxy=False)
+    _, context, _ = delete_ticket_command(client=client, args={"ticket_id": ticket_id})
+    assert context == {}
+
+
+@pytest.mark.parametrize(
+    "demisto_context",
+    [{}, {"QuestKace": {}}, {"QuestKace": {"Ticket": {"ID": 5}}}, {"QuestKace": {"Ticket": [{"ID": 5}]}}],
+)
+def test_delete_command_no_matching_ticket(mocker, demisto_context):
+    """
+    Given
+    - A context without the QuestKace.Ticket key, or without a ticket matching the ticket_id.
+    When
+    - Running the delete ticket command.
+    Then
+    - Validate the command succeeds and the context output is empty.
+    """
+    mocker.patch.object(Client, "delete_ticket_request", return_value={"Result": "Success"})
+    mocker.patch.object(demisto, "context", return_value=demisto_context)
+    mocker.patch.object(Client, "get_token", return_value=(1, 1))
+    client = Client(url="http://test.com", username="admin", password="123", verify=False, proxy=False)
+    human_readable, context, _ = delete_ticket_command(client=client, args={"ticket_id": "1"})
+    assert human_readable == "Ticket was deleted successfully. Ticket number 1"
+    assert context == {}
 
 
 def test_second_fetch(mocker):
