@@ -1,2 +1,2 @@
-!nodezero-get-weaknesses
-!nodezero-get-weaknesses since_date="2024-01-01T00:00:00" limit=10
+!nodezero-weakness-series-fetch
+!nodezero-weakness-series-fetch since="30 days" severity=CRITICAL,HIGH status=REGRESSED limit=10

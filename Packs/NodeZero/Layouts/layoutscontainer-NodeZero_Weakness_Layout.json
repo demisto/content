@@ -1,0 +1,369 @@
+{
+    "description": "Layout for NodeZero weakness series incidents: what the weakness is, why it ranks where it does, and what to do next.",
+    "detailsV2": {
+        "tabs": [
+            {
+                "id": "nodezero-weakness",
+                "name": "Weakness",
+                "sections": [
+                    {
+                        "displayType": "ROW",
+                        "h": 4,
+                        "i": "nodezero-what",
+                        "isVisible": true,
+                        "name": "What the weakness is",
+                        "w": 1,
+                        "x": 0,
+                        "y": 0,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "severity",
+                                "height": 22,
+                                "id": "nodezero-what-severity",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerolifecyclestatus",
+                                "height": 22,
+                                "id": "nodezero-what-nodezerolifecyclestatus",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerovulnerabilityid",
+                                "height": 22,
+                                "id": "nodezero-what-nodezerovulnerabilityid",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "details",
+                                "height": 53,
+                                "id": "nodezero-what-details",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroweaknesscategory",
+                                "height": 22,
+                                "id": "nodezero-what-nodezeroweaknesscategory",
+                                "index": 4,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroaffectedasset",
+                                "height": 22,
+                                "id": "nodezero-what-nodezeroaffectedasset",
+                                "index": 5,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroaffectedassettype",
+                                "height": 22,
+                                "id": "nodezero-what-nodezeroaffectedassettype",
+                                "index": 6,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "sourcehostname",
+                                "height": 22,
+                                "id": "nodezero-what-sourcehostname",
+                                "index": 7,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "sourceip",
+                                "height": 22,
+                                "id": "nodezero-what-sourceip",
+                                "index": 8,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ]
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 4,
+                        "i": "nodezero-why",
+                        "isVisible": true,
+                        "name": "Why it ranks here",
+                        "w": 1,
+                        "x": 1,
+                        "y": 0,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerocontextscore",
+                                "height": 22,
+                                "id": "nodezero-why-nodezerocontextscore",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerocontextscoredescription",
+                                "height": 53,
+                                "id": "nodezero-why-nodezerocontextscoredescription",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroweaknessscore",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroweaknessscore",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroweaknessproven",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroweaknessproven",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroprooftypes",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroprooftypes",
+                                "index": 4,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroattackpathscount",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroattackpathscount",
+                                "index": 5,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroimpactscount",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroimpactscount",
+                                "index": 6,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerocriticalimpactscount",
+                                "height": 22,
+                                "id": "nodezero-why-nodezerocriticalimpactscount",
+                                "index": 7,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerodownstreamimpacts",
+                                "height": 53,
+                                "id": "nodezero-why-nodezerodownstreamimpacts",
+                                "index": 8,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerocisakev",
+                                "height": 22,
+                                "id": "nodezero-why-nodezerocisakev",
+                                "index": 9,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroransomwareuse",
+                                "height": 22,
+                                "id": "nodezero-why-nodezeroransomwareuse",
+                                "index": 10,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ]
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 4,
+                        "i": "nodezero-next",
+                        "isVisible": true,
+                        "name": "What to do next",
+                        "w": 1,
+                        "x": 2,
+                        "y": 0,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroremediation",
+                                "height": 53,
+                                "id": "nodezero-next-nodezeroremediation",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroportalurl",
+                                "height": 22,
+                                "id": "nodezero-next-nodezeroportalurl",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ]
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "i": "nodezero-history",
+                        "isVisible": true,
+                        "name": "History across pentests",
+                        "w": 1,
+                        "x": 0,
+                        "y": 4,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeropentestcount",
+                                "height": 22,
+                                "id": "nodezero-history-nodezeropentestcount",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerofirstseen",
+                                "height": 22,
+                                "id": "nodezero-history-nodezerofirstseen",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezerolastseen",
+                                "height": 22,
+                                "id": "nodezero-history-nodezerolastseen",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroopid",
+                                "height": 22,
+                                "id": "nodezero-history-nodezeroopid",
+                                "index": 3,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "nodezeroweaknessseriesid",
+                                "height": 22,
+                                "id": "nodezero-history-nodezeroweaknessseriesid",
+                                "index": 4,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ]
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "i": "nodezero-notes",
+                        "name": "Notes",
+                        "type": "notes",
+                        "w": 1,
+                        "x": 1,
+                        "y": 4
+                    },
+                    {
+                        "displayType": "ROW",
+                        "h": 2,
+                        "i": "nodezero-closing",
+                        "isVisible": true,
+                        "name": "Closing Information",
+                        "w": 1,
+                        "x": 2,
+                        "y": 4,
+                        "items": [
+                            {
+                                "endCol": 2,
+                                "fieldId": "dbotclosed",
+                                "height": 22,
+                                "id": "nodezero-closing-dbotclosed",
+                                "index": 0,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "closereason",
+                                "height": 22,
+                                "id": "nodezero-closing-closereason",
+                                "index": 1,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            },
+                            {
+                                "endCol": 2,
+                                "fieldId": "closenotes",
+                                "height": 22,
+                                "id": "nodezero-closing-closenotes",
+                                "index": 2,
+                                "sectionItemType": "field",
+                                "startCol": 0
+                            }
+                        ]
+                    }
+                ],
+                "type": "custom"
+            },
+            {
+                "id": "warRoom",
+                "name": "War Room",
+                "type": "warRoom"
+            },
+            {
+                "id": "workPlan",
+                "name": "Work Plan",
+                "type": "workPlan"
+            }
+        ]
+    },
+    "fromVersion": "6.1.0",
+    "group": "incident",
+    "id": "NodeZero Weakness Layout",
+    "name": "NodeZero Weakness Layout",
+    "version": -1
+}

@@ -1,0 +1,43 @@
+{
+  "description": "The latest-pentest weakness of each series in weakness_series_page.json, by weakness uuid, as the aliased weakness(uuid:) lookups return them. The third series' weakness is missing on purpose: the API returns null for it.",
+  "weaknesses": {
+    "3e000000-0001-4000-8000-000000000001": {
+      "uuid": "3e000000-0001-4000-8000-000000000001",
+      "portal_url": "https://portal.example.com/weaknesses/3e000000-0001-4000-8000-000000000001",
+      "has_proof": true,
+      "proofs": [{"proof_type": "COMMAND_OUTPUT"}, {"proof_type": "SCREENSHOT"}, {"proof_type": "COMMAND_OUTPUT"}, {"proof_type": null}],
+      "context_score": 9,
+      "context_score_description": "Remote code execution on a domain controller.",
+      "vuln_cisa_kev": true,
+      "vuln_known_ransomware_campaign_use": true,
+      "affected_host": {
+        "host_name": "dc01.corp.example.com.",
+        "host_names": ["dc01", "6.7.0", "192.0.2.8", "dc01.corp.example.com", "2001:db8::1"],
+        "ip": "192.0.2.8",
+        "mac": " 00:00:5e:00:53:01 ",
+        "os_names": ["Windows Server 2019", "Windows Server 2019", "Windows"]
+      },
+      "vuln": {
+        "description": "The JNDI lookup feature of Log4j allows remote code execution.",
+        "mitigations": [{"description": "Upgrade Log4j to 2.17.1 or later."}, {"description": ""}, {"description": "Remove the JndiLookup class."}],
+        "references": [{"name": "Vendor advisory", "url": "https://www.example.com/log4j"}, {"name": "", "url": "https://example.net/cve-2021-44228"}, {"name": "No URL", "url": null}]
+      }
+    },
+    "3e000000-0002-4000-8000-000000000002": {
+      "uuid": "3e000000-0002-4000-8000-000000000002",
+      "portal_url": "https://portal.example.com/weaknesses/3e000000-0002-4000-8000-000000000002",
+      "has_proof": false,
+      "proofs": [],
+      "context_score": 6.25,
+      "context_score_description": "",
+      "vuln_cisa_kev": false,
+      "vuln_known_ransomware_campaign_use": null,
+      "affected_host": null,
+      "vuln": {
+        "description": "The application accepts its vendor's default credentials.",
+        "mitigations": [],
+        "references": [{"name": "Hardening guide", "url": "https://www.example.com/hardening"}]
+      }
+    }
+  }
+}

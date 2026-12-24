@@ -1,0 +1,33 @@
+{
+    "id": "incident_nodezeroweaknessseriesid",
+    "version": -1,
+    "name": "NodeZero Weakness Series ID",
+    "ownerOnly": false,
+    "description": "The NodeZero Weakness Series ID: the first 32 hex characters of the SHA-256 of the series' finding_series_uuid. Other NodeZero integrations, such as ServiceNow Vulnerability Response, use the same ID for the same weakness on the same asset. It changes if NodeZero re-identifies the affected asset.",
+    "cliName": "nodezeroweaknessseriesid",
+    "type": "shortText",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 0,
+    "hidden": false,
+    "associatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "systemAssociatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": false,
+    "caseInsensitive": true,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.1.0"
+}
