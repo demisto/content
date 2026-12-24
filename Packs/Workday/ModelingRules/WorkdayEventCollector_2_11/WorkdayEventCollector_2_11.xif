@@ -1,26 +1,10 @@
 [MODEL: dataset=workday_activity_raw]
 alter
-    src_ip_v4 = if(ipAddress !~= ":", ipAddress, null),
-    src_ip_v6 = if(ipAddress ~= ":", ipAddress, null)
-| alter 
-    xdm.source.user.username = systemAccount,
-    xdm.source.identity.username = systemAccount,
-    xdm.source.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
-    xdm.observer.action = activityAction,
-    xdm.source.user_agent = userAgent,
-    xdm.event.id = taskId,
-    xdm.source.host.device_category = deviceType,
-    xdm.source.ipv4 = src_ip_v4,
-    xdm.source.ipv6 = src_ip_v6,
-    xdm.session_context_id = sessionId,
-    xdm.event.operation_sub_type = taskDisplayName
-| alter
-    xdm.source.user.identifier = systemAccount,
-    xdm.source.identity.identifier = systemAccount,
-    xdm.target.resource.id = json_extract_scalar(`target`, "$.id"),
-    xdm.target.host.device_category = json_extract_scalar(`target`, "$.descriptor"),
-    xdm.target.url = json_extract_scalar(`target`, "$.href")
-| alter
+    get_src_ipv4 = if(ipAddress !~= ":", ipAddress, null),
+    get_src_ipv6 = if(ipAddress ~= ":", ipAddress, null),
+    get_target_id = json_extract_scalar(`target`, "$.id"),
+    get_target_descriptor = json_extract_scalar(`target`, "$.descriptor"),
+    get_target_href = json_extract_scalar(`target`, "$.href"),
     get_task = lowercase(taskDisplayName),
     get_is_write = if(activityAction in ("WRITE", "DELETE"), true, false)
 | alter
@@ -45,17 +29,37 @@ alter
 | alter
     get_is_entity_management = if(get_operation != null, true, false)
 | alter
+    // Event
+    xdm.event.id = taskId,
     xdm.event.type = if(get_is_entity_management, "entity management", "alert"),
+    xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
+    xdm.event.original_event_type = taskDisplayName,
+    xdm.event.operation = coalesce(get_operation, if(activityAction = "READ", XDM_CONST.OPERATION_TYPE_READ, activityAction = "WRITE", XDM_CONST.OPERATION_TYPE_UPDATE, activityAction = "DELETE", XDM_CONST.OPERATION_TYPE_DELETE, activityAction = "DOWNLOAD", XDM_CONST.OPERATION_TYPE_DOWNLOAD, get_task ~= "^edit", XDM_CONST.OPERATION_TYPE_UPDATE, get_task ~= "execute", XDM_CONST.OPERATION_TYPE_EXECUTION, get_task ~= "view|^get|search|report", XDM_CONST.OPERATION_TYPE_READ, null)),
+    xdm.event.operation_sub_type = taskDisplayName,
+    // The user activity log has no result field, so the outcome is unknown.
+    xdm.event.outcome = XDM_CONST.OUTCOME_UNKNOWN,
+    xdm.observer.action = activityAction,
+    xdm.session_context_id = sessionId,
     xdm.alert.name = if(not get_is_entity_management, taskDisplayName, null),
     xdm.alert.severity = if(not get_is_entity_management, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
-    // The object acted on (target) when present; otherwise the task/API endpoint that was called (REST tasks: the path before " (GET)").
-    xdm.target.resource.name = if(not get_is_entity_management, coalesce(json_extract_scalar(`target`, "$.descriptor"), json_extract_scalar(`target`, "$.id"), arrayindex(regextract(taskDisplayName, "^([^ ]+/[^ ]+) \("), 0), taskDisplayName), null),
-    xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
-    xdm.event.operation = coalesce(get_operation, if(activityAction = "READ", XDM_CONST.OPERATION_TYPE_READ, activityAction = "WRITE", XDM_CONST.OPERATION_TYPE_UPDATE, activityAction = "DELETE", XDM_CONST.OPERATION_TYPE_DELETE, null)),
-    xdm.event.original_event_type = taskDisplayName,
-    xdm.event.outcome = XDM_CONST.OUTCOME_UNKNOWN,
-    xdm.entity_management.target.id = if(get_is_entity_management, json_extract_scalar(`target`, "$.id"), null),
-    xdm.entity_management.target.name = if(get_is_entity_management, json_extract_scalar(`target`, "$.descriptor"), null),
+    // Source: the account that ran the task
+    xdm.source.ipv4 = get_src_ipv4,
+    xdm.source.ipv6 = get_src_ipv6,
+    xdm.source.user_agent = userAgent,
+    xdm.source.host.device_category = deviceType,
+    xdm.source.user.identifier = systemAccount,
+    xdm.source.identity.identifier = systemAccount,
+    xdm.source.user.username = systemAccount,
+    xdm.source.identity.username = systemAccount,
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
+    // Target: the object acted on when present; otherwise the task/API endpoint that was called (REST tasks: the path before " (GET)").
+    xdm.target.resource.id = get_target_id,
+    xdm.target.resource.name = if(not get_is_entity_management, coalesce(get_target_descriptor, get_target_id, arrayindex(regextract(taskDisplayName, "^([^ ]+/[^ ]+) \("), 0), taskDisplayName), null),
+    xdm.target.host.device_category = get_target_descriptor,
+    xdm.target.url = get_target_href,
+    // Entity management
+    xdm.entity_management.target.id = if(get_is_entity_management, get_target_id, null),
+    xdm.entity_management.target.name = if(get_is_entity_management, get_target_descriptor, null),
     xdm.entity_management.target.type = if(get_is_entity_management, get_entity_type, null),
     xdm.entity_management.target.sub_type = if(get_is_entity_management and get_entity_type = null, XDM_CONST.ENTITY_SUB_TYPE_USER, null);
 
@@ -96,45 +100,53 @@ alter
     workday_account_wid = arrayindex(regextract(to_string(Workday_Account_Reference), "\"WID\",\"#text\":\"([^\"]+)\""), 0),
     event_labels = arraycreate(sigon_successful_label, account_disabled_or_expired_label, device_trusted_label, failed_signon_label, invalid_credentials_label, invalid_auth_channel_label, invalid_auth_policy_label, mfa_required_label, mfa_has_grace_label, mfa_auth_exempt_label, mfa_enrollment_label, password_change_required_label, password_reset_label, password_changed_label, read_only_label)
 | alter
-    // map fields
-    xdm.auth.auth_method = if(Authentication_Type ~= "(?i)password", "USERNAME_PASSWORD", mfa_authentication_type_id != null, "MFA", "OTHER"),
-    xdm.auth.is_mfa_needed = is_mfa_needed,
-    xdm.auth.mfa.method = mfa_authentication_type_id, 
-    xdm.auth.mfa.provider = if(to_string(MFA_Enrollment) = "1", saml_identity_provider_id, lowercase(to_string(MFA_Enrollment)) = "true", saml_identity_provider_id),
+    // Event
     xdm.event.type = "authentication",
     xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
     xdm.event.operation = XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
     xdm.event.original_event_type = if(is_sign_on_successful, "Successful Signon", is_sign_on_successful = false, "Signon Failure", "Signon"),
-    xdm.target.identity.username = to_string(User_Name),
-    xdm.target.identity.identifier = workday_account_wid,
-    xdm.target.user.username = to_string(User_Name),
-    xdm.target.user.identifier = workday_account_wid,
-    xdm.target.identity.asset.type_id = XDM_CONST.ASSET_TYPE_WORKDAY_USER,
-    xdm.target.asset.provider = XDM_CONST.PROVIDER_WORKDAY,
-    xdm.target.resource.name = "Workday",
-    xdm.target.resource.id = API_Client_ID,
-    xdm.auth.service = "SP",
-    xdm.auth.logon_type = if(Authentication_Channel = "UI", XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, XDM_CONST.AUTH_LOGON_TYPE_NETWORK),
-    xdm.auth.protocol = if(Authentication_Type ~= "(?i)oauth", XDM_CONST.AUTH_PROTOCOL_OAUTH2, Authentication_Type ~= "(?i)saml", XDM_CONST.AUTH_PROTOCOL_SAML, null),
-    xdm.session_context_id = Short_Session_ID,
-    xdm.event.description = arraystring(event_labels, " "),
     xdm.event.outcome = if(is_sign_on_successful, XDM_CONST.OUTCOME_SUCCESS, is_sign_on_successful = boolean_false, XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_UNKNOWN),
-    xdm.event.outcome_reason = Authentication_Failure_Message, 
-    xdm.logon.type = Authentication_Channel, 
+    xdm.event.outcome_reason = Authentication_Failure_Message,
+    xdm.event.description = arraystring(event_labels, " "),
+    xdm.session_context_id = Short_Session_ID,
     xdm.network.session_id = Short_Session_ID,
-    xdm.network.tls.protocol_version = TLS_Version, 
+    xdm.network.tls.protocol_version = TLS_Version,
     xdm.observer.unique_identifier = API_Client_ID,
-    xdm.source.host.device_id = device_type_reference_id, 
-    xdm.source.host.os = Operating_System, 
-    xdm.source.host.os_family = if(os contains "windows", XDM_CONST.OS_FAMILY_WINDOWS, os contains "mac", XDM_CONST.OS_FAMILY_MACOS, os contains "linux", XDM_CONST.OS_FAMILY_LINUX, os contains "android", XDM_CONST.OS_FAMILY_ANDROID, os contains "ios", XDM_CONST.OS_FAMILY_IOS, os contains "ubuntu", XDM_CONST.OS_FAMILY_UBUNTU, os contains "debian", XDM_CONST.OS_FAMILY_DEBIAN, os contains "fedora", XDM_CONST.OS_FAMILY_FEDORA, os contains "centos", XDM_CONST.OS_FAMILY_CENTOS, os contains "chrome", XDM_CONST.OS_FAMILY_CHROMEOS, os contains "solaris", XDM_CONST.OS_FAMILY_SOLARIS, os contains "scada", XDM_CONST.OS_FAMILY_SCADA, Operating_System),
+    // Authentication
+    xdm.auth.service = "SP",
+    xdm.auth.auth_method = if(Authentication_Type ~= "(?i)password", "USERNAME_PASSWORD", mfa_authentication_type_id != null, "MFA", "OTHER"),
+    xdm.auth.logon_type = if(Authentication_Channel = "UI", XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, XDM_CONST.AUTH_LOGON_TYPE_NETWORK),
+    xdm.logon.type = Authentication_Channel,
+    xdm.auth.protocol = if(Authentication_Type ~= "(?i)oauth", XDM_CONST.AUTH_PROTOCOL_OAUTH2, Authentication_Type ~= "(?i)saml", XDM_CONST.AUTH_PROTOCOL_SAML, null),
+    xdm.auth.is_mfa_needed = is_mfa_needed,
+    xdm.auth.mfa.method = mfa_authentication_type_id,
+    xdm.auth.mfa.provider = if(to_string(MFA_Enrollment) = "1", saml_identity_provider_id, lowercase(to_string(MFA_Enrollment)) = "true", saml_identity_provider_id),
+    // Source: the user signing on (identity sheet v2: source.identity.username = User_Name)
     xdm.source.ipv4 = src_ipv4,
-    xdm.source.ipv6 = src_ipv6, 
+    xdm.source.ipv6 = src_ipv6,
+    xdm.source.zone = Location,
     xdm.source.user_agent = Browser_Type,
-    xdm.source.user.is_disabled = is_account_disabled,
-    xdm.target.identity.is_disabled = is_account_disabled,
-    xdm.source.user.is_password_expired = is_password_change_required,
-    xdm.target.identity.is_password_expired = is_password_change_required,
-    xdm.source.user.username = to_string(User_Name),
+    xdm.source.host.device_id = device_type_reference_id,
+    xdm.source.host.os = Operating_System,
+    xdm.source.host.os_family = if(os contains "windows", XDM_CONST.OS_FAMILY_WINDOWS, os contains "mac", XDM_CONST.OS_FAMILY_MACOS, os contains "linux", XDM_CONST.OS_FAMILY_LINUX, os contains "android", XDM_CONST.OS_FAMILY_ANDROID, os contains "ios", XDM_CONST.OS_FAMILY_IOS, os contains "ubuntu", XDM_CONST.OS_FAMILY_UBUNTU, os contains "debian", XDM_CONST.OS_FAMILY_DEBIAN, os contains "fedora", XDM_CONST.OS_FAMILY_FEDORA, os contains "centos", XDM_CONST.OS_FAMILY_CENTOS, os contains "chrome", XDM_CONST.OS_FAMILY_CHROMEOS, os contains "solaris", XDM_CONST.OS_FAMILY_SOLARIS, os contains "scada", XDM_CONST.OS_FAMILY_SCADA, Operating_System),
     xdm.source.user.identifier = coalesce(workday_account_wid, to_string(User_Name)),
     xdm.source.identity.identifier = coalesce(workday_account_wid, to_string(User_Name)),
-    xdm.source.zone = Location;
+    xdm.source.user.username = to_string(User_Name),
+    xdm.source.identity.username = to_string(User_Name),
+    xdm.source.user.is_disabled = is_account_disabled,
+    xdm.source.identity.is_disabled = is_account_disabled,
+    xdm.source.user.is_password_expired = is_password_change_required,
+    xdm.source.identity.is_password_expired = is_password_change_required,
+    // Target: the account the session is opened for (the story gate requires a target identity on authentication)
+    xdm.target.resource.name = "Workday",
+    xdm.target.resource.id = API_Client_ID,
+    xdm.target.user.identifier = workday_account_wid,
+    xdm.target.identity.identifier = workday_account_wid,
+    xdm.target.user.username = to_string(User_Name),
+    xdm.target.identity.username = to_string(User_Name),
+    xdm.target.user.is_disabled = is_account_disabled,
+    xdm.target.identity.is_disabled = is_account_disabled,
+    xdm.target.user.is_password_expired = is_password_change_required,
+    xdm.target.identity.is_password_expired = is_password_change_required,
+    xdm.target.identity.asset.type_id = XDM_CONST.ASSET_TYPE_WORKDAY_USER,
+    xdm.target.asset.provider = XDM_CONST.PROVIDER_WORKDAY;

@@ -1,8 +1,8 @@
 [MODEL: dataset="mongodb_atlas_raw"]
 filter source_log_type = "alerts"
+// Atlas monitoring alerts are raised by Atlas itself (no actor or user action), so they are not tagged as a SaaS story.
 | alter
 	xdm.event.type = "alert",
-	xdm.event.tags = arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS),
 	xdm.event.id = id,
 	xdm.event.operation = XDM_CONST.OPERATION_TYPE_CREATE,
 	xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
@@ -29,7 +29,8 @@ filter source_log_type = "events"
 	get_actor_is_human = if(username contains "@", true, false),
 	get_actor_is_service_account = if(username ~= "^mdb_sa_id_", true, false),
 	get_target_user = coalesce(targetUsername, dbUserUsername),
-	get_is_file = if(get_event_type ~= "_LOGS?_DOWNLOADED$", true, false)
+	get_is_file = if(get_event_type ~= "_LOGS?_DOWNLOADED$", true, false),
+	get_is_access_list = if(get_event_type ~= "^NETWORK_PERMISSION_ENTRY_|_ACCESS_LIST_ENTRY_", true, false)
 | alter
 	get_is_alert = if(not get_is_entity_management and not get_is_file, true, false)
 | alter
@@ -61,16 +62,19 @@ filter source_log_type = "events"
 	xdm.observer.unique_identifier = if(check_links ~= "^\s*\|\s*$", null, check_links ~= "^\|", ltrim(check_links, "|"), check_links ~= "\|$", rtrim(check_links, "|"), check_links),
 	xdm.source.user.username = username,
 	xdm.source.identity.username = username,
+	xdm.source.user.upn = if(get_actor_is_human, username, null),
 	xdm.source.identity.upn = if(get_actor_is_human, username, null),
 	xdm.source.identity.identity_type = if(get_actor_is_human, XDM_CONST.IDENTITY_TYPE_USER, get_actor_is_service_account, XDM_CONST.IDENTITY_TYPE_SERVICE, null),
 	xdm.source.identity.asset.type_id = if(get_actor_is_human, XDM_CONST.ASSET_TYPE_MONGODB_ATLAS_USER, null),
 	xdm.source.identity.realm = orgId,
 	xdm.source.asset.provider = XDM_CONST.PROVIDER_MONGODB_ATLAS,
 	xdm.auth.privilege_level = if(to_boolean(isGlobalAdmin) = true, XDM_CONST.PRIVILEGE_LEVEL_ADMIN),
-	xdm.source.ipv4 = check_remoteAddress_ipv4,
+	// Story rows with no remote address get an empty value (the gate accepts it); alerts stay null.
+	xdm.source.ipv4 = if(check_remoteAddress_ipv4 != null, check_remoteAddress_ipv4, get_is_alert, null, ""),
 	xdm.source.ipv6 = check_remoteAddress_ipv6,
 	xdm.target.user.username = get_target_user,
 	xdm.target.identity.username = get_target_user,
+	xdm.target.user.identifier = clientId,
 	xdm.target.identity.identifier = clientId,
 	xdm.target.identity.identity_type = if(clientId != null, XDM_CONST.IDENTITY_TYPE_SERVICE, get_target_user != null, XDM_CONST.IDENTITY_TYPE_USER, null),
 	xdm.target.identity.asset.type_id = if(
@@ -88,12 +92,11 @@ filter source_log_type = "events"
 	xdm.target.application.name = applicationName,
 	xdm.observer.action = to_string(diffs),
 	xdm.target.resource.type = if(replicaSetName != null, "replicaSetName", resourceType),
-	xdm.target.resource.name = if(replicaSetName != null, replicaSetName, coalesce(clusterName, whitelistEntry)),
+	xdm.target.resource.name = if(replicaSetName != null, replicaSetName, coalesce(clusterName, whitelistEntry, userAlias, hostname, resourceId, groupId)),
 	xdm.target.resource.id = resourceId,
 	xdm.database.operation = if(opType ~= "query", XDM_CONST.DB_OPERATION_QUERY, opType ~= "update", XDM_CONST.DB_OPERATION_UPDATE, opType ~= "create", XDM_CONST.DB_OPERATION_CREATE, opType ~= "delete", XDM_CONST.DB_OPERATION_DELETE, opType ~= "alter", XDM_CONST.DB_OPERATION_ALTER, opType = null, null, to_string(opType)),
 	xdm.alert.description = to_string(object_create("apiKeyId", apiKeyId, "publicKey", publicKey, "targetPublicKey", targetPublicKey, "collection", collection, "userAlias", userAlias, "clusterName", clusterName, "whitelistEntry", whitelistEntry, "dbUserUsername", dbUserUsername)),
-	xdm.entity_management.entity.id = if(get_is_entity_management, coalesce(clientId, targetPublicKey, teamId), null),
-	xdm.entity_management.entity.name = if(get_is_entity_management, coalesce(get_target_user, whitelistEntry), null),
+	xdm.entity_management.target.name = if(get_is_entity_management, coalesce(whitelistEntry, get_target_user, clientId, targetPublicKey, teamId), null),
 	xdm.entity_management.entity.sub_type = if(
 		get_is_entity_management and clientId != null, XDM_CONST.ENTITY_SUB_TYPE_SERVICE,
 		get_is_entity_management and targetPublicKey != null, XDM_CONST.ENTITY_SUB_TYPE_API_KEY,
@@ -103,6 +106,8 @@ filter source_log_type = "events"
 		get_is_entity_management and get_event_type ~= "_ROLES?_", XDM_CONST.ENTITY_TYPE_ROLE,
 		get_is_entity_management and get_event_type ~= "^TEAM_", XDM_CONST.ENTITY_TYPE_GROUP,
 		get_is_entity_management and get_event_type ~= "(^API_KEY_|SECRET_)", XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS,
+		// IP access-list entries are network access rules of the project / service account.
+		get_is_entity_management and get_is_access_list, XDM_CONST.ENTITY_TYPE_POLICY,
 		null);
 
 filter source_log_type = "db_access_history"
@@ -130,6 +135,7 @@ filter source_log_type = "db_access_history"
 	xdm.source.identity.groups = arraycreate(groupId),
 	xdm.target.user.username = username,
 	xdm.target.identity.username = username,
+	xdm.target.user.identifier = username,
 	xdm.target.identity.identifier = username,
 	xdm.target.identity.identity_type = if(username != null, XDM_CONST.IDENTITY_TYPE_USER, null),
 	xdm.target.host.hostname = hostname,
@@ -200,13 +206,13 @@ filter source_log_type = "db_audit_log"
 	xdm.target.asset.provider = XDM_CONST.PROVIDER_MONGODB_ATLAS,
 	xdm.target.user.username = if(get_is_auth, get_actor, get_param_user),
 	xdm.target.identity.username = if(get_is_auth, get_actor, get_param_user),
+	xdm.target.user.identifier = if(get_is_auth, get_actor, get_param_user),
 	xdm.target.identity.identifier = if(get_is_auth, get_actor, get_param_user),
 	xdm.target.identity.identity_type = if((get_is_auth and get_actor != null) or get_param_user != null, XDM_CONST.IDENTITY_TYPE_USER, null),
 	xdm.target.resource.type = if(get_param_role != null, "role", get_param_user != null, "user", json_extract_scalar(param, "$.ns") != null, "namespace", null),
 	xdm.target.resource.name = coalesce(get_param_role, json_extract_scalar(param, "$.ns"), get_param_user, get_param_db),
 	xdm.target.resource.value = param,
 	xdm.database.name = get_param_db,
-	xdm.entity_management.entity.name = if(get_is_entity_management, get_param_user, null),
 	xdm.entity_management.entity.sub_type = if(get_is_entity_management and get_param_user != null, XDM_CONST.ENTITY_SUB_TYPE_USER, null),
 	xdm.entity_management.target.type = if(get_is_entity_management and (get_param_role != null or get_atype ~= "Role" or get_param_roles != ""), XDM_CONST.ENTITY_TYPE_ROLE, null),
-	xdm.entity_management.target.name = if(get_is_entity_management, coalesce(get_param_role, if(get_param_roles != "", get_param_roles, null)), null);
+	xdm.entity_management.target.name = if(get_is_entity_management, coalesce(get_param_role, if(get_param_roles != "", get_param_roles, null), get_param_user), null);

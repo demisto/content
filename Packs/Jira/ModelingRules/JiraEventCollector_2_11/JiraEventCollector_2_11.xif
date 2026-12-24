@@ -33,6 +33,7 @@ alter
         get_summary ~= "(updated|changed|turned on|turned off)", XDM_CONST.OPERATION_TYPE_UPDATE,
         null
     ),
+    // Audit records are written only for changes that were applied (no failed-attempt records, no status field).
     xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.source.ipv4 = if(is_ipv4(get_remote_address), get_remote_address, get_remote_address = null and get_is_entity_management, "", null),
     xdm.source.ipv6 = if(is_ipv6(get_remote_address), get_remote_address, null),
@@ -139,7 +140,7 @@ alter
     xdm.source.location.city = json_extract_scalar(attributes, "$.location.city"),
     xdm.source.location.region = json_extract_scalar(attributes, "$.location.regionName"),
     xdm.source.location.country = json_extract_scalar(attributes, "$.location.countryName"),
-    xdm.source.user.identifier = coalesce(get_actor_account_id, get_actor_id),
+    xdm.source.user.identifier = get_actor_account_id,
     xdm.source.identity.identifier = get_actor_account_id,
     xdm.auth.service = if(get_is_auth, coalesce(get_auth_factors, "SP"), null),
     xdm.auth.auth_method = if(not get_is_auth, null, get_auth_factors ~= "(?i)(mfa|2fa|totp|two)", "MFA", "OTHER"),
@@ -157,6 +158,7 @@ alter
     xdm.target.identity.identifier = get_target_user_id,
     xdm.target.user.username = get_target_user_name,
     xdm.target.identity.username = get_target_user_name,
+    xdm.target.user.upn = if(get_is_auth, get_actor_upn, null),
     xdm.target.identity.upn = if(get_is_auth, get_actor_upn, null),
     xdm.target.identity.realm = if(get_target_user_id != null, get_org_id, null),
     xdm.target.user.groups = if(get_group_name != null, arraycreate(get_group_name), null),

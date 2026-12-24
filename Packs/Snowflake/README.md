@@ -6,9 +6,7 @@ Snowflake is a cloud data platform for data warehousing, data lakes and data sha
 This pack enables the normalization of Snowflake login history and query history data ingested into Cortex XSIAM via API-based collection.
 The normalized data can then be queried and used for investigation and analysis in Cortex XSIAM.
 
-## This pack includes
-
-Data normalization capabilities:
+## What does this pack do?
 
 * Rules for modeling Snowflake login history and query history logs that are ingested via the API into Cortex XSIAM.
   * The ingested Snowflake logs can be queried in XQL Search using the *`snowflake_snowflake_raw`* dataset.

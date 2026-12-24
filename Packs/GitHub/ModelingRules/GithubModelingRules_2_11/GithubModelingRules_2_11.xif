@@ -59,7 +59,7 @@ alter
     xdm.source.host.ipv6_addresses = if(get_actor_ipv6 != null, arraycreate(get_actor_ipv6), null),
     xdm.source.user_agent = user_agent,
     xdm.source.location.country = json_extract_scalar(actor_location, "$.country_code"),
-    xdm.source.user.identifier = coalesce(get_actor_id, actor, org, business),
+    xdm.source.user.identifier = get_actor_id,
     xdm.source.user.username = actor,
     xdm.source.user.upn = external_identity_nameid,
     xdm.source.user.user_type = if(actor_is_bot = true, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT, actor_is_bot = false, XDM_CONST.USER_TYPE_REGULAR, null),

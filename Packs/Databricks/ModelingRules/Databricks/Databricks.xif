@@ -6,7 +6,6 @@ alter
     get_error_message = json_extract_scalar(response, "$.error_message"),
     get_response_id = json_extract_scalar(json_extract_scalar(response, "$.result"), "$.id"),
     get_actor = json_extract_scalar(user_identity, "$.email"),
-    get_run_by_name = json_extract_scalar(identity_metadata, "$.run_by_display_name"),
     get_auth_method_raw = json_extract_scalar(request_params, "$.authenticationMethod"),
     get_client_id = json_extract_scalar(request_params, "$.client_id"),
     get_login_user = json_extract_scalar(request_params, "$.user"),
@@ -85,7 +84,6 @@ alter
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
         arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
     xdm.event.original_event_type = action_name,
-    xdm.event.operation_sub_type = service_name,
     xdm.event.outcome = if(get_status_code = null, XDM_CONST.OUTCOME_UNKNOWN, get_status_code >= 200 and get_status_code < 300, XDM_CONST.OUTCOME_SUCCESS, XDM_CONST.OUTCOME_FAILED),
     xdm.event.outcome_reason = if(get_status_code >= 300, coalesce(get_error_message, to_string(get_status_code)), get_error_message),
     xdm.event.operation = if(
@@ -130,7 +128,7 @@ alter
     // Source identity (identity sheet v2): email = user, UUID = service principal; realm = account_id for users only.
     xdm.source.user.identifier = get_actor,
     xdm.source.identity.identifier = get_actor,
-    xdm.source.user.username = coalesce(get_run_by_name, get_actor),
+    xdm.source.user.username = if(get_actor_is_user, get_actor, null),
     xdm.source.identity.username = if(get_actor_is_user, get_actor, null),
     xdm.source.user.upn = if(get_actor_is_user, get_actor, null),
     xdm.source.identity.upn = if(get_actor_is_user, get_actor, null),
@@ -156,7 +154,7 @@ alter
     // Target identity (identity sheet v2): strong id = targetUserId / service_principal; realm = account_id (email) or the id (service principal).
     xdm.target.user.identifier = coalesce(get_auth_target, get_principal_id, get_service_principal),
     xdm.target.identity.identifier = coalesce(get_auth_target, get_principal_id, get_service_principal),
-    xdm.target.user.username = coalesce(get_auth_target, get_principal_name, get_service_principal),
+    xdm.target.user.username = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
     xdm.target.identity.username = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
     xdm.target.user.upn = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
     xdm.target.identity.upn = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
@@ -166,6 +164,13 @@ alter
         get_service = "serviceprincipalcredentials", get_service_principal,
         get_target_name_is_email, account_id,
         get_principal_name ~= "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", get_principal_id,
+        null),
+    xdm.target.user.user_type = if(
+        get_auth_target_is_email, XDM_CONST.USER_TYPE_REGULAR,
+        get_auth_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_is_auth, null,
+        get_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_target_name_is_email, XDM_CONST.USER_TYPE_REGULAR,
         null),
     xdm.target.identity.user_type = if(
         get_auth_target_is_email, XDM_CONST.USER_TYPE_REGULAR,
@@ -191,6 +196,7 @@ alter
         null),
     xdm.target.asset.provider = if(coalesce(get_auth_target, get_principal_id, get_service_principal, get_group_id) != null, XDM_CONST.PROVIDER_DATABRICKS, null),
     xdm.target.user.groups = if(get_group_name != null and get_principal_id != null, arraycreate(get_group_name), null),
+    xdm.target.identity.groups = if(get_group_name != null and get_principal_id != null, arraycreate(get_group_name), null),
     xdm.target.resource.type = service_name,
     xdm.target.resource.id = coalesce(get_group_id, get_secret_id, get_response_id, get_acl_resource, get_object_name),
     // Real object names first, then the workspace / account the action ran in.

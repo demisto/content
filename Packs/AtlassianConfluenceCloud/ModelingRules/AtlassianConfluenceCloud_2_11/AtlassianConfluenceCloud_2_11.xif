@@ -47,6 +47,7 @@ alter
         get_summary ~= "(updated|changed|copied|set)", XDM_CONST.OPERATION_TYPE_UPDATE,
         null
     ),
+    // Audit records are written only for changes that were applied (no failed-attempt records, no status field).
     xdm.event.outcome = XDM_CONST.OUTCOME_SUCCESS,
     xdm.event.description = to_xdm_event_description,
     xdm.source.user.username = author -> displayName,

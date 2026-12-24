@@ -167,6 +167,22 @@
         "purchase_id": {
             "type": "string",
             "is_array": false
+        },
+        "invited_email": {
+            "type": "string",
+            "is_array": false
+        },
+        "invite_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "trusted_device_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "organization_id": {
+            "type": "string",
+            "is_array": false
         }
     }
 }
