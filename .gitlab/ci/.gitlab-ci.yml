@@ -1,7 +1,7 @@
 variables:
-  CURRENT_BRANCH_NAME: derived-packs-removal
+  CURRENT_BRANCH_NAME: test-derived-pack
 
 include:
   - file: "/.gitlab/ci/content-ci/ci/.gitlab-ci.yml"
-    ref: derived-packs-removal
+    ref: test-derived-pack
     project: "${CI_PROJECT_NAMESPACE}/infra"
