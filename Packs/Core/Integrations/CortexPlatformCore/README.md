@@ -232,7 +232,7 @@ Get extra data fields of a specific case including issues and key artifacts.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| case_id | A comma seperated list of case IDs. | Required |
+| case_id | The ID of the case to retrieve extra data for. Only a single numeric case ID is supported. | Required |
 | issues_limit | Maximum number of issues to return per case. The default and maximum is 1000. Default is 1000. | Optional |
 
 #### Context Output
