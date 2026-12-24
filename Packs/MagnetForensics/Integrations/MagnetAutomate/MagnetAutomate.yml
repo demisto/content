@@ -507,4 +507,3 @@ tests:
 - No tests
 sectionorder:
 - Connect
-excludefromtightlycoupled: true
