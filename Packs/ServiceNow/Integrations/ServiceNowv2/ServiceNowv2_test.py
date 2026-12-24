@@ -50,6 +50,7 @@ from ServiceNowv2 import (
     get_remote_data_command,
     get_server_url,
     get_table_name_command,
+    get_ticket_command,
     get_ticket_context,
     get_ticket_fields,
     get_ticket_human_readable,
@@ -4762,3 +4763,44 @@ def test_update_remote_system_with_entries_uses_basename(mocker):
     assert "/" not in file_name_used
     assert ".." not in file_name_used
     assert os.path.basename(file_name_used) == file_name_used
+
+
+@pytest.mark.parametrize(
+    "args, expect_attachments",
+    [
+        ({"id": "sys_id_1", "get_attachments": True}, True),
+        ({"id": "sys_id_1", "get_attachments": False}, False),
+        ({"id": "sys_id_1", "get_attachments": "true"}, True),
+        ({"id": "sys_id_1", "get_attachments": "false"}, False),
+        ({"id": "sys_id_1"}, False),
+    ],
+)
+def test_get_ticket_command_get_attachments(args, expect_attachments):
+    """
+    Given:
+        - A servicenow-get-ticket call with get_attachments as a boolean, string, or omitted.
+    When:
+        - Calling get_ticket_command.
+    Then:
+        - Verify attachments are fetched only when get_attachments is True or "true" without crashing on bool inputs.
+    """
+    mock_client = MagicMock()
+    mock_client.use_display_value = False
+    mock_client.get_table_name.return_value = "incident"
+    mock_client.get.return_value = {
+        "result": {
+            "sys_id": "sys_id_1",
+            "number": "INC0010001",
+            "sys_created_on": "2026-01-01 00:00:00",
+        }
+    }
+    mock_client.get_ticket_attachment_entries.return_value = [{"Type": 3, "File": "a.txt"}]
+
+    entries = get_ticket_command(mock_client, args)
+
+    if expect_attachments:
+        mock_client.get_ticket_attachment_entries.assert_called_once_with("sys_id_1")
+        assert len(entries) == 2
+    else:
+        mock_client.get_ticket_attachment_entries.assert_not_called()
+        assert len(entries) == 1

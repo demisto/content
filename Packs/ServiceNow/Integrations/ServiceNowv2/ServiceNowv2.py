@@ -1335,7 +1335,7 @@ def get_ticket_command(client: Client, args: dict):
     ticket_type = client.get_table_name(str(args.get("ticket_type", "")))
     ticket_id = str(args.get("id", ""))
     number = str(args.get("number", ""))
-    get_attachments = args.get("get_attachments", "false")
+    get_attachments = argToBoolean(args.get("get_attachments") or False)
     fields_delimiter = args.get("fields_delimiter", ";")
     custom_fields = split_fields(str(args.get("custom_fields", "")), fields_delimiter)
     additional_fields = argToList(str(args.get("additional_fields", "")))
@@ -1358,7 +1358,7 @@ def get_ticket_command(client: Client, args: dict):
 
     entries = []  # type: List[Dict]
 
-    if get_attachments.lower() != "false":
+    if get_attachments:
         entries = client.get_ticket_attachment_entries(ticket.get("sys_id"))
 
     hr = get_ticket_human_readable(ticket, ticket_type, additional_fields)
