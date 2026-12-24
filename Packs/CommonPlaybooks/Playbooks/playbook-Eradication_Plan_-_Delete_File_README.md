@@ -19,8 +19,8 @@ This playbook does not use any scripts.
 
 ### Commands
 
-* core-get-script-execution-results
-* core-run-script-delete-file
+* getScriptExecutionResults
+* runScriptDeleteFile
 
 ## Playbook Inputs
 

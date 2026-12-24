@@ -29,7 +29,7 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* core-get-endpoints
+* getEndpoints
 
 ## Playbook Inputs
 
@@ -63,7 +63,8 @@ This playbook does not use any integrations.
 | --- | --- | --- |
 | Blocklist.Final | The blocked accounts. | unknown |
 | QuarantinedFilesFromEndpoints | The quarantined files from endpoint. | unknown |
-| Core.blocklist.added_hashes | The file Hash that was added to the blocklist. | unknown |
+| Core.Blocklist.FileHash | The file hash that was added to the blocklist. | unknown |
+| Core.Blocklist.Status | The blocklist status of the file hash (e.g., Added). | unknown |
 | Core.Isolation.endpoint_id | The isolated endpoint ID. | unknown |
 
 ## Playbook Image

@@ -27,8 +27,8 @@ This playbook does not use any scripts.
 
 ### Commands
 
+* addFileToBlocklist
 * setParentIncidentContext
-* core-blocklist-files
 
 ## Playbook Inputs
 
@@ -53,7 +53,8 @@ This playbook does not use any scripts.
 
 | **Path** | **Description** | **Type** |
 | --- | --- | --- |
-| Core.blocklist.added_hashes | The file Hash that was added to the blocklist. | unknown |
+| Core.Blocklist.FileHash | The file hash that was added to the blocklist. | unknown |
+| Core.Blocklist.Status | The blocklist status of the file hash (e.g., Added). | unknown |
 
 ## Playbook Image
 
