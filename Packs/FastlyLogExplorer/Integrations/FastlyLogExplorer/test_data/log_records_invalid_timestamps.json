@@ -1,0 +1,27 @@
+{
+    "data": [
+        {
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/no-timestamp",
+            "response_status": 200
+        },
+        {
+            "timestamp": "not-a-date",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/bad-timestamp",
+            "response_status": 200
+        },
+        {
+            "timestamp": "2026-01-01T00:00:06Z",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/valid",
+            "response_status": 200
+        }
+    ]
+}

@@ -1,0 +1,35 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T00:00:01Z",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/index.html",
+            "response_status": 200,
+            "fastly_pop": "TST",
+            "client_country_code": "US"
+        },
+        {
+            "timestamp": "2026-01-01T00:00:02Z",
+            "service_id": "test-service-id",
+            "request_method": "POST",
+            "request_host": "www.example.com",
+            "request_path": "/login",
+            "response_status": 403,
+            "fastly_pop": "TST",
+            "client_country_code": "US"
+        },
+        {
+            "timestamp": "2026-01-01T00:00:03Z",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/missing",
+            "response_status": 404,
+            "fastly_pop": "TST",
+            "client_country_code": "CA"
+        }
+    ],
+    "next_cursor": "cursor-page-2"
+}
