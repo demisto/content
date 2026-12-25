@@ -1,0 +1,54 @@
+name: SOCRadar MCP
+category: Data Enrichment & Threat Intelligence
+provider: SOCRadar
+sectionorder:
+- Connect
+commonfields:
+  id: SOCRadar MCP
+  version: -1
+configuration:
+  - name: auth_code
+    type: 9
+    displaypassword: Redirect URL or Authorization Code
+    hiddenusername: true
+    section: Connect
+    additionalinfo: |
+      The full redirect URL you are sent to after running the `!socradar-mcp-generate-login-url` command and signing in to SOCRadar.
+      Providing the full URL lets Cortex verify the `state` parameter, which protects against CSRF attacks.
+      Pasting only the authorization code still works, but this verification is skipped.
+description: "Connects Cortex agents to SOCRadar Extended Threat Intelligence tools for one company: alarms and incidents, attack surface, dark web and identity intelligence, brand protection and takedown, supply chain, threat actors, vulnerabilities and IoC enrichment."
+display: SOCRadar MCP
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of available tools in the SOCRadar MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+      required: true
+    - name: arguments
+      description: The parameters for the tool execution.
+    description: Calls a specific tool on the SOCRadar MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  - description: Tests the authentication configuration with the SOCRadar MCP server.
+    name: socradar-mcp-auth-test
+  - description: Generates the SOCRadar login URL used to authorize this integration instance.
+    name: socradar-mcp-generate-login-url
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.14782130
+  mcp: true
+fromversion: 8.13.0
+tests:
+- No tests (auto formatted)
+marketplaces:
+- platform
+supportedModules:
+- agentix
+- xsiam
