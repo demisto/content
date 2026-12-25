@@ -3,6 +3,7 @@ import json
 import re
 import traceback
 from collections.abc import Callable
+from datetime import datetime, UTC
 from typing import Any
 
 from pydantic import AnyUrl, SecretStr, validator  # pylint: disable=no-name-in-module
@@ -34,6 +35,53 @@ BULK_CIRCUIT_BREAKER_POLICY = CircuitBreakerPolicy(failure_threshold=1000)  # ty
 DISABLED_INTERFACE_TYPE = "disabled"
 NO_PROXY_TYPE = "none"
 STATIC_INTERFACE_TYPE = "static"
+URL_SCHEME = re.compile(r"^https?://", re.IGNORECASE)
+NETWORK_INTERFACE_CONFIRM_ERROR = (
+    "This command can make the broker unreachable, and console recovery may be needed. To run it, set confirm=true."
+)
+BACKUP_FORMAT_VERSION = 1
+RESTORE_SCOPES = ("both", "broker_settings", "applet_settings")
+NOT_RESTORED_NOTE = (
+    "SSL and trusted CA certificates, the proxy password, and applet passwords and keys are not in the backup. "
+    "Set them again where needed."
+)
+# The broker list names applets by display name; these are the applet names the applet endpoints take.
+APPLET_DISPLAY_NAMES = {
+    "syslog": "syslog",
+    "db": "db",
+    "wec": "wec",
+    "network scanner": "network_mapper",
+    "network mapper": "network_mapper",
+    "local agent settings": "local_agent_settings",
+    "file": "file",
+    "netflow": "netflow",
+    "csv": "csv",
+    "kafka": "kafka",
+    "ftp": "ftp",
+}
+# The configuration keys the applet edit and activate endpoints accept, per applet.
+APPLET_CONFIG_KEYS = {
+    "syslog": ("syslog_data_sources",),
+    "kafka": ("kafka_connection",),
+    "db": ("database_connection",),
+    "ftp": ("ftp_connection",),
+    "file": ("shared_folder_connection",),
+    "csv": ("csv_parameters",),
+    "wec": ("min_tls_ver", "collected_events"),
+    "netflow": ("netflow_data_sources",),
+    "network_mapper": ("network_mapper_parameters",),
+    "local_agent_settings": ("proxy", "caching"),
+}
+# Secret fields the applet get endpoint leaves out; a copied or restored applet needs them set again.
+APPLET_SECRET_FIELDS = {
+    "syslog": ("server_cert", "private_key", "ca_cert"),
+    "kafka": ("password", "private_key"),
+    "db": ("password",),
+    "ftp": ("password", "private_key"),
+    "file": ("password",),
+    "csv": ("password",),
+    "local_agent_settings": ("proxy password",),
+}
 
 """ PARAMETERS """
 
@@ -214,7 +262,7 @@ class ApplianceClient(BrokerContentClient):
 
     def __init__(self, broker_address: str, verify: bool, proxy: bool):
         super().__init__(
-            base_url=f"https://{broker_address.removeprefix('https://').removeprefix('http://').strip('/')}",
+            base_url=normalize_broker_address(broker_address),
             verify=verify,
             proxy=proxy,
             headers={"Content-Type": "application/json"},
@@ -241,6 +289,10 @@ class ApplianceClient(BrokerContentClient):
     def generate_token(self, password: str) -> dict[str, Any]:
         """POST /auth/token (no Bearer; the admin password is the credential)."""
         return self._http_request(method="POST", url_suffix=f"{APPLIANCE_API_PATH}/auth/token", json_data={"password": password})
+
+    def use_token(self, token: str) -> None:
+        """Use an access token obtained earlier (broker-appliance-token-create) for the following calls."""
+        self._token = token
 
     def authenticate(self, password: str) -> None:
         """Get a 10-minute token and keep it for the following calls of this client."""
@@ -315,6 +367,12 @@ class ApplianceClient(BrokerContentClient):
 
 
 """ HELPERS """
+
+
+def normalize_broker_address(broker_address: str) -> str:
+    """The broker address as given, with https:// added only when it has no scheme, and no trailing slash."""
+    address = broker_address.strip().rstrip("/")
+    return address if URL_SCHEME.match(address) else f"https://{address}"
 
 
 def extract_error_message(error: Exception) -> str:
@@ -801,6 +859,313 @@ def network_mapper_scan_run_command(client: TenantClient, args: dict[str, Any]) 
     return build_bulk_results(rows, "Network Mapper Scan")
 
 
+def find_brokers(client: TenantClient, filter_key: str, values: list[str]) -> list[dict[str, Any]]:
+    """The brokers that match the device IDs (filter_key "id") or device names (filter_key "name")."""
+    return client.list_brokers({filter_key: values}).get("reply") or []  # A filtered request with no match returns null.
+
+
+def get_broker(client: TenantClient, device_id: str) -> dict[str, Any]:
+    """The broker record of one device ID."""
+    brokers = find_brokers(client, "id", [device_id])
+    if not brokers:
+        raise DemistoException(f"No broker found with device ID {device_id}.")
+    return brokers[0]
+
+
+def active_applets(broker: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """The applet names of the broker's active applets, and the display names that have no applet name."""
+    applet_names: list[str] = []
+    skipped: list[str] = []
+    for app in broker.get("apps") or []:
+        display_name = str(app.get("name") or "")
+        applet_name = APPLET_DISPLAY_NAMES.get(display_name.strip().lower())
+        if not applet_name:
+            skipped.append(display_name)
+        elif applet_name not in applet_names:
+            applet_names.append(applet_name)
+    return applet_names, skipped
+
+
+def applet_config(reply: dict[str, Any], applet_name: str) -> dict[str, Any]:
+    """The part of an applet get reply that the applet edit and activate endpoints accept."""
+    return {key: reply[key] for key in APPLET_CONFIG_KEYS.get(applet_name, ()) if key in reply}
+
+
+def fields_to_reenter(applet_name: str, config: dict[str, Any]) -> list[str]:
+    """The secret fields of the applet that the API left out and that must be set again."""
+    if applet_name == "syslog":
+        sources = config.get("syslog_data_sources") or []
+        if not any(source.get("protocol") == "secure_TCP" for source in sources if isinstance(source, dict)):
+            return []
+    if applet_name == "local_agent_settings" and not config.get("proxy"):
+        return []
+    return list(APPLET_SECRET_FIELDS.get(applet_name, ()))
+
+
+def upgrade_window_from_record(auto_upgrade: dict[str, Any]) -> dict[str, Any]:
+    """The edit-broker `upgrade_window` from the broker record's `auto_upgrade`, without empty values."""
+    window = {
+        "days": auto_upgrade.get("days_in_week"),
+        "schedule": auto_upgrade.get("schedule"),
+        "start_time": auto_upgrade.get("schedule_from"),
+        "end_time": auto_upgrade.get("schedule_to"),
+        "timezone": auto_upgrade.get("timezone"),
+    }
+    return {key: value for key, value in window.items() if value}
+
+
+def broker_settings_from_record(broker: dict[str, Any]) -> dict[str, Any]:
+    """The edit-broker fields that restore the settings in a broker record (certificates and passwords are not returned)."""
+    settings: dict[str, Any] = {"name": broker.get("device_name")}
+    if broker.get("fqdn"):
+        settings["fqdn"] = broker["fqdn"]
+    if isinstance(proxy := broker.get("proxy_server"), dict):
+        settings["proxy"] = {key: proxy[key] for key in ("type", "host", "port", "user") if proxy.get(key) is not None}
+    if broker.get("web_ui_listening_port"):
+        settings["webui_port"] = str(broker["web_ui_listening_port"])
+    if broker.get("ntp_servers"):
+        settings["ntp"] = broker["ntp_servers"]
+    if broker.get("internal_network_subnet"):
+        settings["internal_network"] = broker["internal_network_subnet"]
+    if isinstance(auto_upgrade := broker.get("auto_upgrade"), dict):
+        settings["auto_upgrade"] = bool(auto_upgrade.get("enabled"))
+        if window := upgrade_window_from_record(auto_upgrade):
+            settings["upgrade_window"] = window
+    if broker.get("monitoring") is not None:
+        settings["allow_monitoring"] = bool(broker["monitoring"])
+    if isinstance(ssh_access := broker.get("ssh_access"), dict):
+        settings["ssh_enabled"] = ssh_access.get("type") == "enabled"
+        if ssh_access.get("welcome_message"):
+            settings["welcome_message"] = ssh_access["welcome_message"]
+        settings["ssh_keys"] = ssh_access.get("ssh_public_keys") or []
+    return {key: value for key, value in settings.items() if value is not None}
+
+
+def apply_applet(
+    client: TenantClient, device_id: str, applet_name: str, config: dict[str, Any], is_active: bool
+) -> dict[str, Any]:
+    """Replace the settings of an active applet, or activate an inactive one with them; one result row."""
+    operation = "update" if is_active else "activate"
+    row: dict[str, Any] = {"Operation": operation}
+    try:
+        body = {"request_data": config}
+        if is_active:
+            reply = client.edit_applet(device_id, applet_name, body).get("reply") or {}
+        else:
+            reply = client.activate_applet(device_id, applet_name, body).get("reply") or {}
+    except Exception as error:
+        demisto.debug(f"[Applet] {operation} of {applet_name} on {device_id} failed: {traceback.format_exc()}")
+        row["Error"] = extract_error_message(error)
+        return row
+    row["Result"] = reply.get("status") or "Accepted"
+    if secret_fields := fields_to_reenter(applet_name, config):
+        row["Fields To Re-enter"] = ", ".join(secret_fields)
+    return row
+
+
+def applet_output(row: dict[str, Any], applet_name: str) -> dict[str, Any]:
+    """The context fields of one applet result row."""
+    return {
+        "applet": applet_name,
+        "operation": row.get("Operation"),
+        "status": row.get("Result"),
+        "error": row.get("Error"),
+        "fields_to_reenter": row.get("Fields To Re-enter"),
+    }
+
+
+def vm_backup_command(client: TenantClient, args: dict[str, Any]) -> list[CommandResults | dict[str, Any]]:
+    """broker-tenant-vm-backup: the broker settings and every active applet's settings, as a JSON file."""
+    device_id = args.get("device_id", "")
+    broker = get_broker(client, device_id)
+    applet_names, skipped = active_applets(broker)
+    applets: dict[str, Any] = {}
+    failed: list[dict[str, str]] = []
+    for applet_name in applet_names:
+        try:
+            applets[applet_name] = applet_config(client.get_applet(device_id, applet_name).get("reply") or {}, applet_name)
+        except Exception as error:
+            demisto.debug(f"[Backup] Reading {applet_name} on {device_id} failed: {traceback.format_exc()}")
+            failed.append({"applet": applet_name, "error": extract_error_message(error)})
+
+    created_at = datetime.now(UTC)
+    backup = {
+        "backup_format_version": BACKUP_FORMAT_VERSION,
+        "created_at": created_at.isoformat(),
+        "device_id": device_id,
+        "device_name": broker.get("device_name"),
+        "broker_settings": broker_settings_from_record(broker),
+        "applets": applets,
+        "skipped_applets": skipped,
+        "failed_applets": failed,
+    }
+    file_name = f"broker_backup_{device_id}_{created_at.strftime('%Y%m%dT%H%M%SZ')}.json"
+    summary = {
+        "device_id": device_id,
+        "device_name": broker.get("device_name"),
+        "file_name": file_name,
+        "applets": list(applets),
+        "skipped_applets": skipped,
+        "failed_applets": failed,
+    }
+    readable = {
+        "Device ID": device_id,
+        "Name": broker.get("device_name"),
+        "File": file_name,
+        "Applets": ", ".join(applets),
+        "Skipped Applets": ", ".join(skipped),
+        "Failed Applets": ", ".join(f"{item['applet']} ({item['error']})" for item in failed),
+    }
+    return [
+        fileResult(file_name, json.dumps(backup, indent=2)),
+        CommandResults(
+            readable_output=tableToMarkdown("Broker Backup", readable, headers=list(readable.keys()), removeNull=True),
+            outputs_prefix=f"{CONTEXT_PREFIX}.Backup",
+            outputs_key_field="device_id",
+            outputs=summary,
+        ),
+    ]
+
+
+def load_backup(entry_id: str) -> dict[str, Any]:
+    """Read and check a backup file made by broker-tenant-vm-backup."""
+    text = read_war_room_file(entry_id, "backup_entry_id")
+    try:
+        backup = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise DemistoException(f"The backup file is not valid JSON: {error}") from error
+    if not isinstance(backup, dict) or backup.get("backup_format_version") != BACKUP_FORMAT_VERSION:
+        raise DemistoException("The file is not a backup made by broker-tenant-vm-backup.")
+    return backup
+
+
+def restore_broker_settings(client: TenantClient, device_id: str, settings: dict[str, Any]) -> dict[str, Any]:
+    """Apply the backed-up broker settings; one result row."""
+    row: dict[str, Any] = {"Item": "Broker settings", "Operation": "update"}
+    try:
+        row["Action ID"] = (client.edit_broker(device_id, settings).get("reply") or {}).get("action_id")
+        row["Result"] = "Accepted"
+    except Exception as error:
+        demisto.debug(f"[Restore] Broker settings of {device_id} failed: {traceback.format_exc()}")
+        row["Error"] = extract_error_message(error)
+    return row
+
+
+def vm_restore_command(client: TenantClient, args: dict[str, Any]) -> CommandResults:
+    """broker-tenant-vm-restore: restore broker settings, applet settings, or both from a backup file."""
+    restore_scope = args.get("restore_scope") or "both"
+    if restore_scope not in RESTORE_SCOPES:
+        raise DemistoException(f"restore_scope must be one of {', '.join(RESTORE_SCOPES)}, got {restore_scope}.")
+    backup = load_backup(args.get("backup_entry_id", ""))
+    device_id = args.get("device_id") or backup.get("device_id") or ""
+    target = get_broker(client, device_id)
+
+    rows: list[dict[str, Any]] = []
+    applet_outputs: list[dict[str, Any]] = []
+    if restore_scope in ("both", "broker_settings") and backup.get("broker_settings"):
+        rows.append(restore_broker_settings(client, device_id, backup["broker_settings"]))
+    if restore_scope in ("both", "applet_settings"):
+        active_on_target, _ = active_applets(target)
+        for applet_name, config in (backup.get("applets") or {}).items():
+            if applet_name in APPLET_CONFIG_KEYS:
+                row = apply_applet(client, device_id, applet_name, config, applet_name in active_on_target)
+            else:
+                row = {"Error": f"Unknown applet name {applet_name}."}
+            rows.append({"Item": f"Applet {applet_name}", **row})
+            applet_outputs.append(applet_output(row, applet_name))
+
+    action_id = next((row.get("Action ID") for row in rows if row["Item"] == "Broker settings"), None)
+    headers = ["Item", "Operation", "Result", "Action ID", "Fields To Re-enter", "Error"]
+    readable = tableToMarkdown("Broker Restore", rows, headers=headers, removeNull=True) + f"\n{NOT_RESTORED_NOTE}"
+    return CommandResults(
+        readable_output=readable,
+        outputs_prefix=f"{CONTEXT_PREFIX}.Restore",
+        outputs_key_field="device_id",
+        outputs={"device_id": device_id, "action_id": action_id, "applets": applet_outputs},
+        raw_response=rows,
+        entry_type=EntryType.ERROR if rows and not successful_rows(rows) else EntryType.NOTE,
+    )
+
+
+def read_source_applets(client: TenantClient, source: dict[str, Any], applet_names: list[str]) -> dict[str, Any]:
+    """The source broker's settings for each applet, or the error text when it can't be copied."""
+    source_name = source.get("device_name")
+    active_on_source, _ = active_applets(source)
+    configs: dict[str, Any] = {}
+    for applet_name in applet_names:
+        if applet_name not in active_on_source:
+            configs[applet_name] = f"The applet is not active on {source_name}."
+            continue
+        try:
+            reply = client.get_applet(source["device_id"], applet_name).get("reply") or {}
+            configs[applet_name] = applet_config(reply, applet_name)
+        except Exception as error:
+            demisto.debug(f"[Replicate] Reading {applet_name} on {source_name} failed: {traceback.format_exc()}")
+            configs[applet_name] = f"Could not read the applet on {source_name}: {extract_error_message(error)}"
+    return configs
+
+
+def find_source_broker(client: TenantClient, source_name: str) -> dict[str, Any]:
+    """The one broker with the source device name."""
+    sources = find_brokers(client, "name", [source_name])
+    if len(sources) != 1:
+        raise DemistoException(f"source_device_name must match exactly one broker; {source_name} matched {len(sources)}.")
+    return sources[0]
+
+
+def applet_replicate_command(client: TenantClient, args: dict[str, Any]) -> CommandResults:
+    """broker-tenant-applet-replicate: copy applet settings from a source broker to target brokers, by device name."""
+    source_name = args.get("source_device_name", "")
+    target_names = argToList(args.get("target_device_names"))
+    source = find_source_broker(client, source_name)
+    applet_names = argToList(args.get("applet_names")) or active_applets(source)[0]
+    if not applet_names:
+        raise DemistoException(f"No applet that can be copied is active on {source_name}.")
+    configs = read_source_applets(client, source, applet_names)
+
+    targets_by_name: dict[str, list[dict[str, Any]]] = {}
+    for target in find_brokers(client, "name", target_names):
+        targets_by_name.setdefault(str(target.get("device_name") or "").lower(), []).append(target)
+
+    rows: list[dict[str, Any]] = []
+    outputs: list[dict[str, Any]] = []
+    for target_name in target_names:
+        matches = targets_by_name.get(target_name.lower())
+        if not matches:
+            rows.append({"Target": target_name, "Error": "No broker found with this device name."})
+            continue
+        for target in matches:
+            if target.get("device_id") == source.get("device_id"):
+                rows.append({"Target": target_name, "Error": "The target is the source broker."})
+                continue
+            active_on_target, _ = active_applets(target)
+            for applet_name in applet_names:
+                config = configs[applet_name]
+                if isinstance(config, str):
+                    row: dict[str, Any] = {"Error": config}
+                else:
+                    row = apply_applet(client, target["device_id"], applet_name, config, applet_name in active_on_target)
+                rows.append({"Target": target_name, "Applet": applet_name, **row})
+                outputs.append(
+                    {
+                        "source_device_id": source.get("device_id"),
+                        "target_device_name": target_name,
+                        "target_device_id": target.get("device_id"),
+                        **applet_output(row, applet_name),
+                    }
+                )
+
+    headers = ["Target", "Applet", "Operation", "Result", "Fields To Re-enter", "Error"]
+    return CommandResults(
+        readable_output=tableToMarkdown(f"Applet Replication from {source_name}", rows, headers=headers, removeNull=True),
+        outputs_prefix=f"{CONTEXT_PREFIX}.AppletReplication",
+        outputs_key_field=["target_device_id", "applet"],
+        outputs=outputs or None,
+        raw_response=rows,
+        entry_type=EntryType.ERROR if rows and not successful_rows(rows) else EntryType.NOTE,
+    )
+
+
 """ APPLIANCE COMMANDS """
 
 
@@ -812,6 +1177,28 @@ def resolve_admin_password(args: dict[str, Any], params: BrokerParams) -> str:
     return password
 
 
+def resolve_sign_in(args: dict[str, Any], params: BrokerParams) -> tuple[str | None, str | None]:
+    """The admin password to sign in with (get_token true), or the given access token (get_token false)."""
+    if argToBoolean(args.get("get_token", "true")):
+        return resolve_admin_password(args, params), None
+    access_token = args.get("access_token")
+    if not access_token:
+        raise DemistoException("access_token is required when get_token is false.")
+    return None, access_token
+
+
+def connect_appliance(
+    broker_address: str, params: BrokerParams, password: str | None, access_token: str | None
+) -> ApplianceClient:
+    """A client for one broker, signed in with the password, or using the access token."""
+    client = ApplianceClient(broker_address, verify=params.verify, proxy=params.proxy)
+    if access_token:
+        client.use_token(access_token)
+    elif password:
+        client.authenticate(password)
+    return client
+
+
 def run_on_appliances(
     args: dict[str, Any],
     params: BrokerParams,
@@ -819,13 +1206,10 @@ def run_on_appliances(
     authenticate: bool = True,
 ) -> list[dict[str, Any]]:
     """Run an operation on every broker address with its own client; one result row per broker."""
-    password = resolve_admin_password(args, params) if authenticate else ""
+    password, access_token = resolve_sign_in(args, params) if authenticate else (None, None)
 
     def run(broker_address: str) -> dict[str, Any]:
-        client = ApplianceClient(broker_address, verify=params.verify, proxy=params.proxy)
-        if authenticate:
-            client.authenticate(password)
-        return operation(client)
+        return operation(connect_appliance(broker_address, params, password, access_token))
 
     return run_for_each(argToList(args.get("broker_addresses")), run, "Broker Address")
 
@@ -874,12 +1258,11 @@ def register_command(args: dict[str, Any], params: BrokerParams) -> CommandResul
 
 def appliance_log_bundle_download_command(args: dict[str, Any], params: BrokerParams) -> list[CommandResults | dict[str, Any]]:
     """broker-appliance-log-bundle-download: one War Room file per broker."""
-    password = resolve_admin_password(args, params)
+    password, access_token = resolve_sign_in(args, params)
     results: list[CommandResults | dict[str, Any]] = []
     for broker_address in argToList(args.get("broker_addresses")):
         try:
-            client = ApplianceClient(broker_address, verify=params.verify, proxy=params.proxy)
-            client.authenticate(password)
+            client = connect_appliance(broker_address, params, password, access_token)
             response = client.issue_log_bundle()
             results.append(fileResult(file_name_from_response(response, f"broker_log_{broker_address}.tar.gz"), response.content))
         except Exception as error:
@@ -909,7 +1292,9 @@ def build_interface_body(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def network_interface_update_command(args: dict[str, Any], params: BrokerParams) -> CommandResults:
-    """broker-appliance-network-interface-update."""
+    """broker-appliance-network-interface-update (runs only with confirm=true)."""
+    if not argToBoolean(args.get("confirm", "false")):
+        raise DemistoException(NETWORK_INTERFACE_CONFIRM_ERROR)
     body = build_interface_body(args)
 
     def update(client: ApplianceClient) -> dict[str, Any]:
@@ -1029,6 +1414,9 @@ TENANT_COMMANDS: dict[str, Callable[[TenantClient, dict[str, Any]], Any]] = {
     "broker-tenant-applet-deactivate": applet_deactivate_command,
     "broker-tenant-wef-certificate-download": wef_certificate_download_command,
     "broker-tenant-network-mapper-scan-run": network_mapper_scan_run_command,
+    "broker-tenant-vm-backup": vm_backup_command,
+    "broker-tenant-vm-restore": vm_restore_command,
+    "broker-tenant-applet-replicate": applet_replicate_command,
 }
 
 APPLIANCE_COMMANDS: dict[str, Callable[[dict[str, Any], BrokerParams], Any]] = {

@@ -1,0 +1,56 @@
+{
+    "reply": [
+        {
+            "device_id": "C3D4E5F6",
+            "device_name": "broker-kvm-01",
+            "status": "CONNECTED",
+            "version": "33.0.60",
+            "external_interface": "192.0.2.13",
+            "all_interfaces": [
+                "192.0.2.13"
+            ],
+            "configuration_status": "UP_TO_DATE",
+            "fqdn": "",
+            "proxy_server": null,
+            "web_ui_listening_port": "4443",
+            "ntp_servers": [
+                "pool.ntp.org",
+                "time.example.com"
+            ],
+            "internal_network_subnet": "172.17.0.1/16",
+            "auto_upgrade": {
+                "enabled": true,
+                "days_in_week": [
+                    "Saturday",
+                    "Sunday"
+                ],
+                "schedule": "specific",
+                "schedule_from": null,
+                "schedule_to": null,
+                "timezone": "Europe/Paris"
+            },
+            "monitoring": false,
+            "ssh_access": {
+                "type": "disabled",
+                "welcome_message": "Authorized users only.",
+                "ssh_public_keys": []
+            },
+            "ssl_server_certificates": null,
+            "trusted_ca_certificate": null,
+            "apps": [
+                {
+                    "name": "DB",
+                    "status": "Connected"
+                },
+                {
+                    "name": "WEC",
+                    "status": "Connected"
+                },
+                {
+                    "name": "DSPM Database",
+                    "status": "Connected"
+                }
+            ]
+        }
+    ]
+}
