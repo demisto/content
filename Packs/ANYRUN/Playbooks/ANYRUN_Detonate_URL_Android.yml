@@ -1,6 +1,6 @@
 id: ANYRUN Detonate Url Android
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate Url Android
 description: This playbook submits a URL extracted from an indicator to the ANY.RUN cloud sandbox for dynamic analysis in an Android environment. It automates the analysis of potentially malicious URLs on Android OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -238,6 +238,8 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      queue_enable:
+        simple: 'true'
       user_tags:
         simple: ${inputs.user_tags}
       case_id:
@@ -291,7 +293,7 @@ tasks:
       {
         "position": {
           "x": 647.5,
-          "y": 1875
+          "y": 2225
         }
       }
     note: false
@@ -320,7 +322,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 2575
+          "y": 2925
         }
       }
     note: false
@@ -444,7 +446,7 @@ tasks:
       {
         "position": {
           "x": 275,
-          "y": 1350
+          "y": 1700
         }
       }
     note: false
@@ -475,13 +477,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateUrlAndroid.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateUrlAndroid.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1175
+          "y": 1525
         }
       }
     note: false
@@ -520,7 +526,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2050
+          "y": 2400
         }
       }
     note: false
@@ -566,7 +572,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2225
+          "y": 2575
         }
       }
     note: false
@@ -609,7 +615,7 @@ tasks:
       {
         "position": {
           "x": 630,
-          "y": 2410
+          "y": 2760
         }
       }
     note: false
@@ -617,6 +623,132 @@ tasks:
     ignoreworker: false
     skipunavailable: false
     quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: 792bb718-18ac-4e29-9467-9ff19e16d8c2
+    type: condition
+    task:
+      id: 792bb718-18ac-4e29-9467-9ff19e16d8c2
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateUrlAndroid.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 1175
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: cec59875-ffa7-445b-8f71-471a99de8d91
+    type: regular
+    task:
+      id: cec59875-ffa7-445b-8f71-471a99de8d91
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateUrlAndroid.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateUrlAndroid
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1350
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: 6a7fd3a5-2070-4b13-893f-f66a7fa1e7e3
+    type: regular
+    task:
+      id: 6a7fd3a5-2070-4b13-893f-f66a7fa1e7e3
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlAndroid.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateUrlAndroid
+      deadline:
+        simple: ${ANYRUN_DetonateUrlAndroid.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 500,
+          "y": 1350
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
   "50":
@@ -651,7 +783,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1525
+          "y": 1875
         }
       }
     note: false
@@ -695,7 +827,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1700
+          "y": 2050
         }
       }
     note: false
@@ -845,6 +977,9 @@ outputSections:
 outputs:
 - contextPath: ANYRUN_DetonateUrlAndroid.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateUrlAndroid.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.

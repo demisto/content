@@ -229,11 +229,34 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-windows
     description: 'Performs file analysis using a Windows VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileWindows.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -393,11 +416,34 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-windows
     description: 'Performs URL analysis using a Windows VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlWindows.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'XSOAR Incident file data.'
@@ -555,11 +601,34 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-linux
     description: 'Performs file analysis using a Linux VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileLinux.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -699,11 +768,34 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-linux
     description: 'Performs URL analysis using a Linux VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlLinux.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'XSOAR Entry ID.'
@@ -820,11 +912,34 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-android
     description: 'Performs file analysis using an Android VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileAndroid.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -947,11 +1062,73 @@ script:
       predefined:
       - 'true'
       - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-android
     description: 'Performs a URL analysis using an Android VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlAndroid.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
+      type: String
+  - name: anyrun-wait-for-analysis
+    description: 'Waits for one queued or running analysis to finish using scheduled status checks.'
+    outputs:
+    - contextPath: ANYRUN.AnalysisWait.TaskID
+      description: 'Real task UUID after completion.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.SandboxURL
+      description: 'Link to the analysis.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.Status
+      description: 'Analysis status.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.Completion
+      description: 'Final task ID and verdict as JSON for the verdict step.'
+      type: String
+    polling: true
+    arguments:
+    - name: queue_id
+      description: Queue ID or unresolved submission ID. Supply either queue_id or task_uuid.
+      type: String
+    - name: task_uuid
+      description: Task UUID of an analysis that has started.
+      type: String
+    - name: until_started
+      description: End the queue step with the interactive link when the real task UUID is available.
+      type: boolean
+      hidden: true
+    - name: detonation
+      description: Original detonation context for the resolved task.
+      hidden: true
+      type: String
+    - name: deadline
+      description: Fixed polling deadline in Unix seconds.
+      hidden: true
+      type: String
+    - name: failures
+      description: Consecutive transient status read failures.
+      hidden: true
       type: String
   - name: anyrun-get-user-limits
     description: 'Get user available limits to perform the Sandbox analysis.'
@@ -987,12 +1164,12 @@ script:
       description: 'Defines limits for parallel runs.'
       type: String
   - arguments:
-    - auto: PREDEFINED
-      description: 'Whether to get team history (true) or your own history (false).'
+    - description: 'Whether to get team history (true) or your own history (false).'
       name: team
-      defaultValue: false
       required: false
       type: boolean
+      auto: PREDEFINED
+      defaultValue: false
       predefined:
       - 'true'
       - 'false'
@@ -1059,7 +1236,7 @@ script:
     name: anyrun-delete-task
     description: 'Deletes analysis task according to specified task uuid.'
   - arguments:
-    - description: 'Sandbox task uuid.'
+    - description: "Sandbox task uuid."
       name: task_uuid
       required: true
       type: String
@@ -1823,6 +2000,14 @@ script:
       name: task_uuid
       required: true
       type: String
+    - name: completed_only
+      description: Use the final result after the playbook has waited for completion.
+      type: boolean
+      hidden: true
+    - name: completion
+      description: Task ID and final verdict returned by anyrun-wait-for-analysis.
+      type: String
+      hidden: true
     name: anyrun-get-analysis-verdict
     description: "Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity."
     outputs:

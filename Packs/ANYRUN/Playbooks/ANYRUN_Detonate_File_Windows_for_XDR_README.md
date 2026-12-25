@@ -1,5 +1,7 @@
 This playbook submits a file retrieved from a Cortex XDR endpoint to the ANY.RUN Cloud Sandbox for dynamic analysis in a Windows environment. It automates malware detonation and behavior observation on Windows OS.
 
+The playbook enables ANY.RUN queueing. When all slots are busy, it shows the queue ID and checks for an available slot. When the task starts, the detonation or queue step returns the interactive analysis link. Both paths then check for completion by task UUID. This requires Cortex XSOAR 6.2 or later or Cortex XSIAM.
+
 For malicious or suspicious verdicts, the playbook posts the executive summary in the War Room, followed by the execution flow or, if unavailable, the attack chain. It then attaches the Tier1 HTML report. If Tier1 is unavailable, it requests the full HTML report. Each report step has a 60-second timeout. Missing reports do not block IOC processing.
 
 ## Dependencies
@@ -27,6 +29,7 @@ This playbook does not use any sub-playbooks.
 
 * anyrun-detonate-file-windows
 * anyrun-get-analysis-report
+* anyrun-wait-for-analysis
 * anyrun-get-analysis-verdict
 * core-add-indicator-rule
 * core-retrieve-file-details
@@ -75,6 +78,7 @@ This playbook does not use any sub-playbooks.
 | SelectedOriginalFile.EntryID | The War Room EntryID of the selected original file sent to ANY.RUN. | String |
 | SelectedOriginalFile.Name | The name of the selected original file. | String |
 | ANYRUN_DetonateFileWindows.TaskID | The ANY.RUN task UUID. | String |
+| ANYRUN_DetonateFileWindows.SandboxURL | Link to the ANY.RUN analysis. | String |
 | ANYRUN.SandboxAnalysisReportVerdict | The ANY.RUN verdict. | String |
 | ANYRUN.IOCs | The IOCs extracted from the ANY.RUN report. | Unknown |
 | ANYRUN.IOCDetails | The detailed IOC objects prepared for Cortex XDR indicator rules. | Unknown |

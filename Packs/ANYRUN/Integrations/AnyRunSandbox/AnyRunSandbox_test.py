@@ -1,3 +1,6 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator
 from typing import Any
 
 from email import policy
@@ -5,25 +8,15 @@ from email.parser import BytesParser
 
 import pytest
 from anyrun import RunTimeException
-from anyrun.connectors.sandbox.operation_systems import WindowsConnector, LinuxConnector, AndroidConnector
+from anyrun.connectors.sandbox.operation_systems import WindowsConnector
 
 import AnyRunSandbox as sandbox
-from AnyRunSandbox import get_authentication, build_context_path
+from AnyRunSandbox import get_authentication
 
 
 def test_get_authentication_add_a_valid_prefix():
     params = {"credentials": {"password": "asdAD13SADm1"}}
     assert get_authentication(params) == "API-KEY asdAD13SADm1"
-
-
-def test_build_context_path_returns_a_valid_path_according_to_the_connector_instance():
-    assert build_context_path("file", WindowsConnector(api_key="test")) == "ANYRUN_DetonateFileWindows.TaskID"
-    assert build_context_path("file", LinuxConnector(api_key="test")) == "ANYRUN_DetonateFileLinux.TaskID"
-    assert build_context_path("file", AndroidConnector(api_key="test")) == "ANYRUN_DetonateFileAndroid.TaskID"
-
-    assert build_context_path("url", WindowsConnector(api_key="test")) == "ANYRUN_DetonateUrlWindows.TaskID"
-    assert build_context_path("url", LinuxConnector(api_key="test")) == "ANYRUN_DetonateUrlLinux.TaskID"
-    assert build_context_path("url", AndroidConnector(api_key="test")) == "ANYRUN_DetonateUrlAndroid.TaskID"
 
 
 @pytest.mark.parametrize("enabled", ["Disabled", None, "", "Enabled", False, "false"])
@@ -124,7 +117,6 @@ def test_detonation_sends_selected_tags_and_teamspace_fields(
     expected: dict,
 ) -> None:
     params = {"credentials": {"password": "test-key"}, "team_id": "team", "customer_id": "customer", **settings}
-    mocker.patch.object(sandbox, "wait_for_task_uuid", return_value="task-id")
     mocker.patch.object(sandbox, "return_results")
     mocker.patch.object(
         sandbox, "get_file_content", side_effect=lambda args: {**args, "file_content": b"sample", "filename": "sample.txt"}
@@ -145,9 +137,377 @@ def test_detonation_sends_selected_tags_and_teamspace_fields(
         }
     submission_fields = {"user_tags", "teamId", "customerId", "caseId", "newCase", "viewAsNoCase"}
     assert {key: fields[key] for key in fields.keys() & submission_fields} == expected_fields
-    assert "create_case" not in fields
+    assert not {"create_case", "queue_enable", "queue_parallel"}.intersection(fields)
     assert requests_mock.call_count == 1
     assert args == original_args
+
+
+QUEUED = {"status": "QUEUED", "task_uuid": None}
+STARTED = {"status": "RUNNING", "task_uuid": "real"}
+RUNNING = {"task": {"uuid": "real", "status": 50, "scores": {"verdict": {"text": "No threats detected"}}}}
+DONE = {"completed": True, "task": {"uuid": "real", "status": 100, "scores": {"verdict": {"text": "Malicious activity"}}}}
+
+
+@pytest.mark.parametrize("os_name", ["windows", "linux", "android"])
+@pytest.mark.parametrize("analysis_type", ["file", "url"])
+@pytest.mark.parametrize("event,status", [(QUEUED, "Queued"), (STARTED, "Started"), ({}, "Pending")])
+def test_submit_once(mocker: Any, requests_mock: Any, os_name: str, analysis_type: str, event: dict, status: str) -> None:
+    mocker.patch.object(sandbox, "is_demisto_version_ge", return_value=True)
+    mocker.patch.object(
+        sandbox, "get_file_content", side_effect=lambda args: {**args, "file_content": b"sample", "filename": "a.txt"}
+    )
+    monitor = mocker.patch.object(sandbox, "read_status", return_value=event)
+    results = mocker.patch.object(sandbox, "return_results")
+    requests_mock.post("https://api.any.run/v1/analysis", status_code=202, json={"data": {"queueTaskId": "submission"}})
+    args = {"queue_enable": "true", **({"obj_url": "https://example.test"} if analysis_type == "url" else {})}
+    getattr(sandbox, f"detonate_{analysis_type}_{os_name}")({}, args)
+    assert requests_mock.call_count == 1
+    assert request_fields(requests_mock.last_request)["queue_parallel"] == ("true" if analysis_type == "file" else True)
+    monitor.assert_awaited_once_with({}, "submission", simplify=True)
+    results.assert_called_once()
+    entry = results.call_args.args[0].to_context()
+    output = entry["EntryContext"][f"ANYRUN_Detonate{analysis_type.title()}{os_name.title()}(true)"]
+    assert output["Status"] == status
+    if status == "Started":
+        assert output["TaskID"] == "real"
+        assert "**Analysis ID** `real`" in entry["HumanReadable"]
+        assert "QueueID" not in output
+        assert "https://app.any.run/tasks/real" in entry["HumanReadable"]
+        assert output["SandboxURL"] == "https://app.any.run/tasks/real"
+    else:
+        assert output["SubmissionID"] == "submission"
+        assert "TaskID" not in output
+        assert ("QueueID" in output) == (status == "Queued")
+        assert "submission" in entry["HumanReadable"]
+        assert "/tasks/" not in entry["HumanReadable"]
+
+
+def test_no_queue_when_false_or_unsupported(mocker: Any, requests_mock: Any) -> None:
+    mocker.patch.object(sandbox, "is_demisto_version_ge", return_value=False)
+    error = mocker.patch.object(sandbox, "return_error")
+    monitor = mocker.patch.object(sandbox, "read_status")
+    requests_mock.post("https://api.any.run/v1/analysis", status_code=429, json={"message": "No available slot"})
+    sandbox.detonate_url_windows({}, {"obj_url": "https://example.test", "queue_enable": True})
+    error.assert_called_once()
+    assert requests_mock.call_count == 0
+    with pytest.raises(RunTimeException, match="No available slot"):
+        sandbox.detonate_url_windows({}, {"obj_url": "https://example.test", "queue_enable": "false"})
+    assert requests_mock.call_count == 1
+    assert "queue_parallel" not in requests_mock.last_request.json()
+    monitor.assert_not_called()
+
+
+def test_long_queue_and_analysis(mocker: Any) -> None:
+    """Simulate six minutes queued and eleven minutes running with a fresh call per tick."""
+    clock = mocker.patch.object(sandbox, "current_time", return_value=1000)
+    monitor = mocker.patch.object(sandbox, "read_status", side_effect=[QUEUED] * 36 + [STARTED] + [RUNNING] * 65 + [DONE])
+    results = mocker.patch.object(sandbox, "return_results")
+    args = {"queue_id": "submission", "detonation": "ANYRUN_DetonateUrlWindows", "file": "never-forward", "obj_url": "private"}
+    links = 0
+    for index in range(103):
+        sandbox.wait_for_analysis({}, args)
+        result = results.call_args.args[0].to_context()
+        links += "Open interactive analysis" in (result["HumanReadable"] or "")
+        if index == 102:
+            assert "PollingCommand" not in result
+            completion = result["EntryContext"]["ANYRUN_DetonateUrlWindows(true)"]["Completion"]
+            assert json.loads(completion) == {"TaskID": "real", "Verdict": "Malicious activity"}
+            assert result["EntryContext"]["ANYRUN_DetonateUrlWindows(true)"] == {
+                "Completion": completion,
+                "TaskID": "real",
+                "Status": "Completed",
+                "SandboxURL": "https://app.any.run/tasks/real",
+            }
+            break
+        assert result["PollingCommand"] == "anyrun-wait-for-analysis"
+        assert result["Timeout"] == "86400"
+        assert int(result["NextRun"]) == 10
+        args = result["PollingArgs"]
+        key = "queue_id" if index < 36 else "task_uuid"
+        assert set(args) == {key, "deadline", "detonation", "failures"}
+        assert args[key] == ("submission" if index < 36 else "real")
+        assert args["deadline"] == "87400"
+        if index not in (0, 36):
+            assert not result["HumanReadable"]
+        clock.return_value += int(result["NextRun"])
+    assert links == 1
+    assert clock.return_value == 2020
+    assert [call.args[1] for call in monitor.await_args_list] == ["submission"] * 37 + ["real"] * 66
+    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": "true", "completion": completion})
+    assert results.call_args.args[0].outputs == "Malicious activity"
+    assert monitor.await_count == 103
+
+
+@pytest.mark.parametrize("event", [QUEUED, {}, {"status": "UNKNOWN"}])
+def test_wait_retries_reads_only(mocker: Any, event: dict) -> None:
+    mocker.patch.object(
+        sandbox, "read_status", side_effect=[TimeoutError(), event, {"status": "COMPLETED", "task_uuid": "real"}, DONE]
+    )
+    results = mocker.patch.object(sandbox, "return_results")
+    args = {"queue_id": "submission"}
+    for _ in range(2):
+        sandbox.wait_for_analysis({}, args)
+        args = results.call_args.args[0].to_context()["PollingArgs"]
+        assert args["queue_id"] == "submission"
+    sandbox.wait_for_analysis({}, args)
+    resolved = results.call_args.args[0].to_context()["PollingArgs"]
+    assert resolved["task_uuid"] == "real"
+    assert "queue_id" not in resolved
+    sandbox.wait_for_analysis({}, resolved)
+    entry = results.call_args.args[0].to_context()
+    assert entry["EntryContext"]["ANYRUN.AnalysisWait(true)"]["TaskID"] == "real"
+    assert "PollingCommand" not in entry
+
+
+@pytest.mark.parametrize("event", [{"status": "CANCELED"}, {"status": "FAILED", "info": "Pre-launch error"}])
+def test_terminal_monitor_error(mocker: Any, event: dict) -> None:
+    mocker.patch.object(sandbox, "read_status", return_value=event)
+    with pytest.raises(RunTimeException, match="submission"):
+        sandbox.wait_for_analysis({}, {"queue_id": "submission"})
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {},
+        {"task_uuid": "a,b"},
+        {"queue_id": "a", "task_uuid": "b"},
+        {"queue_id": "a", "deadline": "1"},
+        {"task_uuid": "wrong"},
+        {"queue_id": "a", "detonation": "untrusted"},
+    ],
+)
+def test_invalid_wait_stops(mocker: Any, args: dict) -> None:
+    mocker.patch.object(sandbox, "read_status", return_value=DONE)
+    error = mocker.patch.object(sandbox, "return_error")
+    result = mocker.patch.object(sandbox, "return_results")
+    sandbox.wait_for_analysis({}, args)
+    error.assert_called_once()
+    result.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        RUNNING,
+        {},
+        {**DONE, "completed": False},
+        {**RUNNING, "completed": True},
+        {"completed": True, "task": {"status": 100, "uuid": "real"}},
+        {"completed": True, "task": {**DONE["task"], "uuid": "wrong"}},
+    ],
+)
+def test_verdict_requires_valid_completion(mocker: Any, event: dict) -> None:
+    mocker.patch.object(sandbox, "read_status", return_value=event)
+    error = mocker.patch.object(sandbox, "return_error")
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True})
+    error.assert_called_once()
+    results.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "completion",
+    [
+        "invalid",
+        "[]",
+        {"TaskID": "other", "Verdict": "Malicious activity"},
+        {"TaskID": "real", "Verdict": " "},
+        {"TaskID": "real"},
+    ],
+)
+def test_invalid_completion_is_rejected_without_reading_again(mocker: Any, completion: str | dict) -> None:
+    monitor = mocker.patch.object(sandbox, "monitor_status")
+    error = mocker.patch.object(sandbox, "return_error")
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True, "completion": completion})
+    error.assert_called_once()
+    monitor.assert_not_called()
+    results.assert_not_called()
+
+
+def test_completed_only_without_handoff_reads_once(mocker: Any) -> None:
+    monitor = mocker.patch.object(sandbox, "read_status", return_value=DONE)
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True})
+    monitor.assert_awaited_once_with({}, "real", simplify=False)
+    assert results.call_args.args[0].outputs == "Malicious activity"
+
+
+def test_wait_rejects_missing_final_verdict(mocker: Any) -> None:
+    mocker.patch.object(sandbox, "read_status", return_value={"completed": True, "task": {"uuid": "real", "status": 100}})
+    error = mocker.patch.object(sandbox, "return_error")
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.wait_for_analysis({}, {"task_uuid": "real"})
+    error.assert_called_once()
+    results.assert_not_called()
+
+
+def test_running_replay_allows_delayed_completion(mocker: Any) -> None:
+    factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
+
+    async def stream() -> AsyncIterator[dict]:
+        yield RUNNING
+        await asyncio.sleep(1.1)
+        yield DONE
+
+    client = factory.return_value.__aenter__.return_value
+    client.get_task_status_async = mocker.Mock(return_value=stream())
+    assert sandbox.monitor_status({}, "real") == DONE
+    client.get_analysis_report_async.assert_not_called()
+
+
+@pytest.mark.parametrize("silent", [False, True])
+def test_read_status_closes_stream_and_session(mocker: Any, silent: bool) -> None:
+    factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
+    closed = mocker.Mock()
+    mocker.patch.object(sandbox, "STATUS_TIMEOUT", 0.05)
+    mocker.patch.object(sandbox, "SHORT_FOLLOWUP_WINDOW", 0.01)
+    mocker.patch.object(sandbox, "REPORT_RESERVE", 0.01)
+
+    async def stream() -> AsyncIterator[dict]:
+        try:
+            if silent:
+                await asyncio.sleep(10)
+            yield QUEUED
+            await asyncio.sleep(10)
+        finally:
+            closed()
+
+    factory.return_value.__aenter__.return_value.get_task_status_async = mocker.Mock(return_value=stream())
+    params = {"enable_teamspace": "Enabled", "team_id": "team", "customer_id": "customer", "root_url": "example.test"}
+    assert sandbox.monitor_status(params, "id", resolve=True) == ({} if silent else QUEUED)
+    closed.assert_called_once()
+    factory.return_value.__aexit__.assert_awaited_once()
+    assert factory.call_args.kwargs["team_id"] == "team"
+    assert factory.call_args.kwargs["root_url"] == "example.test"
+
+
+@pytest.mark.parametrize("first_status", [RUNNING, {}])
+def test_wait_for_started_task_links_once(mocker: Any, first_status: dict) -> None:
+    mocker.patch.object(sandbox, "read_status", side_effect=[first_status, RUNNING])
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.wait_for_analysis({}, {"task_uuid": "real"})
+    first = results.call_args.args[0].to_context()
+    assert "**Analysis ID** `real`" in first["HumanReadable"]
+    assert "[Open interactive analysis](https://app.any.run/tasks/real)" in first["HumanReadable"]
+    assert "SandboxURL" not in first["PollingArgs"]
+
+    sandbox.wait_for_analysis({}, first["PollingArgs"])
+    assert not results.call_args.args[0].to_context()["HumanReadable"]
+
+
+def test_queue_step_returns_visible_link_before_wait_for_completion(mocker: Any) -> None:
+    params = {"root_url": "sandbox.test"}
+    prefix = "ANYRUN_DetonateUrlWindows"
+    args = {"queue_id": "queued", "detonation": prefix, "until_started": "true"}
+    monitor = mocker.patch.object(sandbox, "read_status", side_effect=[QUEUED, STARTED, RUNNING, DONE])
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.wait_for_analysis(params, args)
+    poll = results.call_args.args[0].to_context()
+    assert poll["NextRun"] == "10"
+    assert poll["PollingArgs"]["until_started"] == "true"
+    assert "https://" not in poll["HumanReadable"]
+
+    sandbox.wait_for_analysis(params, poll["PollingArgs"])
+    entry = results.call_args.args[0].to_context()
+    assert "PollingCommand" not in entry
+    url = "https://app.sandbox.test/tasks/real"
+    assert f"[Open interactive analysis]({url})" in entry["HumanReadable"]
+    output = entry["EntryContext"][f"{prefix}(true)"]
+    assert output["SandboxURL"] == url
+    assert output["TaskID"] == "real"
+    assert "**Analysis ID** `real`" in entry["HumanReadable"]
+    assert output["WaitDeadline"] == poll["PollingArgs"]["deadline"]
+
+    sandbox.wait_for_analysis(params, {"task_uuid": output["TaskID"], "detonation": prefix, "deadline": output["WaitDeadline"]})
+    waiting = results.call_args.args[0].to_context()
+    assert f"[Open interactive analysis]({url})" in waiting["HumanReadable"]
+    assert "**Analysis ID** `real`" in waiting["HumanReadable"]
+    assert waiting["Contents"] == {"TaskID": "real", "SandboxURL": url}
+    followup = waiting["PollingArgs"]
+    assert followup["deadline"] == output["WaitDeadline"]
+    assert "queue_id" not in followup
+    sandbox.wait_for_analysis(params, followup)
+    final = results.call_args.args[0].to_context()
+    assert "PollingCommand" not in final
+    assert url in final["HumanReadable"]
+    assert "**Analysis ID** `real`" in final["HumanReadable"]
+    assert [call.args[1] for call in monitor.await_args_list] == ["queued", "queued", "real", "real"]
+
+
+@pytest.mark.parametrize("resolve,events", [(True, [QUEUED, STARTED]), (False, [RUNNING, DONE])])
+def test_replayed_status_before_latest_event(mocker: Any, resolve: bool, events: list[dict]) -> None:
+    factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
+
+    async def updates() -> AsyncIterator[dict]:
+        for event in events:
+            yield event
+        pytest.fail("Did not stop at the decisive event")
+
+    client = factory.return_value.__aenter__.return_value
+    client.get_task_status_async = mocker.Mock(return_value=updates())
+    assert sandbox.monitor_status({}, "real", resolve=resolve) == events[-1]
+    client.get_analysis_report_async.assert_not_called()
+
+
+@pytest.mark.parametrize("status,uuid,completed", [("done", "real", True), ("running", "real", False), ("done", "other", False)])
+def test_manual_stop_requires_matching_final_report(mocker: Any, status: str, uuid: str, completed: bool) -> None:
+    factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
+    client = factory.return_value.__aenter__.return_value
+    results = mocker.patch.object(sandbox, "return_results")
+
+    async def updates() -> AsyncIterator[dict]:
+        yield {"completed": False, "task": {**RUNNING["task"], "actions": {"manualclosed": True}}}
+
+    client.get_task_status_async = mocker.Mock(side_effect=lambda *args, **kwargs: updates())
+    analysis = {"uuid": uuid, "scores": {"verdict": {"threatLevelText": "Malicious activity"}}}
+    client.get_analysis_report_async.return_value = {"data": {"status": status, "analysis": analysis}}
+    sandbox.wait_for_analysis({}, {"task_uuid": "real"})
+    client.get_analysis_report_async.assert_awaited_once_with("real", report_format="json")
+    entry = results.call_args.args[0].to_context()
+    assert ("PollingCommand" not in entry) == completed
+    if completed:
+        completion = entry["EntryContext"]["ANYRUN.AnalysisWait(true)"]["Completion"]
+        sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True, "completion": completion})
+        assert results.call_args.args[0].outputs == "Malicious activity"
+        client.get_task_status_async.assert_called_once()
+        client.get_analysis_report_async.assert_awaited_once()
+
+
+def test_interleaved_waits_keep_distinct_ids(mocker: Any) -> None:
+    mocker.patch.object(
+        sandbox,
+        "read_status",
+        side_effect=[
+            QUEUED,
+            QUEUED,
+            {"status": "RUNNING", "task_uuid": "second"},
+            STARTED,
+            DONE,
+            {**DONE, "task": {**DONE["task"], "uuid": "second"}},
+        ],
+    )
+    results = mocker.patch.object(sandbox, "return_results")
+    states = [{"queue_id": "queue-a"}, {"queue_id": "queue-b"}]
+    for index in (0, 1, 1, 0, 0, 1):
+        sandbox.wait_for_analysis({}, states[index])
+        entry = results.call_args.args[0].to_context()
+        if "PollingArgs" in entry:
+            states[index] = entry["PollingArgs"]
+        else:
+            assert entry["EntryContext"]["ANYRUN.AnalysisWait(true)"]["TaskID"] == ("real", "second")[index]
+
+
+def test_repeated_timeout_and_unknown_id_stop(mocker: Any) -> None:
+    mocker.patch.object(sandbox, "read_status", side_effect=[TimeoutError(), RunTimeException("Canceled", 404)])
+    error = mocker.patch.object(sandbox, "return_error")
+    results = mocker.patch.object(sandbox, "return_results")
+    sandbox.wait_for_analysis({}, {"queue_id": "submission", "failures": "4"})
+    assert "submission" in error.call_args.args[0]
+    with pytest.raises(RunTimeException, match="Canceled"):
+        sandbox.wait_for_analysis({}, {"queue_id": "submission"})
+    results.assert_not_called()
 
 
 @pytest.mark.parametrize("enabled", ["Enabled", "Disabled"])
@@ -236,7 +596,7 @@ def test_ai_report(mocker: Any, report_requests: Any, title: str, output_key: st
 @pytest.mark.parametrize("report", [None, {}, {"aiSummary": None}, {"aiSummary": {"Executive summary": " ", "Attack chain": []}}])
 def test_unavailable_ai_summary(report: Any) -> None:
     result = sandbox.ai_summary_result(report, "task")
-    assert result.readable_output == "No AI summary available for task task."
+    assert result.readable_output == "No AI summary available for analysis task."
     assert result.outputs == {"TaskID": "task"}
 
 

@@ -1,9 +1,13 @@
+import asyncio
 import json
 import re
-from contextlib import closing
+from collections.abc import AsyncIterator
+from contextlib import aclosing, closing, suppress
 from datetime import UTC, datetime, timedelta
 from html import escape
+from time import time as current_time
 
+import aiohttp
 from anyrun import RunTimeException
 from anyrun.connectors import SandboxConnector
 from anyrun.connectors.sandbox.base_connector import BaseSandboxConnector
@@ -58,6 +62,22 @@ DEFAULT_ROOT_URL = "any.run"
 IOC_EXPIRATION_DAYS = 30
 VERDICT_MONITOR_ATTEMPTS = 3
 MONITOR_RECONNECT_DELAY_SECONDS = 3
+WAIT_COMMAND = "anyrun-wait-for-analysis"
+POLL_INTERVAL = 10
+STATUS_TIMEOUT = 10
+SHORT_FOLLOWUP_WINDOW = 1
+REPORT_RESERVE = 2
+WAIT_TIMEOUT = 24 * 60 * 60
+MAX_READ_FAILURES = 5
+
+DETONATION_PREFIXES = {
+    ("file", WindowsConnector): "ANYRUN_DetonateFileWindows",
+    ("file", LinuxConnector): "ANYRUN_DetonateFileLinux",
+    ("file", AndroidConnector): "ANYRUN_DetonateFileAndroid",
+    ("url", WindowsConnector): "ANYRUN_DetonateUrlWindows",
+    ("url", LinuxConnector): "ANYRUN_DetonateUrlLinux",
+    ("url", AndroidConnector): "ANYRUN_DetonateUrlAndroid",
+}
 
 
 def get_teamspace_parameters(params: dict) -> dict[str, str]:
@@ -129,38 +149,256 @@ def get_file_content(args: dict) -> dict:  # pragma: no cover
     return args
 
 
-def build_context_path(analysis_type: str, connector: WindowsConnector | LinuxConnector | AndroidConnector) -> str | None:
-    if analysis_type == "file":
-        if isinstance(connector, WindowsConnector):
-            return "ANYRUN_DetonateFileWindows.TaskID"
-        elif isinstance(connector, LinuxConnector):
-            return "ANYRUN_DetonateFileLinux.TaskID"
-        elif isinstance(connector, AndroidConnector):
-            return "ANYRUN_DetonateFileAndroid.TaskID"
-        return None
-    elif analysis_type == "url":
-        if isinstance(connector, WindowsConnector):
-            return "ANYRUN_DetonateUrlWindows.TaskID"
-        elif isinstance(connector, LinuxConnector):
-            return "ANYRUN_DetonateUrlLinux.TaskID"
-        elif isinstance(connector, AndroidConnector):
-            return "ANYRUN_DetonateUrlAndroid.TaskID"
-        return None
-    return None
+def is_completed(event: dict) -> bool:
+    """Only a final event with a finished task can supply a verdict."""
+    return event.get("completed") is True and (event.get("task") or {}).get("status") == 100
 
 
-def wait_for_task_uuid(connector: BaseSandboxConnector, submission_id: str) -> str | None:
-    """Resolve a possible queue ID to the interactive analysis UUID."""
-    with closing(connector.get_task_status(submission_id)) as statuses:
-        for status in statuses:
-            if status["status"] in ("FAILED", "CANCELED"):
-                return_error(status.get("info") or f"Analysis {status['status'].lower()}.")
-                return None
-            if task_uuid := status.get("task_uuid"):
-                demisto.debug(f"ANY.RUN submission {submission_id} resolved to task {task_uuid}.")
-                return task_uuid
-    return_error("Status stream ended without a task UUID.")
-    return None
+def needs_report(task: dict) -> bool:
+    """A manual stop or expired runtime can leave the monitor without its final event."""
+    return bool((task.get("actions") or {}).get("manualclosed") or task.get("status") == 100 or task.get("remaining") == 0)
+
+
+def status_is_decisive(event: dict, identifier: str, simplify: bool) -> bool:
+    """Stop reading on resolution, a terminal event or an unexpected task."""
+    if simplify:
+        return bool(event.get("task_uuid")) or event.get("status") in ("FAILED", "CANCELED")
+    task = event.get("task") or {}
+    return bool(
+        event.get("error")
+        or is_completed(event)
+        or task.get("status") == -1
+        or task.get("uuid") not in (None, identifier)
+        or re.search("cancel|unknown", event.get("message") or "", re.I)
+    )
+
+
+async def latest_status(events: AsyncIterator[dict], identifier: str, simplify: bool, deadline: float) -> dict:
+    """A reopened stream can replay an earlier state before delivering the latest one."""
+    event: dict = await anext(events, {})
+    if status_is_decisive(event, identifier, simplify):
+        return event
+    # Allow a replayed running event to catch up. Leave time for report confirmation and cleanup.
+    if simplify or needs_report(event.get("task") or {}):
+        deadline = min(deadline, asyncio.get_running_loop().time() + SHORT_FOLLOWUP_WINDOW)
+    with suppress(TimeoutError):
+        async with asyncio.timeout_at(deadline):
+            async for update in events:
+                event = update
+                if status_is_decisive(event, identifier, simplify):
+                    break
+    return event
+
+
+async def confirm_manual_stop(connector: BaseSandboxConnector, identifier: str, event: dict) -> dict:
+    """A close request alone is insufficient. Require a finished report for this exact task."""
+    task = event.get("task") or {}
+    if event.get("error") or task.get("uuid") != identifier or task.get("status") == -1:
+        return event
+    if is_completed(event):
+        return event
+    if not needs_report(task):
+        return event
+    report = await connector.get_analysis_report_async(identifier, report_format="json")
+    data = report.get("data", {}) if isinstance(report, dict) else {}
+    analysis = data.get("analysis") or {}
+    if data.get("status") != "done" or analysis.get("uuid") != identifier:
+        return event
+    verdict = demisto.get(analysis, "scores.verdict.threatLevelText")
+    return {"completed": True, "task": {"uuid": identifier, "status": 100, "scores": {"verdict": {"text": verdict}}}}
+
+
+async def read_status(params: dict, identifier: str, simplify: bool) -> dict:
+    """Bound the entire status check, including any report confirmation."""
+    deadline = asyncio.get_running_loop().time() + STATUS_TIMEOUT
+    async with (
+        asyncio.timeout_at(deadline),
+        SandboxConnector.windows(
+            get_authentication(params),
+            integration=VERSION,
+            trust_env=argToBoolean(params.get("proxy", False)),
+            verify_ssl=not argToBoolean(params.get("insecure", False)),
+            root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+            **get_teamspace_parameters(params),
+        ) as connector,
+    ):
+        async with aclosing(connector.get_task_status_async(identifier, simplify=simplify)) as events:
+            event = await latest_status(events, identifier, simplify, deadline - REPORT_RESERVE)
+        return event if simplify else await confirm_manual_stop(connector, identifier, event)
+
+
+def monitor_status(params: dict, identifier: str, *, resolve: bool = False) -> dict:
+    """An empty result means a transient read failure, never successful completion."""
+    try:
+        event = asyncio.run(read_status(params, identifier, simplify=resolve))
+    except RunTimeException as exc:
+        if exc.status_code and int(exc.status_code) not in (408, 429) and int(exc.status_code) < 500:
+            raise RunTimeException(f"ANY.RUN monitor {identifier}: {exc.description}", exc.status_code) from exc
+        demisto.debug(f"Transient ANY.RUN monitor error for {identifier}: {exc}")
+        return {}
+    except (TimeoutError, aiohttp.ClientError, OSError, json.JSONDecodeError) as exc:
+        demisto.debug(f"ANY.RUN monitor read failed for {identifier}: {exc}")
+        return {}
+
+    # Use the SDK's queue classification until we know the real UUID. Only raw events
+    # expose the separate completion flag needed to rule out provisional verdicts.
+    if resolve:
+        status = event.get("status")
+        if status in ("FAILED", "CANCELED"):
+            raise RunTimeException(f"ANY.RUN submission {identifier}: {event.get('info') or status}")
+        return event if status == "QUEUED" or event.get("task_uuid") else {}
+
+    task = event.get("task") or {}
+    message = event.get("message") or ""
+    if event.get("error") or task.get("status") == -1 or (not task and re.search("cancel|unknown", message, re.I)):
+        raise RunTimeException(f"ANY.RUN analysis {identifier} failed: {message or 'Task failed.'}")
+    return event if task.get("uuid") and isinstance(task.get("status"), int) else {}
+
+
+def analysis_url(params: dict, task_uuid: str) -> str:
+    return f"https://app.{params.get('root_url') or DEFAULT_ROOT_URL}/tasks/{task_uuid}"
+
+
+def started_result(params: dict, task_uuid: str, prefix: str, deadline: int | None = None) -> CommandResults:
+    """Publish a real analysis link and the task UUID at the existing detonation path."""
+    url = analysis_url(params, task_uuid)
+    task = {"TaskID": task_uuid, "Status": "Started", "SandboxURL": url}
+    if deadline is not None:
+        task["WaitDeadline"] = str(deadline)
+    return CommandResults(
+        readable_output=f"[Open interactive analysis]({url})\n\n**Analysis ID** `{task_uuid}`",
+        raw_response=task,
+        outputs={
+            "ANYRUN(true)": {"SandboxURL": f"Link to the interactive analysis: {url}"},
+            f"{prefix}(true)": task,
+        },
+        ignore_auto_extract=True,
+    )
+
+
+def submission_result(params: dict, submission_id: str, prefix: str) -> CommandResults:
+    """The SDK returns the same string type for queue IDs and task IDs. Ask the monitor once."""
+    event = monitor_status(params, submission_id, resolve=True)
+    if task_uuid := event.get("task_uuid"):
+        return started_result(params, task_uuid, prefix, int(current_time()) + WAIT_TIMEOUT)
+
+    output = {"SubmissionID": submission_id, "Status": "Pending"}
+    notice = f"ANY.RUN submission accepted. Waiting for status. Submission ID: `{submission_id}`"
+    if event.get("status") == "QUEUED":
+        output.update(Status="Queued", QueueID=submission_id)
+        notice = f"ANY.RUN analysis queued. It will start when a slot opens. Queue ID: `{submission_id}`"
+    return CommandResults(
+        readable_output=notice,
+        raw_response=output,
+        outputs={f"{prefix}(true)": output},
+        ignore_auto_extract=True,
+    )
+
+
+def wait_notice(params: dict, args: dict) -> CommandResults:
+    """Show a link with the real task ID on the first poll only."""
+    if "failures" in args:
+        return CommandResults()
+    if task_uuid := args.get("task_uuid"):
+        url = analysis_url(params, task_uuid)
+        return CommandResults(
+            readable_output=(
+                f"Waiting for ANY.RUN analysis to complete.\n\n**Analysis ID** `{task_uuid}` — [Open interactive analysis]({url})"
+            ),
+            raw_response={"TaskID": task_uuid, "SandboxURL": url},
+            ignore_auto_extract=True,
+        )
+    return CommandResults(readable_output=f"Waiting for ANY.RUN submission `{args['queue_id']}` to start.")
+
+
+def schedule_check(
+    params: dict, args: dict, deadline: int, failures: int, result: CommandResults | None = None
+) -> CommandResults:
+    """Only schedule a monitor read. Never copy the detonation arguments into a poll."""
+    identifier_key = "task_uuid" if args.get("task_uuid") else "queue_id"
+    next_args = {identifier_key: args[identifier_key], "deadline": str(deadline), "failures": str(failures)}
+    if args.get("detonation"):
+        next_args["detonation"] = args["detonation"]
+    if argToBoolean(args.get("until_started") or False):
+        next_args["until_started"] = "true"
+    interval = POLL_INTERVAL
+    if failures:
+        interval = min(60, POLL_INTERVAL * 2 ** (failures - 1))
+    if result is None:
+        result = wait_notice(params, args)
+    result.scheduled_command = ScheduledCommand(
+        command=WAIT_COMMAND, args=next_args, next_run_in_seconds=interval, timeout_in_seconds=WAIT_TIMEOUT
+    )
+    return result
+
+
+def wait_for_analysis(params: dict, args: dict) -> None:
+    """Resolve a queue ID once, then poll the real task until its completion event."""
+    if bool(args.get("task_uuid")) == bool(args.get("queue_id")):
+        return_error("Provide exactly one ANY.RUN queue_id or task_uuid.")
+        return
+    identifier = args.get("task_uuid") or args["queue_id"]
+    if not isinstance(identifier, str) or not identifier.strip() or "," in identifier:
+        return_error("Provide a single ANY.RUN identifier.")
+        return
+    prefix = args.get("detonation") or "ANYRUN.AnalysisWait"
+    if prefix != "ANYRUN.AnalysisWait" and prefix not in DETONATION_PREFIXES.values():
+        return_error("Invalid ANY.RUN detonation output path.")
+        return
+    deadline = int(args.get("deadline") or int(current_time()) + WAIT_TIMEOUT)
+    if current_time() >= deadline:
+        return_error(f"ANY.RUN wait timed out for {identifier}. Resume monitoring with {WAIT_COMMAND}.")
+        return
+    event = monitor_status(params, identifier, resolve=bool(args.get("queue_id")))
+    if not event:
+        failures = int(args.get("failures") or 0) + 1
+        if failures >= MAX_READ_FAILURES:
+            return_error(f"Could not read ANY.RUN status for {identifier} after {failures} attempts. Resume with {WAIT_COMMAND}.")
+            return
+        return_results(schedule_check(params, args, deadline, failures))
+        return
+    return_task_status(params, args, prefix, event, deadline)
+
+
+def return_task_status(params: dict, args: dict, prefix: str, event: dict, deadline: int) -> None:
+    """Pin the first real UUID and show the interactive link once."""
+    if args.get("queue_id"):
+        if task_uuid := event.get("task_uuid"):
+            result = started_result(params, task_uuid, prefix, deadline)
+            if argToBoolean(args.get("until_started") or False):
+                # End the queue step with a normal, visible result before the separate task wait.
+                return_results(result)
+            else:
+                return_results(schedule_check(params, {**args, "task_uuid": task_uuid}, deadline, 0, result))
+        else:
+            return_results(schedule_check(params, args, deadline, 0))
+        return
+
+    task = event["task"]
+    task_uuid = task["uuid"]
+    if args["task_uuid"] != task_uuid:
+        return_error(f"ANY.RUN monitor returned task {task_uuid} instead of {args['task_uuid']}.")
+        return
+    if not is_completed(event):
+        return_results(schedule_check(params, args, deadline, 0))
+        return
+    verdict = final_verdict(task, task_uuid)
+    if not verdict:
+        return
+    url = analysis_url(params, task_uuid)
+    output = {
+        "TaskID": task_uuid,
+        "Status": "Completed",
+        "SandboxURL": url,
+        "Completion": json.dumps({"TaskID": task_uuid, "Verdict": verdict}),
+    }
+    return_results(
+        CommandResults(
+            readable_output=f"[Open completed analysis]({url}) — **Analysis ID** `{task_uuid}`",
+            outputs={f"{prefix}(true)": output},
+            ignore_auto_extract=True,
+        )
+    )
 
 
 def start_analyse(
@@ -177,13 +415,13 @@ def start_analyse(
     :param analysis_type: ANY.RUN Sandbox submission type
     :param connector: ANY.RUN connector instance
     """
-    task_path = build_context_path(analysis_type, connector)
-    if not task_path:
+    prefix = DETONATION_PREFIXES.get((analysis_type, type(connector)))
+    if not prefix:
         return_error("Unsupported ANY.RUN analysis type or connector.")
         return
 
     args = get_analysis_arguments(params, args)
-    args["queue_parallel"] = True
+    args["queue_parallel"] = argToBoolean(args.pop("queue_enable", False) or False)
     if analysis_type == "file":
         args = get_file_content(args)
         submission_id = connector.run_file_analysis(**args)
@@ -193,26 +431,10 @@ def start_analyse(
     if not submission_id:
         return_error("ANY.RUN returned no submission ID.")
         return
-    task_uuid = wait_for_task_uuid(connector, submission_id) if args["queue_parallel"] else submission_id
-    if not task_uuid:
-        return
-
-    root_url = params.get("root_url") or DEFAULT_ROOT_URL
-    url = f"https://app.{root_url}/tasks/{task_uuid}"
-    task_prefix, task_key = task_path.rsplit(".", 1)
-
-    return_results(
-        CommandResults(
-            readable_output=f"[Open interactive analysis]({url})\n\n**Task ID** `{task_uuid}`",
-            raw_response={"SandboxURL": url, "TaskID": task_uuid},
-            # Use the same (true) update syntax as replace_existing for both context paths.
-            outputs={
-                "ANYRUN(true)": {"SandboxURL": f"Link to the interactive analysis: {url}"},
-                f"{task_prefix}(true)": {task_key: task_uuid},
-            },
-            ignore_auto_extract=True,
-        )
-    )
+    if args["queue_parallel"]:
+        return_results(submission_result(params, submission_id, prefix))
+    else:
+        return_results(started_result(params, submission_id, prefix))
 
 
 def detonate_entity_windows(params: dict, args: dict, analysis_type: str) -> None:  # pragma: no cover
@@ -326,17 +548,42 @@ def get_final_verdict(connector: BaseSandboxConnector, task_uuid: str) -> str | 
                 return None
 
             # Running tasks can already have a provisional verdict.
-            if event.get("completed") is not True or task.get("status") != 100:
+            if not is_completed(event):
                 continue
-            if task.get("uuid") != task_uuid:
-                return_error(f"ANY.RUN monitor returned task {task.get('uuid')} instead of {task_uuid}.")
-                return None
-            verdict = demisto.get(task, "scores.verdict.text")
-            if not isinstance(verdict, str) or not verdict.strip():
-                return_error(f"ANY.RUN completed task {task_uuid} without a final verdict.")
-                return None
-            return verdict.strip()
+            return final_verdict(task, task_uuid)
     raise EOFError(f"ANY.RUN monitor ended before analysis {task_uuid} completed.")
+
+
+def final_verdict(task: dict, task_uuid: str) -> str | None:
+    return validate_verdict(task_uuid, task.get("uuid"), demisto.get(task, "scores.verdict.text"))
+
+
+def validate_verdict(task_uuid: str, returned_uuid: object, verdict: object) -> str | None:
+    if returned_uuid != task_uuid:
+        return_error(f"ANY.RUN returned task {returned_uuid} instead of {task_uuid}.")
+        return None
+    if not isinstance(verdict, str) or not verdict.strip():
+        return_error(f"ANY.RUN completed task {task_uuid} without a final verdict.")
+        return None
+    return verdict.strip()
+
+
+def completed_verdict(params: dict, task_uuid: str, completion: str | dict | None) -> str | None:
+    """Reuse the wait result, including its task ID. Older playbooks supply only completed_only."""
+    if completion is None:
+        event = monitor_status(params, task_uuid)
+        if not is_completed(event):
+            return_error(f"ANY.RUN could not confirm completion of task {task_uuid}.")
+            return None
+        return final_verdict(event["task"], task_uuid)
+
+    if isinstance(completion, str):
+        with suppress(json.JSONDecodeError):
+            completion = json.loads(completion)
+    if not isinstance(completion, dict):
+        return_error("Invalid ANY.RUN completion result.")
+        return None
+    return validate_verdict(task_uuid, completion.get("TaskID"), completion.get("Verdict"))
 
 
 def get_analysis_verdict(params: dict, args: dict) -> None:
@@ -346,20 +593,23 @@ def get_analysis_verdict(params: dict, args: dict) -> None:
         return
     task_uuid = task_ids[0]
 
-    with SandboxConnector.windows(
-        get_authentication(params),
-        integration=VERSION,
-        enable_requests=True,
-        trust_env=argToBoolean(params.get("proxy", False)),
-        verify_ssl=not argToBoolean(params.get("insecure", False)),
-        root_url=params.get("root_url") or DEFAULT_ROOT_URL,
-        **get_teamspace_parameters(params),
-    ) as connector:
-        try:
-            verdict = get_final_verdict(connector, task_uuid)
-        except EOFError as error:
-            return_error(str(error))
-            return
+    if argToBoolean(args.get("completed_only") or False):
+        verdict = completed_verdict(params, task_uuid, args.get("completion"))
+    else:
+        with SandboxConnector.windows(
+            get_authentication(params),
+            integration=VERSION,
+            enable_requests=True,
+            trust_env=argToBoolean(params.get("proxy", False)),
+            verify_ssl=not argToBoolean(params.get("insecure", False)),
+            root_url=params.get("root_url") or DEFAULT_ROOT_URL,
+            **get_teamspace_parameters(params),
+        ) as connector:
+            try:
+                verdict = get_final_verdict(connector, task_uuid)
+            except EOFError as error:
+                return_error(str(error))
+                return
 
     if verdict:
         return_results(
@@ -536,7 +786,7 @@ def ai_summary_result(report: object, task_uuid: str) -> CommandResults:
             break
 
     return CommandResults(
-        readable_output="\n\n".join(readable) or f"No AI summary available for task {task_uuid}.",
+        readable_output="\n\n".join(readable) or f"No AI summary available for analysis {task_uuid}.",
         outputs_prefix="ANYRUN.AISummary",
         outputs=outputs,
         raw_response=report,
@@ -624,6 +874,8 @@ def main():  # pragma: no cover
             download_analysis_sample(params, args, "pcap")
         elif demisto.command() == "anyrun-download-analysis-sample":
             download_analysis_sample(params, args, "file")
+        elif demisto.command() == WAIT_COMMAND:
+            wait_for_analysis(params, args)
         elif demisto.command() == "anyrun-get-analysis-verdict":
             get_analysis_verdict(params, args)
         elif demisto.command() == "anyrun-get-user-limits":

@@ -42,11 +42,25 @@ Integration is officially supported from XSOAR 8.x
 | Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
 | Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
 
-## Parallel queue
+## Analysis queue
 
-**Enable Parallel Queue** defaults to **Disabled**. If all ANY.RUN analysis slots are busy, file and URL submissions fail.
-Select **Enabled** to queue submissions until a slot opens. The detonation command waits for the analysis to start, then returns the interactive link and analysis UUID.
-This setting applies to all six detonation commands independently of Teamspace.
+All six file and URL commands accept `queue_enable`. It defaults to `false`, so a busy sandbox returns the original capacity error. The detonation playbooks set it to `true`. Queueing requires Cortex XSOAR 6.2 or later or Cortex XSIAM.
+
+When queueing is enabled, the integration submits once and checks the submission status. The response determines what to monitor.
+
+| Status | Result | Next command |
+| --- | --- | --- |
+| Started | The analysis ID and interactive link | `!anyrun-wait-for-analysis task_uuid="<TaskID>"` |
+| Queued | Queue ID, also available as SubmissionID | `!anyrun-wait-for-analysis queue_id="<QueueID>"` |
+| Pending | Submission ID, when the initial status could not be confirmed | `!anyrun-wait-for-analysis queue_id="<SubmissionID>"` |
+
+When an analysis starts, the detonation or queue step shows **Open interactive analysis** and **Analysis ID**. The first wait message and the completion result also show the ID and link. Playbooks and scripts read the same ID from `TaskID` and pass it as `task_uuid`. The link remains available in `SandboxURL`.
+
+The playbooks schedule the next normal check after 10 seconds. Each status check has a 10-second time limit. Transient read errors use a longer retry delay of up to 60 seconds. If a manual stop leaves an inconclusive monitor event, the integration checks for a finished JSON report with the same UUID before accepting a verdict.
+
+The 24-hour polling limit is independent of the sandbox runtime (`opt_timeout`). If monitoring stops, resume the wait with the last known ID and the same integration instance. Submitting the file or URL again creates another analysis.
+
+For concurrent runs in the same incident, invoke each playbook in a private sub-playbook context. The playbooks retain their original shared task and verdict output paths.
 
 ## Teamspace
 
@@ -77,7 +91,7 @@ For example, `!anyrun-detonate-url-windows obj_url="https://example.com" user_ta
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
-File and URL detonation commands return the interactive link and task ID in one War Room entry as soon as the analysis starts.
+A detonation returns the interactive link and task ID immediately if the task has started. Otherwise, it returns the submission status and ID.
 
 ### anyrun-detonate-file-windows
 
@@ -114,12 +128,18 @@ Perform File analysis using Windows VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileWindows.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileWindows.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileWindows.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileWindows.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileWindows.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileWindows.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-windows
 
@@ -153,12 +173,18 @@ Perform URL analysis using Windows VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlWindows.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlWindows.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlWindows.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlWindows.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlWindows.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlWindows.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-file-linux
 
@@ -192,12 +218,18 @@ Perform File analysis using Linux VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileLinux.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileLinux.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileLinux.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileLinux.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileLinux.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileLinux.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-linux
 
@@ -229,12 +261,18 @@ Perform URL analysis using Linux VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlLinux.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlLinux.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlLinux.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlLinux.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlLinux.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlLinux.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-file-android
 
@@ -264,12 +302,18 @@ Perform File analysis using Android VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileAndroid.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileAndroid.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileAndroid.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileAndroid.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileAndroid.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileAndroid.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-android
 
@@ -298,12 +342,18 @@ Perform URL analysis using Android VM.
 | user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
 | case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
 | create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlAndroid.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlAndroid.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlAndroid.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlAndroid.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlAndroid.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlAndroid.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-get-user-limits
 
@@ -697,10 +747,38 @@ Returns the analysis file in zip archive. Archive password: infected.
 
 There is no context output for this command.
 
+### anyrun-wait-for-analysis
+
+***
+
+Waits for a single analysis to complete using scheduled checks. Supply exactly one identifier.
+
+#### Base Command
+
+`anyrun-wait-for-analysis`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| queue_id | Queue ID or pending submission ID. | Optional |
+| task_uuid | Real UUID of a started task. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| ANYRUN.AnalysisWait.TaskID | String | Real task UUID after completion. |
+| ANYRUN.AnalysisWait.Status | String | Analysis status. |
+| ANYRUN.AnalysisWait.SandboxURL | String | Link to the completed analysis. |
+| ANYRUN.AnalysisWait.Completion | String | Final task ID and verdict as JSON. |
+
+The bundled playbooks write the task ID, analysis link, and completion result to their original detonation context.
+
 ### anyrun-get-analysis-verdict
 
 ***
-Waits for the specified task to complete and returns the verdict from its final status event. If the stream ends early, the command reconnects up to twice. A completed task with a missing verdict or mismatched task UUID returns an error.
+Standalone calls wait for the final status event and reconnect up to twice if the stream ends early. The bundled playbooks pass the final verdict from the wait step and verify that it belongs to the requested task. This avoids opening a second monitor connection. A finished report for the same UUID can confirm an inconclusive manual stop. A completed task with a missing verdict or mismatched task UUID returns an error.
 
 #### Base Command
 

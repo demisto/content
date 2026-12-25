@@ -1,6 +1,6 @@
 id: ANYRUN Detonate File Windows for XDR
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate File Windows for XDR
 description: Submits a file retrieved from a Cortex XDR endpoint to the ANY.RUN Cloud Sandbox for dynamic analysis in a Windows environment. It automates malware detonation and behavior observation on Windows OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -254,6 +254,8 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      queue_enable:
+        simple: 'true'
       user_tags:
         simple: ${inputs.user_tags}
       case_id:
@@ -307,7 +309,7 @@ tasks:
       {
         "position": {
           "x": 975,
-          "y": 3875
+          "y": 4245
         }
       }
     note: false
@@ -336,7 +338,7 @@ tasks:
       {
         "position": {
           "x": 182.5,
-          "y": 4800
+          "y": 5170
         }
       }
     note: false
@@ -417,7 +419,7 @@ tasks:
       {
         "position": {
           "x": 602.5,
-          "y": 3320
+          "y": 3690
         }
       }
     note: false
@@ -448,13 +450,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateFileWindows.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateFileWindows.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 602.5,
-          "y": 3135
+          "y": 3505
         }
       }
     note: false
@@ -495,7 +501,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 4060
+          "y": 4430
         }
       }
     note: false
@@ -890,7 +896,7 @@ tasks:
       {
         "position": {
           "x": 940,
-          "y": 4615
+          "y": 4985
         }
       }
     note: false
@@ -941,7 +947,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 4245
+          "y": 4615
         }
       }
     note: false
@@ -1140,7 +1146,7 @@ tasks:
       {
         "position": {
           "x": 827.5,
-          "y": 4430
+          "y": 4800
         }
       }
     note: false
@@ -1148,6 +1154,132 @@ tasks:
     ignoreworker: false
     skipunavailable: false
     quietmode: 1
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: c74fde80-1fa9-4472-b8a6-0ed8048aba15
+    type: condition
+    task:
+      id: c74fde80-1fa9-4472-b8a6-0ed8048aba15
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateFileWindows.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 602.5,
+          "y": 3135
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: 7c9a159e-b8a2-4702-a1a4-02e039dbe841
+    type: regular
+    task:
+      id: 7c9a159e-b8a2-4702-a1a4-02e039dbe841
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateFileWindows.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateFileWindows
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 377.5,
+          "y": 3320
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: 0841bb61-2d75-44ba-a964-9af285f63782
+    type: regular
+    task:
+      id: 0841bb61-2d75-44ba-a964-9af285f63782
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileWindows.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateFileWindows
+      deadline:
+        simple: ${ANYRUN_DetonateFileWindows.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 827.5,
+          "y": 3320
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
   "50":
@@ -1182,7 +1314,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 3505
+          "y": 3875
         }
       }
     note: false
@@ -1226,7 +1358,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 3690
+          "y": 4060
         }
       }
     note: false
@@ -1463,6 +1595,7 @@ outputSections:
   - SelectedOriginalFile.EntryID
   - SelectedOriginalFile.Name
   - ANYRUN_DetonateFileWindows.TaskID
+  - ANYRUN_DetonateFileWindows.SandboxURL
   - ANYRUN.SandboxAnalysisReportVerdict
   - ANYRUN.IOCs
   - ANYRUN.IOCDetails
@@ -1477,6 +1610,9 @@ outputs:
   type: String
 - contextPath: ANYRUN_DetonateFileWindows.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateFileWindows.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.

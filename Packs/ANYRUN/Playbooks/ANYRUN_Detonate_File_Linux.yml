@@ -1,6 +1,6 @@
 id: ANYRUN Detonate File Linux
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate File Linux
 description: This playbook submits a file extracted from an incident attachment to the ANY.RUN cloud sandbox for dynamic analysis in an Linux environment. It helps to automate malware detonation and behavior observation on Linux OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -248,6 +248,8 @@ tasks:
         simple: ${inputs.opt_timeout}
       run_as_root:
         simple: ${inputs.run_as_root}
+      queue_enable:
+        simple: 'true'
       user_tags:
         simple: ${inputs.user_tags}
       case_id:
@@ -301,7 +303,7 @@ tasks:
       {
         "position": {
           "x": 647.5,
-          "y": 1875
+          "y": 2225
         }
       }
     note: false
@@ -330,7 +332,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 2575
+          "y": 2925
         }
       }
     note: false
@@ -454,7 +456,7 @@ tasks:
       {
         "position": {
           "x": 275,
-          "y": 1350
+          "y": 1700
         }
       }
     note: false
@@ -485,13 +487,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateFileLinux.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateFileLinux.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1175
+          "y": 1525
         }
       }
     note: false
@@ -530,7 +536,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2050
+          "y": 2400
         }
       }
     note: false
@@ -576,7 +582,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2225
+          "y": 2575
         }
       }
     note: false
@@ -619,7 +625,7 @@ tasks:
       {
         "position": {
           "x": 700,
-          "y": 2400
+          "y": 2750
         }
       }
     note: false
@@ -627,6 +633,132 @@ tasks:
     ignoreworker: false
     skipunavailable: false
     quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: 487d5676-d6c5-48bc-a3f9-0aa5bd2d249d
+    type: condition
+    task:
+      id: 487d5676-d6c5-48bc-a3f9-0aa5bd2d249d
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateFileLinux.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 1175
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: eda52b1f-33de-488d-9f91-3070e7fee404
+    type: regular
+    task:
+      id: eda52b1f-33de-488d-9f91-3070e7fee404
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateFileLinux.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateFileLinux
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1350
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: 975c7842-aae2-4c2d-a13a-9f343504f7c9
+    type: regular
+    task:
+      id: 975c7842-aae2-4c2d-a13a-9f343504f7c9
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileLinux.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateFileLinux
+      deadline:
+        simple: ${ANYRUN_DetonateFileLinux.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 500,
+          "y": 1350
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
   "50":
@@ -661,7 +793,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1525
+          "y": 1875
         }
       }
     note: false
@@ -705,7 +837,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1700
+          "y": 2050
         }
       }
     note: false
@@ -892,6 +1024,9 @@ outputSections:
 outputs:
 - contextPath: ANYRUN_DetonateFileLinux.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateFileLinux.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.
