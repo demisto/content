@@ -1,0 +1,10 @@
+{
+  "domain": "github.com",
+  "is_registered": true,
+  "has_a": true,
+  "has_aaaa": false,
+  "has_mx": true,
+  "has_ns": true,
+  "has_cname": false,
+  "cap_reached": false
+}
