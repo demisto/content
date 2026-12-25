@@ -342,7 +342,9 @@ def ip_reputation_command(client: Client, args: dict, reliability: str) -> List[
     for ip in ips:
         try:
             demisto.debug(f"Querying GreyNoise with ip: {ip}")
-            api_response = client.ip(ip)
+            # SDK 3.2+ sends workspace_labels="greynoise,community" by default, and the community label needs the
+            # Community Dataset entitlement, which Community API keys do not have; the greynoise label works for them
+            api_response = client.ip(ip, workspace_labels="greynoise")
         except Exception as e:
             demisto.debug(f"Error in ip_reputation_command: {e}")
             raise DemistoException(EXCEPTION_MESSAGES["INVALID_RESPONSE"].format(e))
