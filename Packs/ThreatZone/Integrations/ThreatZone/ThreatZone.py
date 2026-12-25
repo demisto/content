@@ -4,7 +4,6 @@ API interaction is delegated to the official `threatzone` Python SDK.
 """
 
 import json
-import re
 import time
 import traceback
 from collections.abc import Callable, Iterator
@@ -36,6 +35,7 @@ from threatzone.types.config import MetafieldOption
 INTEGRATION_NAME = "ThreatZone"
 PUBLIC_API_SUFFIX = "/public-api"
 SDK_REQUEST_TIMEOUT_SECONDS = 60.0
+BYTES_PER_MIB = 1024 * 1024
 REPORT_FINDINGS_PAGE_SIZE = 100
 MAX_REPORT_FINDINGS_PAGES = 100
 YARA_POLL_INTERVAL_SECONDS = 5.0
@@ -44,7 +44,7 @@ MAX_YARA_POLL_ATTEMPTS = 3600
 
 # Old integration used integer codes for level/status. Preserved for backward
 # compatibility with playbooks that branch on these numbers.
-LEVEL_LABEL_TO_INT = {"unknown": 0, "benign": 1, "suspicious": 2, "malicious": 3}
+LEVEL_LABEL_TO_INT = {"unknown": 0, "informative": 1, "benign": 1, "suspicious": 2, "malicious": 3}
 LEVEL_INT_TO_LABEL = {
     0: "Not Measured",
     1: "Informative",
@@ -392,11 +392,36 @@ def models_to_dicts(items: Any) -> list[dict[str, Any]]:
     return [submission_to_dict(items)]
 
 
+def add_legacy_fields(data: Any, aliases: dict[str, str]) -> Any:
+    """Copy renamed API fields to the names that existing playbooks read ({old name: new name})."""
+    if isinstance(data, dict):
+        for legacy_name, name in aliases.items():
+            if name in data:
+                data.setdefault(legacy_name, data[name])
+    return data
+
+
+def add_legacy_paging(data: Any) -> Any:
+    """Add the former `limit` and `totalPages` fields to a serialized page."""
+    add_legacy_fields(data, {"limit": "pageSize"})
+    if isinstance(data, dict) and data.get("pageSize") and data.get("total") is not None:
+        data.setdefault("totalPages", -(-data["total"] // data["pageSize"]))
+    return data
+
+
+def yara_rules_to_dicts(rules: Any) -> list[dict[str, Any]]:
+    return [add_legacy_fields(rule, {"category": "level"}) for rule in models_to_dicts(rules)]
+
+
+def artifacts_to_dicts(artifacts: Any) -> list[dict[str, Any]]:
+    return [add_legacy_fields(artifact, {"size": "sizeBytes"}) for artifact in models_to_dicts(artifacts)]
+
+
 def get_all_report_items(fetch_page: Callable[..., Any], uuid: str, **filters: Any) -> list[Any]:
     """Fetch every page from an SDK report endpoint that exposes an item total."""
     items: list[Any] = []
     for page in range(1, MAX_REPORT_FINDINGS_PAGES + 1):
-        response = fetch_page(uuid, page=page, limit=REPORT_FINDINGS_PAGE_SIZE, **filters)
+        response = fetch_page(uuid, page=page, page_size=REPORT_FINDINGS_PAGE_SIZE, **filters)
         page_items = list(response.items)
         items.extend(page_items)
         if not page_items or len(items) >= response.total:
@@ -406,17 +431,12 @@ def get_all_report_items(fetch_page: Callable[..., Any], uuid: str, **filters: A
     )
 
 
-def parse_file_size_mib(file_size: Any) -> int | float | None:
-    if isinstance(file_size, bool) or file_size is None:
+def file_size_mib(size_bytes: int | None) -> int | float | None:
+    """Convert the plan file size limit to MiB. The API sends 0 when the plan has no limit."""
+    if not size_bytes:
         return None
-    if isinstance(file_size, int | float):
-        numeric_size = float(file_size)
-    else:
-        match = re.search(r"\d+(?:\.\d+)?", str(file_size))
-        if not match:
-            return None
-        numeric_size = float(match.group(0))
-    return int(numeric_size) if numeric_size.is_integer() else numeric_size
+    size_mib = round(size_bytes / BYTES_PER_MIB, 2)
+    return int(size_mib) if size_mib.is_integer() else size_mib
 
 
 def submission_level_int(level: str | None) -> int | None:
@@ -487,7 +507,7 @@ def threatzone_check_limits(client: Client, args: dict[str, Any]) -> list[Comman
     ]
     if argToBoolean(args.get("detailed", "false")):  # noqa: F405
         plan_details = {
-            "File_Size_Limit_MiB": parse_file_size_mib(plan.file_limits.file_size),
+            "File_Size_Limit_MiB": file_size_mib(plan.file_limits.file_size_bytes),
             "Allowed_Extensions": plan.file_limits.extensions,
             "Modules": [module.module_name for module in user_info.modules],
         }
@@ -655,8 +675,7 @@ def threatzone_submit_url_analysis(client: Client, args: dict[str, Any]) -> list
     if not url_value:
         raise DemistoException("url argument is required.")  # noqa: F405
     private = resolve_private_flag(args.get("private"))
-    safe_browsing = argToBoolean(args.get("safe_browsing", "false"))  # noqa: F405
-    submission = client.sdk.create_url_submission(url_value, private=private, safe_browsing=safe_browsing)
+    submission = client.sdk.create_url_submission(url_value, private=private)
     payload = {
         "Message": submission.message,
         "UUID": submission.uuid,
@@ -711,7 +730,13 @@ def threatzone_get_result(client: Client, args: dict[str, Any]) -> list[CommandR
     sha1 = hashes.sha1 if hashes else None
     sha256 = hashes.sha256 if hashes else None
     analyzed_url = submission.url
-    file_name = submission.filename or (submission.file.name if submission.file else None)
+    file_name = submission.file.name if submission.file else None
+    if file_name:
+        submission_dict["filename"] = file_name
+    add_legacy_fields(
+        submission_dict.get("file"),
+        {"size": "sizeBytes", "mimetype": "mimeType", "extension": "declaredExtension"},
+    )
     private_flag = submission.private
 
     summary_info: dict[str, Any] = {"private": private_flag}
@@ -801,7 +826,7 @@ def threatzone_get_result(client: Client, args: dict[str, Any]) -> list[CommandR
         except ReportUnavailableError as exc:
             warnings.append(f"iocs-unavailable: {exc}")
         try:
-            yara_data = models_to_dicts(get_all_report_items(client.sdk.get_yara_rules, submission.uuid))
+            yara_data = yara_rules_to_dicts(get_all_report_items(client.sdk.get_yara_rules, submission.uuid))
             detail_extras.append(
                 _section_result(
                     submission.uuid,
@@ -813,7 +838,7 @@ def threatzone_get_result(client: Client, args: dict[str, Any]) -> list[CommandR
         except ReportUnavailableError as exc:
             warnings.append(f"yara-unavailable: {exc}")
         try:
-            artifacts_data = models_to_dicts(client.sdk.get_artifacts(submission.uuid))
+            artifacts_data = artifacts_to_dicts(client.sdk.get_artifacts(submission.uuid))
             detail_extras.append(
                 _section_result(
                     submission.uuid,
@@ -929,21 +954,22 @@ def threatzone_get_indicator_result(client: Client, args: dict[str, Any]) -> lis
 
 def threatzone_get_ioc_result(client: Client, args: dict[str, Any]) -> list[CommandResults]:  # noqa: F405
     uuid = _require_uuid(args)
-    filters = {"type": args.get("type")} if args.get("type") else {}
+    ioc_types = parse_csv_list_argument(args.get("type"))
+    filters = {"types": ioc_types} if ioc_types else {}
     data = models_to_dicts(get_all_report_items(client.sdk.get_iocs, uuid, **filters))
     return [_section_result(uuid, "ThreatZone.Submission.IOCs", "Indicators of Compromise", data)]
 
 
 def threatzone_get_yara_result(client: Client, args: dict[str, Any]) -> list[CommandResults]:  # noqa: F405
     uuid = _require_uuid(args)
-    filters = {"category": args.get("category")} if args.get("category") else {}
-    data = models_to_dicts(get_all_report_items(client.sdk.get_yara_rules, uuid, **filters))
+    filters = {"level": args.get("category")} if args.get("category") else {}
+    data = yara_rules_to_dicts(get_all_report_items(client.sdk.get_yara_rules, uuid, **filters))
     return [_section_result(uuid, "ThreatZone.Submission.YaraMatches", "Matched YARA Rules", data)]
 
 
 def threatzone_get_artifact_result(client: Client, args: dict[str, Any]) -> list[CommandResults]:  # noqa: F405
     uuid = _require_uuid(args)
-    data = models_to_dicts(client.sdk.get_artifacts(uuid))
+    data = artifacts_to_dicts(client.sdk.get_artifacts(uuid))
     return [_section_result(uuid, "ThreatZone.Submission.Artifacts", "Analysis Artifacts", data)]
 
 
@@ -995,7 +1021,10 @@ def threatzone_get_metafields(client: Client, args: dict[str, Any]) -> list[Comm
         raise DemistoException(  # noqa: F405
             "scan_type must be one of sandbox, static, cdr, url, or open_in_browser."
         )
-    data = client.sdk.get_metafields(scan_type) if scan_type else client.sdk.get_metafields()
+    if scan_type:
+        data = client.sdk.get_metafields("url_analysis" if scan_type == "url" else scan_type)
+    else:
+        data = add_legacy_fields(serialize_sdk_data(client.sdk.get_metafields()), {"url": "url_analysis"})
     return [
         _structured_result(
             "ThreatZone.Configuration.Metafields",
@@ -1036,7 +1065,6 @@ def threatzone_open_in_browser(client: Client, args: dict[str, Any]) -> list[Com
     submission = client.sdk.create_open_in_browser_submission(
         url_value,
         environment=environment,
-        auto_select_environment=auto_select_environment,
         metafields=parse_json_object_argument(args.get("metafields"), "metafields"),
         private=resolve_private_flag(args.get("private")),
         configurations=parse_json_object_argument(args.get("configurations"), "configurations"),
@@ -1058,11 +1086,11 @@ def threatzone_list_submissions(client: Client, args: dict[str, Any]) -> list[Co
     private = argToBoolean(args["private"]) if args.get("private") is not None else None  # noqa: F405
     response = client.sdk.list_submissions(
         page=page,
-        limit=limit,
+        page_size=limit,
         level=parse_csv_list_argument(args.get("level")),
         type=args.get("type"),
         sha256=args.get("sha256"),
-        filename=args.get("filename"),
+        search=args.get("filename"),
         start_date=args.get("start_date"),
         end_date=args.get("end_date"),
         private=private,
@@ -1070,7 +1098,9 @@ def threatzone_list_submissions(client: Client, args: dict[str, Any]) -> list[Co
         sort=args.get("sort"),
         order=args.get("order"),
     )
-    serialized = serialize_sdk_data(response)
+    serialized = add_legacy_paging(serialize_sdk_data(response))
+    for item in serialized.get("items", []):
+        add_legacy_fields(item, {"size": "sizeBytes", "mimetype": "mimeType"})
     return [
         CommandResults(  # noqa: F405
             outputs_prefix="ThreatZone.Submission.List",
@@ -1088,7 +1118,10 @@ def threatzone_search_submissions(client: Client, args: dict[str, Any]) -> list[
         _structured_result(
             "ThreatZone.SubmissionSearch",
             "ThreatZone Submission Search",
-            client.sdk.search_by_sha256(sha256),
+            [
+                add_legacy_fields(item, {"size": "sizeBytes", "mimetype": "mimeType"})
+                for item in models_to_dicts(get_all_report_items(client.sdk.search_by_sha256, sha256))
+            ],
         )
     ]
 
@@ -1101,7 +1134,9 @@ def threatzone_get_uuid_section(
     title: str,
 ) -> list[CommandResults]:  # noqa: F405
     uuid = _require_uuid(args)
-    data = getattr(client.sdk, sdk_method)(uuid)
+    data = serialize_sdk_data(getattr(client.sdk, sdk_method)(uuid))
+    if sdk_method == "get_mitre_techniques" and "items" in data:
+        data["techniques"] = [technique["techniqueId"] for technique in data["items"]]
     return [_structured_result(f"ThreatZone.Submission.{section}", title, data, uuid=uuid)]
 
 
@@ -1115,15 +1150,22 @@ def threatzone_get_behaviours(client: Client, args: dict[str, Any]) -> list[Comm
         int,
         parse_bounded_int_argument(args.get("limit"), "limit", minimum=1, maximum=500, default=100),
     )
-    data = client.sdk.get_behaviours(
+    pid = parse_int_argument(args.get("pid"), "pid")
+    response = client.sdk.get_behaviours(
         uuid,
-        type=args.get("type"),
-        pid=parse_int_argument(args.get("pid"), "pid"),
-        operation=args.get("operation"),
-        process_name=args.get("process_name"),
+        types=parse_csv_list_argument(args.get("type")),
+        pids=[pid] if pid is not None else None,
+        operations=parse_csv_list_argument(args.get("operation")),
+        process_name_contains=args.get("process_name"),
         page=page,
-        limit=limit,
+        page_size=limit,
     )
+    data = add_legacy_paging(serialize_sdk_data(response))
+    for event in data.get("items", []):
+        process = event["process"]
+        event["pid"] = process["pid"]
+        if "name" in process:
+            event["processName"] = process["name"]
     return [_structured_result("ThreatZone.Submission.Behaviours", "ThreatZone Behaviours", data, uuid=uuid)]
 
 
@@ -1137,7 +1179,7 @@ def threatzone_get_syscalls(client: Client, args: dict[str, Any]) -> list[Comman
         int,
         parse_bounded_int_argument(args.get("limit"), "limit", minimum=1, maximum=2000, default=500),
     )
-    data = client.sdk.get_syscalls(uuid, page=page, limit=limit)
+    data = client.sdk.get_syscalls(uuid, page=page, page_size=limit)
     return [_structured_result("ThreatZone.Submission.Syscalls", "ThreatZone Syscalls", data, uuid=uuid)]
 
 
@@ -1149,11 +1191,11 @@ def threatzone_get_network_data(
     title: str,
 ) -> list[CommandResults]:  # noqa: F405
     uuid = _require_uuid(args)
-    limit = parse_bounded_int_argument(args.get("limit"), "limit", minimum=0, maximum=1000)
+    limit = parse_bounded_int_argument(args.get("limit"), "limit", minimum=1, maximum=1000)
     skip = parse_bounded_int_argument(args.get("skip"), "skip", minimum=0, maximum=1000)
-    window = {"limit": limit, "skip": skip}
-    data = getattr(client.sdk, sdk_method)(uuid, **{key: value for key, value in window.items() if value is not None})
-    return [_structured_result(f"ThreatZone.Submission.{section}", title, data, uuid=uuid)]
+    window = {"page_size": limit, "skip": skip}
+    response = getattr(client.sdk, sdk_method)(uuid, **{key: value for key, value in window.items() if value is not None})
+    return [_structured_result(f"ThreatZone.Submission.{section}", title, response.items, uuid=uuid)]
 
 
 def _save_download(download: DownloadResponse, fallback_filename: str) -> dict[str, Any]:
@@ -1236,7 +1278,10 @@ def threatzone_list_media_files(client: Client, args: dict[str, Any]) -> list[Co
         _structured_result(
             "ThreatZone.Submission.MediaFiles",
             "ThreatZone Media Files",
-            client.sdk.list_media_files(uuid),
+            [
+                add_legacy_fields(media_file, {"size": "sizeBytes"})
+                for media_file in models_to_dicts(client.sdk.list_media_files(uuid))
+            ],
             uuid=uuid,
         )
     ]
