@@ -1,0 +1,46 @@
+{
+    "name": "Cyfirma",
+    "description": "CYFIRMA Preemptive External Threat Landscape Management insights",
+    "support": "partner",
+    "currentVersion": "2.0.0",
+    "author": "CYFIRMA",
+    "url": "https://www.cyfirma.com",
+    "email": "integrations@cyfirma.com",
+    "created": "2026-12-01T00:00:00Z",
+    "githubUser": [
+        "mohanreddy2121"
+    ],
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Alerts",
+        "Security",
+        "Threat Intelligence Management",
+        "Threat Intelligence"
+    ],
+    "useCases": [
+        "Network Security",
+        "Threat Intelligence Management",
+        "Asset Management"
+    ],
+    "keywords": [
+        "Cyfirma",
+        "Cyfirma Threat Intelligence",
+        "Threat Intelligence Management",
+        "External Threat Landscape Management",
+        "Threat Intelligence Platform"
+    ],
+    "dependencies": {},
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ],
+    "defaultDataSource": "Cyfirma",
+    "itemPrefix": [
+        "CYFIRMA"
+    ]
+}
