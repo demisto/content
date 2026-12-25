@@ -655,4 +655,4 @@ outputs: []
 tests:
 - No tests (auto formatted)
 fromversion: 6.2.0
-description: Deprecated. Use ArcannaGenericInvestigation instead.
+description: Deprecated. Use Arcanna-Playbook instead. This playbook relies on the `Arcanna.Event` context path, which was removed in Arcanna pack version 1.2.9, and no longer works.
