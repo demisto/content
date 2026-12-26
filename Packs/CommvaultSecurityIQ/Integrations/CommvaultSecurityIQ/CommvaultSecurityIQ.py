@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -35,6 +37,10 @@ urllib3.disable_warnings()  # pylint: disable=no-member
 MAX_SAMPLES = 20
 BUF_SIZE = 1024
 MAX_PORT: int = 65535
+RENEW_TOKEN_ENDPOINT = "/V4/AccessToken/Renew"
+DEFAULT_MAX_FETCH = 50
+FINGERPRINT_KEY = b"commvault-security-iq-token-fingerprint"
+TOKEN_EXPIRY_BUFFER_SECONDS = 60
 
 HTTP_ERRORS = {
     400: "400 Bad Request - Incorrect or invalid parameters",
@@ -195,9 +201,8 @@ def handle_post_helper(client, incident, request):
             "host_name": hostname,
         }
         inc = client.get_incident_details(incident.get("Description"))  # type: ignore
-        if inc.get(Constants.anomaly_sub_type, "Undefined") != "File Type":  # type: ignore
-            return {}
-        incident_body.update(inc)  # type: ignore
+        if inc:
+            incident_body.update(inc)
         return incident_body
     except Exception as err:
         logging.error(f"could not print REQUEST: {err}")
@@ -214,7 +219,9 @@ def get_backup_anomaly(anomaly_id: int) -> str:
         2: "File Type",
         3: "Threat Analysis",
     }
-    return anomaly_dict.get(anomaly_id, "Undefined")
+    if anomaly_id in anomaly_dict:
+        return anomaly_dict[anomaly_id]
+    return f"Anomaly Type {anomaly_id}"
 
 
 def parse_no_length_limit(data: bytes) -> syslogmp.parser.Message:
@@ -391,16 +398,9 @@ class Client(BaseClient):
         "paths": [{"path": "/**/*"}],
     }
 
-    access_token_expiry_in_days = 7
-    access_token = None
-    access_token_last_generation = None
     current_api_token: str = ""
+    current_refresh_token: str = ""
     qsdk_token = None
-    keyvault_tenant_id = None
-    keyvault_client_id = None
-    keyvault_client_secret = None
-    keyvault_url = None
-    key_secret_name = "access-token-for-xsoar"
     ws_url = None
 
     def __init__(self, base_url: str, verify: bool, proxy: bool):
@@ -413,12 +413,6 @@ class Client(BaseClient):
             self.ws_url = base_url + "/"
         else:
             self.ws_url = base_url
-
-    def set_props(self, params):
-        self.keyvault_url = params.get("AzureKeyVaultUrl", {}).get("password")
-        self.keyvault_tenant_id = params.get("AzureKeyVaultTenantId", {}).get("password")
-        self.keyvault_client_id = params.get("AzureKeyVaultClientId")
-        self.keyvault_client_secret = params.get("AzureKeyVaultClientSecret", {}).get("password")
 
     def get_host(self):
         if self.ws_url:
@@ -457,11 +451,15 @@ class Client(BaseClient):
         """
         Function to make http calls
         """
+        if endpoint != RENEW_TOKEN_ENDPOINT and not self.validate_session_or_renew_token():
+            raise DemistoException("Could not renew Commvault access token.")
+        request_headers = dict(headers or self.headers)
+        request_headers["authtoken"] = self.qsdk_token
         try:
             response = self._http_request(
                 method=method.upper(),
                 url_suffix=endpoint,
-                headers=headers if headers else self.headers,
+                headers=request_headers,
                 json_data=json_data,
                 params=params,
                 resp_type="response",
@@ -476,65 +474,84 @@ class Client(BaseClient):
         retval = response.json()
         return retval
 
-    def validate_session_or_generate_token(self, api_token: str) -> bool:
+    def _configured_tokens_fingerprint(self) -> str:
         """
-        Check for last token generation and generate new token
+        Fingerprint of the configured token pair, used to detect when the instance credentials were changed.
         """
-        context_info = demisto.getIntegrationContext()
-        if "tokenDetails" in context_info:
-            self.access_token = context_info.get("tokenDetails", {}).get("accessToken")
-            self.access_token_last_generation = context_info.get("tokenDetails", {}).get("accessTokenGenerationTime")
-        if self.access_token_last_generation is None:
-            demisto.debug("Token is not present, we will create new token.")
-            return self.generate_access_token(api_token)
-        else:
-            current_epoch = int(datetime.now().timestamp())
-            token_expiry_from_last_generation = int(
-                self.access_token_last_generation + str(self.access_token_expiry_in_days * 7 * 24 * 60 * 60)
-            )
-            if current_epoch > token_expiry_from_last_generation:
-                demisto.debug("Token is expired, re-generating")
-                return self.generate_access_token(api_token)
-            else:
-                self.qsdk_token = f"QSDK {self.access_token}"
+        pair = f"{self.current_api_token}:{self.current_refresh_token}".encode()
+        return hmac.new(FINGERPRINT_KEY, pair, hashlib.sha256).hexdigest()
+
+    def _get_token_pair(self) -> tuple[str, str, int | None]:
+        """
+        Return the access token, refresh token and expiry to use. Tokens saved in the integration context
+        take precedence, since renewing invalidates the configured pair. The configured pair is used when
+        nothing was saved yet or when the instance credentials changed.
+        """
+        token_details = demisto.getIntegrationContext().get("tokenDetails") or {}
+        if token_details.get("configuredTokensFingerprint") == self._configured_tokens_fingerprint():
+            access_token = token_details.get("accessToken")
+            refresh_token = token_details.get("refreshToken")
+            if all(isinstance(token, str) and token.strip() for token in (access_token, refresh_token)):
+                try:
+                    expiry = int(token_details["tokenExpiryTimestamp"])
+                except (KeyError, TypeError, ValueError):
+                    expiry = None
+                return str(access_token), str(refresh_token), expiry
+        return self.current_api_token, self.current_refresh_token, None
+
+    def validate_session_or_renew_token(self) -> bool:
+        """
+        Use the saved access token, or renew it when the expiry is missing or about to be reached.
+        """
+        access_token, _, expiry = self._get_token_pair()
+        if expiry is None:
+            demisto.debug("Access token expiry is missing; renewing the access token.")
+            return self.renew_access_token()
+        # Renew early so the token does not expire while a request is in flight.
+        if int(time.time()) >= expiry - TOKEN_EXPIRY_BUFFER_SECONDS:
+            demisto.debug("Access token is expiring; renewing the access token.")
+            return self.renew_access_token()
+        self.qsdk_token = f"QSDK {access_token}"
         return True
 
-    def generate_access_token(self, api_token: str) -> bool:
+    def renew_access_token(self) -> bool:
         """
-        Generate access token from API token
-        """
-        new_access_token = None
-        auth_token = "QSDK " + api_token
-        self.qsdk_token = auth_token
-        current_epoch = int(datetime.now().timestamp())
-        token_expiry_epoch = current_epoch + self.access_token_expiry_in_days * 24 * 60 * 60
-        token_name = f"soar-crt{current_epoch}-exp{token_expiry_epoch}"
-        request_body = {
-            "tokenExpires": {"time": token_expiry_epoch},
-            "scope": 2,
-            "tokenName": token_name,
-        }
-        try:
-            response = self.http_request("POST", "/ApiToken/User", None, request_body)
-            new_access_token = response.get("token")
-            current_epoch = int(datetime.now().timestamp())
-            self.current_api_token = str(new_access_token)
-            self.access_token = str(new_access_token)
-            self.qsdk_token = f"QSDK {str(new_access_token)}"
-            self.access_token_last_generation = current_epoch
-            current_token_dict = demisto.getIntegrationContext()
-            current_token_dict.update(
-                {
-                    "tokenDetails": {
-                        "accessToken": str(new_access_token),
-                        "accessTokenGenerationTime": str(current_epoch),
-                    }
-                }
-            )
-            demisto.setIntegrationContext(current_token_dict)
+        Renew the access token using the refresh token, and save the new tokens and the earliest expiry
+        of the access token and the refresh token in the integration context.
 
-        except Exception as error:
-            demisto.debug(f"Could not generate access token [{error}]")
+        Note: every renewal invalidates the previous access and refresh tokens. If two executions of the same
+        instance renew at the same moment, the second one uses an outdated refresh token and fails, so the
+        instance must be re-configured with a new token pair.
+        """
+        access_token, refresh_token, _ = self._get_token_pair()
+        if not access_token or not refresh_token:
+            raise DemistoException("Commvault access token and refresh token are required to renew the access token.")
+        self.qsdk_token = f"QSDK {access_token}"
+        request_body = {"accessToken": access_token, "refreshToken": refresh_token}
+        try:
+            response = self.http_request("POST", RENEW_TOKEN_ENDPOINT, None, request_body)
+            new_access_token = response.get("accessToken")
+            new_refresh_token = response.get("refreshToken")
+            if not all(isinstance(token, str) and token.strip() for token in (new_access_token, new_refresh_token)):
+                raise DemistoException("Commvault token renewal returned no valid access token or refresh token.")
+            expiries = [
+                int(response[key])
+                for key in ("tokenExpiryTimestamp", "refreshTokenExpiryTimestamp")
+                if response.get(key) is not None
+            ]
+            if not expiries:
+                raise DemistoException("Commvault token renewal returned no token expiry.")
+            self.qsdk_token = f"QSDK {new_access_token}"
+            integration_context = demisto.getIntegrationContext()
+            integration_context["tokenDetails"] = {
+                "accessToken": new_access_token,
+                "refreshToken": new_refresh_token,
+                "tokenExpiryTimestamp": str(min(expiries)),
+                "configuredTokensFingerprint": self._configured_tokens_fingerprint(),
+            }
+            demisto.setIntegrationContext(integration_context)
+        except (DemistoException, requests.exceptions.RequestException, ValueError, TypeError):
+            demisto.error(f"Could not renew or persist Commvault access token: {format_exc()}")
             return False
         return True
 
@@ -634,8 +651,7 @@ class Client(BaseClient):
                 "type": incident_type,
                 "details": "\n".join([f"{k}: {v}" for k, v in message_.items() if v]),
             }
-            if message_.get(Constants.anomaly_sub_type, "Undefined") == "File Type":
-                incidents.append(incident)
+            incidents.append(incident)
         if is_fetch:
             demisto.incidents(incidents)
             # self.define_indicator(extracted_message.get("originating_client"))
@@ -643,26 +659,15 @@ class Client(BaseClient):
             demisto.createIncidents(incidents)
             # self.define_indicator(extracted_message.get("originating_client"))
 
-    def get_events_list(self, last_run, first_fetch_time, max_fetch) -> Optional[Any]:
+    def get_events_list(self) -> Optional[Any]:
         """
-        Function to get events
+        Function to get the complete snapshot of the clients that currently have anomalies
         """
-        current_date = datetime.utcnow()
-        epoch = datetime(1970, 1, 1)
-        seconds_since_epoch = int((current_date - epoch).total_seconds())
-        fromtime = last_run
-        if fromtime is None:
-            fromtime = str(dateparser.parse(first_fetch_time))
-            fromtime = int(time.mktime(datetime.fromisoformat(fromtime).timetuple()))
-        ustring = "/events?level=10&showInfo=false&showMinor=false&showMajor=true&showCritical=false&showAnomalous=true"
-        event_endpoint = f"{ustring}&fromTime={fromtime}&toTime={seconds_since_epoch}"  # disable-secrets-detection
-        headers = self.headers
-        if max_fetch is None:
-            max_fetch = 50
-        headers["pagingInfo"] = f"0,{max_fetch}"
-        resp = self.http_request("GET", event_endpoint, None, headers=headers)
-        if resp and resp.get("commservEvents"):
-            return resp.get("commservEvents")
+        resp = self.http_request("GET", "/Client/Anomaly", None)
+        if resp and isinstance(resp, dict):
+            anomalies = resp.get("anomalyClients")
+            if isinstance(anomalies, list):
+                return anomalies
         return None
 
     def get_subclient_content_list(self, subclient_id: Union[int, str]) -> dict:
@@ -684,14 +689,16 @@ class Client(BaseClient):
             severity = Constants.severity_high
         elif anomaly_sub_type == "File Activity":
             severity = Constants.severity_info
+        elif anomaly_sub_type.startswith("Anomaly Type"):
+            severity = Constants.severity_high
         return severity
 
-    def fetch_file_details(self, job_id: Union[int, str] | None, subclient_id: Union[int, str]) -> tuple[list, list]:
+    def fetch_file_details(self, job_id: Union[int, str] | None, subclient_id: Union[int, str] | None) -> tuple[list, list]:
         """
         Function to fetch the scanned folders list during the backup job
         """
         folders_list = []
-        if job_id is None:
+        if job_id is None or subclient_id is None:
             return [], []
         files_list = self.get_files_list(job_id)
         folder_response = self.get_subclient_content_list(subclient_id)
@@ -756,10 +763,9 @@ class Client(BaseClient):
                 ),
             }
 
-            inc = self.get_incident_details(message)  # type: ignore
-            if inc.get(Constants.anomaly_sub_type, "Undefined") != "File Type":  # type: ignore
-                return None
-            incident.update(inc)  # type: ignore
+            inc = self.get_incident_details(message)
+            if inc:
+                incident.update(inc)
             return incident
         except syslogmp.parser.MessageFormatError as error:
             demisto.debug(f"Could not parse the log message, got MessageFormatError. Error was: {error}")
@@ -769,19 +775,27 @@ class Client(BaseClient):
         """
         Function to get incident  details from the alert description
         """
+        if not message:
+            return None
         anomaly_sub_type = extract_from_regex(
             message,
-            "0",
+            None,
             rf"{field_mapper(Constants.anomaly_sub_type)}:\[(.*?)\]",
         )
-        if anomaly_sub_type is None or anomaly_sub_type == "0":
+        if anomaly_sub_type is None:
             return None
-        anomaly_sub_type = get_backup_anomaly(int(anomaly_sub_type))
+        try:
+            anomaly_type = str(int(anomaly_sub_type))
+            anomaly_sub_type = get_backup_anomaly(int(anomaly_type))
+        except (TypeError, ValueError):
+            return None
         job_id = extract_from_regex(
             message,
-            "0",
+            None,
             rf"{field_mapper(Constants.job_id)} \[(.*?)\]",
         )
+        if job_id is None:
+            return None
 
         description = format_alert_description(message)
 
@@ -789,14 +803,22 @@ class Client(BaseClient):
         if job_details is None:
             demisto.info(f"Invalid job [{job_id}]")
             return None
-        job_start_time = int(job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("jobStartTime"))
-        job_end_time = int(job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("jobEndTime"))
-        subclient_id = job_details.get("jobs", [{}])[0].get("jobSummary", {}).get("subclient", {}).get("subclientId")
+        job_summary = ((job_details.get("jobs") or [{}])[0] or {}).get("jobSummary") or {}
+        job_start_time_raw = job_summary.get("jobStartTime")
+        job_end_time_raw = job_summary.get("jobEndTime")
+        subclient_id = (job_summary.get("subclient") or {}).get("subclientId")
+        try:
+            job_start_time = int(job_start_time_raw) if job_start_time_raw is not None else 0
+            job_end_time = int(job_end_time_raw) if job_end_time_raw is not None else 0
+        except (TypeError, ValueError):
+            job_start_time = 0
+            job_end_time = 0
         files_list, scanned_folder_list = self.fetch_file_details(job_id, subclient_id)
         details = {
             "subclient_id": subclient_id,
             "files_list": files_list,
             "scanned_folder_list": scanned_folder_list,
+            "anomaly_type": anomaly_type,
             "anomaly_sub_type": anomaly_sub_type,
             "severity": self.define_severity(anomaly_sub_type),
             "originating_client": extract_from_regex(
@@ -881,61 +903,6 @@ class Client(BaseClient):
                         file["filename"] = data_result_set.get("displayName")
                         file_list.append(file)
         return file_list
-
-    def get_key_vault_access_token(self) -> str | None:
-        """
-        Get access token to get/set secret in azure keyvault
-        :return:
-        """
-        access_token = None
-        try:
-            url = f"https://login.microsoftonline.com/{self.keyvault_tenant_id}/oauth2/token"  # disable-secrets-detection
-            headers = {"Content-Type": "application/x-www-form-urlencoded"}
-            data = {
-                "grant_type": "client_credentials",
-                "client_id": self.keyvault_client_id,
-                "client_secret": self.keyvault_client_secret,
-                "resource": "https://vault.azure.net",  # disable-secrets-detection
-            }
-            demisto.debug("Trying to login to keyvault...")
-            response = requests.post(url, headers=headers, data=data)
-            access_token = response.json().get("access_token")
-        except Exception as error:
-            demisto.debug(f"Failed to generate the access token to connect to Azure Keyvault due to [{error}]")
-        return access_token
-
-    def get_secret_from_key_vault(self) -> str | None:
-        """
-        Read secret from key vault
-        :return:
-        """
-        secret = None
-        keyvault_access_token = self.get_key_vault_access_token()
-        url = f"{self.keyvault_url}/secrets/{self.key_secret_name}?api-version=7.2"
-        headers = {"Authorization": f"Bearer {keyvault_access_token}"}
-        response = requests.get(url, headers=headers)
-        response_json = response.json()
-        if "error" in response_json:
-            if "was not found in this key vault" in response_json.get("error", {}).get("message", ""):
-                secret = None
-        else:
-            secret = response_json.get("value")
-        return secret
-
-    def set_secret_in_key_vault(self, secret_key_value: str) -> bytes:
-        """
-        Set secret in azure key vault
-        :return:
-        """
-        keyvault_access_token = self.get_key_vault_access_token()
-        endpoint = f"{self.keyvault_url}/secrets/{self.key_secret_name}?api-version=7.2"
-        headers = {
-            "Authorization": f"Bearer {keyvault_access_token}",
-            "Content-Type": "application/json",
-        }
-        body = {"value": secret_key_value}
-        response = requests.put(endpoint, headers=headers, json=body)
-        return response.content
 
     def disable_providers(self, identity_server_name: str) -> bool:
         """
@@ -1059,29 +1026,6 @@ class Client(BaseClient):
         response = self.http_request("POST", "/Client/" + str(clientId), None, requestObj)
 
         return response
-
-    def validate_azure_keyvault_configuration(self) -> bool:
-        """
-        Validate Azure Keyvault Configuration
-        :return: True/False
-        """
-        if (
-            (self.keyvault_url is not None and len(self.keyvault_url) != 0)
-            or (self.keyvault_client_id is not None and len(self.keyvault_client_id) != 0)
-            or (self.keyvault_client_secret is not None and len(self.keyvault_client_secret) != 0)
-            or (self.keyvault_tenant_id is not None and len(self.keyvault_tenant_id) != 0)
-        ):
-            if (
-                (self.keyvault_url is None or len(self.keyvault_url) == 0)
-                or (self.keyvault_client_id is None or len(self.keyvault_client_id) == 0)
-                or (self.keyvault_client_secret is None or len(self.keyvault_client_secret) == 0)
-                or (self.keyvault_tenant_id is None or len(self.keyvault_tenant_id) == 0)
-            ):
-                return False
-            else:
-                if self.get_key_vault_access_token() is None:
-                    return False
-        return True
 
     def list_recovery_target(self):
         """
@@ -1305,10 +1249,56 @@ class Client(BaseClient):
             demisto.updateModuleHealth(f"An error occurred: {str(error)}")
 
 
-def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[list, None]]:
-    max_fetch = demisto.params().get("max_fetch")
+def get_last_fetched_time(last_run: Any, first_fetch_time: str) -> int:
+    """
+    Return the reference time of the last fetched anomaly. Falls back to the first fetch time when nothing was saved.
+    """
+    try:
+        return int(last_run)
+    except (TypeError, ValueError):
+        first_fetch = dateparser.parse(first_fetch_time, settings={"TIMEZONE": "UTC", "RETURN_AS_TIMEZONE_AWARE": True})
+        if first_fetch is None:
+            raise DemistoException(f"Invalid first fetch timestamp: {first_fetch_time}")
+        return int(first_fetch.timestamp())
 
-    events = client.get_events_list(None if (last_run is None) else last_run, first_fetch_time, max_fetch)
+
+def get_max_fetch(max_fetch: Any) -> int:
+    try:
+        value = int(max_fetch)
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_FETCH
+    return value if value > 0 else DEFAULT_MAX_FETCH
+
+
+def get_anomaly_reftime(item: Any) -> int | None:
+    if not isinstance(item, dict):
+        return None
+    try:
+        return int(item.get("refTime") or "")
+    except (TypeError, ValueError):
+        return None
+
+
+def select_new_anomalies(anomalies: list, last_fetched_time: int, max_fetch: int) -> list[tuple[int, dict]]:
+    """
+    Return the anomalies newer than the last fetched time, oldest first, limited to max_fetch. Anomalies that share the
+    reference time of the last selected one are kept as well, since the next fetch only takes anomalies that are newer.
+    """
+    new_anomalies = [
+        (reftime, anomaly)
+        for anomaly in anomalies
+        if (reftime := get_anomaly_reftime(anomaly)) is not None and reftime > last_fetched_time
+    ]
+    new_anomalies.sort(key=lambda item: item[0])
+    if len(new_anomalies) <= max_fetch:
+        return new_anomalies
+    cutoff_time = new_anomalies[max_fetch - 1][0]
+    return [item for item in new_anomalies if item[0] <= cutoff_time]
+
+
+def fetch_incidents(client, last_run, first_fetch_time, max_fetch=None) -> tuple[dict, Union[list, None]]:
+    last_fetched_time = get_last_fetched_time(last_run, first_fetch_time)
+    anomalies = client.get_events_list()
 
     current_date = datetime.utcnow()
     epoch = datetime(1970, 1, 1)
@@ -1316,45 +1306,47 @@ def fetch_incidents(client, last_run, first_fetch_time) -> tuple[dict, Union[lis
     seconds_since_epoch = int((current_date - epoch).total_seconds())
     out = []
 
-    if events is None:
-        demisto.info("There are no events")
-        return {"lastRun": str(seconds_since_epoch)}, None
+    if anomalies is None:
+        demisto.info("There are no anomalies")
+        return {"lastRun": str(last_fetched_time)}, None
     domain = client.get_host()
 
-    events = sorted(events, key=lambda d: d.get("timeSource"))
+    latest_time = last_fetched_time
 
-    lasttimestamp = None
-
-    for event in events:
-        if event.get("eventCodeString") == "14:337":
-            lasttimestamp = {"lastRun": str(int(event.get("timeSource")) + 1)}
-            event_id = event[field_mapper(Constants.event_id, Constants.source_fetch_incidents)]
-            event_time = event[field_mapper(Constants.event_time, Constants.source_fetch_incidents)]
-            incident = {
-                "facility": Constants.facility,
-                "msg": None,
-                "msg_id": None,
-                "process_id": None,
-                "sd": {},
-                "host_name": domain,
-                "timestamp": datetime.fromtimestamp(seconds_since_epoch).strftime("%Y-%m-%d %H:%M:%S"),
-                "occurred": None,
-                "event_id": event_id,
-                "event_time": datetime.fromtimestamp(event_time).strftime("%Y-%m-%d %H:%M:%S"),
-                "originating_program": event[
-                    field_mapper(
-                        Constants.originating_program,
-                        Constants.source_fetch_incidents,
-                    )
-                ],
-            }
-            det = client.get_incident_details(event[Constants.description])
-            if det.get(Constants.anomaly_sub_type, "Undefined") == "File Type":  # type: ignore
-                incident.update(det)  # type: ignore
-                out.append(incident)
-    if lasttimestamp is None:
-        lasttimestamp = {"lastRun": str(seconds_since_epoch)}
-    return lasttimestamp, out
+    for event_time, anomaly in select_new_anomalies(anomalies, last_fetched_time, get_max_fetch(max_fetch)):
+        client_info = anomaly.get("client") or {}
+        anomaly_type_id = anomaly.get("anomalyType")
+        try:
+            anomaly_sub_type = get_backup_anomaly(int(anomaly_type_id)) if anomaly_type_id is not None else "Undefined"
+        except (TypeError, ValueError):
+            anomaly_sub_type = "Undefined"
+        latest_time = max(latest_time, event_time)
+        incident = {
+            "facility": Constants.facility,
+            "msg": None,
+            "msg_id": None,
+            "process_id": None,
+            "sd": {},
+            "host_name": client_info.get("displayName") or client_info.get("clientName") or domain,
+            "timestamp": datetime.fromtimestamp(seconds_since_epoch).strftime("%Y-%m-%d %H:%M:%S"),
+            "occurred": None,
+            "event_id": anomaly.get("jobId") or anomaly.get("anomalyId"),
+            "event_time": datetime.fromtimestamp(event_time).strftime("%Y-%m-%d %H:%M:%S"),
+            "originating_program": "CvStatAnalysis",
+            "anomaly_type": str(anomaly_type_id) if anomaly_type_id is not None else "",
+            "anomaly_sub_type": anomaly_sub_type,
+            "severity": client.define_severity(anomaly_sub_type),
+            "originating_client": client_info.get("clientName") or client_info.get("displayName"),
+            "affected_files_count": anomaly.get("anomalyCount") or anomaly.get("createCount"),
+            "job_id": anomaly.get("jobId"),
+            "modified_files_count": anomaly.get("modCount"),
+            "deleted_files_count": anomaly.get("deleteCount"),
+            "renamed_files_count": anomaly.get("renameCount"),
+            "created_files_count": anomaly.get("createCount"),
+            "scanned_folder_list": ([anomaly.get("location")] if anomaly.get("location") else []),
+        }
+        out.append(incident)
+    return {"lastRun": str(latest_time)}, out
 
 
 def disable_data_aging(client):
@@ -1384,12 +1376,12 @@ def copy_files_to_war_room():
     return "Copied files to the War Room with the file name Suspiciousfiles.txt"
 
 
-def generate_access_token(client, cv_api_token):
+def generate_access_token(client):
     resp = None
-    if client.generate_access_token(cv_api_token):
-        resp = "Successfully generated access token"
+    if client.renew_access_token():
+        resp = "Successfully renewed access token"
     else:
-        raise DemistoException("Could not generate access token")
+        raise DemistoException("Could not renew access token")
     return CommandResults(
         outputs_prefix="CommvaultSecurityIQ.GenerateToken",
         outputs_key_field="GenerateToken",
@@ -1425,18 +1417,6 @@ def disable_user(client, user_email):
     )
 
 
-def get_secret_from_key_vault(client):
-    client.set_secret_in_key_vault("")
-    resp = client.get_secret_from_key_vault()
-    if resp is None:
-        raise DemistoException("Could not get access token fro keyvault")
-    return CommandResults(
-        outputs_prefix="CommvaultSecurityIQ.GetAccessToken",
-        outputs_key_field="GetAccessToken",
-        outputs={"GetAccessTokenResponse": resp},
-    )
-
-
 def add_vm_to_cleanroom(client, vm_name, clean_recovery_point_date):
     resp = None
     if client.add_vm_to_recovery_group(vm_name, clean_recovery_point_date):
@@ -1460,6 +1440,7 @@ def get_params(params):
         params.get("CommvaultAPIToken", {}).get("password"),
         params.get("isFetch", False),
         params.get("longRunning", False),
+        (params.get("CommvaultRefreshToken") or {}).get("password"),
     )
 
 
@@ -1471,7 +1452,7 @@ def validate_inputs(portno, client, is_valid_cv_token, is_fetch, is_long_running
         if portno > 0 and client.is_port_in_use(portno):
             raise DemistoException(f"Port [{portno}] is in use, please specify another port")
         if not is_valid_cv_token:
-            raise DemistoException("Invalid Commvault API token/service URL.")
+            raise DemistoException("Invalid Commvault access token, refresh token or service URL.")
         if not is_fetch and not is_long_running:
             raise DemistoException("Please enable fetch incidents/use forwarding rules.")
         else:
@@ -1496,8 +1477,6 @@ def validate_inputs(portno, client, is_valid_cv_token, is_fetch, is_long_running
                     "token), and configure the matching credentials on the Commvault Cloud webhook "
                     "sender."
                 )
-        if not client.validate_azure_keyvault_configuration():
-            raise DemistoException("Invalid Azure Keyvault configuration. Please provide correct parameters.")
 
     except OSError as error:
         if "Address already in use" in str(error):
@@ -1524,12 +1503,12 @@ def main() -> None:
         cv_api_token,
         is_fetch,
         is_long_running,
+        cv_refresh_token,
     ) = get_params(params)
     client = Client(base_url=cv_webservice_url + "api", verify=False, proxy=False)
     is_valid_cv_token = True
-    # Azure Key Vault Parameters
-    client.set_props(params)
-    client.qsdk_token = f"QSDK {cv_api_token}"
+    client.current_api_token = cv_api_token or ""
+    client.current_refresh_token = cv_refresh_token or ""
     forwarding_rule_type: str | None = params.get("forwardingRule")
     port: int = 0
     try:
@@ -1559,6 +1538,7 @@ def main() -> None:
                 client,
                 last_run=({} if lr is None else lr).get("lastRun"),
                 first_fetch_time=first_fetch_time,
+                max_fetch=demisto.params().get("max_fetch"),
             )
             demisto.setLastRun(last_fetch)
             if (out is None) or len(out) == 0:
@@ -1601,14 +1581,17 @@ def main() -> None:
         elif command == "commvault-security-set-disable-data-aging":
             return_results(disable_data_aging(client))
         elif command == "commvault-security-get-generate-token":
-            return_results(generate_access_token(client, cv_api_token))
+            return_results(generate_access_token(client))
+        elif command == "commvault-security-get-access-token-from-keyvault":
+            return_error(
+                "The commvault-security-get-access-token-from-keyvault command is deprecated and no longer supported. "
+                "Use the commvault-security-get-generate-token command instead."
+            )
         elif command == "commvault-security-set-disable-saml-provider":
             return_results(fetch_and_disable_saml_identity_provider(client))
         elif command == "commvault-security-set-disable-user":
             user_email = demisto.args().get("user_email")
             return_results(disable_user(client, user_email))
-        elif command == "commvault-security-get-access-token-from-keyvault":
-            return_results(get_secret_from_key_vault(client))
         elif command == "commvault-security-get-copy-files-list-to-war-room":
             return_results(copy_files_to_war_room())
         elif command == "commvault-security-set-cleanroom-add-vm-to-recovery-group":
