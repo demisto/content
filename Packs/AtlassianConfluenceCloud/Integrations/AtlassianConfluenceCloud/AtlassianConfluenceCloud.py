@@ -5,9 +5,11 @@ from collections.abc import Callable
 from typing import Final
 
 import demistomock as demisto  # noqa: F401
+
 import requests
 import urllib3
 from CommonServerPython import *  # noqa: F401
+
 from markdownify import markdownify
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
@@ -221,7 +223,7 @@ class Client(BaseClient):
         Function to make http requests using inbuilt _http_request() method.
         """
 
-        kwargs["ok_codes"] = (200, 201, 204)
+        kwargs.setdefault("ok_codes", (200, 201, 204))
         kwargs["error_handler"] = self.exception_handler
         kwargs["resp_type"] = "response"
         return super()._http_request(*args, **kwargs)
@@ -1684,10 +1686,80 @@ def confluence_cloud_user_list_command(client: Client, args: dict[str, str]) -> 
     )
 
 
+def get_content_v2(
+    client: Client, content_id: str, content_type: str = "", body_format: str = "storage", status: str = ""
+) -> dict[str, Any]:
+    """Retrieve a page or blogpost body; only a page 404 triggers blogpost fallback."""
+    if not content_id:
+        raise ValueError(MESSAGES["MISSING_CONTENT_ID"])
+    if content_type and content_type not in LEGAL_CONTENT_TYPES:
+        raise ValueError(MESSAGES["INVALID_CONTENT_TYPE"])
+    if body_format not in LEGAL_BODY_FORMAT_V2:
+        raise ValueError(f"Unsupported v2 body format: {body_format}.")
+
+    encoded_id = urllib.parse.quote(str(content_id), safe="")
+    resource_types = [content_type] if content_type else ["page", "blogpost"]
+    for resource_type in resource_types:
+        request_args: dict[str, Any] = {
+            "method": "GET",
+            "url_suffix": f"{CONTENT_V2_CONFIG[resource_type]['url_suffix']}/{encoded_id}",
+            "params": {"body-format": body_format},
+        }
+        if status:
+            request_args["params"]["status"] = status
+        if not content_type and resource_type == "page":
+            request_args["ok_codes"] = (200, 404)
+        response = client.http_request(**request_args)
+        if not content_type and resource_type == "page" and response.status_code == 404:
+            continue
+        return normalize_content_v2(response.json(), resource_type)
+    raise ValueError(f"No page or blogpost found for content ID {content_id}.")
+
+
+def normalize_content_v2(content: dict[str, Any], content_type: str) -> dict[str, Any]:
+    """Map available v2 metadata to legacy paths while retaining native fields.
+
+    V2 does not return all v1 expansions, including full ancestor chains and space
+    names. Do not synthesize metadata that was not returned by the service.
+    """
+    result = dict(content)
+    result["type"] = content_type
+    if content.get("spaceId"):
+        result["space"] = {**content.get("space", {}), "id": content["spaceId"]}
+    history = dict(content.get("history", {}))
+    if content.get("createdAt"):
+        history["createdDate"] = content["createdAt"]
+    if content.get("authorId"):
+        history["createdBy"] = {**history.get("createdBy", {}), "accountId": content["authorId"]}
+    if history:
+        result["history"] = history
+    return result
+
+
+def hydrate_search_content_v2(client: Client, content: dict[str, Any], body_formats: list[str]) -> dict[str, Any]:
+    """Keep CQL metadata and hydrate supported resources using their v2 endpoints."""
+    content_type = content.get("type", "")
+    if content_type not in LEGAL_CONTENT_TYPES:
+        return content
+    result = dict(content)
+    for body_format in body_formats:
+        details = get_content_v2(client, content["id"], content_type, body_format, content.get("status", ""))
+        for key in ("body", "space", "history", "_links", "version"):
+            if key in details:
+                if key == "history" and "createdBy" in details[key]:
+                    details[key]["createdBy"] = {
+                        **result.get(key, {}).get("createdBy", {}), **details[key]["createdBy"]
+                    }
+                details[key] = {**result.get(key, {}), **details[key]}
+        result.update(details)
+    return result
+
+
 def confluence_cloud_content_search_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
     Returns the list of content that matches a Confluence Query Language (CQL) query.
-    The type of content can be a page, blogpost, or comment.
+    CQL discovery remains v1; page and blogpost bodies are retrieved with v2.
+    Other result types are returned as provided by CQL without body hydration.
 
     :type client: ``Client``
     :param client: Client object to be used.
@@ -1700,12 +1772,35 @@ def confluence_cloud_content_search_command(client: Client, args: dict[str, str]
     """
     params = prepare_search_content_argument(args)
 
+    # CQL has no v2 equivalent. Keep v1 discovery but request bodies through v2.
+    body_formats = ["storage"]
+    discovery_expansions = []
+    for expansion in params.get("expand", "").split(","):
+        expansion = expansion.strip()
+        if expansion == "body":
+            continue
+        if expansion.startswith("body."):
+            body_format = expansion.split(".")[1]
+            if body_format not in LEGAL_BODY_FORMAT_V2:
+                raise ValueError(f"Body expansion '{expansion}' is not supported by Confluence REST API v2.")
+            if body_format not in body_formats:
+                body_formats.append(body_format)
+        elif expansion:
+            discovery_expansions.append(expansion)
+    if discovery_expansions:
+        params["expand"] = ",".join(discovery_expansions)
+    else:
+        params.pop("expand", None)
+
     response = client.http_request(method="GET", url_suffix=URL_SUFFIX["CONTENT_SEARCH"], params=params)
     response_json = response.json()
     total_records = response_json.get("results", [])
 
     if not total_records:
         return CommandResults(readable_output=MESSAGES["NO_RECORDS_FOUND"].format("content(s)"))
+
+    total_records = [hydrate_search_content_v2(client, content, body_formats) for content in total_records]
+    response_json = {**response_json, "results": total_records}
 
     # Creating Context data
     context = remove_empty_elements_for_context(total_records)
@@ -1893,7 +1988,7 @@ def confluence_cloud_comment_create_command(client: Client, args: dict[str, str]
 
 def confluence_cloud_content_create_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
-    Create a page or blogpost for a specified space .
+    Create a page or blogpost using v2, resolving the legacy space_key argument.
 
     :type client: ``Client``
     :param client: Client object to be used.
@@ -1905,9 +2000,27 @@ def confluence_cloud_content_create_command(client: Client, args: dict[str, str]
     :rtype: ``CommandResults``
     """
     validate_create_content_args(args)
-    params = prepare_content_create_params(args)
-    response = client.http_request(method="POST", url_suffix=URL_SUFFIX["CONTENT"], json_data=params)
-    response_json = response.json()
+    content_type = args["type"].lower()
+    if content_type == "blogpost" and args.get("ancestor_id"):
+        raise ValueError("ancestor_id is only supported when creating a page.")
+
+    # Keep the public space_key argument and resolve its numeric v2 space ID.
+    v2_args = {**args, "space_id": "pending", "parent_id": args.get("ancestor_id", "")}
+    validate_content_create_args_v2(v2_args)
+    space_response = client.http_request(
+        method="GET", url_suffix=URL_SUFFIX_V2["SPACES"], params={"keys": args["space_key"]}
+    )
+    spaces = space_response.json().get("results", [])
+    space = next((space for space in spaces if space.get("key") == args["space_key"]), None)
+    if not space or not space.get("id"):
+        raise ValueError(f"No accessible Confluence space found for space_key '{args['space_key']}'.")
+    v2_args["space_id"] = str(space["id"])
+    params = prepare_content_create_params_v2(v2_args)
+    response = client.http_request(
+        method="POST", url_suffix=CONTENT_V2_CONFIG[content_type]["url_suffix"], json_data=params
+    )
+    response_json = normalize_content_v2(response.json(), content_type)
+    response_json["space"] = {**space, **response_json.get("space", {})}
     context = remove_empty_elements_for_context(response_json)
     readable_hr = prepare_hr_for_content_create(response_json, "Content")
     return CommandResults(
@@ -2028,7 +2141,7 @@ def get_events(client: Client, args: dict) -> tuple[list[dict], CommandResults]:
 
 def confluence_cloud_content_get_command(client: Client, args: dict[str, str]) -> CommandResults:
     """
-    Execute the confluence-cloud-content-get command. Fetches content details from Confluence Cloud by content ID.
+    Fetch a page or blogpost, including its storage body, using REST API v2.
 
     :type client: ``Client``
     :param client: The client used to send HTTP requests to the Confluence Cloud API.
@@ -2043,10 +2156,7 @@ def confluence_cloud_content_get_command(client: Client, args: dict[str, str]) -
     content_id = args.get("content_id")
     if not content_id:
         raise ValueError(MESSAGES["MISSING_CONTENT_ID"])
-    params = {"expand": "body.storage"}
-    request_url = urljoin(URL_SUFFIX.get("CONTENT"), content_id)
-    response = client.http_request(method="GET", url_suffix=request_url, params=params)
-    response_json = response.json()
+    response_json = get_content_v2(client, content_id)
     context = remove_empty_elements(response_json)
     readable_hr = prepare_hr_for_content_create(response_json, "Content")
 
