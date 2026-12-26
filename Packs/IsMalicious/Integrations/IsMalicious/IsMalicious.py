@@ -1,6 +1,8 @@
 import demistomock as demisto
 from CommonServerPython import *
 
+import base64
+import binascii
 from typing import Any
 from urllib.parse import quote, urlsplit
 from ipaddress import ip_address
@@ -10,14 +12,76 @@ import requests
 import re
 
 API_URL = "https://api.ismalicious.com"
+# The pack version (pack_metadata.json), sent in the User-Agent so the API can tell this integration's
+# calls apart and point a refused credential to the right fields.
+PACK_VERSION = "1.0.1"
+USER_AGENT = f"ismalicious-xsoar/{PACK_VERSION} (+https://ismalicious.com)"
 HASH_PATTERN = re.compile(r"^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$")
+MISSING_CREDENTIAL = "The X-API-KEY value, or the API key and its API secret, is required."
+KEY_WITHOUT_SECRET = (
+    "The credential looks like an API key without its secret: paste the X-API-KEY value from your "
+    "IsMalicious account page in the password field, or put the API key in the username field and "
+    "the API secret in the password field."
+)
+
+
+def decoded_pair(value: str) -> tuple[str, str] | None:
+    """The (key, secret) a standard Base64 value encodes, or None."""
+    try:
+        decoded = base64.b64decode(value, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        return None
+    key, sep, secret = decoded.partition(":")
+    if sep and key.strip() and secret.strip():
+        return key, secret
+    return None
+
+
+def build_credential(api_key: str | None, value: str | None) -> str:
+    """The X-API-KEY value, Base64 of apiKey:apiSecret, from the instance credentials.
+
+    The password holds either that value as shown on the IsMalicious account page, or the API
+    secret with the API key in the username. A key:secret pair typed in clear is encoded too.
+    Raises ValueError for an API key without its secret: the API refuses it on every call.
+    """
+    api_key = (api_key or "").strip()
+    value = (value or "").strip()
+    if not value:
+        raise ValueError(MISSING_CREDENTIAL)
+    pair = decoded_pair(value)
+    if pair and (not api_key or pair[0] == api_key):
+        return value
+    if api_key:
+        if ":" in api_key:
+            raise ValueError("The username must hold the API key alone when the password holds the API secret.")
+        clear = f"{api_key}:{value}"
+    else:
+        key, sep, secret = value.partition(":")
+        if not (sep and key.strip() and secret.strip()):
+            raise ValueError(KEY_WITHOUT_SECRET)
+        clear = value
+    return base64.b64encode(clear.encode("utf-8")).decode("ascii")
+
+
+def refusal_message(response: Any) -> str | None:
+    """The API's own explanation of a refusal (its JSON "message"); it never echoes the credential."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    message = body.get("message") if isinstance(body, dict) else None
+    if isinstance(message, str) and message.strip():
+        return message.strip()[:500]
+    return None
 
 
 def handle_http_error(response: Any) -> None:
-    """Do not include credential-bearing requests or response bodies in errors."""
+    """Do not include credential-bearing requests or raw response bodies in errors."""
     message = f"IsMalicious HTTP {response.status_code}"
-    if response.status_code in (401, 403):
-        message += ": check the complete X-API-KEY credential and API permissions."
+    if response.status_code == 401:
+        message += ": " + (refusal_message(response) or "check the X-API-KEY value and API permissions.")
+    elif response.status_code == 403:
+        message += ": check the X-API-KEY value and API permissions."
     elif response.status_code == 429:
         message += ": rate limited; retry after the provider's indicated delay."
     raise DemistoException(message)
@@ -184,15 +248,15 @@ def reputation_command(client: Client, args: dict[str, Any], kind: str, reliabil
 
 def main() -> None:  # pragma: no cover
     params = demisto.params()
-    credential = (params.get("credentials") or {}).get("password")
+    credentials = params.get("credentials") or {}
     try:
-        if not credential:
-            raise ValueError("The complete X-API-KEY credential is required.")
+        # The X-API-KEY value in the password, or the API key in the username and its secret in the password.
+        credential = build_credential(credentials.get("identifier"), credentials.get("password"))
         client = Client(
             base_url=API_URL,
             verify=True,
             proxy=params.get("proxy", False),
-            headers={"X-API-KEY": credential, "Accept": "application/json"},
+            headers={"X-API-KEY": credential, "Accept": "application/json", "User-Agent": USER_AGENT},
         )
         command = demisto.command()
         if command == "test-module":
