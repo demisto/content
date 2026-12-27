@@ -2332,53 +2332,6 @@ def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResu
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=[response_patch, response_set])
 
 
-# def compute_instance_metadata_add(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Adds metadata key-value pairs to a GCE instance.
-#
-#     Args:
-#         creds (Credentials): GCP credentials.
-#         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and 'metadata' in key=value format.
-#
-#     Returns:
-#         CommandResults: Result of the metadata update operation.
-#     """
-#     project_id = args.get("project_id")
-#     zone = extract_zone_name(args.get("zone"))
-#     resource_name = args.get("resource_name")
-#     metadata_str: str = args.get("metadata", "")
-#     compute = GCPServices.COMPUTE.build(creds)
-#
-#     instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
-#     fingerprint = instance.get("metadata", {}).get("fingerprint")
-#     existing_items = instance.get("metadata", {}).get("items", [])
-#     existing_metadata = {item["key"]: item["value"] for item in existing_items}
-#
-#     new_items = parse_metadata_items(metadata_str)
-#     for item in new_items:
-#         existing_metadata[item["key"]] = item["value"]
-#
-#     body = {"fingerprint": fingerprint, "items": [{"key": k, "value": v} for k, v in existing_metadata.items()]}
-#     response = (
-#         compute.instances()
-#         .setMetadata(
-#             project=project_id,
-#             zone=zone,
-#             instance=resource_name,
-#             body=body,
-#         )
-#         .execute()
-#     )
-#
-#     hr = tableToMarkdown(
-#         "Google Cloud Compute Project Metadata Update Operation Started Successfully",
-#         t=response,
-#         headers=OPERATION_TABLE,
-#         removeNull=True,
-#     )
-#     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
-
-
 def _container_operation_result(response: dict[str, Any], title: str, outputs_prefix: str) -> CommandResults:
     """
     Builds the standard CommandResults for a GKE operation response.
@@ -3608,53 +3561,6 @@ def resource_manager_organization_get(client: Resource, args: dict[str, Any]) ->
 
 
 # The command is currently unsupported.
-# def iam_project_deny_policy_create(creds, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Creates an IAM deny policy to explicitly block access to specific resources.
-#
-#     Args:
-#         creds: GCP credentials.
-#         args (dict[str, Any]):
-#             - project_id (str): GCP project ID.
-#             - policy_id (str): Deny policy identifier.
-#             - display_name (str): Display name for the policy.
-#             - denied_principals (str): Comma-separated principals to deny.
-#             - denied_permissions (str): Comma-separated permissions to deny.
-#
-#     Returns:
-#         CommandResults: Result of the deny policy creation.
-#     """
-#
-#     project_id = args.get("project_id")
-#     policy_id = args.get("policy_id")
-#     display_name = args.get("display_name")
-#     denied_principals = argToList(args.get("denied_principals"))
-#     denied_permissions = argToList(args.get("denied_permissions"))
-#
-#     iam = GCPServices.IAM_V2.build(creds)
-#     attachment_point = f"cloudresourcemanager.googleapis.com%2Fprojects%2F{project_id}"
-#     parent = f"policies/{attachment_point}/denypolicies"
-#
-#     policy = {
-#         "displayName": display_name,
-#         "rules": [
-#             {
-#                 "denyRule": {
-#                     "deniedPrincipals": denied_principals,
-#                     "deniedPermissions": denied_permissions,
-#                 }
-#             }
-#         ],
-#     }
-#
-#     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()
-#
-#     readable_output = f"Deny policy ``{policy_id}`` was successfully created and attached to ``{project_id}``."
-#     return CommandResults(
-#         readable_output=readable_output,
-#         outputs_prefix="GCP.IAM.DenyPolicy",
-#         outputs=response,
-#     )
 
 
 @GCPIntegration.register(
@@ -3722,50 +3628,6 @@ def compute_instance_service_account_remove(client: Resource, args: dict[str, An
 
 
 # The command is currently unsupported.
-# def iam_group_membership_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Removes a user or service account from a Google Cloud Identity group.
-#
-#     Args:
-#         creds (Credentials): GCP credentials.
-#         args (dict[str, Any]): Must include 'group_id' and 'membership_id'.
-#
-#     Returns:
-#         CommandResults: Result of the group membership removal.
-#     """
-#     group_id = args.get("group_id")
-#     membership_id = args.get("membership_id")
-#
-#     cloud_identity = GCPServices.CLOUD_IDENTITY.build(creds)
-#     membership_name = f"groups/{group_id}/memberships/{membership_id}"
-#     cloud_identity.groups().memberships().delete(name=membership_name).execute()
-#
-#     hr = f"Membership {membership_id} was deleted from group {group_id} successfully."
-#
-#     return CommandResults(readable_output=hr)
-
-# The command is currently unsupported.
-# def iam_service_account_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Deletes a GCP IAM service account.
-#
-#     Args:
-#         creds (Credentials): GCP credentials.
-#         args (dict[str, Any]): Must include 'project_id' and 'service_account_email'.
-#
-#     Returns:
-#         CommandResults: Result of the service account deletion.
-#     """
-#     project_id = args.get("project_id")
-#     service_account_email = args.get("service_account_email")
-#
-#     iam = GCPServices.IAM_V1.build(creds)
-#
-#     name = f"projects/{project_id}/serviceAccounts/{service_account_email}"
-#
-#     iam.projects().serviceAccounts().delete(name=name).execute()
-#     hr = f"Service account {service_account_email} was successfully deleted from project {project_id}."
-#     return CommandResults(readable_output=hr)
 
 
 @GCPIntegration.register("gcp-compute-instance-start", permissions=["compute.instances.start"])
@@ -4173,81 +4035,6 @@ def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) ->
 
 
 # The command is currently unsupported.
-# def admin_user_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Updates user account fields in GSuite, such as names, org unit, or status.
-#
-#     Args:
-#         creds (Credentials): GCP credentials with admin directory scopes.
-#         args (dict[str, Any]): Must include 'user_key' and 'update_fields'.
-#
-#     Returns:
-#         CommandResults: Result of the user update operation.
-#     """
-#     user_key = args.get("user_key")
-#     update_fields = json.loads(args.get("update_fields", "{}"))
-#
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
-#
-#     try:
-#         response = directory.users().update(userKey=user_key, body=update_fields).execute()
-#         hr = f"GSuite user {user_key} was successfully updated."
-#     except Exception as e:
-#         raise DemistoException(f"Failed to update user: {str(e)}") from e
-#
-#     return CommandResults(readable_output=hr, outputs_prefix="GCP.GSuite.User", outputs=response)
-
-# The command is currently unsupported.
-# def admin_user_password_reset(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Resets the password for a GSuite user account.
-#
-#     Args:
-#         creds (Credentials): GCP credentials with admin directory security scope.
-#         args (dict[str, Any]): Must include 'user_key' and 'new_password'.
-#
-#     Returns:
-#         CommandResults: Result of the password reset operation.
-#     """
-#     user_key = args.get("user_key")
-#     new_password = args.get("new_password")
-#
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
-#
-#     try:
-#         # Create password update body
-#         password_update = {"password": new_password}
-#
-#         response = directory.users().update(userKey=user_key, body=password_update).execute()
-#         hr = f"Password for GSuite user {user_key} was successfully reset."
-#     except Exception as e:
-#         raise DemistoException(f"Failed to reset password: {str(e)}") from e
-#
-#     return CommandResults(readable_output=hr, outputs_prefix="GCP.GSuite.User.Password", outputs=response)
-
-# The command is currently unsupported.
-# def admin_user_signout(creds: Credentials, args: dict[str, Any]) -> CommandResults:
-#     """
-#     Invalidates all active sessions for a GSuite user, forcing them to sign in again.
-#
-#     Args:
-#         creds (Credentials): GCP credentials with admin directory security scope.
-#         args (dict[str, Any]): Must include 'user_key'.
-#
-#     Returns:
-#         CommandResults: Result of the signout operation.
-#     """
-#     user_key = args.get("user_key")
-#
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
-#
-#     try:
-#         directory.users().signOut(userKey=user_key).execute()
-#         hr = f"All active sessions for GSuite user {user_key} were successfully signed out."
-#     except Exception as e:
-#         raise DemistoException(f"Failed to sign out user: {str(e)}") from e
-#
-#     return CommandResults(readable_output=hr)
 
 
 @GCPIntegration.register("gcp-compute-instances-list", permissions=["compute.instances.list"])
@@ -8127,18 +7914,6 @@ def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandRes
         outputs=response,
         raw_response=response,
     )
-
-
-# The following commands are currently unsupported (not registered):
-# # Compute Engine commands
-# "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
-# "gcp-iam-project-deny-policy-create": iam_project_deny_policy_create,
-# "gcp-iam-service-account-delete": iam_service_account_delete,
-# "gcp-iam-group-membership-delete": iam_group_membership_delete,
-# # Admin Directory commands
-# "gcp-admin-user-update": admin_user_update,
-# "gcp-admin-user-password-reset": admin_user_password_reset,
-# "gcp-admin-user-signout": admin_user_signout,
 
 
 def main():  # pragma: no cover
