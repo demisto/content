@@ -1,0 +1,262 @@
+name: InternetData
+display: InternetData
+category: Data Enrichment & Threat Intelligence
+commonfields:
+  id: InternetData
+  version: -1
+sectionorder:
+- Connect
+- Collect
+configuration:
+- defaultvalue: https://api.internetdata.io
+  display: Server URL
+  name: url
+  required: true
+  type: 0
+  section: Connect
+  additionalinfo: The base URL of the InternetData API.
+- displaypassword: API Key
+  name: credentials
+  hiddenusername: true
+  required: true
+  type: 9
+  section: Connect
+  additionalinfo: Your InternetData API key, sent in the X-Api-Key header of every request. A free key, with no card, is at https://internetdata.io.
+- display: Use system proxy settings
+  name: proxy
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Send the integration's requests through the proxy the Cortex server is set to use.
+- display: Trust any certificate (not secure)
+  name: insecure
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Skip checking the API's TLS certificate, for a network that inspects TLS with its own.
+- name: integrationReliability
+  display: Source Reliability
+  additionalinfo: Reliability of the source providing the intelligence data.
+  defaultvalue: C - Fairly reliable
+  options:
+  - A+ - 3rd party enrichment
+  - A - Completely reliable
+  - B - Usually reliable
+  - C - Fairly reliable
+  - D - Not usually reliable
+  - E - Unreliable
+  - F - Reliability cannot be judged
+  required: true
+  type: 15
+  section: Collect
+description: 'Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting. Also looks up AS numbers and domains.'
+provider: InternetData
+script:
+  commands:
+  - name: ip
+    description: Returns an IP address's location, the venue its network serves, its network, company and abuse contact, and whether it is a VPN, proxy, Tor node, privacy relay or hosting. A VPN, proxy or Tor node scores the address Suspicious.
+    arguments:
+    - name: ip
+      description: A comma-separated list of IP addresses, IPv4 or IPv6. A private or reserved address is skipped.
+      required: true
+      default: true
+      isArray: true
+    outputs:
+    - contextPath: IP.Address
+      description: The IP address.
+      type: String
+    - contextPath: IP.ASN
+      description: The autonomous system number announcing the address, for example AS15169.
+      type: String
+    - contextPath: IP.ASOwner
+      description: The name of the autonomous system.
+      type: String
+    - contextPath: IP.Hostname
+      description: The name the address's reverse DNS record points to.
+      type: String
+    - contextPath: IP.Geo.Country
+      description: The two-letter code of the country the address is in.
+      type: String
+    - contextPath: IP.Geo.Description
+      description: The city, region and country the address is in.
+      type: String
+    - contextPath: IP.Geo.Location
+      description: The latitude and longitude of the address.
+      type: String
+    - contextPath: IP.Region
+      description: The region the address is in.
+      type: String
+    - contextPath: IP.Organization.Name
+      description: The company that uses the address.
+      type: String
+    - contextPath: IP.Organization.Type
+      description: The kind of company that uses the address, such as isp, business or hosting.
+      type: String
+    - contextPath: IP.Registrar.Abuse.Name
+      description: The name of the address's abuse contact.
+      type: String
+    - contextPath: IP.Registrar.Abuse.Email
+      description: The email address of the address's abuse contact.
+      type: String
+    - contextPath: IP.Registrar.Abuse.Phone
+      description: The phone number of the address's abuse contact.
+      type: String
+    - contextPath: IP.Registrar.Abuse.Network
+      description: The network the abuse contact covers.
+      type: String
+    - contextPath: IP.Tags
+      description: What InternetData detected on the address, such as vpn, tor, residential proxy or hosting.
+      type: Unknown
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score.
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: Reliability of the source providing the intelligence data.
+      type: String
+    - contextPath: InternetData.IP.ip
+      description: The IP address looked up.
+      type: String
+    - contextPath: InternetData.IP.is_vpn
+      description: Whether the address is a VPN server. Absent when the key's plan leaves out the VPN check.
+      type: Boolean
+    - contextPath: InternetData.IP.is_tor
+      description: Whether the address is a Tor node.
+      type: Boolean
+    - contextPath: InternetData.IP.is_relay
+      description: Whether the address is a privacy relay's exit, such as iCloud Private Relay or Cloudflare WARP.
+      type: Boolean
+    - contextPath: InternetData.IP.is_resproxy
+      description: Whether the address was seen as a residential proxy. Absent when the key's plan leaves out the proxy checks.
+      type: Boolean
+    - contextPath: InternetData.IP.is_dcproxy
+      description: Whether the address was seen as a datacenter proxy. Absent when the key's plan leaves out the proxy checks.
+      type: Boolean
+    - contextPath: InternetData.IP.is_mobproxy
+      description: Whether the address was seen as a mobile proxy. Absent when the key's plan leaves out the proxy checks.
+      type: Boolean
+    - contextPath: InternetData.IP.is_ispproxy
+      description: Whether the address was seen as an ISP proxy. Absent when the key's plan leaves out the proxy checks.
+      type: Boolean
+    - contextPath: InternetData.IP.is_pubproxy
+      description: Whether the address is an open public proxy. Absent when the key's plan leaves out the proxy checks.
+      type: Boolean
+    - contextPath: InternetData.IP.is_hosting
+      description: Whether the address belongs to a hosting provider. Absent when the key's plan leaves out the hosting check.
+      type: Boolean
+    - contextPath: InternetData.IP.is_anycast
+      description: Whether the address is announced from many places at once.
+      type: Boolean
+    - contextPath: InternetData.IP.is_place
+      description: Whether the address's network serves a venue, such as an airport, a hotel or a campus. Absent when the key's plan leaves out the place.
+      type: Boolean
+    - contextPath: InternetData.IP.vpn.provider_name
+      description: The VPN provider's name, empty when the range is unattributed.
+      type: String
+    - contextPath: InternetData.IP.location.country
+      description: The two-letter code of the country the address is in.
+      type: String
+    - contextPath: InternetData.IP.location.city
+      description: The city the address is in.
+      type: String
+    - contextPath: InternetData.IP.place.name
+      description: The venue the address's network serves, empty when it serves none.
+      type: String
+    - contextPath: InternetData.IP.place.category
+      description: The kind of venue, such as airport, hotel or university.
+      type: String
+    - contextPath: InternetData.IP.asn.asn
+      description: The autonomous system number announcing the address.
+      type: Number
+    - contextPath: InternetData.IP.asn.name
+      description: The name of the autonomous system.
+      type: String
+    - contextPath: InternetData.IP.asn.prefix
+      description: The announced prefix holding the address.
+      type: String
+    - contextPath: InternetData.IP.company.name
+      description: The company that uses the address.
+      type: String
+    - contextPath: InternetData.IP.abuse.email
+      description: The email address of the address's abuse contact.
+      type: String
+    - contextPath: InternetData.IP.hostname
+      description: The name the address's reverse DNS record points to, empty when it has none.
+      type: String
+  - name: internetdata-asn-lookup
+    description: Returns an autonomous system's name, country, registry, allocation date and domain.
+    arguments:
+    - name: asn
+      description: The AS number, for example AS15169 or 15169.
+      required: true
+      default: true
+    outputs:
+    - contextPath: InternetData.ASN.asn
+      description: The AS number.
+      type: Number
+    - contextPath: InternetData.ASN.name
+      description: The name of the autonomous system.
+      type: String
+    - contextPath: InternetData.ASN.country
+      description: The two-letter code of the country the AS is registered in.
+      type: String
+    - contextPath: InternetData.ASN.registry
+      description: The regional internet registry that allocated the AS number.
+      type: String
+    - contextPath: InternetData.ASN.allocated
+      description: The date the AS number was allocated, in ISO 8601 format (e.g., 2000-03-30).
+      type: Date
+    - contextPath: InternetData.ASN.domain
+      description: The domain of the organization that runs the AS.
+      type: String
+  - name: internetdata-domain-lookup
+    description: Returns whether a domain is registered and which DNS records it has.
+    arguments:
+    - name: domain
+      description: The domain name, for example example.com.
+      required: true
+      default: true
+    outputs:
+    - contextPath: InternetData.Domain.domain
+      description: The domain looked up.
+      type: String
+    - contextPath: InternetData.Domain.is_registered
+      description: Whether the domain is registered.
+      type: Boolean
+    - contextPath: InternetData.Domain.has_a
+      description: Whether the domain has an A record.
+      type: Boolean
+    - contextPath: InternetData.Domain.has_aaaa
+      description: Whether the domain has an AAAA record.
+      type: Boolean
+    - contextPath: InternetData.Domain.has_mx
+      description: Whether the domain has an MX record.
+      type: Boolean
+    - contextPath: InternetData.Domain.has_ns
+      description: Whether the domain has an NS record.
+      type: Boolean
+    - contextPath: InternetData.Domain.has_cname
+      description: Whether the domain has a CNAME record.
+      type: Boolean
+  dockerimage: demisto/python3:3.12.16.14740428
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+- marketplacev2
+- platform
+tests:
+- No tests (auto formatted)
