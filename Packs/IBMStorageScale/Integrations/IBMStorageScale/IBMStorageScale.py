@@ -47,8 +47,8 @@ def _encode_path_segment(value: str) -> str:
 
     Used for every interpolated value in ACL endpoint paths (user_group, entry_id,
     file_system_name, path). The IBM Storage Scale REST API expects the filesystem
-    'path' argument to carry its slashes as %2F (e.g. 'mnt/gpfs0/rest01' becomes
-    'mnt%2Fgpfs0%2Frest01').
+    'path' argument to carry its slashes as %2F (e.g. 'dir1/file1.txt' becomes
+    'dir1%2Ffile1.txt').
     """
     return quote(value, safe="")
 
@@ -661,7 +661,7 @@ class Client:
 
         Calls GET /scalemgmt/v2/filesystems/{file_system_name}/acl/{path}, optionally with a
         ``fields`` query parameter, which is omitted when ``fields`` is None. The ``path``
-        argument uses forward slashes (e.g. 'mnt/gpfs0/rest01', with or without a leading
+        argument uses forward slashes (e.g. 'rest01' or 'dir1/file1.txt', with or without a leading
         slash) and is URL-encoded so '/' becomes '%2F'.
         """
         url_suffix = FILESYSTEM_ACL_ENDPOINT_TEMPLATE.format(
