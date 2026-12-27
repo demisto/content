@@ -826,7 +826,7 @@ async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResul
     Handle the ``ibm-storage-scale-acl-list`` command.
 
     Lists access ACLs (optionally scoped to ``user_group``) and returns a CommandResults with
-    the raw response under the ``IBMStorageScale.ACL`` context key (keyed on ``userGroup``).
+    the ``acls`` list under the ``IBMStorageScale.ACL`` context key.
     """
     user_group = args.get("user_group")
     raw = await client.list_acls(user_group=user_group)
@@ -836,7 +836,8 @@ async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResul
     title = f"IBM Storage Scale ACLs for '{user_group}'" if user_group else "IBM Storage Scale ACLs"
     return CommandResults(
         outputs_prefix="IBMStorageScale.ACL",
-        outputs=raw,
+        # Keep only the data; the API's "status" envelope stays in raw_response.
+        outputs={"acls": acls_for_table},
         raw_response=raw,
         readable_output=tableToMarkdown(
             title,
@@ -851,8 +852,8 @@ async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> Co
     """
     Handle the ``ibm-storage-scale-filesystem-acl-get`` command.
 
-    Retrieves the ACL for a path inside a filesystem and returns a CommandResults with the raw
-    response under the ``IBMStorageScale.FileSystemACL`` context key. The ``fields`` argument
+    Retrieves the ACL for a path inside a filesystem and returns a CommandResults with the
+    ``acl`` object under the ``IBMStorageScale.FileSystemACL`` context key. The ``fields`` argument
     accepts either a CSV string or a list (the YAML declares ``isArray: true``); when omitted,
     no ``fields`` query parameter is sent to the API.
     """
@@ -872,7 +873,8 @@ async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> Co
 
     return CommandResults(
         outputs_prefix="IBMStorageScale.FileSystemACL",
-        outputs=raw,
+        # Keep only the data; the API's "status" envelope stays in raw_response.
+        outputs={"acl": acl_obj or {}},
         raw_response=raw,
         readable_output=tableToMarkdown(
             f"ACL for {file_system_name}:{path}",

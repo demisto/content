@@ -682,14 +682,15 @@ class TestAclList:
         assert "/group" not in called_url.split(ACCESS_ACLS_ENDPOINT, 1)[1].lstrip("/")
 
     async def test_acl_list_command_returns_command_results(self, mocker: MockerFixture):
-        """`acl_list_command` wraps the raw response in CommandResults with the documented prefix."""
+        """`acl_list_command` puts the acls (without the status envelope) under the documented prefix."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         body = {"acls": [{"userGroup": "ProtocolAdmin", "entries": []}], "status": {"code": 200, "message": "ok"}}
         _build_acl_session(mocker, body)
         result = await acl_list_command(client, {})
         assert isinstance(result, CommandResults)
         assert result.outputs_prefix == "IBMStorageScale.ACL"
-        assert result.outputs == body
+        assert result.outputs == {"acls": body["acls"]}
+        assert result.raw_response == body
 
     async def test_acl_list_hr_has_one_row_per_entry(self, mocker: MockerFixture):
         """The HR table flattens entries into rows instead of rendering raw entry dicts."""
@@ -781,14 +782,15 @@ class TestFilesystemAclGet:
         assert session.request.call_args.kwargs["params"] == {"fields": "owner,group"}
 
     async def test_filesystem_acl_get_command_outputs_prefix(self, mocker: MockerFixture):
-        """The command returns CommandResults with the documented prefix and `outputs == raw`."""
+        """The command puts the acl object (without the status envelope) under the documented prefix."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         body = {"status": {"code": 200, "message": "ok"}, "acl": {"type": "NFSv4", "entries": []}}
         _build_acl_session(mocker, body)
         result = await filesystem_acl_get_command(client, {"file_system_name": "gpfs0", "path": "mnt/gpfs0/rest01"})
         assert isinstance(result, CommandResults)
         assert result.outputs_prefix == "IBMStorageScale.FileSystemACL"
-        assert result.outputs == body
+        assert result.outputs == {"acl": body["acl"]}
+        assert result.raw_response == body
 
     async def test_filesystem_acl_get_hr_iterates_acl_entries(self, mocker: MockerFixture):
         """The HR table is built from raw['acl']['entries'] (not from invented top-level fields)."""
