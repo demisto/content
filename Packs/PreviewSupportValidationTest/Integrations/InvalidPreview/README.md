@@ -1,4 +1,4 @@
-## Invalid Preview Integration
+## Invalid Preview
 
 Invalid example: this README lacks the Preview notice.
 

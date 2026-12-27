@@ -4,7 +4,7 @@ This connector is currently in Preview, providing early access to integrations b
 - **Stability:** Functionality has been validated in a limited capacity and may be incomplete. Breaking changes may occur without notice (for example, due to underlying API updates).
 - **Environment:** Validation in a non-production environment is recommended prior to production deployment.
 
-## Valid Preview Integration
+## Valid Preview
 
 Valid example: its description and README carry the Preview text.
 
