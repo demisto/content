@@ -366,6 +366,258 @@ script:
       description: The exemption duration, for example "30 minutes" or "2.0 hours", only available for "EXCEPTION_GRANTED".
       type: string
     description: Updates a DLP incident with user feedback.
+  - name: pan-dlp-get-incident-details
+    polling: true
+    arguments:
+    - name: incident_id
+      required: true
+      description: The DLP incident ID, for example the PAN DLP Incident ID incident field.
+    - name: polling
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'true'
+      description: Whether to keep polling until the incident details are ready.
+    - name: interval_in_seconds
+      defaultValue: '30'
+      description: The number of seconds to wait between polls.
+    - name: timeout_in_seconds
+      defaultValue: '600'
+      description: The maximum number of seconds to poll before timing out.
+    - name: hide_polling_output
+      hidden: true
+      description: Whether to hide the polling output in the War Room.
+    outputs:
+    - contextPath: DLP.Incident.id
+      description: The incident ID.
+      type: String
+    - contextPath: DLP.Incident.status
+      description: The incident status, for example New.
+      type: String
+    - contextPath: DLP.Incident.severity
+      description: The incident severity, returned as a numeric string from 1 (Informational) to 5 (Critical).
+      type: String
+    - contextPath: DLP.Incident.action
+      description: The action taken on the traffic, for example block.
+      type: String
+    - contextPath: DLP.Incident.control_point
+      description: The channel (control point) that reported the incident, for example NGFW.
+      type: String
+    - contextPath: DLP.Incident.user_email
+      description: The user email address.
+      type: String
+    - contextPath: DLP.Incident.user_name
+      description: The user name.
+      type: String
+    - contextPath: DLP.Incident.user_department
+      description: The user department.
+      type: String
+    - contextPath: DLP.Incident.user_manager
+      description: The user's manager.
+      type: String
+    - contextPath: DLP.Incident.url
+      description: The URL involved in the incident.
+      type: String
+    - contextPath: DLP.Incident.source
+      description: The source IP address of the traffic.
+      type: String
+    - contextPath: DLP.Incident.destination
+      description: The destination IP address of the traffic. This differs from the incident list used by the fetch, where destination holds the application name.
+      type: String
+    - contextPath: DLP.Incident.asset_name
+      description: The asset (file) name.
+      type: String
+    - contextPath: DLP.Incident.data_profiles.name
+      description: The data profile name.
+      type: String
+    - contextPath: DLP.Incident.data_profiles.id
+      description: The data profile ID.
+      type: String
+    - contextPath: DLP.Incident.data_profiles.version
+      description: The data profile version, returned as a number or a string.
+      type: Unknown
+    - contextPath: DLP.Incident.data_profiles.is_parent
+      description: Whether the data profile is a parent profile.
+      type: Boolean
+    - contextPath: DLP.Incident.tsg_id
+      description: The tenant service group ID.
+      type: String
+    - contextPath: DLP.Incident.created_date
+      description: The incident creation time, in epoch microseconds.
+      type: Number
+    - contextPath: DLP.Incident.modified_date
+      description: The incident last modification time, in epoch microseconds.
+      type: Number
+    - contextPath: DLP.Incident.report_date
+      description: The report time, in epoch microseconds.
+      type: Number
+    - contextPath: DLP.Incident.report_id
+      description: The DLP report ID.
+      type: String
+    - contextPath: DLP.Incident.direction
+      description: The traffic direction, for example upload.
+      type: String
+    - contextPath: DLP.Incident.source_region
+      description: The region the incident originated in.
+      type: String
+    - contextPath: DLP.Incident.priority
+      description: The incident priority.
+      type: String
+    - contextPath: DLP.Incident.reason_for_action
+      description: The reason for the action taken.
+      type: String
+    - contextPath: DLP.Incident.exposure
+      description: The asset exposure.
+      type: String
+    - contextPath: DLP.Incident.exposure_details
+      description: The asset exposure details.
+      type: Unknown
+    - contextPath: DLP.Incident.assigned_to
+      description: The ID of the user the incident is assigned to.
+      type: String
+    - contextPath: DLP.Incident.assignee_name
+      description: The name of the user the incident is assigned to.
+      type: String
+    - contextPath: DLP.Incident.assignee_email
+      description: The email address of the user the incident is assigned to.
+      type: String
+    - contextPath: DLP.Incident.resolved_by
+      description: The user who resolved the incident.
+      type: String
+    - contextPath: DLP.Incident.notes
+      description: The incident notes.
+      type: Unknown
+    - contextPath: DLP.Incident.tag
+      description: The incident tags.
+      type: Unknown
+    - contextPath: DLP.Incident.user_id
+      description: The user ID.
+      type: String
+    - contextPath: DLP.Incident.user_location
+      description: The user location.
+      type: String
+    - contextPath: DLP.Incident.asset_id
+      description: The asset ID.
+      type: String
+    - contextPath: DLP.Incident.asset_hash
+      description: The asset SHA-256 hash.
+      type: String
+    - contextPath: DLP.Incident.asset_size
+      description: The asset size in bytes, returned as a number or a string.
+      type: Unknown
+    - contextPath: DLP.Incident.asset_risk
+      description: The asset risk.
+      type: Unknown
+    - contextPath: DLP.Incident.app_id
+      description: The application ID.
+      type: String
+    - contextPath: DLP.Incident.app_type
+      description: The application type, for example web-browsing.
+      type: String
+    - contextPath: DLP.Incident.app_instance_id
+      description: The application instance ID.
+      type: String
+    - contextPath: DLP.Incident.app_tags
+      description: The application tags.
+      type: Unknown
+    - contextPath: DLP.Incident.data_patterns.id
+      description: The data pattern ID.
+      type: String
+    - contextPath: DLP.Incident.data_patterns.name
+      description: The data pattern name.
+      type: String
+    - contextPath: DLP.Incident.data_patterns.type
+      description: The data pattern type, for example predefined.
+      type: String
+    - contextPath: DLP.Incident.data_patterns.technique
+      description: The detection technique, for example file_property.
+      type: String
+    - contextPath: DLP.Incident.data_patterns.version
+      description: The data pattern version.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.high_confidence_frequency
+      description: The number of high confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.medium_confidence_frequency
+      description: The number of medium confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.low_confidence_frequency
+      description: The number of low confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.total_detection_frequency
+      description: The total number of detections.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.detection_frequency
+      description: The number of detections.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.strict_detection_frequency
+      description: The number of strict detections.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.total_strict_detection_frequency
+      description: The total number of strict detections.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.unique_high_confidence_frequency
+      description: The number of unique high confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.unique_medium_confidence_frequency
+      description: The number of unique medium confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.unique_low_confidence_frequency
+      description: The number of unique low confidence occurrences.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.weighted_frequency
+      description: The weighted detection frequency.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.category_score
+      description: The data pattern category score.
+      type: Number
+    - contextPath: DLP.Incident.data_patterns.sub_category_score
+      description: The data pattern sub-category score.
+      type: Number
+    - contextPath: DLP.Incident.policy.policy_type
+      description: The policy type, for example network.
+      type: String
+    - contextPath: DLP.Incident.policy.policy_version
+      description: The policy version.
+      type: String
+    - contextPath: DLP.Incident.device_info
+      description: The device details, for example its IP address and serial number. Returned as an object or a list.
+      type: Unknown
+    - contextPath: DLP.Incident.peripheral_info
+      description: The peripheral device details.
+      type: Unknown
+    - contextPath: DLP.Incident.endpoint_os_info
+      description: The endpoint operating system details.
+      type: Unknown
+    - contextPath: DLP.Incident.exception_rule_results.id
+      description: The exception rule ID.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.action
+      description: The exception rule action.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.data_profile_id
+      description: The data profile ID of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.destination_app
+      description: The destination application of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.destination_url
+      description: The destination URL of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.source_user
+      description: The source user of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.source_group
+      description: The source group of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.log_severity
+      description: The log severity of the exception rule.
+      type: String
+    - contextPath: DLP.Incident.exception_rule_results.version
+      description: The exception rule version.
+      type: Unknown
+    description: Gets the full details of a DLP incident, including the user, URL, source and destination IP addresses, asset, device, data profiles and data patterns. The incident fetch does not return these fields.
   - name: pan-dlp-exemption-eligible
     arguments:
     - name: data_profile
