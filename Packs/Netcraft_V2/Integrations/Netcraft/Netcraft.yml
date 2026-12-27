@@ -1617,7 +1617,7 @@ script:
       type: String
   script: '-'
   type: python
-  dockerimage: demisto/python3:3.12.16.14740428
+  dockerimage: demisto/python3:3.12.16.14990175
   subtype: python3
   isfetch: true
   runonce: false
