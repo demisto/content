@@ -691,6 +691,31 @@ class TestAclList:
         assert result.outputs_prefix == "IBMStorageScale.ACL"
         assert result.outputs == body
 
+    async def test_acl_list_hr_has_one_row_per_entry(self, mocker: MockerFixture):
+        """The HR table flattens entries into rows instead of rendering raw entry dicts."""
+        client = mock_client(mocker, DEFAULT_ACL_PARAMS)
+        body = {
+            "acls": [
+                {
+                    "userGroup": "GroupA",
+                    "entries": [
+                        {"entryId": 1, "type": "ALLOW", "method": "GET", "uri": "/filesystems"},
+                        {"entryId": 2, "type": "DENY", "method": "DELETE", "uri": "/filesystems/{filesystemName}"},
+                    ],
+                },
+                {"userGroup": "GroupB", "entries": []},
+            ],
+            "status": {"code": 200, "message": "ok"},
+        }
+        _build_acl_session(mocker, body)
+        result = await acl_list_command(client, {})
+        lines = result.readable_output.splitlines()
+        assert "|User Group|Entry ID|Type|Method|URI|" in lines
+        assert "| GroupA | 1 | ALLOW | GET | /filesystems |" in lines
+        assert "| GroupA | 2 | DENY | DELETE | /filesystems/{filesystemName} |" in lines
+        assert "| GroupB |  |  |  |  |" in lines
+        assert "'entryId'" not in result.readable_output
+
     async def test_acl_list_400_raises_invalid_request(self, mocker: MockerFixture):
         """A 400 response is mapped to 'Invalid Request'."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)

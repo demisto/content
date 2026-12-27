@@ -799,6 +799,28 @@ class _ConcurrentEventFetcher:
 
 
 # --- ACL COMMAND HANDLERS ---
+ACL_TABLE_HEADERS = ["User Group", "Entry ID", "Type", "Method", "URI"]
+
+
+def _acl_table_rows(acls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Flatten the ACLs into one table row per entry (a group without entries gets a single row)."""
+    rows: list[dict[str, Any]] = []
+    for acl in acls:
+        user_group = acl.get("userGroup")
+        entries = acl.get("entries") or [{}]
+        for entry in entries:
+            rows.append(
+                {
+                    "User Group": user_group,
+                    "Entry ID": entry.get("entryId"),
+                    "Type": entry.get("type"),
+                    "Method": entry.get("method"),
+                    "URI": entry.get("uri"),
+                }
+            )
+    return rows
+
+
 async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """
     Handle the ``ibm-storage-scale-acl-list`` command.
@@ -818,9 +840,9 @@ async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResul
         raw_response=raw,
         readable_output=tableToMarkdown(
             title,
-            acls_for_table,
+            _acl_table_rows(acls_for_table),
+            headers=ACL_TABLE_HEADERS,
             removeNull=True,
-            headerTransform=string_to_table_header,
         ),
     )
 
